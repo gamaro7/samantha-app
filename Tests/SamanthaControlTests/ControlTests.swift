@@ -78,4 +78,26 @@ import Testing
         #expect(Computer.isEmpty("How can I help you today?", field) && Computer.isEmpty(" \n\u{FEFF}", field) && Computer.isEmpty("Reply to Claude", field))
         #expect(!Computer.isEmpty("Dear Ana", field))
     }
+
+    @Test func aCommandGivesBackWhatItPrinted() async throws {
+        #expect(try await Shell.run("echo hello; echo there >&2") == "hello\nthere")
+        #expect(try await Shell.run("pwd") == NSHomeDirectory())
+        #expect(try await Shell.run("true") == "It printed nothing.")
+        #expect(try await Shell.run("echo no; exit 3") == "It failed with code 3.\nno")
+        let long = try await Shell.run("seq 1 20000")
+        #expect(long.count <= 4_001 && long.hasSuffix("19999\n20000"))
+    }
+
+    @Test func aCommandCanBeStopped() async throws {
+        let start = ContinuousClock.now
+        await #expect(throws: Problem.self) { try await Shell.run("echo begun; sleep 30", within: .milliseconds(300)) }
+        let task = Task { try await Shell.run("sleep 30 & sleep 30") }
+        try await Task.sleep(for: .milliseconds(300))
+        task.cancel()
+        await #expect(throws: CancellationError.self) { try await task.value }
+        #expect(.now - start < .seconds(5))
+        // What it left running in the background doesn't hold her up.
+        #expect(try await Shell.run("sleep 2 & echo done") == "done")
+        #expect(.now - start < .seconds(5))
+    }
 }

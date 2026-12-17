@@ -16,6 +16,8 @@ public enum ScreenCapture {
     ]
 
     public static var isAllowed: Bool { CGPreflightScreenCaptureAccess() }
+    /// macOS shows its own question the first time, and does nothing later.
+    public static func askForPermission() { _ = CGRequestScreenCaptureAccess() }
 
     /// Also its parts, such as `com.apple.Passwords.MenuBarExtra`.
     static func belongs(_ bundle: String, to app: String) -> Bool { bundle == app || bundle.hasPrefix(app + ".") }

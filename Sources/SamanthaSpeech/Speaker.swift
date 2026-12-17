@@ -12,6 +12,8 @@ public actor Speaker: Voice {
     private struct Piece { var id: Int; let sentence: Sentence, samples: [Float]; var isHanded = false }
 
     private let synthesis: Synthesis
+    /// What speaks when `synthesis` can't.
+    private let fallback: @Sendable (_ sentence: String) -> AsyncThrowingStream<[Float], Error>
     private let output: any SpeechOutput
     private var waiting: [Sentence] = []
     private var making: Sentence?
@@ -26,8 +28,12 @@ public actor Speaker: Voice {
     /// Every sentence she was ever given.
     private var given = 0
 
-    public init(output: any SpeechOutput, synthesis: @escaping Synthesis) {
-        (self.output, self.synthesis) = (output, synthesis)
+    /// Without `fallback`, the voice built into macOS is the second choice.
+    public init(
+        output: any SpeechOutput, fallback: (@Sendable (_ sentence: String) -> AsyncThrowingStream<[Float], Error>)? = nil,
+        synthesis: @escaping Synthesis
+    ) {
+        (self.output, self.synthesis, self.fallback) = (output, synthesis, fallback ?? { SystemVoice.speak($0) })
         (events, send) = AsyncStream.makeStream()
     }
 
@@ -100,8 +106,11 @@ public actor Speaker: Voice {
                 let sentence = waiting.removeFirst()
                 making = sentence
                 // Saying half a sentence twice would be worse than leaving it, so the second voice only covers silence.
-                if await !make(sentence, synthesis(sentence.text, sentence.voice)), !Task.isCancelled {
-                    _ = await make(sentence, SystemVoice.speak(sentence.text))
+                if await !make(sentence, synthesis(sentence.text, sentence.voice)), !Task.isCancelled,
+                    await !make(sentence, fallback(sentence.text)), !Task.isCancelled {
+                    // Without any voice the answer can still be read. This is how long that takes.
+                    let seconds = max(1.5, Double(sentence.text.count) * 0.06)
+                    add([Float](repeating: 0, count: Int(KokoroVoice.sampleRate * seconds)), sentence, isSilent: true)
                 }
                 guard !Task.isCancelled else { return }
                 making = nil
@@ -127,10 +136,10 @@ public actor Speaker: Voice {
 
     // MARK: - Playing
 
-    private func add(_ samples: [Float], _ sentence: Sentence) {
+    private func add(_ samples: [Float], _ sentence: Sentence, isSilent: Bool = false) {
         // Kokoro starts every sentence with about 0.2 s of silence. That is a good pause between two sentences, but
         // before the first one it only makes her slower.
-        let samples = playing.isEmpty ? Silence.trimmingLead(samples, keep: Int(KokoroVoice.sampleRate / 50)) : samples
+        let samples = playing.isEmpty && !isSilent ? Silence.trimmingLead(samples, keep: Int(KokoroVoice.sampleRate / 50)) : samples
         guard !samples.isEmpty else { return }
         playing.append(Piece(id: next(), sentence: sentence, samples: samples))
         announce()

@@ -1,23 +1,44 @@
 import AppKit
 import SamanthaBrain
+import SamanthaCore
 import SwiftUI
+
+enum SettingsPane: String, CaseIterable, Identifiable {
+    case general = "General", profiles = "Profiles", voice = "Voice", ai = "AI", control = "Control", privacy = "Privacy"
+    var id: Self { self }
+    var symbol: String {
+        switch self {
+        case .general: "gearshape"
+        case .profiles: "person.2"
+        case .voice: "waveform"
+        case .ai: "sparkles"
+        case .control: "cursorarrow.click"
+        case .privacy: "hand.raised"
+        }
+    }
+}
 
 /// Made when it is first opened, and kept.
 @MainActor
 final class SettingsWindow {
+    @MainActor @Observable final class Place { var pane = SettingsPane.general }
+
     private let model: AppModel
+    private let place = Place()
     private var window: NSWindow?
 
     init(_ model: AppModel) {
         self.model = model
-        model.openSettings = { [weak self] in self?.show() }
+        model.openSettings = { [weak self] in self?.show($0) }
     }
 
-    private func show() {
+    private func show(_ pane: SettingsPane?) {
         Task { await model.ai.refresh() }
+        model.updates.checkDaily()
+        if let pane { place.pane = pane }
         if window == nil {
-            let new = NSWindow(contentViewController: NSHostingController(rootView: AIPane(ai: model.ai, spent: model.spent)))
-            (new.title, new.styleMask, new.isReleasedWhenClosed) = ("Samantha’s AI", [.titled, .closable], false)
+            let new = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model, place: place)))
+            (new.title, new.styleMask, new.isReleasedWhenClosed) = ("Samantha Settings", [.titled, .closable, .miniaturizable, .fullSizeContentView], false)
             new.center()
             window = new
         }
@@ -26,148 +47,45 @@ final class SettingsWindow {
     }
 }
 
-struct AIPane: View {
-    let ai: AISettings
-    let spent: Spent
+struct SettingsView: View {
+    let model: AppModel
+    @Bindable var place: SettingsWindow.Place
 
     var body: some View {
-        Form {
-            Section {
-                ForEach(Connection.Provider.allCases, id: \.self) { ProviderRow(provider: $0, ai: ai) }
-            } footer: {
-                Text("Keys are kept in your Keychain. What you say goes to the AI in use as text. During a task, so does what is on screen.")
-                    .font(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+        NavigationSplitView(columnVisibility: .constant(.all)) {
+            List(SettingsPane.allCases, selection: Binding { place.pane } set: { place.pane = $0 ?? place.pane }) { pane in
+                Label(pane.rawValue, systemImage: pane.symbol).tag(pane)
             }
-            Section {
-                Picker(selection: Binding { ai.connection.isSmart } set: { ai.setSmart($0) }) {
-                    Text("Fast").tag(false)
-                    Text("Smart").tag(true)
-                } label: {
-                    Text("Fast or smart")
-                    Text("Moves to Smart by itself after two failed tries")
-                }
-                LabeledContent("Used today") { Text("\(spent.tokens) tokens") }
-                Picker(selection: Binding { spent.limit ?? 0 } set: { spent.limit = $0 == 0 ? nil : $0 }) {
-                    Text("Off").tag(0)
-                    ForEach(limits, id: \.self) { Text("\($0) tokens").tag($0) }
-                } label: {
-                    Text("Daily limit")
-                    Text("Instant commands still work when it is reached")
+            .navigationSplitViewColumnWidth(170)
+            .toolbar(removing: .sidebarToggle)
+        } detail: {
+            Group {
+                switch place.pane {
+                case .general: GeneralPane(model: model, preferences: model.preferences)
+                case .profiles: ProfilesPane(model: model, preferences: model.preferences)
+                case .voice: VoicePane(model: model, preferences: model.preferences)
+                case .ai: AIPane(ai: model.ai, spent: model.spent)
+                case .control: ControlPane(preferences: model.preferences)
+                case .privacy: PrivacyPane(model: model, preferences: model.preferences)
                 }
             }
+            .navigationTitle(place.pane.rawValue)
         }
-        .formStyle(.grouped)
-        .frame(width: 540)
-        .fixedSize(horizontal: false, vertical: true)
-        .alert("You’re using your ChatGPT plan", isPresented: Binding { ai.explainsPlan } set: { ai.explainsPlan = $0 }) {
-            Button("Got it") {}
-        } message: {
-            Text("Eligible usage in this app uses your ChatGPT plan. Manage usage in your ChatGPT settings.")
-        }
-    }
-
-    private var limits: [Int] {
-        let usual = [100_000, 250_000, 500_000, 1_000_000, 2_500_000]
-        return spent.limit.map { usual.contains($0) ? usual : (usual + [$0]).sorted() } ?? usual
+        .frame(width: 720, height: 520)
     }
 }
 
-/// One AI: whether it is connected, and its fields while they are open.
-private struct ProviderRow: View {
-    let provider: Connection.Provider
-    let ai: AISettings
-    @State private var key = ""
-
-    private var isInUse: Bool { ai.connection.provider == provider }
-    private var isConnected: Bool { ai.connected.contains(provider) }
-    private var isOpen: Bool { ai.draft?.provider == provider }
-
+/// A few quiet words below a group.
+struct Note: View {
+    let text: String
+    init(_ text: String) { self.text = text }
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            LabeledContent {
-                HStack {
-                    if isInUse, isConnected { Text("In use").foregroundStyle(.secondary) }
-                    if isOpen { Button("Cancel") { key = ""; ai.cancel() } } else { buttons }
-                }
-            } label: {
-                Text(provider.name)
-                Text(about)
-            }
-            if isOpen { fields }
-        }
-        .onChange(of: isOpen) { key = "" }
+        Text(text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
     }
+}
 
-    private var about: String {
-        guard isConnected else { return provider == .chatGPT ? "Uses your ChatGPT plan" : "Not connected" }
-        switch provider {
-        case .claude, .deepSeek: return "Key in your Keychain"
-        case .chatGPT: return (isInUse ? "Using ChatGPT plan" : "Signed in") + (ai.chatGPTName.map { " as \($0)" } ?? "")
-        case .other: return "\(ai.connection.model) at \(URL(string: ai.connection.address)?.host() ?? ai.connection.address)"
-        }
-    }
-
-    @ViewBuilder private var buttons: some View {
-        if isConnected {
-            if !isInUse { Button("Use") { ai.use(provider) } }
-            Menu {
-                if provider == .chatGPT {
-                    Link("Manage usage", destination: URL(string: "https://chatgpt.com/settings/usage")!)
-                    Button("Use a different account") { ai.edit(.chatGPT); ai.signIn() }
-                    Button("Sign out") { ai.disconnect(.chatGPT) }
-                } else {
-                    Button(provider == .other ? "Change…" : "Change key…") { ai.edit(provider) }
-                    Button("Remove key") { ai.disconnect(provider) }
-                }
-            } label: { Image(systemName: "ellipsis").accessibilityLabel("More for \(provider.name)") }
-                .menuIndicator(.hidden)
-                .fixedSize()
-        } else {
-            switch provider {
-            case .chatGPT: Button("Continue with ChatGPT") { ai.edit(.chatGPT); ai.signIn() }
-            case .claude, .deepSeek: Button("Add key") { ai.edit(provider) }
-            case .other: Button("Set up") { ai.edit(provider) }
-            }
-        }
-    }
-
-    @ViewBuilder private var fields: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if provider == .chatGPT {
-                if ai.isChecking {
-                    Text("Sign in on OpenAI’s page in your browser.").foregroundStyle(.secondary)
-                } else {
-                    Button("Continue with ChatGPT") { ai.signIn() }
-                }
-            } else {
-                if provider == .other {
-                    field("Address", \.address, "https://api.openai.com/v1 or localhost:11434")
-                    field("Model", \.model, "Its name on that server")
-                    field("Smart model", \.smartModel, "The same one if empty")
-                }
-                LabeledContent("API key") {
-                    SecureField("API key", text: $key, prompt: Text(ai.draft?.needsKey == false ? "Only if the server asks for one" : "Paste your key"))
-                        .labelsHidden().textFieldStyle(.roundedBorder).onSubmit(connect)
-                }
-                HStack {
-                    if let page = provider.keyPage, ai.draft?.needsKey != false { Link("Get a key", destination: page) }
-                    Spacer()
-                    if ai.isChecking { ProgressView().controlSize(.small) }
-                    Button("Connect", action: connect).buttonStyle(.borderedProminent).disabled(ai.isChecking)
-                }
-            }
-            if let problem = ai.problem {
-                Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
-            }
-        }
-    }
-
-    private func connect() { ai.connect(key: key) }
-
-    private func field(_ name: String, _ part: WritableKeyPath<Connection, String>, _ prompt: String) -> some View {
-        LabeledContent(name) {
-            TextField(name, text: Binding { ai.draft?[keyPath: part] ?? "" } set: { ai.draft?[keyPath: part] = $0 }, prompt: Text(prompt))
-                .labelsHidden().textFieldStyle(.roundedBorder).autocorrectionDisabled()
-        }
-    }
+extension Color {
+    init(_ shade: Accent.RGB) { self.init(.sRGB, red: shade.red, green: shade.green, blue: shade.blue) }
+    /// A profile's colour, as it can be seen here.
+    init(profile hex: String, _ scheme: ColorScheme) { self.init(scheme == .dark ? Accent(hex).onDark : Accent(hex).onLight) }
 }

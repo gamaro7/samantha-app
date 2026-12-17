@@ -43,6 +43,14 @@ extension Action {
         }
     }
 
+    /// Whether it only says something to the user.
+    public var isSpoken: Bool {
+        switch self {
+        case .say, .ask, .done: true
+        default: false
+        }
+    }
+
     /// Whether it names a place in a screenshot.
     public var isByPosition: Bool {
         switch self {

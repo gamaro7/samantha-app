@@ -26,6 +26,8 @@ public struct ScreenMap: Equatable, Sendable {
         return CGPoint(x: area.minX + (CGFloat(x) + 0.5) * area.width / CGFloat(width), y: area.minY + (CGFloat(y) + 0.5) * area.height / CGFloat(height))
     }
 
+    public var pointsPerPixel: CGFloat { area.width / CGFloat(width) }
+
     /// Nil for a position that isn't in the picture.
     public func pixel(_ point: CGPoint) -> (x: Int, y: Int)? {
         guard area.contains(point) else { return nil }

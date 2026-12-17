@@ -1,4 +1,5 @@
 import SamanthaBrain
+import SamanthaControl
 import SamanthaCore
 import SamanthaSession
 import SwiftUI
@@ -48,27 +49,59 @@ package enum Pictures {
         return renderer.nsImage
     }
 
-    /// The AI settings, as they are at first and while a server is being set up.
-    package static func settings(_ scheme: ColorScheme) -> [NSImage] {
+    /// Every pane of the settings, the profile editor and the setup screens, by name.
+    package static func windows(_ store: ProfileStore, _ scheme: ColorScheme) -> [(name: String, image: NSImage)] {
+        let model = AppModel(store)
         var server = Connection(.other)
         (server.address, server.model, server.smartModel) = ("http://example.com:11434", "qwen3-vl:2b", "")
         let problem = AISettings.describe(CompatibleBrain.Server.AddressProblem.notEncrypted)
-        return [
-            AISettings(picture: Connection(), connected: []),
-            AISettings(picture: Connection(), connected: [.claude, .chatGPT], draft: server, problem: problem),
-        ].map { ai in
-            // A form can only be drawn by a real window, which never comes on screen.
-            let host = NSHostingView(rootView: AIPane(ai: ai, spent: Spent()).background(Color(nsColor: .windowBackgroundColor)).environment(\.colorScheme, scheme))
-            let window = NSWindow(contentRect: NSRect(origin: .zero, size: host.fittingSize), styleMask: [.titled], backing: .buffered, defer: false)
-            window.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
-            window.contentView = host
-            host.layoutSubtreeIfNeeded()
-            RunLoop.main.run(until: .now + 0.3)
-            let drawn = host.bitmapImageRepForCachingDisplay(in: host.bounds)!
-            host.cacheDisplay(in: host.bounds, to: drawn)
-            let image = NSImage(size: host.bounds.size)
-            image.addRepresentation(drawn)
-            return image
+        let busy = AISettings(picture: Connection(), connected: [.claude, .chatGPT], draft: server, problem: problem)
+
+        var pictures = SettingsPane.allCases.map { pane in
+            let place = SettingsWindow.Place()
+            place.pane = pane
+            return ("settings-\(pane.rawValue.lowercased())", draw(SettingsView(model: model, place: place), scheme))
         }
+        pictures.append(("settings-ai-busy", draw(AIPane(ai: busy, spent: Spent()).frame(width: 540, height: 620), scheme)))
+        pictures.append(("editor", draw(ProfileEditor(model: model, original: store.profiles[0]), scheme)))
+        pictures.append(("editor-new", draw(ProfileEditor(model: model, original: store.copy(of: store.profiles[1]), isNew: true, wakePhrase: "Hey Friday"), scheme)))
+        for step in 0..<4 {
+            let place = SetupWindow.Place()
+            place.step = step
+            if step == 0 { place.news = "I brought over the settings of the earlier version. These aren’t needed any more: injection_mode." }
+            model.download = step == 2 ? .init(done: 615_000_000, total: 863_000_000, hearing: 483_000_000) : nil
+            pictures.append(("setup-\(step + 1)", draw(SetupView(model: model, place: place), scheme)))
+        }
+        return pictures
+    }
+
+    /// The marks she makes on the screen.
+    package static func marks(_ profile: Profile, _ scheme: ColorScheme) -> NSImage? {
+        let marks: [Computer.Mark] = [
+            .number(7, CGRect(x: 30, y: 30, width: 90, height: 26)), .target(CGRect(x: 180, y: 30, width: 110, height: 30)),
+            .label("Press Search to see the trains", CGRect(x: 60, y: 120, width: 120, height: 30)), .circle(CGPoint(x: 400, y: 80), radius: 40),
+            .arrow(CGPoint(x: 250, y: 200), CGPoint(x: 380, y: 130)),
+        ]
+        let size = CGSize(width: 520, height: 240)
+        let renderer = ImageRenderer(
+            content: MarksView(marks: marks, area: CGRect(origin: .zero, size: size), profile: profile).frame(width: size.width, height: size.height)
+                .background(scheme == .dark ? Color(white: 0.15) : Color(white: 0.95)).environment(\.colorScheme, scheme))
+        renderer.scale = 2
+        return renderer.nsImage
+    }
+
+    /// A form can only be drawn by a real window, which never comes on screen.
+    private static func draw(_ view: some View, _ scheme: ColorScheme) -> NSImage {
+        let host = NSHostingView(rootView: view.background(Color(nsColor: .windowBackgroundColor)).environment(\.colorScheme, scheme))
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: host.fittingSize), styleMask: [.titled], backing: .buffered, defer: false)
+        window.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: .now + 0.3)
+        let drawn = host.bitmapImageRepForCachingDisplay(in: host.bounds)!
+        host.cacheDisplay(in: host.bounds, to: drawn)
+        let image = NSImage(size: host.bounds.size)
+        image.addRepresentation(drawn)
+        return image
     }
 }

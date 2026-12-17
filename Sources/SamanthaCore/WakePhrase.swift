@@ -19,7 +19,9 @@ public struct WakePhrase: Equatable, Sendable {
         let own = Words.normalized(profile.wakePhrase), name = Words.normalized(profile.name)
         let spellings = [own] + profile.wakeVariants.map(Words.normalized)
         // "Hey Jervis" for "Hey Jarvis" also says that "Jervis" is Jarvis.
-        let greeting = own.count > name.count && own.suffix(name.count) == name[...] ? Array(own.dropLast(name.count)) : []
+        let isNamed = own.count > name.count && own.suffix(name.count) == name[...]
+        // "Hey Jarvis" can also wake a profile with another name.
+        let greeting = isNamed ? Array(own.dropLast(name.count)) : own.count > 1 && own[0] == "hey" ? ["hey"] : []
         let names = Set(spellings.compactMap { spelling in
             guard !greeting.isEmpty, spelling.starts(with: greeting) else { return nil }
             return spelling.dropFirst(greeting.count).joined()

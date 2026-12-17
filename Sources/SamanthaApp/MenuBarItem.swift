@@ -76,7 +76,8 @@ final class MenuBarItem: NSObject, NSMenuDelegate {
         }
         add("Profile") {}.submenu = profiles
         menu.addItem(.separator())
-        _ = add("Settings…", ",") { model.openSettings() }
+        _ = add("Settings…", ",") { model.openSettings(nil) }
+        if case .newer(let version, let page) = model.updates.state { _ = add("Version \(version) is available…") { NSWorkspace.shared.open(page) } }
         _ = add("Quit", "q") { NSApp.terminate(nil) }
     }
 

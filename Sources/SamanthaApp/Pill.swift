@@ -5,7 +5,7 @@ import SwiftUI
 
 /// What the pill shows. Nil means it is hidden.
 struct Pill: Equatable {
-    enum Button: String { case stop = "Stop", skip = "Skip", carryOn = "Continue", raiseLimit = "Raise limit", connect = "Connect", signIn = "Sign in again", otherAI = "Other AI", dismiss = "Dismiss", unmute = "Unmute", retry = "Retry", openSettings = "Open Settings" }
+    enum Button: String { case stop = "Stop", skip = "Skip", carryOn = "Continue", raiseLimit = "Raise limit", connect = "Connect", signIn = "Sign in again", otherAI = "Other AI", dismiss = "Dismiss", unmute = "Unmute", retry = "Retry", openSettings = "Open Settings", otherShortcut = "Choose another" }
 
     var form: HerLine.Form
     var text = LiveText()

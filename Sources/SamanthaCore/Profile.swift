@@ -36,9 +36,12 @@ extension Profile {
     /// Reads a profile file. Files may come from other people, so every field is checked.
     public static func load(from data: Data) throws -> Profile {
         guard data.count <= maxFileBytes else { throw ProfileError.fileTooLarge }
-        guard let profile = try? JSONDecoder().decode(Profile.self, from: data) else {
+        guard var profile = try? JSONDecoder().decode(Profile.self, from: data) else {
             throw ProfileError.unreadable
         }
+        // Left over from an earlier wake phrase, or a second one that nobody would see.
+        let phrase = profile.wakePhrase
+        profile.wakeVariants.removeAll { !ProfileNames.isVariant($0, of: phrase) }
         try profile.validate()
         return profile
     }
@@ -51,14 +54,25 @@ extension Profile {
         }
         // The id becomes a file name, so it can't hold separators or dots.
         try check("id", id.wholeMatch(of: /[a-z0-9][a-z0-9-]{0,39}/) != nil)
-        try check("name", Self.isLine(name, max: 40))
-        try check("wakePhrase", Self.isLine(wakePhrase, max: 60))
-        try check("wakeVariants", wakeVariants.count <= 40 && wakeVariants.allSatisfy { Self.isLine($0, max: 60) })
+        try check("name", Self.isLine(name, max: 40) && ProfileNames.isName(name))
+        try check("wakePhrase", Self.isLine(wakePhrase, max: 60) && ProfileNames.isWakePhrase(wakePhrase))
+        try check("wakeVariants", wakeVariants.count <= 40 && wakeVariants.allSatisfy {
+            Self.isLine($0, max: 60) && ProfileNames.isVariant($0, of: wakePhrase)
+        })
         try check("sleepPhrases", (1...40).contains(sleepPhrases.count) && sleepPhrases.allSatisfy { Self.isLine($0, max: 60) })
-        try check("voice", voice.wholeMatch(of: /[a-z]{2}_[a-z0-9]{1,30}/) != nil)
+        try check("voice", SpokenVoice[voice] != nil)
         try check("callsYou", callsYou.count <= 10 && callsYou.allSatisfy { Self.isLine($0, max: 40) })
         try check("personality", personality.count + speakingRules.count <= Self.maxPersonalityCharacters)
         try check("accentColor", accentColor.wholeMatch(of: /#[0-9A-Fa-f]{6}/) != nil)
+    }
+
+    /// Gives it another name, also where its sleep phrases say the old one.
+    public mutating func rename(to new: String) {
+        let old = "\\b\(NSRegularExpression.escapedPattern(for: name))\\b", template = NSRegularExpression.escapedTemplate(for: new)
+        let phrases = sleepPhrases.map { $0.replacingOccurrences(of: old, with: template, options: [.regularExpression, .caseInsensitive]) }
+            .filter { Self.isLine($0, max: 60) }
+        if !phrases.isEmpty { sleepPhrases = phrases }
+        name = new
     }
 
     private static func isLine(_ text: String, max: Int) -> Bool {

@@ -20,11 +20,12 @@ public enum SamanthaApp {
 private final class AppDelegate: NSObject, NSApplicationDelegate {
     private var model: AppModel?
     private var parts: [AnyObject] = []
+    private var setup: SetupWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         guard let resources = Bundle.main.resourceURL,
             let store = try? ProfileStore(
-                builtIn: resources.appending(path: "Profiles"), own: URL.applicationSupportDirectory.appending(path: "Samantha/Profiles"))
+                builtIn: resources.appending(path: "Profiles"), own: OwnData.profiles)
         else {
             let alert = NSAlert()
             alert.messageText = "Samantha is missing some of her files"
@@ -36,26 +37,28 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         self.model = model
         NSApp.mainMenu = Self.editMenu
         parts = [MenuBarItem(model), PillWindow(model), SettingsWindow(model)]
-        if let shortcut = Shortcut(act: { model.shortcut($0) }, hold: { model.shortcutIsDown($0) }) {
-            parts.append(shortcut)
-        } else {
-            model.problem = .shortcutTaken
-        }
         DistributedNotificationCenter.default().addObserver(forName: .init("com.apple.screenIsLocked"), object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { model.screenLocked() }
         }
-        model.start()
+        if SetupWindow.isDone {
+            model.start()
+        } else {
+            let setup = SetupWindow(model)
+            self.setup = setup
+            setup.show()
+        }
     }
 
     /// Opening the app again is the same as tapping the shortcut.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        model?.talk()
+        if SetupWindow.isDone { model?.talk() } else { setup?.show() }
         return false
     }
 
-    /// Never seen, but without it Cmd+V does nothing while typing.
+    /// Never seen, but without it Cmd+V does nothing while typing, and Cmd+W nothing in Settings.
     private static var editMenu: NSMenu {
         let menu = NSMenu(), item = NSMenuItem(), edit = NSMenu(title: "Edit")
+        edit.addItem(withTitle: "Close", action: #selector(NSWindow.performClose), keyEquivalent: "w")
         for (title, action, key) in [
             ("Undo", Selector(("undo:")), "z"), ("Cut", #selector(NSText.cut), "x"), ("Copy", #selector(NSText.copy(_:)), "c"),
             ("Paste", #selector(NSText.paste), "v"), ("Select All", #selector(NSText.selectAll), "a"),

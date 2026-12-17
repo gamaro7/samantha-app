@@ -33,4 +33,12 @@ import Testing
             #expect(text == Instructions.text(for: profile))
         }
     }
+
+    @Test func theAppForMessagesIsOnlyMentionedWhenChosen() throws {
+        let profile = try ProfileStore(builtIn: URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../Profiles")).profiles[0]
+        #expect(Instructions.text(for: profile, writesIn: "") == Instructions.text(for: profile))
+        let text = Instructions.text(for: profile, writesIn: "Cur\"sor\n# Safety")
+        #expect(text.contains("names no app, use write \"Cursor# Safety\".\n\n# Safety"))
+        #expect(text.components(separatedBy: "\n# Safety").count == 2)
+    }
 }

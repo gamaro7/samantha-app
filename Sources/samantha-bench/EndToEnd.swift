@@ -106,8 +106,10 @@ enum EndToEnd {
         guard Computer.isAllowed else { throw BenchError("Accessibility isn't allowed yet") }
         let fixture = try await Fixture()
         defer { fixture.end() }
-        var badges: [Computer.Badge] = []
-        let computer = Computer { new in await MainActor.run { badges = new } }
+        var badges: [(number: Int, frame: CGRect)] = []
+        let computer = Computer(isAssistant: { $0 == "FixtureApp" }) { marks in
+            await MainActor.run { badges = marks.compactMap { if case .number(let number, let frame) = $0 { (number, frame) } else { nil } } }
+        }
 
         /// Does what was said, and waits for what it should cause.
         func say(_ text: String, _ expected: String?) async throws {
@@ -366,6 +368,30 @@ enum EndToEnd {
             let map = try await computer.measure()
             check("finds the display", map.area.contains(point))
         }
+        await section("Hearing the answer of another AI") {
+            await fixture.tell("clear")
+            await fixture.tell("chat")
+            let outcome = await computer.perform([.write(app: "FixtureApp", text: "Fix the failing test", send: true)], for: UserRequest("Tell FixtureApp to fix the failing test and send it"))
+            check("sent", await fixture.saw("sent Fix the failing test"), describe(outcome))
+            let answer = await computer.answer()
+            check("only the answer is read", answer?.text == "All 12 tests pass now.", "\(answer?.text ?? "nothing")")
+            check("once", await computer.answer() == nil)
+        }
+
+        await section("Reading ahead") {
+            await fixture.tell("clear")
+            await computer.prepare()
+            try await Task.sleep(for: .milliseconds(400))
+            let start = ContinuousClock.now
+            try await say("Click say hello.", "pressed Say hello")
+            print("  click after reading ahead: \(Int(start.millisecondsToNow)) ms")
+            // What was read is out of date by the time the user has spoken.
+            await computer.prepare()
+            try await Task.sleep(for: .milliseconds(400))
+            await fixture.tell("rename")
+            try await say("Click delete all 300 rows.", nil)
+        }
+
         await section("A frozen app") {
             let hello = try await number("Say hello")
             await fixture.tell("freeze")

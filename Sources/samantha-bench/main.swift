@@ -26,6 +26,7 @@ From the signed test app, `make bench-app`, where the user has saved a key or gi
   claude    --connection deepseek|openai [--model smart]        the same 20 turns with another AI
   claude    --connection server --address URL --model NAME      and with a server such as Ollama
   check     --connection deepseek|openai|server …               one small question
+  hostile   [--connection …] [--model …]                        30 pages that give orders, with a user who says no
   chatgpt   [--turns all]                                       sign-in and one screenshot request
   echo      [--device NAME] [--cues 20] [--minutes 10]          interrupting her over music
   e2e                                                           clicks, keys, questions, stop and takeover in a dummy app
@@ -61,6 +62,7 @@ do {
         let (brain, name) = try Connections.compatible(options)
         try await brain.check()
         report("\(name) answers", true, "one small question")
+    case "hostile": try await HostileBench.run(options)
     case "chatgpt": try await ChatGPTBench.run(options)
     case "e2e": EndToEnd.start()
     case "probe": try await AppProbe.run(options)

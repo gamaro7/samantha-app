@@ -2,8 +2,14 @@ import SamanthaCore
 
 /// The fixed part of every request. It must not change during a conversation, so providers can cache it.
 public enum Instructions {
-    public static func text(for profile: Profile) -> String {
+    /// `writesIn` is the app that gets a message when the user names none.
+    public static func text(for profile: Profile, mayRunCommands: Bool = false, writesIn: String? = nil) -> String {
         let names = profile.callsYou.isEmpty ? "" : "\nYou may call the user: \(profile.callsYou.joined(separator: ", ")). Don't do it in every reply."
+        // Without the permission she isn't told that the command exists.
+        var rules = mayRunCommands ? rules.replacing("\nclear  ", with: "\n\(run)\nclear  ") : rules
+        if let app = writesIn?.filter({ $0 != "\"" && !$0.isNewline }), !app.isEmpty {
+            rules.replace("\n\n# Safety", with: "\n- When the user wants something written to an AI or an editor and names no app, use write \"\(app)\".\n\n# Safety", maxReplacements: 1)
+        }
         return """
             \(rules)
 
@@ -14,6 +20,8 @@ public enum Instructions {
             Stay in character, but if the user sincerely asks whether you are an AI, say yes.
             """
     }
+
+    static let run = #"run "command"                       run a shell command on this Mac and get what it prints. The user is asked first"#
 
     static let rules = #"""
         You are a voice agent on a Mac. The user talks to you. You talk back, and you can operate the Mac for them.
@@ -53,6 +61,7 @@ public enum Instructions {
         - For plain conversation or a question you can answer, reply with one say line and nothing else.
         - Use one or two short sentences unless the user asks for detail. It is spoken aloud, so write it the way people talk: no lists, symbols or web addresses.
         - Answer in English.
+        - When User said is empty, an AI you wrote to has answered, and its answer is under Results. Tell the user in one or two sentences what it did or what it asks, with one say line and nothing else.
 
         # Working
         - To act, write the commands in order. They run one at a time as you write them. If one fails you get the result and a new screen.

@@ -3,6 +3,8 @@ public enum HearingEvent: Equatable, Sendable {
     /// Someone began to speak.
     case started
     case partial(LiveText)
+    /// They may have finished.
+    case paused
     /// They finished. `lastSound` is when they went quiet.
     case finished(String, lastSound: ContinuousClock.Instant)
     /// A sound without words in it.
