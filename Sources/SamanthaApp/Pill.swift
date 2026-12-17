@@ -1,10 +1,11 @@
 import AppKit
 import SamanthaCore
+import SamanthaSession
 import SwiftUI
 
 /// What the pill shows. Nil means it is hidden.
 struct Pill: Equatable {
-    enum Button: String { case stop = "Stop", skip = "Skip", dismiss = "Dismiss", unmute = "Unmute", retry = "Retry", openSettings = "Open Settings" }
+    enum Button: String { case stop = "Stop", skip = "Skip", carryOn = "Continue", raiseLimit = "Raise limit", connect = "Connect", signIn = "Sign in again", otherAI = "Other AI", dismiss = "Dismiss", unmute = "Unmute", retry = "Retry", openSettings = "Open Settings" }
 
     var form: HerLine.Form
     var text = LiveText()
@@ -16,6 +17,8 @@ struct Pill: Equatable {
     var isTyping = false
     /// Shows two buttons to answer with.
     var question: Question?
+    /// Which one it is. Two can read the same.
+    var number = 0
 
     init(_ form: HerLine.Form, _ text: String, detail: String? = nil, button: Button? = nil, fraction: Double? = nil) {
         (self.form, self.text, self.detail, self.button, self.fraction) = (form, LiveText(final: text), detail, button, fraction)
@@ -23,9 +26,20 @@ struct Pill: Equatable {
 
     init(hearing text: LiveText) { (form, self.text) = (.listening, text) }
 
-    init(asking question: Question) {
+    init(asking question: Question, number: Int = 0) {
         self.init(.needsYou, question.text, detail: question.needsHand ? "A spoken yes isn’t enough for this" : nil)
-        self.question = question
+        (self.question, self.number) = (question, number)
+    }
+
+    init(_ notice: Session.Notice) {
+        let button: Button = switch notice.remedy {
+        case .dismiss: .dismiss
+        case .raiseLimit: .raiseLimit
+        case .connect: .connect
+        case .signIn: .signIn
+        case .otherAI: .otherAI
+        }
+        self.init(.problem, notice.text, button: button)
     }
 
     static let typing: Pill = { var pill = Pill(.paused, ""); pill.isTyping = true; return pill }()
@@ -37,7 +51,7 @@ struct PillView: View {
     var level: () -> Double = { 0.7 }
     var press: (Pill.Button) -> Void = { _ in }
     var type: (String?) -> Void = { _ in }
-    var answer: (Bool) -> Void = { _ in }
+    var answer: (Bool, Int) -> Void = { _, _ in }
 
     @State private var typed = ""
     @FocusState private var isFocused: Bool
@@ -54,7 +68,7 @@ struct PillView: View {
             }
             .padding(.init(top: 8, leading: 14, bottom: 8, trailing: pill.button == nil && !pill.isTyping ? 18 : 10))
             .frame(minHeight: 48)
-            if let question = pill.question { QuestionView(question: question, accent: accent, answer: answer).id(question) }
+            if let question = pill.question { QuestionView(question: question, accent: accent, answer: { answer($0, pill.number) }).id(pill.number) }
         }
         .font(.system(size: 15.5))
         .modifier(Glass())
@@ -118,12 +132,18 @@ private struct QuestionView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let detail = question.detail {
-                Text(detail)
+                let text = Text(detail)
                     .font(.system(size: 15))
-                    .lineLimit(4)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.init(top: 9, leading: 13, bottom: 9, trailing: 13))
                     .frame(maxWidth: .infinity, alignment: .leading)
+                // Nobody should say yes to something they can't see, so all of it is there.
+                ViewThatFits(in: .vertical) {
+                    text
+                    ScrollView { text }.scrollIndicators(.visible)
+                }
+                    .frame(maxHeight: 220)
+                    .fixedSize(horizontal: false, vertical: true)
                     .background(.primary.opacity(0.08), in: .rect(cornerRadius: 12))
             }
             HStack(spacing: 8) {

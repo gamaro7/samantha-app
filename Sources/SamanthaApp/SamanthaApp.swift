@@ -35,7 +35,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         let model = AppModel(store)
         self.model = model
         NSApp.mainMenu = Self.editMenu
-        parts = [MenuBarItem(model), PillWindow(model)]
+        parts = [MenuBarItem(model), PillWindow(model), SettingsWindow(model)]
         if let shortcut = Shortcut(act: { model.shortcut($0) }, hold: { model.shortcutIsDown($0) }) {
             parts.append(shortcut)
         } else {

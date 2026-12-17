@@ -3,7 +3,11 @@ import Foundation
 /// How an action went.
 public enum ActionOutcome: Sendable {
     case done
+    /// What was asked to be read.
+    case text(String)
     case problem(String)
+    /// The app was closed or is frozen, so there is no point in going on.
+    case lost(String)
     /// It needs a yes. `go` carries on from there.
     case question(Question, go: @Sendable () async -> ActionOutcome)
 }
@@ -23,7 +27,7 @@ public struct Question: Hashable, Sendable {
 
     /// Names only what is really on screen, so a tricked AI can't make it sound harmless.
     public init(about action: Action, _ risk: Risk, _ c: ActionContext) {
-        let place = c.site.map { "on \($0)" } ?? "in \(c.app)"
+        let place = c.site.flatMap { $0.isEmpty ? nil : "on \($0)" } ?? "in \(c.app)"
         let named = switch action {
         case .select, .drag: c.destination ?? c.target
         case .key: c.focus ?? c.defaultButton
@@ -33,13 +37,18 @@ public struct Question: Hashable, Sendable {
         let menu: String? = if case .menu(let path) = action { path.last.map(Self.short) } else { nil }
         let thing = menu ?? (label.isEmpty ? nil : label)
         let press = thing.map { "Press “\($0)” \(place)?" }
+        let chosen = c.selection.flatMap { $0.name.isEmpty ? nil : "“\(Self.short($0.name))”" + ($0.count > 1 ? " and \($0.count - 1) more" : "") }
         let hand = risk.needsHand
         switch (risk, action) {
         case (.send, .write(_, let text, _)):
             self.init("Send this\(Self.to(c.recipients)) \(place)?", detail: text, yes: "Send", no: "Don’t send")
         case (.send, .press), (.send, .click), (.send, .menu): self.init(press ?? "Send this \(place)?", yes: "Send", no: "Don’t send")
         case (.send, _): self.init("Send this\(Self.to(c.recipients)) \(place)?", yes: "Send", no: "Don’t send")
-        case (.erase, .key): self.init(label.isEmpty ? "Delete what is selected \(place)?" : "Delete “\(label)”?", yes: "Delete", no: "Keep it", needsHand: hand)
+        case (.erase, .key):
+            // The keyboard can also be in a whole list, whose name says nothing.
+            let isThing = !label.isEmpty && ["row", "cell", "list item", "image", "text", "button"].contains(named?.role)
+            self.init("Delete \(chosen ?? (isThing ? "“\(label)”" : "what is selected \(place)"))?", yes: "Delete", no: "Keep it", needsHand: hand)
+        case (.erase, .menu) where chosen != nil: self.init("“\(thing ?? "")” \(place), for \(chosen!)?", yes: "Go ahead", no: "Keep it", needsHand: hand)
         case (.erase, .drag): self.init("Drop this on “\(label)”?", yes: "Drop it", no: "Keep it", needsHand: hand)
         case (.quit, .key(let combo)) where combo.key == "q": self.init("Quit \(c.app)?", yes: "Quit", no: "Keep it open")
         case (.quit, _) where c.hasUnsavedWork == true: self.init("Close this \(place)? It has unsaved work.", yes: "Close", no: "Keep it open")

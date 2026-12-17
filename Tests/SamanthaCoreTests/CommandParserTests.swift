@@ -4,6 +4,7 @@ import Testing
 @Suite struct CommandParserTests {
     @Test(arguments: [
         ("press #12", Action.press(control: 12)),
+        ("click #12", .press(control: 12)),
         ("click 10 20", .click(x: 10, y: 20, .left)),
         ("click 10 20 right", .click(x: 10, y: 20, .right)),
         ("click 10 20 double", .click(x: 10, y: 20, .double)),
@@ -39,7 +40,7 @@ import Testing
 
     @Test(arguments: [
         "", "Press the button", "press", "press 12", "press #0", "press #-1", "press #12 #13", "press #1x",
-        "PRESS #12", "click 10", "click 10 20 left", "click 10.5 20", "click -1 20", "click 99999 1",
+        "PRESS #12", "click 10", "click #1 2", "click #12 right", "click 10 20 left", "click 10.5 20", "click -1 20", "click 99999 1",
         "click 10 20 right right", "type #4 hello", #"type #4 "unclosed"#, #"type #4 "a" "b""#, #"type "a" #4"#,
         #"type #4 "bad \x escape""#, #"type #4"joined""#, "key", "key cmd+", "key cmd+cmd+t", "key hyper+t",
         "key returns", "key cmd+t now", "scroll down", "scroll #3 600", "scroll down 0", "drag 1 2 3",

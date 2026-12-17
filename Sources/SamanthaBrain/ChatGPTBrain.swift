@@ -9,20 +9,45 @@ public struct ChatGPTBrain: Brain {
 
     private static let base = URL(string: "https://api.openai.com/v1")!
 
+    /// What the plan offers, asked for once.
+    private actor Offer {
+        private var models: [Model] = []
+        func models(_ account: ChatGPTAccount) async throws -> [Model] {
+            if models.isEmpty { models = try await ChatGPTBrain.models(for: account) }
+            return models
+        }
+    }
+
     private let account: ChatGPTAccount
-    private let model: String
+    private let model: String?
+    private let isSmart: Bool
+    private let offer = Offer()
     private let events = EventStream()
     private let runner = TurnRunner()
 
-    public init(account: ChatGPTAccount, model: String) {
-        self.account = account
-        self.model = model
+    /// Without a model it picks one that suits Fast or Smart.
+    public init(account: ChatGPTAccount, model: String? = nil, isSmart: Bool = false) {
+        (self.account, self.model, self.isSmart) = (account, model, isSmart)
+    }
+
+    /// The list says nothing about speed, so this goes by OpenAI's names for its sizes.
+    public static func pick(from models: [Model], isSmart: Bool) -> Model? {
+        let sizes = isSmart ? ["terra", "sol", "astra"] : ["luna", "mini", "terra"]
+        return sizes.lazy.compactMap { size in models.first { $0.id.contains(size) } }.first ?? models.first
+    }
+
+    private func model(for input: TurnInput) async throws -> String {
+        if let model { return model }
+        let models = try await offer.models(account)
+        guard let model = Self.pick(from: models, isSmart: isSmart || input.isSmart) else { throw BrainError.notEligible }
+        return model.id
     }
 
     public static func models(for account: ChatGPTAccount) async throws -> [Model] {
         var request = URLRequest(url: base.appending(path: "models"))
         request.setValue("Bearer \(try await account.accessToken())", forHTTPHeaderField: "Authorization")
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let data: Data, response: URLResponse
+        do { (data, response) = try await URLSession.shared.data(for: request) } catch let error as URLError { throw EventStream.translate(error) }
         guard let http = response as? HTTPURLResponse else { throw BrainError.unavailable }
         guard http.statusCode == 200 else { throw failure(http.statusCode, data, http) }
         let reply = try JSONSerialization.jsonObject(with: data) as? [String: Any]
@@ -50,11 +75,13 @@ public struct ChatGPTBrain: Brain {
         runner.stream { continuation in
             let token = try await account.accessToken()
             let request = try EventStream.post(
-                Self.base.appending(path: "responses"), Self.body(input, model: model),
+                Self.base.appending(path: "responses"), Self.body(input, model: try await model(for: input)),
                 headers: ["Authorization": "Bearer \(token)"])
             try await events.run(request, failure: Self.failure) { event in
                 let response = event["response"] as? [String: Any] ?? [:]
                 switch event["type"] as? String {
+                case "response.output_item.added":
+                    if (event["item"] as? [String: Any])?["type"] as? String == "reasoning" { continuation.yield(.thinking) }
                 case "response.output_text.delta":
                     if let text = event["delta"] as? String { continuation.yield(.text(text)) }
                 case "response.refusal.delta":
@@ -106,7 +133,9 @@ public struct ChatGPTBrain: Brain {
     private static func named(_ error: [String: Any], status: Int, retryAfter: TimeInterval?) -> BrainError {
         let message = error["message"] as? String ?? ""
         switch error["code"] as? String {
-        case "subscription_sharing_usage_limit_exceeded", "rate_limit_exceeded": return .limitReached(retryAfter: retryAfter)
+        // OpenAI says not to guess from this when the plan can be used again.
+        case "subscription_sharing_usage_limit_exceeded": return .limitReached(retryAfter: nil)
+        case "rate_limit_exceeded": return .limitReached(retryAfter: retryAfter)
         case "subscription_sharing_user_not_eligible": return .notEligible
         case "subscription_sharing_usage_unavailable", "subscription_sharing_user_unavailable", "server_error":
             return .unavailable
@@ -114,6 +143,7 @@ public struct ChatGPTBrain: Brain {
         }
         switch status {
         case 401: return .signedOut
+        case 402: return .noCredit
         case 429: return .limitReached(retryAfter: retryAfter)
         case 500...: return .unavailable
         default: return .failed(status: status, message: message)

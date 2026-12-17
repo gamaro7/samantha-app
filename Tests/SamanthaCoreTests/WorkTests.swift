@@ -1,0 +1,61 @@
+import Foundation
+import Testing
+@testable import SamanthaCore
+
+@Suite struct WorkTests {
+    @Test(arguments: [
+        "press #7", "click 300 200", "click 300 200 right", "click 300 200 double", #"type #4 "Hello, \"you\" > a/b""#, "key cmd+shift+t", "scroll down 400", "scroll #3 up 200",
+        "drag 1 2 3 4", "hover #9", #"select #2 "Two""#, "read #5", "copy", "paste", #"open "Safari""#, #"menu "File > Export as PDF…""#, "wait 300",
+        #"write "Cursor" "Fix it" send"#, #"write "Notes" "Milk""#, "look", #"say "Hi.""#, #"ask "Which one?""#, #"done "Done.""#, #"point #3 "Here""#, "circle 1 2 3", "arrow 1 2 3 4", "clear",
+        #"run "ls""#,
+    ])
+    func actionsAreWrittenAsTheyAreRead(_ line: String) throws {
+        let action = try CommandParser.parse(line).get()
+        #expect(try CommandParser.parse(action.line).get() == action)
+        #expect(!action.doing(on: nil).isEmpty)
+    }
+
+    @Test func textWithNewLinesStaysOnOneLine() throws {
+        let action = Action.type(control: 4, text: "one\ntwo\t\"three\" \\ four")
+        #expect(!action.line.contains("\n"))
+        #expect(try CommandParser.parse(action.line).get() == action)
+    }
+
+    @Test func stepsNameTheControl() {
+        let screen = Snapshot(app: "Notes", window: "", controls: [.init(1, "button", "New Note"), .init(2, "text field", "")])
+        #expect(Action.press(control: 1, .left).doing(on: screen) == "Pressing New Note")
+        #expect(Action.type(control: 2, text: "secret").doing(on: screen) == "Typing in a text field", "Never what is typed")
+        #expect(Action.press(control: 9, .left).doing(on: screen) == "Pressing a control")
+    }
+
+    @Test(arguments: [
+        ("Click send", true), ("Could you open the second email?", true), ("Please reply to Ana", true), ("What does this page say?", true), ("Tell Ana I'm late", true),
+        ("What's on my screen?", true), ("What's the capital of Australia?", false), ("Tell me a joke", false), ("How are you?", false), ("What does entropy mean?", false),
+    ])
+    func onlySomeRequestsNeedTheScreen(_ request: String, _ needs: Bool) { #expect(RequestKind.needsScreen(request) == needs) }
+
+    @Test func additionsAreRecognised() {
+        #expect(RequestKind.addition("Also, close the window") == "close the window")
+        #expect(RequestKind.addition("And then press send") == "press send")
+        #expect(RequestKind.addition("Close the window") == nil)
+        #expect(RequestKind.addition("Also") == nil)
+    }
+
+    @Test func limits() {
+        var work = WorkLimits()
+        for _ in 1..<WorkLimits.rounds { work.ended(nil, took: .seconds(1)) }
+        #expect(!work.isReached && !work.needsSmart)
+        work.ended(nil, took: .seconds(1))
+        #expect(work.isReached)
+
+        work = WorkLimits()
+        work.ended(nil, took: WorkLimits.time)
+        #expect(work.isReached)
+
+        work = WorkLimits()
+        for failure in ["a", "b", "a", "b"] { work.ended(failure, took: .zero) }
+        #expect(!work.isReached && work.needsSmart)
+        work.ended("a", took: .zero)
+        #expect(work.isReached)
+    }
+}

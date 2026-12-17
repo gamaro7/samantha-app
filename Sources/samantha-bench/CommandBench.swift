@@ -5,6 +5,10 @@ import SamanthaCore
 /// Twenty turns with the command language, each on a made-up screen.
 enum CommandBench {
     static func run(_ options: Options) async throws {
+        if !options.string("connection", "").isEmpty {
+            let (brain, name) = try Connections.compatible(options)
+            return try await run(brain, name: name)
+        }
         let modes = options.string("thinking", "both") == "both" ? ["off", "lowEffort"] : [options.string("thinking", "off")]
         for mode in modes {
             let brain = try Connections.claude(options.with("thinking", mode))
@@ -12,7 +16,7 @@ enum CommandBench {
         }
     }
 
-    static func run(_ brain: some Brain, name: String) async throws {
+    static func run(_ brain: any Brain, name: String) async throws {
         let instructions = Instructions.text(for: try Stage.store().profiles[0])
         let image = try DrawnScreen.jpeg()
         try await brain.prepare(instructions: instructions)
@@ -52,6 +56,7 @@ enum CommandBench {
                     case .text(let text):
                         if word == nil { word = start.millisecondsToNow }
                         take(reader.add(text))
+                    case .thinking: break
                     case .usage(let used):
                         usage.input += used.input
                         usage.cachedInput += used.cachedInput
@@ -62,8 +67,10 @@ enum CommandBench {
             } catch {
                 print("  ERROR  \(scenario.name): \(error)")
                 // A bad key or a limit won't fix itself between turns.
-                if case BrainError.signedOut = error { throw error }
-                if case BrainError.limitReached = error { throw error }
+                switch error as? BrainError {
+                case .notConnected, .signedOut, .noCredit, .limitReached: throw error
+                default: break
+                }
                 refused += 1
                 continue
             }

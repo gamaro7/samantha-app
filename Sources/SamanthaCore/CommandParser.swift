@@ -37,6 +37,8 @@ public enum CommandParser {
         case "point":
             return give(two(rest, control, text).map { .point(control: $0, label: $1) }, "use: point #12 \"label\"")
         case "click":
+            // Weaker models write this for "press #12", and it can't mean anything else.
+            if let number = one(rest, control) { return .success(.press(control: number)) }
             let usage = "use: click X Y, then right or double if needed"
             guard (2...3).contains(rest.count), let at = numbers(rest.prefix(2)) else { return refuse(usage) }
             var kind = Action.Click.left

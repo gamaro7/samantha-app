@@ -20,7 +20,8 @@ enum TalkBench {
         case "chatgpt":
             let (chatGPT, model) = try await Connections.chatGPT(options)
             (brain, name) = (chatGPT, "ChatGPT \(model)")
-        default: throw BenchError("Use --connection fake, claude or chatgpt")
+        case "deepseek", "openai", "server": (brain, name) = try Connections.compatible(options)
+        default: throw BenchError("Use --connection fake, claude, chatgpt, deepseek, openai or server")
         }
         let questions = try await Questions.load()
         let watched = WatchedBrain(brain: brain), log = watched.log

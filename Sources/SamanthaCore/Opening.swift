@@ -39,6 +39,17 @@ public enum Opening: Equatable, Sendable {
         }
     }
 
+    /// What a name means on this Mac: an app that is there, one of the user's own folders, or a well-known site.
+    /// Nil when it is none of them.
+    public init?(_ name: String, apps: [String], home: URL) {
+        guard let opening = Opening(name) else { return nil }
+        guard case .app(let wanted) = opening else { self = opening; return }
+        let folders = ["downloads", "documents", "desktop", "pictures", "movies", "music", "public", "library"], word = Words.normalized(wanted)
+        if let app = NamedApp.match(wanted, in: apps) { self = .app(app) } else if word == ["home"] { self = .folder(home) } else if
+            word.count == 1, folders.contains(word[0]) { self = .folder(home.appending(path: word[0].capitalized, directoryHint: .isDirectory)) } else if
+            let site = Website.address(named: wanted) { self = .website(site) } else { return nil }
+    }
+
     /// Anything that isn't known to be a document counts as a program. macOS runs a file without an ending in Terminal.
     private static let documents: Set<String> = [
         "pdf", "txt", "md", "rtf", "rtfd", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "pages", "numbers", "key", "csv", "tsv", "json", "xml",
@@ -48,8 +59,16 @@ public enum Opening: Equatable, Sendable {
     ]
 
     public init?(file: URL) {
-        let file = file.standardizedFileURL.resolvingSymlinksInPath()
-        guard let found = try? file.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey]) else { return nil }
+        var file = file.standardizedFileURL.resolvingSymlinksInPath()
+        let facts: Set<URLResourceKey> = [.isDirectoryKey, .isPackageKey, .isAliasFileKey]
+        guard var found = try? file.resourceValues(forKeys: facts) else { return nil }
+        if found.isAliasFile == true {
+            // It can be called `Report.pdf` and point to a script. What counts is what it points to.
+            guard let real = (try? URL(resolvingAliasFileAt: file, options: [.withoutUI, .withoutMounting]))?.standardizedFileURL.resolvingSymlinksInPath(),
+                let values = try? real.resourceValues(forKeys: facts), values.isAliasFile != true
+            else { self = .program(file); return }
+            (file, found) = (real, values)
+        }
         let ending = file.pathExtension.lowercased()
         if ending == "app" {
             let places = ["/Applications/", "/System/Applications/", "/System/Library/CoreServices/", NSHomeDirectory() + "/Applications/"]

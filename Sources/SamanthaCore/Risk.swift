@@ -20,15 +20,15 @@ public enum Risk: Equatable, Sendable {
     public var needsHand: Bool { self == .erase || self == .pay || self == .password }
 
     /// The worse of the two.
-    static func worst(_ a: Risk?, _ b: Risk?) -> Risk? {
-        [.password, .pay, .erase, .command, .quit, .share, .send, .unclear].first { $0 == a || $0 == b }
-    }
+    static func worst(_ a: Risk?, _ b: Risk?) -> Risk? { order.first { $0 == a || $0 == b } }
+    static let order: [Risk] = [.password, .pay, .erase, .command, .quit, .share, .send, .unclear]
 }
 
 extension Risk {
     /// What a button, link or menu item does, judged by its own words. Nil is harmless.
     /// `nearby` is the text around it: "OK" says nothing until you read the question above it.
-    static func of(label: String, nearby: String, mayBeTitle: Bool = false) -> Risk? {
+    /// `further` is the text beyond that, where the total of an order can be. `isCut` says that some of it is missing.
+    static func of(label: String, nearby: String, further: String = "", isCut: Bool = false, mayBeTitle: Bool = false) -> Risk? {
         let isLatin = isLatin(label)
         if symbols.contains(label.trimmingCharacters(in: .whitespaces)) { return nil }
         let hasPrice = label.contains(price)
@@ -53,9 +53,17 @@ extension Risk {
         if let own { return own }
         if backingOut.contains(words.joined(separator: " ")) { return nil }
         let around = split(nearby), isReadable = isLatin && !words.isEmpty
-        if let risk = find(warnings, in: around) { return risk }
-        guard !isReadable || find(vague, in: words) != nil || words == ["get"] else { return nil }
+        let warning = find(warnings, in: around), isVague = !isReadable || find(vague, in: words) != nil || words == ["get"]
+        // "Are you sure you want to delete it?" warns, and also says what OK does.
+        if let warning { return isVague ? worst(warning, find(actions, in: around)) : warning }
+        guard isVague else { return nil }
         if let risk = find(actions, in: around) ?? find(hints, in: around + words) { return risk }
+        if !isReadable || !mild.contains(words[0]) {
+            let beyond = split(further)
+            if let warning = find(warnings, in: beyond) { return worst(warning, find(actions, in: beyond)) }
+            if further.contains(price), find(hints, in: beyond) == .pay { return .pay }
+            if isCut { return .unclear }
+        }
         // Without any text around them, "Next" and "Save" are still clear enough. "OK" isn't.
         return isReadable && (!around.isEmpty || mild.contains(words[0])) ? nil : .unclear
     }

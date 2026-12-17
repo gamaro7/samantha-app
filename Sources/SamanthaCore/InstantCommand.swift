@@ -31,6 +31,16 @@ public enum InstantCommand: Equatable, Sendable {
         default: false
         }
     }
+
+    /// What is on screen has to be read first.
+    public var needsControls: Bool {
+        switch self {
+        case .click(.number, _), .click(.label, _), .showNumbers: true
+        default: false
+        }
+    }
+
+    public var isByNumber: Bool { if case .click(.number, _) = self { true } else { false } }
 }
 
 extension InstantCommand {

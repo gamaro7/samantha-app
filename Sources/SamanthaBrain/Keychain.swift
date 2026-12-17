@@ -24,6 +24,9 @@ public struct Keychain: Sendable {
         return result as? Data
     }
 
+    /// A saved API key.
+    public func key(_ account: String) throws -> String? { try read(account).flatMap { String(data: $0, encoding: .utf8) } }
+
     public func save(_ data: Data, _ account: String) throws {
         var status = SecItemUpdate(query(account) as CFDictionary, [kSecValueData: data] as CFDictionary)
         if status == errSecItemNotFound {

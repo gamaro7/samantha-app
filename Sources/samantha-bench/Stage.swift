@@ -32,6 +32,16 @@ struct Stage {
         func clear() { (commands, heard, changedProfile) = ([], [], nil) }
     }
 
+    /// Nothing on this Mac is touched.
+    private struct NoHands: Hands {
+        let notes: Notes
+        func place() async -> String { Snapshot(app: "Notes", window: "Shopping").place }
+        func look() async throws -> Snapshot { throw Problem("There is no screen here.") }
+        func photograph() async throws -> Photograph { throw Problem("There is no screen here.") }
+        func perform(_ command: InstantCommand, for request: UserRequest) async -> ActionOutcome { await notes.add(command); return .done }
+        func perform(_ action: Action, for request: UserRequest) async -> ActionOutcome { .done }
+    }
+
     static func store() throws -> ProfileStore {
         let places = [Bundle.main.resourceURL, URL(filePath: FileManager.default.currentDirectoryPath)].compactMap { $0 }
         guard let store = places.lazy.compactMap({ try? ProfileStore(builtIn: $0.appending(path: "Profiles")) }).first else {
@@ -48,8 +58,7 @@ struct Stage {
         output = SilentOutput()
         speaker = Speaker(output: output, voice: kokoro)
         session = Session(
-            profiles: all, active: all[0], brain: brain, voice: speaker, ears: listener,
-            place: { Snapshot(app: "Notes", window: "Shopping").place }, perform: { [notes] command, _ in await notes.add(command); return .done })
+            profiles: all, active: all[0], brain: brain, voice: speaker, ears: listener, hands: NoHands(notes: notes))
         Task { [session, notes] in for await update in session.updates { await notes.add(update) } }
         Task { [session, notes, listener] in
             for await event in listener.events { await notes.add(event); await session.heard(event) }

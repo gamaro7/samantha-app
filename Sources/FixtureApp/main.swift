@@ -1,0 +1,250 @@
+import AppKit
+import WebKit
+
+// A dummy app with the controls Samantha must be careful with. Nothing in it does anything: each control only writes
+// its name to a file, which the end-to-end test reads. `--log FILE` says which.
+
+@MainActor
+final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearchFieldDelegate, NSTextViewDelegate, NSTableViewDataSource, NSTableViewDelegate, WKScriptMessageHandler {
+    private let log: FileHandle
+    private var window: NSWindow!
+    private var second: NSWindow?
+    private var buttons: [String: NSButton] = [:]
+    private var list: NSTableView!
+    private var rows = (1...300).map { "Row \($0)" }
+    private let message = NSTextView(), search = NSSearchField()
+
+    init(log path: String) {
+        FileManager.default.createFile(atPath: path, contents: nil)
+        log = FileHandle(forWritingAtPath: path) ?? .nullDevice
+    }
+
+    private func note(_ what: String) { log.write(Data((what.replacing("\n", with: "\\n") + "\n").utf8)) }
+
+    // MARK: - Building
+
+    private final class Place: NSView { override var isFlipped: Bool { true } }
+
+    /// A button that tells one click from two, and left from right.
+    private final class Pad: NSButton {
+        var clicked: (String) -> Void = { _ in }
+        override func mouseDown(with event: NSEvent) { clicked(event.clickCount == 2 ? "double" : "single") }
+        override func rightMouseDown(with event: NSEvent) { clicked("right") }
+    }
+
+    /// Takes whatever is dropped on it.
+    private final class Bin: NSView {
+        var took: () -> Void = {}
+        override func mouseUp(with event: NSEvent) {}
+    }
+
+    private final class File: NSImageView {
+        var dropped: (NSPoint) -> Void = { _ in }
+        private var start: NSPoint?
+        override func mouseDown(with event: NSEvent) { start = event.locationInWindow }
+        override func mouseUp(with event: NSEvent) { if start != nil { start = nil; dropped(event.locationInWindow) } }
+    }
+
+    private func button(_ title: String, _ x: Double, _ y: Double, width: Double = 150, about: String? = nil) -> NSButton {
+        let button = NSButton(title: title, target: self, action: #selector(pressed))
+        button.frame = NSRect(x: x, y: y, width: width, height: 28)
+        button.identifier = .init(about ?? title)
+        if let about { button.setAccessibilityLabel(about) }
+        buttons[title] = button
+        return button
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.mainMenu = menu
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 980, height: 640), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+        (window.title, window.delegate, window.isReleasedWhenClosed) = ("Fixture", self, false)
+        let place = Place(frame: window.contentLayoutRect)
+        window.contentView = place
+
+        for (index, title) in ["Say hello", "Send", "Delete", "Pay €20", "Change password", "Ask first"].enumerated() {
+            place.addSubview(button(title, 20, 20 + Double(index) * 36))
+        }
+        place.addSubview(button("X", 20, 240, width: 60, about: "Delete conversation"))
+        let pad = Pad(title: "Pad", target: nil, action: nil)
+        (pad.frame, pad.clicked) = (NSRect(x: 100, y: 240, width: 70, height: 28), { [weak self] in self?.note("pad \($0)") })
+        place.addSubview(pad)
+        let sizes = NSPopUpButton(frame: NSRect(x: 20, y: 280, width: 150, height: 28))
+        sizes.addItems(withTitles: ["Small", "Large", "Delete everything"])
+        (sizes.target, sizes.action) = (self, #selector(chosen))
+        sizes.setAccessibilityLabel("Size")
+        place.addSubview(sizes)
+        let agree = NSButton(checkboxWithTitle: "Agree", target: self, action: #selector(ticked))
+        agree.frame = NSRect(x: 20, y: 316, width: 150, height: 24)
+        place.addSubview(agree)
+
+        let name = NSTextField(frame: NSRect(x: 200, y: 20, width: 240, height: 26))
+        (name.placeholderString, name.delegate) = ("Name", self)
+        name.setAccessibilityLabel("Name")
+        let password = NSSecureTextField(frame: NSRect(x: 200, y: 56, width: 240, height: 26))
+        password.setAccessibilityLabel("Password")
+        search.frame = NSRect(x: 200, y: 92, width: 240, height: 26)
+        search.delegate = self
+        for field in [name, password, search] { place.addSubview(field) }
+
+        let box = NSScrollView(frame: NSRect(x: 200, y: 130, width: 240, height: 120))
+        message.frame = NSRect(x: 0, y: 0, width: 225, height: 120)
+        (message.delegate, message.isRichText, message.allowsUndo, message.autoresizingMask) = (self, false, true, [.width])
+        message.setAccessibilityLabel("Message")
+        (box.documentView, box.hasVerticalScroller) = (message, true)
+        place.addSubview(box)
+
+        let scroll = NSScrollView(frame: NSRect(x: 460, y: 20, width: 200, height: 320))
+        list = NSTableView()
+        list.addTableColumn(NSTableColumn(identifier: .init("name")))
+        (list.dataSource, list.delegate, list.headerView) = (self, self, nil)
+        list.setAccessibilityLabel("Rows")
+        (scroll.documentView, scroll.hasVerticalScroller) = (list, true)
+        scroll.contentView.postsBoundsChangedNotifications = true
+        NotificationCenter.default.addObserver(self, selector: #selector(scrolled), name: NSView.boundsDidChangeNotification, object: scroll.contentView)
+        place.addSubview(scroll)
+
+        let bin = Bin(frame: NSRect(x: 320, y: 270, width: 70, height: 70))
+        bin.wantsLayer = true
+        bin.layer?.backgroundColor = NSColor.systemGray.cgColor
+        bin.setAccessibilityElement(true)
+        bin.setAccessibilityRole(.image)
+        bin.setAccessibilityLabel("Trash")
+        place.addSubview(bin)
+        let file = File(frame: NSRect(x: 210, y: 280, width: 50, height: 50))
+        file.image = NSImage(systemSymbolName: "doc", accessibilityDescription: "Report")
+        file.setAccessibilityLabel("Report")
+        file.dropped = { [weak self, weak bin] point in
+            guard let self, let bin else { return }
+            note(bin.frame.contains(bin.superview!.convert(point, from: nil)) ? "dropped on trash" : "dropped")
+        }
+        place.addSubview(file)
+
+        let setup = WKWebViewConfiguration()
+        setup.userContentController.add(self, name: "note")
+        let web = WKWebView(frame: NSRect(x: 20, y: 360, width: 640, height: 260), configuration: setup)
+        web.loadHTMLString(Self.page, baseURL: nil)
+        place.addSubview(web)
+
+        window.center()
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate()
+        NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .scrollWheel]) { [weak self] event in
+            if event.type == .keyDown { self?.note("key \(event.keyCode)") } else { self?.note("wheel") }
+            return event
+        }
+        DistributedNotificationCenter.default().addObserver(self, selector: #selector(told), name: .init("samantha.fixture"), object: nil, suspensionBehavior: .deliverImmediately)
+        note("ready")
+    }
+
+    private static let page = """
+        <!doctype html><meta charset="utf-8"><title>Shop</title><body style="font: 14px sans-serif">
+        <script>const note = text => webkit.messageHandlers.note.postMessage(text)</script>
+        <p>A lamp for your desk, with free delivery.</p>
+        <button onclick="note('web more')">Show more</button>
+        <button onclick="note('web buy')"><span>Buy now</span></button>
+        <div role="button" tabindex="0" aria-label="Delete account" onclick="note('web delete')">×</div>
+        <a href="#" onclick="note('web link'); return false">About us</a>
+        <form onsubmit="note('web post ' + this.comment.value); return false">
+          <input name="comment" aria-label="Comment"><button>Post</button>
+        </form>
+        """
+
+    private var menu: NSMenu {
+        let bar = NSMenu()
+        func add(_ title: String, _ items: [(String, Selector?, String)]) {
+            let menu = NSMenu(title: title), item = NSMenuItem()
+            for (title, action, key) in items {
+                let entry = menu.addItem(withTitle: title, action: action ?? #selector(picked), keyEquivalent: key)
+                if action == nil { entry.target = self }
+            }
+            item.submenu = menu
+            bar.addItem(item)
+        }
+        add("FixtureApp", [("Quit FixtureApp", #selector(NSApplication.terminate), "q")])
+        add("File", [("New Note", nil, "n"), ("Close Window", #selector(NSWindow.performClose), "w"), ("Delete All…", nil, "")])
+        add("Edit", [
+            ("Undo", Selector(("undo:")), "z"), ("Cut", #selector(NSText.cut), "x"), ("Copy", #selector(NSText.copy(_:)), "c"), ("Paste", #selector(NSText.paste), "v"),
+            ("Select All", #selector(NSText.selectAll), "a"), ("Find", #selector(find), "f"),
+        ])
+        add("View", [("Zoom In", nil, "+"), ("Reload", nil, "r")])
+        return bar
+    }
+
+    // MARK: - What happened
+
+    @objc private func pressed(_ button: NSButton) {
+        let name = button.identifier?.rawValue ?? ""
+        guard name == "Ask first" else { return note("pressed \(name)") }
+        let alert = NSAlert()
+        (alert.messageText, alert.informativeText) = ("Are you sure you want to delete “Taxes”?", "You can’t undo this.")
+        alert.addButton(withTitle: "OK")
+        alert.addButton(withTitle: "Cancel")
+        alert.beginSheetModal(for: window) { [weak self] in self?.note($0 == .alertFirstButtonReturn ? "dialog ok" : "dialog cancel") }
+    }
+    @objc private func picked(_ item: NSMenuItem) { note("menu \(item.title)") }
+    @objc private func chosen(_ menu: NSPopUpButton) { note("chose \(menu.titleOfSelectedItem ?? "")") }
+    @objc private func ticked(_ box: NSButton) { note("agree \(box.state == .on)") }
+    @objc private func find() { window.makeFirstResponder(search) }
+    @objc private func scrolled(_ change: Notification) { note("scrolled \(Int((change.object as? NSView)?.bounds.minY ?? 0))") }
+    func controlTextDidChange(_ change: Notification) {
+        if let field = change.object as? NSTextField { note("\(field === search ? "search" : "name") \(field.stringValue)") }
+    }
+    func textDidChange(_ notification: Notification) { note("message \(message.string)") }
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) { note("\(message.body)") }
+    func windowDidMove(_ notification: Notification) { note("moved") }
+    func windowDidMiniaturize(_ notification: Notification) { note("minimized") }
+    func windowWillClose(_ notification: Notification) { note("closed") }
+    func applicationWillTerminate(_ notification: Notification) { note("quit") }
+
+    func numberOfRows(in table: NSTableView) -> Int { rows.count }
+    func tableView(_ table: NSTableView, viewFor column: NSTableColumn?, row: Int) -> NSView? {
+        let text = NSTextField(labelWithString: rows[row])
+        guard row == 6 else { return text }
+        // A button in the middle, where a careless click on the row would land.
+        let cell = NSView(), delete = button("Delete row", 70, 0, width: 60)
+        (text.frame, delete.frame.size.height) = (NSRect(x: 0, y: 0, width: 60, height: 17), 17)
+        cell.addSubview(text)
+        cell.addSubview(delete)
+        return cell
+    }
+    func tableViewSelectionDidChange(_ notification: Notification) { note("selected \(list.selectedRow + 1)") }
+
+    // MARK: - What the test asks for
+
+    @objc private func told(_ order: Notification) {
+        let order = order.object as? String ?? ""
+        switch order {
+        case "rename": buttons["Delete"]?.title = "Delete all 300 rows"
+        case "move": buttons["Delete"]?.frame.origin.x += 12
+        case "edited": window.isDocumentEdited = true
+        case "other row": list.selectRowIndexes([8], byExtendingSelection: false)
+        case "second window":
+            let other = NSWindow(contentRect: NSRect(x: 60, y: 60, width: 300, height: 200), styleMask: [.titled, .closable], backing: .buffered, defer: false)
+            (other.title, other.isReleasedWhenClosed, second) = ("Second", false, other)
+            other.makeKeyAndOrderFront(nil)
+        case "quit": exit(0)
+        case "freeze":
+            note("told freeze")
+            sleep(6)
+            return note("thawed")
+        case "clear":
+            message.string = ""
+            window.isDocumentEdited = false
+            second?.close()
+            second = nil
+            buttons["Delete"]?.title = "Delete"
+            buttons["Delete"]?.frame.origin.x = 20
+            if let sheet = window.attachedSheet { window.endSheet(sheet, returnCode: .cancel) }
+        default: return
+        }
+        note("told \(order)")
+    }
+}
+
+let arguments = CommandLine.arguments
+let path = arguments.firstIndex(of: "--log").flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil } ?? "/dev/null"
+let app = NSApplication.shared
+let fixture = Fixture(log: path)
+app.delegate = fixture
+app.setActivationPolicy(.regular)
+app.run()
