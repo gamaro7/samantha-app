@@ -3,7 +3,7 @@
   "id": "jarvis",
   "name": "Jarvis",
   "wakePhrase": "Hey Jarvis",
-  "wakeVariants": [],
+  "wakeVariants": ["Hey Jarbas", "Hey Jarbis", "Hey Jarbus", "Hey Jarbasa", "Page Arvis"],
   "sleepPhrases": ["Jarvis sleep", "standby", "go to sleep Jarvis", "goodbye Jarvis", "bye Jarvis", "that's all Jarvis"],
   "voice": "bm_lewis",
   "callsYou": ["Sir", "Tony"],

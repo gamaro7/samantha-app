@@ -72,7 +72,7 @@ public struct Snapshot: Equatable, Sendable {
         return parts.joined(separator: "\n\n")
     }
 
-    static func quote(_ text: String, _ limit: Int) -> String {
+    public static func quote(_ text: String, _ limit: Int) -> String {
         let short = text.count > limit ? text.prefix(limit - 1) + "…" : Substring(text)
         let encoder = JSONEncoder()
         encoder.outputFormatting = .withoutEscapingSlashes

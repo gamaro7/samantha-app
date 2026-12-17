@@ -8,6 +8,16 @@ Without permissions:
   kokoro    [--version v3|legacy] [--count 500] [--split off]   first audio, stability and voices
   talk      [--connection fake|claude|chatgpt] [--runs 3]       30 spoken questions, last sound to first answer
             [--delay 600] [--model …] [--thinking off|lowEffort]
+  interrupt                                                     20 times talking over her
+  switch                                                        "Switch to Jarvis", and whether he remembers
+  commands  [--voices usual|fresh|mac]                          100 spoken commands, understood exactly
+  shortcut                                                      tapping it mid-conversation, and holding it
+  wake      [--voices usual|fresh|mac]                          100 wake phrases for each profile
+  falsewakes [--hours 8]                                        other people talking for hours
+  idle                                                          processor time while nobody speaks
+  queue                                                         skipping and changing devices at random moments
+  downloads                                                     cut off, damaged, offline and full disk
+  pictures  --to FOLDER                                         the pill in every state, as images
 
 From the signed test app, `make bench-app`, where the user has saved a key or given a permission:
   setup                                                         enter a key, sign in, allow permissions
@@ -31,6 +41,16 @@ do {
     case "parakeet": try await ParakeetBench.run(options)
     case "kokoro": try await KokoroBench.run(options)
     case "talk": try await TalkBench.run(options)
+    case "interrupt": try await TalkBench.interrupt()
+    case "switch": try await TalkBench.switching()
+    case "commands": try await HearingBench.commands(options)
+    case "shortcut": try await HearingBench.shortcut()
+    case "wake": try await HearingBench.wake(options)
+    case "falsewakes": try await HearingBench.falseWakes(options)
+    case "idle": try await HearingBench.idle()
+    case "queue": try await QueueBench.run()
+    case "downloads": try await DownloadBench.run()
+    case "pictures": try drawPictures(to: URL(filePath: options.string("to", ".")))
     case "claude": try await CommandBench.run(options)
     case "chatgpt": try await ChatGPTBench.run(options)
     case "probe": try await AppProbe.run(options)

@@ -29,9 +29,10 @@ public struct SpeechTracker: Sendable {
     public static let startLevel: Float = 0.5
     public static let stayLevel: Float = 0.35
     /// Frames in a row needed to start, so a click or a cough isn't speech.
-    static let framesToStart = 2
+    public static let framesToStart = 2
 
     public let frameMilliseconds: Int
+    public var framesToStart = Self.framesToStart
     public private(set) var isSpeaking = false
     /// Milliseconds since the last frame with speech in it.
     public private(set) var silence = 0
@@ -44,7 +45,7 @@ public struct SpeechTracker: Sendable {
         if probability >= (isSpeaking ? Self.stayLevel : Self.startLevel) {
             run += 1
             silence = 0
-            guard !isSpeaking, run >= Self.framesToStart else { return nil }
+            guard !isSpeaking, run >= framesToStart else { return nil }
             isSpeaking = true
             return .started
         }

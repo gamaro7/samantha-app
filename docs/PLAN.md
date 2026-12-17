@@ -120,7 +120,7 @@ struct SafetyGate { func decide(_ a: Action, _ c: ActionContext) -> Decision } /
   - The AI connection is warmed as you start speaking, and the same session is kept for the whole conversation.
   - She starts speaking after the first sentence. Replies are one or two sentences unless you ask for detail.
   - You can talk over her, and follow up without the wake word.
-- **Languages:** Parakeet understands 25 languages, including Portuguese. Instant commands are English only in version 1; other languages go through the AI. Kokoro in FluidAudio speaks English, Spanish, French, Japanese and Mandarin but **not Portuguese**, so Portuguese replies would use the built-in macOS voice.
+- **Languages:** English only. Parakeet understands 25 languages, but no other language is supported or tested. Decided on 2026-12-18; before that, Portuguese was planned with the macOS voice.
 
 ## 5. Profiles
 

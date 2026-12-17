@@ -10,14 +10,15 @@ public final class VoiceDetector {
 
     static let model = ModelFolder(
         name: "silero-vad-unified-v6.0.0.mlmodelc",
-        source: URL(string: "https://huggingface.co/FluidInference/silero-vad-coreml/resolve/b419383c55c110e2c9271fa6ee0ea83d03c70d96/silero-vad-unified-v6.0.0.mlmodelc")!,
-        files: [
-            ModelFile(path: "analytics/coremldata.bin", bytes: 243, sha256: "2141be60ea0adf7acb1232fbcfaffb2be308ae02e6672d3762aedf36611ea9fd"),
-            ModelFile(path: "coremldata.bin", bytes: 593, sha256: "f460dcdf796b19c04bc38ab6e69601831f634e5e74d499487f0c8fe17ca12f0f"),
-            ModelFile(path: "metadata.json", bytes: 3_232, sha256: "282b1b788b5d4d66d6a70d468464a7ada71d2469a8705526b741fd9ab841295a"),
-            ModelFile(path: "model.mil", bytes: 25_126, sha256: "79eea23c368f3e7edf85af798a953f5b0910e4b08ff48e55fff8545dd05fd047"),
-            ModelFile(path: "weights/weight.bin", bytes: 882_304, sha256: "853cf34740d3f5061f977ebe2976f7c921b064261c9c4753b3a1196f2dba42b4"),
-        ])
+        repository: "FluidInference/silero-vad-coreml", commit: "b419383c55c110e2c9271fa6ee0ea83d03c70d96",
+        path: "silero-vad-unified-v6.0.0.mlmodelc",
+        table: """
+            243 2141be60ea0adf7acb1232fbcfaffb2be308ae02e6672d3762aedf36611ea9fd analytics/coremldata.bin
+            593 f460dcdf796b19c04bc38ab6e69601831f634e5e74d499487f0c8fe17ca12f0f coremldata.bin
+            3232 282b1b788b5d4d66d6a70d468464a7ada71d2469a8705526b741fd9ab841295a metadata.json
+            25126 79eea23c368f3e7edf85af798a953f5b0910e4b08ff48e55fff8545dd05fd047 model.mil
+            882304 853cf34740d3f5061f977ebe2976f7c921b064261c9c4753b3a1196f2dba42b4 weights/weight.bin
+            """)
 
     private let network: MLModel
     private let audio: MLMultiArray
@@ -32,7 +33,8 @@ public final class VoiceDetector {
     }
 
     public static func load() async throws -> sending VoiceDetector {
-        let folder = try await model.ensure(in: ModelStore.root)
+        try await ModelStore.download { _ in }
+        let folder = ModelStore.root.appending(path: model.name)
         let configuration = MLModelConfiguration()
         // Tiny and constant, so the CPU is quicker than handing each frame to the Neural Engine.
         configuration.computeUnits = .cpuOnly

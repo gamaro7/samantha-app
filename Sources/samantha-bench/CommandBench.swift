@@ -13,7 +13,7 @@ enum CommandBench {
     }
 
     static func run(_ brain: some Brain, name: String) async throws {
-        let instructions = Instructions.text(for: try Connections.samantha())
+        let instructions = Instructions.text(for: try Stage.store().profiles[0])
         let image = try DrawnScreen.jpeg()
         try await brain.prepare(instructions: instructions)
 
@@ -98,7 +98,7 @@ enum ChatGPTBench {
         var screen = Scenario.canvas
         screen.imageSize = (DrawnScreen.width, DrawnScreen.height)
         let input = TurnInput(
-            instructions: Instructions.text(for: try Connections.samantha()),
+            instructions: Instructions.text(for: try Stage.store().profiles[0]),
             text: Snapshot.turn("what does the big title say?", on: screen.text), screenshot: .init(jpeg: try DrawnScreen.jpeg()))
         let start = ContinuousClock.now
         var reply = "", first: Double?
