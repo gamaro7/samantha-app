@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Samantha app mockups</title>
+<meta name="claude:search" content="Interactive mockups of Samantha, a voice agent for the Mac. Shows the floating pill in every state on a Mac desktop, the menu bar menu, four setup screens, six settings panes and the profile editor. A reviewer switches profile and light or dark appearance and clicks through states. Also called a UI prototype or design review page.">
+<style>
+:root{
+  --bg:#eceae6;--ink:#1c1b1a;--soft:#5f5b57;--line:#00000017;
+  --win:#fbfaf8;--side:#f1efeb;--field:#fff;--fieldline:#00000024;--row:#ffffff;
+  --glass:#fffffad1;--glassline:#ffffffb8;--glassink:#1c1b1a;--glasssoft:#5a5652;
+  --sky1:#c9d6da;--sky2:#f0dfcd;--h1:#a9bdbd;--h2:#7f9c9b;--h3:#56777a;--h4:#37565c;
+  --shadow:0 18px 50px #1c1b1a33,0 2px 8px #1c1b1a1f;--ok:#2d7a4d;--warn:#a25b00;
+}
+:root[data-look=dark]{
+  --bg:#191b1c;--ink:#f1efec;--soft:#a8a5a1;--line:#ffffff1c;
+  --win:#262829;--side:#1f2122;--field:#313435;--fieldline:#ffffff26;--row:#2e3132;
+  --glass:#2a2d2fcc;--glassline:#ffffff2b;--glassink:#f6f4f1;--glasssoft:#b9b5b0;
+  --sky1:#15242b;--sky2:#3c3a42;--h1:#2c434a;--h2:#213740;--h3:#182a32;--h4:#101d24;
+  --shadow:0 18px 50px #0009,0 2px 8px #0006;--ok:#6cc492;--warn:#f0ad55;
+}
+:root[data-who=samantha]{--acc:#d94f38;--on:#fff}
+:root[data-who=jarvis]{--acc:#1677b3;--on:#fff}
+:root[data-who=alfred]{--acc:#1c6a4f;--on:#fff}
+:root[data-look=dark][data-who=samantha]{--acc:#ff8a75;--on:#3a0f07}
+:root[data-look=dark][data-who=jarvis]{--acc:#86d0f7;--on:#06283a}
+:root[data-look=dark][data-who=alfred]{--acc:#5cbb97;--on:#06281c}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:76px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;overflow-x:clip;transition:background .2s}
+.band{padding:clamp(28px,4vw,56px) max(4vw,16px)}
+.in{max-width:1180px;margin:0 auto}
+h1{font-size:clamp(30px,4.4vw,44px);line-height:1.08;letter-spacing:-.022em;margin:0 0 10px;font-weight:650}
+h2{font-size:clamp(23px,2.8vw,30px);line-height:1.15;letter-spacing:-.016em;margin:0 0 6px;font-weight:650}
+h3{font-size:17px;margin:0;font-weight:600}
+p{margin:0;max-width:68ch}
+.lead{color:var(--soft)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+
+/* review controls */
+.bar{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line);padding:10px max(4vw,16px)}
+.bar .in{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center}
+.seg{display:inline-flex;background:var(--line);border-radius:11px;padding:3px;flex-wrap:wrap}
+.seg button{border:0;background:none;border-radius:8px;padding:8px 14px;min-height:38px;font-size:15px}
+.seg button[aria-pressed=true]{background:var(--win);box-shadow:0 1px 3px #0003;font-weight:600}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px}
+
+/* desktop */
+.desk{position:relative;height:clamp(500px,60vw,640px);border-radius:18px;overflow:hidden;background:linear-gradient(var(--sky1),var(--sky2) 70%);box-shadow:var(--shadow);margin-top:22px}
+.desk>svg.hills{position:absolute;inset:0;width:100%;height:100%}
+.menubar{position:absolute;inset:0 0 auto;height:30px;background:var(--glass);backdrop-filter:blur(18px);color:var(--glassink);display:flex;align-items:center;gap:16px;padding:0 14px;font-size:13.5px;z-index:3}
+.menubar b{font-weight:650}.menubar .r{margin-left:auto;display:flex;gap:14px;align-items:center}
+.mic{display:inline-flex;align-items:center;gap:5px;padding:2px 7px;border-radius:6px}
+.mic.on{background:var(--acc);color:var(--on)}
+.app{position:absolute;left:50%;top:54px;width:min(760px,86%);height:62%;transform:translateX(-50%);background:var(--win);border-radius:12px;box-shadow:var(--shadow);overflow:hidden}
+.lights{display:flex;gap:8px}.lights i{width:12px;height:12px;border-radius:50%;background:#ff5f57}.lights i:nth-child(2){background:#febc2e}.lights i:nth-child(3){background:#28c840}
+.app header{display:flex;gap:14px;align-items:center;padding:11px 14px;border-bottom:1px solid var(--line);font-size:14px}
+.url{flex:1;background:var(--line);border-radius:7px;padding:5px 12px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.page{padding:22px clamp(16px,4vw,36px);display:grid;gap:14px}
+.fake{height:11px;border-radius:6px;background:var(--line)}
+.srch{display:flex;gap:10px}.srch span{flex:1;border:1px solid var(--fieldline);border-radius:9px;padding:9px 12px;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.srch em{font-style:normal;position:relative;background:var(--ink);color:var(--win);border-radius:9px;padding:9px 16px;font-size:14.5px;font-weight:600}
+.ring{display:none;position:absolute;inset:-8px;border:3px solid var(--acc);border-radius:15px;box-shadow:0 0 0 6px color-mix(in srgb,var(--acc) 25%,transparent)}
+.desk[data-s=acting] .ring,.desk[data-s=teach] .ring{display:block}
+.teach{display:none;position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+.tag{display:none;position:absolute;right:0;top:calc(100% + 34px);background:var(--acc);color:var(--on);border-radius:9px;padding:7px 12px;font-size:14px;font-weight:600;white-space:nowrap}
+.tag:before{content:"";position:absolute;right:26px;bottom:100%;width:3px;height:24px;background:var(--acc)}
+.desk[data-s=teach] .tag{display:block}
+.slot{position:absolute;left:0;right:0;bottom:26px;display:flex;justify-content:center;padding:0 14px;z-index:4}
+.desk[data-s=asleep] .slot{visibility:hidden}
+
+/* the pill */
+.pill{display:inline-grid;max-width:min(480px,100%);background:var(--glass);color:var(--glassink);border:1px solid var(--glassline);border-radius:24px;backdrop-filter:blur(26px) saturate(1.5);box-shadow:0 10px 34px #0000003d,inset 0 1px 0 #ffffff40;font-size:15.5px;line-height:1.35;overflow:hidden}
+.pill .top{display:flex;align-items:center;gap:12px;padding:8px 10px 8px 14px;min-height:48px}
+.pill svg{flex:none;width:68px;height:30px;overflow:visible}
+.pill path{fill:none;stroke:var(--acc);stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
+.pill .txt{padding-right:8px}.pill .txt small{display:block;font-size:13px;color:var(--glasssoft)}
+.pill .un{opacity:.5}
+.pill .more{padding:0 14px 14px;display:grid;gap:12px}
+.pill q{quotes:none;display:block;background:color-mix(in srgb,var(--glassink) 8%,transparent);border-radius:12px;padding:9px 13px;font-size:15px}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.b{border:0;border-radius:11px;min-height:36px;padding:7px 15px;background:color-mix(in srgb,var(--ink) 11%,transparent);font-size:15px;font-weight:550;white-space:nowrap;flex:none}
+.b.go{background:var(--acc);color:var(--on)}
+.b.tiny{min-height:32px;padding:4px 12px;font-size:14px;border-radius:16px;flex:none}
+.acts .b{flex:1 0 auto}
+.count{height:3px;border-radius:2px;background:color-mix(in srgb,var(--glassink) 14%,transparent);overflow:hidden}
+.count i{display:block;height:100%;width:64%;background:var(--acc)}
+.pill input{border:0;background:none;outline:0;width:min(290px,48vw);font-size:16px}
+.pick{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.pick button{border:1px solid var(--fieldline);background:var(--win);border-radius:10px;min-height:40px;padding:7px 14px;font-size:15px}
+.pick button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.why{margin-top:14px;min-height:3em}
+
+/* lines */
+.lines{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:26px 20px;margin-top:24px}
+.lines svg{width:100%;max-width:150px;height:60px;overflow:visible;display:block}
+.lines path{fill:none;stroke:var(--acc);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.lines span{display:block;color:var(--soft);font-size:15px}
+
+/* windows */
+.win{background:var(--win);border-radius:14px;box-shadow:var(--shadow);overflow:hidden;font-size:15px}
+.win>header{display:flex;align-items:center;gap:14px;padding:13px 15px}
+.four{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:30px;margin-top:24px}
+.four .win{display:flex;flex-direction:column;min-height:500px}
+.body{padding:8px clamp(18px,3vw,30px) 22px;display:grid;gap:16px;align-content:start;flex:1}
+.body h3{font-size:22px;letter-spacing:-.01em;line-height:1.2}
+.foot{display:flex;justify-content:space-between;align-items:center;padding:14px clamp(18px,3vw,30px) 20px}
+.steps{display:flex;gap:6px}.steps i{width:7px;height:7px;border-radius:50%;background:var(--fieldline)}.steps i.on{background:var(--acc);width:20px;border-radius:4px}
+.who{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.who button{border:2px solid transparent;background:var(--side);border-radius:13px;padding:14px 8px;display:grid;gap:3px;justify-items:center;font-size:15px}
+.who button[aria-pressed=true]{border-color:var(--acc)}
+.who svg{width:58px;height:26px;overflow:visible}.who path{fill:none;stroke-width:3;stroke-linecap:round}
+.who small,.sub{color:var(--soft);font-size:14px}
+.fld{display:grid;gap:5px}.fld>span{font-weight:550}
+.inp{border:1px solid var(--fieldline);background:var(--field);border-radius:9px;min-height:38px;padding:7px 11px;width:100%}
+textarea.inp{min-height:132px;resize:vertical;line-height:1.45}
+.group{background:var(--row);border:1px solid var(--line);border-radius:12px}
+.group>div{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:11px 14px;min-height:50px}
+.group>div+div{border-top:1px solid var(--line)}
+.group small{display:block;color:var(--soft);font-size:13.5px;line-height:1.35}
+.val{color:var(--soft);text-align:right;flex:none;max-width:55%}
+.ok{color:var(--ok);font-weight:550;flex:none}
+.sw{flex:none;width:42px;height:25px;border-radius:14px;background:var(--fieldline);border:0;position:relative;padding:0}
+.sw:after{content:"";position:absolute;top:2px;left:2px;width:21px;height:21px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0005;transition:left .15s}
+.sw[aria-checked=true]{background:var(--acc)}.sw[aria-checked=true]:after{left:19px}
+.prog{height:6px;border-radius:3px;background:var(--fieldline);overflow:hidden;margin-top:7px}.prog i{display:block;height:100%;background:var(--acc)}
+.sent{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.sent ul{margin:4px 0 0;padding-left:18px;color:var(--soft);font-size:14px}
+.set{display:grid;grid-template-columns:190px minmax(0,1fr);min-height:560px;margin-top:24px}
+.set nav{background:var(--side);padding:14px 10px;display:flex;flex-direction:column;gap:2px;border-right:1px solid var(--line)}
+.set nav .lights{padding:2px 6px 14px}
+.set nav button{border:0;background:none;text-align:left;border-radius:8px;min-height:36px;padding:6px 11px}
+.set nav button[aria-pressed=true]{background:var(--acc);color:var(--on)}
+.pane{padding:20px clamp(16px,3vw,30px) 28px;display:grid;gap:16px;align-content:start}
+.pane h3{font-size:20px}
+.chips{display:flex;flex-wrap:wrap;gap:7px}.chips span{background:var(--side);border:1px solid var(--line);border-radius:8px;padding:4px 10px;font-size:14px}
+.sws{display:flex;gap:9px}.sws i{width:28px;height:28px;border-radius:50%;border:2px solid var(--win);box-shadow:0 0 0 1px var(--fieldline)}.sws i.on{box-shadow:0 0 0 3px var(--ink)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:34px;align-items:start;margin-top:24px}
+.menu{background:var(--glass);border:1px solid var(--glassline);box-shadow:var(--shadow);border-radius:12px;padding:6px;font-size:15px;max-width:330px;color:var(--glassink)}
+.menu div{display:flex;justify-content:space-between;gap:12px;padding:6px 11px;border-radius:7px}
+.menu div.h{background:var(--acc);color:var(--on)}
+.menu hr{border:0;border-top:1px solid var(--line);margin:5px 10px}
+.menu .n{color:var(--glasssoft);font-size:14px}
+.wall{padding:26px;border-radius:16px;background:linear-gradient(160deg,var(--sky1),var(--h2))}
+.ed{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:14px 18px}
+.full{grid-column:1/-1}
+.three{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.three i{width:26px;height:26px;border-radius:50%;border:2px solid var(--fieldline);display:grid;place-items:center;font-style:normal;font-size:13px}.three i.on{background:var(--acc);border-color:var(--acc);color:var(--on)}
+@media(max-width:640px){.set{grid-template-columns:1fr}.set nav{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}.set nav .lights{display:none}.set nav button{flex:none}.menubar .hide{display:none}.seg button{padding:8px 11px}}
+@media(prefers-reduced-transparency:reduce){.pill,.menu,.menubar{background:var(--win);backdrop-filter:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="band" style="padding-bottom:20px"><div class="in">
+<h1>Samantha app mockups</h1>
+<p class="lead">She is one line. It ripples when you talk, loops while she thinks, reaches out when she acts and swells when she speaks. Everything else stays out of the way. Names, messages and steps below are samples.</p>
+</div></div>
+<div class="bar"><div class="in">
+<div class="seg" id="who" role="group" aria-label="Profile"></div>
+<div class="seg" id="look" role="group" aria-label="Appearance"><button data-v="light">Light</button><button data-v="dark">Dark</button></div>
+</div></div>
+
+<section class="band"><div class="in">
+<h2>The pill</h2>
+<p class="lead">It floats at the bottom centre of the active display and grows only when there is something to read or answer. Pick a state.</p>
+<div class="desk" id="desk" data-s="listening">
+  <svg class="hills" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <path fill="var(--h1)" d="M0 330C160 250 300 300 450 330S760 250 1000 300V600H0Z"/>
+    <path fill="var(--h2)" d="M0 410C200 340 330 400 520 400S820 330 1000 390V600H0Z"/>
+    <path fill="var(--h3)" d="M0 480C150 440 380 500 560 470S860 440 1000 480V600H0Z"/>
+    <path fill="var(--h4)" d="M0 550C240 500 400 560 640 535S900 520 1000 545V600H0Z"/>
+  </svg>
+  <div class="menubar"><b>Safari</b><span class="hide">File</span><span class="hide">Edit</span><span class="hide">View</span>
+    <div class="r"><span class="mic" id="mic"></span><span>Thu 14:20</span></div></div>
+  <div class="app"><header><div class="lights"><i></i><i></i><i></i></div><div class="url">trains.example.com</div></header>
+    <div class="page"><h3>Where to?</h3>
+      <div class="srch"><span>Rome to Florence, Friday</span><em>Search<b class="ring"></b><b class="tag">Press this to see the trains</b></em></div>
+      <div class="fake" style="width:72%"></div><div class="fake" style="width:88%"></div><div class="fake" style="width:54%"></div></div></div>
+  <div class="slot"><div class="pill" id="pill"></div></div>
+</div>
+<div class="pick" id="states" role="group" aria-label="State"></div>
+<p class="why" id="why"></p>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="in">
+<h2>One line, seven shapes</h2>
+<p class="lead">Each state has its own shape, so colour is never the only clue. With Reduce Motion on, the shapes hold still, as they would in a photo.</p>
+<div class="lines" id="lines"></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="in">
+<h2>Setup</h2>
+<p class="lead">Four short screens, once. You can skip the last one: instant commands work without an AI.</p>
+<div class="four">
+  <div class="win"><header><div class="lights"><i></i><i></i><i></i></div></header><div class="body">
+    <h3>Who would you like to talk to?</h3><div class="who" id="pickwho"></div>
+    <label class="fld"><span>What should I call you?</span><input class="inp" id="callme"></label>
+    <p class="sub">You can change this later, or make a profile of your own.</p></div>
+    <div class="foot"><div class="steps"><i class="on"></i><i></i><i></i><i></i></div><button class="b go">Continue</button></div></div>
+  <div class="win"><header><div class="lights"><i></i><i></i><i></i></div></header><div class="body">
+    <h3>Three permissions</h3>
+    <div class="group"><div><span>Microphone<small>To hear you. Without it, you can still type.</small></span><span class="ok">Allowed</span></div>
+    <div><span>Accessibility<small>To press buttons and type for you. Without it, I can talk but not act.</small></span><button class="b go">Allow</button></div>
+    <div><span>Screen Recording<small>To see apps that don't describe their buttons. macOS may ask to reopen the app.</small></span><button class="b">Allow</button></div></div>
+    <p class="sub">macOS asks you to confirm each one. You can turn them off in System Settings at any time.</p></div>
+    <div class="foot"><div class="steps"><i></i><i class="on"></i><i></i><i></i></div><button class="b go">Continue</button></div></div>
+  <div class="win"><header><div class="lights"><i></i><i></i><i></i></div></header><div class="body">
+    <h3>Downloading my ears and voice</h3>
+    <div class="group"><div><span style="flex:1">Listening<small>483 MB, done</small><div class="prog"><i style="width:100%"></i></div></span></div>
+    <div><span style="flex:1">Voice<small>212 of 380 MB, about a minute left</small><div class="prog"><i style="width:56%"></i></div></span></div></div>
+    <p class="sub">This happens once. Afterwards I hear and speak without the internet, and your voice never leaves this Mac.</p></div>
+    <div class="foot"><div class="steps"><i></i><i></i><i class="on"></i><i></i></div><button class="b">Continue in background</button></div></div>
+  <div class="win"><header><div class="lights"><i></i><i></i><i></i></div></header><div class="body">
+    <h3>Connect an AI</h3>
+    <div class="group"><div><span>Claude<small>API key, billed by Anthropic</small></span><span class="val">Selected</span></div>
+    <div><span>ChatGPT<small>Uses your ChatGPT plan</small></span><button class="b">Continue with ChatGPT</button></div>
+    <div><span>DeepSeek, OpenAI or a local model<small>API key or address</small></span><button class="b">Set up</button></div></div>
+    <div class="fld"><span>Claude API key</span><div class="inp" style="color:var(--soft)">Paste your key (not active in this mockup)</div></div>
+    <p class="sub">Saved in your Keychain. <a href="https://platform.claude.com/settings/keys" style="color:inherit">Get a key</a></p>
+    <div class="sent"><div><b>Sent to Anthropic</b><ul><li>What you say, as text</li><li>The name of the app and window in front</li><li>Its buttons and text, when you give me a task</li><li>A screenshot, only when I need to look</li></ul></div>
+    <div><b>Never sent</b><ul><li>Your voice</li><li>Password fields</li><li>Password managers and apps you exclude</li></ul></div></div></div>
+    <div class="foot"><div class="steps"><i></i><i></i><i></i><i class="on"></i></div><span class="acts"><button class="b">Skip for now</button><button class="b go">Connect</button></span></div></div>
+</div></div></section>
+
+<section class="band" style="padding-top:0"><div class="in">
+<h2>Settings</h2>
+<p class="lead">Six panes. The sidebar works.</p>
+<div class="win set"><nav id="tabs"></nav><div class="pane" id="pane"></div></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="in">
+<div class="two">
+<div><h2>Profile editor</h2><p class="lead">Opens from the Profiles pane. A new wake phrase is tried three times before it is saved.</p>
+<div class="win" style="margin-top:20px"><header><div class="lights"><i></i><i></i><i></i></div><b id="edname"></b></header>
+<div class="body ed" style="display:grid">
+  <label class="fld"><span>Name</span><input class="inp" id="f-name"></label>
+  <label class="fld"><span>Calls you</span><input class="inp" id="f-calls"></label>
+  <div class="fld"><span>Voice</span><div style="display:flex;gap:8px"><select class="inp" id="f-voice" aria-label="Voice"></select><button class="b">Play</button></div></div>
+  <div class="fld"><span>Colour</span><div class="sws" id="sws"></div></div>
+  <label class="fld"><span>Wake phrase</span><input class="inp" id="f-wake"></label>
+  <div class="fld"><span>Say it three times</span><div class="three"><i class="on">✓</i><i class="on">✓</i><i>3</i><span class="sub">Heard twice. Once more.</span></div></div>
+  <label class="fld full"><span>Personality</span><textarea class="inp" id="f-pers"></textarea><span class="sub" id="f-left" style="font-weight:400"></span></label>
+  <p class="sub full">A profile changes style only. It can't change what needs your approval, permissions, the AI or shortcuts.</p></div>
+<div class="foot"><button class="b">Reset to original</button><span class="acts"><button class="b">Cancel</button><button class="b go">Save</button></span></div></div></div>
+<div><h2>Menu bar</h2><p class="lead">The icon fills with the profile's colour while the microphone is on, and is struck through when muted.</p>
+<div class="wall" style="margin-top:20px"><div class="menu" id="menu"></div></div></div>
+</div></div></section>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],R=document.documentElement;
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const P={
+ samantha:{n:'Samantha',c:['#d94f38','#ff8a75'],v:'Aoede, American',w:'Hey Samantha',y:'Theodore',k:'Warm, playful',say:'You have two meetings left, Theodore. Nothing scary.',p:'Cheeky and cheerful: light, upbeat energy with playful teasing.\nWarm, curious and emotionally attuned.\nKeep replies to one or two sentences unless asked for detail.'},
+ jarvis:{n:'Jarvis',c:['#1677b3','#86d0f7'],v:'Lewis, British',w:'Hey Jarvis',y:'Sir, Tony',k:'Dry British wit',say:'Two meetings remain, sir. I have kept the painful one for last.',p:'Dry British wit: understated humour, deadpan delivery.\nComposed, efficient and loyal.\nKeep replies to one or two sentences unless asked for detail.'},
+ alfred:{n:'Alfred',c:['#1c6a4f','#5cbb97'],v:'George, British',w:'Hey Alfred',y:'Sir, Master Wayne',k:'Refined, sardonic',say:'Two meetings, sir, and then I suggest some supper.',p:'Impeccable British butler: refined, dignified, never stuffy.\nQuietly concerned about late hours.\nKeep replies to one or two sentences unless asked for detail.'}};
+let who='samantha',state='listening',tab='General';
+const still=matchMedia('(prefers-reduced-motion:reduce)');
+
+/* her line: 68 x 30, drawn per state */
+function line(s,t){
+ const pts=[],n=34,S=Math.sin;
+ if(s==='thinking'){for(let i=0;i<=40;i++){const a=i/40*Math.PI*1.75+t*3.4;pts.push([34+20*Math.cos(a),15+11*S(2*a)/1.15])}}
+ else if(s==='acting'){const p=still.matches?.75:(t*.7)%1,e=8+42*Math.min(1,p*1.5);return `M4 15H${e.toFixed(1)}M${(e-6).toFixed(1)} 9L${e.toFixed(1)} 15L${(e-6).toFixed(1)} 21M62 11a4 4 0 1 0 .01 0`}
+ else if(s==='paused')return 'M4 15H27M41 15H64';
+ else if(s==='muted')return 'M4 15H64M24 25L44 5';
+ else if(s==='problem')return 'M4 15H25L30 7L38 23L43 15H64';
+ else for(let i=0;i<=n;i++){const u=i/n,env=S(Math.PI*u);let y=0;
+  if(s==='listening')y=env*(6*S(u*26+t*9)+4.5*S(u*43-t*13))*(.65+.35*S(t*3.1));
+  if(s==='speaking')y=env*11*S(u*9.4-t*5)*(.75+.25*S(t*2.3));
+  if(s==='needs')y=-12*Math.exp(-((u-.5)**2)/.012)*(.8+.2*S(t*2.6));
+  pts.push([4+60*u,15+y])}
+ return 'M'+pts.map(p=>p[0].toFixed(1)+' '+p[1].toFixed(1)).join('L')}
+const svg='<svg viewBox="0 0 68 30" aria-hidden="true"><path></path></svg>';
+
+const S={
+ asleep:['Asleep','',()=>'' ,'Hidden. Only the wake phrase is listened for, on this Mac. The menu bar icon stays.'],
+ listening:['Listening','listening',()=>row('Search for trains to Florence <span class="un">on fri</span>'),'Your words appear as you say them. Words still being worked out are faint.'],
+ thinking:['Thinking','thinking',()=>row('Thinking',b('Stop')),'Shown until the first step or word arrives. After 8 seconds it says “Still waiting”.'],
+ acting:['Acting','acting',()=>row('Pressing Search<small>Step 3</small>',b('Stop')),'A soft ring marks where she is about to act. Esc twice, “stop” or the button halts everything.'],
+ speaking:['Speaking','speaking',()=>row(esc(P[who].say),b('Skip')),'The reply is shown as she says it. Talk over her at any time.'],
+ needs:['Needs you','needs',()=>row('Send this to Priya in Messages?')+more('<q>Running ten minutes late. Start without me.</q>','Don’t send','Send')+'','For sending and posting. Say yes or no, or click. After 20 seconds the answer is no.'],
+ click:['Needs a click','needs',()=>row('Delete “Budget 2025.xlsx”?<small>A spoken yes isn’t enough for this</small>')+more('','Keep it','Delete'),'For deleting, paying and passwords. Only a click or key press counts.'],
+ paused:['Paused','paused',()=>row('Paused while you use the mouse',b('Continue')),'Moving the mouse or typing takes over at once. She waits for “continue” or a new request.'],
+ muted:['Muted','muted',()=>row('Microphone off',b('Unmute')),'Appears briefly when you mute, then only the struck-through menu bar icon remains.'],
+ problem:['Problem','problem',()=>row('No internet. Instant commands still work.',b('Dismiss')),'Every problem says what happened and what still works.'],
+ type:['Typing','paused',()=>row('<input id="ask" aria-label="Type a request" placeholder="Ask '+P[who].n+'">',b('Send')),'Tap the shortcut twice to type. This is the only state that takes the keyboard.'],
+ teach:['Teaching','speaking',()=>row('Press Search to see the trains.',b('Next')),'When you ask how to do something, she points and labels instead of clicking.']};
+const b=t=>`<button class="b tiny">${t}</button>`,row=(h,x='')=>`<div class="top">${svg}<div class="txt">${h}</div>${x}</div>`;
+const more=(q,no,yes)=>`<div class="more">${q}<div class="acts"><button class="b">${no}</button><button class="b go">${yes}</button></div><div class="count" title="20 seconds to answer"><i></i></div></div>`;
+
+const glyph=m=>`<svg width="17" height="15" viewBox="0 0 17 15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M1 7.5c1.6-7 3-7 4.5 0s3 7 4.500 0 3-7 4.500 0"/>${m?'<path d="M3 14L14 1"/>':''}</svg>`;
+function drawPill(){const s=S[state];$('#pill').innerHTML=s[2]();$('#desk').dataset.s=state;$('#why').textContent=s[3];
+ const on=!['asleep','muted'].includes(state);$('#mic').className='mic'+(on?' on':'');$('#mic').innerHTML=glyph(state==='muted');$('#mic').title=on?'Microphone on':'Microphone off or waiting for the wake phrase';
+ $$('#states button').forEach(e=>e.setAttribute('aria-pressed',e.dataset.v===state))}
+
+const sw=(on,l)=>`<button class="sw" role="switch" aria-checked="${on}" aria-label="${l}"></button>`;
+const r=(t,s,v)=>`<div><span>${t}${s?`<small>${s}</small>`:''}</span>${v}</div>`,val=t=>`<span class="val">${t}</span>`,g=(...x)=>`<div class="group">${x.join('')}</div>`;
+const T={
+ General:()=>g(r('Shortcut','Tap to talk, hold to push to talk, tap twice to type',val('⌃ ⌥ Space')),r('Open at login','',sw(true,'Open at login')),r('Chimes','When she wakes, sleeps or is stopped',sw(true,'Chimes')))+g(r('Version 1.0','Up to date. Checked today',`<button class="b">Check now</button>`)),
+ Profiles:()=>g(...Object.entries(P).map(([k,p])=>r(`<i class="dot" style="background:var(--c-${k})"></i>${p.n}`,`“${p.w}”. ${p.k}`,`<span class="acts" style="flex:none">${k===who?val('In use'):`<button class="b" data-use="${k}">Use</button>`}<button class="b">Edit</button></span>`)))+g(r('Let more than one answer','Each answers to its own name. This can wake them by mistake more often',sw(false,'Let more than one answer')))+`<div class="acts" style="max-width:420px"><button class="b">New profile</button><button class="b">Import</button><button class="b">Export</button></div>`,
+ Voice:()=>g(r('Wake phrase',`Listens for “${P[who].w}” on this Mac only`,sw(true,'Wake phrase')),r('Stay awake for','After you stop talking',val('1 minute')))+g(r('Microphone','',val('System default')),r('Speaker','',val('System default')),r('Interrupt by talking','Talk over her and she goes quiet',sw(true,'Interrupt by talking'))),
+ AI:()=>g(r('Claude','Connected. Key in your Keychain',val('In use')),r('ChatGPT','Not connected','<button class="b">Continue with ChatGPT</button>'),r('DeepSeek','Not connected','<button class="b">Add key</button>'),r('OpenAI or a local model','Not connected','<button class="b">Set up</button>'))+g(r('Fast or smart','Moves to Smart by itself after two failed tries',val('Fast')),r('Used today','48,200 tokens',val('')),r('Daily limit','Instant commands still work when it is reached',val('Off'))),
+ Control:()=>g(r('Ask before','Deleting, paying and passwords always ask',val('Risky actions')),r('Only work in one app','',val('Any app')),r('Pointer speed','',val('Normal')),r('Terminal commands','She shows the command and always asks first',sw(false,'Terminal commands')))+`<div class="fld"><span>Apps she never looks at</span><div class="chips"><span>Passwords</span><span>1Password</span><span>Bitwarden</span><button class="b tiny">Add app</button></div></div>`,
+ Privacy:()=>g(r('Keep transcripts','Off by default. Saved only on this Mac',sw(false,'Keep transcripts')),r('What is sent to your AI','Your words as text, and what is on screen during a task','<button class="b">See details</button>'))+g(r('Delete my data','Removes models, keys, settings and logs','<button class="b">Delete…</button>'))};
+function drawPane(){$('#tabs').innerHTML='<div class="lights"><i></i><i></i><i></i></div>'+Object.keys(T).map(k=>`<button data-t="${k}" aria-pressed="${k===tab}">${k}</button>`).join('');$('#pane').innerHTML=`<h3>${tab}</h3>`+T[tab]()}
+
+function drawWho(){const p=P[who],dark=R.dataset.look==='dark';R.dataset.who=who;
+ for(const k in P)R.style.setProperty('--c-'+k,P[k].c[+dark]);
+ $$('#who button,#pickwho button').forEach(e=>e.setAttribute('aria-pressed',e.dataset.v===who));
+ $$('#look button').forEach(e=>e.setAttribute('aria-pressed',e.dataset.v===R.dataset.look));
+ $('#callme').value=p.y.split(', ')[0];$('#edname').textContent='Edit '+p.n;$('#f-name').value=p.n;$('#f-calls').value=p.y;$('#f-wake').value=p.w;$('#f-pers').value=p.p;
+ $('#f-voice').innerHTML=Object.values(P).map(x=>`<option ${x===p?'selected':''}>${x.v}</option>`).join('');
+ $('#sws').innerHTML=[...Object.values(P).map(x=>x.c[+dark]),'#b98a1d','#8a5fa8'].map(c=>`<i class="${c===p.c[+dark]?'on':''}" style="background:${c}"></i>`).join('');
+ left();
+ $('#menu').innerHTML=`<div><span>${p.n} is listening</span></div><div class="n"><span>Microphone on</span></div><hr><div><span>Mute</span><span class="n">⌘M</span></div><div><span>Type a request…</span><span class="n">⌘T</span></div><div class="h"><span>Profile</span><span>${p.n} ›</span></div><hr><div class="n"><span>Recent steps</span></div><div><span>Opened trains.example.com</span></div><div><span>Typed “Rome to Florence”</span></div><div><span>Pressed Search</span></div><hr><div><span>Settings…</span><span class="n">⌘,</span></div><div><span>Quit</span><span class="n">⌘Q</span></div>`;
+ drawPill();drawPane()}
+function left(){$('#f-left').textContent=$('#f-pers').value.length.toLocaleString('en')+' of 2,000 characters'}
+
+const dot=k=>`<i class="dot" style="background:var(--c-${k})"></i>`;
+$('#who').innerHTML=Object.entries(P).map(([k,p])=>`<button data-v="${k}">${dot(k)}${p.n}</button>`).join('');
+$('#pickwho').innerHTML=Object.entries(P).map(([k,p])=>`<button data-v="${k}"><svg viewBox="0 0 68 30" aria-hidden="true"><path style="stroke:var(--c-${k})" d="${line('speaking',.4)}"/></svg><b>${p.n}</b><small>${p.k}</small></button>`).join('');
+$('#states').innerHTML=Object.entries(S).map(([k,s])=>`<button data-v="${k}">${s[0]}</button>`).join('');
+$('#lines').innerHTML=[['listening','Listening','Quick ripples that follow your voice'],['thinking','Thinking','A loop, going round'],['acting','Acting','An arrow reaching its target'],['speaking','Speaking','A slow, full swell'],['needs','Needs you','One raised point'],['paused','Paused','A gap'],['problem','Problem','A break']].map(x=>`<div><svg viewBox="0 0 68 30" data-l="${x[0]}" aria-hidden="true"><path></path></svg><b>${x[1]}</b><span>${x[2]}</span></div>`).join('');
+
+document.addEventListener('click',e=>{const x=e.target.closest('button');if(!x)return;
+ if(x.closest('#who,#pickwho')){who=x.dataset.v;drawWho()}
+ else if(x.dataset.use){who=x.dataset.use;drawWho()}
+ else if(x.closest('#look')){R.dataset.look=x.dataset.v;drawWho()}
+ else if(x.closest('#states')){state=x.dataset.v;drawPill()}
+ else if(x.dataset.t){tab=x.dataset.t;drawPane()}
+ else if(x.matches('.sw'))x.setAttribute('aria-checked',x.getAttribute('aria-checked')!=='true')});
+$('#f-pers').addEventListener('input',left);
+
+const t0=performance.now();
+function frame(now){const t=still.matches?.4:(now-t0)/1000,p=$('#pill path');if(p)p.setAttribute('d',line(S[state][1],t));
+ $$('#lines svg').forEach(s=>s.firstElementChild.setAttribute('d',line(s.dataset.l,t)));requestAnimationFrame(frame)}
+R.dataset.look=R.dataset.theme||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');
+drawWho();requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
