@@ -36,7 +36,7 @@ Numbers are in [BENCHMARKS.md](../BENCHMARKS.md).
 | Conversation speed per connection | Not run with a real AI. Samantha's own share, measured with a stand-in AI, is 614 ms typical and 638 ms in the slow case, targets 700 and 800 ms |
 | ChatGPT sign-in | Not run. Sign-in written from OpenAI's guide and covered by logic tests only. Needs a ChatGPT plan |
 | Writing into seven apps | Not run. Test written. Needs the Accessibility permission |
-| Mockups | Made: [mockups.html](mockups.html). Not approved yet |
+| Mockups | **Approved** by the user, 2026-12-17, with no changes: [mockups.html](mockups.html) |
 
 ## Decisions made during the build
 
@@ -59,7 +59,6 @@ None of these changes a decision in the plan.
 
 ## Waiting on the user
 
-1. Approve the mockups, or say what to change.
-2. Run `make cert` and approve it.
-3. In the test app: enter the Claude API key, allow the microphone and Accessibility, and sign in to ChatGPT if there is a plan.
-4. Be there for about two minutes of echo testing on each audio device.
+1. Run `make cert` and approve it.
+2. In the test app: enter the Claude API key, allow the microphone and Accessibility, and sign in to ChatGPT if there is a plan.
+3. Be there for about two minutes of echo testing on each audio device.
