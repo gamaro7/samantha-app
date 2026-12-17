@@ -13,7 +13,9 @@ let package = Package(
         .target(name: "SamanthaBrain", dependencies: ["SamanthaCore"]),
         .target(name: "SamanthaControl", dependencies: ["SamanthaCore"]),
         .target(name: "SamanthaSession", dependencies: ["SamanthaCore", "SamanthaBrain"]),
-        .testTarget(name: "SamanthaCoreTests", dependencies: ["SamanthaCore"]),
+        // Made-up windows for tests. Not part of the app.
+        .target(name: "SamanthaTesting", dependencies: ["SamanthaCore"]),
+        .testTarget(name: "SamanthaCoreTests", dependencies: ["SamanthaCore", "SamanthaTesting"]),
         .testTarget(name: "SamanthaBrainTests", dependencies: ["SamanthaBrain"]),
         .testTarget(name: "SamanthaControlTests", dependencies: ["SamanthaControl"]),
         .testTarget(name: "SamanthaSessionTests", dependencies: ["SamanthaSession"]),
@@ -38,11 +40,12 @@ if !logicOnly {
             name: "SamanthaSpeech",
             dependencies: ["SamanthaCore", .product(name: "FluidAudio", package: "FluidAudio")]),
         .target(name: "SamanthaApp", dependencies: ["SamanthaCore", "SamanthaBrain", "SamanthaControl", "SamanthaSession", "SamanthaSpeech"]),
+        .testTarget(name: "SamanthaAppTests", dependencies: ["SamanthaApp"]),
         .executableTarget(name: "Samantha", dependencies: ["SamanthaApp"]),
         // A dummy app for the end-to-end test, with controls that send, delete and pay. Nothing in it is real.
         .executableTarget(name: "FixtureApp"),
         .executableTarget(
             name: "samantha-bench",
-            dependencies: ["SamanthaCore", "SamanthaBrain", "SamanthaControl", "SamanthaSession", "SamanthaSpeech", "SamanthaApp"]),
+            dependencies: ["SamanthaCore", "SamanthaBrain", "SamanthaControl", "SamanthaSession", "SamanthaSpeech", "SamanthaApp", "SamanthaTesting"]),
     ]
 }

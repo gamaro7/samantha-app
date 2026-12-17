@@ -12,6 +12,10 @@ public enum ModelStore {
     public struct Progress: Equatable, Sendable {
         public var done: Int
         public var total: Int
+        /// How much of it is for hearing. That part comes first, and the rest is her voice.
+        public var hearing = 0
+
+        public init(done: Int, total: Int, hearing: Int = 0) { (self.done, self.total, self.hearing) = (done, total, hearing) }
     }
 
     /// `~/Library/Application Support/Samantha/Models`
@@ -38,6 +42,7 @@ public enum ModelStore {
     ) async throws {
         let missing = folders.map { ($0, $0.missing(in: root, deep: deep)) }
         let total = missing.flatMap(\.1).reduce(0) { $0 + $1.bytes }
+        let hearing = missing.filter { [VoiceDetector.model.name, ModelFolder.parakeet.name].contains($0.0.name) }.flatMap(\.1).reduce(0) { $0 + $1.bytes }
         guard total > 0 else { return }
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let free = try root.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage ?? .max
@@ -46,16 +51,16 @@ public enum ModelStore {
         for (folder, files) in missing {
             for file in files {
                 let before = done
-                progress(Progress(done: before, total: total))
+                progress(Progress(done: before, total: total, hearing: hearing))
                 do {
-                    try await downloader.fetch(file, of: folder, to: root) { progress(Progress(done: before + $0, total: total)) }
+                    try await downloader.fetch(file, of: folder, to: root) { progress(Progress(done: before + $0, total: total, hearing: hearing)) }
                 } catch let error where (error as? CocoaError)?.code == .fileWriteOutOfSpace || (error as? POSIXError)?.code == .ENOSPC {
                     throw Failure.diskFull(neededBytes: max(room, total - before))
                 }
                 done += file.bytes
             }
         }
-        progress(Progress(done: total, total: total))
+        progress(Progress(done: total, total: total, hearing: hearing))
     }
 
     /// The library's own downloads, for the few small files that aren't in our tables, stay on fixed versions too.

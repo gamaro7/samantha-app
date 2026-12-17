@@ -11,7 +11,7 @@ final class Spent {
     var limit: Int? { didSet { UserDefaults.standard.set(limit ?? 0, forKey: "dailyLimit") } }
     private var extra = 0
 
-    private static var today: String { Date.now.formatted(.iso8601.year().month().day()) }
+    private static var today: String { Date.now.day }
 
     init() {
         let day = UserDefaults.standard.string(forKey: "spentDay") ?? ""

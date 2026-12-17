@@ -4,21 +4,21 @@ import SwiftUI
 
 @MainActor
 func drawPictures(to folder: URL) throws {
-    for profile in try Stage.store().profiles {
-        for (name, scheme, look) in [("light", .light, .aqua), ("dark", .dark, .darkAqua)] as [(String, ColorScheme, NSAppearance.Name)] {
-            NSApplication.shared.appearance = NSAppearance(named: look)
-            var picture: Data?
-            NSAppearance(named: look)!.performAsCurrentDrawingAppearance {
-                picture = Pictures.pills(profile, scheme)?.tiffRepresentation.flatMap(NSBitmapImageRep.init)?.representation(using: .png, properties: [:])
+    let store = try Stage.store()
+    for (name, scheme, look) in [("light", .light, .aqua), ("dark", .dark, .darkAqua)] as [(String, ColorScheme, NSAppearance.Name)] {
+        NSApplication.shared.appearance = NSAppearance(named: look)
+        func save(_ image: NSImage?, _ title: String) throws {
+            guard let picture = image?.tiffRepresentation.flatMap(NSBitmapImageRep.init)?.representation(using: .png, properties: [:]) else {
+                throw BenchError("Nothing was drawn")
             }
-            guard let picture else { throw BenchError("Nothing was drawn") }
-            try picture.write(to: folder.appending(path: "pill-\(profile.id)-\(name).png"))
+            try picture.write(to: folder.appending(path: "\(title)-\(name).png"))
         }
-    }
-    for (name, scheme) in [("light", .light), ("dark", .dark)] as [(String, ColorScheme)] {
-        for (number, image) in Pictures.settings(scheme).enumerated() {
-            let picture = image.tiffRepresentation.flatMap(NSBitmapImageRep.init)?.representation(using: .png, properties: [:])
-            try picture?.write(to: folder.appending(path: "settings-\(number + 1)-\(name).png"))
+        for profile in store.profiles {
+            var pills: NSImage?
+            NSAppearance(named: look)!.performAsCurrentDrawingAppearance { pills = Pictures.pills(profile, scheme) }
+            try save(pills, "pill-\(profile.id)")
+            try save(Pictures.marks(profile, scheme), "marks-\(profile.id)")
         }
+        for (title, image) in Pictures.windows(store, scheme) { try save(image, title) }
     }
 }

@@ -166,6 +166,16 @@ extension Connection.Provider {
         }
     }
 
+    /// Who gets what is sent.
+    var company: String {
+        switch self {
+        case .claude: "Anthropic"
+        case .chatGPT: "OpenAI"
+        case .deepSeek: "DeepSeek"
+        case .other: "your AI server"
+        }
+    }
+
     /// Where the user gets a key.
     var keyPage: URL? {
         switch self {

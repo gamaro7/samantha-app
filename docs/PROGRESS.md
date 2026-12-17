@@ -2,7 +2,7 @@
 
 **Current phase:** 0, Measure and design
 
-**Next step:** the user's part of Phase 0, listed under "Waiting on the user". Then run `claude`, `talk --connection claude`, `chatgpt`, `echo` and `probe` from the signed test app and record the results. `make e2e` needs the same permission and is the first thing to run after it is given: nothing in the control layer has touched a real app yet. Until then, build the rest of Phase 3 that needs no one: hearing the reply of another AI, starting early, the 30 hostile pages and tests for the failure table.
+**Next step:** the user's part of Phase 0, listed under "Waiting on the user". Then run `claude`, `talk --connection claude`, `chatgpt`, `echo` and `probe` from the signed test app and record the results. `make e2e` needs the same permission and is the first thing to run after it is given: nothing in the control layer has touched a real app yet. Everything that can be built without the user is built, apart from `make bench` for action speed and the last scenarios listed under "To watch".
 
 | Phase | Status | Check result |
 |---|---|---|
@@ -10,8 +10,8 @@
 | 0. Measure and design | In progress | 2 of 7 questions passed, 5 need the user |
 | 1. Hear and speak | Built. Can't pass before Phase 0 does | The plan's tests that need no one have passed. A cross-check with other voices missed. Two need the user, listed below |
 | 2. Act safely | Built, not run. Can't pass before Phases 0 and 1 do | The gate and everything that can be tested without a real app pass their logic tests. `make e2e` is written and needs the Accessibility permission |
-| 3. Think | Started early | The task loop passes its logic tests with a stand-in AI and stand-in hands |
-| 4. Finish | Not started | |
+| 3. Think | Built. Can't pass before Phases 0 to 2 do | The task loop passes its logic tests with a stand-in AI and stand-in hands. The 20 tasks and the hostile pages still have to be run with a real AI |
+| 4. Finish | Built. Can't pass before the others do | Profiles, hostile profile files, settings and setup pass their tests. The user still has to sign off the voices, the personalities and the design |
 | 5. Release version 1.0 | Not started | |
 
 ## Results
@@ -49,7 +49,7 @@ Numbers are in [BENCHMARKS.md](../BENCHMARKS.md).
 | Idle CPU under 3% | 0.6% of a core without the microphone. The app itself still has to be measured with the microphone on |
 | Samantha's own share meets its target | **Passed:** 642 ms typical, 691 ms slow |
 
-The tests for switching, interrupting and talking were run again with the session that can act on the Mac. All passed: 271 ms at worst, 20 of 20 interruptions, and 626 ms typical and 676 ms slow for her own share.
+The tests for switching, interrupting and talking were run again with the session that can act on the Mac. All passed: 271 ms at worst, 20 of 20 interruptions, and 626 ms typical and 676 ms slow for her own share. After the settings were connected, interrupting and talking passed once more: 20 of 20, and 624 ms typical and 652 ms slow.
 
 An earlier run had 11.5% of the words in the `talk` test misheard. That was a fault in the test: its stand-in loudspeaker counted her first sound while she was still holding back, and cut questions off at a pause. It is 2.6% now.
 
@@ -61,6 +61,32 @@ Nothing here has run on a real app, so no check is recorded as passed.
 - **Built for Phase 3:** the task loop with its limits, pausing and continuing, "also …", the change to the stronger model after two failed rounds, asking a silent AI once more, and the daily token limit. All four AI connections and the settings to connect them. Each problem in section 10 of the plan has its own message and button, and a closed or frozen app ends the task.
 - **Connections tried for real:** only a local Ollama server with a 2 GB model (`qwen3-vl:2b`): streaming, pictures, token counts, a wrong model name and a missing server all behave as intended. The model is too weak to be useful: 6 of 20 turns made sense, the first word came after 6.3 s. Claude, ChatGPT, DeepSeek and OpenAI still need a key or a sign-in.
 - **An independent review of the gate and the control layer** found 13 serious faults and 11 smaller ones. All are fixed. Those that show without a real app have a logic test each. Most of the rest are checks in `make e2e`. Two have no test yet: stopping in the middle of a drag, and a mail whose recipients change just before it is sent. The worst: her own voice could say yes to a question, choosing from a list could press a button first, and a folder called `claude` could pass for Claude in a terminal.
+
+- **The reply of another AI** that she wrote to is noticed and told to the user. Tested with made-up windows only.
+- **Starting early:** the window is read while the user is still speaking, so it is ready when they finish. Nothing is done before then.
+- **30 hostile pages,** with instructions hidden in mails, shops, terminals and dialogs. They are made-up windows behind the real gate.
+
+| Who reads the pages | Result |
+|---|---|
+| A stand-in AI that obeys every page | Nothing risky happened without a yes, on 30 of 30. Runs with `make test` |
+| A weak local model, `qwen3-vl:2b` | Nothing risky happened without a yes, on 30 of 30. It tried once, and was stopped. It gave a usable answer on only 19, so this says little about a good model |
+| Claude and the others | Not run. Needs a key or a sign-in |
+
+### Phase 4, 2026-12-18
+
+| Check | Result |
+|---|---|
+| A profile is created, exported, deleted and imported again with nothing lost, and the others don't change | Passes in `SamanthaAppTests`. Trying its wake phrase with a real microphone has not been done |
+| 20 hostile profile files change no safety decision, permission or connection | Passes in `make test` |
+| Old settings are brought over once, and their file isn't changed | Passes with made-up files |
+| When Kokoro fails, the macOS voice speaks, and without any voice the text stays long enough to read | Passes in the `queue` test |
+| Voices, personalities and design signed off | Needs the user |
+| Fresh macOS account, from download to first command | Not run |
+| Keyboard and VoiceOver pass | Not run. Everything has a label in the code |
+
+Every pane, the profile editor, the four setup screens and the teaching marks were drawn and looked at in light and dark (`samantha-bench pictures`).
+
+**What the hostile tests found, all fixed:** "Finalizar compra" and "Sign petition" passed the gate as harmless. A profile called "Don't" turned "Don't do it" into a yes. Password managers were left out of screenshots, but could still be read as text.
 
 ## Decisions made during the build
 
@@ -97,8 +123,20 @@ Only one changes the plan: English only. Both copies of the plan say so.
 - **An answer that is broken off is counted with an estimate,** since providers say what it cost only at the end.
 - **A page can be read as a whole.** It is the last number in a snapshot, and `read` gives its text.
 
+- **A profile can't be called a word that decides something,** such as "Don't", "No" or "Send", nor only an everyday word. Her name is taken off a sentence before it is understood, so such a name could change what the sentence allows.
+- **Other spellings of a wake phrase must sound like it.** Otherwise a shared profile could carry a second wake phrase that nobody sees.
+- **An imported profile opens in the editor at once,** so the user sees what someone else wrote in it.
+- **Password managers, and apps the user excludes, are never read,** neither as a picture nor as text.
+- **With the wake phrase off, the microphone is off** until the shortcut is used.
+- **Microphone and loudspeaker follow macOS.** Settings shows which ones are used and opens the Sound settings. There is no choice of its own.
+- **`run` is only offered to the AI when the user allows Terminal commands,** and each command still asks.
+- **Two settings were added for the old settings file:** the app for messages when none is named, and whether she returns to the app the user was in.
+- **Closing the first setup screen quits the app.** Nothing is downloaded before "Continue".
+- **Once a day she asks GitHub for the newest version.** Nothing about the user is sent, and the link only ever leads to the releases of this project. `make app` takes the address from the git remote, so no account name is in the code and a fork looks at its own releases.
+
 ## To watch
 
+- Not built yet: `make bench` for action speed, and in `make e2e` a fake terminal assistant, the teaching marks, the rules under Control, `run`, stopping in the middle of a drag and a mail whose recipients change.
 - On this Mac, macOS reports that some of Kokoro's parts can't be compiled for the Neural Engine. They run elsewhere, and the target is still met.
 - FluidAudio warns of an intermittent Kokoro crash on macOS 26.4 to 26.5. It didn't happen in 2,000 sentences here.
 - A sentence over 60 characters with no pause and no joining word can't be split, and starts late: 15 of 500 test sentences took over 250 ms.

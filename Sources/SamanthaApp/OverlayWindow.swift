@@ -3,69 +3,122 @@ import SamanthaControl
 import SamanthaCore
 import SwiftUI
 
-/// Draws the numbers of "show numbers" over everything. Clicks go through it.
+/// Draws over everything: the numbers of "show numbers", where she is about to act, and what she points out. Clicks
+/// go through it.
 @MainActor
 final class OverlayWindow {
-    private var panels: [NSPanel] = []
+    private var panels: [NSScreen: NSPanel] = [:]
 
-    func show(_ badges: [Computer.Badge], _ profile: Profile) {
-        panels.forEach { $0.orderOut(nil) }
-        panels = []
-        guard !badges.isEmpty, let top = NSScreen.screens.first?.frame.height else { return }
+    func show(_ marks: [Computer.Mark], _ profile: Profile) {
+        let top = NSScreen.screens.first?.frame.height ?? 0
+        for (screen, panel) in panels where !NSScreen.screens.contains(screen) { panel.orderOut(nil); panels[screen] = nil }
         for screen in NSScreen.screens {
             // Positions of controls start at the top left of the main display.
             let area = CGRect(x: screen.frame.minX, y: top - screen.frame.maxY, width: screen.frame.width, height: screen.frame.height)
-            let here = badges.filter { area.contains(CGPoint(x: $0.frame.minX, y: $0.frame.minY)) || area.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }
-            guard !here.isEmpty else { continue }
-            let panel = NSPanel(contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-            panel.level = .statusBar
-            panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-            (panel.isOpaque, panel.backgroundColor, panel.hasShadow) = (false, .clear, false)
-            (panel.ignoresMouseEvents, panel.hidesOnDeactivate, panel.isReleasedWhenClosed) = (true, false, false)
-            panel.contentView = NSHostingView(rootView: BadgesView(badges: here, origin: area.origin, size: area.size, profile: profile))
+            let here = marks.filter { $0.area.intersects(area) }
+            guard !here.isEmpty else { panels[screen]?.orderOut(nil); continue }
+            let panel = panels[screen] ?? Self.panel()
+            panels[screen] = panel
+            panel.contentView = NSHostingView(rootView: MarksView(marks: here, area: area, profile: profile))
             panel.setFrame(screen.frame, display: true)
             panel.orderFrontRegardless()
-            panels.append(panel)
+        }
+    }
+
+    private static func panel() -> NSPanel {
+        let panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.level = .statusBar
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        (panel.isOpaque, panel.backgroundColor, panel.hasShadow) = (false, .clear, false)
+        (panel.ignoresMouseEvents, panel.hidesOnDeactivate, panel.isReleasedWhenClosed) = (true, false, false)
+        return panel
+    }
+}
+
+extension Computer.Mark {
+    /// What it covers.
+    var area: CGRect {
+        switch self {
+        case .number(_, let frame), .target(let frame), .label(_, let frame): frame.insetBy(dx: -4, dy: -4)
+        case .circle(let middle, let radius): CGRect(x: middle.x - radius, y: middle.y - radius, width: radius * 2, height: radius * 2)
+        case .arrow(let start, let end): CGRect(x: min(start.x, end.x), y: min(start.y, end.y), width: abs(start.x - end.x) + 1, height: abs(start.y - end.y) + 1)
         }
     }
 }
 
-struct BadgesView: View {
-    let badges: [Computer.Badge]
-    let origin: CGPoint
-    let size: CGSize
+struct MarksView: View {
+    let marks: [Computer.Mark]
+    /// The part of the screen it covers.
+    let area: CGRect
     let profile: Profile
 
-    /// The darker shade, because white digits on it can be read over anything.
-    private var shade: Color {
-        let shade = Accent(profile.accentColor).onLight
-        return Color(.sRGB, red: shade.red, green: shade.green, blue: shade.blue)
-    }
-
-    /// On the corner of the control, and never off the display.
-    private func offset(_ badge: Computer.Badge) -> CGSize {
-        CGSize(width: max(0, badge.frame.minX - origin.x - 6), height: max(0, badge.frame.minY - origin.y - 6))
-    }
+    /// The darker shade, because white on it can be read over anything.
+    private var shade: Color { Color(Accent(profile.accentColor).onLight) }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             Color.clear
-            ForEach(badges, id: \.number) { badge in
-                label(badge.number).offset(offset(badge))
+            ForEach(marks.indices, id: \.self) { i in
+                switch marks[i] {
+                case .number(let number, let frame): tag("\(number)", size: 12).offset(corner(frame))
+                case .target(let frame): ring(frame, 3).opacity(0.85)
+                case .label(let label, let frame):
+                    ring(frame, 4)
+                    if !label.isEmpty { caption(label, for: frame) }
+                case .circle(let middle, let radius):
+                    stroke { $0.addEllipse(in: CGRect(x: middle.x - radius, y: middle.y - radius, width: radius * 2, height: radius * 2)) }
+                case .arrow(let start, let end): stroke { Self.arrow(from: start, to: end, in: &$0) }
+                }
             }
         }
-        .frame(width: size.width, height: size.height)
+        .frame(width: area.width, height: area.height)
         .accessibilityHidden(true)
     }
 
-    private func label(_ number: Int) -> some View {
-        Text(verbatim: "\(number)")
-            .font(.system(size: 12, weight: .semibold).monospacedDigit())
+    /// On the corner of the control, and never off the display.
+    private func corner(_ frame: CGRect) -> CGSize { CGSize(width: max(0, frame.minX - area.minX - 6), height: max(0, frame.minY - area.minY - 6)) }
+
+    private func ring(_ frame: CGRect, _ gap: CGFloat) -> some View {
+        stroke { $0.addRoundedRect(in: frame.insetBy(dx: -gap, dy: -gap), cornerSize: CGSize(width: 9, height: 9)) }
+    }
+
+    /// With a white edge, so it is seen on any colour.
+    private func stroke(_ draw: (inout Path) -> Void) -> some View {
+        var path = Path()
+        draw(&path)
+        let placed = path.offsetBy(dx: -area.minX, dy: -area.minY)
+        return ZStack {
+            placed.stroke(.white.opacity(0.9), style: .init(lineWidth: 6.5, lineCap: .round, lineJoin: .round))
+            placed.stroke(shade, style: .init(lineWidth: 3.5, lineCap: .round, lineJoin: .round))
+        }
+    }
+
+    static func arrow(from start: CGPoint, to end: CGPoint, in path: inout Path) {
+        let angle = atan2(end.y - start.y, end.x - start.x), head = min(18, hypot(end.x - start.x, end.y - start.y) / 2)
+        path.addLines([start, end])
+        path.addLines([angle + 2.5, angle - 2.5].map { CGPoint(x: end.x + head * cos($0), y: end.y + head * sin($0)) }.reduce(into: []) { points, side in
+            points += points.isEmpty ? [side, end] : [side]
+        })
+    }
+
+    /// Above the control, or below it when there is no room.
+    private func caption(_ label: String, for frame: CGRect) -> some View {
+        let isAbove = frame.minY - area.minY > 44
+        return tag(label, size: 14)
+            .frame(maxWidth: 320, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .alignmentGuide(.top) { isAbove ? $0.height - (frame.minY - area.minY - 12) : -(frame.maxY - area.minY + 12) }
+            .alignmentGuide(.leading) { size in -min(max(8, frame.midX - area.minX - size.width / 2), area.width - size.width - 8) }
+    }
+
+    private func tag(_ text: String, size: CGFloat) -> some View {
+        Text(verbatim: text)
+            .font(.system(size: size, weight: .semibold).monospacedDigit())
             .foregroundStyle(.white)
-            .padding(.horizontal, 5)
-            .frame(minWidth: 20, minHeight: 18)
-            .background(shade, in: .rect(cornerRadius: 5))
-            .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(.white.opacity(0.9), lineWidth: 1))
-            .fixedSize()
+            .padding(.horizontal, size * 0.45)
+            .padding(.vertical, size > 12 ? 5 : 1.5)
+            .frame(minWidth: 20)
+            .background(shade, in: .rect(cornerRadius: size * 0.45))
+            .overlay(RoundedRectangle(cornerRadius: size * 0.45).strokeBorder(.white.opacity(0.9), lineWidth: 1))
     }
 }

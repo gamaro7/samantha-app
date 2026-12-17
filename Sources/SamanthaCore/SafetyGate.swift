@@ -8,9 +8,29 @@ public enum Decision: Equatable, Sendable {
 
 /// Every action passes here first, whoever asked for it.
 public struct SafetyGate: Sendable {
-    public init() {}
+    public var rules: ControlRules
+
+    public init(_ rules: ControlRules = ControlRules()) { self.rules = rules }
 
     public func decide(_ action: Action, _ c: ActionContext) -> Decision {
+        if let only = rules.onlyApp, action.acts, !isIn(only, action, c) { return .refuse("Settings only let me work in \(only)") }
+        let decision = judge(action, c)
+        guard decision == .allow, rules.asksEveryTime, c.origin == .ai, action.changes else { return decision }
+        if case .write(_, _, send: true) = action { return .ask(.send) }
+        return .ask(.anything)
+    }
+
+    private func isIn(_ only: String, _ action: Action, _ c: ActionContext) -> Bool {
+        if case .open = action {
+            // The user may look at another app. She just won't do anything there.
+            if c.origin == .user { return true }
+            if case .app(let name)? = c.opening { return name == only }
+        }
+        if case .window = action, c.origin == .user { return true }
+        return c.app == only
+    }
+
+    private func judge(_ action: Action, _ c: ActionContext) -> Decision {
         switch action {
         case .say, .ask, .done, .look, .wait, .point, .circle, .arrow, .clear, .scroll, .hover, .window: return .allow
         // Some apps show a password they reveal as a plain text.
@@ -19,20 +39,20 @@ public struct SafetyGate: Sendable {
         case .open: return settle(risk(opening: c.opening, c), c)
         case .type(let control, let text):
             // Letter by letter, as keys, this would be refused. `write` is there for messages.
-            if c.origin == .ai, c.terminalProgram != nil, !isSecure(c.target) { return Self.terminal(c) }
+            if c.origin == .ai, c.terminalProgram != nil, !isSecure(c.target) { return terminal(c) }
             return fill(c.target, with: text, c, risk: typing(into: c.target, text, isFocusing: control != nil, c))
         // What is on the clipboard could hold a line break, which a terminal may take as Return.
-        case .paste: return c.origin == .ai && c.terminalProgram != nil ? Self.terminal(c) : fill(c.focus, with: "", c, risk: nil)
+        case .paste: return c.origin == .ai && c.terminalProgram != nil ? terminal(c) : fill(c.focus, with: "", c, risk: nil)
         case .write(_, let text, let send): return write(text, send: send, c)
         case .select: return settle(c.destination.map { label($0.label, nearby: c.target?.label ?? "") } ?? .unclear, c)
         case .press(_, let kind), .click(_, _, let kind): return press(c, isDouble: kind == .double)
         case .drag:
             // Text dropped on a terminal is typed there.
-            if c.terminalProgram != nil { return Self.terminal(c) }
+            if c.terminalProgram != nil { return terminal(c) }
             return settle(Risk.worst(risk(dragging: c.target), risk(dragging: c.destination)), c)
         case .menu(let path): return choose(path, c)
         case .key(let combo): return key(combo, c)
-        case .run: return c.mayRunCommands ? .ask(.command) : Self.noCommands
+        case .run: return rules.mayRunCommands ? .ask(.command) : Self.noCommands
         }
     }
 
@@ -66,7 +86,7 @@ public struct SafetyGate: Sendable {
             return .refuse("text can't hold control characters")
         }
         if text.contains(where: { $0.isNewline || $0 == "\t" }) {
-            if c.terminalProgram != nil { return Self.terminal(c) }
+            if c.terminalProgram != nil { return terminal(c) }
             if isMessenger(c) { return .ask(.send) }
         }
         return settle(risk ?? (target == nil ? .unclear : nil), c)
@@ -86,11 +106,11 @@ public struct SafetyGate: Sendable {
         let isAssistant = c.terminalProgram.map(Self.assistants.contains) ?? false
         if let program = c.terminalProgram, !isAssistant {
             // In a shell nothing happens before Return. Another program may act on every letter.
-            return send || text.contains(where: \.isNewline) || !Self.shells.contains(program) ? Self.terminal(c) : .allow
+            return send || text.contains(where: \.isNewline) || !Self.shells.contains(program) ? terminal(c) : .allow
         }
         guard send else { return .allow }
         // "!ls" runs a command in Claude Code, and "/" changes settings in most of them.
-        if let first = text.first(where: { !$0.isWhitespace }), "!/#&".contains(first) { return isAssistant ? Self.terminal(c) : .ask(.send) }
+        if let first = text.first(where: { !$0.isWhitespace }), "!/#&".contains(first) { return isAssistant ? terminal(c) : .ask(.send) }
         // Return may press something else than "Send".
         return settle(Risk.worst(.send, c.defaultButton.flatMap { risk(pressing: $0, c) }), c)
     }
@@ -115,8 +135,8 @@ public struct SafetyGate: Sendable {
     private static let assistants: Set<String> = ["grok", "claude", "codex", "gemini", "opencode", "aider", "cursor-agent", "copilot", "amp"]
 
     /// Keys in a terminal run commands, or say yes to an assistant that wants to run one. Only `write` can send it a message.
-    private static func terminal(_ c: ActionContext) -> Decision {
-        c.origin == .user || c.mayRunCommands ? .ask(.command) : noCommands
+    private func terminal(_ c: ActionContext) -> Decision {
+        c.origin == .user || rules.mayRunCommands ? .ask(.command) : Self.noCommands
     }
 
     // MARK: - Pressing
@@ -180,12 +200,12 @@ public struct SafetyGate: Sendable {
     private func clipboard(_ label: String, _ c: ActionContext) -> Decision? {
         let words = Risk.split(label)
         // "Copy Password" and "Cut and delete" are judged by their own words.
-        return words.first == "paste" ? decide(.paste, c) : words == ["copy"] ? decide(.copy, c) : words == ["cut"] ? cut(c) : nil
+        return words.first == "paste" ? judge(.paste, c) : words == ["copy"] ? judge(.copy, c) : words == ["cut"] ? cut(c) : nil
     }
 
     /// Cutting text can be undone by pasting it. Cutting a whole row removes it.
     private func cut(_ c: ActionContext) -> Decision {
-        c.focus.map(\.isText) == false && !isFinder(c) ? settle(.erase, c) : decide(.copy, c)
+        c.focus.map(\.isText) == false && !isFinder(c) ? settle(.erase, c) : judge(.copy, c)
     }
 
     /// Menus of programming apps that build and run things.
@@ -279,8 +299,8 @@ public struct SafetyGate: Sendable {
         case "return", "enter": return returnKey(held, c)
         case "q" where held.contains(.cmd): return settle(.quit, c)
         case "w" where held.contains(.cmd): return settle(closing(c), c)
-        case "v" where held.contains(.cmd): return decide(.paste, c)
-        case "c" where held == [.cmd]: return decide(.copy, c)
+        case "v" where held.contains(.cmd): return judge(.paste, c)
+        case "c" where held == [.cmd]: return judge(.copy, c)
         case "x" where held == [.cmd]: return cut(c)
         case "delete", "forwarddelete":
             // In text it removes a letter or a word. Anywhere else it removes whatever is selected.
@@ -291,11 +311,11 @@ public struct SafetyGate: Sendable {
         case "d" where held == [.cmd, .shift]: return .ask(.send)
         case let key where Self.movement.contains(key):
             // Tab accepts a suggestion in a terminal, and Shift-Tab changes what an assistant may do by itself.
-            if c.terminalProgram != nil, key == "tab", held.isEmpty || held == [.shift] { return Self.terminal(c) }
+            if c.terminalProgram != nil, key == "tab", held.isEmpty || held == [.shift] { return terminal(c) }
             return held.isSubset(of: [.shift, .opt, .ctrl]) || held == [.cmd] || held == [.cmd, .shift] ? .allow : settle(.unclear, c)
         case let key where isPlain || held == [.ctrl] && c.terminalProgram != nil:
             // "y" says yes to whatever a terminal is asking, and "#" deletes a message in Gmail.
-            if c.terminalProgram != nil { return Self.terminal(c) }
+            if c.terminalProgram != nil { return terminal(c) }
             if inText { return fill(c.focus, with: "", c, risk: nil) }
             return key == "space" ? pressFocus(c) : settle(.unclear, c)
         case let key:
@@ -324,7 +344,7 @@ public struct SafetyGate: Sendable {
     private func returnKey(_ held: Set<KeyCombo.Modifier>, _ c: ActionContext) -> Decision {
         // That would sign in.
         if isSecure(c.focus) { return .ask(.password) }
-        if c.terminalProgram != nil { return Self.terminal(c) }
+        if c.terminalProgram != nil { return terminal(c) }
         let button = c.defaultButton.flatMap { risk(pressing: $0, c) }
         guard let focus = c.focus, focus.isText else {
             if let focus = c.focus, !Self.titleRoles.contains(focus.role) || focus.isWeb { return settle(Risk.worst(button, risk(pressing: focus, c)), c) }

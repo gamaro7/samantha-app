@@ -13,6 +13,9 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
     private var list: NSTableView!
     private var rows = (1...300).map { "Row \($0)" }
     private let message = NSTextView(), search = NSSearchField()
+    /// In a chat, Return sends the message, and an answer comes after a while.
+    private let chat = NSTextField(wrappingLabelWithString: "Ask me anything")
+    private var isChat = false
 
     init(log path: String) {
         FileManager.default.createFile(atPath: path, contents: nil)
@@ -92,6 +95,9 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
         message.setAccessibilityLabel("Message")
         (box.documentView, box.hasVerticalScroller) = (message, true)
         place.addSubview(box)
+
+        chat.frame = NSRect(x: 680, y: 20, width: 280, height: 300)
+        place.addSubview(chat)
 
         let scroll = NSScrollView(frame: NSRect(x: 460, y: 20, width: 200, height: 320))
         list = NSTableView()
@@ -190,6 +196,22 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
         if let field = change.object as? NSTextField { note("\(field === search ? "search" : "name") \(field.stringValue)") }
     }
     func textDidChange(_ notification: Notification) { note("message \(message.string)") }
+    func textView(_ view: NSTextView, doCommandBy command: Selector) -> Bool {
+        guard isChat, command == #selector(NSResponder.insertNewline) else { return false }
+        note("sent \(message.string)")
+        chat.stringValue += "\n" + message.string
+        message.string = ""
+        Task {
+            for step in ["\nReading the file (esc to interrupt)", "\nFixing it (esc to interrupt)", "\nAll 12 tests pass now."] {
+                let before = chat.stringValue
+                chat.stringValue += step
+                guard step.contains("esc") else { break }
+                try? await Task.sleep(for: .milliseconds(900))
+                chat.stringValue = before
+            }
+        }
+        return true
+    }
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) { note("\(message.body)") }
     func windowDidMove(_ notification: Notification) { note("moved") }
     func windowDidMiniaturize(_ notification: Notification) { note("minimized") }
@@ -223,6 +245,7 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
             (other.title, other.isReleasedWhenClosed, second) = ("Second", false, other)
             other.makeKeyAndOrderFront(nil)
         case "quit": exit(0)
+        case "chat": isChat = true
         case "freeze":
             note("told freeze")
             sleep(6)

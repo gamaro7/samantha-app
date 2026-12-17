@@ -2,6 +2,10 @@ import Foundation
 
 /// What she can see and do on the Mac. `Computer` does it for real.
 public protocol Hands: Sendable {
+    /// The user is speaking, probably about the window in front, so it is read ahead.
+    func prepare() async
+    /// Waits for the answer of the AI that was written to last. Nil when there was none, or none comes.
+    func answer() async -> AssistantAnswer?
     /// The app and window in front, as the AI reads them.
     func place() async -> String
     /// What can be used in the window in front, numbered. Throws a `Problem` or `AppLost`.
@@ -10,6 +14,17 @@ public protocol Hands: Sendable {
     /// Both go through the safety gate.
     func perform(_ command: InstantCommand, for request: UserRequest) async -> ActionOutcome
     func perform(_ action: Action, for request: UserRequest) async -> ActionOutcome
+}
+
+extension Hands {
+    public func prepare() async {}
+    public func answer() async -> AssistantAnswer? { nil }
+}
+
+/// What another AI wrote, such as the one in Cursor or in a terminal. It is only ever told to the user.
+public struct AssistantAnswer: Equatable, Sendable {
+    public let name: String, text: String
+    public init(name: String, text: String) { (self.name, self.text) = (name, text) }
 }
 
 /// What the user said or typed. Only these words can give permission, and permission to send covers one message, so

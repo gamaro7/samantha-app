@@ -123,7 +123,7 @@ enum HearingBench {
         switch event {
         case .partial(let live): live.text
         case .finished(let text, _): text
-        case .started, .nothing: nil
+        case .started, .paused, .nothing: nil
         }
     }
 

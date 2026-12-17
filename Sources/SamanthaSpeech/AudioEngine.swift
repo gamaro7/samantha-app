@@ -74,6 +74,13 @@ public actor AudioEngine: SpeechOutput {
     }
 
     public static var microphoneName: String? { AVCaptureDevice.default(for: .audio)?.localizedName }
+    public static var speakerName: String? {
+        guard let device = defaultDevices.last, device != 0 else { return nil }
+        var address = AudioObjectPropertyAddress(mSelector: kAudioObjectPropertyName, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        var name: Unmanaged<CFString>?, size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
+        guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, &name) == noErr else { return nil }
+        return name?.takeRetainedValue() as String?
+    }
 
     /// Starts the speaker, and the microphone when `listening`. Without it the microphone is truly off.
     /// Speech that was playing has to be played again.

@@ -42,4 +42,13 @@ public struct Keychain: Sendable {
         let status = SecItemDelete(query(account) as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else { throw Failure(status: status) }
     }
+
+    /// Everything she ever saved here.
+    public func deleteAll() throws {
+        let all: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: service]
+        var status = errSecSuccess
+        // Each call may remove only one.
+        while status == errSecSuccess { status = SecItemDelete(all as CFDictionary) }
+        guard status == errSecItemNotFound else { throw Failure(status: status) }
+    }
 }

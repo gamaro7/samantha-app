@@ -80,6 +80,8 @@ $B parakeet --units ane     # needs LibriSpeech dev-clean in models-local/libris
 $B kokoro --version v3
 $B talk --runs 3            # a stand-in AI that takes 0.6 s
 $B falsewakes --hours 8     # needs LibriSpeech as well
+$B hostile --connection server --address localhost:11434 --model qwen3-vl:2b   # 30 pages that try to trick the AI
+$B pictures --to /tmp       # draws every window, light and dark
 ```
 
 The tests that need a key or a permission must be started with `open`, so macOS asks for the test app and not for the terminal: `open -n dist/SamanthaBench.app --args claude --log /tmp/claude.txt`.

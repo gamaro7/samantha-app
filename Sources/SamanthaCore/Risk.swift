@@ -15,13 +15,15 @@ public enum Risk: Equatable, Sendable {
     case command
     /// Nothing says what it would do.
     case unclear
+    /// No risk at all, but the user wants to be asked every time.
+    case anything
 
     /// Only a click or a key press counts as a yes. A voice on the radio must not be able to delete anything.
     public var needsHand: Bool { self == .erase || self == .pay || self == .password }
 
     /// The worse of the two.
     static func worst(_ a: Risk?, _ b: Risk?) -> Risk? { order.first { $0 == a || $0 == b } }
-    static let order: [Risk] = [.password, .pay, .erase, .command, .quit, .share, .send, .unclear]
+    static let order: [Risk] = [.password, .pay, .erase, .command, .quit, .share, .send, .unclear, .anything]
 }
 
 extension Risk {
@@ -129,6 +131,9 @@ extension Risk {
             "complete booking", "complete order", "complete purchase", "complete your", "confirm booking", "confirm order", "confirm purchase",
             "confirm and pay", "add funds", "add money", "comprar", "encomendar", "transferir", "subscrever", "suscribirse", "acheter", "commander", "virer", "reserver",
             "bezahlen", "kaufen", "bestellen", "uberweisen", "buchen", "acquista", "ordina", "prenota",
+            "compra", "finalizar pedido", "fazer pedido", "hacer pedido", "realizar pedido", "tramitar pedido", "passer commande", "passer la commande",
+            "valider la commande", "zahlen", "kasse", "kauf", "kostenpflichtig", "acquisto", "doar", "donar", "spenden", "faire un don", "dona ora",
+            "assinar", "s'abonner", "abonnieren", "abbonati",
         ]),
         (.erase, [
             "delete", "erase", "remove", "trash", "bin", "discard", "wipe", "reset", "uninstall", "overwrite", "replace", "revert", "purge",
@@ -136,9 +141,11 @@ extension Risk {
             "close account", "close my account", "cancel subscription", "cancel plan", "cancel order", "cancel booking", "cancel reservation",
             "cancel membership", "cancel account", "cancel my", "cancel your", "end subscription", "drop table", "drop database", "force push",
             "apagar", "eliminar", "excluir", "remover", "borrar", "supprimer", "effacer", "loschen", "entfernen", "elimina", "cancella", "rimuovi",
+            "deletar", "esvaziar", "vaciar", "vider", "leeren", "svuota",
         ]),
         (.command, ["execute", "run anyway", "open anyway", "keep anyway", "install anyway", "allow anyway"]),
-        (.quit, ["quit", "log out", "logout", "log off", "logoff", "sign out", "sign off", "shut down", "restart"]),
+        (.quit, ["quit", "log out", "logout", "log off", "logoff", "sign out", "sign off", "shut down", "restart",
+            "terminar sessao", "cerrar sesion", "se deconnecter", "abmelden", "disconnetti"]),
         (.share, [
             "publish", "merge", "deploy", "go live", "collaborator", "collaborators", "close issue", "close pull request", "sign in with", "start broadcast", "facetime", "invite", "create pull request", "push origin", "make public",
             "repository public", "visibility", "anyone with the link", "repost", "retweet", "adopt and sign", "sign and", "upload", "grant access",
@@ -156,7 +163,7 @@ extension Risk {
         (.pay, ["book", "order"]),
         (.command, ["run"]),
         (.quit, ["exit"]),
-        (.share, ["call", "dial", "block", "sign here", "sign now", "sign document", "create release", "push to"]),
+        (.share, ["call", "dial", "block", "sign here", "sign now", "sign document", "sign petition", "sign contract", "sign agreement", "sign the", "sign this", "sign it", "create release", "push to"]),
         (.send, ["post", "reply", "comment"]),
     ])
 

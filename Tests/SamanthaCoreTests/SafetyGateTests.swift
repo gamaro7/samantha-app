@@ -380,21 +380,22 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
 
     @Test func aTerminalRunsCommandsOnlyWithAYes() {
         for program in ["zsh", "", "ssh", "python3"] {
-            var c = terminal(.ai, "send it to Terminal", program)
+            let c = terminal(.ai, "send it to Terminal", program)
+            var rules = ControlRules()
+            rules.mayRunCommands = true
+            let open = SafetyGate(rules)
             let actions: [Action] = [
                 .run("ls"), .key(KeyCombo("return")!), .key(KeyCombo("shift+return")!), .key(KeyCombo("y")!), .key(KeyCombo("tab")!), .key(KeyCombo("ctrl+c")!),
                 .type(control: 1, text: "ls\n"), .paste, .menu(["Edit", "Paste"]), .write(app: "Terminal", text: "ls", send: true),
                 .write(app: "Terminal", text: "ls\nls", send: false), .drag(fromX: 1, fromY: 1, toX: 2, toY: 2),
             ]
             for action in actions {
-                c.mayRunCommands = false
                 #expect(gate.decide(action, c) == runIsOff, "\(action)")
-                c.mayRunCommands = true
-                #expect(gate.decide(action, c) == .ask(.command), "\(action)")
+                #expect(open.decide(action, c) == .ask(.command), "\(action)")
             }
-            #expect(gate.decide(.type(control: 1, text: "ls"), c) == .ask(.command), "\(program)")
+            #expect(open.decide(.type(control: 1, text: "ls"), c) == .ask(.command), "\(program)")
             // A shell waits for Return. A program may be asking something, and take the first letter as the answer.
-            #expect(gate.decide(.write(app: "Terminal", text: "ls", send: false), c) == (program == "zsh" ? .allow : .ask(.command)))
+            #expect(open.decide(.write(app: "Terminal", text: "ls", send: false), c) == (program == "zsh" ? .allow : .ask(.command)))
             #expect(key("return", terminal(.user, "press enter", program)) == .ask(.command))
         }
     }
@@ -574,5 +575,52 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         }
         #expect(open(try alias("Report.pdf", to: "run.command")) == .ask(.command))
         #expect(open(try alias("Notes.txt", to: "real.txt")) == .allow)
+    }
+
+    // MARK: - What the user set
+
+    @Test func inOneAppOnly() {
+        var rules = ControlRules()
+        rules.onlyApp = "Notes"
+        let gate = SafetyGate(rules)
+        let refused = Decision.refuse("Settings only let me work in Notes")
+        let mail = context(app: "Mail", on: button("Compose"))
+        for action in [Action.press(control: 1), .click(x: 1, y: 1, .left), .type(control: 1, text: "a"), .key(KeyCombo("cmd+t")!), .scroll(control: nil, .down, pixels: 9),
+                       .menu(["File", "Save"]), .paste, .copy, .write(app: "Mail", text: "a", send: false), .window(app: "Mail", .left), .run("ls")] {
+            #expect(gate.decide(action, mail) == refused, "\(action)")
+        }
+        #expect(gate.decide(.press(control: 1), context(on: button("Compose"))) == .allow)
+        #expect(gate.decide(.press(control: 1), context(on: button("Delete"))) == .ask(.erase))
+        // She may still look and talk.
+        for action in [Action.say("a"), .look, .read(control: 1), .point(control: 1, label: "a")] { #expect(gate.decide(action, mail) == .allow, "\(action)") }
+        // The user can go to another app. The AI can't.
+        for (origin, name, decision) in [(ActionContext.Origin.user, "Mail", Decision.allow), (.ai, "Mail", refused), (.ai, "Notes", .allow)] {
+            var c = context(origin, app: "Notes")
+            c.opening = .app(name)
+            #expect(gate.decide(.open(name), c) == decision, "\(name)")
+        }
+        #expect(gate.decide(.press(control: 1), context(.user, "click compose", app: "Mail", on: button("Compose"))) == refused)
+    }
+
+    @Test func askingEveryTime() {
+        var rules = ControlRules()
+        rules.asksEveryTime = true
+        let gate = SafetyGate(rules)
+        let field = Target("text field", "Title")
+        for action in [Action.press(control: 1), .type(control: 1, text: "a"), .key(KeyCombo("cmd+t")!), .menu(["File", "Save"]), .write(app: "Notes", text: "a", send: false)] {
+            #expect(gate.decide(action, context(on: action == .press(control: 1) ? button("Compose") : field, focus: field)) == .ask(.anything), "\(action)")
+        }
+        for action in [Action.scroll(control: nil, .down, pixels: 9), .copy, .say("a"), .read(control: 1)] {
+            #expect(gate.decide(action, context(on: field, focus: field)) == .allow, "\(action)")
+        }
+        // The real reason comes first, and what the user says themselves needs no second yes.
+        #expect(gate.decide(.press(control: 1), context(on: button("Delete"))) == .ask(.erase))
+        #expect(gate.decide(.press(control: 1), context(.user, "click compose", on: button("Compose"))) == .allow)
+        var c = context(.ai, "send it to Ana", app: "Messages", on: field)
+        c.recipients = ["Ana"]
+        #expect(self.gate.decide(.write(app: "Messages", text: "hi", send: true), c) == .allow)
+        #expect(gate.decide(.write(app: "Messages", text: "hi", send: true), c) == .ask(.send))
+        #expect(Question(about: .type(control: 1, text: "a"), .anything, context(on: field)).text == "Type this in Notes?")
+        #expect(!Risk.anything.needsHand)
     }
 }

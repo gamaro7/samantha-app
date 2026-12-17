@@ -54,7 +54,7 @@ extension Computer {
                     try await key(KeyCombo([.cmd], "i"))
                 }
             }
-            if attempt == 0 { wake(app) }
+            if attempt == 0 { Self.wake(app) }
             try await Task.sleep(for: .milliseconds(250))
         }
         throw Problem("I can't find where to write in \(app.name).")
@@ -108,6 +108,8 @@ extension Computer {
         if !isTerminal { try await focus(field, aim) }
         // Pasted as one piece, so that line breaks don't send it and "@" or ":" don't open a list.
         let before = isTerminal ? field.visibleText : field.text
+        let watch = send && (isTerminal ? Assistant.program(named: name, hasApp: false) != nil : isAssistant(aim.app.name))
+            ? (aim.window ?? field.window).map { AnswerWatch(name, window: $0, terminal: isTerminal ? field : nil, sent: text) } : nil
         let lent = await Clipboard.put(text)
         do {
             try await key(KeyCombo([.cmd], "v"))
@@ -141,11 +143,12 @@ extension Computer {
                 try await wait(for: "I wrote it in \(name), but it doesn't look sent.", 3_000) { !Self.holds(field.text, text, since: "") }
             }
         }
+        self.watch = watch
         await goBack(to: front)
     }
 
     private func goBack(to app: App?) async {
-        if let app, !app.isSamantha, await Desktop.front != app { _ = await Desktop.bringForward(app) }
+        if gate.rules.goesBack, let app, !app.isSamantha, await Desktop.front != app { _ = await Desktop.bringForward(app) }
     }
 
     private static func arrived(_ text: String, in field: AXElement, _ isTerminal: Bool, since old: String) -> Bool {

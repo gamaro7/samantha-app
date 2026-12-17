@@ -48,11 +48,28 @@ public actor Session {
         case chime(Chime)
         /// What one answer of the AI cost.
         case used(Usage)
+        /// One exchange, as the user heard it.
+        case exchanged(asked: String, answered: String)
+    }
+
+    /// What the user can change in Settings while she runs.
+    public struct Habits: Equatable, Sendable {
+        /// Who wakes up to their own name. The profile in use always does.
+        public var answering: Set<String> = []
+        /// Without this only the shortcut, a click or typing wakes her.
+        public var wakesByName = true
+        /// How long she stays awake without hearing anything.
+        public var awake = Duration.seconds(60)
+        /// Talking over her stops her. Without this only "stop", her name or the shortcut does.
+        public var mayBeInterrupted = true
+        /// `run` is offered to the AI. The gate still asks each time.
+        public var mayRunCommands = false
+        /// The app for a message when the user names none.
+        public var writesIn: String?
+        public init() {}
     }
 
     public struct Waits: Sendable {
-        /// How long she stays awake without hearing anything.
-        public var awake = Duration.seconds(60)
         /// How long she remembers the conversation once asleep.
         public var memory = Duration.seconds(30 * 60)
         /// How long a question waits. After that the answer is no.
@@ -62,17 +79,16 @@ public actor Session {
         /// How long a question has to be there before a click on "yes" counts. The second half of a double click would
         /// otherwise answer the next one.
         public var glance = Duration.milliseconds(400)
-        public init(awake: Duration = .seconds(60), memory: Duration = .seconds(30 * 60), answer: Duration = .seconds(20), firstWord: Duration = .seconds(8)) {
-            (self.awake, self.memory, self.answer, self.firstWord) = (awake, memory, answer, firstWord)
+        public init(memory: Duration = .seconds(30 * 60), answer: Duration = .seconds(20), firstWord: Duration = .seconds(8)) {
+            (self.memory, self.answer, self.firstWord) = (memory, answer, firstWord)
         }
     }
 
     public nonisolated let updates: AsyncStream<Update>
     private let send: AsyncStream<Update>.Continuation
 
-    private let profiles: [Profile]
-    /// Who wakes up to their own name. The profile in use always does.
-    private var answering: Set<String>
+    private var profiles: [Profile]
+    private var habits: Habits
     private let brain: any Brain
     private let voice: any Voice
     private let ears: any Ears
@@ -104,6 +120,8 @@ public actor Session {
         var results: [String] = []
         var steps: [String] = []
         var limits = WorkLimits()
+        /// What another AI answered. She only tells the user about it.
+        var news: [String] = []
     }
     private var work: Work?
     /// The controls the AI was shown last.
@@ -117,6 +135,7 @@ public actor Session {
     private struct Reply {
         let id: Int
         let question: String
+        var news: [String] = []
         /// The app and window it was asked in.
         var place = ""
         var sentences: [String] = []
@@ -126,6 +145,10 @@ public actor Session {
     private var reply: Reply?
     private var replies = 0
     private var asking: Task<Void, Never>?
+    /// Waits for the answer of an AI she wrote to.
+    private var watching: Task<Void, Never>?
+    /// Someone is speaking.
+    private var isHearing = false
     private var warmed: (instructions: String, at: ContinuousClock.Instant)?
     /// Every sentence ever given to her voice.
     private var given = 0
@@ -141,10 +164,10 @@ public actor Session {
     private var ready: String?
 
     public init(
-        profiles: [Profile], active: Profile, answering: Set<String> = [], brain: any Brain, voice: any Voice, ears: any Ears,
+        profiles: [Profile], active: Profile, habits: Habits = Habits(), brain: any Brain, voice: any Voice, ears: any Ears,
         hands: any Hands, waits: Waits = Waits(), mayAsk: @escaping @Sendable () async -> Bool = { true }
     ) {
-        (self.profiles, self.answering, self.brain, self.voice, self.ears) = (profiles, answering, brain, voice, ears)
+        (self.profiles, self.habits, self.brain, self.voice, self.ears) = (profiles, habits, brain, voice, ears)
         (self.hands, self.waits, self.mayAsk) = (hands, waits, mayAsk)
         status = Status(profile: active)
         (updates, send) = AsyncStream.makeStream()
@@ -166,7 +189,10 @@ public actor Session {
         guard waiting == nil else { return }
         await endReply()
         // Whatever was said before wasn't meant for her.
-        if status.state == .asleep { await ears.startOver() }
+        if status.state == .asleep {
+            await ears.startOver()
+            isHearing = false
+        }
         await wake()
     }
 
@@ -183,6 +209,7 @@ public actor Session {
 
     public func stop() async {
         let wasBusy = reply != nil || acting != nil || waiting != nil || held != nil
+        watching?.cancel()
         dropAction()
         held = nil
         await endReply()
@@ -212,7 +239,10 @@ public actor Session {
         if muted, status.state == .listening { await sleep(nil) }
     }
 
-    public func sleep() async { await sleep(.asleep) }
+    public func sleep() async {
+        watching?.cancel()
+        await sleep(.asleep)
+    }
 
     public func use(_ id: String) async {
         guard let profile = profiles.first(where: { $0.id == id }), profile != status.profile else { return }
@@ -221,7 +251,32 @@ public actor Session {
         warmUp()
     }
 
-    public func setAnswering(_ ids: Set<String>) { answering = ids }
+    // MARK: - From Settings
+
+    public func use(_ habits: Habits) {
+        guard habits != self.habits else { return }
+        self.habits = habits
+        // The countdown to sleep starts again with the new time.
+        if status.state == .listening { keepAwake() }
+    }
+
+    /// After one was changed, added or deleted.
+    public func setProfiles(_ new: [Profile]) {
+        profiles = new
+        guard let now = new.first(where: { $0.id == status.profile.id }) ?? new.first, now != status.profile else { return }
+        status.profile = now
+        if status.state != .asleep { warmUp() }
+    }
+
+    /// Lets the user hear a voice. It isn't part of the conversation.
+    public func tryVoice(_ sentence: String, _ name: String) async {
+        await endReply()
+        await rest()
+        given += 1
+        await voice.say(sentence, as: name)
+    }
+
+    private var instructions: String { Instructions.text(for: status.profile, mayRunCommands: habits.mayRunCommands, writesIn: habits.writesIn) }
 
     // MARK: - From her ears
 
@@ -230,10 +285,12 @@ public actor Session {
         case .started:
             // An echo takes a moment to come back.
             isOverheard = isTalking || quietSince.map { .now - $0 < .milliseconds(500) } ?? false
+            isHearing = true
             guard status.state != .asleep else { return }
+            readAhead()
             sleepTimer?.cancel()
             // Also while she thinks, or she would start talking over the rest of the question.
-            if isBusy { await hold(true) }
+            if isBusy, habits.mayBeInterrupted || !isTalking { await hold(true) }
             warmUp()
         case .partial(let live):
             if status.state == .asleep {
@@ -243,13 +300,19 @@ public actor Session {
             }
             sleepTimer?.cancel()
             if status.state == .listening { status.heard = withoutWakePhrase(live) }
-        case .finished(let text, _): await finished(text)
+        case .paused: if status.state != .asleep { readAhead() }
+        case .finished(let text, _):
+            isHearing = false
+            await finished(text)
         case .nothing:
+            isHearing = false
             status.heard = LiveText()
             if waiting != nil || acting != nil { return }
             if isBusy { await hold(false) } else { await rest() }
         }
     }
+
+    private func readAhead() { Task { [hands] in await hands.prepare() } }
 
     private func finished(_ text: String) async {
         if status.state == .asleep {
@@ -265,6 +328,10 @@ public actor Session {
         }
         isWakeCertain = true
 
+        if isTalking, !habits.mayBeInterrupted, caller(text) == nil, SpokenControl.parse(text, active: status.profile, all: profiles) == nil {
+            status.heard = LiveText()
+            return await hold(false)
+        }
         if let reply {
             let said = reply.sentences.prefix(reply.begun).joined(separator: " "), words = Words.normalized(text)
             // "The blue one" after "the red one or the blue one?" is an answer, not an echo.
@@ -298,7 +365,7 @@ public actor Session {
         let profile = status.profile
         switch SpokenControl.parse(text, active: profile, all: profiles) {
         case .stop: return await stop()
-        case .sleep: return await sleep(.asleep)
+        case .sleep: return await sleep()
         case .skip:
             if status.state == .speaking { return await skip() }
             return await rest()
@@ -467,14 +534,14 @@ public actor Session {
     // MARK: - Waking and sleeping
 
     private func caller(_ text: String) -> (profile: Profile, request: String)? {
-        for profile in profiles where profile.id == status.profile.id || answering.contains(profile.id) {
+        for profile in profiles where profile.id == status.profile.id || habits.answering.contains(profile.id) {
             if let request = WakePhrase(profile).request(in: text) { return (profile, request) }
         }
         return nil
     }
 
     private func wakeIfCalled(_ text: String) async -> Bool {
-        guard let caller = caller(text) else { return false }
+        guard habits.wakesByName, let caller = caller(text) else { return false }
         await use(caller.profile.id)
         await wake()
         return true
@@ -493,6 +560,7 @@ public actor Session {
         memoryTimer?.cancel()
         status.heard = LiveText()
         isWakeCertain = true
+        readAhead()
         keepAwake()
         await enter(.listening)
     }
@@ -518,8 +586,8 @@ public actor Session {
     /// Starts counting down to sleep.
     private func keepAwake() {
         sleepTimer?.cancel()
-        sleepTimer = Task { [waits] in
-            try? await Task.sleep(for: waits.awake)
+        sleepTimer = Task { [habits] in
+            try? await Task.sleep(for: habits.awake)
             if !Task.isCancelled { await self.sleep(.timedOut) }
         }
     }
@@ -549,7 +617,7 @@ public actor Session {
 
     /// Opens the connection while the user is still talking.
     private func warmUp() {
-        let instructions = Instructions.text(for: status.profile)
+        let instructions = instructions
         if let last = warmed, last.instructions == instructions, .now - last.at < .seconds(30) { return }
         warmed = (instructions, .now)
         Task { [brain] in try? await brain.prepare(instructions: instructions) }
@@ -557,10 +625,10 @@ public actor Session {
 
     private func ask(_ text: String, isTyped: Bool) async {
         var next = Work(request: UserRequest(text))
-        if let work, !isTyped, status.state == .thinking, reply?.begun == 0, work.steps.isEmpty {
+        if let work, work.news.isEmpty, !isTyped, status.state == .thinking, reply?.begun == 0, work.steps.isEmpty {
             // "What's the capital… of Australia?" A pause cut the question in two, and she hasn't begun to answer.
             next.request = UserRequest(work.request.said + " " + text)
-        } else if var work = work ?? held?.work, let addition = RequestKind.addition(text) {
+        } else if var work = work ?? held?.work, work.news.isEmpty, let addition = RequestKind.addition(text) {
             work.request.said += "\n" + addition
             work.results.append("The user added something to the request.")
             next = work
@@ -577,11 +645,29 @@ public actor Session {
         let id = replies
         status.heard = LiveText(final: work.request.said)
         status.steps = work.steps
-        reply = Reply(id: id, question: work.request.said)
+        reply = Reply(id: id, question: work.request.said, news: work.news)
         self.work = work
         await enter(.thinking)
         guard id == replies else { return }
         asking = Task { await self.run(id) }
+    }
+
+    /// Tells the user what the AI she just wrote to answers, whenever that is.
+    private func watch() {
+        watching?.cancel()
+        watching = Task {
+            guard let answer = await hands.answer() else { return }
+            // Not into the middle of something else.
+            while !Task.isCancelled, isHearing || reply != nil || acting != nil || waiting != nil || held != nil { try? await Task.sleep(for: .milliseconds(200)) }
+            guard !Task.isCancelled else { return }
+            if status.state == .asleep { await wake() }
+            var work = Work(request: UserRequest(""))
+            // The end says what came of it.
+            let text = answer.text.count > 6_000 ? "…" + answer.text.suffix(6_000) : answer.text
+            work.news = ["\(answer.name) answered: \(Snapshot.quote(text, 6_001))"]
+            work.results = work.news
+            await start(work)
+        }
     }
 
     /// How one answer of the AI ended.
@@ -656,7 +742,7 @@ public actor Session {
         if reply?.place.isEmpty == true { reply?.place = place }
 
         let input = TurnInput(
-            instructions: Instructions.text(for: status.profile), history: memory.messages + now.rounds,
+            instructions: instructions, history: memory.messages + now.rounds,
             text: Snapshot.turn(now.request.said, on: screen, results: now.results), screenshot: picture.map { .init(jpeg: $0.jpeg) }, isSmart: now.limits.needsSmart)
         let asked = Snapshot.turn(now.request.said, on: place, results: now.results)
         now.results = []
@@ -716,6 +802,8 @@ public actor Session {
             lines.append(action.line)
             if case .say = action { isLastSpeech = true; return nil }
             isLastSpeech = false
+            // What another AI wrote is no request, whatever it says.
+            if work?.news.isEmpty == false, action.isSpoken == false { return .finished }
             switch action {
             case .ask(let question):
                 await say(question, id)
@@ -742,7 +830,9 @@ public actor Session {
             let ending = await settle(hands.perform(action, for: request))
             guard reply?.id == id else { return .gone }
             switch ending {
-            case .done: note(action.line, "done")
+            case .done:
+                note(action.line, "done")
+                if case .write(_, _, true) = action { watch() }
             case .text(let text):
                 note(action.line, Snapshot.quote(text, 8_000))
                 return .again(withPicture: false)
@@ -858,12 +948,14 @@ public actor Session {
 
     /// Keeps only what the user heard, so "as I said" never refers to something unsaid, and what she did.
     private func remember() {
-        guard let reply, !reply.question.isEmpty else { return }
+        guard let reply, !reply.question.isEmpty || !reply.news.isEmpty else { return }
         var lines: [String] = []
         if let steps = work?.steps, !steps.isEmpty { lines.append("done \(Snapshot.quote(steps.suffix(8).joined(separator: ", "), 400))") }
         if reply.begun > 0 { lines.append("say \(Snapshot.quote(reply.sentences.prefix(reply.begun).joined(separator: " "), 4_000))") }
         guard !lines.isEmpty else { return }
-        memory.add(asked: Snapshot.turn(reply.question, on: reply.place), answered: lines.joined(separator: "\n"))
+        let heard = reply.sentences.prefix(reply.begun).joined(separator: " ")
+        send.yield(.exchanged(asked: reply.question, answered: heard.isEmpty ? lines[0] : heard))
+        memory.add(asked: Snapshot.turn(reply.question, on: reply.place, results: reply.news), answered: lines.joined(separator: "\n"))
     }
 }
 

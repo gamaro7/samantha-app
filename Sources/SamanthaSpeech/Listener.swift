@@ -179,6 +179,7 @@ public actor Listener: Ears {
     private func startDraft() {
         guard let utterance, utterance.draftTurn != utterance.turn else { return }
         self.utterance!.draftTurn = utterance.turn
+        if attention != .asleep { send.yield(.paused) }
         let samples = utterance.samples, id = utterance.id, turn = utterance.turn
         passes.append(Task {
             let text = (try? await transcriber.text(samples)) ?? ""

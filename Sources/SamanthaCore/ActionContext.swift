@@ -57,8 +57,6 @@ public struct ActionContext: Equatable, Sendable {
     public var hasUnsavedWork: Bool?
     /// The user said to send one thing, and it has been sent.
     public var hasSent = false
-    /// The user switched on `run` in Settings.
-    public var mayRunCommands = false
 
     public struct Selection: Equatable, Sendable {
         /// The first thing that is selected.

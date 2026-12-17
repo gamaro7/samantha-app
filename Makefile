@@ -7,6 +7,9 @@ CERT := Samantha Local Signing
 # The local certificate from `make cert` when there is one. "-" signs ad hoc, and macOS then forgets permissions on every build.
 SIGN_ID ?= $(shell security find-identity -v -p codesigning 2>/dev/null | grep -qF '"$(CERT)"' && echo "$(CERT)" || echo -)
 
+# Where this copy looks for a newer version, such as owner/name. A fork looks at its own releases.
+REPOSITORY := $(shell git remote get-url origin 2>/dev/null | sed -nE 's,.*github\.com[:/]([A-Za-z0-9-]+/[A-Za-z0-9._-]+)$$,\1,p' | sed 's/\.git$$//')
+
 .PHONY: app bench-app cert e2e test test-models scan clean
 
 app:
@@ -15,6 +18,7 @@ app:
 	mkdir -p $(APP)/Contents/MacOS $(APP)/Contents/Resources/Profiles
 	cp "$$(swift build -c $(CONFIG) --show-bin-path)/Samantha" $(APP)/Contents/MacOS/Samantha
 	cp Support/Info.plist $(APP)/Contents/Info.plist
+	@[ -z "$(REPOSITORY)" ] || plutil -insert SamanthaRepository -string "$(REPOSITORY)" $(APP)/Contents/Info.plist
 	cp Profiles/*.json $(APP)/Contents/Resources/Profiles/
 	codesign --force --sign "$(SIGN_ID)" $(APP)
 	codesign --verify --strict $(APP)
@@ -46,6 +50,7 @@ test:
 # Speech, voice and conversation on this Mac, with recorded audio and a stand-in AI. Takes about 15 minutes.
 # The first run downloads the models and makes the recordings. Close other programs: the timings depend on it.
 test-models:
+	swift test --filter SamanthaAppTests
 	swift build -c release --product samantha-bench
 	@failed=0; for test in queue downloads shortcut commands wake idle switch interrupt talk; do \
 		echo "== $$test"; .build/release/samantha-bench $$test > .build/$$test.log 2> .build/$$test.err || failed=1; \

@@ -30,7 +30,7 @@ make test       # logic tests: no network, models or permissions
 
 - Audio is turned into text on your Mac and is never uploaded.
 - API keys are kept in your Keychain.
-- There is no telemetry.
+- There is no telemetry. Once a day she asks GitHub whether there is a newer version.
 
 ## Licence
 
