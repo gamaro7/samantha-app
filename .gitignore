@@ -1,0 +1,38 @@
+# Local only, never published
+*.local.md
+*.local.txt
+*.local.json
+/recordings-local/
+
+# Secrets and signing files
+.env
+.env.*
+*.p12
+*.pfx
+*.pem
+*.key
+*.cer
+*.certSigningRequest
+*.mobileprovision
+*.provisionprofile
+*.keychain
+*.keychain-db
+
+# Build output
+.build/
+.swiftpm/
+DerivedData/
+xcuserdata/
+/build/
+/dist/
+*.app/
+*.dmg
+
+# Downloaded models
+/models-local/
+*.mlmodelc/
+*.mlpackage/
+*.safetensors
+
+# macOS
+.DS_Store
