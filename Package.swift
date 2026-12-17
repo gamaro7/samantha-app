@@ -1,15 +1,39 @@
-// swift-tools-version: 6.0
+// swift-tools-version: 6.2
+import Foundation
 import PackageDescription
+
+// `make test` sets this, so the logic tests need neither the speech library nor its models.
+let logicOnly = ProcessInfo.processInfo.environment["SAMANTHA_LOGIC_ONLY"] == "1"
 
 let package = Package(
     name: "Samantha",
     platforms: [.macOS(.v15)],
-    products: [
-        .executable(name: "Samantha", targets: ["SamanthaApp"]),
-    ],
     targets: [
         .target(name: "SamanthaCore"),
-        .executableTarget(name: "SamanthaApp", dependencies: ["SamanthaCore"]),
+        .target(name: "SamanthaBrain", dependencies: ["SamanthaCore"]),
+        .target(name: "SamanthaControl", dependencies: ["SamanthaCore"]),
         .testTarget(name: "SamanthaCoreTests", dependencies: ["SamanthaCore"]),
-    ]
+        .testTarget(name: "SamanthaBrainTests", dependencies: ["SamanthaBrain"]),
+    ],
+    swiftLanguageModes: [.v6]
 )
+
+if !logicOnly {
+    package.products += [
+        .executable(name: "Samantha", targets: ["SamanthaApp"]),
+        .executable(name: "samantha-bench", targets: ["samantha-bench"]),
+    ]
+    package.dependencies += [
+        // Version 0.18.7, pinned by commit. Speaker separation is left out: Samantha doesn't use it.
+        .package(
+            url: "https://github.com/FluidInference/FluidAudio.git",
+            revision: "a4a2679591e9c9c2fa73c417f60c5cdc1930bdfb", traits: ["TTS", "NemoTextProcessing"]),
+    ]
+    package.targets += [
+        .target(
+            name: "SamanthaSpeech",
+            dependencies: ["SamanthaCore", .product(name: "FluidAudio", package: "FluidAudio")]),
+        .executableTarget(name: "SamanthaApp", dependencies: ["SamanthaCore"]),
+        .executableTarget(name: "samantha-bench", dependencies: ["SamanthaCore", "SamanthaBrain", "SamanthaControl", "SamanthaSpeech"]),
+    ]
+}

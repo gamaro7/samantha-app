@@ -41,13 +41,14 @@ A standalone, open-source voice agent for the Mac, in native Swift. It listens w
 |---|---|
 | `make app` | Build the app into `dist/` |
 | `make test` | Logic tests, with no network, models or permissions |
+| `make cert` | Create a local signing certificate, so macOS keeps permissions between builds |
+| `make bench-app` | Build the signed test app. [BENCHMARKS.md](BENCHMARKS.md) shows how to run each test |
 | `make scan` | Look for secrets and personal details. Run it before every push |
 
 These are planned. Add each one in the phase that needs it, and move it to the list above.
 
 | Command | Purpose |
 |---|---|
-| `make cert` | Create a local signing certificate |
 | `make test-models` | Speech and voice tests on a real Mac |
 | `make e2e` | Scripted tasks in `FixtureApp` with a fake AI |
 | `make bench` | Action speed targets |

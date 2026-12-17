@@ -1,9 +1,11 @@
 CONFIG ?= release
 APP := dist/Samantha.app
-# "-" signs ad hoc. `make cert` (Phase 1) adds a stable local identity.
-SIGN_ID ?= -
+BENCH := dist/SamanthaBench.app
+CERT := Samantha Local Signing
+# The local certificate from `make cert` when there is one. "-" signs ad hoc, and macOS then forgets permissions on every build.
+SIGN_ID ?= $(shell security find-identity -v -p codesigning 2>/dev/null | grep -qF '"$(CERT)"' && echo "$(CERT)" || echo -)
 
-.PHONY: app test scan clean
+.PHONY: app bench-app cert test scan clean
 
 app:
 	swift build -c $(CONFIG) --product Samantha
@@ -16,8 +18,24 @@ app:
 	codesign --verify --strict $(APP)
 	@echo "Built $(APP)"
 
+# The measurements, as a separate signed app. It isn't part of Samantha and is never released.
+bench-app:
+	swift build -c $(CONFIG) --product samantha-bench
+	rm -rf $(BENCH)
+	mkdir -p $(BENCH)/Contents/MacOS $(BENCH)/Contents/Resources/Profiles
+	cp "$$(swift build -c $(CONFIG) --show-bin-path)/samantha-bench" $(BENCH)/Contents/MacOS/samantha-bench
+	cp Support/Bench-Info.plist $(BENCH)/Contents/Info.plist
+	cp Profiles/*.json $(BENCH)/Contents/Resources/Profiles/
+	codesign --force --sign "$(SIGN_ID)" $(BENCH)
+	codesign --verify --strict $(BENCH)
+	@echo "Built $(BENCH)"
+
+cert:
+	scripts/cert.sh "$(CERT)"
+
+# Its own build folder, so switching between this and `make app` doesn't rebuild everything.
 test:
-	swift test
+	SAMANTHA_LOGIC_ONLY=1 swift test --scratch-path .build/logic
 
 # Run before every push. Looks for secrets and personal details in files and history.
 scan:
