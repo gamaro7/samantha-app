@@ -1,0 +1,54 @@
+# Samantha
+
+A standalone, open-source voice agent for the Mac, in native Swift. It listens with Parakeet, speaks with Kokoro, and can operate any app. It is a fresh rewrite of an older Python project.
+
+## Start here
+
+1. Read the whole plan. Use `PLAN.local.md` in the repo root if it exists. Git ignores it, so file searches may not list it; open it by path. Otherwise use `docs/PLAN.md`.
+2. Read `docs/PROGRESS.md` for the current phase and next step.
+3. Work through the phases in section 13 of the plan, in order. A phase is finished only when every item in its check has passed and the result is recorded.
+4. Update `docs/PROGRESS.md` as you go: measured results, decisions and the next step. A new session must be able to carry on from that file alone.
+
+## Rules
+
+- **The plan's decisions are settled.** If one proves wrong, show the evidence and ask. Once the user agrees, change both copies of the plan.
+- **Report real results.** Never record a check as passed unless it was run. Never change a target quietly: show the user the numbers first.
+- **This repo is public.** Nothing personal or secret goes in a file tracked by git: no names, email addresses, home-folder paths, account names, keys or personal settings. The copyright line in `LICENSE` is the one exception.
+- **Scan before every push** for secrets and personal details. Keep personal search terms in an ignored `*.local.txt` file, never in the scan script itself.
+- **The old repo is read only.** Use it as a reference and change nothing in it.
+- **Every action goes through `SafetyGate`,** including instant commands. Don't add a way around it.
+- **Safety gate tests must pass before any AI controls the real computer.** Until then, test only in `FixtureApp`.
+- **Never test writing into the window that is building this app.** Open a separate one.
+- **Run tests that need Accessibility or Screen Recording from the signed app,** so those permissions aren't given to the terminal.
+- **Confirm before relying on it.** Items marked "check" in section 18 of the plan came from documentation and haven't been tested.
+- **Profiles change style only.** They can't affect safety, permissions, the AI connection or shortcuts.
+- **Commits and pull requests** have no AI attribution lines.
+
+## Stop and ask the user for
+
+- Approval of the mockups, before building any interface (Phase 0)
+- The Claude API key. The user enters it into the Keychain themselves. Never ask for it in chat.
+- The Keychain approval for the signing certificate, and macOS permissions
+- Any target that is missed or needs to change
+- Sign-off of the profiles and the design (Phase 4)
+- Publishing the 1.0 release
+- Removing leftovers of the old version
+- Any change to the old repo
+
+## Commands
+
+| Command | Purpose |
+|---|---|
+| `make app` | Build the app into `dist/` |
+| `make test` | Logic tests, with no network, models or permissions |
+| `make scan` | Look for secrets and personal details. Run it before every push |
+
+These are planned. Add each one in the phase that needs it, and move it to the list above.
+
+| Command | Purpose |
+|---|---|
+| `make cert` | Create a local signing certificate |
+| `make test-models` | Speech and voice tests on a real Mac |
+| `make e2e` | Scripted tasks in `FixtureApp` with a fake AI |
+| `make bench` | Action speed targets |
+| `make bench-talk` | Conversation targets. Uses paid AI calls, so run it only when asked |

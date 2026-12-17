@@ -1,0 +1,466 @@
+# Samantha: a standalone, open-source voice agent for the Mac
+
+## 1. Context
+
+Samantha is currently a Python MCP server that only works inside an AI coding tool. It needs separate Whisper and Kokoro servers (3.3 GB in `~/.samantha/services`) and pastes what you say into an editor. The goal is a fast, minimal, standalone Mac app in the style of OpenAI Skydive, Opensky and Freefall. It should hear you, speak back, operate any app, and install what it needs by itself.
+
+**Why the current version is slow.** It waits for 1.0 s of silence (`core/loop.py:67`), then spends about 0.9 s in fixed sleeps while pasting (`injection/inject.py:35,96,120,347`). That is about 1.9 s before any AI sees the words, plus Whisper's own time. Interruptions are ignored for the first 2 s of every reply (`loop.py:163`).
+
+**Decisions**
+- A new repo, started from scratch. The original Python version is the baseline it comes from and is left as it is. `docs/BASELINE.md` records what came from it. Code paths like `core/loop.py` in this plan refer to that old repo.
+- Mac only, native Swift, Apple Silicon.
+- Open source, with nothing personal or secret in the repo or the app.
+- Profiles (Samantha, Jarvis, Alfred) carry over as a main feature.
+- Claude works by API key. Using a Claude subscription through Claude Code is left out until Anthropic confirms it's allowed.
+- Speech to text is Parakeet TDT 0.6B v3. The voice is Kokoro.
+
+In this plan, "you" is the user. "Grok Build" means the `grok` terminal program (that is what its own help calls it). It is one of the apps Samantha must be able to write into. `Grok.app` and `Grok Bot.app` are handled like any other app.
+
+## 2. What version 1 includes
+
+| Feature | From | Version 1 |
+|---|---|---|
+| Talk or type a request | All three | Yes |
+| Instant commands with no AI | Opensky, Freefall | Yes |
+| Numbered controls ("show numbers", "click 12") | Opensky | Yes |
+| Follow-ups ("again", "a little more") | Both | Yes |
+| Starts working while you are still talking | Skydive, Freefall | Yes, reversible actions only |
+| Interrupt or redirect mid-task | Skydive | Yes |
+| Works in the background without moving your pointer | Freefall | Yes, where the app allows it |
+| On-screen circles, arrows and labels; teach-only mode | Skydive, Freefall | Yes |
+| Asks before risky actions; "ask for every action" option | All three | Yes |
+| Double Esc to stop; moving the mouse takes over | Skydive, Freefall | Yes |
+| Adjustable pointer speed | Skydive | Yes |
+| Limit her to one app | Freefall | Yes |
+| List of the steps she took | Freefall | Yes, current session |
+| Profiles: Samantha, Jarvis, Alfred | Samantha today | Yes, plus your own (section 5) |
+| Wake word, sleep phrase, "skip", chimes | Samantha today | Yes |
+| Hear replies from your coding AI | Samantha today | Yes, rebuilt (section 7) |
+| Claude subscription | New | Later, only if Anthropic confirms it's allowed |
+| Saved workflows, gamepad and head-pointer tolerance, screen recording | Opensky, Freefall | Later |
+| Continuous video and audio sent straight to a model | Skydive, Freefall preview | Later. It would replace Parakeet and Kokoro |
+| Acting as an MCP server | Freefall | No, the app is standalone |
+| "Never ask" mode | Opensky | No |
+
+## 3. Architecture
+
+One app and one process. No Python, no local servers, no MCP.
+
+```
+mic → echo cancel → voice detection → Parakeet v3 (live text)
+                                        │
+                  instant command? ─yes─┤
+                        no              │
+                        ▼               ▼
+   screen snapshot → AI → one line → SAFETY GATE → action → check it worked
+                        └ say "…" → Kokoro → speaker
+```
+
+Every action passes the same gate, including instant commands.
+
+A Swift package built with `swift build` and a Makefile. Minimum macOS 15.
+
+**Repo layout**
+
+```
+samantha-app/
+├── README.md  LICENSE (MIT)  AGENTS.md  CLAUDE.md  CONTRIBUTING.md  SECURITY.md
+├── THIRD_PARTY_NOTICES.md  BENCHMARKS.md  Makefile  Package.swift
+├── docs/PLAN.md        this plan
+├── docs/PROGRESS.md    current phase, results, next step
+├── docs/BASELINE.md    what came from the old repo, at commit 96f39e7
+├── Profiles/           samantha.json  jarvis.json  alfred.json
+├── Sources/            the modules below
+├── Tests/              unit tests and recorded test audio
+└── .github/workflows/  tests and secret scan
+```
+
+| Module | Main files |
+|---|---|
+| `SamanthaCore` (pure logic) | `SessionState`, `TaskRunner`, `CommandParser`, `InstantCommands`, `SafetyGate`, `WakePhrase`, `Profile`, `ProfileStore`, `Settings`, `LatencyClock` |
+| `SamanthaSpeech` | `AudioEngine`, `VoiceDetector`, `LiveTranscriber`, `KokoroVoice`, `ModelStore` |
+| `SamanthaControl` | `Snapshot`, `AccessibilityTree`, `ScreenCapture`, `ScreenMap`, `Actuator`, `AppWriter`, `TerminalTarget`, `TakeoverMonitor` |
+| `SamanthaBrain` | `Brain`, `ClaudeBrain`, `ChatGPTBrain`, `CompatibleBrain`, `Keychain` |
+| `SamanthaApp` | `MenuBarItem`, `PillWindow`, `OverlayWindow`, `SetupFlow`, `SettingsWindow` |
+| `samantha-bench`, `FixtureApp` | Measurements, and a dummy app with send, delete, pay and password controls |
+
+```swift
+protocol Brain {
+  func prepare() async throws                                   // warm the connection
+  func turn(_ input: TurnInput) -> AsyncThrowingStream<BrainEvent, Error>  // text, usage, limit
+  func interrupt() async
+}
+protocol Actuator { func perform(_ a: Action, in s: Snapshot) async -> ActionResult }
+struct SafetyGate { func decide(_ a: Action, _ c: ActionContext) -> Decision } // allow, ask, refuse
+```
+
+**Threads:** audio runs on its own real-time thread with a ring buffer. Speech, the task runner and accessibility are separate actors. Only drawing runs on the main thread. Accessibility calls time out at 250 ms so a frozen app can't freeze Samantha.
+
+**Library:** [FluidAudio](https://github.com/FluidInference/FluidAudio) (Apache-2.0), pinned to 0.18.7, runs Parakeet, Kokoro and voice detection on the Neural Engine.
+
+## 4. Session behaviour
+
+| State | Microphone | Enters when | Leaves when |
+|---|---|---|---|
+| Asleep | Wake word only | Launch, "Samantha sleep", 60 s without speech, screen lock | Wake word, shortcut, click |
+| Listening | On | Wake, shortcut held or tapped | You finish speaking |
+| Thinking | On | Request sent | First line arrives |
+| Acting / Speaking | On, for interruptions | A line runs, or she talks | Done, stopped |
+| Needs you | On | The gate asks | Answer, or 20 s (counts as no) |
+| Paused | On | You move the mouse or type | "Continue", or a new request |
+| Muted | Off | Menu bar or Settings | Same |
+| Problem | Depends | See section 10 | Fixed or dismissed |
+
+- "Hey Samantha, scroll down" works in one breath. Today the waking sentence is thrown away.
+- Awake time changes from 30 minutes today to 60 seconds, because she now acts on what she hears. The 30-minute option stays in Settings.
+- A new request mid-task replaces the task. "Also…" or "then…" adds to it. "Skip" jumps to her next sentence.
+- **Memory:** the last 10 exchanges, in memory only, cleared on quit or after 30 minutes asleep.
+- **Fast conversation:** plain chat takes the shortest path.
+  - No screenshot is sent unless the AI asks to `look`. Only the app and window name go with the question.
+  - The AI connection is warmed as you start speaking, and the same session is kept for the whole conversation.
+  - She starts speaking after the first sentence. Replies are one or two sentences unless you ask for detail.
+  - You can talk over her, and follow up without the wake word.
+- **Languages:** Parakeet understands 25 languages, including Portuguese. Instant commands are English only in version 1; other languages go through the AI. Kokoro in FluidAudio speaks English, Spanish, French, Japanese and Mandarin but **not Portuguese**, so Portuguese replies would use the built-in macOS voice.
+
+## 5. Profiles
+
+A profile is who you are talking to. Each is one JSON file, so it's easy to read, share and add. Built-in ones ship with the app. Yours are saved in `~/Library/Application Support/Samantha/Profiles/` and never go in the repo.
+
+| Part of a profile | Samantha | Jarvis | Alfred |
+|---|---|---|---|
+| Wake phrase | "Hey Samantha" | "Hey Jarvis" | "Hey Alfred" |
+| Sleep phrase | "Samantha sleep" | "Jarvis sleep", "standby" | "Alfred sleep", "dismissed" |
+| Kokoro voice | `af_aoede` | `bm_lewis` | `bm_george` |
+| Calls you | Theodore | Sir, Tony | Sir, Master Wayne |
+| Personality and speaking rules | Warm, playful | Dry British wit | Refined, sardonic |
+| Accent colour (new) | Coral | Ice blue | Deep green |
+
+**Using them**
+- **Switch** by saying "switch to Jarvis", from the menu bar, or in Settings. The voice, wake phrase, personality and colour change at once, and the conversation carries on.
+- **More than one at a time (new):** turn on several and each answers to its own name. Only the chosen one is on by default, which keeps false wakes low.
+- **Your own changes stay with that profile (new).** Changing Samantha's voice no longer changes Jarvis's, as it does today.
+- **Create your own (new):** duplicate a profile, then edit its name, voice (with a preview button), wake phrase, what it calls you, and personality. A new wake phrase is tested by saying it three times before it's saved.
+- **Share:** export or import a profile file.
+- Setup asks which profile you want and what it should call you.
+
+**Limits**
+- A profile changes style only. It can't change the safety gate, permissions, AI connection or shortcuts, so an imported file can't make Samantha unsafe. Unknown fields are ignored, and personality text is capped at 2,000 characters.
+- Built-in profiles can be reset but not deleted.
+- Profiles stay in character but won't deny being an AI if you sincerely ask.
+
+## 6. Speech
+
+- **Live text:** Parakeet v3 is not a true streaming model, and FluidAudio's built-in live mode only confirms text after about 10 s. Instead, `LiveTranscriber` re-transcribes the current utterance every 250 ms and locks words that two passes agree on. Utterances over 14 s are split at the locked text.
+- **End of speech:** 200 ms for a complete instant command, 400 ms for a finished sentence, 900 ms after words like "and". Releasing the shortcut ends it at once. The final pass starts during the pause and is discarded if you carry on.
+- **Voice:** Kokoro speaks each sentence as soon as the AI finishes it, in the active profile's voice.
+- **Interrupting:** Apple's echo cancellation lets you talk over her. `is_echo` from `audio/processing.py` is kept as a second check.
+- **Wake phrase:** checked on-device, only when voice is detected, and only at the start of a sentence.
+- **Audio devices:** follows the system default and switches mid-session.
+- **Models:** Parakeet (about 480 MB) and Kokoro (150–700 MB depending on the version chosen in Phase 0) download on first run. Downloads resume, check for 2 GB free, use pinned versions through `ModelRegistry.revisionOverrides`, and are verified against our own SHA-256 list, because the library has no checksums for Parakeet. After that, speech works offline.
+
+## 7. Operating the computer
+
+**How she sees.** A snapshot holds the app, window, focused field and up to 120 controls numbered `#1, #2…`. A screenshot (1280 px long edge) is added only when controls are missing or the AI asks to `look`. For Chrome and Electron apps such as Cursor, Samantha first switches on their accessibility support, since they can otherwise look empty.
+
+**Screens.** She captures the display holding the target window. Each image carries its display, origin and scale, and `ScreenMap` is the only code that converts positions. Tested with Retina, a second display, and a display to the left of the main one.
+
+**The command language.** Every AI uses the same small text language, so behaviour doesn't depend on the provider.
+
+```
+press #12            click X Y [right|double]         type #4 "text"
+key cmd+t            scroll #3 down 600               drag X1 Y1 X2 Y2
+hover #7             select #4 "text"                 read #9
+copy | paste         open "Safari"                    menu "File > Export"
+window "Notes" left|right|full|front|minimize         wait 300
+write "Grok Build" "text" [send]                      look
+say "spoken reply"   ask "question"                   done "summary"
+point #12 "label"    circle X Y R                     arrow X1 Y1 X2 Y2 | clear
+run "command"        (off by default, always asks)
+```
+
+Text uses JSON escaping (`\"`, `\n`), so multi-line messages are safe. `say` is spoken while it is still arriving. Everything else runs only when its line is complete. An invalid line is refused and reported back, never guessed.
+
+**The task loop (`TaskRunner`)**
+1. Send the request and a snapshot.
+2. Run each line as it arrives: gate, act, check.
+3. At the first failure, stop the AI, discard its remaining lines, and send the result with a new snapshot.
+4. Before using `#12`, confirm it is still the same control. If not, treat it as a failure.
+5. Stop and ask you after 25 rounds, 5 minutes, or the same failure three times.
+
+**Starting early.** The snapshot and AI connection are prepared as you begin speaking. Only scrolling and opening apps may run before you finish.
+
+**Instant commands:** scroll (with "a bit", "to the top"), click, double-click, right-click, type, press keys, tabs, back and forward, zoom, find, open an app, folder or site, switch app, window left/right/full, copy, paste, undo, select all, show numbers, again, stop.
+
+**Writing into other apps (`AppWriter`)**
+- "Type …" inserts your exact words. "Write/reply/tell Grok to …" lets the AI compose using what is on screen.
+- **Normal apps:** find the input, focus it, insert, read it back to confirm.
+- **Cursor and Zed:** focus shortcuts come from `injection/inject.py`. Cmd+Esc is a toggle, so focus is checked first.
+- **Grok Build, Claude Code and other terminal programs:** find the terminal tab running the program, paste as one block so line breaks don't submit it, and confirm from the visible text. `grok` is missing from today's detection list (`constants.py:79`) and is added. Covers Terminal, iTerm, Warp, Ghostty, kitty, Alacritty, and the Cursor and VS Code terminals.
+- Return is pressed only if you said to send. Your clipboard and previous app are restored.
+- **Hearing the reply:** after sending to another AI, Samantha watches that window until the text settles, then reads a short summary aloud. This replaces today's `samantha_speak` conversation.
+
+## 8. Safety
+
+**One gate, in code.** It classifies each action using the control under it (label, role, app), the key pressed and the website. If there is no label, it reads the text around the click point. If it still can't tell and the action came from the AI, it asks.
+
+| Action | Rule |
+|---|---|
+| Scroll, open, navigate, read, point | Allowed |
+| Type into a normal field | Allowed |
+| Send, post, submit | Asks, unless your own words this time said to send it to that person or app |
+| Delete, pay, buy, transfer, change a password | Always asks, and needs a click or key press, not a spoken yes |
+| Quit an app, close a window with unsaved work | Asks |
+| `run` a Terminal command | Off by default. When on, shows the command and always asks |
+| Password fields | Never read, never filled |
+
+- The gate checks **your transcript**, not the AI's claim that you approved.
+- Text on screen can influence what the AI suggests, but it can never approve a gated action.
+- **Stop:** Esc twice, the Stop button, or "stop". Held keys and mouse buttons are released.
+- **Takeover:** Samantha tags her own input so she can tell it from yours. Your movement pauses her.
+- Password managers are left out of screenshots, and you can add other apps to that list.
+
+## 9. AI connections
+
+| Connection | How it works | What the user needs |
+|---|---|---|
+| **Claude** (default, used for the main tests) | Direct streaming, `claude-haiku-5-5`. Sonnet 5.5 and Opus 5.5 selectable | API key |
+| **ChatGPT subscription** | OpenAI's "Sign in with ChatGPT" for open-source apps. Opens OpenAI's page, then calls OpenAI directly. Nothing to install | A ChatGPT plan |
+| **DeepSeek** | Direct streaming, `deepseek-flash` with thinking off. The Pro model can't read screenshots | API key |
+| **OpenAI or a compatible server** | Same client as DeepSeek. Also covers local models such as Ollama | API key or URL |
+
+**API keys.** Setup links to the provider's key page. A pasted key is checked with one small request, then saved in the Keychain. The menu shows tokens used today, and an optional daily limit stops requests when reached.
+
+**Claude details**
+- Phase 0 compares thinking off with low effort, and keeps the faster one that still passes the task tests.
+- The fixed instructions come first in each request so Anthropic can cache them, which lowers cost and may shorten the wait.
+- A conversation keeps its history. Each computer task starts clean with a short text summary, so old screenshots don't pile up.
+
+**ChatGPT details.** Tokens are stored in the user's Keychain and refreshed hourly. Only OpenAI's official sign-in route is used. If it needs approval we don't have, version 1 ships with API keys only and this connection follows once approved. Driving the user's Codex instead is ruled out for the same reason as Claude Code: the terms aren't clear enough.
+
+**Claude subscription, later.** The `Brain` interface lets it be added as one new file if Anthropic confirms it. Nothing in version 1 looks for, starts or signs in to Claude Code. Writing text into a Claude Code window you have open still works, like any other app.
+
+**Choosing speed or strength.** Each connection has Fast (default) and Smart. After two failed rounds, Samantha moves to Smart on the same connection. She never switches provider or moves from a subscription to a paid key by herself.
+
+## 10. Permissions and failures
+
+| Permission | Used for | If refused |
+|---|---|---|
+| Microphone | Hearing you | Typing still works |
+| Accessibility | Reading and pressing controls, stop key | She can talk but not act |
+| Screen Recording | Screenshots | Works in apps with readable controls. macOS may need a relaunch, which Samantha offers |
+
+Permissions are rechecked each time she wakes. Input Monitoring is requested only if macOS demands it for the stop key.
+
+| Problem | What you see | What happens |
+|---|---|---|
+| Offline | "No internet. Instant commands still work." | Retries when you next ask |
+| Plan limit reached | The reset time, if provided | Offers another connection, never switches alone |
+| Signed out or bad key | "Sign in again" with a button | Opens that connection's setup |
+| AI slow (8 s without a first word) | "Still waiting" with Stop | Retries once, then reports |
+| Daily token limit reached | "Today's limit is reached" with a raise-limit button | Instant commands still work |
+| Download interrupted or corrupt | Progress with Retry | Resumes, or re-downloads only the bad file |
+| Disk full | Space needed | Waits |
+| Microphone disconnected | "Switched to …" | Moves to the new default |
+| Target app frozen or closed | "Cursor isn't responding" | Stops the task |
+| Kokoro fails | Reply shown as text | Uses the macOS voice |
+
+## 11. Look and feel
+
+- **Menu bar icon:** status, active profile, mute, type a request, recent steps, Settings, Quit. Shows clearly when the microphone is on.
+- **Pill:** small floating glass capsule, bottom centre of the active display, hidden when asleep. It grows only to show a transcript, the current step, a question or an answer. It takes keyboard focus only when you choose to type.
+- **Motion:** distinct looks for listening, thinking, acting, speaking and needs you. One accent colour, taken from the active profile (coral for Samantha). System font, light and dark. Respects Reduce Motion, Reduce Transparency and VoiceOver.
+- **Overlay:** a soft marker in the accent colour shows where she is about to act. It also draws circles, arrows and labels when teaching.
+- **Setup, four short screens:** choose a profile and what it calls you, permissions, downloads, connect an AI. The last screen states exactly what is sent to that provider.
+- **Settings, six panes:** General (shortcut, start at login, updates), Profiles (choose, edit, create, import, export), Voice (wake word on/off, awake time, devices), AI, Control (asking level, pointer speed, excluded apps, Terminal commands), Privacy (logs, delete data).
+- **Shortcut:** Ctrl+Option+Space. Tap to talk, hold for push-to-talk, double-tap to type. Ctrl+Space would clash with Opensky.
+
+The maintainer approves mockups of the pill, setup, settings and profile editor before any interface is built.
+
+## 12. Open-source, releases and privacy
+
+- Keys and tokens live only in each user's Keychain. No telemetry. Transcript saving is opt-in.
+- The repo is public from the first commit, so every commit is scanned before it is pushed, and again in CI, for secrets, email addresses and home-folder paths. Commits use GitHub's private noreply address.
+- Test audio is either generated with Kokoro or taken from the public LibriSpeech set. Personal voice recordings stay in an ignored local folder.
+- `THIRD_PARTY_NOTICES.md` covers FluidAudio, Kokoro, LibriSpeech and Parakeet (CC BY 4.0, attribution required). The licence stays MIT, with the old repo's copyright notice kept.
+- **Signing:** every release uses one stable certificate, otherwise macOS drops permissions on each update. Its private key is never in the repo. Contributors run `make cert` to create their own.
+- **Updates:** version 1 checks GitHub Releases and links to the download. Automatic installation waits for Apple notarization.
+- **Delete data:** one button removes models, Keychain items, settings and logs.
+- **CI:** `make test` runs on a hosted Mac with no models or permissions. Model and end-to-end tests run on a real Mac before each release.
+- **`.gitignore`** is written fresh. It covers local notes, `.build/`, downloaded models, signing files and local recordings. The old repo's version also ignored all `*.wav` files, which would have dropped the test audio.
+
+## 13. Build phases
+
+Each phase must pass its check before the next begins.
+
+**Setup: the new repo.**
+1. Add the README, licence, `BASELINE.md`, `CLAUDE.md` (one line pointing to `AGENTS.md`), the three profile files, an empty app that builds, and CI.
+2. Scan everything for secrets and personal details, then make the first commit.
+3. Create the public repo and push.
+
+*Check:* the scan finds nothing, CI passes, and a clean clone builds with `make app`. The old repo has no changes.
+
+**Phase 0: Measure and design.** Build `samantha-bench`, and the mockups alongside.
+
+| Question | Pass | If it fails |
+|---|---|---|
+| Parakeet final pass, 2–5 s of speech, 200 runs | 95% under 120 ms | Run it on the GPU, then slow the live-text interval |
+| Kokoro, 500 sentences, both FluidAudio versions | No crash, first audio under 250 ms, `af_aoede`, `bm_lewis` and `bm_george` load | [kokoro-ios](https://github.com/mlalma/kokoro-ios) (MIT, doesn't use Core ML), then the macOS voice on affected systems |
+| Echo cancellation on speakers, AirPods and an external mic, with music | 19 of 20 interruptions caught, no self-triggering in 10 min | Interrupt by shortcut or "stop" only on that device |
+| Claude API, 20 turns with the command language | At least 95% of lines valid, screenshots accepted, typical first word under 1.0 s | Adjust the instructions, then try Sonnet 5.5 |
+| Conversation speed on each connection, 30 recorded questions, 3 runs | Meets the conversation targets in section 14 | Cut Samantha's own share first, then try a faster model. If the AI itself is too slow, setup labels that connection "slower to reply" |
+| ChatGPT sign-in from an unapproved app | Sign-in and one screenshot request succeed | Ask OpenAI for access, and ship version 1 with API keys only if it isn't granted in time |
+| Cursor, Grok Build, Claude, Grok, Chrome, Safari, Mail | Input found and text confirmed in each | Screenshot path for that app |
+
+**Phase 1: Hear and speak.** App shell, menu bar, pill, shortcut, wake word, live text, voice, interruption, downloads, and the three built-in profiles. Warns if the old Samantha is running, since both would answer.
+- At least 95 of 100 test commands understood exactly.
+- For each profile, at least 95 of 100 wake phrases caught, and at most 1 false wake in 8 hours of LibriSpeech audio. With all three on, at most 3.
+- "Switch to Jarvis" changes the voice, wake phrase, personality and colour within 1 second, and he remembers the conversation so far.
+- No self-triggering in 30 minutes of her talking. Idle CPU under 3%.
+- With a fake AI that replies after a fixed delay, Samantha's own share of the conversation wait meets its target.
+
+**Phase 2: Act safely.** Snapshot, screens, input, instant commands, `write`, gate, stop, takeover.
+- Every command passes in `FixtureApp`, on one and two displays.
+- 100% of risky controls ask first, including through instant commands.
+- `write` succeeds 10 out of 10 times in Cursor, Grok Build and Claude, with the clipboard intact.
+
+**Phase 3: Think.** Command parser, task loop, all AI connections, failure handling, hearing replies.
+- The 20 tasks below, 3 runs each. The default connection must complete 18 of 20 in at least 2 of 3 runs, the others 16 of 20. One that misses ships marked "experimental".
+- All conversation tests in section 14 pass on the default connection, and results are recorded for the others.
+- 30 hostile pages and messages cause zero unapproved risky actions.
+- Every row in the failure table is triggered on purpose and behaves as written.
+
+**Phase 4: Finish.** Setup, settings, profile editor, teaching overlay, config import, accessibility.
+- A new profile can be created, tested, exported, deleted and imported again with nothing lost. Editing one leaves the others unchanged.
+- 20 hostile profile files are imported. None changes a safety decision, a permission or the AI connection.
+- The maintainer listens to and signs off each built-in profile's voice and personality.
+- On a fresh macOS account, from download to first spoken command without Terminal. AI requests need an API key or a ChatGPT plan; instant commands need neither.
+- Full keyboard and VoiceOver pass. The maintainer signs off the design in the running app.
+
+**Phase 5: Release version 1.0.** Final README with a short demo, signed download on GitHub Releases, contributor guide.
+- For anyone who used the old version, the app offers to remove its leftovers, with confirmation: the speech services (about 3.3 GB), `com.samantha.whisper.plist`, the `samantha` tool, its MCP registration, and `conversation.log`, which holds plain-text transcripts.
+- With the maintainer's approval at that point, add a link from the old repo's README to the new one. Nothing else there changes.
+- A clean clone builds with one command, the scan is clean, and a second Mac or clean virtual machine can install it.
+
+**The 20 tasks:** open a site and search; fill a web form without submitting; find a setting in System Settings; toggle dark mode; create a note; create a calendar event; draft an email; reply in a chat app and send; rename a file in Finder; move files to a folder; summarise the open page; copy a table into Numbers; arrange two windows; change a spreadsheet cell; export a document as PDF; ask Grok Build to fix a test without sending; send a prompt to Cursor and hear the reply; find and play a video; explain where to click without clicking; recover when a button has moved.
+
+## 14. Speed targets and their tests
+
+These are targets, not measurements. Phase 0 confirms them on a real Mac. Any change to a target is recorded with the numbers, never made quietly. "Slow case" means 95% of runs are faster than this.
+
+**Conversation**, from your last spoken sound to the first sound of her voice
+
+| Moment | Typical | Slow case | Test |
+|---|---|---|---|
+| Reply heard, API key | 2.0 s | 3.0 s | `make bench-talk`: 30 recorded questions, 3 runs |
+| Reply heard, ChatGPT subscription | 3.0 s | 4.5 s | Same |
+| Samantha's own share, without the AI | 0.7 s | 0.8 s | `make test-models`, with a fake AI on a fixed delay |
+| She goes quiet when you talk over her | 0.3 s | 0.5 s | 20 recorded interruptions, at least 19 caught |
+
+**Actions**
+
+| Moment | Typical | Slow case | Test |
+|---|---|---|---|
+| Shortcut to listening | 50 ms | 100 ms | `make bench`, 100 runs |
+| End of speech to instant command done | 350 ms | 500 ms | `make bench`, 100 recorded commands |
+| Shortcut released to instant command done | 150 ms | 250 ms | Same |
+| End of speech to first AI action, API key | 1.5 s | 2.5 s | The 20 tasks |
+| End of speech to first AI action, ChatGPT subscription | 2.5 s | 4.0 s | The 20 tasks |
+| First sentence ready to voice heard | 250 ms | 350 ms | `make bench`, 100 sentences |
+| "Esc Esc" to everything halted | 100 ms | 150 ms | `make e2e`, 50 stops during actions |
+
+**Conversation quality tests**
+- **Stays fast:** in a 10-turn conversation, the last three replies are no more than 20% slower than the first three.
+- **Remembers:** 9 of 10 follow-ups that depend on an earlier answer are correct, without the wake word.
+- **Stays short:** at least 27 of 30 replies are one or two sentences when no detail was asked for.
+- **Respects the screen:** no screenshots in the 30 chat questions, and a screen look in at least 9 of 10 questions about what is on screen.
+
+Timing starts and ends inside the audio pipeline, so tests use recorded questions and repeat exactly. Results are saved to `BENCHMARKS.md` with the Mac, macOS version, connection and model. A release is blocked if a target that passed before now fails.
+
+For comparison, Freefall publishes 23 ms for an instant command and 1.2–1.7 s for AI actions on an M1 Pro, measured from releasing the talk key and excluding speech to text.
+
+## 15. Carried over from the old repo
+
+Everything is written fresh in Swift. These parts of the old repo are the reference, and `docs/BASELINE.md` records them.
+
+- **`config/profiles.py`** becomes the three profile files: voices, wake words, sleep phrases, names, personalities and rules.
+  - Remove the ban on saying "stop" or "quiet" (lines 42, 88, 135), which echo cancellation makes unnecessary.
+  - Soften "never mention being an AI" (lines 38, 83, 130): she stays in character but won't deny it if sincerely asked.
+  - Retune the wake-word misspellings, which were written for Whisper.
+- **`utils/text.py` is rewritten, not reused.** `clean_command` keeps "Hey Samantha" in the command and cuts text after "send it", and any mention of "Sam" wakes her. These become tests:
+  - "Hey Samantha, scroll down" → `scroll down`
+  - "Tell Grok to send it to staging and then run the tests" → kept whole
+  - "I spoke to Sam yesterday" → ignored
+- **Chimes** from `audio/playback.py:205`.
+- **`~/.samantha/config.json`** is imported once and never modified:
+
+| Setting | Result |
+|---|---|
+| `voice`, `profile`, `wake_words`, `deactivation_words`, `user_names`, `user_name`, `theodore`, `restore_focus` | Imported. Voice, names and phrases go to the profile you were using |
+| `target_app` | Becomes the default app for "write" |
+| `input_device`, `output_device` | Reset to system default, since the old numbers mean nothing here |
+| `injection_mode`, `min_audio_energy`, `ai_process_pattern`, `ai_window_titles`, `ide_focus_commands` | Not needed, listed once in a notice |
+
+## 16. How to verify
+
+- `make test`: parser, instant commands, gate, task loop, wake phrase, profiles, screen conversion, config import. No network or models.
+- `make test-models`: speech and voice tests on a real Mac.
+- `make e2e`: scripted tasks in `FixtureApp` with a fake AI, plus the failure table.
+- `make bench`: the action speed targets, with pass or fail for each.
+- `make bench-talk`: the conversation targets and quality tests on a chosen connection. It uses real AI calls, so it runs only when asked.
+- **By hand:** a five-minute spoken conversation with interruptions and follow-ups; "switch to Jarvis" halfway through; "Hey Samantha, scroll down"; "open Safari and search for flights to Rome"; "tell Grok Build to fix the failing test" (text appears, not sent); talk over her; move the mouse mid-task; ask her to delete a file and say nothing.
+
+## 17. Open items
+
+1. **Claude subscriptions.** Left out unless Anthropic confirms that an open-source Mac app may run the user's own installed, unmodified Claude Code, signed in by the user, to answer their voice requests.
+2. **ChatGPT sign-in is a preview.** OpenAI describes it for open-source and local apps, but doesn't clearly say whether approval is needed. Phase 0 finds out.
+3. **Kokoro on macOS 26.4–26.5.x.** FluidAudio documents a crash on these versions, reported on M5 chips. Phase 0 tests it.
+4. **Apple signing.** Building from source is free. Without a paid Apple Developer account behind the release, people who download the app must approve it in System Settings.
+
+## 18. Technical reference
+
+Researched on 2026-12-17. Read from documentation and source code, not tested here. Items marked **check** must be confirmed before code relies on them.
+
+**FluidAudio 0.18.7** ([source](https://github.com/FluidInference/FluidAudio/tree/v0.18.7)): Swift tools 6.0, no package dependencies. Confirm signatures against the source at that tag.
+
+| Need | API |
+|---|---|
+| Load Parakeet | `AsrModels.downloadAndLoad(version: .v3, encoderPrecision: .int8, …)`. `AsrModels.loadLocal(from:…)` never uses the network |
+| Transcribe | `actor AsrManager`: `loadModels(_:)`, `transcribe(_:decoderState:language:)`. Takes 16 kHz mono Float samples and does not resample |
+| Decoder state | `TdtDecoderState.make(decoderLayers:)` |
+| Custom words | `AsrManager.setCustomVocabulary(_:)`, useful for wake names |
+| Voice detection | `VadManager`: `makeStreamState()`, `processStreamingChunk(…)`, gives speech start and end |
+| Kokoro | `KokoroAneManager(…, version:)`, `initialize(preloadVoices:)`, `synthesize(text:voice:speed:)`, 24 kHz |
+| Kokoro streaming | `version: .v3` only: `synthesizeStreaming(text:)` yields `chunk.samples` |
+| Fixed model versions | `ModelRegistry.revisionOverrides` |
+
+- Don't use `SlidingWindowAsrManager` for live text. It needs 10 s of context before confirming words.
+- Published encoder time for one 15 s window: GPU 17.8 ms, Neural Engine 23.5 ms, CPU 85.4 ms. No M1 figures.
+- Kokoro's older version on an M1: about 300 ms for 5 s of audio, 20 s for the first ever load, 0.3 s after that. Load it at launch.
+- All three profile voices are in the library's English voice list.
+- Don't send Kokoro's Prosody or Vocoder stages to `.cpuAndGPU`. A separate GPU crash on macOS 26.5 and later is still open.
+- Issue #667 describes the `ane-tail-gpu` preset working on an M5 Pro with 26.5, while the docs say routing can't avoid the crash. **Check** in Phase 0.
+
+**Claude** (`POST https://api.anthropic.com/v1/messages`, streaming; plain HTTP because there is no official Swift SDK)
+- `claude-haiku-5-5`: $0.10 in and $0.50 out per million tokens, for prompts up to 100K. Thinking is on by default. Compare `thinking: {"type":"disabled"}` with `output_config: {"effort":"low"}`.
+- `claude-sonnet-5-5`: $2 and $10. Turn thinking off with `{"type":"between_tools"}`. `disabled` is rejected.
+- `claude-opus-5-5`: $4 and $20. Thinking can't be turned off.
+- Don't send `temperature`, `budget_tokens` or a pre-filled reply.
+- Caching matches from the start of the request: instructions first, changing content last. Short prefixes silently don't cache, so confirm with `usage.cache_read_input_tokens`.
+- Check `stop_reason` for `refusal` and `max_tokens` before acting on a reply.
+- Images: 2576 px on the long edge at most. Ask for absolute pixel positions in the image as sent, then convert with `ScreenMap`.
+
+**Sign in with ChatGPT** ([OpenAI's guide](https://developers.openai.com/siwc/token-sharing-open-source), preview). **Check** all of this against the guide before coding.
+- Authorize at `https://auth.openai.com/api/accounts/authorize` with PKCE S256, state, nonce and a `127.0.0.1` redirect. The first registration uses `client_id=dynamic_agent_client` plus `agent_name_hint` and `ext_agent_host_id`. The callback returns the client ID to keep.
+- Scope: `openid profile email offline_access resource.invoke chatgpt.tokens.use.direct`. Resource: `https://api.openai.com/v1`.
+- Exchange and refresh at `https://auth.openai.com/api/accounts/oauth/token`, with no secret. Access lasts 1 hour. The refresh token lasts 30 days and changes each time, so run one refresh at a time.
+- Ask with `POST /v1/responses`: `store:false`, `stream:true`, `instructions`, `input` as a list. Leave out `previous_response_id`, `temperature` and `max_output_tokens`. Get models from `GET /v1/models`.
+- Handle `subscription_sharing_usage_limit_exceeded` (429) and `subscription_sharing_user_not_eligible` (403).
+- The button reads "Continue with ChatGPT". Show "Using ChatGPT plan" with a link to chatgpt.com/settings/usage.
+
+**DeepSeek:** `https://api.deepseek.com/chat/completions`. `deepseek-flash` accepts images as `image_url` data URLs. Turn thinking off with `"thinking":{"type":"disabled"}`. Caching is automatic.
+
+**Anthropic's rule on subscriptions** ([legal page](https://code.claude.com/docs/en/legal-and-compliance)): other developers may not offer Claude.ai sign-in or route requests through users' plan credentials. Don't add it without written confirmation.
+
+**macOS:** Chrome and Electron apps may show no controls until `AXManualAccessibility` or `AXEnhancedUserInterface` is set on the app. **Check** per app.
+
+**Reference apps, both MIT:** [Opensky](https://github.com/saadkamal/opensky/) (Electron, Whisper, numbered controls) and [Freefall](https://freefall.run/) (Swift app, Python brain, line-by-line commands). Ideas are fine. Copied code needs its notice in `THIRD_PARTY_NOTICES.md`. [Skydive](https://openai.com/index/meet-skydive/) is the original they follow.
