@@ -1,9 +1,4 @@
-import AVFoundation
-import Foundation
-import SamanthaSpeech
-
-/// Thirty spoken questions for the conversation tests. Made once with voices no profile uses, then kept, so every
-/// run hears the same audio.
+/// Thirty spoken questions for the conversation tests.
 enum Questions {
     struct Question: Sendable {
         let text: String
@@ -44,54 +39,8 @@ enum Questions {
         "What should I do with bananas that are going brown?",
     ]
 
-    private static let voices = ["af_heart", "am_michael", "bf_emma", "am_puck"]
-
-    static var folder: URL {
-        URL.applicationSupportDirectory.appending(path: "Samantha/Bench/questions", directoryHint: .isDirectory)
-    }
-
     static func load() async throws -> [Question] {
-        let names = texts.indices.map { String(format: "%02d.wav", $0 + 1) }
-        if !names.allSatisfy({ FileManager.default.fileExists(atPath: folder.appending(path: $0).path) }) {
-            try await record(names)
-        }
-        return try zip(texts, names).map { text, name in
-            let file = try AVAudioFile(forReading: folder.appending(path: name))
-            let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length))!
-            try file.read(into: buffer)
-            return Question(text: text, samples: Array(UnsafeBufferPointer(start: buffer.floatChannelData![0], count: Int(buffer.frameLength))))
-        }
-    }
-
-    private static func record(_ names: [String]) async throws {
-        print("Recording the questions once, with Kokoro")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let kokoro = try await KokoroVoice.load(voices: Set(voices))
-        for (index, name) in names.enumerated() {
-            var speech: [Float] = []
-            for try await chunk in kokoro.speak(texts[index], voice: voices[index % voices.count]) { speech += chunk }
-            let samples = cutAfterLastSound(try Resampler(from: KokoroVoice.sampleRate, to: 16_000).convert(speech, isLast: true))
-            let format = AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1)!
-            let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count))!
-            buffer.frameLength = AVAudioFrameCount(samples.count)
-            for (i, sample) in samples.enumerated() { buffer.floatChannelData![0][i] = sample }
-            let settings: [String: Any] = [
-                AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 16_000, AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 16,
-            ]
-            try AVAudioFile(forWriting: folder.appending(path: name), settings: settings).write(from: buffer)
-        }
-    }
-
-    /// The last 10 ms window louder than 1% of the peak counts as the end of speech.
-    static func cutAfterLastSound(_ samples: [Float]) -> [Float] {
-        let window = 160
-        let peak = samples.reduce(0) { max($0, abs($1)) }
-        var end = samples.count
-        while end > window {
-            let loudest = samples[(end - window)..<end].reduce(0) { max($0, abs($1)) }
-            if loudest > peak * 0.01 { break }
-            end -= window
-        }
-        return Array(samples[..<end])
+        let items = texts.enumerated().map { Recordings.Item(text: $1, voice: Recordings.voices[$0 % 4]) }
+        return zip(texts, try await Recordings.load("questions", items)).map(Question.init)
     }
 }

@@ -3,7 +3,7 @@
   "id": "samantha",
   "name": "Samantha",
   "wakePhrase": "Hey Samantha",
-  "wakeVariants": [],
+  "wakeVariants": ["Hey Samanta"],
   "sleepPhrases": ["Samantha sleep", "go to sleep Samantha", "goodbye Samantha", "bye Samantha", "that's all Samantha"],
   "voice": "af_aoede",
   "callsYou": ["Theodore"],

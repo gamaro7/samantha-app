@@ -16,12 +16,12 @@ public actor KokoroVoice {
     }
 
     /// The audio of one sentence. The first piece arrives as soon as it is made.
-    public nonisolated func speak(_ sentence: String, voice: String) -> AsyncThrowingStream<[Float], Error> {
+    public nonisolated func speak(_ sentence: String, voice: String, speed: Float = 1) -> AsyncThrowingStream<[Float], Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
                     for piece in SpokenPieces.split(sentence) {
-                        for try await chunk in manager.synthesizeStreaming(text: piece, voice: voice) {
+                        for try await chunk in manager.synthesizeStreaming(text: piece, voice: voice, speed: speed) {
                             try Task.checkCancellation()
                             continuation.yield(chunk.samples)
                         }

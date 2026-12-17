@@ -1,0 +1,240 @@
+import Foundation
+import Testing
+@testable import SamanthaCore
+
+private let store = try! ProfileStore(builtIn: URL(filePath: #filePath)
+    .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appending(path: "Profiles"))
+private let samantha = store["samantha"]!, jarvis = store["jarvis"]!, alfred = store["alfred"]!
+
+@Suite struct WakePhraseTests {
+    @Test func keepsWhatWasSaidAfterIt() {
+        let wake = WakePhrase(samantha)
+        #expect(wake.request(in: "Hey Samantha, scroll down.") == "scroll down.")
+        #expect(wake.request(in: "hey samantha What's the time?") == "What's the time?")
+        #expect(wake.request(in: "Hey, Samantha.") == "")
+        #expect(wake.request(in: "Hey Samantha. Hey Samantha, stop.") == "stop.")
+        #expect(wake.request(in: "I'll call you back. Hey Samantha, open Safari.") == "open Safari.")
+    }
+
+    @Test func otherMentionsDoNotWakeHer() {
+        let wake = WakePhrase(samantha)
+        for text in ["I spoke to Sam yesterday", "Samantha is here", "I said hey Samantha to her", "Hey Sam", "Hey", ""] {
+            #expect(wake.request(in: text) == nil, "\(text)")
+        }
+        #expect(wake.request(in: "Hey Jarvis, stop") == nil)
+    }
+
+    @Test func splitAndMisspelledNamesCount() throws {
+        var profile = alfred
+        profile.wakeVariants = ["Hey Alford"]
+        let wake = WakePhrase(profile)
+        #expect(wake.request(in: "Hey Al Fred, open Mail") == "open Mail")
+        #expect(wake.request(in: "Hey Alford, open Mail") == "open Mail")
+        #expect(wake.withoutName("Alford, stop") == "stop")
+    }
+
+    @Test func aQuickHeyIsForgiven() {
+        let wake = WakePhrase(jarvis)
+        for text in ["K. Jarvis, stop", "Kjarvis, stop", "Tay Jarvis, stop", "Hey Jervis, stop", "Okay Jarbis, stop"] { #expect(wake.request(in: text) == "stop", "\(text)") }
+        for text in ["The Jarvis", "Say Jarvis", "Hey Harris", "Hey Travis", "Jarvis, stop"] { #expect(wake.request(in: text) == nil, "\(text)") }
+    }
+
+    @Test func nameIsTakenOffEitherEnd() {
+        let wake = WakePhrase(samantha)
+        #expect(wake.withoutName("Samantha, stop.") == "stop.")
+        #expect(wake.withoutName("Stop, Samantha!") == "Stop")
+        #expect(wake.withoutName("Tell Samantha to stop") == "Tell Samantha to stop")
+    }
+}
+
+@Suite struct SpokenControlTests {
+    private func parse(_ text: String, _ active: Profile = samantha) -> SpokenControl? {
+        SpokenControl.parse(text, active: active, all: store.profiles)
+    }
+
+    @Test func understandsControls() {
+        #expect(parse("Stop.") == .stop)
+        #expect(parse("Samantha, stop!") == .stop)
+        #expect(parse("Please be quiet, Samantha") == .stop)
+        #expect(parse("Skip that.") == .skip)
+        #expect(parse("Continue, please.") == .carryOn)
+        #expect(parse("Switch to Jarvis.") == .switchTo("jarvis"))
+        #expect(parse("Switch to Javis.") == .switchTo("jarvis"))
+        #expect(parse("Can I talk to Alfred, please?") == .switchTo("alfred"))
+    }
+
+    @Test func sleepPhrasesBelongToTheProfile() {
+        for phrase in ["Samantha sleep", "Samantha, sleep.", "Go to sleep, Samantha", "That's all, Samantha."] { #expect(parse(phrase) == .sleep) }
+        #expect(parse("Stand by.", jarvis) == .sleep)
+        #expect(parse("Dismissed.", alfred) == .sleep)
+        #expect(parse("Dismissed.", samantha) == nil)
+    }
+
+    @Test func leavesOtherSentencesAlone() {
+        for text in ["Stop the music and open Mail", "Switch to Safari", "How do I sleep better?", "Skip to the next song", ""] {
+            #expect(parse(text) == nil, "\(text)")
+        }
+    }
+}
+
+@Suite struct SilenceTests {
+    @Test func cutsTheSilenceBeforeTheFirstSound() {
+        let speech = [Float](repeating: 0.001, count: 1_000) + [0.3, -0.2, 0.001]
+        #expect(Silence.lead(speech) == 1_000)
+        #expect(Silence.trimmingLead(speech, keep: 100) == [Float](repeating: 0.001, count: 100) + [0.3, -0.2, 0.001])
+        #expect(Silence.trimmingLead([0.3, 0], keep: 100) == [0.3, 0])
+        #expect(Silence.trimmingLead([0, 0.001], keep: 100).isEmpty)
+    }
+}
+
+@Suite struct InstantCommandTests {
+    @Test(arguments: [
+        ("Scroll down.", .scroll(.down, .normal)),
+        ("Scroll down a bit.", .scroll(.down, .little)),
+        ("Scroll a little up", .scroll(.up, .little)),
+        ("Scroll to the top of the page.", .scroll(.up, .end)),
+        ("Scroll all the way down", .scroll(.down, .end)),
+        ("Go to the bottom", .scroll(.down, .end)),
+        ("Page down", .scroll(.down, .lot)),
+        ("Scroll to the right", .scroll(.right, .normal)),
+        ("Openwikipedia.org.", .open("wikipedia.org")),
+        ("But notes on the left.", .arrange(app: "notes", .left)),
+        ("Click 12.", .click(.number(12), .left)),
+        ("Click number twenty three", .click(.number(23), .left)),
+        ("Double-click five", .click(.number(5), .double)),
+        ("Right click on Budget", .click(.label("Budget"), .right)),
+        ("Click on the Sign in button.", .click(.label("Sign in"), .left)),
+        ("Click Terms and conditions", .click(.label("Terms and conditions"), .left)),
+        ("Click.", .click(.pointer, .left)),
+        ("Can you please scroll down?", .scroll(.down, .normal)),
+        ("Press Enter.", .key(KeyCombo([], "return"), times: 1)),
+        ("Press Command Shift T", .key(KeyCombo([.cmd, .shift], "t"), times: 1)),
+        ("Press Command+1", .key(KeyCombo([.cmd], "1"), times: 1)),
+        ("Press the down arrow three times", .key(KeyCombo([], "down"), times: 3)),
+        ("Press Submit", .click(.label("Submit"), .left)),
+        ("New tab", .key(KeyCombo([.cmd], "t"), times: 1)),
+        ("Go back.", .key(KeyCombo([.cmd], "["), times: 1)),
+        ("Zoom in", .key(KeyCombo([.cmd], "+"), times: 1)),
+        ("Undo that", .key(KeyCombo([.cmd], "z"), times: 1)),
+        ("Find invoice on this page", .find("invoice")),
+        ("Open Safari.", .open("Safari")),
+        ("Open the Downloads folder", .open("Downloads")),
+        ("Open github.com", .open("github.com")),
+        ("Go to example dot org", .open("example.org")),
+        ("Switch to Visual Studio Code", .switchTo(app: "Visual Studio Code")),
+        ("Move the window to the left", .arrange(app: nil, .left)),
+        ("Put Notes on the right", .arrange(app: "Notes", .right)),
+        ("Make it full screen", .arrange(app: nil, .full)),
+        ("Window left", .arrange(app: nil, .left)),
+        ("Minimize Safari", .arrange(app: "Safari", .minimize)),
+        ("Show numbers", .showNumbers),
+        ("Again", .again),
+        ("A little more", .more(.little)),
+    ] as [(String, InstantCommand)])
+    func understands(text: String, command: InstantCommand) { #expect(InstantCommand.parse(text) == command) }
+
+    @Test func dictationKeepsExactWords() {
+        #expect(InstantCommand.parse("Type hello there, and then press enter.") == .type("hello there, and then press enter"))
+        #expect(InstantCommand.parse("Type Is it ready?") == .type("Is it ready?"))
+        #expect(InstantCommand.parse("Type Hi Dana. I'm late.") == .type("Hi Dana. I'm late."))
+    }
+
+    @Test(arguments: [
+        "Open Safari and search for flights to Vienna", "Tell Grok to send the report and then run the tests",
+        "Find a good restaurant", "Click the first result", "Open the latest invoice", "Go to the next page", "What's the time?",
+        "Copy the table into Numbers", "Write to Dana that I'm late", "Scroll until you find the price", "Go up", "Make it left", "Number", "",
+        "Close the window", "Select the second paragraph", "Move the meeting to the afternoon",
+    ])
+    func everythingElseGoesToTheAI(text: String) { #expect(InstantCommand.parse(text) == nil) }
+
+    @Test func nearMissesCountOnlyForClosedCommands() {
+        #expect(InstantCommand.parse("Page downs.") == .scroll(.down, .lot))
+        #expect(InstantCommand.parse("Um, click twelve.") == .click(.number(12), .left))
+        #expect(InstantCommand.parse("Click number fives.") == .click(.number(5), .left))
+        #expect(InstantCommand.parse("So scrolls down a bit") == .scroll(.down, .little))
+        for text in ["I opened Safari", "So what's new", "Okay", "I typed hello", "The window is open"] { #expect(InstantCommand.parse(text) == nil, "\(text)") }
+    }
+
+    @Test func numbers() {
+        #expect(Words.number(["a", "hundred", "and", "five"]) == 105)
+        #expect(Words.number(["one", "hundred", "twenty"]) == 120)
+        #expect(Words.number(["ninety", "nine"]) == 99)
+        #expect(Words.number(["seven"]) == 7)
+        for bad in [["three", "twenty"], ["two", "three"], ["a"], ["fish"], ["-4"]] { #expect(Words.number(bad) == nil, "\(bad)") }
+    }
+}
+
+@Suite struct LiveTextTests {
+    @Test func wordsSettleWhenTwoPassesAgree() {
+        var live = LiveText()
+        live.add("Search for")
+        #expect(live.settled == [] && live.changing == ["Search", "for"])
+        live.add("Search for trains")
+        #expect(live.settled == ["Search", "for"] && live.changing == ["trains"])
+        live.add("Search for trains, to Flo")
+        #expect(live.settled == ["Search", "for", "trains,"] && live.changing == ["to", "Flo"])
+        live.add("Search for trains to Florence")
+        #expect(live.text == "Search for trains, to Florence")
+    }
+
+    @Test func settledWordsNeverChange() {
+        var live = LiveText()
+        for pass in ["one two three", "one two three four", "won too three four five", "one"] { live.add(pass) }
+        #expect(live.settled.starts(with: ["one", "two", "three"]))
+    }
+
+    @Test func wordsCanBeTakenOffTheFront() {
+        var live = LiveText()
+        for pass in ["Hey Samantha scroll", "Hey Samantha scroll down"] { live.add(pass) }
+        #expect(live.dropping(2).text == "scroll down")
+        #expect(live.dropping(2).settled == ["scroll"])
+        #expect(live.dropping(9).isEmpty)
+    }
+}
+
+@Suite struct ShortcutGestureTests {
+    private let start = ContinuousClock.now
+    private func at(_ milliseconds: Int) -> ContinuousClock.Instant { start + .milliseconds(milliseconds) }
+
+    @Test func tapHoldAndDoubleTap() {
+        var gesture = ShortcutGesture()
+        #expect(gesture.press(at: at(0)) == .talk)
+        #expect(gesture.press(at: at(50)) == nil)  // Key repeat.
+        #expect(gesture.release(at: at(100)) == nil)
+        #expect(gesture.press(at: at(1_000)) == .talk)
+        #expect(gesture.release(at: at(2_000)) == .finish)
+        #expect(gesture.press(at: at(2_100)) == .talk)
+        #expect(gesture.release(at: at(2_200)) == nil)
+        #expect(gesture.press(at: at(2_400)) == .type)
+        #expect(gesture.release(at: at(2_500)) == nil)
+        #expect(gesture.press(at: at(2_600)) == .talk)
+    }
+}
+
+@Suite struct ProfileStoreTests {
+    @Test func builtInsComeFirstAndOwnFilesShadowThem() throws {
+        let own = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: own, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: own) }
+        var edited = jarvis
+        edited.voice = "bm_daniel"
+        var mine = samantha
+        (mine.id, mine.name, mine.wakePhrase) = ("friday", "Friday", "Hey Friday")
+        try JSONEncoder().encode(edited).write(to: own.appending(path: "jarvis.json"))
+        try JSONEncoder().encode(mine).write(to: own.appending(path: "friday.json"))
+        try Data("broken".utf8).write(to: own.appending(path: "broken.json"))
+        let profiles = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appending(path: "Profiles")
+        let store = try ProfileStore(builtIn: profiles, own: own)
+        #expect(store.profiles.map(\.id) == ["samantha", "jarvis", "alfred", "friday"])
+        #expect(store["jarvis"]?.voice == "bm_daniel")
+        #expect(throws: ProfileError.unreadable) { try ProfileStore(builtIn: own) }
+    }
+
+    @Test func accentsCanBeRead() {
+        for color in store.profiles.map(\.accentColor) + ["#000000", "#FFFFFF", "#FFFF00", "#808080"] {
+            let accent = Accent(color)
+            #expect(accent.onLight.contrast(with: Accent.lightBackground) >= 4.4, "\(color)")
+            #expect(accent.onDark.contrast(with: Accent.darkBackground) >= 5.9, "\(color)")
+        }
+    }
+}

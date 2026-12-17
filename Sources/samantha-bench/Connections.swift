@@ -25,30 +25,69 @@ enum Connections {
         else { throw BenchError("No such model on this plan") }
         return (ChatGPTBrain(account: account, model: model.id), model.id)
     }
-
-    static func samantha() throws -> Profile {
-        let name = "Profiles/samantha.json"
-        let places = [Bundle.main.resourceURL, URL(filePath: FileManager.default.currentDirectoryPath)].compactMap { $0 }
-        guard let data = places.lazy.compactMap({ try? Data(contentsOf: $0.appending(path: name)) }).first else {
-            throw BenchError("\(name) is missing")
-        }
-        return try Profile.load(from: data)
-    }
 }
 
 /// A stand-in that answers after a fixed wait, to measure everything except the AI.
 struct FakeBrain: Brain {
     let delay: Duration
+    var answer = "That's a lovely question, let me think about it. I'd go with the second one."
+
     func prepare(instructions: String) async throws {}
     func turn(_ input: TurnInput) -> AsyncThrowingStream<BrainEvent, Error> {
         AsyncThrowingStream { continuation in
             Task {
                 try? await Task.sleep(for: delay)
-                continuation.yield(.text("say \"That's a lovely question, let me think about it. "))
-                continuation.yield(.text("I'd go with the second one.\"\n"))
+                continuation.yield(.text("say \"\(answer)\"\n"))
                 continuation.finish()
             }
         }
     }
     func interrupt() async {}
+}
+
+/// Passes everything on, and notes what was asked and how long the AI took to finish its first sentence.
+struct WatchedBrain: Brain {
+    let brain: any Brain
+    let log = Log()
+
+    actor Log {
+        private(set) var turns: [(input: TurnInput, asked: ContinuousClock.Instant)] = []
+        private(set) var firstSentence: ContinuousClock.Instant?
+        private(set) var events: [CommandStream.Event] = []
+        private(set) var isDone = false
+        private var reader = CommandStream()
+
+        func start(_ input: TurnInput) {
+            turns.append((input, .now))
+            (reader, firstSentence, events, isDone) = (CommandStream(), nil, [], false)
+        }
+        func add(_ event: BrainEvent) { if case .text(let text) = event { add(reader.add(text)) } }
+        func finish() { add(reader.finish()); isDone = true }
+        private func add(_ new: [CommandStream.Event]) {
+            events += new
+            if firstSentence == nil, new.contains(where: { if case .sentence = $0 { true } else { false } }) { firstSentence = .now }
+        }
+    }
+
+    func prepare(instructions: String) async throws { try await brain.prepare(instructions: instructions) }
+    func interrupt() async { await brain.interrupt() }
+    func turn(_ input: TurnInput) -> AsyncThrowingStream<BrainEvent, Error> {
+        AsyncThrowingStream { continuation in
+            let task = Task {
+                await log.start(input)
+                do {
+                    for try await event in brain.turn(input) {
+                        await log.add(event)
+                        continuation.yield(event)
+                    }
+                    await log.finish()
+                    continuation.finish()
+                } catch {
+                    await log.finish()
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
 }

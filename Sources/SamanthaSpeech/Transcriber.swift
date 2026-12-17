@@ -3,6 +3,12 @@ import Foundation
 
 /// Parakeet. Takes 16 kHz mono samples.
 public actor Transcriber {
+    public struct Transcript: Sendable {
+        public let text: String
+        /// When each word of `text` ends, in seconds from the start.
+        public let wordEnds: [Double]
+    }
+
     private let manager: AsrManager
     private let layers: Int
 
@@ -19,12 +25,15 @@ public actor Transcriber {
         return transcriber
     }
 
+    public func text(_ samples: [Float]) async throws -> String { try await transcribe(samples).text }
+
     /// The whole of one utterance.
-    public func text(_ samples: [Float]) async throws -> String {
-        // Parakeet refuses very short audio. Silence at the end doesn't change the words.
-        var padded = samples
-        if padded.count < 16_000 { padded += [Float](repeating: 0, count: 16_000 - padded.count) }
+    public func transcribe(_ samples: [Float]) async throws -> Transcript {
+        // Without quiet after the last word, Parakeet makes up an ending: "tablet" for "tab".
+        let padded = samples + [Float](repeating: 0, count: 16_000)
         var state = TdtDecoderState.make(decoderLayers: layers)
-        return try await manager.transcribe(padded, decoderState: &state).text
+        // Keeps English words from being written in Cyrillic.
+        let result = try await manager.transcribe(padded, decoderState: &state, language: .english)
+        return Transcript(text: result.text, wordEnds: buildWordTimings(from: result.tokenTimings ?? []).map(\.endTime))
     }
 }

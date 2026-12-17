@@ -1,0 +1,75 @@
+import Foundation
+
+public enum Words {
+    /// Lowercased words without punctuation, and where each one is. Apostrophes inside a word are kept.
+    public static func tokens(_ text: String) -> [(word: String, range: Range<String.Index>)] {
+        var found: [(String, Range<String.Index>)] = []
+        var start: String.Index?
+        func close(_ end: String.Index) {
+            defer { start = nil }
+            guard var first = start else { return }
+            var last = end
+            while first < last, isApostrophe(text[first]) { first = text.index(after: first) }
+            while first < last, isApostrophe(text[text.index(before: last)]) { last = text.index(before: last) }
+            if first < last { found.append((text[first..<last].lowercased().replacing("’", with: "'"), first..<last)) }
+        }
+        for i in text.indices {
+            let character = text[i]
+            if character.isLetter || character.isNumber || isApostrophe(character) {
+                if start == nil { start = i }
+            } else {
+                close(i)
+            }
+        }
+        close(text.endIndex)
+        return found
+    }
+
+    private static func isApostrophe(_ character: Character) -> Bool { character == "'" || character == "’" }
+
+    public static func normalized(_ text: String) -> [String] { tokens(text).map(\.word) }
+
+    /// Insertions, deletions and substitutions needed to turn `heard` into `expected`.
+    public static func errors(expected: [String], heard: [String]) -> Int {
+        var row = Array(0...heard.count)
+        for (i, word) in expected.enumerated() {
+            var diagonal = row[0]
+            row[0] = i + 1
+            for (j, other) in heard.enumerated() {
+                let cost = min(row[j + 1] + 1, row[j] + 1, diagonal + (word == other ? 0 : 1))
+                diagonal = row[j + 1]
+                row[j + 1] = cost
+            }
+        }
+        return row[heard.count]
+    }
+
+    /// The number `words` spell, from 0 to 999: "12", "twelve", "a hundred and five".
+    static func number(_ words: some Sequence<String>) -> Int? {
+        var words = Array(words)
+        if words.count == 1, let digits = Int(words[0]) { return digits >= 0 ? digits : nil }
+        if words.starts(with: ["a", "hundred"]) { words[0] = "one" } else if words.first == "hundred" { words.insert("one", at: 0) }
+        var total = 0
+        if words.count > 1, words[1] == "hundred", let hundreds = units[words[0]], (1...9).contains(hundreds) {
+            total = hundreds * 100
+            words.removeFirst(2)
+            if words.isEmpty { return total }
+            if words.count > 1, words[0] == "and" { words.removeFirst() }
+        }
+        switch words.count {
+        case 1: return (units[words[0]] ?? tens[words[0]]).map { total + $0 }
+        case 2:
+            guard let ten = tens[words[0]], let unit = units[words[1]], (1...9).contains(unit) else { return nil }
+            return total + ten + unit
+        default: return nil
+        }
+    }
+
+    static var numberWords: [String] { Array(units.keys) + Array(tens.keys) }
+
+    private static let units = Dictionary(uniqueKeysWithValues: [
+        "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
+        "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen",
+    ].enumerated().map { ($1, $0) })
+    private static let tens = ["twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90]
+}

@@ -27,7 +27,7 @@ public enum CommandParser {
         let rest = Array(tokens.dropFirst())
 
         switch verb {
-        case "press": return give(one(rest, control).map(Action.press), "use: press #12")
+        case "press": return give(one(rest, control).map { .press(control: $0) }, "use: press #12")
         case "hover": return give(one(rest, control).map(Action.hover), "use: hover #7")
         case "read": return give(one(rest, control).map(Action.read), "use: read #9")
         case "type":

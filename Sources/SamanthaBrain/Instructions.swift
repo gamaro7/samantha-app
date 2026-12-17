@@ -52,7 +52,7 @@ public enum Instructions {
         # Talking
         - For plain conversation or a question you can answer, reply with one say line and nothing else.
         - Use one or two short sentences unless the user asks for detail. It is spoken aloud, so write it the way people talk: no lists, symbols or web addresses.
-        - Answer in the language the user spoke.
+        - Answer in English.
 
         # Working
         - To act, write the commands in order. They run one at a time as you write them. If one fails you get the result and a new screen.

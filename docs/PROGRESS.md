@@ -2,14 +2,14 @@
 
 **Current phase:** 0, Measure and design
 
-**Next step:** the user's part of Phase 0, listed under "Waiting on the user". Then run `claude`, `talk --connection claude`, `chatgpt`, `echo` and `probe` from the signed test app and record the results.
+**Next step:** the user's part of Phase 0, listed under "Waiting on the user". Then run `claude`, `talk --connection claude`, `chatgpt`, `echo` and `probe` from the signed test app and record the results. Until then, build the parts of Phase 2 that need no permission: reading controls, pressing and typing, stop and takeover, and `FixtureApp`.
 
 | Phase | Status | Check result |
 |---|---|---|
 | Setup: the new repo | Passed, 2026-12-17 | Scan clean, CI passed, clean clone builds, old repo unchanged |
 | 0. Measure and design | In progress | 2 of 7 questions passed, 5 need the user |
-| 1. Hear and speak | Not started | |
-| 2. Act safely | Not started | |
+| 1. Hear and speak | Built. Can't pass before Phase 0 does | The plan's tests that need no one have passed. A cross-check with other voices missed. Two need the user, listed below |
+| 2. Act safely | Started early, on what needs no permission | Safety gate, questions and instant plans pass their logic tests. Nothing has run on a real app |
 | 3. Think | Not started | |
 | 4. Finish | Not started | |
 | 5. Release version 1.0 | Not started | |
@@ -33,22 +33,48 @@ Numbers are in [BENCHMARKS.md](../BENCHMARKS.md).
 | Kokoro, 500 sentences, both versions | **Passed** with v3: no crash, all three voices, 208.4 ms in the slow case, target 250 ms. The older version didn't crash either, but is much slower |
 | Echo cancellation | Not run. Test written. Needs a person, AirPods and an external microphone |
 | Claude API, 20 turns | Not run. Test written. Needs the API key |
-| Conversation speed per connection | Not run with a real AI. Samantha's own share, measured with a stand-in AI, is 614 ms typical and 638 ms in the slow case, targets 700 and 800 ms |
+| Conversation speed per connection | Not run with a real AI. Samantha's own share, measured with a stand-in AI, is 642 ms typical and 691 ms in the slow case, targets 700 and 800 ms |
 | ChatGPT sign-in | Not run. Sign-in written from OpenAI's guide and covered by logic tests only. Needs a ChatGPT plan |
 | Writing into seven apps | Not run. Test written. Needs the Accessibility permission |
 | Mockups | **Approved** by the user, 2026-12-17, with no changes: [mockups.html](mockups.html) |
 
+### Phase 1, 2026-12-18
+
+| Check | Result |
+|---|---|
+| 95 of 100 commands understood exactly | **Passed** with the usual test voices: 96. **Missed** in a cross-check with other synthetic voices: 91 and 94 |
+| 95 of 100 wake phrases per profile, at most 1 false wake in 8 hours, at most 3 with all three on | **Passed** with the usual test voices: 100, 100 and 100, and an earlier build had no false wake in 8 hours. **Missed** in the cross-check with macOS voices: Jarvis 51 of 60 |
+| "Switch to Jarvis" within 1 second, and he remembers | **Passed:** 270 ms at worst, his voice within 425 ms, 12 of 12 remembered |
+| No self-triggering in 30 minutes of her talking | Not run. Needs a microphone and a loudspeaker, so a person |
+| Idle CPU under 3% | 0.6% of a core without the microphone. The app itself still has to be measured with the microphone on |
+| Samantha's own share meets its target | **Passed:** 642 ms typical, 691 ms slow |
+
+An earlier run had 11.5% of the words in the `talk` test misheard. That was a fault in the test: its stand-in loudspeaker counted her first sound while she was still holding back, and cut questions off at a pause. It is 2.6% now.
+
 ## Decisions made during the build
 
-None of these changes a decision in the plan.
+Only one changes the plan: English only. Both copies of the plan say so.
 
 - **Kokoro v3** is the version to use. The plan left this to Phase 0.
+- **The voice stays Kokoro, and Samantha is English only,** decided by the user on 2026-12-18. Pocket TTS and Phonon were tried. Copies of Kokoro's voices on Pocket TTS were as clear, but started later: 345 to 903 ms in the slow case, against 186 to 243 ms. All test code for them is gone.
 - **Long sentences are spoken in pieces** (`SpokenPieces`). Kokoro v3 is fast up to about 6 s of audio per pass and slow past that. The first piece is at most 60 characters where the sentence has a pause to cut at.
 - **Voice detection runs its 32 ms model directly** (`VoiceDetector`). FluidAudio only offers it in steps of 256 ms, too coarse for the 200 ms pause in section 6.
 - **FluidAudio is pinned by commit,** with its speaker-separation part left out.
 - **`make test` builds without the speech library,** so it stays quick and needs no downloads.
 - **Measurements run from `SamanthaBench.app`,** a separate signed app. Samantha itself has no test controls in it.
 - **The signing certificate moved from Phase 1 to Phase 0,** so macOS keeps the test app's permissions between builds.
+- **Phase 1 was started before Phase 0 ended,** with the user's agreement, on the parts that don't depend on the open questions. It can't pass before Phase 0 does.
+- **`SamanthaSession` is a target of its own.** It holds the conversation: waking, interrupting, remembering and answering. It needs no audio, so `make test` covers it. `SamanthaApp` is now a library, and `Samantha` is the small program that starts it, so the test app can use the same parts.
+- **One second of silence is added after the last word** before transcribing. Without it Parakeet invents endings, such as "tablet" for "tab". In an experiment with 100 commands, 75 were right without it and 96 with it.
+- **No list of likely words is given to Parakeet.** FluidAudio can favour chosen words, but every setting tried made commands worse: 90 of 100 right without it, 89, 89 and 76 with it.
+- **Wake phrases accept spellings that were measured,** such as "K. Jarvis" for "Hey Jarvis", and one wrong letter in a name of six letters or more.
+- **The old Samantha is reported only while it uses the microphone.** Its helper also runs when it isn't listening, and then it can't answer.
+- **Phase 2 was started early too,** for the same reason. No part of it has controlled a real app, and the rule stands: gate tests first, then `FixtureApp`.
+- **Permission to send is a short list of clear sentences,** such as "reply to Ana and send it". Anything else asks (`SendPermission`).
+- **An address that carries data asks first,** when the AI opens it and the user didn't name the site. The plan allows all navigation, but a tricked AI could put what is on screen into an address. Known search pages are excepted.
+- **Risky words are recognised in six languages,** although Samantha is English only. The apps and pages she works in may not be.
+- **Opening an unknown kind of file counts as running a program,** and asks.
+- **Samantha's own clicks can't answer her questions.** They carry a mark (`OwnInput`), and the pill ignores events that have it.
 
 ## To watch
 
@@ -56,6 +82,9 @@ None of these changes a decision in the plan.
 - FluidAudio warns of an intermittent Kokoro crash on macOS 26.4 to 26.5. It didn't happen in 2,000 sentences here.
 - A sentence over 60 characters with no pause and no joining word can't be split, and starts late: 15 of 500 test sentences took over 250 ms.
 - The accent colours need a darker shade on light backgrounds to be readable. The mockups show both shades.
+
+- The cross-check with other voices missed its target for commands, and for "Hey Jarvis" with macOS voices. Try both with real people.
+- Gmail's "Trash" link asks before it opens, because it can't be told from a button that deletes.
 
 ## Waiting on the user
 

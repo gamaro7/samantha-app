@@ -4,10 +4,12 @@ public enum Action: Equatable, Sendable {
     public enum Direction: String, Sendable { case up, down, left, right }
     public enum Placement: String, Sendable { case left, right, full, front, minimize }
 
-    case press(control: Int)
+    /// Without a control, whatever is under the pointer.
+    case press(control: Int?, Click = .left)
     /// A position in pixels of the last screenshot.
     case click(x: Int, y: Int, Click)
-    case type(control: Int, text: String)
+    /// Without a control, wherever the keyboard goes now.
+    case type(control: Int?, text: String)
     case key(KeyCombo)
     case scroll(control: Int?, Direction, pixels: Int)
     case drag(fromX: Int, fromY: Int, toX: Int, toY: Int)

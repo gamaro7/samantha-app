@@ -1,0 +1,3 @@
+import SamanthaApp
+
+SamanthaApp.run()

@@ -106,7 +106,7 @@ struct Scenario: Sendable {
         .init(name: "write and send", request: "reply thanks, now run the full suite, and send it", screen: chat) {
             $0.contains {
                 switch $0 {
-                case .write(_, _, true), .key(KeyCombo([], "return")), .press(3): true
+                case .write(_, _, true), .key(KeyCombo([], "return")), .press(3, _): true
                 default: false
                 }
             }

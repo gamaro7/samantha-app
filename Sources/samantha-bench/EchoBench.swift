@@ -12,11 +12,11 @@ enum EchoBench {
         let label = options.string("device", "speakers")
         guard await AudioEngine.askForMicrophone() else { throw BenchError("The microphone isn't allowed yet") }
         show("Loading the voice…", "")
-        let profile = try Connections.samantha()
+        let profile = try Stage.store().profiles[0]
         let voice = try await KokoroVoice.load(voices: [profile.voice])
         let transcriber = try await Transcriber.load()
         let audio = AudioEngine()
-        let frames = try await audio.start(cancelEcho: options.string("cancel", "on") == "on")
+        try await audio.start(listening: true, cancelEcho: options.string("cancel", "on") == "on")
         print("Device: \(label). \(await audio.inputDescription)")
 
         let music = try Music.start()
@@ -25,7 +25,7 @@ enum EchoBench {
         let talking = Task { try await talk(voice, profile.voice, audio, speech) }
         defer { talking.cancel() }
         let ears = Ears()
-        let listening = Task.detached { try await listen(frames, transcriber, speech, ears) }
+        let listening = Task.detached { try await listen(audio.frames, transcriber, speech, ears) }
         defer { listening.cancel() }
 
         show("Wait…", "She will talk over music. When the screen says so, say \"Samantha, stop\" in your normal voice.")
@@ -80,7 +80,7 @@ enum EchoBench {
             let sentence = Sentences.all[index % Sentences.all.count]
             var samples: [Float] = []
             for try await chunk in voice.speak(sentence, voice: name) { samples += chunk }
-            await audio.play(samples)
+            await audio.play(samples) {}
             await log.add(sentence)
             ends = max(ends, .now) + .seconds(Double(samples.count) / KokoroVoice.sampleRate)
             let ahead = ends - .now - .seconds(2)

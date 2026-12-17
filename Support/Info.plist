@@ -20,6 +20,8 @@
 	<string>1</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>15.0</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>To hear her name and what you ask. Your voice never leaves this Mac.</string>
 	<key>LSUIElement</key>
 	<true/>
 </dict>

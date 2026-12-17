@@ -12,15 +12,17 @@ let package = Package(
         .target(name: "SamanthaCore"),
         .target(name: "SamanthaBrain", dependencies: ["SamanthaCore"]),
         .target(name: "SamanthaControl", dependencies: ["SamanthaCore"]),
+        .target(name: "SamanthaSession", dependencies: ["SamanthaCore", "SamanthaBrain"]),
         .testTarget(name: "SamanthaCoreTests", dependencies: ["SamanthaCore"]),
         .testTarget(name: "SamanthaBrainTests", dependencies: ["SamanthaBrain"]),
+        .testTarget(name: "SamanthaSessionTests", dependencies: ["SamanthaSession"]),
     ],
     swiftLanguageModes: [.v6]
 )
 
 if !logicOnly {
     package.products += [
-        .executable(name: "Samantha", targets: ["SamanthaApp"]),
+        .executable(name: "Samantha", targets: ["Samantha"]),
         .executable(name: "samantha-bench", targets: ["samantha-bench"]),
     ]
     package.dependencies += [
@@ -33,7 +35,10 @@ if !logicOnly {
         .target(
             name: "SamanthaSpeech",
             dependencies: ["SamanthaCore", .product(name: "FluidAudio", package: "FluidAudio")]),
-        .executableTarget(name: "SamanthaApp", dependencies: ["SamanthaCore"]),
-        .executableTarget(name: "samantha-bench", dependencies: ["SamanthaCore", "SamanthaBrain", "SamanthaControl", "SamanthaSpeech"]),
+        .target(name: "SamanthaApp", dependencies: ["SamanthaCore", "SamanthaBrain", "SamanthaSession", "SamanthaSpeech"]),
+        .executableTarget(name: "Samantha", dependencies: ["SamanthaApp"]),
+        .executableTarget(
+            name: "samantha-bench",
+            dependencies: ["SamanthaCore", "SamanthaBrain", "SamanthaControl", "SamanthaSession", "SamanthaSpeech", "SamanthaApp"]),
     ]
 }
