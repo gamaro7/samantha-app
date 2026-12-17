@@ -62,7 +62,7 @@ extension Snapshot {
     public func controls(named name: String) -> [Control] {
         let wanted = Words.normalized(name)
         guard !wanted.isEmpty else { return [] }
-        let named = controls.filter(\.isEnabled).map { (control: $0, words: Words.normalized($0.label)) }
+        let named = controls.filter { $0.isEnabled && $0.role != Self.page }.map { (control: $0, words: Words.normalized($0.label)) }
         // "Log in" and "Login" sound the same.
         let exact = named.filter { $0.words.joined() == wanted.joined() }
         let starting = exact.isEmpty ? named.filter { $0.words.starts(with: wanted) } : exact

@@ -15,6 +15,9 @@ struct EventStream: Sendable {
 
     init(session: URLSession) { self.session = session }
 
+    /// The type of the event that `handle` gets for "[DONE]".
+    static let done = "stream.done"
+
     /// Calls `handle` with each JSON event. `handle` returns true once the reply is complete.
     func run(
         _ request: URLRequest, failure: (Int, Data, HTTPURLResponse) -> BrainError,
@@ -31,9 +34,8 @@ struct EventStream: Sendable {
             for try await line in bytes.lines {
                 guard line.hasPrefix("data:") else { continue }
                 let payload = line.dropFirst(5).drop { $0 == " " }
-                guard payload != "[DONE]",
-                    let event = try? JSONSerialization.jsonObject(with: Data(payload.utf8)) as? [String: Any]
-                else { continue }
+                let event = payload == "[DONE]" ? ["type": Self.done] : try? JSONSerialization.jsonObject(with: Data(payload.utf8)) as? [String: Any]
+                guard let event else { continue }
                 if try handle(event) { return }
             }
             throw BrainError.interrupted  // The connection closed before the reply was complete.

@@ -124,7 +124,8 @@ public actor ChatGPTAccount {
     /// A token that is good for at least another minute. Only one refresh runs at a time, because each one
     /// replaces the refresh token.
     public func accessToken() async throws -> String {
-        guard let session = try session(), let token = session.accessToken else { throw BrainError.signedOut }
+        guard let session = try session() else { throw BrainError.notConnected }
+        guard let token = session.accessToken else { throw BrainError.signedOut }
         if session.expires.timeIntervalSinceNow > 60 { return token }
         let task = refreshing ?? Task { try await refresh(session) }
         refreshing = task

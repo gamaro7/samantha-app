@@ -27,9 +27,9 @@ public enum Instructions {
         done "summary"                      the task is finished
         look                                get a screenshot, then end your reply
         press #12                           press a control
-        type #4 "text"                      replace the text in a field
+        type #4 "text"                      write in a field. In a one-line field it replaces what was there
         select #4 "option"                  choose from a menu or list
-        read #9                             get the full text of a control, then end your reply
+        read #9                             get the full text of a control or page, then end your reply
         hover #7                            move the pointer over a control
         key cmd+t                           press a key: cmd, shift, opt, ctrl, and return, tab, esc, space, up, f5 ...
         scroll #3 down 600                  scroll a control by pixels: up, down, left, right

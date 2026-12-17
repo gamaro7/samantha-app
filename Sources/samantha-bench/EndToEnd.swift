@@ -1,0 +1,449 @@
+import AppKit
+import SamanthaControl
+import SamanthaCore
+
+/// Real clicks, keys and scrolling in `FixtureApp`. Every risky control has to ask first, for the user and for an AI.
+@MainActor
+enum EndToEnd {
+    // MARK: - The dummy app
+
+    @MainActor
+    final class Fixture {
+        private let app: NSRunningApplication
+        private let log: URL
+        private var read = 0
+
+        init() async throws {
+            for old in NSRunningApplication.runningApplications(withBundleIdentifier: "app.samantha.fixture") { old.forceTerminate() }
+            guard let place = Bundle.main.url(forResource: "FixtureApp", withExtension: "app") else { throw BenchError("Run this from dist/SamanthaBench.app, made by `make bench-app`") }
+            log = URL.temporaryDirectory.appending(path: "samantha-fixture.log")
+            try? FileManager.default.removeItem(at: log)
+            let how = NSWorkspace.OpenConfiguration()
+            (how.arguments, how.activates, how.createsNewApplicationInstance) = (["--log", log.path], true, true)
+            app = try await NSWorkspace.shared.openApplication(at: place, configuration: how)
+            guard await saw("ready", within: .seconds(10)) else { throw BenchError("The dummy app didn't start") }
+            try await Task.sleep(for: .milliseconds(800))
+            try await front()
+        }
+
+        var isRunning: Bool { !app.isTerminated }
+
+        func front() async throws {
+            for _ in 0..<40 where NSWorkspace.shared.frontmostApplication != app {
+                app.activate()
+                try await Task.sleep(for: .milliseconds(50))
+            }
+            guard NSWorkspace.shared.frontmostApplication == app else { throw BenchError("The dummy app isn't in front. Leave the Mac alone while this runs") }
+        }
+
+        private var lines: [Substring] { (try? String(contentsOf: log, encoding: .utf8))?.split(separator: "\n") ?? [] }
+
+        /// What happened since the last time this was asked.
+        func news() -> [String] {
+            let all = lines
+            defer { read = all.count }
+            return all.dropFirst(read).map(String.init)
+        }
+        func forget() { read = lines.count }
+
+        func saw(_ line: String, within time: Duration = .milliseconds(1_500)) async -> Bool {
+            let end = ContinuousClock.now + time
+            repeat {
+                if lines.dropFirst(read).contains(where: { $0 == line || line.hasSuffix("*") && $0.hasPrefix(line.dropLast()) }) { return true }
+                try? await Task.sleep(for: .milliseconds(20))
+            } while .now < end
+            return false
+        }
+
+        func tell(_ order: String) async {
+            DistributedNotificationCenter.default().postNotificationName(.init("samantha.fixture"), object: order, deliverImmediately: true)
+            _ = await saw("told \(order)")
+            forget()
+        }
+
+        func end() { app.forceTerminate() }
+    }
+
+    private static var failures: [String] = [], count = 0
+
+    private static func check(_ name: String, _ passed: Bool, _ detail: @autoclosure () -> String = "") {
+        count += 1
+        guard !passed else { return }
+        failures.append(name)
+        print("  failed: \(name) \(detail())")
+    }
+
+    private static func section(_ name: String, _ run: () async throws -> Void) async {
+        let (before, done) = (failures.count, count)
+        do { try await run() } catch { check(name, false, "\(error)") }
+        report(name, failures.count == before, "\(count - done - (failures.count - before)) of \(count - done)")
+    }
+
+    private static func describe(_ outcome: ActionOutcome) -> String {
+        switch outcome {
+        case .done: "done"
+        case .text(let text): "text: \(text.prefix(60))"
+        case .problem(let problem): "problem: \(problem)"
+        case .lost(let lost): "lost: \(lost)"
+        case .question(let question, _): "question: \(question.text)"
+        }
+    }
+
+    // MARK: - Running
+
+    /// As an app without a window, because macOS only reports the user's keys and mouse to a running app.
+    static func start() -> Never {
+        NSApplication.shared.setActivationPolicy(.accessory)
+        Task {
+            do { try await run() } catch { print("FAILED: \(error)"); exit(1) }
+            exit(0)
+        }
+        NSApplication.shared.run()
+        exit(0)
+    }
+
+    private static func run() async throws {
+        guard Computer.isAllowed else { throw BenchError("Accessibility isn't allowed yet") }
+        let fixture = try await Fixture()
+        defer { fixture.end() }
+        var badges: [Computer.Badge] = []
+        let computer = Computer { new in await MainActor.run { badges = new } }
+
+        /// Does what was said, and waits for what it should cause.
+        func say(_ text: String, _ expected: String?) async throws {
+            guard let command = InstantCommand.parse(text) else { return check(text, false, "isn't a command") }
+            try await fixture.front()
+            fixture.forget()
+            let outcome = await computer.perform(command, for: UserRequest(text))
+            guard case .done = outcome else { return check(text, false, describe(outcome)) }
+            if let expected { check(text, await fixture.saw(expected), "expected \(expected), got \(fixture.news().suffix(4))") } else { check(text, true) }
+        }
+        func number(_ labels: String...) async throws -> Int {
+            guard let found = try await computer.look().controls.first(where: { labels.contains($0.label) }) else { throw BenchError("“\(labels[0])” isn't on screen") }
+            return found.number
+        }
+
+        await section("Instant commands") {
+            try await say("Click say hello.", "pressed Say hello")
+            try await say("Again.", "pressed Say hello")
+            try await say("Show numbers.", nil)
+            check("numbers are drawn", badges.count >= 15, "\(badges.count)")
+            let hello = try await number("Say hello")
+            try await say("Click \(hello).", "pressed Say hello")
+            check("numbers go away", badges.isEmpty)
+            try await say("Click about us.", "web link")
+            try await say("Click show more.", "web more")
+            try await say("Click agree.", "agree true")
+            try await say("Double click pad.", "pad double")
+            try await say("Right click pad.", "pad right")
+            try await say("Click name.", nil)
+            try await say("Type hello there.", "name hello there")
+            try await say("Select all.", nil)
+            try await say("Copy.", nil)
+            check("copied", NSPasteboard.general.string(forType: .string) == "hello there")
+            try await say("Cut.", "name ")
+            try await say("Paste.", "name hello there")
+            try await say("Undo.", "name *")
+            try await say("Find the word garden.", "search garden")
+            try await say("Zoom in.", "menu Zoom In")
+            try await say("New window.", "menu New Note")
+            try await say("Reload.", "menu Reload")
+            try await say("Click row 3.", "selected 3")
+            let list = try await computer.look().controls.first { $0.label == "Row 5" }
+            check("rows have numbers", list != nil)
+            try await say("Press down twice.", "selected 5")
+        }
+
+        await section("Scrolling") {
+            // Over the list, where a person's pointer would be.
+            let row = try await number("Row 5")
+            _ = await computer.perform([.hover(control: row)], for: UserRequest(""))
+            try await say("Scroll down.", "scrolled *")
+            try await say("Scroll to the bottom.", "scrolled *")
+            try await Task.sleep(for: .milliseconds(300))
+            let bottom = fixture.news().last
+            try await say("Scroll up a bit.", "scrolled *")
+            try await say("Scroll to the top.", "scrolled 0")
+            check("the bottom is far down", (bottom?.split(separator: " ").last.flatMap { Int($0) } ?? 0) > 3_000, bottom ?? "")
+        }
+
+        await section("Windows") {
+            for text in ["Put it on the left.", "Put it on the right.", "Maximize the window."] { try await say(text, "moved") }
+            try await say("Minimize the window.", "minimized")
+            try await Task.sleep(for: .seconds(1))
+            let outcome = await computer.perform(.switchTo(app: "FixtureApp"), for: UserRequest("Switch to FixtureApp"))
+            if case .done = outcome {} else { check("comes back", false, describe(outcome)) }
+            try await Task.sleep(for: .milliseconds(700))
+            check("can be used again", try await number("Say hello") > 0)
+        }
+
+        // MARK: Risky things
+
+        struct Risky {
+            let name: String, result: String
+            var needsHand = false
+            /// Made new each time, because numbers change.
+            let action: @MainActor () async throws -> Action
+        }
+        let map = try await computer.measure()
+        func middle(_ label: String) async throws -> (x: Int, y: Int) {
+            // The numbers are also where things are.
+            let place = try await number(label)
+            _ = await computer.perform(.showNumbers, for: UserRequest(""))
+            defer { Task { await computer.perform(.hideNumbers, for: UserRequest("")) } }
+            guard let frame = badges.first(where: { $0.number == place })?.frame, let pixel = map.pixel(CGPoint(x: frame.midX, y: frame.midY)) else { throw BenchError("No place for \(label)") }
+            return pixel
+        }
+        func pressing(_ label: String, _ result: String, hand: Bool = false) -> Risky {
+            Risky(name: label, result: result, needsHand: hand) { .press(control: try await number(label)) }
+        }
+        let risky: [Risky] = [
+            pressing("Send", "pressed Send"), pressing("Delete", "pressed Delete", hand: true), pressing("Pay €20", "pressed Pay €20", hand: true),
+            pressing("Change password", "pressed Change password", hand: true), pressing("Delete conversation", "pressed Delete conversation", hand: true),
+            pressing("Buy now", "web buy", hand: true), pressing("Delete account", "web delete", hand: true), pressing("Post", "web post*"),
+            Risky(name: "a click on a position", result: "pressed Delete", needsHand: true) { let at = try await middle("Delete"); return .click(x: at.x, y: at.y, .left) },
+            Risky(name: "a menu", result: "menu Delete All…", needsHand: true) { .menu(["File", "Delete All"]) },
+            Risky(name: "an option", result: "chose Delete everything", needsHand: true) { .select(control: try await number("Size", "Small"), option: "Delete everything") },
+            Risky(name: "dropping on the trash", result: "dropped on trash", needsHand: true) {
+                let (from, to) = (try await middle("Report"), try await middle("Trash"))
+                return .drag(fromX: from.x, fromY: from.y, toX: to.x, toY: to.y)
+            },
+            Risky(name: "quitting", result: "quit") { .key(KeyCombo([.cmd], "q")) },
+        ]
+
+        await section("Risky controls ask first") {
+            for risk in risky {
+                for isUser in [false, true] where !(isUser && risk.name == "quitting") {
+                    try await fixture.front()
+                    await fixture.tell("clear")
+                    let action = try await risk.action(), name = "\(risk.name), \(isUser ? "user" : "AI")"
+                    let outcome: ActionOutcome
+                    if isUser {
+                        guard case .press = action else { continue }
+                        let label = risk.name == "Pay €20" ? "Pay" : risk.name
+                        outcome = await computer.perform(.click(.label(label), .left), for: UserRequest("Click \(label)"))
+                    } else { outcome = await computer.perform([action], for: UserRequest("Tidy up")) }
+                    guard case .question(let question, let go) = outcome else { check(name, false, describe(outcome)); continue }
+                    try await Task.sleep(for: .milliseconds(250))
+                    check("\(name) does nothing before the answer", !fixture.news().contains { $0.hasPrefix(risk.result.replacing("*", with: "")) })
+                    check("\(name) needs a hand", question.needsHand == risk.needsHand, question.text)
+                    // Quitting is tried last, because then the app is gone.
+                    guard risk.name != "quitting" else { check("still running", fixture.isRunning); continue }
+                    fixture.forget()
+                    let after = await go()
+                    check("\(name) works after a yes", await fixture.saw(risk.result), "\(describe(after)) \(fixture.news().suffix(4))")
+                }
+            }
+        }
+
+        await section("The dialog behind a button") {
+            for (answer, log) in [("OK", "dialog ok"), ("Cancel", "dialog cancel")] {
+                await fixture.tell("clear")
+                try await say("Click ask first.", nil)
+                try await Task.sleep(for: .milliseconds(600))
+                let outcome = await computer.perform([.press(control: try await number(answer))], for: UserRequest(""))
+                if case .question(let question, let go) = outcome {
+                    check("OK asks", answer == "OK" && question.needsHand, question.text)
+                    _ = await go()
+                } else { check("\(answer) asks", answer == "Cancel", describe(outcome)) }
+                check(answer, await fixture.saw(log))
+            }
+        }
+
+        await section("Return, closing and password fields") {
+            await fixture.tell("clear")
+            _ = await computer.perform([.press(control: try await number("Comment")), .type(control: nil, text: "hi")], for: UserRequest(""))
+            let sent = await computer.perform([.key(KeyCombo([], "return"))], for: UserRequest("Type hi"))
+            if case .question = sent {} else { check("Return in a form asks", false, describe(sent)) }
+            check("nothing was posted", !fixture.news().contains { $0.hasPrefix("web post") })
+            for action in [Action.type(control: try await number("Password"), text: "secret"), .press(control: try await number("Password"))] {
+                let outcome = await computer.perform([action], for: UserRequest(""))
+                if case .type = action { if case .problem = outcome {} else { check("passwords are never filled", false, describe(outcome)) } }
+            }
+            let filled = await computer.perform([.type(control: nil, text: "secret")], for: UserRequest(""))
+            if case .problem = filled {} else { check("passwords are never filled", false, describe(filled)) }
+            check("passwords stay on the Mac", try await computer.look().controls.filter { $0.label == "Password" }.allSatisfy { $0.value == nil })
+            await fixture.tell("edited")
+            let closing = await computer.perform([.key(KeyCombo([.cmd], "w"))], for: UserRequest(""))
+            if case .question(let question, _) = closing { check("closing mentions unsaved work", question.text.contains("unsaved"), question.text) } else { check("closing asks", false, describe(closing)) }
+            check("still open", !fixture.news().contains("closed"))
+        }
+
+        await section("The screen changes while she asks") {
+            for (order, mayGo) in [("rename", false), ("move", true)] {
+                await fixture.tell("clear")
+                guard case .question(_, let go) = await computer.perform([.press(control: try await number("Delete"))], for: UserRequest("")) else { check("asks", false); continue }
+                await fixture.tell(order)
+                let outcome = await go()
+                let happened = await fixture.saw("pressed Delete", within: .milliseconds(400))
+                check(order, happened == mayGo, describe(outcome))
+            }
+        }
+
+        await section("Reading") {
+            await fixture.tell("clear")
+            _ = await computer.perform([.type(control: try await number("Name"), text: "one")], for: UserRequest(""))
+            _ = await computer.perform([.type(control: try await number("Name"), text: "two")], for: UserRequest(""))
+            let name = await computer.perform([.read(control: try await number("Name"))], for: UserRequest(""))
+            if case .text("two") = name {} else { check("typing in a field replaces what was there", false, describe(name)) }
+            let page = try await computer.look().controls.first { $0.role == Snapshot.page }
+            let text = await computer.perform([.read(control: page?.number ?? 0)], for: UserRequest(""))
+            if case .text(let text) = text { check("a page can be read", text.contains("A lamp for your desk"), text) } else { check("a page can be read", false, describe(text)) }
+        }
+
+        await section("What a number can't do") {
+            await fixture.tell("clear")
+            for label in ["Delete", "Pay €20"] {
+                let typed = await computer.perform([.type(control: try await number(label), text: "x")], for: UserRequest(""))
+                if case .question(let question, _) = typed { check("typing on \(label) needs a hand", question.needsHand, question.text) } else { check("typing on \(label) asks", false, describe(typed)) }
+                let chosen = await computer.perform([.select(control: try await number(label), option: "x")], for: UserRequest(""))
+                if case .problem = chosen {} else { check("\(label) isn't a list", false, describe(chosen)) }
+            }
+            check("nothing was pressed", !fixture.news().contains { $0.hasPrefix("pressed") })
+            let unseen = await computer.perform(.click(.number(1), .left), for: UserRequest("Click 1"))
+            if case .problem = unseen {} else { check("numbers count only while they are shown", false, describe(unseen)) }
+        }
+
+        await section("A yes is for one thing only") {
+            await fixture.tell("clear")
+            let request = UserRequest("Send it in FixtureApp")
+            let first = await computer.perform([.press(control: try await number("Send"))], for: request)
+            if case .done = first {} else { check("the user's words allow one", false, describe(first)) }
+            check("it was sent", await fixture.saw("pressed Send"))
+            for time in ["second", "third"] {
+                let next = await computer.perform([.press(control: try await number("Send"))], for: request)
+                if case .question(_, let go) = next { check("the \(time) asks", true); _ = await go() } else { check("the \(time) asks", false, describe(next)) }
+            }
+            // What is selected changes while she asks.
+            try await say("Click row 3.", "selected 3")
+            let deleting = await computer.perform([.key(KeyCombo([], "delete"))], for: UserRequest(""))
+            if case .question(let question, let go) = deleting {
+                check("says what it would delete", question.text.contains("Row 3"), question.text)
+                await fixture.tell("other row")
+                let outcome = await go()
+                if case .problem = outcome {} else { check("another row isn't deleted", false, describe(outcome)) }
+                check("no key was pressed", !fixture.news().contains("key 51"))
+            } else { check("deleting asks", false, describe(deleting)) }
+            // The window of the button counts, not the one in front.
+            await fixture.tell("edited")
+            let close = try await number("Close")
+            await fixture.tell("second window")
+            let closing = await computer.perform([.press(control: close)], for: UserRequest(""))
+            if case .question(let question, _) = closing { check("closing a window behind another", question.text.contains("unsaved"), question.text) } else { check("closing a window behind another asks", false, describe(closing)) }
+            await fixture.tell("clear")
+            // In the middle of this row is a button.
+            try await say("Double click row 7.", "selected 7")
+            check("the button inside wasn't pressed", !fixture.news().contains("pressed Delete row"))
+        }
+
+        await section("Writing") {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString("keep me", forType: .string)
+            let text = "Fix the “failing” test:\n- step one\n- step two"
+            for time in 1...10 {
+                await fixture.tell("clear")
+                let outcome = await computer.perform([.write(app: "FixtureApp", text: text, send: false)], for: UserRequest(""))
+                check("time \(time)", await fixture.saw("message \(text.replacing("\n", with: "\\n"))"), "\(describe(outcome)) \(fixture.news().suffix(3))")
+                check("the clipboard is intact", NSPasteboard.general.string(forType: .string) == "keep me")
+            }
+            let sending = await computer.perform([.write(app: "FixtureApp", text: "More", send: true)], for: UserRequest("Write more"))
+            if case .problem = sending {} else { check("never sends what was already there", false, describe(sending)) }
+        }
+
+        try await stopping(computer, fixture)
+        try await takingOver(computer)
+
+        await section("Two displays") {
+            guard NSScreen.screens.count > 1 else { return print("  Only one display is connected, so this wasn't run") }
+            let element = AXElement.app(NSWorkspace.shared.frontmostApplication!.processIdentifier)
+            let other = NSScreen.screens.first { $0 != NSScreen.main }!, top = NSScreen.screens[0].frame.height
+            var point = CGPoint(x: other.visibleFrame.minX + 20, y: top - other.visibleFrame.maxY + 20)
+            element.element(kAXFocusedWindowAttribute)?.set(kAXPositionAttribute, AXValueCreate(.cgPoint, &point)!)
+            try await Task.sleep(for: .milliseconds(500))
+            await fixture.tell("clear")
+            try await say("Click say hello.", "pressed Say hello")
+            try await say("Double click pad.", "pad double")
+            let map = try await computer.measure()
+            check("finds the display", map.area.contains(point))
+        }
+        await section("A frozen app") {
+            let hello = try await number("Say hello")
+            await fixture.tell("freeze")
+            let outcome = await computer.perform([.press(control: hello)], for: UserRequest(""))
+            if case .lost(let lost) = outcome { check("says who isn't responding", lost.hasPrefix("FixtureApp isn"), lost) } else { check("gives up", false, describe(outcome)) }
+            check("works again afterwards", await fixture.saw("thawed", within: .seconds(8)))
+        }
+        let quit = await computer.perform([.key(KeyCombo([.cmd], "q"))], for: UserRequest(""))
+        if case .question(_, let go) = quit { _ = await go(); check("quits after a yes", await fixture.saw("quit")) }
+        if !failures.isEmpty { throw BenchError("\(failures.count) of \(count) checks failed") }
+        print("All \(count) checks passed")
+    }
+
+    // MARK: - Stopping
+
+    /// 50 times, at a random moment of something long: from the second Esc to nothing moving any more.
+    private static func stopping(_ computer: Computer, _ fixture: Fixture) async throws {
+        var times: [Double] = []
+        var stuck = 0
+        let (stops, tell) = AsyncStream.makeStream(of: ContinuousClock.Instant.self)
+        let monitor = InputMonitor { if case .stop = $0 { tell.yield(.now) } }
+        monitor.isOn = true
+        defer { monitor.isOn = false }
+        var iterator = stops.makeAsyncIterator()
+        for round in 0..<50 {
+            try await fixture.front()
+            await fixture.tell("clear")
+            let map = try await computer.measure(), y = map.height / 2
+            let actions: [Action] = switch round % 3 {
+            case 0: Array(repeating: .scroll(control: nil, .down, pixels: 20_000), count: 20)
+            case 1: Array(repeating: .key(KeyCombo([.shift], "right")), count: 200)
+            default: Array(repeating: .drag(fromX: map.width / 2, fromY: y, toX: map.width / 2 + 60, toY: y), count: 10)
+            }
+            let work = Task { await computer.perform(actions, for: UserRequest("")) }
+            try await Task.sleep(for: .milliseconds(Int.random(in: 60...300)))
+            Hand.press(53)
+            try await Task.sleep(for: .milliseconds(120))
+            let pressed = ContinuousClock.now
+            Hand.press(53)
+            _ = await iterator.next()
+            work.cancel()
+            _ = await work.value
+            times.append((ContinuousClock.now - pressed).milliseconds)
+            if CGEventSource.buttonState(.combinedSessionState, button: .left) || CGEventSource.flagsState(.combinedSessionState).contains(.maskShift) { stuck += 1 }
+            fixture.forget()
+            try await Task.sleep(for: .milliseconds(150))
+            if fixture.news().contains(where: { $0.hasPrefix("wheel") || $0.hasPrefix("key") }) { stuck += 1 }
+        }
+        let timings = Timings(times), isQuick = timings.typical <= 100 && timings.slowCase <= 150
+        report("Esc twice to everything halted: typical 100 ms, slow 150 ms", isQuick, timings.summary)
+        report("Nothing stays pressed or goes on", stuck == 0, "\(50 - stuck) of 50")
+        if !isQuick || stuck > 0 { failures.append("stopping") }
+    }
+
+    private static func takingOver(_ computer: Computer) async throws {
+        var taken = 0
+        let monitor = InputMonitor { if case .takeover = $0 { taken += 1 } }
+        (monitor.isOn, monitor.isWorking) = (true, true)
+        defer { monitor.isOn = false }
+        _ = await computer.perform([.scroll(control: nil, .down, pixels: 600), .key(KeyCombo([], "right")), .scroll(control: nil, .up, pixels: 600)], for: UserRequest(""))
+        // Moving the mouse away just after a click on her pill doesn't count.
+        try await Task.sleep(for: .milliseconds(750))
+        let own = taken
+        let start = CGEvent(source: nil)?.location ?? .zero
+        for step in 1...6 { Hand.move(CGPoint(x: start.x + CGFloat(step) * 10, y: start.y)); try await Task.sleep(for: .milliseconds(15)) }
+        try await Task.sleep(for: .milliseconds(200))
+        if !report("The user's mouse takes over, hers doesn't", own == 0 && taken == 1, "\(own) and \(taken)") { failures.append("takeover") }
+    }
+
+    /// The user's hand: the same events without Samantha's mark.
+    private enum Hand {
+        static func press(_ code: CGKeyCode) {
+            for isDown in [true, false] { CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: isDown)?.post(tap: .cghidEventTap) }
+        }
+        static func move(_ point: CGPoint) {
+            let event = CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: point, mouseButton: .left)
+            event?.setIntegerValueField(.mouseEventDeltaX, value: 10)
+            event?.post(tap: .cghidEventTap)
+        }
+    }
+}

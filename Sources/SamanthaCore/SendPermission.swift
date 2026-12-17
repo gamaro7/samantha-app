@@ -30,6 +30,8 @@ struct SendPermission {
     /// Where it would really go. Never what the AI calls it.
     private let apps: [[String]]
     private let people: [[String]]
+    /// These have to be named in full.
+    private let channels: Set<Int>
     private var namedPeople: Set<Int> = []
     /// Whether the app was named, and with a capital.
     private var namedApp: Bool?
@@ -43,6 +45,7 @@ struct SendPermission {
         self.apps = apps.map { $0.filter { !Self.generic.contains($0) } }.filter { !$0.isEmpty }
         // An address can look like anyone's, so only a name counts.
         people = recipients.map { $0.contains("@") ? [] : Words.normalized($0) }
+        channels = Set(recipients.indices.filter { recipients[$0].hasPrefix("#") })
     }
 
     private var isEnough: Bool {
@@ -184,7 +187,7 @@ struct SendPermission {
     private mutating func name(atStartOf words: ArraySlice<Word>) -> Int? {
         for count in (1...4).reversed() where count <= words.count {
             let name = words.prefix(count)
-            let found = people.indices.filter { Set(people[$0]).isSuperset(of: name.map(\.text)) }
+            let found = people.indices.filter { channels.contains($0) ? people[$0] == name.map(\.text) : Set(people[$0]).isSuperset(of: name.map(\.text)) }
             // With two Anas, "Ana" could be either.
             if found.count == 1 { namedPeople.insert(found[0]); return count }
             if found.isEmpty, isApp(name) { return count }

@@ -20,6 +20,8 @@ public struct Snapshot: Equatable, Sendable {
     }
 
     public static let maxControls = 120
+    /// The role of a whole web page, which can only be read.
+    public static let page = "page"
     static let maxLabel = 80
     static let maxValue = 200
 

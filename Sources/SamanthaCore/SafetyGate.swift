@@ -17,7 +17,10 @@ public struct SafetyGate: Sendable {
         case .read: return isSecure(c.target, evenShown: true) ? Self.noPasswords : .allow
         case .copy: return isSecure(c.focus, evenShown: true) ? Self.noPasswords : .allow
         case .open: return settle(risk(opening: c.opening, c), c)
-        case .type(_, let text): return fill(c.target, with: text, c, risk: nil)
+        case .type(let control, let text):
+            // Letter by letter, as keys, this would be refused. `write` is there for messages.
+            if c.origin == .ai, c.terminalProgram != nil, !isSecure(c.target) { return Self.terminal(c) }
+            return fill(c.target, with: text, c, risk: typing(into: c.target, text, isFocusing: control != nil, c))
         // What is on the clipboard could hold a line break, which a terminal may take as Return.
         case .paste: return c.origin == .ai && c.terminalProgram != nil ? Self.terminal(c) : fill(c.focus, with: "", c, risk: nil)
         case .write(_, let text, let send): return write(text, send: send, c)
@@ -48,6 +51,8 @@ public struct SafetyGate: Sendable {
 
     private func maySend(_ c: ActionContext) -> Bool {
         // "Send it in Safari" would cover every website there is, so on a website only its own name counts.
+        // In a mail, whoever it goes to has to be known.
+        if isMail(c), c.recipients.isEmpty { return false }
         let places = c.site.map(Website.names) ?? [c.app, c.terminalProgram ?? ""].map(Words.normalized)
         return !c.hasSent && SendPermission.isGiven(by: c.said, places: places, recipients: c.recipients)
     }
@@ -67,15 +72,27 @@ public struct SafetyGate: Sendable {
         return settle(risk ?? (target == nil ? .unclear : nil), c)
     }
 
+    /// A button takes no text. A space presses it, and so can the click that gives it the keyboard.
+    private func typing(into target: ActionContext.Target?, _ text: String, isFocusing: Bool, _ c: ActionContext) -> Risk? {
+        guard let target, !target.isText else { return nil }
+        return Risk.worst(.unclear, isFocusing || text.contains(where: \.isWhitespace) ? risk(pressing: target, c) : nil)
+    }
+
+    private static let shells: Set<String> = ["zsh", "bash", "sh", "fish"]
+
     private func write(_ text: String, send: Bool, _ c: ActionContext) -> Decision {
         let filled = fill(c.target, with: text.replacing("\n", with: " ").replacing("\t", with: " "), c, risk: nil)
         guard filled == .allow else { return filled }
         let isAssistant = c.terminalProgram.map(Self.assistants.contains) ?? false
-        if c.terminalProgram != nil, !isAssistant { return send || text.contains(where: \.isNewline) ? Self.terminal(c) : .allow }
+        if let program = c.terminalProgram, !isAssistant {
+            // In a shell nothing happens before Return. Another program may act on every letter.
+            return send || text.contains(where: \.isNewline) || !Self.shells.contains(program) ? Self.terminal(c) : .allow
+        }
         guard send else { return .allow }
         // "!ls" runs a command in Claude Code, and "/" changes settings in most of them.
         if let first = text.first(where: { !$0.isWhitespace }), "!/#&".contains(first) { return isAssistant ? Self.terminal(c) : .ask(.send) }
-        return settle(.send, c)
+        // Return may press something else than "Send".
+        return settle(Risk.worst(.send, c.defaultButton.flatMap { risk(pressing: $0, c) }), c)
     }
 
     private static let secrets = [
@@ -83,10 +100,13 @@ public struct SafetyGate: Sendable {
     ]
 
     /// Some pages use a plain field for a password, for example after "Show password".
-    private func isSecure(_ target: ActionContext.Target?, evenShown: Bool = false) -> Bool {
-        guard let target else { return false }
+    static func isPassword(_ target: ActionContext.Target, evenShown: Bool = false) -> Bool {
         let label = " " + Risk.split(target.label).joined(separator: " ") + " "
-        return target.isSecure || (target.isText || evenShown && target.role == "text") && Self.secrets.contains { label.contains(" \($0) ") }
+        return target.isSecure || (target.isText || evenShown && target.role == "text") && secrets.contains { label.contains(" \($0) ") }
+    }
+
+    private func isSecure(_ target: ActionContext.Target?, evenShown: Bool = false) -> Bool {
+        target.map { Self.isPassword($0, evenShown: evenShown) } ?? false
     }
 
     // MARK: - Terminals
@@ -123,23 +143,29 @@ public struct SafetyGate: Sendable {
         let isTitle = Self.titleRoles.contains(target.role)
         // Outside web pages these only get selected.
         if isTitle, !target.isWeb, target.role != "link" { return nil }
-        return label(target.label, nearby: target.nearby, c, mayBeTitle: isTitle)
+        return label(target, c, mayBeTitle: isTitle)
     }
 
     private func risk(dragging target: ActionContext.Target?) -> Risk? {
-        target.map { label($0.label, nearby: $0.nearby, mayBeTitle: Self.titleRoles.contains($0.role)) } ?? .unclear
+        target.map { label($0, mayBeTitle: Self.titleRoles.contains($0.role)) } ?? .unclear
     }
 
     private static let closable: Set<String> = [
         "window", "tab", "button", "all", "windows", "tabs", "other", "others", "file", "document", "project", "editor", "to", "the", "right", "this",
     ]
 
-    private func label(_ label: String, nearby: String, _ c: ActionContext? = nil, mayBeTitle: Bool = false) -> Risk? {
+    private func label(_ target: ActionContext.Target, _ c: ActionContext? = nil, mayBeTitle: Bool) -> Risk? {
+        label(target.label, nearby: target.nearby, further: target.further, isCut: target.isCut, c, mayBeTitle: mayBeTitle)
+    }
+
+    private func label(
+        _ label: String, nearby: String, further: String = "", isCut: Bool = false, _ c: ActionContext? = nil, mayBeTitle: Bool = false
+    ) -> Risk? {
         let words = ["×", "✕", "✖"].contains(label) ? ["close"] : Risk.split(label)
         if let c, words.first == "close", Self.closable.isSuperset(of: words.dropFirst()) { return closing(c) }
         // In a mail app it opens a new message. Elsewhere it may post one.
         if let c, words == ["reply"] || words == ["reply", "all"], isMail(c) { return nil }
-        return Risk.of(label: label, nearby: nearby, mayBeTitle: mayBeTitle)
+        return Risk.of(label: label, nearby: nearby, further: further, isCut: isCut, mayBeTitle: mayBeTitle)
     }
 
     private func closing(_ c: ActionContext) -> Risk? {
@@ -309,7 +335,8 @@ public struct SafetyGate: Sendable {
         if focus.role == "text area", held == [.shift] || held == [.opt] { return isMessenger(c) || isEditor(c) ? .allow : settle(.unclear, c) }
         guard held.isSubset(of: [.shift, .opt]) else { return .ask(.send) }
         let label = Risk.split(focus.label)
-        if label.starts(with: ["address", "and", "search"]) || label.starts(with: ["smart", "search"]) { return settle(risk(visiting: focus.value, c), c) }
+        // A page can call its own field whatever it likes.
+        if !focus.isWeb, label.starts(with: ["address", "and", "search"]) || label.starts(with: ["smart", "search"]) { return settle(risk(visiting: focus.value, c), c) }
         if let button { return settle(button, c) }
         // These open or run whatever they find.
         if Self.launchers.contains(c.app) { return settle(.unclear, c) }
@@ -317,6 +344,6 @@ public struct SafetyGate: Sendable {
         if isMessenger(c) { return .ask(.send) }
         if ["search", "find", "filter"].contains(label.first) { return .allow }
         if isEditor(c) { return .allow }
-        return settle(c.defaultButton == nil ? Risk.worst(.unclear, Risk.of(label: "ok", nearby: focus.nearby)) : nil, c)
+        return settle(c.defaultButton == nil ? Risk.worst(.unclear, Risk.of(label: "ok", nearby: focus.nearby, further: focus.further)) : nil, c)
     }
 }

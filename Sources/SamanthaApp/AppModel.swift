@@ -1,5 +1,6 @@
 import AppKit
 import SamanthaBrain
+import SamanthaControl
 import SamanthaCore
 import SamanthaSession
 import SamanthaSpeech
@@ -10,14 +11,14 @@ import Synchronization
 @Observable
 public final class AppModel {
     enum Problem: Equatable {
-        case microphoneRefused, noMicrophone, shortcutTaken, oldSamantha
+        case microphoneRefused, noMicrophone, noAccessibility, shortcutTaken, oldSamantha
         case downloadStopped, downloadDamaged, diskFull(gigabytes: Int), notStarted
 
         /// She can't work at all until this is solved.
         var stopsHer: Bool {
             switch self {
             case .downloadStopped, .downloadDamaged, .diskFull, .notStarted: true
-            case .microphoneRefused, .noMicrophone, .shortcutTaken, .oldSamantha: false
+            case .microphoneRefused, .noMicrophone, .noAccessibility, .shortcutTaken, .oldSamantha: false
             }
         }
     }
@@ -27,6 +28,7 @@ public final class AppModel {
         let session: Session
         let listener: Listener
         let speaker: Speaker
+        let computer: Computer
     }
 
     /// How loud the microphone is now. Read while drawing, so it isn't observed.
@@ -58,6 +60,11 @@ public final class AppModel {
     @ObservationIgnored private var briefTimer: Task<Void, Never>?
     @ObservationIgnored private var slowTimer: Task<Void, Never>?
     @ObservationIgnored private var hasWarnedAboutOld = false
+    @ObservationIgnored private let overlay = OverlayWindow()
+    @ObservationIgnored private var monitor: InputMonitor?
+    let spent = Spent()
+    let ai = AISettings()
+    @ObservationIgnored var openSettings: () -> Void = {}
 
     public init(_ store: ProfileStore) {
         profiles = store.profiles
@@ -124,11 +131,21 @@ public final class AppModel {
         async let kokoro = try? KokoroVoice.load(voices: Set(profiles.map(\.voice)))
         let listener = try await ears
         let speaker = Speaker(output: audio, voice: await kokoro)
+        let computer = Computer { [weak self] badges in await self?.show(badges) }
         let session = Session(
-            profiles: profiles, active: status.profile, brain: ClaudeBrain(), voice: speaker, ears: listener,
-            place: { await MainActor.run { Snapshot(app: NSWorkspace.shared.frontmostApplication?.localizedName ?? "", window: "").place } },
-            perform: { _, _ in .problem("I can't control apps yet.") })
-        parts = Parts(session: session, listener: listener, speaker: speaker)
+            profiles: profiles, active: status.profile, brain: ai.brain, voice: speaker, ears: listener,
+            hands: GuardedHands(computer: computer) { [weak self] in await self?.mayAct() == true },
+            mayAsk: { [weak self] in await self?.spent.isLimitReached != true })
+        parts = Parts(session: session, listener: listener, speaker: speaker, computer: computer)
+        ai.changed = { Task { await session.changedAI() } }
+        monitor = InputMonitor { event in
+            Task {
+                switch event {
+                case .stop: await session.stop()
+                case .takeover: await session.userTookOver()
+                }
+            }
+        }
 
         Task { for await update in session.updates { received(update) } }
         Task.detached { for await event in listener.events { await session.heard(event) } }
@@ -141,15 +158,35 @@ public final class AppModel {
         }
     }
 
+    private func show(_ badges: [Computer.Badge]) { overlay.show(badges, status.profile) }
+
+    /// Without the permission, macOS is asked to offer it, and she says what is missing.
+    private func mayAct() -> Bool {
+        if Computer.isAllowed {
+            if problem == .noAccessibility { problem = nil }
+            return true
+        }
+        Computer.askForPermission()
+        problem = .noAccessibility
+        return false
+    }
+
     private func received(_ update: Session.Update) {
         switch update {
         case .chime(let chime): NSSound(named: chime.sound)?.play()
+        case .used(let usage): spent.add(usage)
         case .status(let new):
             let old = status
             status = new
             if new.profile != old.profile { UserDefaults.standard.set(new.profile.id, forKey: "profile") }
-            if new.state != .asleep, old.state == .asleep { warnAboutOldSamantha() }
+            if new.state != .asleep, old.state == .asleep {
+                warnAboutOldSamantha()
+                if let computer = parts?.computer { Task { await computer.prepare() } }
+            }
+            monitor?.isWorking = new.isWorking && new.state != .needsYou && Computer.isAllowed
             guard new.state != old.state else { return }
+            // Looked at again each time, because the permission may be new.
+            monitor?.isOn = new.state != .asleep && Computer.isAllowed
             slowTimer?.cancel()
             isSlow = false
             if new.state == .thinking {
@@ -264,8 +301,8 @@ public final class AppModel {
         Task { await session.typed(text) }
     }
 
-    func answer(_ yes: Bool) {
-        if let session = parts?.session { Task { await session.answer(yes) } }
+    func answer(_ yes: Bool, to question: Int) {
+        if let session = parts?.session { Task { await session.answer(yes, to: question) } }
     }
 
     func use(_ id: String) {
@@ -285,14 +322,24 @@ public final class AppModel {
         switch button {
         case .stop: Task { await session?.stop() }
         case .skip: Task { await session?.skip() }
+        case .carryOn: Task { await session?.carryOn() }
+        case .raiseLimit:
+            spent.raiseLimit()
+            Task { await session?.dismiss() }
+        case .connect, .signIn, .otherAI:
+            Task { await session?.dismiss() }
+            // "Sign in again" goes straight to the fields of the one that stopped working.
+            if button == .signIn { ai.edit(ai.connection.provider) }
+            openSettings()
         case .dismiss: if problem != nil { problem = nil } else { Task { await session?.dismiss() } }
         case .unmute: setMuted(false)
         case .retry:
             let deep = problem == .downloadDamaged || problem == .notStarted
             Task { await prepare(deep: deep) }
         case .openSettings:
+            let page = problem == .noAccessibility ? "Privacy_Accessibility" : "Privacy_Microphone"
             problem = nil
-            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")!)
+            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?\(page)")!)
         }
     }
 
@@ -316,8 +363,8 @@ public final class AppModel {
 
     var pill: Pill? {
         if isTyping { return .typing }
-        if status.state == .needsYou, let question = status.question { return Pill(asking: question) }
-        let isBusy = status.state == .thinking || status.state == .speaking
+        if status.state == .needsYou, let question = status.question { return Pill(asking: question, number: status.questions) }
+        let isBusy = [.thinking, .acting, .speaking].contains(status.state)
         if let problem, !isBusy { return problem.pill }
         if let download {
             let done = download.done / 1_000_000, total = download.total / 1_000_000
@@ -325,12 +372,14 @@ public final class AppModel {
                 .acting, "Downloading my ears and voice", detail: "\(done) of \(total) MB, once only",
                 fraction: Double(download.done) / Double(max(download.total, 1)))
         }
-        if let notice = status.notice { return Pill(.problem, notice, button: .dismiss) }
+        if let notice = status.notice { return Pill(notice) }
         if let brief, !isBusy { return brief }
         return switch status.state {
         case .asleep: nil
         case .listening, .needsYou: Pill(hearing: status.heard)
         case .thinking: Pill(.thinking, isSlow ? "Still waiting" : "Thinking", button: .stop)
+        case .acting: Pill(.acting, status.doing, detail: status.steps.count > 1 ? "Step \(status.steps.count)" : nil, button: .stop)
+        case .paused: Pill(.paused, status.doing, button: .carryOn)
         case .speaking: Pill(.speaking, status.saying, button: .skip)
         }
     }
@@ -343,6 +392,8 @@ public final class AppModel {
         case .asleep: "\(name) is asleep"
         case .listening: "\(name) is listening"
         case .thinking: "\(name) is thinking"
+        case .acting: "\(name) is working"
+        case .paused: "\(name) is paused"
         case .speaking: "\(name) is speaking"
         case .needsYou: "\(name) needs your answer"
         }
@@ -359,6 +410,7 @@ extension AppModel.Problem {
         switch self {
         case .microphoneRefused: Pill(.muted, "I can't hear you. Allow the microphone in System Settings.", detail: "You can still type", button: .openSettings)
         case .noMicrophone: Pill(.muted, "No microphone found. You can still type.", button: .dismiss)
+        case .noAccessibility: Pill(.problem, "Allow Accessibility in System Settings, so I can press and type.", button: .openSettings)
         case .shortcutTaken: Pill(.problem, "Another app uses ⌃⌥Space. Use my name or the menu bar instead.", button: .dismiss)
         case .oldSamantha: Pill(.problem, "The old Samantha is listening too. Quit it, or you'll get two answers.", button: .dismiss)
         case .downloadStopped: Pill(.problem, "The download stopped. Check the internet and try again.", button: .retry)
@@ -380,5 +432,26 @@ extension Session.Chime {
         case .timedOut: "Submarine"
         case .question: "Glass"
         }
+    }
+}
+
+/// Nothing is done on the Mac before the permission is there. The first time, macOS is asked to offer it.
+private struct GuardedHands: Hands {
+    let computer: Computer
+    let mayAct: @Sendable () async -> Bool
+    private static let refused = "Allow Accessibility in System Settings first."
+
+    func place() async -> String { await computer.place() }
+    func look() async throws -> Snapshot {
+        guard await mayAct() else { throw Problem(Self.refused) }
+        return try await computer.look()
+    }
+    func photograph() async throws -> Photograph { try await computer.photograph() }
+    func perform(_ command: InstantCommand, for request: UserRequest) async -> ActionOutcome {
+        // The pill already says what is missing.
+        await mayAct() ? await computer.perform(command, for: request) : .done
+    }
+    func perform(_ action: Action, for request: UserRequest) async -> ActionOutcome {
+        await mayAct() ? await computer.perform(action, for: request) : .problem(Self.refused)
     }
 }

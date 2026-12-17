@@ -14,14 +14,25 @@ enum Connections {
         return ClaudeBrain(model: model, thinking: thinking)
     }
 
+    /// DeepSeek, OpenAI or a server of the user's own, with the key saved in the test app.
+    static func compatible(_ options: Options) throws -> (any Brain, name: String) {
+        var connection = Connection(options.string("connection", "") == "deepseek" ? .deepSeek : .other)
+        connection.isSmart = options.string("model", "fast") == "smart"
+        if connection.provider == .other, options.string("connection", "") == "server" {
+            connection.address = options.string("address", "localhost:11434")
+            (connection.model, connection.smartModel) = (options.string("model", ""), "")
+            connection.isSmart = false
+        }
+        return (try connection.brain(), connection.provider == .deepSeek ? "DeepSeek" : connection.model)
+    }
+
     static func chatGPT(_ options: Options) async throws -> (ChatGPTBrain, model: String) {
         let account = ChatGPTAccount()
         let models = try await ChatGPTBrain.models(for: account)
         print("Models on this plan: \(models.map(\.id).joined(separator: ", "))")
         // Fast is the default, so prefer a small model when the plan lists one.
         let asked = options.string("model", "")
-        guard let model = models.first(where: { asked.isEmpty ? $0.id.contains("mini") : $0.id == asked })
-            ?? (asked.isEmpty ? models.first : nil)
+        guard let model = asked.isEmpty ? ChatGPTBrain.pick(from: models, isSmart: false) : models.first(where: { $0.id == asked })
         else { throw BenchError("No such model on this plan") }
         return (ChatGPTBrain(account: account, model: model.id), model.id)
     }

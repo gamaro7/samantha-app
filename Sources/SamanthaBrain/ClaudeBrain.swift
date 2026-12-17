@@ -6,6 +6,8 @@ public struct ClaudeBrain: Brain {
         case haiku = "claude-haiku-5-5"
         case sonnet = "claude-sonnet-5-5"
         case opus = "claude-opus-5-5"
+
+        var smarter: Model { self == .haiku ? .sonnet : .opus }
     }
 
     public enum Thinking: String, CaseIterable, Sendable {
@@ -34,9 +36,7 @@ public struct ClaudeBrain: Brain {
     /// Uses the key the user saved.
     public init(model: Model = .haiku, thinking: Thinking = .off, keychain: Keychain = Keychain()) {
         self.init(model: model, thinking: thinking) {
-            guard let data = try keychain.read(Self.keyAccount), let key = String(data: data, encoding: .utf8) else {
-                throw BrainError.signedOut
-            }
+            guard let key = try keychain.key(Self.keyAccount) else { throw BrainError.notConnected }
             return key
         }
     }
@@ -72,6 +72,8 @@ public struct ClaudeBrain: Brain {
                     usage.cachedInput = start["cache_read_input_tokens"] as? Int ?? 0
                     usage.input = (start["input_tokens"] as? Int ?? 0) + usage.cachedInput
                         + (start["cache_creation_input_tokens"] as? Int ?? 0)
+                case "content_block_start":
+                    if (event["content_block"] as? [String: Any])?["type"] as? String == "thinking" { continuation.yield(.thinking) }
                 case "content_block_delta":
                     if let delta = event["delta"] as? [String: Any], delta["type"] as? String == "text_delta",
                         let text = delta["text"] as? String {
@@ -114,6 +116,7 @@ public struct ClaudeBrain: Brain {
         var messages: [[String: Any]] = input.history.map { ["role": $0.role.rawValue, "content": $0.text] }
         messages.append(["role": "user", "content": content])
 
+        let model = input.isSmart ? model.smarter : model
         var body: [String: Any] = [
             "model": model.rawValue,
             "max_tokens": Self.maxReplyTokens,
@@ -137,17 +140,21 @@ public struct ClaudeBrain: Brain {
 
     static func failure(_ status: Int, _ body: Data, _ response: HTTPURLResponse) -> BrainError {
         let error = (try? JSONSerialization.jsonObject(with: body) as? [String: Any])?["error"] as? [String: Any]
+        let message = error?["message"] as? String ?? ""
         switch status {
         case 401, 403: return .signedOut
+        case 402: return .noCredit
+        case 400 where message.contains("credit balance"): return .noCredit
         case 429: return .limitReached(retryAfter: EventStream.retryAfter(response))
         case 500...: return .unavailable
-        default: return .failed(status: status, message: error?["message"] as? String ?? "")
+        default: return .failed(status: status, message: message)
         }
     }
 
     static func streamError(_ error: [String: Any]) -> BrainError {
         switch error["type"] as? String {
         case "authentication_error", "permission_error": .signedOut
+        case "billing_error": .noCredit
         case "rate_limit_error": .limitReached(retryAfter: nil)
         case "overloaded_error", "api_error", "timeout_error": .unavailable
         default: .failed(status: 200, message: error["message"] as? String ?? "")

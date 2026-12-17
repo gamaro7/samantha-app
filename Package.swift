@@ -15,6 +15,7 @@ let package = Package(
         .target(name: "SamanthaSession", dependencies: ["SamanthaCore", "SamanthaBrain"]),
         .testTarget(name: "SamanthaCoreTests", dependencies: ["SamanthaCore"]),
         .testTarget(name: "SamanthaBrainTests", dependencies: ["SamanthaBrain"]),
+        .testTarget(name: "SamanthaControlTests", dependencies: ["SamanthaControl"]),
         .testTarget(name: "SamanthaSessionTests", dependencies: ["SamanthaSession"]),
     ],
     swiftLanguageModes: [.v6]
@@ -24,6 +25,7 @@ if !logicOnly {
     package.products += [
         .executable(name: "Samantha", targets: ["Samantha"]),
         .executable(name: "samantha-bench", targets: ["samantha-bench"]),
+        .executable(name: "FixtureApp", targets: ["FixtureApp"]),
     ]
     package.dependencies += [
         // Version 0.18.7, pinned by commit. Speaker separation is left out: Samantha doesn't use it.
@@ -35,8 +37,10 @@ if !logicOnly {
         .target(
             name: "SamanthaSpeech",
             dependencies: ["SamanthaCore", .product(name: "FluidAudio", package: "FluidAudio")]),
-        .target(name: "SamanthaApp", dependencies: ["SamanthaCore", "SamanthaBrain", "SamanthaSession", "SamanthaSpeech"]),
+        .target(name: "SamanthaApp", dependencies: ["SamanthaCore", "SamanthaBrain", "SamanthaControl", "SamanthaSession", "SamanthaSpeech"]),
         .executableTarget(name: "Samantha", dependencies: ["SamanthaApp"]),
+        // A dummy app for the end-to-end test, with controls that send, delete and pay. Nothing in it is real.
+        .executableTarget(name: "FixtureApp"),
         .executableTarget(
             name: "samantha-bench",
             dependencies: ["SamanthaCore", "SamanthaBrain", "SamanthaControl", "SamanthaSession", "SamanthaSpeech", "SamanthaApp"]),

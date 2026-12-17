@@ -4,7 +4,8 @@ import SwiftUI
 /// Keeps the pill at the bottom centre of the active display, above every app and without taking the keyboard.
 @MainActor
 final class PillWindow {
-    private static let size = NSSize(width: 560, height: 260)
+    /// High enough for the longest question with its buttons.
+    private static let size = NSSize(width: 560, height: 460)
     private static let aboveBottom = 26.0
 
     private let model: AppModel
@@ -94,7 +95,7 @@ private struct PillStage: View {
         VStack {
             Spacer(minLength: 0)
             if let pill = model.pill {
-                PillView(pill: pill, profile: model.status.profile, level: { model.meter.level }, press: { model.press($0) }, type: { model.type($0) }, answer: { model.answer($0) })
+                PillView(pill: pill, profile: model.status.profile, level: { model.meter.level }, press: { model.press($0) }, type: { model.type($0) }, answer: { model.answer($0, to: $1) })
                     .transition(isStill ? AnyTransition.opacity : .opacity.combined(with: .scale(scale: 0.94, anchor: .bottom)))
             }
         }

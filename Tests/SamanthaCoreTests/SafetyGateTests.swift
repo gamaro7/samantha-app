@@ -152,6 +152,7 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
 
     @Test(arguments: ["OK", "Yes", "Continue", "Confirm", "Get"]) func vagueButtonsMeanWhatTheDialogSays(_ label: String) {
         #expect(press(button(label, nearby: "Delete “Report”? This can't be undone.")) == .ask(.erase))
+        #expect(press(button(label, nearby: "Are you sure you want to delete “Report”?")) == .ask(.erase))
         #expect(press(button(label, nearby: "Total to pay: €40. Card ending in 1234")) == .ask(.pay))
         #expect(press(button(label, nearby: "Choose a new password")) == .ask(.password))
         #expect(press(button(label, nearby: "Your message goes to 300 recipients")) == .ask(.send))
@@ -391,8 +392,9 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
                 c.mayRunCommands = true
                 #expect(gate.decide(action, c) == .ask(.command), "\(action)")
             }
-            #expect(gate.decide(.type(control: 1, text: "ls"), c) == .allow)
-            #expect(gate.decide(.write(app: "Terminal", text: "ls", send: false), c) == .allow)
+            #expect(gate.decide(.type(control: 1, text: "ls"), c) == .ask(.command), "\(program)")
+            // A shell waits for Return. A program may be asking something, and take the first letter as the answer.
+            #expect(gate.decide(.write(app: "Terminal", text: "ls", send: false), c) == (program == "zsh" ? .allow : .ask(.command)))
             #expect(key("return", terminal(.user, "press enter", program)) == .ask(.command))
         }
     }
@@ -494,5 +496,83 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         // A page can't ask for what was on another one.
         #expect(open("https://example.com/?d=\(text)", context(app: "Safari", site: "example.com")) == .ask(.unclear))
         #expect(open("https://docs.google.com/forms/d/e/x/formResponse?entry.1=\(text)") == .ask(.unclear))
+    }
+
+    // MARK: - Found by a review
+
+    @Test func typingCantPressAButton() {
+        for label in ["Pay now", "Delete account"] {
+            let risk = press(button(label))
+            #expect(gate.decide(.type(control: 7, text: "x"), context(on: button(label))) == risk)
+            #expect(gate.decide(.type(control: nil, text: " "), context(.user, "type", on: button(label))) == risk)
+        }
+        #expect(gate.decide(.type(control: 7, text: "x"), context(on: Target("row", "Mail"))) == .ask(.unclear))
+        #expect(gate.decide(.type(control: nil, text: "x"), context(.user, "type x", on: button("Pay now"))) == .allow)
+        #expect(gate.decide(.type(control: 1, text: "y"), terminal(.ai, "write it", "claude")) == runIsOff)
+        #expect(gate.decide(.type(control: nil, text: "ls"), terminal(.user, "type ls", "zsh")) == .allow)
+    }
+
+    @Test func writingLooksAtWhatReturnPresses() {
+        var c = context(.ai, "Write hi and post it on X", app: "Safari", site: "x.com", on: Target("text area", "Post text"))
+        let write = Action.write(app: "Safari", text: "hi", send: true)
+        #expect(gate.decide(write, c) == .allow)
+        c.defaultButton = button("Post")
+        #expect(gate.decide(write, c) == .allow)
+        c.defaultButton = button("Place order")
+        #expect(gate.decide(write, c) == .ask(.pay))
+    }
+
+    @Test func aMailToNobodyKnownAsks() {
+        #expect(send("Write hi in Mail and send it", app: "Mail", to: []) == .ask(.send))
+        #expect(send("Send it to Ana", app: "Mail", to: ["Ana", ActionContext.unreadable]) == .ask(.send))
+    }
+
+    @Test func aChannelIsNotAPerson() {
+        #expect(send("Send hi to Ana", app: "Slack", to: ["#ana-announcements"]) == .ask(.send))
+        #expect(send("Tell Ana hi and send it", app: "Slack", to: ["#ana-announcements"]) == .ask(.send))
+        #expect(send("Send hi to general", app: "Slack", to: ["#general"]) == .allow)
+    }
+
+    @Test func aPageCantPassAsTheAddressField() {
+        var field = Target("text field", "Address and search")
+        field.value = "hello"
+        #expect(key("return", context(app: "Safari", site: "example.com", focus: field)) == .ask(.unclear))
+    }
+
+    @Test func theTotalCountsAlsoFurtherAway() {
+        var confirm = button("Confirm", nearby: "Review your details")
+        #expect(press(confirm) == .allow)
+        confirm.further = "Desk lamp. Total €99"
+        #expect(press(confirm) == .ask(.pay))
+        confirm.further = "You will be charged tomorrow."
+        #expect(press(confirm) == .ask(.pay))
+        (confirm.further, confirm.isCut) = ("", true)
+        #expect(press(confirm) == .ask(.unclear))
+        var next = button("Next", nearby: "Page 2 of 14")
+        (next.further, next.isCut) = ("Desk lamp €29, total 14 results", true)
+        #expect(press(next) == .allow)
+    }
+
+    @Test func deletingSaysWhat() {
+        var c = context(.user, "press delete", app: "Finder", focus: Target("list", "icon view", isWeb: false))
+        let action = Action.key(KeyCombo("cmd+delete")!)
+        #expect(Question(about: action, .erase, c).text == "Delete what is selected in Finder?")
+        c.selection = .init("Taxes", count: 3)
+        #expect(Question(about: action, .erase, c).text == "Delete “Taxes” and 2 more?")
+        #expect(Question(about: .menu(["File", "Move to Trash"]), .erase, c).text == "“Move to Trash” in Finder, for “Taxes” and 2 more?")
+    }
+
+    @Test func anAliasIsWhatItPointsTo() throws {
+        let folder = URL.temporaryDirectory.appending(path: "samantha-alias-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        func alias(_ name: String, to real: String) throws -> String {
+            let file = folder.appending(path: real), link = folder.appending(path: name)
+            try Data().write(to: file)
+            try URL.writeBookmarkData(file.bookmarkData(options: .suitableForBookmarkFile), to: link)
+            return link.path
+        }
+        #expect(open(try alias("Report.pdf", to: "run.command")) == .ask(.command))
+        #expect(open(try alias("Notes.txt", to: "real.txt")) == .allow)
     }
 }

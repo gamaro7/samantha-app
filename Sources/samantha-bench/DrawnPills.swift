@@ -15,4 +15,10 @@ func drawPictures(to folder: URL) throws {
             try picture.write(to: folder.appending(path: "pill-\(profile.id)-\(name).png"))
         }
     }
+    for (name, scheme) in [("light", .light), ("dark", .dark)] as [(String, ColorScheme)] {
+        for (number, image) in Pictures.settings(scheme).enumerated() {
+            let picture = image.tiffRepresentation.flatMap(NSBitmapImageRep.init)?.representation(using: .png, properties: [:])
+            try picture?.write(to: folder.appending(path: "settings-\(number + 1)-\(name).png"))
+        }
+    }
 }

@@ -6,8 +6,9 @@ samantha-bench <test> [options]
 Without permissions:
   parakeet  [--units ane|gpu] [--runs 200]                     final-pass time on 2 to 5 s of speech
   kokoro    [--version v3|legacy] [--count 500] [--split off]   first audio, stability and voices
-  talk      [--connection fake|claude|chatgpt] [--runs 3]       30 spoken questions, last sound to first answer
+  talk      [--connection fake|claude|chatgpt|deepseek|openai|server] [--runs 3]
             [--delay 600] [--model …] [--thinking off|lowEffort]
+                                                                30 spoken questions, last sound to first answer
   interrupt                                                     20 times talking over her
   switch                                                        "Switch to Jarvis", and whether he remembers
   commands  [--voices usual|fresh|mac]                          100 spoken commands, understood exactly
@@ -22,8 +23,12 @@ Without permissions:
 From the signed test app, `make bench-app`, where the user has saved a key or given a permission:
   setup                                                         enter a key, sign in, allow permissions
   claude    [--model haiku|sonnet|opus] [--thinking both]       20 turns with the command language
+  claude    --connection deepseek|openai [--model smart]        the same 20 turns with another AI
+  claude    --connection server --address URL --model NAME      and with a server such as Ollama
+  check     --connection deepseek|openai|server …               one small question
   chatgpt   [--turns all]                                       sign-in and one screenshot request
   echo      [--device NAME] [--cues 20] [--minutes 10]          interrupting her over music
+  e2e                                                           clicks, keys, questions, stop and takeover in a dummy app
   probe     [--app NAME] [--dump]                               find, fill and check the input of other apps
 
   --log FILE                                                    write the results to a file
@@ -52,7 +57,12 @@ do {
     case "downloads": try await DownloadBench.run()
     case "pictures": try drawPictures(to: URL(filePath: options.string("to", ".")))
     case "claude": try await CommandBench.run(options)
+    case "check":
+        let (brain, name) = try Connections.compatible(options)
+        try await brain.check()
+        report("\(name) answers", true, "one small question")
     case "chatgpt": try await ChatGPTBench.run(options)
+    case "e2e": EndToEnd.start()
     case "probe": try await AppProbe.run(options)
     case "setup": BenchWindow.open()
     case "echo":

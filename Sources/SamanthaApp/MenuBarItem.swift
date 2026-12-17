@@ -76,6 +76,7 @@ final class MenuBarItem: NSObject, NSMenuDelegate {
         }
         add("Profile") {}.submenu = profiles
         menu.addItem(.separator())
+        _ = add("Settings…", ",") { model.openSettings() }
         _ = add("Quit", "q") { NSApp.terminate(nil) }
     }
 
