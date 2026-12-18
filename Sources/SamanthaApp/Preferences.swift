@@ -14,7 +14,8 @@ final class Preferences {
         var mayBeInterrupted = true
         var rules = ControlRules()
         var writesIn: String?
-        var keepsTranscripts = false
+        var historyDays = 30
+        var remembers = true
     }
 
     var values: Values {

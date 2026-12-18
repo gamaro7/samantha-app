@@ -24,8 +24,6 @@ public enum ModelStore {
 
     package static let roomNeeded = 2_000_000_000
 
-    public static func bytesMissing() -> Int { folders.flatMap { $0.missing(in: root) }.reduce(0) { $0 + $1.bytes } }
-
     public static func download(deep: Bool = false, progress: @escaping @Sendable (Progress) -> Void) async throws {
         try await download(folders, to: root, deep: deep, with: ModelDownload(), progress: progress)
     }

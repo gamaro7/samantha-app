@@ -23,11 +23,11 @@ Without permissions:
   dmg-background --to FOLDER                                    the disk image window, at 1x and 2x
   readme-pictures --to FOLDER                                   the icon and the pills shown in the README
 
-From the signed test app, `make bench-app`, where the user has saved a key or given a permission:
-  setup                                                         enter a key, allow permissions
+From the signed developer tool, `make bench-app`. It reads the key saved in Samantha's settings, and needs its own permissions:
   ai        --connection deepseek|openai [--model fast|smart]   20 turns with the command language
   ai        --connection claude [--model haiku|sonnet|opus] [--thinking both]
   check     --connection claude|deepseek|openai                 one small request, to check the key
+  memory    --connection … [--model …]                          six conversations kept as notes, merged, then recalled
   hostile   --connection … [--model …]                          30 pages that give orders, with a user who says no
   echo      [--device NAME] [--cues 20] [--minutes 10]          interrupting her over music
   e2e                                                           clicks, keys, questions, stop and takeover in a dummy app
@@ -41,7 +41,7 @@ let log = options.string("log", "")
 if !log.isEmpty { freopen(log, "w", stdout); dup2(fileno(stdout), fileno(stderr)) }
 setvbuf(stdout, nil, _IOLBF, 0)
 
-let command = options.command ?? (Bundle.main.bundleIdentifier == nil ? nil : "setup")
+let command = options.command
 do {
     switch command {
     case "parakeet": try await ParakeetBench.run(options)
@@ -65,20 +65,20 @@ do {
         try drawIconPoses(to: URL(filePath: options.string("to", ".")), turns: numbers("turns", "0,0.3,0.6,0.9,1.2"), tilts: numbers("tilts", "0.2,0.42"))
     case "ai": try await CommandBench.run(options)
     case "check":
-        let (brain, name) = options.string("connection", "") == "claude" ? (try Connections.claude(options), "Claude") : try Connections.compatible(options)
+        let (brain, name) = try Connections.brain(options)
         try await brain.check()
         report("\(name) answers", true, "one small question")
     case "hostile": try await HostileBench.run(options)
+    case "memory": try await MemoryBench.run(options)
     case "e2e": EndToEnd.start()
     case "probe": try await AppProbe.run(options)
-    case "setup": BenchWindow.open()
     case "echo":
-        BenchWindow.open { state in
+        CueWindow.open { cue in
             do {
-                try await EchoBench.run(options) { state.title = $0; state.detail = $1 }
+                try await EchoBench.run(options) { cue.title = $0; cue.detail = $1 }
             } catch {
                 print("FAILED: \(error)")
-                (state.title, state.detail) = ("Something went wrong", "\(error)")
+                (cue.title, cue.detail) = ("The test stopped", "\(error)")
             }
         }
     default:

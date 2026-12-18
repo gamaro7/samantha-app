@@ -1,0 +1,51 @@
+import AppKit
+import SamanthaCore
+import SwiftUI
+
+struct HowItWorks: View {
+    let model: AppModel
+    var isInSettings = false
+
+    var body: some View {
+        let profile = model.status.profile, keys = model.preferences.values.shortcut.name
+        let minutes = model.preferences.values.minutesAwake
+        Form {
+            Section("Talking to \(profile.name)") {
+                row("waveform", "Say “\(profile.wakePhrase)”", "Then ask in your own words. She listens until you pause.")
+                row("keyboard", "Or press \(keys)", "Tap to talk, hold while you speak, or tap twice to type.")
+                row("moon.zzz", "Say “\(profile.goodbye)”", "She goes back to sleep. She also sleeps after \(minutes == 1 ? "a minute" : "\(minutes) minutes") of quiet.")
+            }
+            Section("While she works") {
+                row("bolt", "Instant commands", "“Scroll down”, “open Safari” or “new tab” happen at once, even without an AI.")
+                row("hand.raised", "Say “Stop”, or press Esc twice", "She stops whatever she is doing.")
+                row("checkmark.shield", "She asks first", "Sending, deleting, buying or posting waits for your yes.")
+            }
+            Section {
+                row("lock", "Your voice stays on this Mac", "Only the text of a request goes to your AI, and the screen during a task.")
+                row("clock", "She remembers", "Past conversations and what she did are in History, in the menu bar. You can forget any of it.")
+                row("menubar.rectangle", "Find her in the menu bar", "Mute her, type a request, or open Settings.")
+            }
+            if isInSettings, let repository = Updates.repository, let guide = URL(string: "https://github.com/\(repository)#readme") {
+                Section {
+                    LabeledContent {
+                        Link("Open the guide", destination: guide)
+                    } label: {
+                        Text("More help")
+                        Text("Setup, AI choices and privacy, on GitHub")
+                    }
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private func row(_ symbol: String, _ title: String, _ detail: String) -> some View {
+        Label {
+            Text(title)
+            Text(detail)
+        } icon: {
+            Image(systemName: symbol).foregroundStyle(.tint).frame(width: 22)
+        }
+        .padding(.vertical, 2)
+    }
+}

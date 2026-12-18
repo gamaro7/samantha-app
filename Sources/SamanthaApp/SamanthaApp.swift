@@ -20,6 +20,8 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     private var model: AppModel?
     private var parts: [AnyObject] = []
     private var setup: SetupWindow?
+    private var settings: SettingsWindow?
+    private var history: HistoryWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         guard let resources = Bundle.main.resourceURL,
@@ -34,8 +36,11 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         let model = AppModel(store)
         self.model = model
-        NSApp.mainMenu = Self.editMenu
-        parts = [MenuBarItem(model), PillWindow(model), SettingsWindow(model)]
+        let settings = SettingsWindow(model)
+        self.settings = settings
+        history = HistoryWindow(model)
+        NSApp.mainMenu = Self.mainMenu(settings)
+        parts = [MenuBarItem(model), PillWindow(model)]
         DistributedNotificationCenter.default().addObserver(forName: .init("com.apple.screenIsLocked"), object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { model.screenLocked() }
         }
@@ -44,25 +49,52 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         } else {
             let setup = SetupWindow(model)
             self.setup = setup
+            model.openSetup = { setup.show() }
             setup.show()
         }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        if SetupWindow.isDone { model?.talk() } else { setup?.show() }
+        if !SetupWindow.isDone {
+            setup?.show()
+        } else {
+            settings?.show(nil)
+        }
         return false
     }
 
-    private static var editMenu: NSMenu {
-        let menu = NSMenu(), item = NSMenuItem(), edit = NSMenu(title: "Edit")
-        edit.addItem(withTitle: "Close", action: #selector(NSWindow.performClose), keyEquivalent: "w")
-        for (title, action, key) in [
-            ("Undo", Selector(("undo:")), "z"), ("Cut", #selector(NSText.cut), "x"), ("Copy", #selector(NSText.copy(_:)), "c"),
-            ("Paste", #selector(NSText.paste), "v"), ("Select All", #selector(NSText.selectAll), "a"),
-        ] { edit.addItem(withTitle: title, action: action, keyEquivalent: key) }
-        item.submenu = edit
-        menu.addItem(item)
-        return menu
+    private static func mainMenu(_ settings: SettingsWindow) -> NSMenu {
+        let bar = NSMenu()
+        func add(_ title: String, _ items: [NSMenuItem]) -> NSMenu {
+            let menu = NSMenu(title: title), holder = NSMenuItem()
+            items.forEach(menu.addItem)
+            holder.submenu = menu
+            bar.addItem(holder)
+            return menu
+        }
+        func item(_ title: String, _ action: Selector, _ key: String, _ modifiers: NSEvent.ModifierFlags = .command) -> NSMenuItem {
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
+            item.keyEquivalentModifierMask = modifiers
+            return item
+        }
+        _ = add("Samantha", [
+            item("About Samantha", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), ""), .separator(),
+            MenuAction("Settings…", ",") { settings.show(nil) }, .separator(),
+            item("Hide Samantha", #selector(NSApplication.hide(_:)), "h"),
+            item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
+            item("Show All", #selector(NSApplication.unhideAllApplications(_:)), ""), .separator(),
+            item("Quit Samantha", #selector(NSApplication.terminate(_:)), "q"),
+        ])
+        _ = add("Edit", [
+            item("Undo", Selector(("undo:")), "z"), item("Redo", Selector(("redo:")), "z", [.command, .shift]), .separator(),
+            item("Cut", #selector(NSText.cut(_:)), "x"), item("Copy", #selector(NSText.copy(_:)), "c"),
+            item("Paste", #selector(NSText.paste(_:)), "v"), item("Select All", #selector(NSText.selectAll(_:)), "a"),
+        ])
+        NSApp.windowsMenu = add("Window", [
+            item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"), item("Close", #selector(NSWindow.performClose(_:)), "w"),
+        ])
+        NSApp.helpMenu = add("Help", [MenuAction("Samantha Help", "?") { settings.show(.help) }])
+        return bar
     }
 }
 

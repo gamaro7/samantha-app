@@ -6,7 +6,7 @@ public actor Session {
     public enum State: Equatable, Sendable { case asleep, listening, thinking, acting, speaking, needsYou, paused }
 
     public struct Notice: Equatable, Sendable, ExpressibleByStringLiteral {
-        public enum Remedy: Sendable { case dismiss, raiseLimit, connect, changeKey, aiSettings }
+        public enum Remedy: Sendable { case dismiss, raiseLimit, connect, changeKey, addCredit, aiSettings }
         public let text: String
         public let remedy: Remedy
 
@@ -35,7 +35,8 @@ public actor Session {
         case status(Status)
         case chime(Chime)
         case used(Usage)
-        case exchanged(asked: String, answered: String)
+        case happened(Moment)
+        case conversationEnded
     }
 
     public struct Habits: Equatable, Sendable {
@@ -172,7 +173,6 @@ public actor Session {
     }
 
     public func dismiss() { status.notice = nil }
-    public func notify(_ notice: Notice) { status.notice = notice }
 
     public func changedAI() {
         warmed = nil
@@ -216,7 +216,13 @@ public actor Session {
         await voice.say(sentence, as: name)
     }
 
-    private var instructions: String { Instructions.text(for: status.profile, mayRunCommands: habits.mayRunCommands, writesIn: habits.writesIn) }
+    private var remembered = ""
+    private var instructions: String {
+        let text = Instructions.text(for: status.profile, mayRunCommands: habits.mayRunCommands, writesIn: habits.writesIn)
+        return remembered.isEmpty ? text : text + "\n\n" + remembered
+    }
+
+    public func remember(_ notes: String) { remembered = notes }
 
     public func heard(_ event: HearingEvent) async {
         switch event {
@@ -310,9 +316,10 @@ public actor Session {
         case .carryOn, nil: break
         }
 
-        if let command = InstantCommand.parse(WakePhrase(profile).withoutName(text)) {
+        let words = WakePhrase(profile).withoutName(text)
+        if let command = InstantCommand.parse(words) {
             await endReply()
-            return await act(command, UserRequest(text))
+            return await act(command, UserRequest(text), saying: words.prefix(1).uppercased() + words.dropFirst())
         }
         if held != nil, let goesOn = Question.answer(text) {
             if goesOn { return await carryOn() }
@@ -324,13 +331,14 @@ public actor Session {
 
     private enum Ending: Equatable { case done, text(String), problem(String), lost(String), declined }
 
-    private func act(_ command: InstantCommand, _ request: UserRequest) async {
+    private func act(_ command: InstantCommand, _ request: UserRequest, saying words: String) async {
         dropAction()
         sleepTimer?.cancel()
         let id = acts
         let (moment, end) = AsyncStream.makeStream(of: Never.self)
         acting = Task {
             let ending = await self.settle(self.hands.perform(command, for: request))
+            self.record(ending, words)
             await self.acted(ending, id)
             end.finish()
         }
@@ -340,6 +348,14 @@ public actor Session {
             end.finish()
         }
         for await _ in moment {}
+    }
+
+    private func record(_ ending: Ending, _ done: String) {
+        switch ending {
+        case .done, .text: send.yield(.happened(Moment(.did, done)))
+        case .problem(let problem), .lost(let problem): send.yield(.happened(Moment(.failed, done, detail: problem)))
+        case .declined: break
+        }
     }
 
     private func acted(_ ending: Ending, _ id: Int) async {
@@ -368,7 +384,9 @@ public actor Session {
             case .problem(let problem): return .problem(problem)
             case .lost(let lost): return .lost(lost)
             case .question(let question, let go):
-                guard !Task.isCancelled, await isAllowed(question), !Task.isCancelled else { return .declined }
+                let isAllowed = await isAllowed(question)
+                send.yield(.happened(Moment(.question, question.text, detail: isAllowed ? "Yes" : "No")))
+                guard !Task.isCancelled, isAllowed, !Task.isCancelled else { return .declined }
                 await enter(.acting)
                 outcome = await go()
             }
@@ -498,7 +516,10 @@ public actor Session {
         }
     }
 
-    private func forget() { memory = Memory() }
+    private func forget() {
+        memory = Memory()
+        send.yield(.conversationEnded)
+    }
 
     private func keepAwake() {
         sleepTimer?.cancel()
@@ -534,6 +555,7 @@ public actor Session {
     }
 
     private func ask(_ text: String, isTyped: Bool) async {
+        send.yield(.happened(Moment(.you, text, detail: isTyped ? "Typed" : nil)))
         var next = Work(request: UserRequest(text))
         if let work, work.news.isEmpty, !isTyped, status.state == .thinking, reply?.begun == 0, work.steps.isEmpty {
             next.request = UserRequest(work.request.said + " " + text)
@@ -717,13 +739,14 @@ public actor Session {
                 failure = problem
                 return .again(withPicture: action.isByPosition)
             }
-            let doing = action.doing(on: shown)
+            let (doing, done) = (action.doing(on: shown), action.did(on: shown))
             (status.doing, status.isWorking) = (doing, true)
             status.steps.append(doing)
             work?.steps.append(doing)
             if status.state != .speaking { await enter(.acting) }
             guard let request = work?.request else { return .gone }
             let ending = await settle(hands.perform(action, for: request))
+            record(ending, done)
             guard reply?.id == id else { return .gone }
             switch ending {
             case .done:
@@ -768,7 +791,7 @@ public actor Session {
         case .offline: "No internet. Instant commands still work."
         case .notConnected: Notice("No AI is connected yet. Instant commands still work.", .connect)
         case .keyRejected: Notice("Your AI didn’t accept the key.", .changeKey)
-        case .noCredit: Notice("Your AI account has no credit left.", .aiSettings)
+        case .noCredit: Notice("Your AI account has no credit left.", .addCredit)
         case .limitReached(let seconds): Notice("Your AI account’s limit is reached.\(seconds.map { " " + Self.again(in: $0, now) } ?? "")", .aiSettings)
         case .declined: "The AI declined to answer that."
         case .cutOff: "The answer was cut off."
@@ -838,7 +861,7 @@ public actor Session {
         if reply.begun > 0 { lines.append("say \(Snapshot.quote(reply.sentences.prefix(reply.begun).joined(separator: " "), 4_000))") }
         guard !lines.isEmpty else { return }
         let heard = reply.sentences.prefix(reply.begun).joined(separator: " ")
-        send.yield(.exchanged(asked: reply.question, answered: heard.isEmpty ? lines[0] : heard))
+        if !heard.isEmpty { send.yield(.happened(Moment(.her, heard, detail: status.profile.name))) }
         memory.add(asked: Snapshot.turn(reply.question, on: reply.place, results: reply.news), answered: lines.joined(separator: "\n"))
     }
 }

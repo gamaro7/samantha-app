@@ -7,6 +7,10 @@ public struct Profile: Codable, Equatable, Identifiable, Sendable {
     public var wakePhrase: String
     public var wakeVariants: [String]
     public var sleepPhrases: [String]
+    public var goodbye: String {
+        let phrase = sleepPhrases.first { $0.lowercased().hasPrefix("goodbye") } ?? sleepPhrases[0]
+        return phrase.prefix(1).uppercased() + phrase.dropFirst()
+    }
     public var voice: String
     public var callsYou: [String]
     public var personality: String

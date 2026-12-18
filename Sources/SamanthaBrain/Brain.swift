@@ -45,6 +45,12 @@ public struct Usage: Equatable, Sendable {
 }
 
 extension Usage {
+    public mutating func add(_ other: Usage) {
+        input += other.input
+        cachedInput += other.cachedInput
+        output += other.output
+    }
+
     public init(brokenOff input: TurnInput, after letters: Int) {
         let asked = input.instructions.utf8.count + input.text.utf8.count + input.history.reduce(0) { $0 + $1.text.utf8.count }
         self.init(input: asked / 4 + (input.screenshot == nil ? 0 : 1_200), output: letters / 4)

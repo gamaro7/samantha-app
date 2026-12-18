@@ -45,6 +45,7 @@ struct ProviderRow: View {
     let provider: Connection.Provider
     let ai: AISettings
     @State private var key = ""
+    @State private var confirmsRemoval = false
 
     private var isInUse: Bool { ai.connection?.provider == provider }
     private var isConnected: Bool { ai.connected.contains(provider) }
@@ -64,6 +65,19 @@ struct ProviderRow: View {
             if isOpen { fields }
         }
         .onChange(of: isOpen) { key = "" }
+        .confirmationDialog("Remove your \(provider.name) key?", isPresented: $confirmsRemoval) {
+            Button("Remove Key", role: .destructive) { ai.disconnect(provider) }
+        } message: {
+            Text(afterRemoval)
+        }
+    }
+
+    private var afterRemoval: String {
+        guard isInUse else { return "It is deleted from your Keychain." }
+        if let other = Connection.Provider.allCases.first(where: { $0 != provider && ai.connected.contains($0) }) {
+            return "It is deleted from your Keychain, and Samantha switches to \(other.name)."
+        }
+        return "It is deleted from your Keychain. Until you add a key, only instant commands work."
     }
 
     private var about: String { isConnected ? "Key in your Keychain" : "Not connected" }
@@ -73,7 +87,8 @@ struct ProviderRow: View {
             if !isInUse { Button("Use") { ai.use(provider) } }
             Menu {
                 Button("Change key…") { ai.edit(provider) }
-                Button("Remove key") { ai.disconnect(provider) }
+                Button("Billing") { NSWorkspace.shared.open(provider.billingPage) }
+                Button("Remove key…") { confirmsRemoval = true }
             } label: { Image(systemName: "ellipsis").accessibilityLabel("More for \(provider.name)") }
                 .menuIndicator(.hidden)
                 .fixedSize()
@@ -101,5 +116,4 @@ struct ProviderRow: View {
     }
 
     private func connect() { ai.connect(key: key) }
-
 }

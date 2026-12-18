@@ -9,11 +9,6 @@ import UniformTypeIdentifiers
 struct GeneralPane: View {
     let model: AppModel
     @Bindable var preferences: Preferences
-    @State var leftovers: Leftovers?
-    @State private var opensAtLogin = SMAppService.mainApp.status == .enabled
-    @State private var problem: String?
-    @State private var asksToRemove = false
-    @State private var removal: String?
 
     var body: some View {
         Form {
@@ -25,10 +20,7 @@ struct GeneralPane: View {
                     Text(model.problem == .shortcutTaken ? "Another app uses these keys. Choose others." : "Tap to talk, hold to push to talk, tap twice to type")
                         .foregroundStyle(model.problem == .shortcutTaken ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
                 }
-                Toggle(isOn: Binding { opensAtLogin } set: { setOpensAtLogin($0) }) {
-                    Text("Open at login")
-                    if let problem { Text(problem) }
-                }
+                LoginToggle()
                 Toggle(isOn: $preferences.values.hasChimes) {
                     Text("Chimes")
                     Text("When she wakes, sleeps, asks or is stopped")
@@ -46,58 +38,8 @@ struct GeneralPane: View {
                     Text(update)
                 }
             }
-            if let leftovers, !leftovers.isEmpty { earlierVersion(leftovers) }
         }
         .formStyle(.grouped)
-        .task {
-            if leftovers == nil { leftovers = await Task.detached { Leftovers.find() }.value }
-        }
-    }
-
-    private func earlierVersion(_ found: Leftovers) -> some View {
-        let names = found.parts.map(\.name).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }.joined(separator: ", ")
-        return Section("Earlier version") {
-            if !found.parts.isEmpty {
-                LabeledContent {
-                    Button("Move to Trash…") { asksToRemove = true }
-                } label: {
-                    Text("The Python version left \(ByteCountFormatter.string(fromByteCount: found.bytes, countStyle: .file)) on this Mac")
-                    Text(names)
-                }
-            }
-            ForEach(found.otherPrograms, id: \.step) { program in
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(program.step)
-                    if let command = program.command {
-                        HStack {
-                            Text(command).font(.body.monospaced()).textSelection(.enabled)
-                            Spacer()
-                            Button("Copy") {
-                                NSPasteboard.general.clearContents()
-                                NSPasteboard.general.setString(command, forType: .string)
-                            }
-                            .accessibilityLabel("Copy \(command)")
-                        }
-                    }
-                }
-            }
-            if let removal { Text(removal).foregroundStyle(.secondary) }
-        }
-        .confirmationDialog("Move the earlier version to the Trash?", isPresented: $asksToRemove) {
-            Button("Move to Trash", role: .destructive) { remove(found) }
-        } message: {
-            Text("\(names). Your settings were already brought over, and its settings file stays where it is.")
-        }
-    }
-
-    private func remove(_ found: Leftovers) {
-        do {
-            try found.moveToTrash()
-            removal = "Moved to the Trash. Empty the Trash to free the space."
-        } catch {
-            removal = "Some of it couldn’t be moved to the Trash: \(error.localizedDescription)"
-        }
-        Task { leftovers = await Task.detached { Leftovers.find() }.value }
     }
 
     private var update: String {
@@ -109,13 +51,32 @@ struct GeneralPane: View {
         case .upToDate, .unknown: model.updates.checked.map { "Up to date. Checked \($0.formatted(.relative(presentation: .named)))" } ?? "Not checked yet"
         }
     }
+}
 
-    private func setOpensAtLogin(_ on: Bool) {
+struct LoginToggle: View {
+    @State private var isOn = SMAppService.mainApp.status == .enabled
+    @State private var problem: String?
+
+    var body: some View {
+        Toggle(isOn: Binding { isOn } set: { set($0) }) {
+            Text("Open at login")
+            Text(problem ?? "So she is there after you restart the Mac").foregroundStyle(problem == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
+        }
+    }
+
+    private func set(_ on: Bool) {
+        let service = SMAppService.mainApp
         do {
-            if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+            if on { try service.register() } else { try service.unregister() }
             problem = nil
-        } catch { problem = "macOS didn’t allow this. Look under Login Items in System Settings." }
-        opensAtLogin = SMAppService.mainApp.status == .enabled
+        } catch {
+            problem = "macOS didn’t allow this. Look under Login Items in System Settings."
+        }
+        if on, service.status == .requiresApproval {
+            problem = "Allow Samantha under Login Items in System Settings."
+            SMAppService.openSystemSettingsLoginItems()
+        }
+        isOn = service.status == .enabled
     }
 }
 
@@ -134,7 +95,7 @@ struct VoicePane: View {
                     ForEach([1, 5, 30], id: \.self) { Text($0 == 1 ? "1 minute" : "\($0) minutes").tag($0) }
                 } label: {
                     Text("Stay awake for")
-                    Text("After you stop talking. Then she needs her name again")
+                    Text("After you stop talking. Say “\(model.status.profile.goodbye)” to end sooner")
                 }
                 Toggle(isOn: $preferences.values.mayBeInterrupted) {
                     Text("Interrupt by talking")
@@ -148,8 +109,49 @@ struct VoicePane: View {
                     Button("Sound Settings…") { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Sound-Settings.extension")!) }
                 } label: { Text("Follows the devices macOS uses, also when they change").foregroundStyle(.secondary) }
             }
+            speechFiles
         }
         .formStyle(.grouped)
+    }
+
+    private var speechFiles: some View {
+        let download = model.download, hearing = download?.hearing ?? 0, done = download?.done ?? 0, total = download?.total ?? 0
+        return Section {
+            part("Listening", "Turns what you say into text", done: min(done, hearing), of: hearing)
+            part("Voice", "Speaks her replies", done: max(0, done - hearing), of: total - hearing)
+            if let problem = model.problem, problem.stopsHer {
+                LabeledContent {
+                    Button("Try again") { model.press(.retry) }
+                } label: { Text(problem.pill.text.text).foregroundStyle(.red) }
+            }
+        } header: {
+            Text("Ears and voice")
+        } footer: {
+            Note("Both run on this Mac. They download once, then work without the internet, and your voice never leaves this Mac.")
+        }
+    }
+
+    private func part(_ name: String, _ what: String, done: Int, of total: Int) -> some View {
+        LabeledContent {
+            if model.isReady {
+                Text("\(Image(systemName: "checkmark")) Ready").foregroundStyle(.green)
+            } else if model.download != nil, total > 0, done < total {
+                HStack {
+                    ProgressView(value: Double(done), total: Double(total)).frame(width: 110).accessibilityLabel(name)
+                    Text("\(done / 1_000_000) of \(total / 1_000_000) MB").monospacedDigit().foregroundStyle(.secondary)
+                }
+            } else if model.problem?.stopsHer == true {
+                Text("Not ready").foregroundStyle(.secondary)
+            } else {
+                HStack(spacing: 6) {
+                    ProgressView().controlSize(.small)
+                    Text("Getting ready").foregroundStyle(.secondary)
+                }
+            }
+        } label: {
+            Text(name)
+            Text(what)
+        }
     }
 }
 
@@ -204,7 +206,12 @@ struct ControlPane: View {
                 }
             }
             Section("Apps she never looks at") {
-                LabeledContent("Password managers") { Text("Always").foregroundStyle(.secondary) }
+                LabeledContent {
+                    Text("Always").foregroundStyle(.secondary)
+                } label: {
+                    Text("Password managers")
+                    Text(ScreenCapture.passwordManagerApps.map(\.name).formatted(.list(type: .and)))
+                }
                 ForEach(preferences.values.rules.neverSeen.sorted(), id: \.self) { bundle in
                     LabeledContent(Self.name(bundle)) { Button("Remove") { preferences.values.rules.neverSeen.remove(bundle) } }
                 }
@@ -231,18 +238,32 @@ struct PrivacyPane: View {
 
     var body: some View {
         Form {
-            Section {
-                Toggle(isOn: $preferences.values.keepsTranscripts) {
-                    Text("Keep transcripts")
-                    Text("What you ask and what she answers, in a text file for each day, on this Mac only")
+            Section("History") {
+                Picker(selection: $preferences.values.historyDays) {
+                    Text("A week").tag(7)
+                    Text("A month").tag(30)
+                    Text("A year").tag(365)
+                    Divider()
+                    Text("Off").tag(0)
+                } label: {
+                    Text("Keep history")
+                    Text("What you said, and what she said and did, day by day, on this Mac only. Older days are deleted")
                 }
-                if preferences.values.keepsTranscripts {
-                    LabeledContent("Transcripts") {
-                        Button("Show in Finder") {
-                            try? FileManager.default.createDirectory(at: OwnData.transcripts, withIntermediateDirectories: true)
-                            NSWorkspace.shared.open(OwnData.transcripts)
-                        }
-                    }
+                LabeledContent {
+                    Button("Show History…") { model.openHistory(.conversations) }
+                } label: {
+                    Text("Search past days, or clear them").foregroundStyle(.secondary)
+                }
+            }
+            Section("Memory") {
+                Toggle(isOn: $preferences.values.remembers) {
+                    Text("Remember past conversations")
+                    Text("When a conversation ends, she keeps a short note of it, so she can pick up where you left off")
+                }
+                LabeledContent {
+                    Button("Show Memories…") { model.openHistory(.memories) }
+                } label: {
+                    Text("Read her notes, or forget them").foregroundStyle(.secondary)
                 }
             }
             Section("What is sent") { SentList(to: model.ai.connection?.provider.company ?? "the AI you choose").padding(.vertical, 4) }
@@ -251,7 +272,7 @@ struct PrivacyPane: View {
                     Button("Delete…", role: .destructive) { isDeleting = true }
                 } label: {
                     Text("Delete my data")
-                    Text(problem ?? "Removes models, keys, settings, transcripts and your own profiles")
+                    Text(problem ?? "Removes models, keys, settings, history, memories and your own profiles")
                 }
             }
         }
@@ -262,7 +283,7 @@ struct PrivacyPane: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Models, keys, settings, transcripts and the profiles you made. This can’t be undone. Export a profile first if you want to keep it.")
+            Text("Models, keys, settings, history, memories and the profiles you made. This can’t be undone. Export a profile first if you want to keep it.")
         }
     }
 }
@@ -275,6 +296,7 @@ struct SentList: View {
         HStack(alignment: .top, spacing: 24) {
             list("Sent to \(company)", [
                 "What you say, as text", "The name of the app and window in front", "Its buttons and text, when you give a task", "A picture of the screen, only when she needs to look",
+                "Her notes from past conversations, when memory is on",
             ])
             list("Never sent", ["Your voice", "Password fields", "Password managers, and apps you exclude"])
         }

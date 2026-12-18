@@ -4,7 +4,7 @@ import SamanthaCore
 import SwiftUI
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case general = "General", profiles = "Profiles", voice = "Voice", ai = "AI", control = "Control", privacy = "Privacy"
+    case general = "General", profiles = "Profiles", voice = "Voice", ai = "AI", control = "Control", permissions = "Permissions", privacy = "Privacy", help = "Help"
     var id: Self { self }
     var symbol: String {
         switch self {
@@ -13,36 +13,36 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .voice: "waveform"
         case .ai: "sparkles"
         case .control: "cursorarrow.click"
+        case .permissions: "lock.shield"
         case .privacy: "hand.raised"
+        case .help: "questionmark.circle"
         }
     }
 }
 
 @MainActor
 final class SettingsWindow {
-    @MainActor @Observable final class Place { var pane = SettingsPane.general }
+    @MainActor @Observable final class Place {
+        var pane = SettingsPane.general
+        @ObservationIgnored var bringForward: () -> Void = {}
+    }
 
     private let model: AppModel
     private let place = Place()
-    private var window: NSWindow?
+    private let window: AppWindow
 
     init(_ model: AppModel) {
         self.model = model
+        window = AppWindow("Samantha Settings", style: [.titled, .closable, .miniaturizable, .fullSizeContentView]) { [place] in SettingsView(model: model, place: place) }
         model.openSettings = { [weak self] in self?.show($0) }
+        place.bringForward = { [weak self] in self?.show(nil) }
     }
 
-    private func show(_ pane: SettingsPane?) {
+    func show(_ pane: SettingsPane?) {
         Task { await model.ai.refresh() }
         model.updates.checkDaily()
         if let pane { place.pane = pane }
-        if window == nil {
-            let new = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model, place: place)))
-            (new.title, new.styleMask, new.isReleasedWhenClosed) = ("Samantha Settings", [.titled, .closable, .miniaturizable, .fullSizeContentView], false)
-            new.center()
-            window = new
-        }
-        NSApp.activate()
-        window?.makeKeyAndOrderFront(nil)
+        window.show()
     }
 }
 
@@ -65,7 +65,9 @@ struct SettingsView: View {
                 case .voice: VoicePane(model: model, preferences: model.preferences)
                 case .ai: AIPane(ai: model.ai, spent: model.spent)
                 case .control: ControlPane(preferences: model.preferences)
+                case .permissions: PermissionList(bringForward: place.bringForward, isInSettings: true)
                 case .privacy: PrivacyPane(model: model, preferences: model.preferences)
+                case .help: HowItWorks(model: model, isInSettings: true)
                 }
             }
             .navigationTitle(place.pane.rawValue)

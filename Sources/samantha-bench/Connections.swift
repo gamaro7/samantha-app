@@ -13,8 +13,9 @@ enum Connections {
         return ClaudeBrain(model: model, thinking: thinking)
     }
 
-    static func compatible(_ options: Options) throws -> (any Brain, name: String) {
+    static func brain(_ options: Options) throws -> (any Brain, name: String) {
         let providers: [String: Connection.Provider] = ["deepseek": .deepSeek, "openai": .openAI]
+        if options.string("connection", "") == "claude" { return (try claude(options), "Claude \(options.string("model", "haiku"))") }
         guard let provider = providers[options.string("connection", "")] else { throw BenchError("Use --connection claude, deepseek or openai") }
         let connection = Connection(provider, isSmart: options.string("model", "fast") == "smart")
         return (connection.brain(), "\(provider == .deepSeek ? "DeepSeek" : "OpenAI")\(connection.isSmart ? " Smart" : "")")

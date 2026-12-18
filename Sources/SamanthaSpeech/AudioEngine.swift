@@ -44,7 +44,8 @@ public actor AudioEngine: SpeechOutput {
     private var isBroken = false
     private var isListening = false
     private var round = 0
-    private var cancelsEcho = true
+    private var wantsEchoCancelled = true
+    public private(set) var cancelsEcho = true
     private var devices: [AudioDeviceID] = []
     private var restart: Task<Void, Never>?
     private var observer: (any NSObjectProtocol)?
@@ -72,8 +73,8 @@ public actor AudioEngine: SpeechOutput {
     }
 
     public func start(listening: Bool, cancelEcho: Bool = true) throws {
-        (isListening, cancelsEcho) = (listening, cancelEcho)
-        try build()
+        (isListening, wantsEchoCancelled) = (listening, cancelEcho)
+        try open()
         if !isOn { watchDevices() }
         isOn = true
     }
@@ -116,13 +117,26 @@ public actor AudioEngine: SpeechOutput {
         engine.stop()
     }
 
+    private func open() throws {
+        cancelsEcho = wantsEchoCancelled && isListening
+        do {
+            try build()
+        } catch where cancelsEcho {
+            cancelsEcho = false
+            try build()
+        }
+    }
+
     private func build() throws {
         tearDown()
         isBroken = true
         (engine, player) = (AVAudioEngine(), AVAudioPlayerNode())
         devices = Self.defaultDevices
         engine.attach(player)
-        if isListening { try connectMicrophone() }
+        if isListening {
+            let heard = try connectMicrophone()
+            if cancelsEcho { engine.connect(engine.mainMixerNode, to: engine.outputNode, format: heard) }
+        }
         engine.connect(player, to: engine.mainMixerNode, format: voiceFormat)
         engine.prepare()
         try engine.start()
@@ -132,7 +146,7 @@ public actor AudioEngine: SpeechOutput {
         }
     }
 
-    private func connectMicrophone() throws {
+    private func connectMicrophone() throws -> AVAudioFormat {
         guard Self.isMicrophoneAllowed else { throw Failure.noPermission }
         let input = engine.inputNode
         try input.setVoiceProcessingEnabled(cancelsEcho)
@@ -166,6 +180,7 @@ public actor AudioEngine: SpeechOutput {
                 }
             }
         }
+        return format
     }
 
     private static let watched = [kAudioHardwarePropertyDefaultInputDevice, kAudioHardwarePropertyDefaultOutputDevice]
@@ -194,7 +209,7 @@ public actor AudioEngine: SpeechOutput {
             try? await Task.sleep(for: .milliseconds(300))
             guard !Task.isCancelled, isOn, !engine.isRunning || devices != Self.defaultDevices else { return }
             do {
-                try build()
+                try open()
                 change.yield(.restarted(microphone: isListening ? Self.microphoneName : nil))
             } catch {
                 change.yield(.failed)

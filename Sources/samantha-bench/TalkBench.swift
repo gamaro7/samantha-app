@@ -11,9 +11,7 @@ enum TalkBench {
         let brain: any Brain, name: String
         switch connection {
         case "fake": (brain, name) = (FakeBrain(delay: .milliseconds(delay)), "fake AI, \(delay) ms")
-        case "claude": (brain, name) = (try Connections.claude(options), "Claude \(options.string("model", "haiku"))")
-        case "deepseek", "openai": (brain, name) = try Connections.compatible(options)
-        default: throw BenchError("Use --connection fake, claude, deepseek or openai")
+        default: (brain, name) = try Connections.brain(options)
         }
         let questions = try await Questions.load()
         let watched = WatchedBrain(brain: brain), log = watched.log

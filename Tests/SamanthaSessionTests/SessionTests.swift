@@ -111,7 +111,8 @@ private struct Stage {
         var chimes: [Session.Chime] = []
         var commands: [InstantCommand] = []
         var used: [Usage] = []
-        var exchanges: [String] = []
+        var moments: [String] = []
+        var conversationsEnded = 0
         var states: [Session.State] = [], questions: [String] = [], doing: [String] = []
         func add(_ update: Session.Update) {
             switch update {
@@ -122,7 +123,8 @@ private struct Stage {
                 status = new
             case .chime(let chime): chimes.append(chime)
             case .used(let usage): used.append(usage)
-            case .exchanged(let asked, let answered): exchanges.append("\(asked) / \(answered)")
+            case .happened(let moment): moments.append([moment.kind.rawValue, moment.text, moment.detail].compactMap(\.self).joined(separator: " "))
+            case .conversationEnded: conversationsEnded += 1
             }
         }
         func add(_ command: InstantCommand) { commands.append(command) }
@@ -417,12 +419,29 @@ private struct Stage {
         await stage.hear("Hey Samantha, what did you say?")
         await stage.until("the second question") { await stage.script.asked.count == 2 }
         #expect(await stage.script.asked[1].history.isEmpty)
+        #expect(await stage.log.conversationsEnded == 1)
+    }
+
+    @Test func notesFromEarlierGoWithEveryRequest() async {
+        let stage = Stage([#"say "Have a good trip.""#])
+        await stage.session.remember("Notes you kept from earlier conversations.\n- 2 Mar 2026: Ana lands at six.")
+        await stage.hear("Hey Samantha, I'm off to the airport.")
+        await stage.until("the request") { await stage.script.asked.count == 1 }
+        #expect(await stage.script.asked[0].instructions.hasSuffix("- 2 Mar 2026: Ana lands at six."))
+    }
+
+    @Test func instantCommandsAreRecordedAsDone() async {
+        let stage = Stage()
+        await stage.hear("Hey Samantha, scroll down.")
+        await stage.until("the command") { await stage.log.commands.count == 1 }
+        await stage.until("what happened") { await stage.log.moments.count == 1 }
+        #expect(await stage.log.moments.first?.hasPrefix("did Scroll down") == true)
     }
 
     @Test func problemsAreShown() async {
         let cases: [(BrainError, String, Session.Notice.Remedy)] = [
             (.offline, "No internet", .dismiss), (.notConnected, "No AI is connected", .connect), (.keyRejected, "didn’t accept", .changeKey),
-            (.limitReached(retryAfter: 600), "10 min", .aiSettings), (.noCredit, "no credit", .aiSettings), (.unavailable, "isn’t answering", .dismiss),
+            (.limitReached(retryAfter: 600), "10 min", .aiSettings), (.noCredit, "no credit", .addCredit), (.unavailable, "isn’t answering", .dismiss),
         ]
         for (error, words, remedy) in cases {
             let stage = Stage(error: error)
@@ -993,7 +1012,7 @@ private struct Stage {
         await stage.until("an answer") { await stage.mouth.said.count == 2 }
         await stage.speakAll(1)
         await stage.state(.listening)
-        await stage.until("what was said") { await stage.log.exchanges == ["how are you? / Hi there."] }
+        await stage.until("what was said") { await stage.log.moments == ["you how are you?", "her Hi there. Samantha"] }
     }
 
     @Test func theAIHearsOfCommandsOnlyWhenTheyAreAllowed() async {

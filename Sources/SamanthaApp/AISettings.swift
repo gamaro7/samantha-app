@@ -28,6 +28,8 @@ final class AISettings {
         brain = CurrentBrain(saved.map { $0.brain(keychain: keychain) } ?? NoAI())
     }
 
+    var quickBrain: (any Brain)? { connection.map { Connection($0.provider).brain(keychain: keychain) } }
+
     func refresh() async {
         connected = Set(Connection.Provider.allCases.filter { (try? keychain.key(with($0).keyAccount)) != nil })
     }
@@ -71,7 +73,10 @@ final class AISettings {
     func disconnect(_ provider: Connection.Provider) {
         cancel()
         try? keychain.delete(with(provider).keyAccount)
-        if connection?.provider == provider {
+        connected.remove(provider)
+        if connection?.provider == provider, let other = Connection.Provider.allCases.first(where: connected.contains) {
+            take(with(other))
+        } else if connection?.provider == provider {
             connection = nil
             settings.removeObject(forKey: "connection")
             brain.use(NoAI())
@@ -141,6 +146,14 @@ extension Connection.Provider {
         case .claude: URL(string: "https://platform.claude.com/settings/keys")!
         case .deepSeek: URL(string: "https://platform.deepseek.com/api_keys")!
         case .openAI: URL(string: "https://platform.openai.com/api-keys")!
+        }
+    }
+
+    var billingPage: URL {
+        switch self {
+        case .claude: URL(string: "https://platform.claude.com/settings/billing")!
+        case .deepSeek: URL(string: "https://platform.deepseek.com/top_up")!
+        case .openAI: URL(string: "https://platform.openai.com/settings/organization/billing/overview")!
         }
     }
 }

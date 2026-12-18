@@ -70,6 +70,13 @@ private let samantha = store["samantha"]!, jarvis = store["jarvis"]!, alfred = s
         #expect(parse("Dismissed.", samantha) == nil)
     }
 
+    @Test func goodbyesMayStartWithThanks() {
+        for phrase in ["Thanks, bye Samantha.", "Okay, goodbye Samantha", "Thank you Samantha, bye.", "Alright, that's all, Samantha.", "Good night, Samantha.", "Bye bye Samantha!"] {
+            #expect(parse(phrase) == .sleep, "\(phrase)")
+        }
+        for phrase in ["Tell Ana goodbye Samantha", "Write bye in the chat", "Say good night to the kids"] { #expect(parse(phrase) == nil, "\(phrase)") }
+    }
+
     @Test func leavesOtherSentencesAlone() {
         for text in ["Stop the music and open Mail", "Switch to Safari", "How do I sleep better?", "Skip to the next song", ""] {
             #expect(parse(text) == nil, "\(text)")

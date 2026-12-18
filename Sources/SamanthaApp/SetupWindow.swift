@@ -1,53 +1,48 @@
 import AppKit
 import SamanthaBrain
-import SamanthaControl
 import SamanthaCore
 import SamanthaSpeech
 import SwiftUI
 
 @MainActor
-final class SetupWindow: NSObject, NSWindowDelegate {
+final class SetupWindow {
     @MainActor @Observable final class Place {
         var step = 0 { didSet { moved(step) } }
         @ObservationIgnored var moved: (Int) -> Void = { _ in }
-        var news: String?
         @ObservationIgnored var begin: () -> Void = {}
         @ObservationIgnored var finish: () -> Void = {}
+        @ObservationIgnored var bringForward: () -> Void = {}
     }
 
     static var isDone: Bool { UserDefaults.standard.bool(forKey: "isSetUp") }
 
     private let model: AppModel
     private let place = Place()
-    private var window: NSWindow?
+    private let window: AppWindow
 
     init(_ model: AppModel) {
         self.model = model
-        super.init()
+        window = AppWindow("Set up Samantha") { [place] in SetupView(model: model, place: place) }
+        window.closed = { [weak self] in self?.closed() }
         place.begin = { model.isSettingUp = true; model.start() }
-        place.finish = { [weak self] in self?.window?.close() }
+        place.finish = { [weak self] in self?.window.close() }
+        place.bringForward = { [weak self] in self?.show() }
     }
 
     func show() {
-        if window == nil {
-            place.news = model.bringOverOldSettings()
-            place.step = min(UserDefaults.standard.integer(forKey: "setupStep"), 3)
+        if !window.isMade {
+            place.step = min(UserDefaults.standard.integer(forKey: "setupStep"), 4)
             place.moved = { UserDefaults.standard.set($0, forKey: "setupStep") }
             if place.step > 0 { place.begin() }
-            let new = NSWindow(contentViewController: NSHostingController(rootView: SetupView(model: model, place: place)))
-            (new.title, new.styleMask, new.isReleasedWhenClosed) = ("Set up Samantha", [.titled, .closable, .miniaturizable], false)
-            new.delegate = self
-            new.center()
-            window = new
         }
-        NSApp.activate()
-        window?.makeKeyAndOrderFront(nil)
+        window.show()
     }
 
-    func windowWillClose(_ notification: Notification) {
+    private func closed() {
         guard place.step > 0 else { return NSApp.terminate(nil) }
         model.isSettingUp = false
         UserDefaults.standard.set(true, forKey: "isSetUp")
+        model.greet()
     }
 }
 
@@ -61,41 +56,43 @@ struct SetupView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(["Who would you like to talk to?", "Three permissions", model.isReady ? "My ears and voice are ready" : "Downloading my ears and voice", "Connect an AI"][place.step])
+            Text(["Who would you like to talk to?", "Three permissions", model.isReady ? "My ears and voice are ready" : "Downloading my ears and voice", "Connect an AI", "How to talk to me"][place.step])
                 .font(.title2.weight(.semibold)).padding([.horizontal, .top], 24).accessibilityAddTraits(.isHeader)
             Group {
                 switch place.step {
                 case 0: who
                 case 1: permissions
                 case 2: downloads
-                default: connect
+                case 3: connect
+                default: HowItWorks(model: model)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             Divider()
             footer.padding(16)
         }
-        .frame(width: 540, height: [470, 470, 590, 620][place.step])
+        .frame(width: 540, height: [470, 560, 590, 620, 720][place.step])
     }
 
     private var footer: some View {
         HStack {
             HStack(spacing: 6) {
-                ForEach(0..<4) { Circle().fill($0 == place.step ? AnyShapeStyle(.primary) : AnyShapeStyle(.quaternary)).frame(width: 7, height: 7) }
+                ForEach(0..<5) { Circle().fill($0 == place.step ? AnyShapeStyle(.primary) : AnyShapeStyle(.quaternary)).frame(width: 7, height: 7) }
             }
             .accessibilityElement()
-            .accessibilityLabel("Step \(place.step + 1) of 4")
+            .accessibilityLabel("Step \(place.step + 1) of 5")
             Spacer()
             switch place.step {
             case 0: Button("Continue", action: begin).keyboardShortcut(.defaultAction)
             case 1: Button("Continue") { place.step = 2 }.keyboardShortcut(.defaultAction)
             case 2: Button(model.isReady ? "Continue" : "Continue in background") { place.step = 3 }.keyboardShortcut(.defaultAction)
-            default:
+            case 3:
                 if let provider = model.ai.connection?.provider, model.ai.connected.contains(provider) {
-                    Button("Done", action: place.finish).keyboardShortcut(.defaultAction)
+                    Button("Continue") { place.step = 4 }.keyboardShortcut(.defaultAction)
                 } else {
-                    Button("Skip for now", action: place.finish)
+                    Button("Skip for now") { place.step = 4 }
                 }
+            default: Button("Start", action: place.finish).keyboardShortcut(.defaultAction)
             }
         }
     }
@@ -127,55 +124,27 @@ struct SetupView: View {
             }
             VStack(alignment: .leading, spacing: 6) {
                 Text("What should I call you?")
-                TextField("What should I call you?", text: $name, prompt: Text(active.callsYou.first ?? "Your name")).textFieldStyle(.roundedBorder).labelsHidden()
+                TextField("What should I call you?", text: $name, prompt: Text("Your name")).textFieldStyle(.roundedBorder).labelsHidden()
             }
             if let problem { Text(problem).foregroundStyle(.red) }
-            Note("You can change this later, or make a profile of your own.")
-            if let news = place.news { Note(news) }
+            Note("Every character calls you by this name. You can change it later in Settings, or make a character of your own.")
         }
         .padding(24)
     }
 
     private func begin() {
         let name = name.trimmingCharacters(in: .whitespaces)
-        var profile = model.status.profile
-        if !name.isEmpty, profile.callsYou != [name] {
-            profile.callsYou = [name]
-            do { try model.save(profile) } catch { return problem = ProfileEditor.describe(error) }
+        if !name.isEmpty {
+            for var profile in model.profiles where profile.callsYou != [name] {
+                profile.callsYou = [name]
+                do { try model.save(profile) } catch { return problem = ProfileEditor.describe(error) }
+            }
         }
         (problem, place.step) = (nil, 1)
         place.begin()
     }
 
-    private var permissions: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { _ in
-            Form {
-                Section {
-                    permission("Microphone", "To hear you. Without it, you can still type.", AudioEngine.isMicrophoneAllowed) {
-                        Task { if await !AudioEngine.askForMicrophone() { open("Privacy_Microphone") } }
-                    }
-                    permission("Accessibility", "To press buttons and type for you. Without it, I can talk but not act.", Computer.isAllowed) { Computer.askForPermission() }
-                    permission("Screen Recording", "To see apps that don’t describe their buttons. macOS may ask to reopen the app.", ScreenCapture.isAllowed) {
-                        ScreenCapture.askForPermission()
-                    }
-                } footer: { Note("macOS asks you to confirm each one. You can turn them off in System Settings at any time.") }
-            }
-            .formStyle(.grouped)
-        }
-    }
-
-    private func permission(_ name: String, _ why: String, _ isAllowed: Bool, _ ask: @escaping () -> Void) -> some View {
-        LabeledContent {
-            if isAllowed { Text("\(Image(systemName: "checkmark")) Allowed").foregroundStyle(.green) } else { Button("Allow", action: ask).accessibilityLabel("Allow \(name)") }
-        } label: {
-            Text(name)
-            Text(why)
-        }
-    }
-
-    private func open(_ page: String) {
-        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?\(page)")!)
-    }
+    private var permissions: some View { PermissionList(bringForward: place.bringForward) }
 
     private var downloads: some View {
         let download = model.download, hearing = download?.hearing ?? 0, done = download?.done ?? 0
