@@ -1,7 +1,7 @@
 import Carbon.HIToolbox
 import SamanthaCore
 
-struct Keyboard: Sendable {
+package struct Keyboard: Sendable {
     private let characters: [String: (code: CGKeyCode, needsShift: Bool)]
 
     private static let named: [String: Int] = [
@@ -12,7 +12,7 @@ struct Keyboard: Sendable {
     ]
 
     @MainActor
-    static func current() -> Keyboard? {
+    package static func current() -> Keyboard? {
         guard let source = TISCopyCurrentASCIICapableKeyboardLayoutInputSource()?.takeRetainedValue(),
             let property = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData)
         else { return nil }
@@ -35,7 +35,7 @@ struct Keyboard: Sendable {
         return Keyboard(characters: characters)
     }
 
-    func key(_ combo: KeyCombo) -> (code: CGKeyCode, flags: CGEventFlags)? {
+    package func key(_ combo: KeyCombo) -> (code: CGKeyCode, flags: CGEventFlags)? {
         var flags: CGEventFlags = []
         for modifier in combo.modifiers {
             switch modifier {

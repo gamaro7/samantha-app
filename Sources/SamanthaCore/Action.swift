@@ -33,12 +33,18 @@ public enum Action: Equatable, Sendable {
 }
 
 public struct KeyCombo: Equatable, Hashable, Sendable {
-    public enum Modifier: String, CaseIterable, Sendable { case cmd, shift, opt, ctrl }
+    public enum Modifier: String, CaseIterable, Sendable {
+        case cmd, shift, opt, ctrl
+
+        static let named: [String: Modifier] = [
+            "cmd": .cmd, "command": .cmd, "shift": .shift, "opt": .opt, "option": .opt, "alt": .opt, "ctrl": .ctrl, "control": .ctrl,
+        ]
+    }
 
     public let modifiers: Set<Modifier>
     public let key: String
 
-    public static let namedKeys: Set<String> = [
+    static let namedKeys: Set<String> = [
         "return", "enter", "tab", "space", "esc", "delete", "forwarddelete", "up", "down", "left", "right",
         "home", "end", "pageup", "pagedown",
         "f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "f10", "f11", "f12",
@@ -58,8 +64,7 @@ public struct KeyCombo: Equatable, Hashable, Sendable {
         guard let key, Self.namedKeys.contains(key) || (key.count == 1 && key != " ") else { return nil }
         var modifiers: Set<Modifier> = []
         for part in parts {
-            let name = ["command": "cmd", "option": "opt", "alt": "opt", "control": "ctrl"][part] ?? part
-            guard let modifier = Modifier(rawValue: name), modifiers.insert(modifier).inserted else { return nil }
+            guard let modifier = Modifier.named[part], modifiers.insert(modifier).inserted else { return nil }
         }
         self.init(modifiers, key)
     }

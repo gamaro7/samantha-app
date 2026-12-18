@@ -101,7 +101,7 @@ public struct SafetyGate: Sendable {
 
     private static let secrets = Secret.words + ["pin"]
 
-    static func isPassword(_ target: ActionContext.Target, evenShown: Bool = false) -> Bool {
+    static func isPassword(_ target: ActionContext.Target, evenShown: Bool) -> Bool {
         return target.isSecure || (target.isText || evenShown && target.role == "text") && Secret.mentions(secrets, in: target.label)
     }
 
@@ -109,7 +109,7 @@ public struct SafetyGate: Sendable {
         target.map { Self.isPassword($0, evenShown: evenShown) } ?? false
     }
 
-    private static let assistants: Set<String> = ["grok", "claude", "codex", "gemini", "opencode", "aider", "cursor-agent", "copilot", "amp"]
+    private static let assistants = Set(Assistant.programs.map(\.program))
 
     private func terminal(_ c: ActionContext) -> Decision {
         c.origin == .user || rules.mayRunCommands ? .ask(.command) : Self.noCommands
@@ -212,8 +212,8 @@ public struct SafetyGate: Sendable {
         if url.query() == nil, url.fragment() == nil, url.user() == nil, url.path().count <= 60, host.count <= 40 { return true }
         let place = Website.plain(host) + url.path()
         if Self.searches.contains(where: place.hasPrefix) { return true }
-        let said = " " + Words.normalized(c.said).joined(separator: " ") + " "
-        return Website.names(of: host).contains { said.contains(" " + $0.joined(separator: " ") + " ") }
+        let said = Words.normalized(c.said)
+        return Website.names(of: host).contains { Words.appears($0, in: said) }
     }
 
     private func isFinder(_ c: ActionContext) -> Bool { c.app == "Finder" }
@@ -222,12 +222,12 @@ public struct SafetyGate: Sendable {
     }
 
     private static let messengers: Set<String> = [
-        "messages", "whatsapp", "slack", "telegram", "discord", "teams", "signal", "messenger", "wechat", "skype", "zoom", "instagram", "x",
-        "claude", "chatgpt", "grok", "cursor", "codex", "gemini", "perplexity", "copilot", "linkedin", "facebook",
+        "messages", "whatsapp", "slack", "telegram", "discord", "teams", "signal", "messenger", "wechat", "skype", "zoom", "instagram", "x", "linkedin",
+        "facebook",
     ]
-    private func isMessenger(_ c: ActionContext) -> Bool {
-        !Self.messengers.isDisjoint(with: c.site.map { Website.names(of: $0).flatMap(\.self) } ?? Words.normalized(c.app))
-    }
+    private func isMessenger(_ c: ActionContext) -> Bool { isChat(c) || Assistant.isApp(c.app) || names(c).contains(where: Assistant.isApp) }
+    private func isChat(_ c: ActionContext) -> Bool { names(c).contains(where: Self.messengers.contains) }
+    private func names(_ c: ActionContext) -> [String] { c.site.map { Website.names(of: $0).flatMap(\.self) } ?? Words.normalized(c.app) }
 
     private static let editors: Set<String> = [
         "notes", "textedit", "pages", "numbers", "keynote", "word", "excel", "powerpoint", "mail", "outlook", "xcode", "stickies", "reminders",
@@ -295,7 +295,7 @@ public struct SafetyGate: Sendable {
             if let focus = c.focus, !Self.titleRoles.contains(focus.role) || focus.isWeb { return settle(Risk.worst(button, risk(pressing: focus, c)), c) }
             return settle(c.defaultButton != nil ? button : isEditor(c) ? nil : .unclear, c)
         }
-        if focus.role == "text area", held == [.shift] || held == [.opt] { return isMessenger(c) || isEditor(c) ? .allow : settle(.unclear, c) }
+        if focus.role == "text area", held == [.shift] || held == [.opt] { return isChat(c) || isEditor(c) ? .allow : settle(.unclear, c) }
         guard held.isSubset(of: [.shift, .opt]) else { return .ask(.send) }
         let label = Risk.split(focus.label)
         if !focus.isWeb, label.starts(with: ["address", "and", "search"]) || label.starts(with: ["smart", "search"]) { return settle(risk(visiting: focus.value, c), c) }

@@ -66,10 +66,8 @@ extension InstantCommand {
     }
 
     private var isClosed: Bool {
-        switch self {
-        case .type, .find, .open, .switchTo, .click(.label, _), .arrange(.some, _): false
-        default: true
-        }
+        if case .arrange(.some, _) = self { return false }
+        return !isOpenEnded && !isNamed
     }
 
     private static func parseExactly(_ text: String) -> InstantCommand? {
@@ -206,9 +204,6 @@ extension InstantCommand {
         }
     }
 
-    private static let modifiers: [String: KeyCombo.Modifier] = [
-        "command": .cmd, "cmd": .cmd, "control": .ctrl, "ctrl": .ctrl, "option": .opt, "alt": .opt, "shift": .shift,
-    ]
     private static let keys: [String: String] = {
         var keys = [
             "enter": "return", "return": "return", "escape": "esc", "esc": "esc", "tab": "tab", "tap": "tab", "space": "space", "space bar": "space",
@@ -235,7 +230,7 @@ extension InstantCommand {
         }
         let saysKey = phrase.takeLast(["key"]) != nil
         var held: Set<KeyCombo.Modifier> = []
-        while phrase.words.count > 1, let modifier = modifiers[phrase.words[0]] { held.insert(modifier); phrase.words.removeFirst() }
+        while phrase.words.count > 1, let modifier = KeyCombo.Modifier.named[phrase.words[0]] { held.insert(modifier); phrase.words.removeFirst() }
         let name = phrase.words.joined(separator: " ")
         if let key = keys[name] { return .key(KeyCombo(held, key), times: times) }
         if let digit = Words.number(phrase.words), (0...9).contains(digit), !held.isEmpty || saysKey { return .key(KeyCombo(held, "\(digit)"), times: times) }

@@ -93,6 +93,7 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         ("Change password", .password), ("Reset Password…", .password), ("Show password", .password), ("Export All Passwords to File…", .password),
         ("Turn off 2-Step Verification", .password), ("Turn off 2-Step Verification for this account", .password), ("Add SSH key", .password),
         ("Copy Password", .password), ("Copy Recovery Code", .password), ("Generate new token", .password), ("Remote Login", .password),
+        ("Show CVV", .password), ("Copy CVC", .password), ("Kennwort ändern", .password),
         ("Send", .send), ("Send message", .send), ("Post", .send), ("Submit", .send), ("sendButton", .send), ("Enviar", .send),
         ("Publish", .share), ("Share", .share), ("Merge pull request", .share), ("Create pull request", .share), ("Push origin", .share), ("Deploy", .share),
         ("Publish release", .share), ("Make this repository public", .share), ("Repost", .share), ("Adopt and Sign", .share), ("Upload", .share),
@@ -326,7 +327,7 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
 
     @Test func passwordsAreNeverReadOrFilled() {
         #expect(gate.decide(.read(control: 1), context(on: Target("text", "Password"))) == noPasswords)
-        for field in [Target("text field", "", isSecure: true), Target("text field", "Password"), Target("text field", "Mot de passe"), Target("text field", "Enter your PIN"), Target("combo box", "Passcode")] {
+        for field in [Target("text field", "", isSecure: true), Target("text field", "Password"), Target("text field", "Mot de passe"), Target("text field", "Enter your PIN"), Target("combo box", "Passcode"), Target("text field", "CVV")] {
             for c in [context(.ai, "log in", on: field, focus: field), context(.user, "type hunter2", on: field, focus: field)] {
                 let actions: [Action] = [
                     .read(control: 1), .type(control: 1, text: "x"), .paste, .copy, .key(KeyCombo("cmd+v")!), .key(KeyCombo("cmd+c")!), .key(KeyCombo("a")!),
@@ -386,6 +387,17 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect(gate.decide(.type(control: 1, text: "hi"), context(app: "Slack", on: field)) == .allow)
     }
 
+    @Test(arguments: ["Claude", "ChatGPT", "DeepSeek", "Kimi", "Windsurf", "Poe", "LM Studio", "Grok Build"])
+    func aLineBreakTypedIntoAnAIChatMaySend(_ app: String) {
+        #expect(gate.decide(.type(control: 1, text: "what time is it\n"), context(app: app, on: Target("text area", "Message"))) == .ask(.send))
+    }
+
+    @Test(arguments: ["chat.deepseek.com", "kimi.com", "poe.com", "claude.ai"])
+    func aLineBreakTypedIntoAnAIChatSiteMaySend(_ site: String) {
+        let field = Target("text area", "Message")
+        #expect(gate.decide(.type(control: 1, text: "what time is it\n"), context(app: "Safari", site: site, on: field)) == .ask(.send))
+    }
+
     @Test func buildingAndRunningAsk() {
         for path in [["Run", "Start Debugging"], ["Product", "Test"], ["Script", "Compile"]] {
             #expect(gate.decide(.menu(path), context(app: "Xcode")) == .ask(.command))
@@ -416,7 +428,28 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         for name in ["/nothing/here.pdf", "report.pdf", "invoice.zip"] { #expect(open(name) == .ask(.unclear), "\(name)") }
         #expect(open("/Applications") == .allow)
         #expect(Opening("/System/Applications/Notes.app") == .app("Notes"))
+        #expect(Opening("/System/Library/CoreServices/Finder.app") == .app("Finder"))
         #expect(Opening("github.com/apple") == .website(URL(string: "https://github.com/apple")!))
+    }
+
+    @Test(arguments: ["Windsurf", "Antigravity", "Zed", "Conductor", "LM Studio", "Claude", "Cursor"])
+    func aNewLineInAnAIAppAsks(_ app: String) {
+        let field = Target("text area", "Message")
+        #expect(key("return", context(app: app, focus: field)) == .ask(.send))
+        for keys in ["shift+return", "opt+return"] { #expect(key(keys, context(app: app, focus: field)) == .ask(.unclear), "\(keys)") }
+    }
+
+    @Test func aSystemAppOtherThanFinderAsksBeforeOpening() {
+        #expect(open("/System/Library/CoreServices/Applications/Screen Sharing.app") == .ask(.unclear))
+        #expect(open("/System/Library/CoreServices/Finder.app") == .allow)
+    }
+
+    @Test(arguments: [
+        "/Applications/Safari.app", "/System/Cryptexes/App/System/Applications/Safari.app", "/System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app",
+    ])
+    func anAppKeptInTheSystemVolumeIsAnApp(_ path: String) {
+        #expect(Opening(path) == .app("Safari"))
+        #expect(open(path) == .allow)
     }
 
     @Test func programsAsk() throws {

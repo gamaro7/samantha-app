@@ -14,7 +14,7 @@ public struct Keychain: Sendable {
         [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: account]
     }
 
-    public func read(_ account: String) throws -> Data? {
+    func read(_ account: String) throws -> Data? {
         var query = query(account)
         query[kSecReturnData] = true
         var result: CFTypeRef?

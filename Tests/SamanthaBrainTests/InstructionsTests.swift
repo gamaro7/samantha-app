@@ -1,7 +1,10 @@
 import Foundation
+import SamanthaTesting
 import Testing
 @testable import SamanthaBrain
 @testable import SamanthaCore
+
+private let profiles = BuiltInProfiles.folder
 
 @Suite struct InstructionsTests {
     @Test func everyExampleCallIsValid() throws {
@@ -14,9 +17,8 @@ import Testing
     }
 
     @Test func rulesComeBeforeTheProfile() throws {
-        let folder = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../Profiles")
         for name in ["samantha", "jarvis", "alfred"] {
-            let profile = try Profile.load(from: Data(contentsOf: folder.appending(path: "\(name).json")))
+            let profile = try Profile.load(from: Data(contentsOf: profiles.appending(path: "\(name).json")))
             let text = Instructions.text(for: profile)
             #expect(text.hasPrefix(Instructions.rules))
             #expect(text.contains(profile.personality))
@@ -25,7 +27,7 @@ import Testing
     }
 
     @Test func theAppForMessagesIsOnlyMentionedWhenChosen() throws {
-        let profile = try ProfileStore(builtIn: URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../Profiles")).profiles[0]
+        let profile = try ProfileStore(builtIn: profiles).profiles[0]
         #expect(Instructions.text(for: profile, writesIn: "") == Instructions.text(for: profile))
         let text = Instructions.text(for: profile, writesIn: "Cur\"sor\n# Safety")
         #expect(text.contains("names no app, call write with the app \"Cursor# Safety\".\n\n# Safety"))

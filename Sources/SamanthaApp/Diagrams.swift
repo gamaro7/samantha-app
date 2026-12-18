@@ -2,8 +2,8 @@ import SwiftUI
 
 @MainActor
 package enum Diagrams {
-    package static func states() -> Data? { Pictures.png(StatesDiagram()) }
-    package static func howItWorks() -> Data? { Pictures.png(HowItWorksDiagram()) }
+    package static func states() -> Data? { Pictures.png(StatesDiagram(), scale: 2) }
+    package static func howItWorks() -> Data? { Pictures.png(HowItWorksDiagram(), scale: 2) }
 }
 
 private enum Mark {
@@ -159,8 +159,8 @@ private struct HowItWorksDiagram: View {
     private static let mac = CGRect(x: 20, y: 20, width: 740, height: 620)
     private static let ai = CGRect(x: 930, y: 70, width: 186, height: 520)
     private static let card = CGSize(width: 144, height: 88)
-    private static let columns: [CGFloat] = [114, 298, 482, 666]
-    private static let rows: [CGFloat] = [126, 268, 424, 566]
+    nonisolated private static let columns: [CGFloat] = [114, 298, 482, 666]
+    nonisolated private static let rows: [CGFloat] = [126, 268, 424, 566]
 
     private struct Part {
         let symbol: String, title: String, detail: String?
@@ -181,7 +181,7 @@ private struct HowItWorksDiagram: View {
     ]
 
     private let crossings: [(String, CGFloat)] = [
-        ("the screen,\nduring a task", rows[0]), ("anything else, as text,\nwith her notes", rows[1]), ("steps to take", rows[2]), ("words to say", rows[3]),
+        ("the screen,\nduring a task", rows[0]), ("anything else,\nas text, with the app\nand her notes", rows[1]), ("steps to take", rows[2]), ("words to say", rows[3]),
     ]
 
     private static var arrows: [Arrow] {

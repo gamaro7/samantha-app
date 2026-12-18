@@ -5,7 +5,6 @@ import os
 
 public protocol Synthesizer: Sendable {
     func speak(_ sentence: String, voice: String) -> AsyncThrowingStream<[Float], Error>
-    func prepare(_ voice: String) async throws
 }
 
 enum VoiceWire {
@@ -103,7 +102,8 @@ public enum VoiceServer {
 private let voiceLog = Logger.samantha("voice")
 
 public actor VoiceHelper: Synthesizer {
-    public struct Stopped: Error {}
+    struct Stopped: Error {}
+    public static let executable = "samantha-voice"
 
     private let program: URL
     private let voices: Set<String>
@@ -117,11 +117,11 @@ public actor VoiceHelper: Synthesizer {
     private var waiting: CheckedContinuation<Void, Error>?
     private var launches: [ContinuousClock.Instant] = []
     private let encoder = JSONEncoder()
-    public private(set) var restarts = 0
+    private(set) var restarts = 0
 
     init(program: URL, voices: Set<String>) { (self.program, self.voices) = (program, voices) }
 
-    public static func start(voices: Set<String>, program: URL? = Bundle.main.url(forAuxiliaryExecutable: "samantha-voice")) async throws -> VoiceHelper {
+    public static func start(voices: Set<String>, program: URL? = Bundle.main.url(forAuxiliaryExecutable: VoiceHelper.executable)) async throws -> VoiceHelper {
         guard let program else { throw Stopped() }
         let helper = VoiceHelper(program: program, voices: voices)
         try await helper.launch()
@@ -209,7 +209,7 @@ public actor VoiceHelper: Synthesizer {
     }
 
     public func prepare(_ voice: String) async throws {
-        for try await _ in speak("Hello, I'm ready when you are.", voice: voice) {}
+        for try await _ in speak(KokoroVoice.warmUp, voice: voice) {}
     }
 
     private func begin(_ id: UInt32, _ sentence: String, _ voice: String, _ stream: AsyncThrowingStream<[Float], Error>.Continuation) {

@@ -2,10 +2,10 @@ import Foundation
 import Testing
 import SamanthaBrain
 import SamanthaCore
+import SamanthaTesting
 @testable import SamanthaSession
 
-private let store = try! ProfileStore(builtIn: URL(filePath: #filePath)
-    .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appending(path: "Profiles"))
+private let store = try! ProfileStore(builtIn: BuiltInProfiles.folder)
 
 private actor Script {
     var replies: [String]

@@ -53,11 +53,7 @@ struct DiskImageBackground: View {
 @MainActor
 func drawDiskImageBackground(to folder: URL) throws {
     for scale in [1, 2] {
-        let renderer = ImageRenderer(content: DiskImageBackground())
-        renderer.scale = Double(scale)
-        guard let image = renderer.cgImage, let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else {
-            throw BenchError("The background wasn't drawn")
-        }
+        guard let png = Pictures.png(DiskImageBackground(), scale: Double(scale)) else { throw BenchError("The background wasn't drawn") }
         try png.write(to: folder.appending(path: "dmg-background\(scale == 2 ? "@2x" : "").png"))
     }
 }

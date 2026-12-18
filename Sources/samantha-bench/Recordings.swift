@@ -47,7 +47,7 @@ enum Recordings {
                 }
                 var samples = cutAfterLastSound(speech)
                 if let noise = item.noise { hiss.add(to: &samples, decibelsBelow: noise) }
-                try write(samples, to: file)
+                try write(samples, rate: 16_000, to: file)
             }
             try description.write(to: index, atomically: true, encoding: .utf8)
         }
@@ -56,20 +56,18 @@ enum Recordings {
 
     static func read(_ url: URL) throws -> [Float] {
         let file = try AVAudioFile(forReading: url)
-        let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length))!
+        guard file.processingFormat.sampleRate == 16_000, file.processingFormat.channelCount == 1,
+            let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length))
+        else { throw BenchError("Unexpected audio format in \(url.lastPathComponent)") }
         try file.read(into: buffer)
-        return Array(UnsafeBufferPointer(start: buffer.floatChannelData![0], count: Int(buffer.frameLength)))
+        return buffer.samples
     }
 
-    static func write(_ samples: [Float], to url: URL) throws {
-        let format = AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1)!
-        let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count))!
-        buffer.frameLength = AVAudioFrameCount(samples.count)
-        for (i, sample) in samples.enumerated() { buffer.floatChannelData![0][i] = sample }
-        let settings: [String: Any] = [
-            AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 16_000, AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 16,
-        ]
-        try AVAudioFile(forWriting: url, settings: settings).write(from: buffer)
+    static func write(_ samples: [Float], rate: Double, to url: URL, times: Int = 1) throws {
+        let buffer = AVAudioPCMBuffer.mono(samples, AVAudioFormat(standardFormatWithSampleRate: rate, channels: 1)!)
+        let settings: [String: Any] = [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: rate, AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 16]
+        let file = try AVAudioFile(forWriting: url, settings: settings)
+        for _ in 0..<times { try file.write(from: buffer) }
     }
 
     static func cutAfterLastSound(_ samples: [Float]) -> [Float] {

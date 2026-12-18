@@ -11,7 +11,7 @@ let log = Logger.samantha("app")
 
 @MainActor
 @Observable
-public final class AppModel {
+final class AppModel {
     enum Problem: Equatable {
         case notAllowed(Permission), noMicrophone, shortcutTaken
         case downloadStopped, downloadDamaged, diskFull(gigabytes: Int), notStarted
@@ -86,7 +86,7 @@ public final class AppModel {
     @ObservationIgnored var openHistory: (HistoryTab) -> Void = { _ in }
     @ObservationIgnored private var keys: Shortcut?
 
-    public init(_ store: ProfileStore) {
+    init(_ store: ProfileStore) {
         self.store = store
         known = Known(store.profiles)
         let saved = UserDefaults.standard.string(forKey: "profile") ?? ProfileStore.standard
@@ -388,7 +388,7 @@ public final class AppModel {
             return
         }
         guard askForMissing() == nil else { return }
-        switch meaning {
+        switch meaning.whenMuted(isMuted) {
         case .talk: talk()
         case .finish: if isMicrophoneOn { Task { await session.finishTalking() } }
         case .type: (brief, isTyping) = (nil, true)
@@ -404,12 +404,7 @@ public final class AppModel {
         isCalled = true
         Task {
             if wantsMicrophone, !isMicrophoneOn { await updateMicrophone() }
-            if !isMicrophoneOn {
-                await session.stop()
-                if problem == nil { show(Pill(.muted, "Microphone off", button: .unmute), for: .seconds(3)) }
-            } else {
-                await session.listen()
-            }
+            if isMicrophoneOn { await session.listen() } else { await session.stop() }
         }
     }
 
@@ -479,7 +474,7 @@ public final class AppModel {
         }
     }
 
-    private func isTrying(_ event: HearingEvent) -> Bool {
+    func isTrying(_ event: HearingEvent) -> Bool {
         guard trial != nil else { return false }
         if case .finished(let text, _) = event { trial?.hear(text) }
         return true

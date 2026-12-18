@@ -15,11 +15,12 @@ public actor KokoroVoice: Synthesizer {
         return voice
     }
 
-    private static let included: Set<String> = ["af_aoede", "bm_lewis", "bm_george"]
+    package static let included = ["af_aoede", "bm_lewis", "bm_george"]
+    package static let warmUp = "Hello, I'm ready when you are."
 
     public func prepare(_ name: String) async throws {
         guard !ready.contains(name) else { return }
-        for try await _ in speak("Hello, I'm ready when you are.", voice: name) {}
+        for try await _ in speak(Self.warmUp, voice: name) {}
         ready.insert(name)
     }
 

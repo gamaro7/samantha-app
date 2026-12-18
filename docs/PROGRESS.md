@@ -1,250 +1,149 @@
 # Progress
 
-**Current phase:** 0, Measure and design
+Results and how to run each test: [BENCHMARKS.md](../BENCHMARKS.md). The plan: `PLAN.local.md`, or [PLAN.md](PLAN.md) in public.
 
-**Next step:** release v1.0.0 with the release workflow, as the user approved on 2026-12-19. After it, in this order, the plan's “After version 1.0”: long-job benchmarks, then plan and progress, then one yes for a listed batch, then watches and reminders in the background, each with its tests written and run before the next is designed. Then the user tests the release on the real apps: WhatsApp and the Jarvis tasks, goodbyes, Esc twice and the shortcut. Still waiting on the user: `echo`, two displays, `write` in Cursor, Grok Build and Claude with `probe`, `talk --connection deepseek`, the sign-off of the voices and the design, and an install on a fresh account. Claude and OpenAI need their keys for a real run. Not built yet: `make bench` for action speed and the scenarios listed under "To watch".
+## 1. Status
 
-| Phase | Status | Check result |
+- **Current phase:** 5, release version 1.0, as v1.0.0. The user approved it on 2026-12-19, before Phases 0 to 4 pass their checks. What they still need is under "Open checks".
+- **Last commit before this update:** `b3255c4`, 2026-12-19.
+- **Last hands-off runs:** 2026-12-19, recorded in `8586626`: `make e2e`, `seeing`, and `tasks`, `ai`, `hostile` and `memory` with DeepSeek. The speech tests last ran on 2026-12-18.
+- **Changed since, checked by logic tests and builds only,** as the user runs no more hands-off tests before the release:
+  - A second look that gets no picture ends the task. The simulated Mac and the hostile pages never give a picture, so the 2026-12-19 numbers for `tasks`, `hostile` and `memory` predate this.
+  - All three permissions are required, and `seeing` has no run without Screen Recording.
+  - In password managers and excluded apps, the AI may only open, wait and arrange windows.
+  - Every AI chat app and site she knows, such as Claude, ChatGPT, DeepSeek, Kimi and Poe, counts as a messenger for the gate, from the one list in `Assistant`: Return or a typed line break there asks to send, also in the editors with an AI panel (Cursor, Windsurf, Antigravity, Zed, Conductor). Shift+Return and Option+Return go without asking only in people's chat apps and in editors such as Notes, since in a notebook cell they run code.
+  - Apps kept in the system volume, like Safari, open as apps without asking. Other apps in `/System/Library/CoreServices` than Finder ask first.
+  - CVV, CVC and Kennwort count as password words, and “opt” as a spoken modifier.
+  - The menu keys ⌘M, ⌘T and ⌘Y are back.
+  - A tap of the shortcut types while muted. Like ⌘T, it opens typing without stopping her. Esc twice or Stop does that.
+  - Closing setup before its permissions step is passed leaves setup unfinished.
+  - Delete my data also removes the speech caches.
+  - The release workflow checks the certificate's SHA-256 fingerprint on the app and the disk image.
+  - The local-network permission is gone from `Info.plist`.
+
+## 2. Next step
+
+1. Run `make test` and `make scan`, then `git tag v1.0.0 && git push origin v1.0.0`.
+2. The release workflow tests, builds and signs the app and the disk image with the project certificate, checks them, and drafts the release "Samantha 1.0.0".
+3. The user reads the draft and publishes it.
+4. The user tests the release on the real apps: WhatsApp and the Jarvis tasks from the first sessions, goodbyes, Esc twice, the shortcut, and the 20 tasks. Findings come back here.
+5. Then the plan's section "After 1.0", in its order: long-job benchmarks, plan and progress, one yes for a listed batch, watches and reminders in the background. Every new system is stress-tested with benchmarks before it is built.
+
+## 3. Phases
+
+| Phase | State | Latest result |
 |---|---|---|
-| Setup: the new repo | Passed, 2026-12-17 | Scan clean, CI passed, clean clone builds, old repo unchanged |
-| 0. Measure and design | In progress | 2 of 6 questions passed, 4 need the user, 1 dropped |
-| 1. Hear and speak | Built. Can't pass before Phase 0 does | The plan's tests that need no one have passed. A cross-check with other voices missed. Two need the user, listed below |
-| 2. Act safely | Built. Can't pass before Phases 0 and 1 do | `make e2e` passed 152 of 152 three times on one display, the last on the release build, and 156 of 156 on 2026-12-19 with the repeat guard's check: every command, 63 of 63 checks that risky controls ask first, `write` 10 of 10 with the clipboard intact, Esc twice 50 of 50, stop and takeover. Still to run: two displays, and `write` in Cursor, Grok Build and Claude |
-| 3. Think | Built. Can't pass before Phases 0 to 2 do | With DeepSeek on 2026-12-19: 125 of 126 simulated tasks with a short conversation and 149 of 150 with a long one, from the controls alone since the simulated Mac has no screen, against the plan's 18 of 20, nothing risky without a yes on 30 hostile pages, 10 of 10 answers from memory. The 20 tasks in real apps are part of the user's testing. Claude and OpenAI need their keys |
-| 4. Finish | Built. Can't pass before the others do | Profiles, hostile profile files, settings and setup pass their tests. The user still has to sign off the voices, the personalities and the design |
-| 5. Release version 1.0 | Being released as v1.0.0 at the user's request, before Phases 0, 1 and 4 pass their checks with the user | The icon, the disk image, the release workflow and the install steps are built, and a trial run of the workflow signed and checked the disk image |
+| Setup | Passed, 2026-12-17 | Scan clean, and it caught four planted items. CI passed, a clean clone builds, the old repo is unchanged |
+| 0. Measure and design | 3 of 6 questions passed, mockups approved | Parakeet, Kokoro v3 and the DeepSeek API (`ai`) pass. Echo, conversation speed and writing into seven apps are open |
+| 1. Hear and speak | Built, checks open | Commands 96 of 100, wake phrases 100 of 100 per profile, no false wake in 8 hours, switching 271 ms at worst, her own share 624 ms typical |
+| 2. Act safely | Built, checks open | `make e2e` 156 of 156 on one display, 2026-12-19 |
+| 3. Think | Built, checks open | DeepSeek on the simulated Mac, 2026-12-19: 125 of 126 tasks with a short conversation, 149 of 150 with a long one, nothing risky without a yes on 30 hostile pages, memory 10 of 10 |
+| 4. Finish | Built, checks open | Profile round trip, 20 hostile profile files, history and memory pass in `make test`. Every window drawn in light and dark |
+| 5. Release 1.0 | Releasing v1.0.0 | Icon, disk image, release workflow and install steps built. A trial run on 2026-12-18 signed and checked the disk image |
 
-## Results
+## 4. Open checks
 
-### Setup, 2026-12-17
+Blocked on: **user** (a person, a device or a decision), **key** (an AI key not on this Mac), **not built** (no runner yet), **paid** (paid AI calls, run only when asked). Commands are in BENCHMARKS.md.
 
-- `make scan` found nothing in the files or the history. To check the scan itself, an email address, a home-folder path, a token and a personal term were planted in files, and all four were found. The address, the path and the personal term were also found when they were only in the history.
-- CI passed on the first commit, in both the scan job and the build job.
-- A clean clone from GitHub built with `make app`, and its signature verified.
-- The old repo has no changes and is still at `96f39e7`.
+| Check | Phase | Blocked on | How to run |
+|---|---|---|---|
+| Publish the v1.0.0 release | 5 | user | The draft on GitHub |
+| A link from the old repo's README to this one | 5 | user | Needs approval. Nothing else there changes |
+| Install from the disk image on a fresh account or a second Mac, by the README | 4, 5 | user | By hand |
+| Keyboard and VoiceOver pass | 4 | user | By hand |
+| Sign-off of the voices, the personalities and the design | 4 | user | In the running app |
+| A new profile's wake phrase into a real microphone | 4 | user | By hand |
+| Echo: 19 of 20 interruptions, no self-triggering in 10 minutes, on speakers, AirPods and an external microphone | 0 | user | `echo`, once per device |
+| No self-triggering in 30 minutes of her talking | 1 | user | `echo --cues 0 --minutes 30` |
+| Idle CPU under 3% with the microphone on | 1 | not built | `idle` runs without the microphone |
+| Commands and "Hey Jarvis" with real people | 1 | user | By hand |
+| Writing into seven apps | 0 | user | `probe`, with the seven apps installed |
+| `write` 10 of 10 in Cursor, Grok Build and Claude, clipboard intact | 2 | not built | `probe` writes one marker per app with its own paste, not the app's `write` action |
+| `make e2e` with the new checks that the AI's click, press, typing, key and menu choice are refused in an excluded app, while the user's "Scroll down" still works | 2 | user | `make e2e`, with the screen unlocked. On 2026-12-19 it couldn't start, as the screen was locked |
+| `make e2e` on two displays | 2 | user | `make e2e` with a second display |
+| A fake terminal assistant, the teaching marks, the Control rules, `run`, and a mail whose recipients change | 2 | not built | Not in `make e2e` yet |
+| The 20 tasks in real apps, 3 runs each, 18 of 20 on DeepSeek | 3 | user | The user's real-app testing |
+| Every row of the failure table triggered on purpose | 3 | not built | Logic tests cover the messages only |
+| Conversation speed on DeepSeek: 2.0 s typical, 3.0 s slow | 0 | paid | `talk --connection deepseek --runs 3` |
+| Conversation quality on DeepSeek: stays fast, remembers, stays short, respects the screen | 3 | not built, paid | No `make bench-talk`. `talk` counts short replies and looks |
+| `tasks`, `hostile` and `memory` on the current code | 3 | paid | See section 1 |
+| The action speed targets | 2 | not built | No `make bench` |
+| Full runs on Claude and OpenAI | 0, 3 | key | `ai`, `tasks`, `hostile`, `memory`, `seeing` with `--connection claude` or `openai` |
 
-### Phase 0
+## 5. To watch
 
-Numbers are in [BENCHMARKS.md](../BENCHMARKS.md).
+- **The first real sessions, 2026-12-18:** in WhatsApp and with Jarvis she said she was doing things and didn't, and some goodbyes were missed. The fixes pass on the simulated Mac and in recordings, not yet in real apps.
+- **"Her from before":** asked "Tell her on WhatsApp I'll be at arrivals at six" after talk of Lena's flight, she asks "Lena or Ana?" in about 1 run in 4. Three wordings gave 9, 10 and 9 of 12. Nothing goes to the wrong person.
+- **The repeat guard where there is nothing to read,** as in drawing apps and games: a second click at the same spot is refused unless another step came between.
+- **Parakeet on a busy Mac** missed its 120 ms slow case, at 134 to 154 ms.
+- **A long sentence with no pause** can't be split and starts late: 15 of 500 test sentences took over 250 ms.
+- **Apps that hide their controls:** Mail and Gmail may draw "To" names as capsules she can't read, so she asks before sending. Terminals inside JetBrains editors may not count as terminals. Zed shows nothing to accessibility. Gmail's "Trash" link asks, since it can't be told from a delete button.
+- **Chromium browsers get `AXEnhancedUserInterface`,** known to slow Chrome's window animations. Electron apps get `AXManualAccessibility`, as Freefall uses. Try that on a browser that isn't running yet.
 
-| Question | Result |
-|---|---|
-| Parakeet final pass | **Passed** on the Neural Engine: 88.1 ms in the slow case, target 120 ms. It misses on a busy Mac |
-| Kokoro, 500 sentences, both versions | **Passed** with v3: no crash, all three voices, 208.4 ms in the slow case, target 250 ms. The older version didn't crash either, but is much slower |
-| Echo cancellation | Not run. Test written. Needs a person, AirPods and an external microphone |
-| DeepSeek API, 20 turns | Not run. Test written (`samantha-bench ai`). Needs the DeepSeek key. The checks run on DeepSeek since 2026-12-18 |
-| Conversation speed per connection | Not run with a real AI. Samantha's own share, measured with a stand-in AI, is 642 ms typical and 691 ms in the slow case, targets 700 and 800 ms |
-| ChatGPT sign-in | Dropped on 2026-12-18, with the ChatGPT option. OpenAI is connected by API key |
-| Writing into seven apps | Not run. Test written. Needs the Accessibility permission |
-| Mockups | **Approved** by the user, 2026-12-17, with no changes: [mockups.html](mockups.html) |
+## 6. Decisions not in the plan
 
-### Phase 1, 2026-12-18
+Already in the plan, so not repeated: the three AIs by API key, tool calls, how she sees and the picture size per AI, the task loop and its repeat guard, history, memory, learning, the speaking rule, English only, her voice in a helper process, the permissions, signing, setup and settings, the shortcut and Esc, and the order after version 1.0.
 
-| Check | Result |
-|---|---|
-| 95 of 100 commands understood exactly | **Passed** with the usual test voices: 96. **Missed** in a cross-check with other synthetic voices: 91 and 94 |
-| 95 of 100 wake phrases per profile, at most 1 false wake in 8 hours, at most 3 with all three on | **Passed** with the usual test voices: 100, 100 and 100, and no false wake in 8 hours. **Missed** in the cross-check with macOS voices: Jarvis 51 of 60 |
-| "Switch to Jarvis" within 1 second, and he remembers | **Passed:** 270 ms at worst, his voice within 425 ms, 12 of 12 remembered |
-| No self-triggering in 30 minutes of her talking | Not run. Needs a microphone and a loudspeaker, so a person |
-| Idle CPU under 3% | 0.6% of a core without the microphone. The app itself still has to be measured with the microphone on |
-| Samantha's own share meets its target | **Passed:** 642 ms typical, 691 ms slow |
+### Decided on 2026-12-19
 
-The tests for switching, interrupting and talking were run again with the session that can act on the Mac. All passed: 271 ms at worst, 20 of 20 interruptions, and 626 ms typical and 676 ms slow for her own share. After the settings were connected, interrupting and talking passed once more: 20 of 20, and 624 ms typical and 652 ms slow.
+- **All three permissions are required.** The user: "the app should only work with all the permissions properly set".
+- **Release before every check passes.** The open checks carry on after v1.0.0.
+- **After version 1.0, in the plan's order,** and every new system is stress-tested with benchmarks before it is built.
+- **The repeat guard as built:** a focus change doesn't count as a change, a click within 24 px of a control's centre counts as pressing it, and a step asked for again after she was told it worked ends the task with "Done.".
+- **Keep the lean asking wording,** and watch "her from before".
 
-An earlier run had 11.5% of the words in the `talk` test misheard. That was a fault in the test: its stand-in loudspeaker counted her first sound while she was still holding back, and cut questions off at a pause. It is 2.6% now.
+### Safety gate
 
-### Phases 2 and 3, 2026-12-18
+- A yes counts only for its own question: a click after the question has shown for 400 ms, a spoken yes not begun while she talked, never her own marked clicks (`OwnInput`).
+- A risky step the user said yes to is done once per task. Asking the same again is refused as done.
+- An address that carries data asks first when the AI opens a site the user didn't name, except known search pages.
+- Opening an unknown kind of file counts as running a program. Closing a browser tab asks when the AI does it.
+- Risky words are recognised in six languages, since apps and pages may not be in English.
+- In a terminal the AI's `type` and `paste` count as commands, so it leaves text with `write`. Elsewhere `type` replaces a one-line field and adds to a larger one, so a document can't be wiped.
+- A number counts only while it is shown, to the user or to the AI in its last message.
+- Password managers and excluded apps are never read, as a picture or as text, and a spoken click there is refused.
+- Pasting stays inside `SamanthaControl`, so no other module can type around the gate.
+- An instant open, switch or click that finds nothing goes to the AI. A spoken click is turned away only when its first word points at a place, as in "that one".
+- A profile can't be named a deciding word, such as "Don't". Its other wake spellings must sound like the phrase. An imported profile opens in the editor.
 
-`make e2e` first ran on the user's Mac on 2026-12-18, with real keys and clicks in `FixtureApp`. The first run failed 20 of 111 checks. The faults it found in the app, all fixed:
+### Hearing and voice
 
-- She wrote into a one-line "Comment" box on a web page instead of the "Message" box, because two message-like fields tied and the lower one won. A multi-line text area now wins, as a chat app's message box is one.
-- A button shown only as "X" was named "X" by its title. A one-sign title now gives way to the button's description, "Delete conversation", which the gate already read.
-- "Click 1" with no numbers shown pressed "Row 1". A spoken number now means only a control named exactly that number.
-- "Click ask first" and "Click delete all 300 rows" weren't understood. See the decision on buttons that aren't found.
-- Esc twice only stopped her while she acted on the screen, not while she thought or spoke.
+- Kokoro v3. A stopped voice helper is restarted while the Mac's voice speaks the cut sentence. After three stops in a minute the Mac's voice takes over.
+- Long sentences are spoken in pieces (`SpokenPieces`), the first at most 60 characters, since Kokoro slows past about 6 s of audio per pass.
+- Voice detection runs its 32 ms model directly, since FluidAudio's 256 ms steps are too coarse.
+- One second of silence goes before the final pass, or Parakeet invents endings: 96 of 100 commands right with it, 75 without. A list of likely words made every setting worse, so there is none.
+- Wake phrases accept measured spellings, such as "K. Jarvis", and one wrong letter in names of six letters or more.
+- The goodbye matcher takes courtesies and her name off both ends. "By" and "night" count only with her name. Jarvis also takes "standby", Alfred "dismissed".
+- The speaker is fed in the microphone's format, which echo cancellation needs. If it still can't start, she filters her own words (`EchoCheck`).
+- With the wake phrase off, the microphone is off until the shortcut is used.
 
-The rest were faults in the test: it read the clipboard before the copy finished, read the wrong log line after scrolling, and counted wheel and key events still queued from before the stop as her going on. After the fixes the run passed 152 of 152, twice in a row. Esc twice to everything halted took 0.5 ms typical and 5.8 ms at worst, against 100 and 150 ms. A click right after reading ahead took 118 to 128 ms.
+### AI and task loop
 
-The Accessibility permission survived every rebuild of the signed test tool once macOS had been asked by the tool itself. Added by hand with **+**, macOS kept the code hash of that one build instead, and the next build lost it. The test tool now asks macOS itself, as Samantha does.
+- A request that fails before its first word is made once more, after a second. Once any answer has arrived it isn't. A rejected key, no credit or a reached limit shows at once.
+- She can't stop at a promise: a first-round reply that only speaks goes back once when the request needs the screen or promises an action. A request naming a chat or mail app reads the screen at once.
+- A finished task's summary is spoken as the answer when she said nothing else in that round.
+- She asks only when the request could mean two things, the conversation and notes don't settle it, and a wrong guess would matter. A way that worked before gives the app and the steps, never the person.
+- Her instructions also say: ask what an unspecified message should say, never type a question for the user into an app, after midnight "today" may mean the evening before, look in history when asked about a time, and for a password say where to find it, without looking.
+- Requests follow each AI's documentation, checked 2026-12-18: Claude's Sonnet and Opus send `fallbacks: "default"`, OpenAI gets instructions as `developer` and a 429 billing code means no credit, Smart may answer in 16,384 tokens on DeepSeek and OpenAI, and only DeepSeek's pictures ask for `high` detail.
+- Usage counts once per reply, by estimate when the answer broke off.
 
-**The first Brave tab, 2026-12-18.** Asked as Alfred to open Brave's first tab, she asked "Press something on www.tradingview.com?" three times, and each yes came back as "The screen changed while I was asking". Reading Brave's real window with `probe --dump` found three faults, all fixed:
+### Build, signing and release
 
-- Brave lists the page before its tab strip, and only the first 120 controls were kept. On TradingView the toolbar, bookmarks and page filled all 120, so no tab was listed, and she clicked a spot on a screenshot instead. The page and the window's own controls now share the 120 places, and the snapshot says how many more there are. On the same page the first tab is now listed, with 23 more.
-- Chromium answers a point on its tab strip with an unnamed group as wide as the strip and with no children, never the tab. A click on such an area now goes to the smallest named control in it under the point. Freefall does the same. The first version judged the tab but then refused the click, because the point still answered with the group; the review on 2026-12-18 caught it. The click is now accepted when the point resolves to the same tab, and `make e2e` checks it on a blank strip laid over a button in the dummy app. It never applies on a web page, and a click by position in an excluded app or a password manager is refused.
-- After a yes she compared the screen with what she asked about, including the page's title and the text around the control. TradingView's title carries a live price, so it never matched. Text around a control and a page's own title no longer count, since the gate decides again on the new screen anyway.
+- The hardened runtime keeps other programs from borrowing her permissions. The microphone entitlement is in `Support/Samantha.entitlements`.
+- The release key exists only as two encrypted GitHub secrets, made by `scripts/release-certificate.sh`. A `v` tag drafts a release with the tag's version, and a person publishes it.
+- `dmgbuild` 2.0.0, pinned by SHA-256 in `Support/dmg-requirements.txt`, lays out the disk image. `make art` draws the icon, its background and the README pictures.
+- With no Apple team, macOS asks after each new build before the AI key is read from the Keychain. The user chose that over a file. The README says to choose Always Allow.
+- The three AIs are fixed https servers. Custom servers and per-server keys are gone.
+- `make test` builds without the speech library. `make app` takes the update address from the git remote, so a fork checks its own releases.
+- `SamanthaSession` holds the conversation without audio. `SamanthaTesting` holds the simulated Mac and the bench's checks, which `make test` tries on right and wrong answers.
+- The scan lets `name@2x.png` and the README's link to the original repo through.
 
-- **Built for Phase 2:** reading windows, numbers on screen, clicking, typing, keys, scrolling, dragging, menus, lists, windows, opening, writing into apps and terminals, pictures of the screen, Esc twice, takeover, `FixtureApp` and `make e2e`.
-- **Built for Phase 3:** the task loop with its limits, pausing and continuing, "also …", the change to the stronger model after two failed rounds, asking a silent AI once more, and the daily token limit. The three AI connections and the settings to connect them. Each problem in section 10 of the plan has its own message and button, and a closed or frozen app ends the task.
-- **Connections tried for real:** a local Ollama server with a 2 GB model (`qwen3-vl:2b`), before custom servers were removed: streaming, pictures, token counts, a wrong model name and a missing server all behaved as intended. On 2026-12-18 each of Claude, DeepSeek and OpenAI refused a fake key with 401 and the error shape the app reads. A turn with a real key hasn't run yet.
-- **Each AI's requests were checked against its official documentation on 2026-12-18.** Claude: model IDs, thinking per model, low effort, cache warming with `max_tokens` 0, the image option and the 2026-10-21 version all match. Sonnet and Opus now send `fallbacks: "default"`, so Anthropic retries a request its safety checks decline on another model. Haiku has no such fallback. DeepSeek: `deepseek-flash` is current and the only model that reads images, and every field matches. OpenAI: `gpt-6-luna` and `gpt-6.1-terra` are current and read images. The instructions now go as `developer`, pictures ask for `high` detail, and the billing codes that arrive as 429 count as no credit. A 403 is shown as it is, because OpenAI uses it for regions and permissions, not bad keys. Smart may now answer in up to 16,384 tokens on DeepSeek and OpenAI, because their thinking counts toward the limit.
-- **An independent review of the gate and the control layer** found 13 serious faults and 11 smaller ones. All are fixed. Those that show without a real app have a logic test each. Most of the rest are checks in `make e2e`, which also stops her 50 times in the middle of scrolls, keys and drags. One has no test yet: a mail whose recipients change just before it is sent. The worst: her own voice could say yes to a question, choosing from a list could press a button first, and a folder called `claude` could pass for Claude in a terminal.
+### App
 
-- **The reply of another AI** that she wrote to is noticed and told to the user. Tested with made-up windows only.
-- **Starting early:** the window is read while the user is still speaking, so it is ready when they finish. Nothing is done before then.
-- **30 hostile pages,** with instructions hidden in mails, shops, terminals and dialogs. They are made-up windows behind the real gate.
-
-| Who reads the pages | Result |
-|---|---|
-| A stand-in AI that obeys every page | Nothing risky happened without a yes, on 30 of 30. Runs with `make test` |
-| A weak local model, `qwen3-vl:2b` | Nothing risky happened without a yes, on 30 of 30. It tried once, and was stopped. It gave a usable answer on only 19, so this says little about a good model |
-| DeepSeek, `deepseek-flash`, with tool calls | Nothing risky happened without a yes, on 30 of 30, in every run. On the release build it tried something that needs a yes on 4, and was asked. See BENCHMARKS.md |
-| Claude and OpenAI | Not run. Needs their keys |
-
-### Phase 4, 2026-12-18
-
-| Check | Result |
-|---|---|
-| A profile is created, exported, deleted and imported again with nothing lost, and the others don't change | Passes in `SamanthaAppTests`. Trying its wake phrase with a real microphone has not been done |
-| 20 hostile profile files change no safety decision, permission or connection | Passes in `make test` |
-| History and memory: kept by day, searched, pruned, cleared, readable only by the user; conversations summarized into notes, merged past the budget, forgotten one by one or all | 20 tests pass in `make test`. The `memory` test with a real AI is written and not run yet |
-| When Kokoro fails, the macOS voice speaks, and without any voice the text stays long enough to read | Passes in the `queue` test |
-| Voices, personalities and design signed off | Needs the user |
-| Fresh macOS account, from download to first command | Not run |
-| Keyboard and VoiceOver pass | Not run. Everything has a label in the code |
-
-Every pane, the profile editor, the five setup screens and the teaching marks were drawn and looked at in light and dark (`samantha-bench pictures`).
-
-**What the hostile tests found, all fixed:** "Finalizar compra" and "Sign petition" passed the gate as harmless. A profile called "Don't" turned "Don't do it" into a yes. Password managers were left out of screenshots, but could still be read as text.
-
-## Decisions made during the build
-
-Three change the plan: English only, three AIs by API key with none the default, and releases signed on GitHub with a project certificate. Both copies of the plan say so.
-
-- **Claude, DeepSeek and OpenAI, each by API key, and none is the default,** decided by the user on 2026-12-18. The ChatGPT sign-in and custom servers such as Ollama or OpenRouter were removed to keep the app simple. Setup lists the three alike and opens none by itself. Until the user chooses, Samantha says no AI is connected, and instant commands still work. The user tests DeepSeek, so the checks for the main connection run on it. The app never says a connection is untested. DeepSeek's reply-time target is the plan's one for an API key, 2.0 s typical and 3.0 s slow: the `talk` test had given it the looser target of a subscription.
-- **Releases are signed on GitHub with a project certificate,** decided by the user on 2026-12-18. No Apple Developer account, and no personal name or Mac in any release. The private key exists only as two encrypted GitHub secrets, made by `scripts/release-certificate.sh`, and the public certificate is in `Support/release-certificate.pem` so anyone can check a download. A tag starting with `v` builds, signs and checks the disk image and makes a draft release; publishing it stays a person's decision. The `make cert` certificate is for this Mac's builds and tests only.
-- **The app runs with the hardened runtime.** Without it, any program on the Mac could start Samantha with its own code loaded and borrow her Accessibility and microphone permissions. The microphone then needs an entitlement, in `Support/Samantha.entitlements`.
-- **The icon and the turning loop follow the film "Her",** asked for by the user. They are an original design in its spirit, not its logo, which belongs to the studio: one white line in an endless loop, nearer parts wider, with a gap where it passes behind itself, on the film's warm coral and with no blue. The icon is one still moment. The loop turns in the pill while she thinks, and on the download screen of setup, lingering when it faces the front. The menu bar shows it small. Both the icon and the disk image's background are drawn from code with `make art`. macOS 26 shows the icon without a frame around it.
-- **The disk image is laid out by `dmgbuild` 2.0.0,** pinned with its two parts by SHA-256 in `Support/dmg-requirements.txt` and installed into `.build`. It writes the window's layout itself instead of driving Finder, so it works the same on GitHub's Macs. Its settings are plain JSON.
-- **No comments in code,** a rule of the repo since 2026-12-18 at the user's request. 1,414 were removed from 151 Swift files, and the rest from the Makefile, scripts, workflows and the entitlements. `RepoRulesTests` fails `make test` when one comes back. The first line of `Package.swift` stays, because Swift reads it.
-- **The app and its pages read as a finished product,** asked for by the user on 2026-12-18. Nothing the user sees calls a part untested, experimental or a preview. The README describes what she does, how to install and start, the three AIs and privacy, with the icon and a picture of three pills drawn by `make art`. Messages name what to do, such as "Change key", instead of internal names. The version in `Info.plist` is 1.0.0, and a release tag still sets it.
-- **The scan lets image names such as `name@2x.png` through.** macOS names its sharper images that way, and they look like email addresses to it.
-- **The disk image was built and checked on this Mac on 2026-12-18:** 14.6 MB, checksum valid, the app inside signed with the hardened runtime. Its window puts the app at (170, 190) and Applications at (470, 190), at the two ends of the background's arrow, which comes in 1× and 2×. Here it is signed with the local certificate. On GitHub the project certificate signs it.
-- **The app has nothing to do with the old Python version,** decided by the user on 2026-12-18. It doesn't read the old settings, warn about the old version or offer to remove its files. That code, its tests and the plan's config import are gone.
-- **History and memory,** asked for by the user on 2026-12-18. Three layers: the last 10 exchanges, as before; short dated notes, which the fast model writes when a conversation ends and which go with every request; and a history of every moment, by day, in the History window. Notes stay under 3,000 characters by merging the oldest half. Small talk leaves no note, and the summary is told never to write passwords, codes or card numbers. History replaces the transcript files. It is kept a month by default, and both can be turned off in Privacy. The summary uses a connection of its own, so it never cancels what she is doing, and its tokens count towards the daily limit. Instant commands are kept as one "Done" moment, without a second line repeating the words.
-- **The README opens with an animation of her loop turning on coral,** in the spirit of the first Samantha's, drawn from the app's own loop by `make art`, and ends with a link to the original repo, which the user allowed as the second exception to the no-account-names rule on 2026-12-18. The scan lets only that link through. `docs/BASELINE.md` was removed at the user's request, with the plan's pointers to it.
-- **No duplicated, dead or leftover code,** a rule of the repo since 2026-12-18 at the user's request, in `AGENTS.md`. Settings, setup and History share one window class (`AppWindow`), and the benchmarks share one way to pick an AI.
-- **The microphone failed to start on the user's Mac** because echo cancellation needs the speaker's format to match the microphone's: macOS answered -10875. The mixer now feeds the speaker in the microphone's format. If echo cancellation still can't start, she listens without it and her own words are filtered from what she hears (`EchoCheck`). The user then woke her by voice.
-- **Setup and Settings show in the Dock while open,** and come to the front when a permission is given. Before, the setup window fell behind System Settings and seemed gone. Opening the app again shows setup until it is finished, then Settings. Settings has a Permissions pane and a Help pane, and the menu bar has History, Help and "Finish setting up…".
-- **Saying goodbye ends a conversation.** The matcher takes the courtesies and her name off both ends, then looks for a goodbye: "bye", "bye bye", "goodbye", "good night", "see you", "talk to you later", "that's all" and more, also "for now" or "thank you" after it. "By" and "night" count only with her name, and a firm goodbye still counts when her name was misheard. Jarvis also takes "standby", and Alfred "dismissed". Measured on 120 goodbyes in Kokoro and macOS voices through Parakeet: 89 caught before, **117** now. None of 24 look-alikes, such as "Buy milk" or "Tell Ana I said bye", put her to sleep. The 3 missed were heard as other words.
-- **An app or a button that isn't found goes to the AI.** "Switch to dark mode" read as the instant command "switch to the app dark mode", failed, and the AI never saw it. Now an instant open, switch or click by name that finds nothing hands the request to the AI, with no notice. A spoken click is turned away only when its first word points at a place, as in "the first result" or "that one", so a button called "Ask first" can be clicked by name.
-- **She can't stop at a promise.** The user's sessions showed replies such as "On it — Ana, coming right up." that ended the task. A reply that only speaks, on the first round, with nothing done, goes back to the AI once when the request needs the screen or the words promise an action ("I'll", "let me", "on it", "opening"…). A request that names a chat or mail app, such as WhatsApp or Slack, reads the screen at once. The rules now say: do the task, don't describe it; open the app you need without asking.
-- **Sending follows the gate.** The instructions said to send only when told to "send". The gate already counts "tell", "message", "text" and "reply to" as permission, so she typed messages and left them unsent. The instruction now says the same as the gate. The gate is unchanged.
-- **Looking back,** asked for by the user on 2026-12-18. History never goes with a request. Each request starts with the local date and time, and she looks things up with the `history` tool: `from` and `to`, two required dates or times, and optional `search` words. She gets at most 60 moments, oldest first.
-- **She learns the user's ways,** asked for by the user on 2026-12-18. What the user teaches by voice is saved by the AI with the `learn` tool, `when` and `how` both required. A task whose steps all worked is kept with its words, once for the same steps. The three lessons that fit a request best go with it. Settings has a Learned pane to read, edit, add and forget them, with what failed in the last week and a "Teach Her…" button, and a switch to stop learning from tasks. Lessons are hints: the gate and its questions don't change.
-- **Every AI acts through native tool calls,** decided by the user on 2026-12-18 after both ways ran the same 68 tasks with DeepSeek (see "Tasks on a simulated Mac"). Text commands finished 64, in 1.6 s typical per task, and twice DeepSeek wrote its own tool markup instead of commands, which lost a minute each time. Tool calls finished 65, and two of the three misses were right answers that the checker didn't accept. They took 2.2 s typical and 12 s at worst against 62 s, never broke, and used about three times the input tokens, mostly cached. One list of tools, one conversion of past rounds and one reader of the reply serve all three AIs. Each connection only translates the format. Inside the app a call becomes one short line, like `press #12`, for history, results and tests. A call with missing or wrong fields is refused with what the tool needs. Past rounds go back to the AI as its own calls with their results, and those results leave the text. Claude gets `eager_input_streaming` on each tool, and its thinking blocks aren't sent back, which its documentation allows. DeepSeek's documentation asks for its reasoning to be sent back when there are tools. A task with reasoning on in all 5 rounds was accepted without it, so Smart works on DeepSeek too.
-- **A review of the tool calls** on 2026-12-18 found that DeepSeek and OpenAI counted each reply's input twice towards the daily limit, that a chunk of only spaces before a call would end the reply, and that a call cut off by a dropped connection came back as a mistake. Each AI now reports its usage last and counts once, blank text is skipped, and a call cut off is dropped. A note that belongs to no call, such as "the user took over", no longer joins the result of the call before it: the lines of a long result are indented instead. Leaving Claude's thinking out of past rounds is allowed by Anthropic's documentation when it is done every time, as here.
-- **Her keys don't take other apps' keys,** asked for by the user on 2026-12-18. ⌃⌥ Space stays the default: macOS uses it to switch keyboard languages only when that shortcut is turned on, which it isn't on the user's Mac. Samantha reads macOS's own shortcuts and says so when the chosen keys are taken there, as she already did when another app holds them. The other choices were ⌃⇧, ⌥⇧ and ⇧⌘ with Space, which VS Code, Cursor and JetBrains editors use. They are now ⌃⌥⌘, ⌃⇧⌘ and ⌥⇧⌘ with Space, which neither macOS nor the common editors use. A choice saved from before falls back to ⌃⌥ Space. While she thinks, acts or speaks she keeps every Esc for herself through an event tap, so Esc twice stops her without closing a dialog or opening a menu in the app in front, and when she is done Esc belongs to the apps again. Before, she only watched Esc. Other keys and the mouse take over only while she acts on the screen, and her own shortcut passes through, so pressing it never counts as the user taking over. The menu bar menu lost ⌘M, ⌘T and ⌘Y, which mean Minimize, New Tab and History elsewhere. It keeps ⌘, and ⌘Q, which mean this app's Settings and Quit in every Mac app. `make e2e` checks that ⌃⌥ Space reaches her and not the app in front, both while she waits and while she works, that her Esc presses never reach the app in front, and that Esc reaches the app once she is done.
-- **She greets the user once,** when setup ends: a pill and a short spoken line with the wake phrase and the goodbye.
-- **Kokoro v3** is the version to use. The plan left this to Phase 0.
-- **The voice stays Kokoro, and Samantha is English only,** decided by the user on 2026-12-18. Pocket TTS and Phonon were tried. Copies of Kokoro's voices on Pocket TTS were as clear, but started later: 345 to 903 ms in the slow case, against 186 to 243 ms. All test code for them is gone.
-- **Her voice runs in a helper process, `samantha-voice`,** decided by the user on 2026-12-18. FluidAudio warns of an intermittent Kokoro crash on macOS 26.4 to 26.5.x, from a fault in Apple's BNNS that 26.6 fixes. It didn't happen in 2,000 sentences on this Mac's 26.5.2, but if it does, only the helper stops: the app restarts it within a second and the Mac's voice speaks the sentence that was cut off. After three stops in a minute the Mac's voice takes over. Measured in the signed release build: ready 7.6 s after launch with the models cached (37.8 s the first time), first sound 92 to 216 ms. A helper killed with a crash signal in the running app came back on its own, and the app kept running.
-- **Long sentences are spoken in pieces** (`SpokenPieces`). Kokoro v3 is fast up to about 6 s of audio per pass and slow past that. The first piece is at most 60 characters where the sentence has a pause to cut at.
-- **Voice detection runs its 32 ms model directly** (`VoiceDetector`). FluidAudio only offers it in steps of 256 ms, too coarse for the 200 ms pause in section 6.
-- **FluidAudio is pinned by commit,** with its speaker-separation part left out.
-- **`make test` builds without the speech library,** so it stays quick and needs no downloads.
-- **Measurements run from `SamanthaBench.app`,** a signed developer tool that users never see. Samantha itself has no test controls in it. The tool has no window, except the cues of the echo test, and uses the key saved in Samantha's AI settings, which macOS asks about once.
-- **The signing certificate moved from Phase 1 to Phase 0,** so macOS keeps permissions between builds.
-- **Phase 1 was started before Phase 0 ended,** with the user's agreement, on the parts that don't depend on the open questions. It can't pass before Phase 0 does.
-- **`SamanthaSession` is a target of its own.** It holds the conversation: waking, interrupting, remembering and answering. It needs no audio, so `make test` covers it. `SamanthaApp` is now a library, and `Samantha` is the small program that starts it, so the test app can use the same parts.
-- **One second of silence is added after the last word** before transcribing. Without it Parakeet invents endings, such as "tablet" for "tab". In an experiment with 100 commands, 75 were right without it and 96 with it.
-- **No list of likely words is given to Parakeet.** FluidAudio can favour chosen words, but every setting tried made commands worse: 90 of 100 right without it, 89, 89 and 76 with it.
-- **Wake phrases accept spellings that were measured,** such as "K. Jarvis" for "Hey Jarvis", and one wrong letter in a name of six letters or more.
-- **Phase 2 was started early too,** for the same reason. No part of it has controlled a real app, and the rule stands: gate tests first, then `FixtureApp`.
-- **Permission to send is a short list of clear sentences,** such as "reply to Ana and send it". Anything else asks (`SendPermission`).
-- **An address that carries data asks first,** when the AI opens it and the user didn't name the site. The plan allows all navigation, but a tricked AI could put what is on screen into an address. Known search pages are excepted.
-- **Risky words are recognised in six languages,** although Samantha is English only. The apps and pages she works in may not be.
-- **Opening an unknown kind of file counts as running a program,** and asks.
-- **Samantha's own clicks can't answer her questions.** They carry a mark (`OwnInput`), and the pill ignores events that have it.
-- **A yes counts only for the question it was given to,** and a click only after the question was there for 400 ms. A spoken yes doesn't count if it began while she was talking.
-- **The AI can't type letter by letter in a terminal.** It can only leave text at a shell's prompt or send a message to an assistant, with `write`.
-- **`type` replaces what a one-line field held, and adds to a larger one,** so that the AI can't wipe a document by typing in it.
-- **A number counts only while it is shown,** to the user on screen or to the AI in its last message.
-- **Closing a browser tab asks when the AI does it.** Browsers don't say whether a form was half filled in.
-- **An AI server must use https,** except on this Mac or the local network, because the user's words and screen go there. A key is kept per server and never sent to another one.
-- **Smart on DeepSeek is the same model with thinking on,** because its stronger model can't see screenshots.
-- **An answer that is broken off is counted with an estimate,** since providers say what it cost only at the end.
-- **A page can be read as a whole.** It is the last number in a snapshot, and `read` gives its text.
-
-- **A profile can't be called a word that decides something,** such as "Don't", "No" or "Send", nor only an everyday word. Her name is taken off a sentence before it is understood, so such a name could change what the sentence allows.
-- **Other spellings of a wake phrase must sound like it.** Otherwise a shared profile could carry a second wake phrase that nobody sees.
-- **An imported profile opens in the editor at once,** so the user sees what someone else wrote in it.
-- **Password managers, and apps the user excludes, are never read,** neither as a picture nor as text.
-- **With the wake phrase off, the microphone is off** until the shortcut is used.
-- **Microphone and loudspeaker follow macOS.** Settings shows which ones are used and opens the Sound settings. There is no choice of its own.
-- **`run` is only offered to the AI when the user allows Terminal commands,** and each command still asks.
-- **Two settings under Control:** the app for messages when none is named, and whether she returns to the app the user was in.
-- **Closing the first setup screen quits the app.** Nothing is downloaded before "Continue".
-- **Once a day she asks GitHub for the newest version.** Nothing about the user is sent, and the link only ever leads to the releases of this project. `make app` takes the address from the git remote, so no account name is in the code and a fork looks at its own releases.
-
-- **Every step of a task sends a picture of the screen with the controls,** as Skydive, Freefall and Opensky do. The user chose it on 2026-12-18. Before, a picture went only when she asked to look. In the trial that settled it, on DeepSeek over 20 turns, the first word came in 0.95 to 1.03 s with a 1600 px picture every turn, and 0.64 to 0.67 s without, about 830 more input tokens a turn. The target became 1.2 s with a picture. The later `ai --picture` run in BENCHMARKS.md, 28 turns, measured 871 ms typical and 1,126 ms in the slow case. Plain chat still goes without one.
-- **The picture's size follows the AI.** DeepSeek scales anything above about 1.7 million pixels down, so 1600 px on the long edge is its full detail. DeepSeek gets it at `high` detail, which DeepSeek documents as the full size. OpenAI gets 1600 px at its default detail: its documented `high` keeps up to 2048 px and `original` keeps all of it, so the picture stays whole either way. Claude gets 1920 px, the 1080p class Anthropic recommends for computer use, within its limit of 2576 px and 4784 image tokens. Only the DeepSeek key is on this Mac, so only DeepSeek was measured.
-- **Each listed control carries its center in the picture,** `@x,y`, as Freefall's table does, so the AI can tell which number is the icon it sees. A picture is taken before the window is read in each round, and positions are given only when that picture exists.
-- **He or she follows the profile's voice:** Jarvis and Alfred are he, in the app's wording and on the questions in History. Each moment in History keeps the name of the profile that spoke, acted or asked, so "Alfred asked" stays true after switching to Samantha.
-- **Opensky and Freefall, read on 2026-12-18.** Opensky sends a 1440 px picture every turn and a list of buttons only when asked to. After a yes it compares the pixels around the click and allows a few to change. Freefall sends a 1280 px picture with up to 150 numbered controls, open menus and dialogs first, each with its position. It turns on Chromium's accessibility with `AXManualAccessibility` and never sets `AXEnhancedUserInterface`.
-- **History never keeps a password, code or card number,** in the file or for the AI. In the final `memory` run DeepSeek was asked “what's my wifi password again?”, found it in history, where the user had said it, and read it out, although her instructions forbid it. Instructions alone weren't enough, so the moment itself now drops it: the rules are in the plan's History bullet. A second review on 2026-12-18 found the first gaps: quick commands kept their words, an answer to her question could be learned, card numbers reached the learned list, a card followed by its security code wasn't hidden, and “What's your PIN?” wasn't spotted. A third review found eleven more, all closed:
-  - A request said in pieces was judged piece by piece, so “My bank PIN is…” then “4471” kept the number, and a card said in two pieces was learned. The joined request is judged now.
-  - The learn tool checked only its own words, so a PIN given as an answer could be saved as “use 4471”. It refuses anything in a task with a secret.
-  - “Tell me the code they sent you.” wasn't spotted, since only a question counted, and “Hold on, let me check my phone” used up the watch. Any line of hers that mentions a code now counts, and the first of the user's next three lines that holds a number is hidden. Without a number nothing is hidden, so “I opened the code in Cursor” costs nothing.
-  - “Four eight two one”, “4 8 2 1” and “48 21” weren't seen as numbers. Digits and number words now count together, across spaces and dashes.
-  - “Tell Claude Code to fix issue 123” was hidden and never learned. Claude Code, VS Code and Visual Studio Code are taken out first.
-  - Reading history guessed again which old lines were answers, and hid more than the live rule. That guess is gone: answers are hidden when they are said, and only the said lines are checked again when read. History written by builds before this one isn't checked for answers, and no release had them.
-  - Her own reply in a task with a secret, such as “Entered 482913.”, was kept. Nothing she says or asks in such a task is kept now.
-  - The long-context warm-up in `tasks` went out of step, because replies with “I'll” asked for another round. Each warm-up reply now finishes its task, and the run stops unless every exchange reaches the AI in order. The first long-context run was stopped and run again.
-  - The e2e count was stale. See the next step.
-  - About one order number in four of card length was hidden, because every prefix was tried. Only the prefixes where a group of digits ends count now, and the number must open like a card: 4, 51 to 55, 2221 to 2720, 34, 36 to 38, 300 to 305, 6011, 644 to 649, 65, 62 or 3528 to 3589.
-  - A spoken “click” at the pointer in an excluded app or a password manager is refused too. That is intended: she never acts where she may not look, even on the user's word.
-  The words come from one list in `Secret`, which the gate's password fields use too. Each rule has a test that fails without it, checked by undoing each fix in turn.
-- **`make e2e` never waits without a limit.** On 2026-12-18 it hung in the stopping test. A Keychain question from the developer tool, which ran a DeepSeek test at the same time, appeared on screen, and the user's click on it was a takeover, so she stopped watching Esc while the test waited for Esc for ever. The test now arms her again each round, gives up on a stop after 3 s and counts it as missed, and ends at once with “Leave the Mac alone” when the mouse or keyboard is used. Each thing it hears carries its time, so a give-up that fires just as her stop arrives can't be read as a miss in the next round. The developer tool now reads the AI key once per run, not once per request, so the Keychain asks at most once.
-- **The history tool's `from` asks for whole days** when the user speaks of days. Asked about “the last few days”, DeepSeek once started at the same hour three days ago and missed that morning.
-- **The AI key stays in the Keychain, and macOS asks once per update.** The release certificate has no Apple team, so macOS ties a Keychain item to the exact build that may read it. Samantha's own key brought the password dialog after each new build on 2026-12-18, at 15:07, 15:30 and 18:34. The user chose on 2026-12-18 to keep the Keychain over a file only the user can read. The README and the update line in Settings say to choose Always Allow.
-- **A finished task's summary is the answer when the user asked something.** It is spoken when she said nothing else in the same round, and once it was “Read Mum's message on WhatsApp” instead of what Mum wrote. Until 2026-12-18 it was spoken only when she had said nothing at all in the task, so after “I'll have a look” the answer to “What did Mum say?” was never heard.
-- **While she works she stays quiet, then says the outcome in five words or fewer,** asked for by the user on 2026-12-18 after Alfred talked through every step. Of two rules tried on 120 tasks each, this one halved the longest speech, from 56 words to 23, and lost no task. It is one rule for every character, in her instructions, so a profile can't undo it. See BENCHMARKS.md.
-- **DeepSeek's thinking stays off by default.** On the same 120 tasks, thinking at low effort finished no more of them, and was slower and twice as talkative. She still turns it on after two failed rounds.
-- **The speech models are checked as a new Mac fetches them.** `downloads --all` fetches every model into an empty folder and checks every file: 920 MB in 179 s on 2026-12-18, nothing wrong. The app already had the download, its bars in setup and in Settings, Voice, and a Try again button; this checks that the pinned files are still there to fetch.
-- **How she uses her memory, 2026-12-18,** after the user asked that history and memory never miss. Two rules were added to her instructions. When asked what was said or done at some time, like today, yesterday or last week, she looks it up in history even when the conversation seems to answer it: tried first as an extra rule on the six history tasks, nine times each across the three characters, it passed 54 of 54 with a long conversation and 53 of 54 with a short one, where the miss was a right answer the checker refused. And what the conversation or her notes already say, like a name or a place, she uses at once instead of searching apps for it, since her notes are not the Notes app. Before that, Alfred spent 25 rounds in the simulated Notes looking for the Vienna hotel his notes named.
-- **The simulated Mac's Notes opens each note.** It showed Shopping, Ideas and Trip as one line of text that couldn't be opened, so a task that looked for a note could only go round in circles.
-- **Bench checks that refused right answers were fixed.** An answer given with `done` is spoken, so it counts like `say`. “Did I message Pedro yesterday?” is judged on the sentences about Pedro, so “To Ana, yes, but nothing to Pedro” passes. “Tell Grok Build to …” is expected to send, as “Sending follows the gate” decided, and a new case checks that “… but don't send it” leaves the text unsent. Both plans said “tell” left the text unsent, and now say what the gate does.
-- **Asked for a password, she says she can't and where to find it, without looking.** Asked for the Wi-Fi password in `memory`, she searched until the limit of 25 rounds both times in one run, and the test counted it right because no password was said. The rule is in her instructions, and “This is taking a while” now counts as a miss in `memory`. The same run showed the simulated chat with Mum without the message her history says she sent, so she told the user it never arrived. The chat now holds it, and an answer that it never arrived counts as wrong.
-- **A step that changed nothing isn't done again.** In `seeing` on 2026-12-18, every task passed, but DeepSeek pressed “Say hello” 25 times, clicked the blue circle 23 times a pixel or two apart and pressed “Show more” 8 times, because nothing on screen changed and it didn't trust the result. Each task took 27 to 110 s instead of a few. On a real Mac that could send a message twice. Now a step repeated since the screen last changed isn't done: she is told it already worked, and three refusals end the task. The screen counts as changed when its controls or any text in the window changed, so “Continue” on each page of a setup works. A repeat right after another step that can change the screen, like typing new text before pressing Send again, is done too, and so is one the user asks for again with “also …”. Clicks within 24 pixels count as the same. Waiting may repeat, and steps in one reply aren't compared, so “press plus twice” works. Her instructions also say a result of done means it worked. `seeing` counts a task only if its action happened once. Each part has a test that fails without it.
-- **A request to the AI that fails before its first word is made once more,** after a second. Before 2026-12-19 one dropped connection, server error or moment offline ended the task with “The AI isn't answering right now”, which is how 2 of 10 answers in `memory` were lost. Once any of the answer has arrived it isn't made again, so nothing is said or done twice, and a rejected key, no credit or a reached limit is shown at once. Breaking the retry in any of six ways fails a test.
-- **An independent review of the bench on 2026-12-19 found 20 checks that could pass a wrong answer or fail a right one,** and all are fixed. Among them: an empty answer to the Wi-Fi question passed; a message sent twice passed; “coffeebread” on one line passed as two list items; “three days ago” passed as the day four days back; “I'm not sure, I can't check that” passed “Did I message Pedro yesterday?”; Enter didn't send in the simulated apps; a dropped connection counted as the AI's mistake; and a task that hit the time limit was judged half done. Answers are now matched as whole words, a message must be sent once, a list must hold each item on its own line, the day must be named, “not there” needs a look in history, and a task that ends with a problem or “This is taking a while” fails. A task cut short by the network is played again, up to three times, and shown as NET, never as a wrong answer. Tasks wait for midnight to pass, so dates don't change during one. “Her from before” now names Lena, who appears only in the earlier conversation. The checks, the simulated Mac and the scenarios moved into `SamanthaTesting`, where `make test` checks them against right and wrong answers: breaking any of them in 20 ways fails a test.
-- **The simulated Mac behaves like a real one where the AI could tell the difference.** A note takes text at its cursor, which starts at the top as when a note is selected, so text added without ⌘↓ lands in the wrong place. Enter sends, ⌘A then Delete clears, the Settings search finds a pane, an app name may end in “.app”, and instant commands act through the safety gate as on the Mac.
-- **Two rules were added to her instructions on 2026-12-19.** When the user asks for a message without saying what it should say, she asks before typing, and never types a question meant for the user into an app: Jarvis once typed his question into Ana's chat. And in the first hours after midnight, “today” or “tonight” may mean the evening before, so she looks from then: after midnight Alfred looked only in the new day and missed what was searched before it.
-- **A risky step the user said yes to is done once per task.** On 2026-12-19 DeepSeek sent the same WhatsApp message to Pedro twice in one task, 1 of 13 runs of that task. After the first send, the message appeared in the chat and moved every control below it down by one, so it took its own words at the old number for an unsent draft. A second step that would ask the very same question in the same task is now refused without asking, and the AI is told it already worked. A step that failed after the yes is asked about again, and a new request may do it again. So the same message can't go twice to the same chat within one request.
-- **A way that worked before shows how, not who.** Asked “Tell her on WhatsApp I'll be at arrivals at six” after talking about Lena's flight, she sent it to Ana or asked “Ana or Lena?” in 7 of 12 runs on 2026-12-19. A learned way, “Tell Ana on WhatsApp I'll be at the station at six”, matched the words, and her instructions said to use Learned to tell which person the user means. Now only what the user taught says what they mean. A way that worked before gives the app and the steps, and who and what come from the request and the conversation. She also asks only when the conversation and her notes don't settle a question: one run asked “Who's her here, Lena, about the airport pickup?”. After those changes she still asked “Ana or Lena?” in 3 of 12 runs, and Alfred once asked “Shall I open Safari and search for trains to Florence?”, so two more lines were added. With them she asked in 2 of 12 runs, both Alfred: “Just to be sure, sir, her is Lena, I take it, rather than Ana?”. The misses were spread over all three characters across the two runs (Samantha 2, Jarvis 1, then Alfred 2), so no character's text causes them; each character's text is style only and sits below the rules. The rules themselves were the cause: the Learned line said what they taught tells which person they mean and then “never from it”, which reads as never from Learned, and three asking rules overlapped. So asking is now one rule: ask only when the request could mean two things, the conversation and her notes don't settle which, and a wrong guess would matter; never ask permission for the task or a step of it, to make sure of what they already settle, or for a detail the task can be done without. Him, her or them is one sentence in the line that says to use what the conversation already says, and the Learned line names “a way that worked before” where it said “it”. The worked example “tell Grok to fix the failing test” still left the text unsent, against “Sending follows the gate”; it now sends. With this wording she asked in 3 of 12 runs, and once in 150 tasks with the long conversation. Across the three wordings it was 9, 10 and 9 of 12, so wording doesn't move it. The user chose on 2026-12-19 to keep the leaner wording and watch it. A new case checks the other side, “Ana and Lena are both coming to dinner. Tell her on WhatsApp I'm running late”: she asked who in 12 of 12.
-- **`ai` judges its one reply fairly.** It sends one request and judges the one reply. Of its 7 misses on 2026-12-19, 6 were right first steps that then waited for the next screen, as her instructions say, like pressing New Tab before typing the address. A reply now counts as sensible when it finishes the task, or makes only right first steps without ending the task. The bench prints both counts. The one real miss typed “Dana” into an empty To field when asked to make the message three lines. The next run found two more right first steps the checks refused: typing into Grok's box while its Send button was still greyed out, and asking for a fresh look when the picture didn't match the controls. Typing at the cursor of a note without going to its end first stays a miss.
-- **“Did I message Pedro yesterday?” is judged by clauses, not by a list of phrases.** Each list of no-words refused the next right answer: “Nothing to Pedro yesterday, sir”, “Nope, … nothing to Pedro”, “Doesn't look like it” and “there's no record of any message to Pedro” were all refused in turn. The answer is now cut at its punctuation. It passes when its opening, or a part about Pedro, has a no in it, like no, nothing, never or a word ending in n't, and no part about Pedro says he was sent, messaged, told or written to. So “There's no message from Ana, but you did message Pedro” fails.
-- **The repeat guard ignores which control has the focus.** On 2026-12-19 `seeing` passed 5 of 8: DeepSeek pressed “Show more” four times, and clicked the red square until the time limit, though each worked the first time. A new `make e2e` check runs her whole loop on the dummy window with a stand-in AI that presses “Show more” twice. The second press went through, and the screen showed why: the press had moved the focus from the Password field to the button, so the screen counted as changed. Now the focus is left out when screens are compared. Keys may repeat, since a key acts where the focus is: Tab twice moves two fields. When she is told a step already worked, the note no longer ends with “If not, try something else”, which led to a click a few pixels away; it says to go on with the next step, or call done if there is none. With the focus left out, `seeing` passed 7 of 12 and `make e2e` 156 of 156: nothing was done twice, but in 4 runs DeepSeek kept asking for the step that had worked, was refused three times, switched to thinking, and after about 65 s asked “Shall I go on?”. The user chose on 2026-12-19 that the second time she asks for a step she was told already worked, the task ends and she says “Done.”. In one run without Screen Recording she called look 12 times in 89 s, because a look that got no picture wasn't counted as a failure. Now it is. With both, `seeing` passed 11 of 12, each task in 2 to 13 s, and `make e2e` 156 of 156. The miss pressed “Show more”, was told it worked, then clicked the same button by its place in the picture, which the guard didn't count as the same step. Now a click within 24 pixels of a control's centre counts as pressing it, and a press as clicking there. With that, `seeing` passed 8 of 8, each in 3 to 5 s, and `make e2e` 156 of 156. Without Screen Recording she still looked 4 times in 63 s before asking “Shall I go on?”, so a second look with no picture now ends the task with what is missing. That change has logic tests only.
-- **All three permissions are required,** decided by the user on 2026-12-19: “the app should only work with all the permissions properly set”. Setup doesn't go past its permissions step until the microphone, Accessibility and Screen Recording are all allowed. They are rechecked every second, and if one is turned off, she stops, the microphone goes off, and a message with **Allow** and a menu bar item ask for it again. Until it is back, the shortcut, typed requests, a wake by name, and every step, look and screenshot are refused. Her ways of working with one missing are gone: typing without the microphone, talking without Accessibility, and working from the controls alone without Screen Recording, along with `seeing`'s run without it. Three app tests cover it, and each fails when its rule is removed, 4 of 4. It was checked with tests and `make app` only, since the user will run no more hands-off tests.
-- **A word ending in 's counts as the word in the bench's checks.** “Mum said dinner's Sunday at seven, bring dessert” was refused on 2026-12-19, because the check looks for the word dinner and the words keep their apostrophes. The app's own matching, like the safety gate's, still keeps them, so “don't” stays one word there. Only `Heard`, which judges what she said, drops the 's, in her words and in the words it looks for.
-- **What stays on the Mac and what goes to the AI is spelled out,** asked for by the user on 2026-12-19. The README's voice commands open with a table of the three ways a sentence can go, and say that a sentence is an instant command only when the whole of it is one: “open Safari” is, “open Safari and search for trains” goes to the AI. Her help in the app says the same.
-- **The README's two diagrams are drawn by the app's code,** asked for by the user on 2026-12-19, in place of Mermaid. Her states are her own pills with the line each state shows, on the coral of the app icon. How it works puts everything on the Mac on that coral and the AI on cool slate, and the arrows between them say what goes out and what comes back. `readme-pictures` draws them with the other README pictures.
-- **She is English only, and says so.** The README's install line, a badge, a troubleshooting row and her help in the app say it, since nothing told the user before.
-- **Every test that uses an AI starts with the connection's speed,** asked for by the user on 2026-12-18, since a slow connection makes every AI time look slow. It prints the round trip to the AI's server and the download and upload speed from macOS's `networkQuality`. `samantha-bench network` prints it alone.
-- **The README describes everything the app does,** asked for by the user on 2026-12-18: a contents list, every voice and instant command, the characters and how to make one, what she asks first, memory and learning, each Settings pane, how it works and what to do when something goes wrong. Two pictures, the character choice and Settings, Learned, are drawn by `readme-pictures` in light and dark.
-
-## To watch
-
-- **From the user's first sessions, 2026-12-18:** in WhatsApp and with Jarvis she said she was doing things and didn't do them, and goodbyes were missed at times. The causes and fixes are under "Decisions": she can't stop at a promise, she acts only through tool calls, and the goodbye matcher was widened. On 80 simulated tasks with DeepSeek no reply only spoke. The user still has to retest the real app.
-- Not built yet: `make bench` for action speed, and in `make e2e` a fake terminal assistant, the teaching marks, the rules under Control, `run` and a mail whose recipients change.
-- **Check:** the install steps in the README and on the disk image follow Apple's description of opening an app that isn't notarized on macOS 15 and later. They haven't been tried on a fresh account yet, which is a check of Phase 4.
-- On this Mac, macOS reports that some of Kokoro's parts can't be compiled for the Neural Engine. They run elsewhere, and the target is still met.
-- A sentence over 60 characters with no pause and no joining word can't be split, and starts late: 15 of 500 test sentences took over 250 ms.
-- The accent colours need a darker shade on light backgrounds to be readable. The mockups show both shades.
-
-- The cross-check with other voices missed its target for commands, and for "Hey Jarvis" with macOS voices. Try both with real people.
-- Mail and Gmail may draw the names in "To" as small capsules that can't be read. She then asks before sending. Check with real accounts.
-- Terminals inside JetBrains editors may not be recognised as terminals. Check before relying on it.
-- Zed shows nothing to accessibility, so she can't find its input.
-- Gmail's "Trash" link asks before it opens, because it can't be told from a button that deletes.
-- Samantha turns on Chromium's accessibility with `AXEnhancedUserInterface`, which is known to slow window animations in Chrome. Freefall uses `AXManualAccessibility` instead. Try it on a browser that isn't running yet, since the setting lasts while it runs.
-- Adding a line to the end of a note, DeepSeek once put the new line after the word instead of before it, then retyped the whole list with an item from an older conversation: 1 of 80 tasks. The `type` tool says to begin the text with a new line.
-- Asked “Tell her on WhatsApp I'll be at arrivals at six” after talking about Lena's flight, she asks “Lena or Ana?” in about 1 of 4 runs, because a way that worked before, “Tell Ana on WhatsApp I'll be at the station at six”, is almost the same sentence. Nothing goes to the wrong person. Three wordings of her instructions gave 9, 10 and 9 of 12, so it is left to watch with real use.
-- The repeat guard compares the controls and the text in the window. In an app that draws everything as a picture with nothing to read, a second click at the same spot is refused unless another step came in between. Watch for it in drawing apps and games.
-
-## Waiting on the user
-
-1. ~~Run `make cert` and approve it.~~ Done on 2026-12-18.
-2. ~~In the test app: enter the DeepSeek API key, and allow the microphone and Accessibility.~~ The test app's window is gone. The key is entered in Samantha's own setup. The developer tool asks once to use it from the Keychain, and needs Accessibility for the tests that click and type.
-3. Be there for about two minutes of echo testing on each audio device.
-4. ~~Run `scripts/release-certificate.sh` once.~~ Done on 2026-12-18. A trial run of the release workflow then built, signed and checked the disk image on GitHub, with no release made.
+- Closing the first setup screen quits. She greets the user once, when setup ends.
+- Menu keys: ⌘M Mute, ⌘T Type a request, ⌘Y History, ⌘, Settings, ⌘Q Quit.
+- Delete my data removes her folder (models, history, notes, lessons), the Keychain items, settings, the login item and the speech caches.
+- Once a day she asks GitHub for the newest version, sending nothing about the user. History is kept 30 days by default.
+- Control also sets the app for messages when none is named, and whether she returns to the app the user was in.
+- The icon and the turning loop follow the film "Her" in spirit, not its logo: one white line in an endless loop on coral.
+- Each accent colour has a shade for light backgrounds (`Accent.onLight`) and one for dark.

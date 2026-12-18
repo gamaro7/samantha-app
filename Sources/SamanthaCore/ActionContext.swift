@@ -11,7 +11,7 @@ public struct ActionContext: Equatable, Sendable {
         public var further = ""
         public var isCut = false
         public var isSecure: Bool
-        public var isWeb: Bool
+        var isWeb: Bool
 
         public init(_ role: String, _ label: String, nearby: String = "", isSecure: Bool = false, isWeb: Bool = true) {
             (self.role, self.label, self.nearby, self.isSecure, self.isWeb) = (role, label, nearby, isSecure, isWeb)
@@ -21,10 +21,10 @@ public struct ActionContext: Equatable, Sendable {
         public var isText: Bool { Self.textRoles.contains(role) }
     }
 
-    public var origin: Origin
+    var origin: Origin
     public var said: String
     public var app: String
-    public var site: String?
+    var site: String?
     public var recipients: [String] = []
     public var target: Target?
     public var focus: Target?
@@ -38,7 +38,7 @@ public struct ActionContext: Equatable, Sendable {
 
     public struct Selection: Equatable, Sendable {
         public let name: String
-        public let count: Int
+        let count: Int
         public init(_ name: String, count: Int = 1) { (self.name, self.count) = (name, count) }
     }
 

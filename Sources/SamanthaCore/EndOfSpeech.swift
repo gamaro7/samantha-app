@@ -1,9 +1,9 @@
 import Foundation
 
 public enum EndOfSpeech {
-    public static let afterCommand = 200
-    public static let afterSentence = 400
-    public static let afterUnfinished = 900
+    static let afterCommand = 200
+    static let afterSentence = 400
+    static let afterUnfinished = 900
 
     private static let unfinished: Set<String> = [
         "and", "or", "but", "so", "because", "then", "also", "with", "to", "the", "a", "an", "of", "for", "in", "on",
@@ -21,8 +21,8 @@ public enum EndOfSpeech {
 public struct SpeechTracker: Sendable {
     public enum Change: Equatable, Sendable { case started, stopped }
 
-    public static let startLevel: Float = 0.5
-    public static let stayLevel: Float = 0.35
+    static let startLevel: Float = 0.5
+    static let stayLevel: Float = 0.35
     public static let framesToStart = 2
 
     public let frameMilliseconds: Int

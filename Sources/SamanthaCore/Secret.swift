@@ -26,8 +26,8 @@ public enum Secret {
     }
 
     static func mentions(_ phrases: [String], in text: String) -> Bool {
-        let said = " " + said(text).joined(separator: " ") + " "
-        return phrases.contains { said.contains(" \($0) ") }
+        let said = said(text)
+        return phrases.contains { Words.appears($0.split(separator: " ").map(String.init), in: said) }
     }
 
     static func hasNumber(_ text: String) -> Bool {

@@ -239,7 +239,7 @@ public actor Computer: Hands {
 
     package func measure() async throws -> ScreenMap {
         guard let display = await Desktop.display(showing: window(of: try await frontApp())?.frame ?? .zero) else { throw Problem("I can't find a display.") }
-        let map = ScreenMap(display: display.id, area: display.frame, scale: display.scale)
+        let map = ScreenMap(area: display.frame, scale: display.scale)
         picture = map
         return map
     }
@@ -259,6 +259,8 @@ public actor Computer: Hands {
         if app.isElectron { app.element.set("AXManualAccessibility", kCFBooleanTrue) }
         if app.isChromium { app.element.set("AXEnhancedUserInterface", kCFBooleanTrue) }
     }
+
+    package static func wake(_ pid: pid_t) async { if let app = await Desktop.app(pid) { wake(app) } }
 
     private func frontApp() async throws -> App {
         guard let app = await Desktop.front else { throw Problem("No app is in front.") }
@@ -366,6 +368,20 @@ public actor Computer: Hands {
     }
 
     func aim(_ action: Action, _ request: Request, at point: CGPoint? = nil) async throws -> Aim {
+        let aim = try await locate(action, request, at: point)
+        guard Self.mayAct(action, from: request.origin, inHiddenApp: isNeverSeen(aim.app)) else { throw Self.neverLooked(aim.app) }
+        return aim
+    }
+
+    static func mayAct(_ action: Action, from origin: ActionContext.Origin, inHiddenApp isHidden: Bool) -> Bool {
+        guard isHidden, origin == .ai else { return true }
+        switch action {
+        case .open, .wait, .window: return true
+        default: return false
+        }
+    }
+
+    private func locate(_ action: Action, _ request: Request, at point: CGPoint?) async throws -> Aim {
         switch action {
         case .press(let number?, let kind):
             let (app, element, around) = try control(number)
@@ -754,17 +770,21 @@ public actor Computer: Hands {
             try Task.checkCancellation()
             if isReadable { try await wait(for: "The text didn't arrive.", 800) { Self.holds(field?.text, text, since: before) } }
         } else {
-            let lent = await Clipboard.put(text)
-            do {
-                try await key(KeyCombo([.cmd], "v"))
-                try await Task.sleep(for: .milliseconds(250))
-                if isReadable { try await wait(for: "The text didn't arrive.", 1_000) { Self.holds(field?.text, text, since: before) } }
-            } catch {
-                await Clipboard.putBack(lent)
-                throw error
-            }
-            await Clipboard.putBack(lent)
+            try await paste(text, within: 1_000, or: "The text didn't arrive.") { !isReadable || Self.holds(field?.text, text, since: before) }
         }
+    }
+
+    func paste(_ text: String, within milliseconds: Int, or problem: String, until arrived: () async -> Bool) async throws {
+        let lent = await Clipboard.put(text)
+        do {
+            try await key(KeyCombo([.cmd], "v"))
+            try await Task.sleep(for: .milliseconds(250))
+            try await wait(for: problem, milliseconds, arrived)
+        } catch {
+            await Clipboard.putBack(lent)
+            throw error
+        }
+        await Clipboard.putBack(lent)
     }
 
     static func holds(_ now: String?, _ text: String, since before: String) -> Bool {

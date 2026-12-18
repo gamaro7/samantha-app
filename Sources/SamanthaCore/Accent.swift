@@ -9,14 +9,14 @@ public struct Accent: Equatable, Sendable {
             return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
         }
 
-        public func contrast(with other: RGB) -> Double {
+        func contrast(with other: RGB) -> Double {
             let (a, b) = (luminance, other.luminance)
             return (max(a, b) + 0.05) / (min(a, b) + 0.05)
         }
     }
 
-    public static let lightBackground = RGB(red: 1, green: 1, blue: 1)
-    public static let darkBackground = RGB(red: 0.165, green: 0.176, blue: 0.184)
+    static let lightBackground = RGB(red: 1, green: 1, blue: 1)
+    static let darkBackground = RGB(red: 0.165, green: 0.176, blue: 0.184)
 
     public let onLight: RGB
     public let onDark: RGB

@@ -97,7 +97,7 @@ private let done = "data: [DONE]\n\n"
         func thinking(_ body: [String: Any]) -> String? { (body["thinking"] as? [String: String])?["type"] }
 
         #expect(thinking(body(.deepSeek)) == "disabled" && thinking(body(.deepSeek, retry: true)) == "enabled")
-        #expect(body(.deepSeek, isSmart: true)["model"] as? String == Server.deepSeek.smart)
+        #expect(thinking(body(.deepSeek, isSmart: true)) == "enabled" && body(.deepSeek, isSmart: true)["max_tokens"] as? Int == 16_384)
         #expect(body(.deepSeek)["max_tokens"] != nil && body(.deepSeek)["max_completion_tokens"] == nil)
 
         #expect(body(.openAI)["reasoning_effort"] as? String == "none" && body(.openAI, retry: true)["reasoning_effort"] as? String == "low")

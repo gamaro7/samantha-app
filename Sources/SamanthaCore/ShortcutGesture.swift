@@ -3,6 +3,8 @@ public struct ShortcutGesture: Sendable {
         case talk
         case finish
         case type
+
+        public func whenMuted(_ isMuted: Bool) -> Self { isMuted && self == .talk ? .type : self }
     }
 
     static let hold = Duration.milliseconds(300)

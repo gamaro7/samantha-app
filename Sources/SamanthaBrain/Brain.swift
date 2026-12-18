@@ -91,6 +91,16 @@ public enum BrainError: Error, Equatable, Sendable {
     case unavailable
     case failed(status: Int, message: String)
 
+    static func http(_ status: Int, message: String, retryAfter: TimeInterval?) -> BrainError {
+        switch status {
+        case 401: .keyRejected
+        case 402: .noCredit
+        case 429: .limitReached(retryAfter: retryAfter)
+        case 500...: .unavailable
+        default: .failed(status: status, message: message)
+        }
+    }
+
     public var mayPass: Bool {
         switch self {
         case .offline, .interrupted, .unavailable: true

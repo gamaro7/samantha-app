@@ -345,10 +345,11 @@ private func day(_ day: Int, _ hour: Int = 12, minute: Int = 0) -> Date {
         #expect(await writer.asked.last?.instructions.contains("Merge these dated notes") == true)
     }
 
-    @Test func waitingIsCappedSoAnUnreachableAIDoesNotGrowItForever() async {
-        let folder = Folder(), recall = Recall(file: folder.url.appending(path: "Memories.json"))
+    @Test func waitingIsCappedSoAnUnreachableAIDoesNotGrowItForever() async throws {
+        let folder = Folder(), recall = Recall(file: folder.url.appending(path: "Memories.json")), writer = Writer([])
         for minute in 0..<200 { await recall.add(Moment(.you, "Request \(minute)", at: day(2, 10).addingTimeInterval(Double(minute) * 60))) }
-        let transcript = Recall.transcript(await recall.waiting, as: "Samantha")
+        _ = try await recall.settle(with: writer, as: "Samantha")
+        let transcript = try #require(await writer.asked.first).text
         #expect(transcript.split(separator: "\n").count == Recall.waitingLimit)
         #expect(transcript.hasSuffix("Request 199"))
     }

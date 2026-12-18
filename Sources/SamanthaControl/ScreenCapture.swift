@@ -5,7 +5,7 @@ import ScreenCaptureKit
 import UniformTypeIdentifiers
 
 public enum ScreenCapture {
-    public struct Picture: Sendable { public let jpeg: Data, map: ScreenMap }
+    struct Picture: Sendable { let jpeg: Data, map: ScreenMap }
 
     public static let passwordManagerApps: [(name: String, bundles: [String])] = [
         ("Passwords", ["com.apple.Passwords"]), ("Keychain Access", ["com.apple.keychainaccess"]),
@@ -30,7 +30,7 @@ public enum ScreenCapture {
         guard let source = content.displays.first(where: { $0.displayID == display.id }) else { throw Problem("I can't find a display.") }
         let secret = passwordManagers.union(hidden)
         let left = content.applications.filter { app in app.processID == getpid() || secret.contains { Self.belongs(app.bundleIdentifier, to: $0) } }
-        let map = ScreenMap(display: display.id, area: display.frame, scale: display.scale, longEdge: longEdge)
+        let map = ScreenMap(area: display.frame, scale: display.scale, longEdge: longEdge)
         let how = SCStreamConfiguration()
         (how.width, how.height, how.showsCursor, how.captureResolution) = (map.width, map.height, false, .best)
         let image = try await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(display: source, excludingApplications: left, exceptingWindows: []), configuration: how)

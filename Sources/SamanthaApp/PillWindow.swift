@@ -6,8 +6,7 @@ final class PillWindow {
     private static let size = NSSize(width: 560, height: 460)
     private static let aboveBottom = 26.0
 
-    private let model: AppModel
-    private let panel: Panel
+    private let panel = Panel(floating: PillWindow.size)
     private var isShown = false
 
     private final class Panel: NSPanel {
@@ -25,16 +24,6 @@ final class PillWindow {
     }
 
     init(_ model: AppModel) {
-        self.model = model
-        panel = Panel(
-            contentRect: NSRect(origin: .zero, size: Self.size), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
-        panel.level = .statusBar
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = false
-        panel.hidesOnDeactivate = false
-        panel.isReleasedWhenClosed = false
         panel.animationBehavior = .none
         panel.title = "Samantha"
         let host = Host(rootView: PillStage(model: model))
@@ -75,6 +64,16 @@ final class PillWindow {
         panel.setFrame(
             NSRect(x: area.midX - Self.size.width / 2, y: area.minY + Self.aboveBottom - PillStage.margin, width: Self.size.width, height: Self.size.height),
             display: true)
+    }
+}
+
+extension NSPanel {
+    convenience init(floating size: NSSize) {
+        self.init(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        level = .statusBar
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        (isOpaque, backgroundColor, hasShadow) = (false, .clear, false)
+        (hidesOnDeactivate, isReleasedWhenClosed) = (false, false)
     }
 }
 

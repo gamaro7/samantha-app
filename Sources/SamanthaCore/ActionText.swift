@@ -61,12 +61,7 @@ extension Action {
         }
     }
 
-    public var mayChangeScreen: Bool {
-        switch self {
-        case .wait, .hover, .read, .copy, .look, .say, .ask, .done, .point, .circle, .arrow, .clear, .history, .learn: false
-        default: true
-        }
-    }
+    public var mayChangeScreen: Bool { acts && self != .copy }
 
     public var isByPosition: Bool {
         switch self {
@@ -88,7 +83,7 @@ extension Action {
     private func words(on screen: Snapshot?) -> (now: String, past: String) {
         func name(_ control: Int?) -> String {
             let label = control.flatMap { number in screen?.controls.first { $0.number == number } }.map { $0.label.isEmpty ? "a \($0.role)" : $0.label }
-            return label.map { $0.count > 40 ? $0.prefix(39) + "…" : $0 } ?? "a control"
+            return label.map { $0.cut(to: 40) } ?? "a control"
         }
         func both(_ now: String, _ past: String, _ object: String = "") -> (now: String, past: String) {
             object.isEmpty ? (now, past) : ("\(now) \(object)", "\(past) \(object)")
@@ -118,7 +113,7 @@ extension Action {
         case .arrow: both("Drawing an arrow", "Drew an arrow")
         case .clear: both("Clearing the marks", "Cleared the marks")
         case .history: both("Looking back", "Looked back")
-        case .learn(let when, _): both("Learning", "Learned", "“\(when.count > 40 ? when.prefix(39) + "…" : when)”")
+        case .learn(let when, _): both("Learning", "Learned", "“\(when.cut(to: 40))”")
         case .say, .ask, .done: both("Working on it", "Worked on it")
         }
     }

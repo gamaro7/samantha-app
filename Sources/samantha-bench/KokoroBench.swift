@@ -4,8 +4,6 @@ import SamanthaCore
 import SamanthaSpeech
 
 enum KokoroBench {
-    static let voices = ["af_aoede", "bm_lewis", "bm_george"]
-
     static func run(_ options: Options) async throws {
         let count = options.int("count", 500)
         let name = options.string("version", "v3")
@@ -13,9 +11,10 @@ enum KokoroBench {
         let split = options.string("split", "on") == "on"
 
         let start = ContinuousClock.now
+        let voices = KokoroVoice.included
         let manager = try await ModelStore.loadKokoro(version: version, voices: Set(voices))
         print(String(format: "Kokoro %@ loaded in %.1f s", name, start.millisecondsToNow / 1_000))
-        for voice in voices { _ = try await firstAudio(manager, ["Hello, this is a warm up sentence."], voice) }
+        for voice in voices { _ = try await firstAudio(manager, [KokoroVoice.warmUp], voice) }
 
         var first = Timings()
         var late: [(characters: Int, milliseconds: Double)] = []

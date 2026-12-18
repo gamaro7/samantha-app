@@ -98,16 +98,7 @@ extension Computer {
         let before = isTerminal ? field.visibleText : field.text
         let watch = send && (isTerminal ? Assistant.program(named: name, hasApp: false) != nil : isAssistant(aim.app.name))
             ? (aim.window ?? field.window).map { AnswerWatch(name, window: $0, terminal: isTerminal ? field : nil, sent: text) } : nil
-        let lent = await Clipboard.put(text)
-        do {
-            try await key(KeyCombo([.cmd], "v"))
-            try await Task.sleep(for: .milliseconds(250))
-            try await wait(for: "I can't see the text in \(name), so I stopped.", 2_000) { Self.arrived(text, in: field, isTerminal, since: before ?? "") }
-        } catch {
-            await Clipboard.putBack(lent)
-            throw error
-        }
-        await Clipboard.putBack(lent)
+        try await paste(text, within: 2_000, or: "I can't see the text in \(name), so I stopped.") { Self.arrived(text, in: field, isTerminal, since: before ?? "") }
         guard send else { return await goBack(to: front) }
 
         try Task.checkCancellation()

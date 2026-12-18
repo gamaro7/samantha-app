@@ -68,7 +68,7 @@ public struct Question: Hashable, Sendable {
 
     private static func short(_ text: String) -> String {
         let line = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        return line.count > 60 ? line.prefix(59) + "…" : line
+        return line.cut(to: 60)
     }
 
     private static let yeses: Set<String> = [

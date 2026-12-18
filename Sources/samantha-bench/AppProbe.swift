@@ -63,7 +63,7 @@ enum AppProbe {
         let (app, window) = try await waitFor("its test window", seconds: 20) { () -> (NSRunningApplication, AXElement)? in
             for app in NSRunningApplication.runningApplications(withBundleIdentifier: target.bundle) {
                 let element = AXElement.app(app.processIdentifier)
-                element.wakeAccessibility()
+                await Computer.wake(app.processIdentifier)
                 let window = if let title = target.title {
                     element.elements(kAXWindowsAttribute).first { $0.label.contains(title) }
                 } else {
@@ -78,7 +78,7 @@ enum AppProbe {
         if target.isTerminal { try await Task.sleep(for: .seconds(6)) }
         if let key = target.focusKey {
             try guardFocus(element, window)
-            Keys.press(key, to: app.processIdentifier)
+            await Keys.press(key, to: app.processIdentifier)
             try await Task.sleep(for: .seconds(2))
         }
 
@@ -101,10 +101,10 @@ enum AppProbe {
             }
         }
         try guardFocus(element, window)
-        try await Clipboard.lend(marker) {
-            Keys.press(KeyCombo([.cmd], "v"), to: app.processIdentifier)
-            try await Task.sleep(for: .milliseconds(700))
-        }
+        let lent = await Clipboard.put(marker)
+        await Keys.press(KeyCombo([.cmd], "v"), to: app.processIdentifier)
+        try? await Task.sleep(for: .milliseconds(700))
+        await Clipboard.putBack(lent)
         guard shows(marker, input, window) else { throw BenchError("pasted into \(describe(input)), but the text can't be read back") }
         try await remove(marker, input, element, window, app)
         return "\(describe(input)), pasted"
@@ -114,7 +114,7 @@ enum AppProbe {
         _ marker: String, _ input: AXElement, _ element: AXElement, _ window: AXElement, _ app: NSRunningApplication
     ) async throws {
         try guardFocus(element, window)
-        for _ in 0..<marker.count { Keys.press(KeyCombo([], "delete"), to: app.processIdentifier) }
+        for _ in 0..<marker.count { await Keys.press(KeyCombo([], "delete"), to: app.processIdentifier) }
         try await Task.sleep(for: .milliseconds(500))
         if shows(marker, input, window) { print("  The marker is still in the test window of \(app.localizedName ?? "the app")") }
     }
@@ -144,10 +144,10 @@ enum AppProbe {
         _ = try await waitFor("the focus", seconds: 5) { element.element(kAXFocusedWindowAttribute) == window ? true : nil }
     }
 
-    private static func waitFor<T>(_ what: String, seconds: Int, _ find: () -> T?) async throws -> T {
+    private static func waitFor<T>(_ what: String, seconds: Int, _ find: () async -> T?) async throws -> T {
         let deadline = ContinuousClock.now + .seconds(seconds)
         while ContinuousClock.now < deadline {
-            if let found = find() { return found }
+            if let found = await find() { return found }
             try await Task.sleep(for: .milliseconds(250))
         }
         throw BenchError("couldn't find \(what)")
@@ -185,44 +185,15 @@ enum AppProbe {
         """
 }
 
+@MainActor
 enum Keys {
-    private static let codes: [String: CGKeyCode] = [
-        "v": 9, "i": 34, "l": 37, "u": 32, "a": 0, "n": 45, "delete": 51, "esc": 53,
-    ]
-
     static func press(_ combo: KeyCombo, to pid: pid_t) {
-        guard let code = codes[combo.key] else { preconditionFailure("No key code for \(combo.key)") }
-        var flags: CGEventFlags = []
-        if combo.modifiers.contains(.cmd) { flags.insert(.maskCommand) }
-        if combo.modifiers.contains(.shift) { flags.insert(.maskShift) }
-        if combo.modifiers.contains(.opt) { flags.insert(.maskAlternate) }
-        if combo.modifiers.contains(.ctrl) { flags.insert(.maskControl) }
+        guard let (code, flags) = Keyboard.current()?.key(combo) else { preconditionFailure("No key code for \(combo.key)") }
         for down in [true, false] {
             let event = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: down)
             event?.flags = flags
             event?.postToPid(pid)
             usleep(4_000)
         }
-    }
-}
-
-enum Clipboard {
-    static func lend(_ text: String, _ use: () async throws -> Void) async throws {
-        let board = NSPasteboard.general
-        let saved = (board.pasteboardItems ?? []).map { item in
-            item.types.reduce(into: [NSPasteboard.PasteboardType: Data]()) { $0[$1] = item.data(forType: $1) }
-        }
-        board.clearContents()
-        board.setString(text, forType: .string)
-        board.setString("", forType: .init("org.nspasteboard.TransientType"))
-        defer {
-            board.clearContents()
-            board.writeObjects(saved.map { types in
-                let item = NSPasteboardItem()
-                for (type, data) in types { item.setData(data, forType: type) }
-                return item
-            })
-        }
-        try await use()
     }
 }

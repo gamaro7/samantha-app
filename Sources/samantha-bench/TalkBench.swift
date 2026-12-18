@@ -23,7 +23,7 @@ enum TalkBench {
                 let (_, lastSound) = try await stage.hear(question.samples, silence: 20) { await stage.output.firstSound != nil }
                 _ = await stage.until(30) { await log.isDone }
                 let firstSound = await stage.output.firstSound
-                let heard = await stage.notes.heard.map(\.text).joined(separator: " ")
+                let heard = await stage.notes.heard.joined(separator: " ")
                 await stage.session.stop()
 
                 let expected = Words.normalized(question.text), wrong = Words.errors(expected: expected, heard: Words.normalized(heard))
@@ -92,7 +92,7 @@ enum TalkBench {
                 caught += 1
                 quiet.add((held - start).milliseconds - onset * 1_000)
             } else {
-                print("  not caught: \"\(text)\", heard \(await stage.notes.heard.map(\.text)), paused: \(held != nil)")
+                print("  not caught: \"\(text)\", heard \(await stage.notes.heard), paused: \(held != nil)")
             }
             await stage.session.stop()
             try await stage.hear([], silence: 0.5)
@@ -119,7 +119,7 @@ enum TalkBench {
             await stage.clear()
             let (_, last) = try await stage.hear(samples, silence: 3) { await stage.output.firstSound != nil }
             guard let at = await stage.notes.changedProfile, let sound = await stage.output.firstSound, await stage.notes.status?.profile == profile else {
-                print("  did not switch to \(name), heard \(await stage.notes.heard.map(\.text))")
+                print("  did not switch to \(name), heard \(await stage.notes.heard)")
                 continue
             }
             changed.add((at - last).milliseconds)

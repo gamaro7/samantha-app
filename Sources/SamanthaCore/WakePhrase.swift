@@ -1,7 +1,6 @@
 import Foundation
 
 public struct WakePhrase: Equatable, Sendable {
-    public let profile: String
     private let phrases: Set<String>
     let names: Set<String>
     private let longName: [String]?
@@ -10,7 +9,6 @@ public struct WakePhrase: Equatable, Sendable {
     private static let heys = ["hey", "ahey", "okay", "k", "tay", "tai", "a"]
 
     public init(_ profile: Profile) {
-        self.profile = profile.id
         let own = Words.normalized(profile.wakePhrase), name = Words.normalized(profile.name)
         let spellings = [own] + profile.wakeVariants.map(Words.normalized)
         let isNamed = own.count > name.count && own.suffix(name.count) == name[...]

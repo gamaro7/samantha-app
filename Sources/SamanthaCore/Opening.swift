@@ -62,12 +62,17 @@ public enum Opening: Equatable, Sendable {
         }
         let ending = file.pathExtension.lowercased()
         if ending == "app" {
-            let places = ["/Applications/", "/System/Applications/", "/System/Library/CoreServices/", NSHomeDirectory() + "/Applications/"]
-            self = places.contains { file.path.hasPrefix($0) } ? .app(file.deletingPathExtension().lastPathComponent) : .program(file)
+            let isApp = file.path == Self.finder.path || Self.appPlaces.contains { file.path.hasPrefix($0) }
+            self = isApp ? .app(file.deletingPathExtension().lastPathComponent) : .program(file)
         } else if Self.documents.contains(ending) {
             self = .document(file)
         } else {
             self = found.isDirectory == true && found.isPackage != true ? .folder(file) : .program(file)
         }
     }
+
+    package static let finder = URL(filePath: "/System/Library/CoreServices/Finder.app")
+    package static let appFolders = ["/Applications", "/System/Applications", NSHomeDirectory() + "/Applications", "/System/Cryptexes/App/System/Applications"]
+        .map { URL(filePath: $0, directoryHint: .isDirectory) }
+    private static let appPlaces = appFolders.map { $0.resolvingSymlinksInPath().path + "/" }
 }

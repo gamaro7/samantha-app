@@ -15,8 +15,6 @@ final class Updates {
 
     init() { checked = UserDefaults.standard.object(forKey: "checkedForUpdates") as? Date }
 
-    init(picture state: State) { (self.state, checked) = (state, .now) }
-
     func checkDaily() {
         if checked.map({ Date.now.timeIntervalSince($0) > 86_400 }) ?? true { check() }
     }

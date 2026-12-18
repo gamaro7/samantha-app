@@ -16,25 +16,22 @@ struct Stage {
 
     actor Notes {
         var status: Session.Status?
-        var commands: [InstantCommand] = []
-        var heard: [(text: String, lastSound: ContinuousClock.Instant)] = []
+        var heard: [String] = []
         var changedProfile: ContinuousClock.Instant?
         func add(_ update: Session.Update) {
             guard case .status(let new) = update else { return }
             if let status, status.profile != new.profile { changedProfile = .now }
             status = new
         }
-        func add(_ command: InstantCommand) { commands.append(command) }
-        func add(_ event: HearingEvent) { if case .finished(let text, let last) = event { heard.append((text, last)) } }
-        func clear() { (commands, heard, changedProfile) = ([], [], nil) }
+        func add(_ event: HearingEvent) { if case .finished(let text, _) = event { heard.append(text) } }
+        func clear() { (heard, changedProfile) = ([], nil) }
     }
 
     private struct NoHands: Hands {
-        let notes: Notes
         func place() async -> String { Snapshot(app: "Notes", window: "Shopping").place }
         func look() async throws -> Snapshot { throw Problem("There is no screen here.") }
         func photograph(longEdge: Int) async throws -> Photograph { throw Problem("There is no screen here.") }
-        func perform(_ command: InstantCommand, for request: UserRequest) async -> ActionOutcome { await notes.add(command); return .done }
+        func perform(_ command: InstantCommand, for request: UserRequest) async -> ActionOutcome { .done }
         func perform(_ action: Action, for request: UserRequest) async -> ActionOutcome { .done }
     }
 
@@ -54,7 +51,7 @@ struct Stage {
         output = SilentOutput()
         speaker = Speaker(output: output, voice: kokoro)
         session = Session(
-            profiles: all, active: all[0], brain: brain, voice: speaker, ears: listener, hands: NoHands(notes: notes))
+            profiles: all, active: all[0], brain: brain, voice: speaker, ears: listener, hands: NoHands())
         Task { [session, notes] in for await update in session.updates { await notes.add(update) } }
         Task { [session, notes, listener] in
             for await event in listener.events { await notes.add(event); await session.heard(event) }

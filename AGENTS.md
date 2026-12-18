@@ -6,7 +6,7 @@ A standalone, open-source voice agent for the Mac, in native Swift. It listens w
 
 1. Read the whole plan. Use `PLAN.local.md` in the repo root if it exists. Git ignores it, so file searches may not list it; open it by path. Otherwise use `docs/PLAN.md`.
 2. Read `docs/PROGRESS.md` for the current phase and next step.
-3. Work through the phases in section 13 of the plan, in order. A phase is finished only when every item in its check has passed and the result is recorded.
+3. Work through the phases in section 13 of the plan, in order. A phase is finished only when every item in its check has passed and the result is recorded. Version 1.0 was released before every check passed, by the user's decision on 2026-12-19. The open checks are listed in `docs/PROGRESS.md`, and the work after 1.0 is in section 14.
 4. Update `docs/PROGRESS.md` as you go: measured results, decisions and the next step. A new session must be able to carry on from that file alone.
 
 ## Rules
@@ -20,21 +20,21 @@ A standalone, open-source voice agent for the Mac, in native Swift. It listens w
 - **Scan before every push** for secrets and personal details. Keep personal search terms in an ignored `*.local.txt` file, never in the scan script itself.
 - **The old repo is read only.** Use it as a reference and change nothing in it.
 - **Every action goes through `SafetyGate`,** including instant commands. Don't add a way around it.
-- **Safety gate tests must pass before any AI controls the real computer.** Until then, test only in `FixtureApp`.
+- **The safety gate tests come first.** A new kind of action, or a change to what the AI may do, gets its gate tests before the code, and is tried in `FixtureApp` before any real app.
 - **Never test writing into the window that is building this app.** Open a separate one.
 - **Run tests that need Accessibility or Screen Recording from the signed app,** so those permissions aren't given to the terminal.
-- **Confirm before relying on it.** Items marked "check" in section 18 of the plan came from documentation and haven't been tested.
+- **Confirm before relying on it.** The items under "Not yet confirmed (check)" at the end of section 13 of the plan came from documentation and haven't been tested.
 - **Profiles change style only.** They can't affect safety, permissions, the AI connection or shortcuts.
 - **Commits and pull requests** have no AI attribution lines.
 
 ## Stop and ask the user for
 
-- Approval of the mockups, before building any interface (Phase 0)
+- Approval of the mockups in `docs/mockups.html`, before building any new interface
 - The DeepSeek API key, or any other AI key. The user enters it into the Keychain themselves. Never ask for it in chat.
 - The Keychain approval for the signing certificate, and macOS permissions
 - Any target that is missed or needs to change
 - Sign-off of the profiles and the design (Phase 4)
-- Publishing the 1.0 release
+- Publishing a release
 - Removing leftovers of the old version
 - Any change to the old repo
 
@@ -49,6 +49,9 @@ A standalone, open-source voice agent for the Mac, in native Swift. It listens w
 | `make e2e` | Scripted tasks in `FixtureApp`, with real clicks and keys. Needs the Accessibility permission for the test app |
 | `make bench-app` | Build the signed test app. [BENCHMARKS.md](BENCHMARKS.md) shows how to run each test |
 | `make scan` | Look for secrets and personal details. Run it before every push |
+| `make dmg` | Build the disk image into `dist/` |
+| `make art` | Draw the icon, the disk image background and the README's pictures |
+| `make clean` | Remove the build output |
 
 These are planned. Add each one in the phase that needs it, and move it to the list above.
 

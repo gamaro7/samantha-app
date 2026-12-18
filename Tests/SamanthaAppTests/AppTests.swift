@@ -1,6 +1,7 @@
 import Foundation
 import SamanthaControl
 import SamanthaCore
+import SamanthaTesting
 import Testing
 
 @testable import SamanthaApp
@@ -10,7 +11,7 @@ private struct Folder: ~Copyable {
     deinit { try? FileManager.default.removeItem(at: url) }
 }
 
-private let builtIn = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../Profiles")
+private let builtIn = BuiltInProfiles.folder
 
 @MainActor @Suite struct PreferencesTests {
     private func read(_ text: String) -> Preferences.Values? { Preferences.read(Data(text.utf8)) }
@@ -145,10 +146,12 @@ private let builtIn = URL(filePath: #filePath).deletingLastPathComponent().appen
     }
 
     @Test func nothingHeardGoesToHerWhileAPhraseIsTried() {
-        let model = AppModel(try! ProfileStore(builtIn: builtIn))
+        let model = AppModel(try! ProfileStore(builtIn: builtIn)), phrase = HearingEvent.finished("Hey Friday", lastSound: .now)
+        #expect(!model.isTrying(phrase))
         model.tryPhrase("Hey Friday")
-        #expect(model.trial?.phrase == "Hey Friday")
+        for event in [HearingEvent.started, .paused, phrase, .nothing] { #expect(model.isTrying(event), "\(event)") }
+        #expect(model.trial?.heard == 1)
         model.tryPhrase(nil)
-        #expect(model.trial == nil)
+        #expect(!model.isTrying(phrase))
     }
 }

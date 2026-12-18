@@ -50,7 +50,7 @@ import Testing
         (CGRect(x: 0, y: 0, width: 1512, height: 982), 2.0), (CGRect(x: -2560, y: -200, width: 2560, height: 1440), 1), (CGRect(x: 300, y: -1080, width: 1920, height: 1080), 1),
         (CGRect(x: 100, y: 80, width: 400, height: 900), 2),
     ] as [(CGRect, CGFloat)]) func positionsSurviveThePicture(_ area: CGRect, _ scale: CGFloat) throws {
-        let map = ScreenMap(display: 1, area: area, scale: scale)
+        let map = ScreenMap(area: area, scale: scale)
         #expect(max(map.width, map.height) <= ScreenMap.longEdge)
         for (x, y) in [(0, 0), (map.width - 1, 0), (map.width / 3, map.height / 2), (map.width - 1, map.height - 1)] {
             let point = try #require(map.point(x: x, y: y)), back = try #require(map.pixel(point))
@@ -63,7 +63,7 @@ import Testing
     }
 
     @Test func aSmallAreaIsNeverEnlarged() {
-        let map = ScreenMap(display: 1, area: CGRect(x: 0, y: 0, width: 300, height: 200), scale: 1)
+        let map = ScreenMap(area: CGRect(x: 0, y: 0, width: 300, height: 200), scale: 1)
         #expect(map.width == 300 && map.height == 200)
     }
 
