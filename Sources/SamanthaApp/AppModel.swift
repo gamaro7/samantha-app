@@ -7,7 +7,7 @@ import SamanthaSpeech
 import Synchronization
 import os
 
-let log = Logger(subsystem: "app.samantha.mac", category: "app")
+let log = Logger.samantha("app")
 
 @MainActor
 @Observable
@@ -28,7 +28,7 @@ public final class AppModel {
         let session: Session
         let listener: Listener
         let speaker: Speaker
-        let kokoro: KokoroVoice?
+        let voice: VoiceHelper?
         let computer: Computer
     }
 
@@ -175,7 +175,7 @@ public final class AppModel {
         hideBrief()
         await updateMicrophone()
         if !isSettingUp { greet() }
-        if parts?.kokoro == nil {
+        if parts?.voice == nil {
             log.error("The voice didn’t load")
             show(Pill(.problem, "My voice didn’t load, so I’m using the Mac’s voice for now."), for: .seconds(10))
         }
@@ -184,16 +184,16 @@ public final class AppModel {
     private func load() async throws {
         let profiles = profiles, known = known
         async let ears = Listener.load { text in Session.isComplete(text, profiles: known.profiles.withLock { $0 }) }
-        async let kokoro = try? KokoroVoice.load(voices: Set(profiles.map(\.voice)))
+        async let helper = try? VoiceHelper.start(voices: Set(profiles.map(\.voice)))
         let listener = try await ears
-        let voice = await kokoro, speaker = Speaker(output: audio, voice: voice)
+        let voice = await helper, speaker = Speaker(output: audio, voice: voice)
         let computer = Computer(draw: { [weak self] marks in await self?.show(marks) })
         await computer.use(preferences.values.rules)
         let session = Session(
             profiles: profiles, active: status.profile, habits: preferences.habits(profiles), brain: ai.brain, voice: speaker, ears: listener,
             hands: GuardedHands(computer: computer, mayAct: { [weak self] in await self?.mayAct() == true }, maySee: { [weak self] in await self?.maySee() == true }),
             mayAsk: { [weak self] in await self?.spent.isLimitReached != true })
-        parts = Parts(session: session, listener: listener, speaker: speaker, kokoro: voice, computer: computer)
+        parts = Parts(session: session, listener: listener, speaker: speaker, voice: voice, computer: computer)
         ai.changed = { Task { await session.changedAI() } }
         monitor = InputMonitor { event in
             Task {
@@ -451,12 +451,12 @@ public final class AppModel {
             await parts.session.setProfiles(profiles)
             await parts.session.use(habits)
         }
-        if let kokoro = parts.kokoro { Task.detached(priority: .utility) { for voice in voices { try? await kokoro.prepare(voice) } } }
+        if let helper = parts.voice { Task.detached(priority: .utility) { for voice in voices { try? await helper.prepare(voice) } } }
     }
 
     func tryVoice(_ voice: String, as name: String) async -> Bool {
-        guard let parts, let kokoro = parts.kokoro else { return false }
-        do { try await kokoro.prepare(voice) } catch { return false }
+        guard let parts, let helper = parts.voice else { return false }
+        do { try await helper.prepare(voice) } catch { return false }
         await parts.session.tryVoice("Hello, I’m \(name). This is how I sound.", voice)
         return true
     }

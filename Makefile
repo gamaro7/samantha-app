@@ -11,9 +11,12 @@ REPOSITORY := $(shell git remote get-url origin 2>/dev/null | sed -nE 's,.*githu
 
 app:
 	swift build -c $(CONFIG) --product Samantha
+	swift build -c $(CONFIG) --product samantha-voice
 	rm -rf $(APP)
 	mkdir -p $(APP)/Contents/MacOS $(APP)/Contents/Resources/Profiles
 	cp "$$(swift build -c $(CONFIG) --show-bin-path)/Samantha" $(APP)/Contents/MacOS/Samantha
+	cp "$$(swift build -c $(CONFIG) --show-bin-path)/samantha-voice" $(APP)/Contents/MacOS/samantha-voice
+	codesign --force --options runtime --sign "$(SIGN_ID)" $(APP)/Contents/MacOS/samantha-voice
 	cp Support/Info.plist $(APP)/Contents/Info.plist
 	@[ -z "$(REPOSITORY)" ] || plutil -insert SamanthaRepository -string "$(REPOSITORY)" $(APP)/Contents/Info.plist
 	cp Profiles/*.json $(APP)/Contents/Resources/Profiles/

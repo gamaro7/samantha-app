@@ -15,7 +15,7 @@ A standalone, open-source voice agent for the Mac, in native Swift. It listens w
 - **No comments in code.** Names and structure must explain the code. Reasons and decisions go in `docs/PROGRESS.md` and the plan. `make test` fails when a comment is found in Swift, the Makefile, scripts, workflows or property lists. The first line of `Package.swift` is the one exception, because Swift reads it.
 - **No duplicated, dead or leftover code.** Share one piece instead of copying it. When a change makes code, a file, a test, a setting or a doc line unused or outdated, delete it in the same change.
 - **Report real results.** Never record a check as passed unless it was run. Never change a target quietly: show the user the numbers first.
-- **This repo is public.** Nothing personal or secret goes in a file tracked by git: no names, email addresses, home-folder paths, account names, keys or personal settings. The copyright line in `LICENSE` is the one exception.
+- **This repo is public.** Nothing personal or secret goes in a file tracked by git: no names, email addresses, home-folder paths, account names, keys or personal settings. The copyright line in `LICENSE` and the README's link to the original Samantha repo are the only exceptions.
 - **Scan before every push** for secrets and personal details. Keep personal search terms in an ignored `*.local.txt` file, never in the scan script itself.
 - **The old repo is read only.** Use it as a reference and change nothing in it.
 - **Every action goes through `SafetyGate`,** including instant commands. Don't add a way around it.

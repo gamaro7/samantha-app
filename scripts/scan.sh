@@ -58,17 +58,19 @@ check() {
 check "email address" "$email" ""
 check "home-folder path" "$home" ""
 
+old_repo='github\.com/[A-Za-z0-9-]+/samantha\)'
+
 if [ -f scan-terms.local.txt ]; then
   n=0
   while IFS= read -r term || [ -n "$term" ]; do
     [ -n "$term" ] || continue
     n=$((n + 1))
-    hits=$(cd "$export_dir" && grep -rInFi -- "$term" . | grep -v '^\./LICENSE:[0-9]*:Copyright (c)' | cut -d: -f1,2 | sort -u)
+    hits=$(cd "$export_dir" && grep -rInFi -- "$term" . | grep -v '^\./LICENSE:[0-9]*:Copyright (c)' | grep -vE "^\./README\.md:[0-9]+:.*$old_repo" | cut -d: -f1,2 | sort -u)
     [ -z "$hits" ] || problem "personal term $n in: $(echo $hits)"
     names=$(cd "$export_dir" && find . -iname "*$term*")
     [ -z "$names" ] || problem "personal term $n in a file name"
     if [ $has_commits -eq 1 ]; then
-      hits=$(history | grep -Fi -- "$term" | grep -cvE '^Copyright \(c\)')
+      hits=$(history | grep -Fi -- "$term" | grep -cvE "^Copyright \(c\)|$old_repo")
       [ "$hits" -eq 0 ] || problem "personal term $n in the history ($hits)"
     fi
   done < scan-terms.local.txt

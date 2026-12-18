@@ -1,0 +1,95 @@
+import Foundation
+import Testing
+
+@testable import SamanthaSpeech
+
+@Suite struct VoiceHelperTests {
+    private struct Folder: ~Copyable {
+        let url = FileManager.default.temporaryDirectory.appending(path: "samantha voice \(UUID().uuidString)", directoryHint: .isDirectory)
+        init() { try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true) }
+        deinit { try? FileManager.default.removeItem(at: url) }
+
+        func program(_ body: String) throws -> URL {
+            let file = url.appending(path: "voice")
+            try ("#!/bin/sh\n" + body).write(to: file, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path(percentEncoded: false))
+            return file
+        }
+    }
+
+    private static let ready = #"printf '\000\000\000\000\000\000\000\000'"#
+
+    private static let answer = #"""
+        while read -r line; do
+          id=$(echo "$line" | sed -E 's/.*"id":([0-9]+).*/\1/')
+          o=$(printf '%03o' "$id")
+          printf "\\$o\\000\\000\\000\\001\\000\\000\\000\\000\\000\\000\\077\\$o\\000\\000\\000\\000\\000\\000\\000"
+        done
+        """#
+
+    private func collect(_ helper: VoiceHelper) async throws -> [Float] {
+        var samples: [Float] = []
+        for try await piece in helper.speak("Hello.", voice: "af_aoede") { samples += piece }
+        return samples
+    }
+
+    @Test func framesSurviveBeingSplitAtAnyByte() {
+        let frames = [
+            VoiceWire.Frame(id: 0, count: 0), .init(id: 7, count: 3, samples: [0.5, -1, 0.25]), .init(id: 7, count: 0), .init(id: 9, count: -1),
+        ]
+        let data = frames.map(VoiceWire.encode).reduce(Data(), +)
+        for cut in 0...data.count {
+            var reader = VoiceWire.Reader()
+            #expect(reader.add(data.prefix(cut)) + reader.add(data.dropFirst(cut)) == frames)
+        }
+    }
+
+    @Test func sentencesComeBackAsSound() async throws {
+        let folder = Folder()
+        let helper = try await VoiceHelper.start(voices: ["af_aoede"], program: folder.program(Self.ready + "\n" + Self.answer))
+        #expect(try await collect(helper) == [0.5])
+        #expect(try await collect(helper) == [0.5])
+    }
+
+    @Test func aCrashedHelperRestartsAndSpeaksAgain() async throws {
+        let folder = Folder()
+        let program = try folder.program(#"""
+            runs=$(cat "$0.runs" 2>/dev/null || echo 0)
+            echo $((runs + 1)) > "$0.runs"
+            """# + "\n" + Self.ready + "\n" + #"[ "$runs" = 0 ] && read -r line && exit 1"# + "\n" + Self.answer)
+        let helper = try await VoiceHelper.start(voices: ["af_aoede"], program: program)
+        await #expect(throws: VoiceHelper.Stopped.self) { try await collect(helper) }
+        var spoken: [Float]?
+        for _ in 0..<100 where spoken == nil {
+            spoken = try? await collect(helper)
+            if spoken == nil { try await Task.sleep(for: .milliseconds(50)) }
+        }
+        #expect(spoken == [0.5])
+        #expect(await helper.restarts == 1)
+    }
+
+    @Test func aHelperThatNeverStartsIsReported() async throws {
+        let folder = Folder()
+        await #expect(throws: VoiceHelper.Stopped.self) { try await VoiceHelper.start(voices: ["af_aoede"], program: folder.program("exit 3")) }
+    }
+
+    @Test func stoppingASentenceTellsTheHelper() async throws {
+        let folder = Folder()
+        let program = try folder.program(Self.ready + "\n" + #"""
+            while read -r line; do
+              case "$line" in *cancel*) echo "$line" >> "$0.cancelled" ;; esac
+            done
+            """#)
+        let helper = try await VoiceHelper.start(voices: ["af_aoede"], program: program)
+        let listening = Task { try await collect(helper) }
+        try await Task.sleep(for: .milliseconds(100))
+        listening.cancel()
+        let log = program.appendingPathExtension("cancelled")
+        var cancelled = ""
+        for _ in 0..<100 where cancelled.isEmpty {
+            try await Task.sleep(for: .milliseconds(20))
+            cancelled = (try? String(contentsOf: log, encoding: .utf8)) ?? ""
+        }
+        #expect(cancelled.contains(#""cancel":true"#))
+    }
+}

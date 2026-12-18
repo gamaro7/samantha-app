@@ -7,7 +7,7 @@ Samantha is currently a Python MCP server that only works inside an AI coding to
 **Why the current version is slow.** It waits for 1.0 s of silence (`core/loop.py:67`), then spends about 0.9 s in fixed sleeps while pasting (`injection/inject.py:35,96,120,347`). That is about 1.9 s before any AI sees the words, plus Whisper's own time. Interruptions are ignored for the first 2 s of every reply (`loop.py:163`).
 
 **Decisions**
-- A new repo, started from scratch. The original Python version is the baseline it comes from and is left as it is. `docs/BASELINE.md` records what came from it. Code paths like `core/loop.py` in this plan refer to that old repo.
+- A new repo, started from scratch. The original Python version is the baseline it comes from and is left as it is. Code paths like `core/loop.py` in this plan refer to that old repo.
 - Mac only, native Swift, Apple Silicon.
 - Open source, with nothing personal or secret in the repo or the app.
 - Profiles (Samantha, Jarvis, Alfred) carry over as a main feature.
@@ -46,7 +46,7 @@ In this plan, "you" is the user. "Grok Build" means the `grok` terminal program 
 
 ## 3. Architecture
 
-One app and one process. No Python, no local servers, no MCP.
+One app. Her voice runs in a small helper inside it, `samantha-voice`, so a fault in Apple's audio code on some macOS versions can't take the app down. No Python, no local servers, no MCP.
 
 ```
 mic → echo cancel → voice detection → Parakeet v3 (live text)
@@ -70,7 +70,6 @@ samantha-app/
 ├── THIRD_PARTY_NOTICES.md  BENCHMARKS.md  Makefile  Package.swift
 ├── docs/PLAN.md        this plan
 ├── docs/PROGRESS.md    current phase, results, next step
-├── docs/BASELINE.md    what came from the old repo, at commit 96f39e7
 ├── Profiles/           samantha.json  jarvis.json  alfred.json
 ├── Sources/            the modules below
 ├── Tests/              unit tests and recorded test audio
@@ -80,7 +79,8 @@ samantha-app/
 | Module | Main files |
 |---|---|
 | `SamanthaCore` (pure logic) | `SessionState`, `TaskRunner`, `CommandParser`, `InstantCommands`, `SafetyGate`, `WakePhrase`, `Profile`, `ProfileStore`, `Settings`, `LatencyClock` |
-| `SamanthaSpeech` | `AudioEngine`, `VoiceDetector`, `LiveTranscriber`, `KokoroVoice`, `ModelStore` |
+| `SamanthaSpeech` | `AudioEngine`, `VoiceDetector`, `LiveTranscriber`, `KokoroVoice`, `VoiceHelper`, `ModelStore` |
+| `samantha-voice` | The voice helper: Kokoro in its own process, restarted by the app if it stops |
 | `SamanthaControl` | `Snapshot`, `AccessibilityTree`, `ScreenCapture`, `ScreenMap`, `Actuator`, `AppWriter`, `TerminalTarget`, `TakeoverMonitor` |
 | `SamanthaBrain` | `Brain`, `ClaudeBrain`, `CompatibleBrain` for DeepSeek and OpenAI, `Keychain` |
 | `SamanthaApp` | `MenuBarItem`, `PillWindow`, `OverlayWindow`, `SetupFlow`, `SettingsWindow` |
@@ -296,7 +296,7 @@ The maintainer approves mockups of the pill, setup, settings and profile editor 
 Each phase must pass its check before the next begins.
 
 **Setup: the new repo.**
-1. Add the README, licence, `BASELINE.md`, `CLAUDE.md` (one line pointing to `AGENTS.md`), the three profile files, an empty app that builds, and CI.
+1. Add the README, licence, `CLAUDE.md` (one line pointing to `AGENTS.md`), the three profile files, an empty app that builds, and CI.
 2. Scan everything for secrets and personal details, then make the first commit.
 3. Create the public repo and push.
 
@@ -380,7 +380,7 @@ For comparison, Freefall publishes 23 ms for an instant command and 1.2–1.7 s 
 
 ## 15. Carried over from the old repo
 
-Everything is written fresh in Swift. These parts of the old repo are the reference, and `docs/BASELINE.md` records them.
+Everything is written fresh in Swift. These parts of the old repo were the reference.
 
 - **`config/profiles.py`** becomes the three profile files: voices, wake words, sleep phrases, names, personalities and rules.
   - Remove the ban on saying "stop" or "quiet" (lines 42, 88, 135), which echo cancellation makes unnecessary.
@@ -406,7 +406,7 @@ Everything is written fresh in Swift. These parts of the old repo are the refere
 
 1. **Claude subscriptions.** Left out unless Anthropic confirms that an open-source Mac app may run the user's own installed, unmodified Claude Code, signed in by the user, to answer their voice requests.
 2. **Three AIs, each by API key,** decided by the user on 2026-12-18: Claude, DeepSeek and OpenAI. The ChatGPT sign-in and custom servers such as Ollama or OpenRouter were removed to keep the app simple.
-3. **Kokoro on macOS 26.4–26.5.x.** FluidAudio documents a crash on these versions, reported on M5 chips. Phase 0 tests it.
+3. **Kokoro on macOS 26.4–26.5.x.** FluidAudio documents a crash on these versions, reported on M5 chips. It didn't happen in 2,000 sentences on 26.5.2. Decided on 2026-12-18: her voice runs in a helper process. If it stops, the app restarts it and the Mac's voice speaks the sentence that was cut off.
 4. **Apple signing.** Decided on 2026-12-18: no Apple Developer account. Releases are signed on GitHub with a project certificate, so they carry no personal name. People who download the app allow it once in System Settings, and the README shows how.
 
 ## 18. Technical reference

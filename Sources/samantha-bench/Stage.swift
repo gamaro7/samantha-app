@@ -46,10 +46,10 @@ struct Stage {
         return store
     }
 
-    init(brain: any Brain, voice: KokoroVoice? = nil) async throws {
+    init(brain: any Brain) async throws {
         profiles = try Self.store()
         let all = profiles.profiles
-        let kokoro = if let voice { voice } else { try await KokoroVoice.load(voices: Set(all.map(\.voice))) }
+        let kokoro = try await KokoroVoice.load(voices: Set(all.map(\.voice)))
         listener = try await Listener.load { Session.isComplete($0, profiles: all) }
         output = SilentOutput()
         speaker = Speaker(output: output, voice: kokoro)
