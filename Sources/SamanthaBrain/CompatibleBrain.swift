@@ -1,17 +1,14 @@
 import Foundation
 import Network
 
-/// DeepSeek, OpenAI, and any server that speaks OpenAI's chat completions, such as Ollama.
 public struct CompatibleBrain: Brain {
     public struct Server: Equatable, Sendable {
-        /// The names for "don't think" and "at most this long" differ.
         enum Dialect: Sendable { case deepSeek, openAI, plain }
 
         let base: URL
         let fast: String, smart: String
         let dialect: Dialect
 
-        /// The same model thinks for Smart, because the stronger one can't see screenshots.
         public static let deepSeek = Server(
             base: URL(string: "https://api.deepseek.com")!, fast: "deepseek-flash", smart: "deepseek-flash", dialect: .deepSeek)
     }
@@ -22,7 +19,6 @@ public struct CompatibleBrain: Brain {
     private let key: @Sendable () throws -> String?
     private let runner = TurnRunner()
 
-    /// `key` returns nil for a server that needs none.
     public init(_ server: Server, isSmart: Bool = false, key: @escaping @Sendable () throws -> String?) {
         self.init(server, isSmart: isSmart, events: EventStream(), key: key)
     }
@@ -32,8 +28,6 @@ public struct CompatibleBrain: Brain {
     }
 
     public func prepare(instructions: String) async throws {
-        // DeepSeek and OpenAI cache by themselves, so opening the connection is enough. A server of the user's own may
-        // have to load the model first, and one request makes it do that.
         var asked = try request("models")
         if server.dialect == .plain {
             var body = self.body(TurnInput(instructions: instructions, text: "Ready?"))
@@ -66,7 +60,7 @@ public struct CompatibleBrain: Brain {
                     ending = choice["finish_reason"] as? String ?? ending
                     return false
                 }
-            } catch BrainError.interrupted where ending != nil {}  // Some servers just close after the last word.
+            } catch BrainError.interrupted where ending != nil {}
             if let usage { continuation.yield(.usage(usage)) }
             switch ending {
             case nil: throw BrainError.interrupted
@@ -80,8 +74,6 @@ public struct CompatibleBrain: Brain {
 
     public func interrupt() async { await runner.cancel() }
 
-    // MARK: - Request
-
     func body(_ input: TurnInput) -> [String: Any] {
         var messages: [[String: Any]] = [["role": "system", "content": input.instructions]]
         messages += input.history.map { ["role": $0.role.rawValue, "content": $0.text] }
@@ -93,7 +85,6 @@ public struct CompatibleBrain: Brain {
         }
 
         let isSmart = isSmart || input.isSmart, model = isSmart ? server.smart : server.fast
-        // What it thinks counts too.
         let longest = isSmart ? 8_192 : 2_048
         var body: [String: Any] = ["model": model, "messages": messages, "stream": true, "stream_options": ["include_usage": true]]
         switch server.dialect {
@@ -103,7 +94,6 @@ public struct CompatibleBrain: Brain {
             if isSmart { body["reasoning_effort"] = "low" }
         case .openAI:
             body["max_completion_tokens"] = longest
-            // Other models may refuse either word.
             if Connection.openAIModels.contains(model) { body["reasoning_effort"] = isSmart ? "low" : "none" }
         case .plain: body["max_tokens"] = longest
         }
@@ -118,14 +108,11 @@ public struct CompatibleBrain: Brain {
         return request
     }
 
-    // MARK: - Answer
-
     static func usage(_ spent: [String: Any]) -> Usage {
         let cached = (spent["prompt_tokens_details"] as? [String: Any])?["cached_tokens"] ?? spent["prompt_cache_hit_tokens"]
         return Usage(input: spent["prompt_tokens"] as? Int ?? 0, cachedInput: cached as? Int ?? 0, output: spent["completion_tokens"] as? Int ?? 0)
     }
 
-    /// Some servers send only a sentence.
     private static func error(in reply: [String: Any]) -> [String: Any]? {
         reply["error"] as? [String: Any] ?? (reply["error"] as? String).map { ["message": $0] }
     }
@@ -149,13 +136,11 @@ public struct CompatibleBrain: Brain {
 extension CompatibleBrain.Server {
     public enum AddressProblem: Error, Equatable, Sendable { case unreadable, notEncrypted }
 
-    /// OpenAI, or a server of the user's own. `address` may be as short as "localhost:11434".
     public init(address: String, model: String, smartModel: String = "") throws(AddressProblem) {
         let url = try Self.url(address)
         self.init(base: url, fast: model, smart: smartModel.isEmpty ? model : smartModel, dialect: url.host() == "api.openai.com" ? .openAI : .plain)
     }
 
-    /// What is on screen goes there, so it has to be encrypted unless it stays on this Mac or the local network.
     static func url(_ address: String) throws(AddressProblem) -> URL {
         var text = address.trimmingCharacters(in: .whitespacesAndNewlines)
         if !text.contains("://") { text = "http://" + text }
@@ -172,7 +157,6 @@ extension CompatibleBrain.Server {
         return url
     }
 
-    /// On this Mac or the local network.
     static func isLocal(_ host: String) -> Bool {
         let host = host.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
         if let address = IPv4Address(host) {

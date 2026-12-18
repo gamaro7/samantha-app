@@ -1,14 +1,10 @@
-/// One thing Samantha can do. Every AI and every instant command produces these, and `SafetyGate` sees each one.
 public enum Action: Equatable, Sendable {
     public enum Click: String, Sendable { case left, right, double }
     public enum Direction: String, Sendable { case up, down, left, right }
     public enum Placement: String, Sendable { case left, right, full, front, minimize }
 
-    /// Without a control, whatever is under the pointer.
     case press(control: Int?, Click = .left)
-    /// A position in pixels of the last screenshot.
     case click(x: Int, y: Int, Click)
-    /// Without a control, wherever the keyboard goes now.
     case type(control: Int?, text: String)
     case key(KeyCombo)
     case scroll(control: Int?, Direction, pixels: Int)
@@ -38,7 +34,6 @@ public struct KeyCombo: Equatable, Hashable, Sendable {
     public enum Modifier: String, CaseIterable, Sendable { case cmd, shift, opt, ctrl }
 
     public let modifiers: Set<Modifier>
-    /// A single character, or one of `namedKeys`.
     public let key: String
 
     public static let namedKeys: Set<String> = [
@@ -52,9 +47,7 @@ public struct KeyCombo: Equatable, Hashable, Sendable {
         self.key = key
     }
 
-    /// Reads `cmd+shift+t`. Returns nil for anything that isn't an exact key name.
     public init?(_ text: String) {
-        // The plus key itself: "+" or "cmd++".
         var body = text.lowercased()
         var key: String?
         if body == "+" { (key, body) = ("+", "") } else if body.hasSuffix("++") { (key, body) = ("+", String(body.dropLast(2))) }

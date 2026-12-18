@@ -1,31 +1,23 @@
 import Foundation
 
-/// How an action went.
 public enum ActionOutcome: Sendable {
     case done
-    /// What was asked to be read.
     case text(String)
     case problem(String)
-    /// The app was closed or is frozen, so there is no point in going on.
     case lost(String)
-    /// It needs a yes. `go` carries on from there.
     case question(Question, go: @Sendable () async -> ActionOutcome)
 }
 
-/// What Samantha asks before something risky. Without an answer it doesn't happen.
 public struct Question: Hashable, Sendable {
     public let text: String
-    /// What would be sent or run, word for word.
     public let detail: String?
     public let yes: String, no: String
-    /// Only a click or a key press counts as a yes.
     public let needsHand: Bool
 
     public init(_ text: String, detail: String? = nil, yes: String, no: String, needsHand: Bool = false) {
         (self.text, self.detail, self.yes, self.no, self.needsHand) = (text, detail, yes, no, needsHand)
     }
 
-    /// Names only what is really on screen, so a tricked AI can't make it sound harmless.
     public init(about action: Action, _ risk: Risk, _ c: ActionContext) {
         let place = c.site.flatMap { $0.isEmpty ? nil : "on \($0)" } ?? "in \(c.app)"
         let named = switch action {
@@ -45,7 +37,6 @@ public struct Question: Hashable, Sendable {
         case (.send, .press), (.send, .click), (.send, .menu): self.init(press ?? "Send this \(place)?", yes: "Send", no: "Don’t send")
         case (.send, _): self.init("Send this\(Self.to(c.recipients)) \(place)?", yes: "Send", no: "Don’t send")
         case (.erase, .key):
-            // The keyboard can also be in a whole list, whose name says nothing.
             let isThing = !label.isEmpty && ["row", "cell", "list item", "image", "text", "button"].contains(named?.role)
             self.init("Delete \(chosen ?? (isThing ? "“\(label)”" : "what is selected \(place)"))?", yes: "Delete", no: "Keep it", needsHand: hand)
         case (.erase, .menu) where chosen != nil: self.init("“\(thing ?? "")” \(place), for \(chosen!)?", yes: "Go ahead", no: "Keep it", needsHand: hand)
@@ -75,13 +66,10 @@ public struct Question: Hashable, Sendable {
         }
     }
 
-    /// One short line, whatever a website calls its buttons.
     private static func short(_ text: String) -> String {
         let line = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         return line.count > 60 ? line.prefix(59) + "…" : line
     }
-
-    // MARK: - The spoken answer
 
     private static let yeses: Set<String> = [
         "yes", "yeah", "yep", "yup", "yes please", "sure", "ok", "okay", "do it", "go ahead", "go for it", "please do", "yes do it", "yes go ahead",
@@ -92,7 +80,6 @@ public struct Question: Hashable, Sendable {
         "wait", "cancel", "cancel that", "stop", "never mind", "nevermind", "leave it",
     ]
 
-    /// Nil when it is something else, such as a new request.
     public static func answer(_ text: String) -> Bool? {
         let words = Words.normalized(text).joined(separator: " ")
         return yeses.contains(words) ? true : noes.contains(words) ? false : nil

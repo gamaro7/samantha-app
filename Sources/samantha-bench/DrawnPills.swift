@@ -22,3 +22,25 @@ func drawPictures(to folder: URL) throws {
         for (title, image) in Pictures.windows(store, scheme) { try save(image, title) }
     }
 }
+
+@MainActor
+func drawIcon(to folder: URL) throws {
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    for points in [16, 32, 128, 256, 512] {
+        for scale in [1, 2] {
+            guard let png = AppIconArt.png(pixels: points * scale) else { throw BenchError("The icon wasn't drawn") }
+            try png.write(to: folder.appending(path: "icon_\(points)x\(points)\(scale == 2 ? "@2x" : "").png"))
+        }
+    }
+}
+
+@MainActor
+func drawIconPoses(to folder: URL, turns: [Double], tilts: [Double]) throws {
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    for tilt in tilts {
+        for turn in turns {
+            guard let png = AppIconArt.png(pixels: 256, pose: Loop.Pose(turn: turn, tilt: tilt)) else { throw BenchError("The icon wasn't drawn") }
+            try png.write(to: folder.appending(path: String(format: "pose-tilt%.2f-turn%.2f.png", tilt, turn)))
+        }
+    }
+}

@@ -14,13 +14,14 @@ struct AIPane: View {
                 Note("Keys are kept in your Keychain. What you say goes to the AI in use as text. During a task, so does what is on screen.")
             }
             Section {
-                Picker(selection: Binding { ai.connection.isSmart } set: { ai.setSmart($0) }) {
+                Picker(selection: Binding { ai.connection?.isSmart ?? false } set: { ai.setSmart($0) }) {
                     Text("Fast").tag(false)
                     Text("Smart").tag(true)
                 } label: {
                     Text("Fast or smart")
                     Text("Moves to Smart by itself after two failed tries")
                 }
+                .disabled(ai.connection == nil)
                 LabeledContent("Used today") { Text("\(spent.tokens) tokens") }
                 Picker(selection: Binding { spent.limit ?? 0 } set: { spent.limit = $0 == 0 ? nil : $0 }) {
                     Text("Off").tag(0)
@@ -45,13 +46,12 @@ struct AIPane: View {
     }
 }
 
-/// One AI: whether it is connected, and its fields while they are open.
 struct ProviderRow: View {
     let provider: Connection.Provider
     let ai: AISettings
     @State private var key = ""
 
-    private var isInUse: Bool { ai.connection.provider == provider }
+    private var isInUse: Bool { ai.connection?.provider == provider }
     private var isConnected: Bool { ai.connected.contains(provider) }
     private var isOpen: Bool { ai.draft?.provider == provider }
 
@@ -76,7 +76,9 @@ struct ProviderRow: View {
         switch provider {
         case .claude, .deepSeek: return "Key in your Keychain"
         case .chatGPT: return (isInUse ? "Using ChatGPT plan" : "Signed in") + (ai.chatGPTName.map { " as \($0)" } ?? "")
-        case .other: return "\(ai.connection.model) at \(URL(string: ai.connection.address)?.host() ?? ai.connection.address)"
+        case .other:
+            let server = ai.connection ?? Connection(.other)
+            return "\(server.model) at \(URL(string: server.address)?.host() ?? server.address)"
         }
     }
 

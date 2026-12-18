@@ -1,7 +1,6 @@
 import Foundation
 
 extension Action {
-    /// The line an AI would write for this.
     public var line: String {
         func quote(_ text: String) -> String { Snapshot.quote(text, .max) }
         func number(_ control: Int?) -> String { control.map { "#\($0) " } ?? "" }
@@ -34,7 +33,6 @@ extension Action {
         }
     }
 
-    /// The number of the control it is about.
     public var control: Int? {
         switch self {
         case .press(let control, _), .type(let control, _), .scroll(let control, _, _): control
@@ -43,7 +41,6 @@ extension Action {
         }
     }
 
-    /// Whether it only says something to the user.
     public var isSpoken: Bool {
         switch self {
         case .say, .ask, .done: true
@@ -51,7 +48,6 @@ extension Action {
         }
     }
 
-    /// Whether it names a place in a screenshot.
     public var isByPosition: Bool {
         switch self {
         case .click, .drag, .circle, .arrow: true
@@ -59,7 +55,6 @@ extension Action {
         }
     }
 
-    /// What the user reads while it happens: "Pressing Search".
     public func doing(on screen: Snapshot?) -> String {
         func name(_ control: Int?) -> String {
             let label = control.flatMap { number in screen?.controls.first { $0.number == number } }.map { $0.label.isEmpty ? "a \($0.role)" : $0.label }
@@ -91,6 +86,5 @@ extension Action {
 }
 
 extension KeyCombo {
-    /// As `KeyCombo` reads it: `cmd+shift+t`.
     public var text: String { (Modifier.allCases.filter(modifiers.contains).map(\.rawValue) + [key]).joined(separator: "+") }
 }

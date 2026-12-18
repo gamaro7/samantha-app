@@ -59,7 +59,6 @@ import Testing
 }
 
 @Suite struct CommandStreamTests {
-    /// Feeds the text one character at a time, as the worst case of how it can arrive.
     private func events(_ text: String) -> [CommandStream.Event] {
         var stream = CommandStream()
         return text.flatMap { stream.add(String($0)) } + stream.finish()

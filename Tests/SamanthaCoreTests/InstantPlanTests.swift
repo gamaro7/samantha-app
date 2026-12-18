@@ -46,10 +46,7 @@ import Testing
         #expect(InstantCommand.more(.little).resolved(after: .open("Safari")) == nil)
     }
 
-    // MARK: - Positions
-
     @Test(arguments: [
-        // The main display, one to its left, one above, and a window on a Retina display.
         (CGRect(x: 0, y: 0, width: 1512, height: 982), 2.0), (CGRect(x: -2560, y: -200, width: 2560, height: 1440), 1), (CGRect(x: 300, y: -1080, width: 1920, height: 1080), 1),
         (CGRect(x: 100, y: 80, width: 400, height: 900), 2),
     ] as [(CGRect, CGFloat)]) func positionsSurviveThePicture(_ area: CGRect, _ scale: CGFloat) throws {
@@ -69,8 +66,6 @@ import Testing
         let map = ScreenMap(display: 1, area: CGRect(x: 0, y: 0, width: 300, height: 200), scale: 1)
         #expect(map.width == 300 && map.height == 200)
     }
-
-    // MARK: - Questions
 
     @Test func asksAboutWhatIsReallyOnScreen() {
         var c = ActionContext(.ai, said: "", app: "Messages")

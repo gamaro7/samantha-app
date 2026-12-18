@@ -2,11 +2,9 @@ import Foundation
 import SamanthaCore
 import Synchronization
 
-/// Runs a command the user has read and said yes to, in their home folder.
 enum Shell {
     private static let kept = 4_000
 
-    /// What it printed, or the end of that.
     static func run(_ command: String, within limit: Duration = .seconds(60)) async throws -> String {
         let shell = Process(), pipe = Pipe(), printed = Mutex(Data())
         (shell.executableURL, shell.arguments) = (URL(filePath: "/bin/zsh"), ["-lc", command])
@@ -15,7 +13,6 @@ enum Shell {
         let (ended, finish) = AsyncStream.makeStream(of: Void.self)
         pipe.fileHandleForReading.readabilityHandler = { handle in
             let new = handle.availableData
-            // Something it left running in the background may keep the pipe open, so the end of the shell counts too.
             if new.isEmpty { handle.readabilityHandler = nil }
             printed.withLock { $0.append(new); if $0.count > 4 * kept { $0.removeFirst($0.count - 4 * kept) } }
         }
@@ -30,7 +27,6 @@ enum Shell {
         defer { timer.cancel() }
         await withTaskCancellationHandler { for await _ in ended {} } onCancel: { stop(pid) }
         try Task.checkCancellation()
-        // The last lines may still be on their way.
         try? await Task.sleep(for: .milliseconds(50))
         let text = printed.withLock { String(decoding: $0, as: UTF8.self) }.trimmingCharacters(in: .whitespacesAndNewlines)
         let end = text.count > kept ? "…" + text.suffix(kept) : text
@@ -38,7 +34,6 @@ enum Shell {
         return (shell.terminationStatus == 0 ? "" : "It failed with code \(shell.terminationStatus).\n") + (end.isEmpty ? "It printed nothing." : end)
     }
 
-    /// The shell and everything it started.
     private static func stop(_ pid: pid_t) {
         for child in children(of: pid) { stop(child) }
         kill(pid, SIGTERM)

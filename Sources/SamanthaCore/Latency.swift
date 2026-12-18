@@ -1,6 +1,5 @@
 import Foundation
 
-/// A set of timings in milliseconds.
 public struct Timings: Sendable {
     public private(set) var values: [Double] = []
 
@@ -8,7 +7,6 @@ public struct Timings: Sendable {
 
     public mutating func add(_ milliseconds: Double) { values.append(milliseconds) }
 
-    /// Nearest-rank percentile: the smallest value that at least `p` percent of values don't exceed.
     public func percentile(_ p: Double) -> Double {
         guard !values.isEmpty else { return .nan }
         let rank = Int((p / 100 * Double(values.count)).rounded(.up))
@@ -16,7 +14,6 @@ public struct Timings: Sendable {
     }
 
     public var typical: Double { percentile(50) }
-    /// 95% of values are no slower than this.
     public var slowCase: Double { percentile(95) }
     public var worst: Double { values.max() ?? .nan }
 

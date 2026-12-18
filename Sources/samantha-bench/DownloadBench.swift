@@ -2,7 +2,6 @@ import Foundation
 import SamanthaSpeech
 import Synchronization
 
-/// Model downloads that are cut off, damaged or offline. Uses one real folder of the voice, in a temporary place.
 enum DownloadBench {
     static func run() async throws {
         let root = URL.temporaryDirectory.appending(path: "samantha-downloads-\(UUID().uuidString)", directoryHint: .isDirectory)
@@ -21,7 +20,6 @@ enum DownloadBench {
             report("A full disk is noticed before anything is fetched", false, "no error")
         } catch { report("A full disk is noticed before anything is fetched", size(root.appending(path: folder.name)) == 0, "\(error)") }
 
-        // Nothing answers at this address, as without internet.
         let offline = URLSessionConfiguration.ephemeral
         offline.connectionProxyDictionary = ["HTTPSEnable": 1, "HTTPSProxy": "127.0.0.1", "HTTPSPort": 9]
         do {
@@ -29,7 +27,6 @@ enum DownloadBench {
             report("Offline, it stops with an error", false, "no error")
         } catch { report("Offline, it stops with an error", !(error is ModelStore.Failure) && size(place) == 0, "\((error as NSError).domain) \((error as NSError).code)") }
 
-        // Cut off halfway through the largest file.
         let cut = Mutex<Task<Void, Error>?>(nil)
         let task = Task {
             try await Task.sleep(for: .milliseconds(50))
@@ -47,7 +44,6 @@ enum DownloadBench {
         let left = folder.missing(in: root, deep: true).count, resumed = fetched.withLock { $0.contains { $0 >= kept } && !$0.contains { $0 > 0 && $0 < kept } }
         report("It goes on from there, and every checksum is right", left == 0 && resumed, "\(total) bytes in all, \(left) files wrong")
 
-        // One byte changed, with the size still right.
         var data = try Data(contentsOf: place)
         data[data.count / 2] ^= 0xFF
         try data.write(to: place)

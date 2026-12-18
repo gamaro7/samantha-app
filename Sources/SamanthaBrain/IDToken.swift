@@ -18,7 +18,6 @@ extension Data {
     }
 }
 
-/// Checks who signed in: the signature, then the issuer, audience, expiry and nonce.
 struct IDToken: Equatable, Sendable {
     struct Invalid: Error, Equatable { let reason: String }
 

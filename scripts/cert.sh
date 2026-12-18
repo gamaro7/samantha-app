@@ -1,9 +1,4 @@
 #!/bin/bash
-# Makes a signing certificate that exists only on this Mac. With the same certificate on every build, macOS keeps
-# the permissions you gave the app. It isn't an Apple certificate and proves nothing to anyone else.
-#
-# macOS asks for your password once, to trust the certificate for code signing. The private key stays in your
-# login keychain and is never written to the repo.
 set -euo pipefail
 name="${1:-Samantha Local Signing}"
 
@@ -33,7 +28,6 @@ CONF
 /usr/bin/openssl pkcs12 -export -name "$name" -inkey "$work/key.pem" -in "$work/cert.pem" \
   -out "$work/identity.p12" -passout "pass:$password"
 
-# Only codesign may use the key without asking.
 security import "$work/identity.p12" -P "$password" -T /usr/bin/codesign >/dev/null
 echo "macOS now asks for your password, to trust this certificate for code signing only."
 security add-trusted-cert -r trustRoot -p codeSign "$work/cert.pem"

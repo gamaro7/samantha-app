@@ -4,18 +4,12 @@ import Foundation
 import SamanthaCore
 import SamanthaControl
 
-/// Can text be put into another app's input and read back? It opens its own new window where the app allows it,
-/// writes one marker sentence, checks it, and takes it out again. Where it has to use a window that is already
-/// there, it only touches an empty input. It never presses Return and never sends anything.
 enum AppProbe {
     struct Target: Sendable {
         let name: String
         let bundle: String
-        /// Opens a window that belongs to this test.
         let open: @Sendable (URL) throws -> Void
-        /// Part of the test window's title. Without a match, nothing is written. Nil for an app with one window.
         let title: String?
-        /// Brings the app's input into focus when it doesn't start there.
         var focusKey: KeyCombo?
         var isTerminal = false
     }
@@ -94,12 +88,10 @@ enum AppProbe {
             return window.descendants().filter(isInput).max { area($0) < area($1) }
         }
         let before = input.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        // Someone's unfinished message must stay exactly as it is.
         if target.title == nil, !before.isEmpty { throw BenchError("its input already holds text, so it was left alone") }
         input.set(kAXFocusedAttribute, kCFBooleanTrue)
         try await Task.sleep(for: .milliseconds(300))
 
-        // First the quiet way, which doesn't touch the clipboard.
         if !target.isTerminal, input.canSet(kAXSelectedTextAttribute) {
             input.set(kAXSelectedTextAttribute, marker as CFString)
             try await Task.sleep(for: .milliseconds(400))
@@ -118,7 +110,6 @@ enum AppProbe {
         return "\(describe(input)), pasted"
     }
 
-    /// Takes out what was written, one character at a time, which works in every app and can't remove anything else.
     private static func remove(
         _ marker: String, _ input: AXElement, _ element: AXElement, _ window: AXElement, _ app: NSRunningApplication
     ) async throws {
@@ -137,13 +128,11 @@ enum AppProbe {
 
     private static func shows(_ marker: String, _ input: AXElement, _ window: AXElement) -> Bool {
         if input.text?.contains(marker) == true { return true }
-        // Web inputs often keep their text in a child instead of a value.
         return input.descendants(limit: 200).contains { $0.text?.contains(marker) == true || $0.label.contains(marker) }
     }
 
     private static func describe(_ element: AXElement) -> String { "\(element.role) \"\(element.label.prefix(40))\"" }
 
-    /// Refuses to press a key unless the test's own window has the focus.
     private static func guardFocus(_ app: AXElement, _ window: AXElement) throws {
         guard app.element(kAXFocusedWindowAttribute) == window else { throw BenchError("the test window lost the focus, so nothing was typed") }
     }
@@ -164,7 +153,6 @@ enum AppProbe {
         throw BenchError("couldn't find \(what)")
     }
 
-    /// The structure of an app's front window, roles and sizes only: names and text could be private.
     private static func dump(_ name: String) throws {
         guard let app = NSWorkspace.shared.runningApplications.first(where: { $0.localizedName == name }) else {
             throw BenchError("\(name) isn't running")
@@ -198,7 +186,6 @@ enum AppProbe {
         """
 }
 
-/// Key presses sent to one app.
 enum Keys {
     private static let codes: [String: CGKeyCode] = [
         "v": 9, "i": 34, "l": 37, "u": 32, "a": 0, "n": 45, "delete": 51, "esc": 53,
@@ -221,7 +208,6 @@ enum Keys {
 }
 
 enum Clipboard {
-    /// Puts text on the clipboard for a moment, then puts back everything that was there.
     static func lend(_ text: String, _ use: () async throws -> Void) async throws {
         let board = NSPasteboard.general
         let saved = (board.pasteboardItems ?? []).map { item in
@@ -229,7 +215,6 @@ enum Clipboard {
         }
         board.clearContents()
         board.setString(text, forType: .string)
-        // Asks clipboard managers not to keep it.
         board.setString("", forType: .init("org.nspasteboard.TransientType"))
         defer {
             board.clearContents()

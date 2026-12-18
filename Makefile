@@ -1,16 +1,13 @@
 CONFIG ?= release
 APP := dist/Samantha.app
 BENCH := dist/SamanthaBench.app
-# The dummy app of the end-to-end test. It travels inside the test app.
 FIXTURE := $(BENCH)/Contents/Resources/FixtureApp.app
 CERT := Samantha Local Signing
-# The local certificate from `make cert` when there is one. "-" signs ad hoc, and macOS then forgets permissions on every build.
 SIGN_ID ?= $(shell security find-identity -v -p codesigning 2>/dev/null | grep -qF '"$(CERT)"' && echo "$(CERT)" || echo -)
 
-# Where this copy looks for a newer version, such as owner/name. A fork looks at its own releases.
 REPOSITORY := $(shell git remote get-url origin 2>/dev/null | sed -nE 's,.*github\.com[:/]([A-Za-z0-9-]+/[A-Za-z0-9._-]+)$$,\1,p' | sed 's/\.git$$//')
 
-.PHONY: app bench-app cert e2e test test-models scan clean
+.PHONY: app art bench-app cert dmg e2e test test-models scan clean
 
 app:
 	swift build -c $(CONFIG) --product Samantha
@@ -20,11 +17,11 @@ app:
 	cp Support/Info.plist $(APP)/Contents/Info.plist
 	@[ -z "$(REPOSITORY)" ] || plutil -insert SamanthaRepository -string "$(REPOSITORY)" $(APP)/Contents/Info.plist
 	cp Profiles/*.json $(APP)/Contents/Resources/Profiles/
-	codesign --force --sign "$(SIGN_ID)" $(APP)
+	cp Support/AppIcon.icns $(APP)/Contents/Resources/AppIcon.icns
+	codesign --force --options runtime --entitlements Support/Samantha.entitlements --sign "$(SIGN_ID)" $(APP)
 	codesign --verify --strict $(APP)
 	@echo "Built $(APP)"
 
-# The measurements, as a separate signed app. It isn't part of Samantha and is never released.
 bench-app:
 	swift build -c $(CONFIG) --product samantha-bench
 	swift build -c $(CONFIG) --product FixtureApp
@@ -43,12 +40,23 @@ bench-app:
 cert:
 	scripts/cert.sh "$(CERT)"
 
-# Its own build folder, so switching between this and `make app` doesn't rebuild everything.
+art:
+	swift build -c $(CONFIG) --product samantha-bench
+	"$$(swift build -c $(CONFIG) --show-bin-path)/samantha-bench" icon --to .build/AppIcon.iconset
+	iconutil -c icns .build/AppIcon.iconset -o Support/AppIcon.icns
+	"$$(swift build -c $(CONFIG) --show-bin-path)/samantha-bench" dmg-background --to Support
+
+dmg: app
+	python3 -m venv .build/dmgbuild
+	.build/dmgbuild/bin/pip install --quiet --disable-pip-version-check --require-hashes --no-deps --only-binary=:all: -r Support/dmg-requirements.txt
+	.build/dmgbuild/bin/dmgbuild -s Support/dmg.json Samantha dist/Samantha.dmg
+	codesign --force --sign "$(SIGN_ID)" dist/Samantha.dmg
+	codesign --verify --strict dist/Samantha.dmg
+	@echo "Built dist/Samantha.dmg"
+
 test:
 	SAMANTHA_LOGIC_ONLY=1 swift test --scratch-path .build/logic
 
-# Speech, voice and conversation on this Mac, with recorded audio and a stand-in AI. Takes about 15 minutes.
-# The first run downloads the models and makes the recordings. Close other programs: the timings depend on it.
 test-models:
 	swift test --filter SamanthaAppTests
 	swift build -c release --product samantha-bench
@@ -58,13 +66,10 @@ test-models:
 		if grep -aq 'FAIL  ' .build/$$test.log; then failed=1; fi; \
 	done; exit $$failed
 
-# Scripted tasks in a dummy app, with real clicks and keys. Leave the Mac alone while it runs, about 3 minutes.
-# Needs the Accessibility permission for SamanthaBench.app, so it starts with `open` and not from the terminal.
 e2e: bench-app
 	@rm -f .build/e2e.log; open -W -n $(BENCH) --args e2e --log "$(CURDIR)/.build/e2e.log"; cat .build/e2e.log
 	@! grep -q 'FAIL' .build/e2e.log && grep -q 'checks passed' .build/e2e.log
 
-# Run before every push. Looks for secrets and personal details in files and history.
 scan:
 	scripts/scan.sh
 

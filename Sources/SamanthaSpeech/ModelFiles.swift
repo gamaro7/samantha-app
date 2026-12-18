@@ -1,20 +1,17 @@
 import CryptoKit
 import Foundation
 
-/// One file of a model, fixed to an exact version and checksum.
 package struct ModelFile: Sendable {
     package let path: String
     package let bytes: Int
     let sha256: String
 }
 
-/// Files that come from one folder of a repository at a fixed commit.
 package struct ModelFolder: Sendable {
     package let name: String
     let source: URL
     package let files: [ModelFile]
 
-    /// Each line of `table` holds a size, a SHA-256 and a path.
     init(name: String, repository: String, commit: String, path: String = "", table: String) {
         self.name = name
         source = URL(string: "https://huggingface.co/\(repository)/resolve/\(commit)/\(path)")!
@@ -24,12 +21,9 @@ package struct ModelFolder: Sendable {
         }
     }
 
-    /// Files that aren't there, or not whole. The size is enough on an ordinary start. `deep` also checks every
-    /// checksum, for when a model won't load.
     package func missing(in root: URL, deep: Bool = false) -> [ModelFile] {
         let folder = root.appending(path: name)
         return files.filter { file in
-            // Core ML compiles a package once and never reads it again, so the compiled copy stands in for it.
             if let end = file.path.range(of: ".mlpackage/") {
                 let compiled = folder.appending(path: file.path[..<end.lowerBound] + ".mlmodelc/coremldata.bin")
                 if FileManager.default.fileExists(atPath: compiled.path) { return false }
@@ -49,14 +43,11 @@ package struct ModelFolder: Sendable {
     }
 }
 
-/// Fetches model files one at a time. What has arrived is kept in a `.part` file, so a download that was cut off
-/// goes on from there, even after the app was closed.
 package struct ModelDownload: Sendable {
     let session: URLSession
 
     package init(session: URLSession = .shared) { self.session = session }
 
-    /// `progress` gets the number of bytes of this file that have arrived.
     func fetch(_ file: ModelFile, of folder: ModelFolder, to root: URL, progress: @escaping @Sendable (Int) -> Void) async throws {
         let place = root.appending(path: folder.name).appending(path: file.path)
         let part = place.appendingPathExtension("part")
@@ -79,7 +70,6 @@ package struct ModelDownload: Sendable {
             } onCancel: { task.cancel() }
         }
         guard ModelFolder.checksum(part) == file.sha256 else {
-            // Going on from a bad start would never end well.
             try? files.removeItem(at: part)
             throw ModelStore.Failure.corrupt(file.path)
         }
@@ -88,7 +78,6 @@ package struct ModelDownload: Sendable {
     }
 
     private final class Writer: NSObject, URLSessionDataDelegate, @unchecked Sendable {
-        // Set before the task starts, then used only on the session's own queue.
         var done: CheckedContinuation<Void, Error>?
         private let handle: FileHandle
         private var have: Int
@@ -103,7 +92,6 @@ package struct ModelDownload: Sendable {
             switch (response as? HTTPURLResponse)?.statusCode {
             case 206: return .allow
             case 200:
-                // The server sent the whole file again.
                 do { try handle.truncate(atOffset: 0); have = 0; return .allow } catch { failure = error; return .cancel }
             default:
                 failure = URLError(.badServerResponse)

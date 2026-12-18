@@ -2,7 +2,6 @@ import Foundation
 import SamanthaBrain
 import SamanthaCore
 
-/// The AI connections a test can use, by name.
 enum Connections {
     static func claude(_ options: Options) throws -> ClaudeBrain {
         let name = options.string("model", "haiku")
@@ -14,11 +13,11 @@ enum Connections {
         return ClaudeBrain(model: model, thinking: thinking)
     }
 
-    /// DeepSeek, OpenAI or a server of the user's own, with the key saved in the test app.
     static func compatible(_ options: Options) throws -> (any Brain, name: String) {
-        var connection = Connection(options.string("connection", "") == "deepseek" ? .deepSeek : .other)
+        let asked = options.string("connection", "deepseek")
+        var connection = Connection(asked == "deepseek" ? .deepSeek : .other)
         connection.isSmart = options.string("model", "fast") == "smart"
-        if connection.provider == .other, options.string("connection", "") == "server" {
+        if connection.provider == .other, asked == "server" {
             connection.address = options.string("address", "localhost:11434")
             (connection.model, connection.smartModel) = (options.string("model", ""), "")
             connection.isSmart = false
@@ -30,7 +29,6 @@ enum Connections {
         let account = ChatGPTAccount()
         let models = try await ChatGPTBrain.models(for: account)
         print("Models on this plan: \(models.map(\.id).joined(separator: ", "))")
-        // Fast is the default, so prefer a small model when the plan lists one.
         let asked = options.string("model", "")
         guard let model = asked.isEmpty ? ChatGPTBrain.pick(from: models, isSmart: false) : models.first(where: { $0.id == asked })
         else { throw BenchError("No such model on this plan") }
@@ -38,7 +36,6 @@ enum Connections {
     }
 }
 
-/// A stand-in that answers after a fixed wait, to measure everything except the AI.
 struct FakeBrain: Brain {
     let delay: Duration
     var answer = "That's a lovely question, let me think about it. I'd go with the second one."
@@ -56,7 +53,6 @@ struct FakeBrain: Brain {
     func interrupt() async {}
 }
 
-/// Passes everything on, and notes what was asked and how long the AI took to finish its first sentence.
 struct WatchedBrain: Brain {
     let brain: any Brain
     let log = Log()

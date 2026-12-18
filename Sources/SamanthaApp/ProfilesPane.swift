@@ -11,7 +11,6 @@ struct ProfilesPane: View {
     @State private var problem: String?
     @Environment(\.colorScheme) private var scheme
 
-    /// The profile in the editor.
     struct Edited: Identifiable {
         let profile: Profile
         var isNew = false
@@ -45,7 +44,6 @@ struct ProfilesPane: View {
             guard let file = try? result.get() else { return }
             let isOpen = file.startAccessingSecurityScopedResource()
             defer { if isOpen { file.stopAccessingSecurityScopedResource() } }
-            // It opens at once, so the user sees what someone else wrote in it.
             do { (edited, problem) = (Edited(profile: try model.add(file)), nil) } catch { problem = ProfileEditor.describe(error) }
         }
     }

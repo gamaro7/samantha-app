@@ -12,6 +12,7 @@ A standalone, open-source voice agent for the Mac, in native Swift. It listens w
 ## Rules
 
 - **The plan's decisions are settled.** If one proves wrong, show the evidence and ask. Once the user agrees, change both copies of the plan.
+- **No comments in code.** Names and structure must explain the code. Reasons and decisions go in `docs/PROGRESS.md` and the plan. `make test` fails when a comment is found in Swift, the Makefile, scripts, workflows or property lists. The first line of `Package.swift` is the one exception, because Swift reads it.
 - **Report real results.** Never record a check as passed unless it was run. Never change a target quietly: show the user the numbers first.
 - **This repo is public.** Nothing personal or secret goes in a file tracked by git: no names, email addresses, home-folder paths, account names, keys or personal settings. The copyright line in `LICENSE` is the one exception.
 - **Scan before every push** for secrets and personal details. Keep personal search terms in an ignored `*.local.txt` file, never in the scan script itself.
@@ -27,7 +28,7 @@ A standalone, open-source voice agent for the Mac, in native Swift. It listens w
 ## Stop and ask the user for
 
 - Approval of the mockups, before building any interface (Phase 0)
-- The Claude API key. The user enters it into the Keychain themselves. Never ask for it in chat.
+- The DeepSeek API key, or any other AI key. The user enters it into the Keychain themselves. Never ask for it in chat.
 - The Keychain approval for the signing certificate, and macOS permissions
 - Any target that is missed or needs to change
 - Sign-off of the profiles and the design (Phase 4)

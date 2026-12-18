@@ -1,11 +1,8 @@
 import SamanthaCore
 
-/// The fixed part of every request. It must not change during a conversation, so providers can cache it.
 public enum Instructions {
-    /// `writesIn` is the app that gets a message when the user names none.
     public static func text(for profile: Profile, mayRunCommands: Bool = false, writesIn: String? = nil) -> String {
         let names = profile.callsYou.isEmpty ? "" : "\nYou may call the user: \(profile.callsYou.joined(separator: ", ")). Don't do it in every reply."
-        // Without the permission she isn't told that the command exists.
         var rules = mayRunCommands ? rules.replacing("\nclear  ", with: "\n\(run)\nclear  ") : rules
         if let app = writesIn?.filter({ $0 != "\"" && !$0.isNewline }), !app.isEmpty {
             rules.replace("\n\n# Safety", with: "\n- When the user wants something written to an AI or an editor and names no app, use write \"\(app)\".\n\n# Safety", maxReplacements: 1)

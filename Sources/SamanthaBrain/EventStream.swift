@@ -1,6 +1,5 @@
 import Foundation
 
-/// Sends requests that answer with server-sent events, for every connection.
 struct EventStream: Sendable {
     let session: URLSession
 
@@ -15,10 +14,8 @@ struct EventStream: Sendable {
 
     init(session: URLSession) { self.session = session }
 
-    /// The type of the event that `handle` gets for "[DONE]".
     static let done = "stream.done"
 
-    /// Calls `handle` with each JSON event. `handle` returns true once the reply is complete.
     func run(
         _ request: URLRequest, failure: (Int, Data, HTTPURLResponse) -> BrainError,
         handle: ([String: Any]) throws -> Bool
@@ -38,7 +35,7 @@ struct EventStream: Sendable {
                 guard let event else { continue }
                 if try handle(event) { return }
             }
-            throw BrainError.interrupted  // The connection closed before the reply was complete.
+            throw BrainError.interrupted
         } catch let error as URLError {
             throw Self.translate(error)
         }
@@ -58,7 +55,6 @@ struct EventStream: Sendable {
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
-        // Sorted, so the same request is always the same bytes and stays cached.
         request.httpBody = try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys, .withoutEscapingSlashes])
         return request
     }
@@ -68,7 +64,6 @@ struct EventStream: Sendable {
     }
 }
 
-/// Runs one turn at a time and cancels it on request.
 actor TurnRunner {
     private var current: Task<Void, Never>?
 
@@ -82,7 +77,6 @@ actor TurnRunner {
         current = nil
     }
 
-    /// Wraps the work of a turn in a stream that stops the work when nobody is reading.
     nonisolated func stream(
         _ work: @escaping @Sendable (AsyncThrowingStream<BrainEvent, Error>.Continuation) async throws -> Void
     ) -> AsyncThrowingStream<BrainEvent, Error> {

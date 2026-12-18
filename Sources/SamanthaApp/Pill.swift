@@ -3,7 +3,6 @@ import SamanthaCore
 import SamanthaSession
 import SwiftUI
 
-/// What the pill shows. Nil means it is hidden.
 struct Pill: Equatable {
     enum Button: String { case stop = "Stop", skip = "Skip", carryOn = "Continue", raiseLimit = "Raise limit", connect = "Connect", signIn = "Sign in again", otherAI = "Other AI", dismiss = "Dismiss", unmute = "Unmute", retry = "Retry", openSettings = "Open Settings", otherShortcut = "Choose another" }
 
@@ -11,13 +10,9 @@ struct Pill: Equatable {
     var text = LiveText()
     var detail: String?
     var button: Button?
-    /// Part of a download that is done.
     var fraction: Double?
-    /// Shows a text field instead of text.
     var isTyping = false
-    /// Shows two buttons to answer with.
     var question: Question?
-    /// Which one it is. Two can read the same.
     var number = 0
 
     init(_ form: HerLine.Form, _ text: String, detail: String? = nil, button: Button? = nil, fraction: Double? = nil) {
@@ -120,7 +115,6 @@ struct PillView: View {
     }
 }
 
-/// What would be sent, and the two answers.
 private struct QuestionView: View {
     let question: Question
     let accent: Color
@@ -137,7 +131,6 @@ private struct QuestionView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.init(top: 9, leading: 13, bottom: 9, trailing: 13))
                     .frame(maxWidth: .infinity, alignment: .leading)
-                // Nobody should say yes to something they can't see, so all of it is there.
                 ViewThatFits(in: .vertical) {
                     text
                     ScrollView { text }.scrollIndicators(.visible)
@@ -150,7 +143,6 @@ private struct QuestionView: View {
                 button(question.no, false).background(.primary.opacity(0.11), in: .rect(cornerRadius: 11))
                 button(question.yes, true).foregroundStyle(scheme == .dark ? .black : .white).background(accent, in: .rect(cornerRadius: 11))
             }
-            // The time left to answer.
             Capsule().fill(.primary.opacity(0.14)).frame(height: 3)
                 .overlay { Capsule().fill(accent).scaleEffect(x: isRunningOut ? 0 : 1, anchor: .leading) }
                 .clipShape(.capsule)
@@ -162,7 +154,6 @@ private struct QuestionView: View {
 
     private func button(_ title: String, _ yes: Bool) -> some View {
         Button {
-            // A question to the user can't be answered by Samantha's own clicks.
             guard NSApp.currentEvent?.cgEvent?.getIntegerValueField(.eventSourceUserData) != OwnInput.mark else { return }
             answer(yes)
         } label: {
@@ -189,11 +180,9 @@ private struct PillButton: ButtonStyle {
 }
 
 extension EnvironmentValues {
-    /// False while drawing pictures.
     @Entry var isGlassAvailable = true
 }
 
-/// The pill's surface: glass, or a plain colour with Reduce Transparency on.
 private struct Glass: ViewModifier {
     @Environment(\.accessibilityReduceTransparency) private var isTransparencyReduced
     @Environment(\.isGlassAvailable) private var isGlassAvailable
@@ -204,7 +193,6 @@ private struct Glass: ViewModifier {
         if isTransparencyReduced || !isGlassAvailable {
             content.background(shape.fill(background).shadow(color: .black.opacity(0.24), radius: 14, y: 8)).overlay(shape.strokeBorder(.separator))
         } else if #available(macOS 26, *) {
-            // Tinted, so the words stay readable over any window.
             content.glassEffect(.regular.tint(background.opacity(0.6)), in: shape)
         } else {
             content.background(shape.fill(.regularMaterial).shadow(color: .black.opacity(0.24), radius: 14, y: 8))

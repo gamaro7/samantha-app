@@ -2,9 +2,7 @@ import CoreGraphics
 import Foundation
 import SamanthaCore
 
-/// Presses keys and moves the pointer, as hands would. Each event is marked as Samantha's own.
 actor Fingers {
-    /// A source of its own, so keys the user is holding don't mix with hers.
     private let source = CGEventSource(stateID: .privateState)
     private var heldKey: CGKeyCode?
     private var heldButton: CGPoint?
@@ -15,8 +13,6 @@ actor Fingers {
     }
 
     private func pause(_ milliseconds: Int) async { try? await Task.sleep(for: .milliseconds(milliseconds), tolerance: .zero) }
-
-    // MARK: - Keys
 
     func press(_ code: CGKeyCode, _ flags: CGEventFlags) async {
         heldKey = code
@@ -36,13 +32,11 @@ actor Fingers {
         post(up)
     }
 
-    /// Types characters without needing a key for each. Line breaks don't belong here: an app could take one as Return.
     func type(_ text: String) async {
         let units = Array(text.utf16)
         var start = 0
         while start < units.count, !Task.isCancelled {
             var end = min(start + 20, units.count)
-            // Never between the two halves of an emoji.
             if end < units.count, UTF16.isTrailSurrogate(units[end]) { end -= 1 }
             let part = Array(units[start..<end])
             for isDown in [true, false] {
@@ -55,8 +49,6 @@ actor Fingers {
             await pause(8)
         }
     }
-
-    // MARK: - The pointer
 
     func move(to point: CGPoint) async {
         post(CGEvent(mouseEventSource: source, mouseType: .mouseMoved, mouseCursorPosition: point, mouseButton: .left))
@@ -89,7 +81,6 @@ actor Fingers {
             await pause(12)
         }
         await pause(60)
-        // Letting go would drop it wherever the pointer is now.
         if Task.isCancelled { await press(53, []) }
         liftButton()
     }
@@ -101,7 +92,6 @@ actor Fingers {
     }
 
     func scroll(at point: CGPoint, _ direction: Action.Direction, pixels: Int) async {
-        // In parts, because some apps ignore a step that is larger than their window.
         var left = pixels
         while left > 0, !Task.isCancelled {
             let step = Int32(min(left, max(400, pixels / 12)))

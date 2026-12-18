@@ -18,7 +18,6 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     }
 }
 
-/// Made when it is first opened, and kept.
 @MainActor
 final class SettingsWindow {
     @MainActor @Observable final class Place { var pane = SettingsPane.general }
@@ -75,7 +74,6 @@ struct SettingsView: View {
     }
 }
 
-/// A few quiet words below a group.
 struct Note: View {
     let text: String
     init(_ text: String) { self.text = text }
@@ -86,6 +84,5 @@ struct Note: View {
 
 extension Color {
     init(_ shade: Accent.RGB) { self.init(.sRGB, red: shade.red, green: shade.green, blue: shade.blue) }
-    /// A profile's colour, as it can be seen here.
     init(profile hex: String, _ scheme: ColorScheme) { self.init(scheme == .dark ? Accent(hex).onDark : Accent(hex).onLight) }
 }

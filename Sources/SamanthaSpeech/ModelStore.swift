@@ -2,7 +2,6 @@ import CoreML
 import FluidAudio
 import Foundation
 
-/// Where the speech models live, which exact versions are used, and getting them there.
 public enum ModelStore {
     public enum Failure: Error, Equatable {
         case diskFull(neededBytes: Int)
@@ -12,26 +11,21 @@ public enum ModelStore {
     public struct Progress: Equatable, Sendable {
         public var done: Int
         public var total: Int
-        /// How much of it is for hearing. That part comes first, and the rest is her voice.
         public var hearing = 0
 
         public init(done: Int, total: Int, hearing: Int = 0) { (self.done, self.total, self.hearing) = (done, total, hearing) }
     }
 
-    /// `~/Library/Application Support/Samantha/Models`
     public static var root: URL {
         URL.applicationSupportDirectory.appending(path: "Samantha/Models", directoryHint: .isDirectory)
     }
 
     static let folders = [VoiceDetector.model, ModelFolder.parakeet, .pronunciation, .kokoro, .kokoroBase, .kokoroVocoder]
 
-    /// Core ML needs room to compile the models as well.
     package static let roomNeeded = 2_000_000_000
 
-    /// Bytes still to be downloaded. Zero when everything is here.
     public static func bytesMissing() -> Int { folders.flatMap { $0.missing(in: root) }.reduce(0) { $0 + $1.bytes } }
 
-    /// Downloads what is missing. `deep` also replaces files whose contents are wrong.
     public static func download(deep: Bool = false, progress: @escaping @Sendable (Progress) -> Void) async throws {
         try await download(folders, to: root, deep: deep, with: ModelDownload(), progress: progress)
     }
@@ -63,7 +57,6 @@ public enum ModelStore {
         progress(Progress(done: total, total: total, hearing: hearing))
     }
 
-    /// The library's own downloads, for the few small files that aren't in our tables, stay on fixed versions too.
     private static let pinned: Void = {
         ModelRegistry.revisionOverrides = [
             "FluidInference/kokoro-82m-coreml": "2a6fab11d9a58509115c37b56a82a1b3357893b9",

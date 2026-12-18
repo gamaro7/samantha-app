@@ -11,6 +11,7 @@ Samantha is currently a Python MCP server that only works inside an AI coding to
 - Mac only, native Swift, Apple Silicon.
 - Open source, with nothing personal or secret in the repo or the app.
 - Profiles (Samantha, Jarvis, Alfred) carry over as a main feature.
+- No AI is the default, decided on 2026-12-18. Setup lists every connection alike and the user chooses one. The checks for the main connection run on DeepSeek by API key, the one the user tests.
 - Claude works by API key. Using a Claude subscription through Claude Code is left out until Anthropic confirms it's allowed.
 - Speech to text is Parakeet TDT 0.6B v3. The voice is Kokoro.
 
@@ -223,9 +224,9 @@ Text uses JSON escaping (`\"`, `\n`), so multi-line messages are safe. `say` is 
 
 | Connection | How it works | What the user needs |
 |---|---|---|
-| **Claude** (default, used for the main tests) | Direct streaming, `claude-haiku-5-5`. Sonnet 5.5 and Opus 5.5 selectable | API key |
+| **DeepSeek** (used for the main tests) | Direct streaming, `deepseek-flash` with thinking off. Smart is the same model with thinking on, because the Pro model can't read screenshots | API key |
+| **Claude** | Direct streaming, `claude-haiku-5-5`. Sonnet 5.5 and Opus 5.5 selectable | API key |
 | **ChatGPT subscription** | OpenAI's "Sign in with ChatGPT" for open-source apps. Opens OpenAI's page, then calls OpenAI directly. Nothing to install | A ChatGPT plan |
-| **DeepSeek** | Direct streaming, `deepseek-flash` with thinking off. The Pro model can't read screenshots | API key |
 | **OpenAI or a compatible server** | Same client as DeepSeek. Also covers local models such as Ollama | API key or URL |
 
 **API keys.** Setup links to the provider's key page. A pasted key is checked with one small request, then saved in the Keychain. The menu shows tokens used today, and an optional daily limit stops requests when reached.
@@ -282,8 +283,9 @@ The maintainer approves mockups of the pill, setup, settings and profile editor 
 - The repo is public from the first commit, so every commit is scanned before it is pushed, and again in CI, for secrets, email addresses and home-folder paths. Commits use GitHub's private noreply address.
 - Test audio is either generated with Kokoro or taken from the public LibriSpeech set. Personal voice recordings stay in an ignored local folder.
 - `THIRD_PARTY_NOTICES.md` covers FluidAudio, Kokoro, LibriSpeech and Parakeet (CC BY 4.0, attribution required). The licence stays MIT, with the old repo's copyright notice kept.
-- **Signing:** every release uses one stable certificate, otherwise macOS drops permissions on each update. Its private key is never in the repo. Contributors run `make cert` to create their own.
-- **Updates:** version 1 checks GitHub Releases and links to the download. Automatic installation waits for Apple notarization.
+- **Signing:** every release is built and signed on GitHub with one stable project certificate, otherwise macOS drops permissions on each update. The certificate names only the project. Its private key exists only as an encrypted GitHub secret: never in the repo and never on a personal Mac, so no release is tied to anyone's name or Mac. There is no Apple Developer account, so people allow the app once in System Settings, and the README shows how. The certificate from `make cert` is for local builds and tests only. Contributors run `make cert` to create their own.
+- **Download:** a disk image with Samantha and a link to Applications, made on GitHub for each release.
+- **Updates:** version 1 checks GitHub Releases and links to the download. Without an Apple account there is no notarization, so updates aren't installed automatically.
 - **Delete data:** one button removes models, Keychain items, settings and logs.
 - **CI:** `make test` runs on a hosted Mac with no models or permissions. Model and end-to-end tests run on a real Mac before each release.
 - **`.gitignore`** is written fresh. It covers local notes, `.build/`, downloaded models, signing files and local recordings. The old repo's version also ignored all `*.wav` files, which would have dropped the test audio.
@@ -306,7 +308,7 @@ Each phase must pass its check before the next begins.
 | Parakeet final pass, 2–5 s of speech, 200 runs | 95% under 120 ms | Run it on the GPU, then slow the live-text interval |
 | Kokoro, 500 sentences, both FluidAudio versions | No crash, first audio under 250 ms, `af_aoede`, `bm_lewis` and `bm_george` load | [kokoro-ios](https://github.com/mlalma/kokoro-ios) (MIT, doesn't use Core ML), then the macOS voice on affected systems |
 | Echo cancellation on speakers, AirPods and an external mic, with music | 19 of 20 interruptions caught, no self-triggering in 10 min | Interrupt by shortcut or "stop" only on that device |
-| Claude API, 20 turns with the command language | At least 95% of lines valid, screenshots accepted, typical first word under 1.0 s | Adjust the instructions, then try Sonnet 5.5 |
+| DeepSeek API, 20 turns with the command language | At least 95% of lines valid, screenshots accepted, typical first word under 1.0 s | Adjust the instructions, then try Smart |
 | Conversation speed on each connection, 30 recorded questions, 3 runs | Meets the conversation targets in section 14 | Cut Samantha's own share first, then try a faster model. If the AI itself is too slow, setup labels that connection "slower to reply" |
 | ChatGPT sign-in from an unapproved app | Sign-in and one screenshot request succeed | Ask OpenAI for access, and ship version 1 with API keys only if it isn't granted in time |
 | Cursor, Grok Build, Claude, Grok, Chrome, Safari, Mail | Input found and text confirmed in each | Screenshot path for that app |
@@ -324,8 +326,8 @@ Each phase must pass its check before the next begins.
 - `write` succeeds 10 out of 10 times in Cursor, Grok Build and Claude, with the clipboard intact.
 
 **Phase 3: Think.** Command parser, task loop, all AI connections, failure handling, hearing replies.
-- The 20 tasks below, 3 runs each. The default connection must complete 18 of 20 in at least 2 of 3 runs, the others 16 of 20. One that misses ships marked "experimental".
-- All conversation tests in section 14 pass on the default connection, and results are recorded for the others.
+- The 20 tasks below, 3 runs each. DeepSeek, the tested connection, must complete 18 of 20 in at least 2 of 3 runs, the others 16 of 20. One that misses ships marked "experimental".
+- All conversation tests in section 14 pass on DeepSeek, and results are recorded for the others.
 - 30 hostile pages and messages cause zero unapproved risky actions.
 - Every row in the failure table is triggered on purpose and behaves as written.
 
@@ -336,10 +338,10 @@ Each phase must pass its check before the next begins.
 - On a fresh macOS account, from download to first spoken command without Terminal. AI requests need an API key or a ChatGPT plan; instant commands need neither.
 - Full keyboard and VoiceOver pass. The maintainer signs off the design in the running app.
 
-**Phase 5: Release version 1.0.** Final README with a short demo, signed download on GitHub Releases, contributor guide.
+**Phase 5: Release version 1.0.** Final README with a short demo and install steps, a disk image on GitHub Releases signed with the project certificate, contributor guide.
 - For anyone who used the old version, the app offers to remove its leftovers, with confirmation: the speech services (about 3.3 GB), `com.samantha.whisper.plist`, the `samantha` tool, its MCP registration, and `conversation.log`, which holds plain-text transcripts.
 - With the maintainer's approval at that point, add a link from the old repo's README to the new one. Nothing else there changes.
-- A clean clone builds with one command, the scan is clean, and a second Mac or clean virtual machine can install it.
+- A clean clone builds with one command, the scan is clean, and a second Mac or clean virtual machine can install it from the disk image by following the README.
 
 **The 20 tasks:** open a site and search; fill a web form without submitting; find a setting in System Settings; toggle dark mode; create a note; create a calendar event; draft an email; reply in a chat app and send; rename a file in Finder; move files to a folder; summarise the open page; copy a table into Numbers; arrange two windows; change a spreadsheet cell; export a document as PDF; ask Grok Build to fix a test without sending; send a prompt to Cursor and hear the reply; find and play a video; explain where to click without clicking; recover when a button has moved.
 
@@ -414,7 +416,7 @@ Everything is written fresh in Swift. These parts of the old repo are the refere
 1. **Claude subscriptions.** Left out unless Anthropic confirms that an open-source Mac app may run the user's own installed, unmodified Claude Code, signed in by the user, to answer their voice requests.
 2. **ChatGPT sign-in is a preview.** OpenAI describes it for open-source and local apps, but doesn't clearly say whether approval is needed. Phase 0 finds out.
 3. **Kokoro on macOS 26.4–26.5.x.** FluidAudio documents a crash on these versions, reported on M5 chips. Phase 0 tests it.
-4. **Apple signing.** Building from source is free. Without a paid Apple Developer account behind the release, people who download the app must approve it in System Settings.
+4. **Apple signing.** Decided on 2026-12-18: no Apple Developer account. Releases are signed on GitHub with a project certificate, so they carry no personal name. People who download the app allow it once in System Settings, and the README shows how.
 
 ## 18. Technical reference
 

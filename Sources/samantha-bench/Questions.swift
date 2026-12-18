@@ -1,8 +1,6 @@
-/// Thirty spoken questions for the conversation tests.
 enum Questions {
     struct Question: Sendable {
         let text: String
-        /// 16 kHz, cut right after the last sound.
         let samples: [Float]
     }
 

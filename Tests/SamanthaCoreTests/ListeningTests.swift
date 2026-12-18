@@ -199,7 +199,7 @@ private let samantha = store["samantha"]!, jarvis = store["jarvis"]!, alfred = s
     @Test func tapHoldAndDoubleTap() {
         var gesture = ShortcutGesture()
         #expect(gesture.press(at: at(0)) == .talk)
-        #expect(gesture.press(at: at(50)) == nil)  // Key repeat.
+        #expect(gesture.press(at: at(50)) == nil)
         #expect(gesture.release(at: at(100)) == nil)
         #expect(gesture.press(at: at(1_000)) == .talk)
         #expect(gesture.release(at: at(2_000)) == .finish)

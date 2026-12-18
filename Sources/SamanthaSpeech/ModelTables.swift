@@ -1,7 +1,4 @@
-/// Every file of the speech models: size, SHA-256 and path, at a fixed commit on Hugging Face. The speech library has
-/// no checksums for Parakeet, so these are our own. Each was checked against the checksum Hugging Face lists.
 extension ModelFolder {
-    /// Speech to text: Parakeet TDT 0.6B v3.
     static let parakeet = ModelFolder(
         name: "parakeet-tdt-0.6b-v3",
         repository: "FluidInference/parakeet-tdt-0.6b-v3-coreml", commit: "7dd20fe6b1797d35f5e3307e8b1732d9a178edfe", path: "",
@@ -31,7 +28,6 @@ extension ModelFolder {
             151122 7ec60e05f1b24480736ec0eed40900f4626bce1fa9a60fd700ec7e2a59198735 parakeet_vocab.json
             """)
 
-    /// How English words are pronounced, for Kokoro.
     static let pronunciation = ModelFolder(
         name: "kokoro",
         repository: "FluidInference/kokoro-82m-coreml", commit: "2a6fab11d9a58509115c37b56a82a1b3357893b9", path: "",
@@ -50,7 +46,6 @@ extension ModelFolder {
             10444631 6b36ba313202227d6914ad32cd684a0304bd2757e9ec4158ea7bc36ec40e224e us_lexicon_cache.json
             """)
 
-    /// Her voice: Kokoro 82M, the v3 runtime.
     static let kokoro = ModelFolder(
         name: "kokoro-82m-coreml/ANE-v3/8707eee7982d47e7d8010b20af482dff78ef3ca4/en",
         repository: "FluidInference/kokoro-82m-coreml", commit: "8707eee7982d47e7d8010b20af482dff78ef3ca4", path: "ANE-v3",
@@ -92,7 +87,6 @@ extension ModelFolder {
             28532 8c832ff9daa04c638ec32e39a3edf795612a63e13ff102181e69a918a2551367 manifest.json
             """)
 
-    /// The parts Kokoro shares with its earlier runtime.
     static let kokoroBase = ModelFolder(
         name: "kokoro-82m-coreml/ANE-v3/8707eee7982d47e7d8010b20af482dff78ef3ca4/en/base",
         repository: "FluidInference/kokoro-82m-coreml", commit: "006395f65025af251858b1ab0a7178a6a1e73f9f", path: "ANE",
@@ -120,7 +114,6 @@ extension ModelFolder {
             617 83fc9c3c356e0c4022f9547519a2e0919d0e0e40727a0829d60bb69212e28855 KokoroVocoder.mlpackage/Manifest.json
             """)
 
-    /// A more precise last step, published later.
     package static let kokoroVocoder = ModelFolder(
         name: "kokoro-82m-coreml/ANE-v3/8707eee7982d47e7d8010b20af482dff78ef3ca4/en/base",
         repository: "FluidInference/kokoro-82m-coreml", commit: "89102029b6d998c48a76a613805905a9704f1055", path: "ANE",

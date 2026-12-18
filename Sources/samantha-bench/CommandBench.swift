@@ -2,10 +2,9 @@ import Foundation
 import SamanthaBrain
 import SamanthaCore
 
-/// Twenty turns with the command language, each on a made-up screen.
 enum CommandBench {
     static func run(_ options: Options) async throws {
-        if !options.string("connection", "").isEmpty {
+        if options.string("connection", "deepseek") != "claude" {
             let (brain, name) = try Connections.compatible(options)
             return try await run(brain, name: name)
         }
@@ -66,7 +65,6 @@ enum CommandBench {
                 take(reader.finish())
             } catch {
                 print("  ERROR  \(scenario.name): \(error)")
-                // A bad key or a limit won't fix itself between turns.
                 switch error as? BrainError {
                 case .notConnected, .signedOut, .noCredit, .limitReached: throw error
                 default: break
@@ -94,7 +92,6 @@ enum CommandBench {
     }
 }
 
-/// Whether an app OpenAI hasn't approved can sign in, and one request with a screenshot.
 enum ChatGPTBench {
     static func run(_ options: Options) async throws {
         let (brain, model) = try await Connections.chatGPT(options)

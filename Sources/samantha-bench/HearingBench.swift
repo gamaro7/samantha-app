@@ -3,10 +3,7 @@ import SamanthaCore
 import SamanthaSession
 import SamanthaSpeech
 
-/// Does she understand commands, wake when called, and stay asleep otherwise? Runs recordings through the app's own
-/// listener, faster than they were spoken.
 enum HearingBench {
-    /// Feeds audio and collects what the listener makes of it.
     private static func events(_ listener: Listener, _ samples: [Float], silence seconds: Double = 1.2) async throws {
         let audio = Recordings.inRoom(samples, before: 0.4, then: seconds)
         for offset in stride(from: 0, through: audio.count - Stage.frame, by: Stage.frame) {
@@ -35,8 +32,6 @@ enum HearingBench {
         }
     }
 
-    // MARK: - Commands
-
     static func commands(_ options: Options) async throws {
         let profiles = try Stage.store().profiles
         let (voices, suffix) = voices(options)
@@ -56,9 +51,6 @@ enum HearingBench {
         report("At least 95 of 100 commands understood exactly", right * 100 >= audio.count * 95, "\(right) of \(audio.count)")
     }
 
-    // MARK: - The shortcut
-
-    /// Someone talking before the shortcut is pressed isn't overheard, and a pause while it is held doesn't cut in.
     static func shortcut() async throws {
         let items = ["I left the keys on the kitchen table and then I went to the garden", "Scroll down.", "What's the capital", "of Australia?"]
             .map { Recordings.Item(text: $0, voice: Recordings.voices[0]) }
@@ -87,8 +79,6 @@ enum HearingBench {
         let held = try await texts()
         report("A held shortcut waits through pauses", early.isEmpty && held.count == 1 && Words.normalized(held[0]).suffix(2) == ["of", "australia"], "\(early) \(held)")
     }
-
-    // MARK: - Waking
 
     private static let endings = ["", "", "", "", "Scroll down.", "Open Safari.", "What's the time?", "Show numbers.", "How are you today?", "Stop."]
 
@@ -127,7 +117,6 @@ enum HearingBench {
         }
     }
 
-    /// Hours of other people talking, in which nobody calls her.
     static func falseWakes(_ options: Options) async throws {
         let hours = Double(options.string("hours", "8"))!
         let profiles = try Stage.store().profiles
@@ -157,7 +146,6 @@ enum HearingBench {
         report("All three on: at most 3 false wakes", counts.reduce(0, +) <= 3, "\(counts.reduce(0, +))")
     }
 
-    /// How much of one processor core quiet listening takes. Without the microphone, which is measured in the app.
     static func idle() async throws {
         let listener = try await Listener.load()
         let silence = (0..<(16_000 * 300)).map { _ in Float.random(in: -0.001...0.001) }

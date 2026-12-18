@@ -10,6 +10,7 @@
 *.p12
 *.pfx
 *.pem
+!/Support/release-certificate.pem
 *.key
 *.cer
 *.certSigningRequest

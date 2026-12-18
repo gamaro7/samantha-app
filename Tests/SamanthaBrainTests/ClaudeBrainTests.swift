@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import SamanthaBrain
 
-/// Answers requests from a script instead of the network. Each test uses its own host name.
 final class FakeServer: URLProtocol, @unchecked Sendable {
     struct Reply { var status = 200; var headers: [String: String] = [:]; var chunks: [String] = [] }
     nonisolated(unsafe) private static var replies: [String: Reply] = [:]

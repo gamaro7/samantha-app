@@ -4,8 +4,6 @@ import SamanthaCore
 import SamanthaSession
 import SamanthaSpeech
 
-/// The app's own listening, conversation and voice, with recorded audio in place of the microphone and a clock in
-/// place of the loudspeaker.
 struct Stage {
     static let frame = VoiceDetector.frameSamples
 
@@ -16,7 +14,6 @@ struct Stage {
     let session: Session
     let notes = Notes()
 
-    /// What happened, and when.
     actor Notes {
         var status: Session.Status?
         var commands: [InstantCommand] = []
@@ -32,7 +29,6 @@ struct Stage {
         func clear() { (commands, heard, changedProfile) = ([], [], nil) }
     }
 
-    /// Nothing on this Mac is touched.
     private struct NoHands: Hands {
         let notes: Notes
         func place() async -> String { Snapshot(app: "Notes", window: "Shopping").place }
@@ -73,14 +69,12 @@ struct Stage {
         await output.clear()
     }
 
-    /// Plays audio into her ears at the speed of speech. Returns when its first and last samples were heard.
     @discardableResult
     func hear(_ samples: [Float], silence seconds: Double = 0, until done: () async -> Bool = { false }) async throws
         -> (first: ContinuousClock.Instant, last: ContinuousClock.Instant) {
         let audio = Recordings.inRoom(samples, then: seconds)
         let start = ContinuousClock.now
         for (index, offset) in stride(from: 0, through: audio.count - Self.frame, by: Self.frame).enumerated() {
-            // A frame exists only once its last sample has been heard.
             let heard = start + .milliseconds((index + 1) * VoiceDetector.frameMilliseconds)
             try await Task.sleep(until: heard, tolerance: .zero)
             try await listener.hear(.init(samples: Array(audio[offset..<offset + Self.frame]), heard: heard))
@@ -99,7 +93,6 @@ struct Stage {
     }
 }
 
-/// Takes as long as a loudspeaker would, without a sound.
 actor SilentOutput: SpeechOutput {
     private var queue: [(samples: Int, lead: Int, played: @Sendable () -> Void)] = []
     private var clock: Task<Void, Never>?
@@ -130,7 +123,6 @@ actor SilentOutput: SpeechOutput {
 
     private func run() {
         guard !isHeld else { return }
-        // Silence at the start of a sentence isn't a sound yet, and neither is what she holds back.
         if firstSound == nil, let next = queue.first(where: { $0.lead < $0.samples }) {
             firstSound = .now + .seconds(Double(next.lead) / KokoroVoice.sampleRate)
         }

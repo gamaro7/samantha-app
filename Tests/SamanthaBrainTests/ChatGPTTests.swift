@@ -3,7 +3,6 @@ import Security
 import Testing
 @testable import SamanthaBrain
 
-/// Signs identity tokens the way OpenAI does.
 private struct Signer {
     let key: SecKey
     let id = "key-1"
@@ -13,7 +12,6 @@ private struct Signer {
         key = SecKeyCreateRandomKey(attributes as CFDictionary, nil)!
     }
 
-    /// The public half as a key set, read out of the DER form: SEQUENCE { INTEGER n, INTEGER e }.
     var keys: Data {
         let der = [UInt8](SecKeyCopyExternalRepresentation(SecKeyCopyPublicKey(key)!, nil)! as Data)
         let modulus = Data(der[(der.count - 5 - 256)..<(der.count - 5)])

@@ -6,7 +6,6 @@ import SamanthaSession
 import SamanthaSpeech
 import Synchronization
 
-/// Connects the microphone, her ears, the conversation, her voice and the screen.
 @MainActor
 @Observable
 public final class AppModel {
@@ -14,7 +13,6 @@ public final class AppModel {
         case microphoneRefused, noMicrophone, noAccessibility, shortcutTaken, oldSamantha
         case downloadStopped, downloadDamaged, diskFull(gigabytes: Int), notStarted
 
-        /// She can't work at all until this is solved.
         var stopsHer: Bool {
             switch self {
             case .downloadStopped, .downloadDamaged, .diskFull, .notStarted: true
@@ -23,7 +21,6 @@ public final class AppModel {
         }
     }
 
-    /// Her ears, voice and conversation, once the models are loaded.
     private struct Parts {
         let session: Session
         let listener: Listener
@@ -32,16 +29,13 @@ public final class AppModel {
         let computer: Computer
     }
 
-    /// The profiles, as her ears need them. They are asked from another thread.
     private final class Known: Sendable {
         let profiles: Mutex<[Profile]>
         init(_ profiles: [Profile]) { self.profiles = Mutex(profiles) }
     }
 
-    /// How loud the microphone is now. Read while drawing, so it isn't observed.
     final class Meter: Sendable {
         private let value = Mutex(0.0)
-        /// Falls slowly, so the line doesn't flicker.
         var level: Double { value.withLock { $0 } }
         func add(_ level: Double) { value.withLock { $0 = max(level, $0 * 0.85) } }
     }
@@ -53,14 +47,10 @@ public final class AppModel {
     var problem: Problem?
     private(set) var isTyping = false
     var download: ModelStore.Progress?
-    /// Something worth a few seconds.
     private var brief: Pill?
-    /// She has been thinking for 8 seconds.
     private var isSlow = false
-    /// A new wake phrase that is being tried. Until it is done, nothing that is heard goes to her.
     var trial: WakeTrial?
     var isReady: Bool { parts != nil }
-    /// Setup shows the download itself.
     var isSettingUp = false
 
     @ObservationIgnored let meter = Meter()
@@ -71,7 +61,6 @@ public final class AppModel {
     @ObservationIgnored private var isMicrophoneStale = false
     @ObservationIgnored private var isUpdatingMicrophone = false
     private(set) var isMicrophoneOn = false
-    /// She was called by hand, with the wake phrase switched off.
     @ObservationIgnored private var isCalled = false
     @ObservationIgnored private var briefTimer: Task<Void, Never>?
     @ObservationIgnored private var slowTimer: Task<Void, Never>?
@@ -97,8 +86,6 @@ public final class AppModel {
         set { UserDefaults.standard.set(!newValue, forKey: "muted") }
     }
 
-    // MARK: - Starting
-
     func start() {
         Task { await prepare() }
         Task { for await change in audio.changes { await changed(change) } }
@@ -123,7 +110,6 @@ public final class AppModel {
         }
     }
 
-    /// Downloads what is missing and loads the models. After a failure, `deep` also replaces damaged files.
     private func prepare(deep: Bool = false) async {
         guard parts == nil, !isPreparing else { return }
         isPreparing = true
@@ -149,7 +135,6 @@ public final class AppModel {
             default: .downloadStopped
             }
         }
-        // macOS prepares new models for this Mac once, which takes a while.
         if isFirstTime { show(Pill(.thinking, "Getting ready", detail: "The first time takes a few minutes"), for: nil) }
         do {
             try await load()
@@ -166,7 +151,6 @@ public final class AppModel {
     private func load() async throws {
         let profiles = profiles, known = known
         async let ears = Listener.load { text in Session.isComplete(text, profiles: known.profiles.withLock { $0 }) }
-        // Without her own voice she uses the one built into macOS.
         async let kokoro = try? KokoroVoice.load(voices: Set(profiles.map(\.voice)))
         let listener = try await ears
         let voice = await kokoro, speaker = Speaker(output: audio, voice: voice)
@@ -202,7 +186,6 @@ public final class AppModel {
 
     private func show(_ marks: [Computer.Mark]) { overlay.show(marks, status.profile) }
 
-    /// Without the permission, macOS is asked to offer it, and she says what is missing.
     private func mayAct() -> Bool {
         if Computer.isAllowed {
             if problem == .noAccessibility { problem = nil }
@@ -231,7 +214,6 @@ public final class AppModel {
             }
             monitor?.isWorking = new.isWorking && new.state != .needsYou && Computer.isAllowed
             guard new.state != old.state else { return }
-            // Looked at again each time, because the permission may be new.
             monitor?.isOn = new.state != .asleep && Computer.isAllowed
             slowTimer?.cancel()
             isSlow = false
@@ -252,8 +234,6 @@ public final class AppModel {
         }
     }
 
-    // MARK: - The microphone
-
     func setMuted(_ muted: Bool) {
         wantsMicrophone = !muted
         Task {
@@ -262,8 +242,6 @@ public final class AppModel {
         }
     }
 
-    /// Turns the microphone on or off, as the user wants it. One at a time, and what the user wants is read again
-    /// before it ends, so a press on Mute always wins.
     private func updateMicrophone() async {
         guard let parts else { return }
         isMicrophoneStale = true
@@ -275,7 +253,6 @@ public final class AppModel {
             if problem == .microphoneRefused || problem == .noMicrophone { problem = nil }
             try? await parts.listener.reset()
             var isOn = false
-            // She can answer typed requests while macOS is still asking.
             if wantsMicrophone, !AudioEngine.isMicrophoneAllowed { try? await audio.start(listening: false) }
             if wantsMicrophone {
                 if await !AudioEngine.askForMicrophone() { problem = .microphoneRefused } else if wantsMicrophone {
@@ -286,7 +263,6 @@ public final class AppModel {
                 }
             }
             do {
-                // Her voice still works without it.
                 if !isOn { try await audio.start(listening: false) }
                 await parts.speaker.playAgain()
             } catch { await parts.session.stop() }
@@ -305,8 +281,6 @@ public final class AppModel {
         case .failed: await updateMicrophone()
         }
     }
-
-    // MARK: - What the user does
 
     func shortcut(_ meaning: ShortcutGesture.Meaning) {
         guard let session = parts?.session else {
@@ -328,7 +302,6 @@ public final class AppModel {
         guard let session = parts?.session else { return shortcut(.talk) }
         isCalled = true
         Task {
-            // Permission may have been given or taken away since the last time, or never asked for.
             if wantsMicrophone, !isMicrophoneOn || !AudioEngine.isMicrophoneAllowed { await updateMicrophone() }
             if !isMicrophoneOn {
                 await session.stop()
@@ -339,11 +312,9 @@ public final class AppModel {
         }
     }
 
-    /// Nil when the user closed the field without sending.
     func type(_ text: String?) {
         isTyping = false
         guard let text, let session = parts?.session else { return }
-        // It would cover the answer.
         problem = nil
         Task { await session.typed(text) }
     }
@@ -359,14 +330,11 @@ public final class AppModel {
         }
     }
 
-    // MARK: - Profiles
-
     func save(_ profile: Profile) throws {
         try store.save(profile)
         profilesChanged()
     }
 
-    /// What the earlier version was set to. Done once, before she starts. Returns what to tell the user.
     func bringOverOldSettings(from file: URL = OldSettings.file) -> String? {
         guard !UserDefaults.standard.bool(forKey: "readOldSettings") else { return nil }
         UserDefaults.standard.set(true, forKey: "readOldSettings")
@@ -379,7 +347,6 @@ public final class AppModel {
         return "I brought over the settings of the earlier version.\(rest)"
     }
 
-    /// A built-in one goes back to how it came.
     func delete(_ id: String) throws {
         try store.delete(id)
         profilesChanged()
@@ -403,11 +370,9 @@ public final class AppModel {
             await parts.session.setProfiles(profiles)
             await parts.session.use(habits)
         }
-        // A new voice may have to be fetched, so it is done before she needs it.
         if let kokoro = parts.kokoro { Task.detached(priority: .utility) { for voice in voices { try? await kokoro.prepare(voice) } } }
     }
 
-    /// Says a sentence in a voice. False when the voice couldn't be fetched.
     func tryVoice(_ voice: String, as name: String) async -> Bool {
         guard let parts, let kokoro = parts.kokoro else { return false }
         do { try await kokoro.prepare(voice) } catch { return false }
@@ -415,7 +380,6 @@ public final class AppModel {
         return true
     }
 
-    /// Starts listening for a new wake phrase, or ends that. Nothing that is heard meanwhile goes to an AI.
     func tryPhrase(_ phrase: String?) {
         let wasOn = trial != nil
         trial = phrase.map { WakeTrial($0) }
@@ -432,7 +396,6 @@ public final class AppModel {
         return true
     }
 
-    /// Removes everything she keeps, and quits.
     func deleteEverything() async throws {
         await parts?.session.stop()
         await audio.stop()
@@ -456,8 +419,7 @@ public final class AppModel {
             Task { await session?.dismiss() }
         case .connect, .signIn, .otherAI:
             Task { await session?.dismiss() }
-            // "Sign in again" goes straight to the fields of the one that stopped working.
-            if button == .signIn { ai.edit(ai.connection.provider) }
+            if button == .signIn, let provider = ai.connection?.provider { ai.edit(provider) }
             openSettings(.ai)
         case .dismiss: if problem != nil { problem = nil } else { Task { await session?.dismiss() } }
         case .unmute: setMuted(false)
@@ -474,9 +436,6 @@ public final class AppModel {
         }
     }
 
-    // MARK: - What is shown
-
-    /// Nil keeps it until `hideBrief`.
     private func show(_ pill: Pill, for time: Duration?) {
         briefTimer?.cancel()
         brief = pill
@@ -515,7 +474,6 @@ public final class AppModel {
         }
     }
 
-    /// For the menu.
     var doing: String {
         let name = status.profile.name
         if parts == nil { return "\(name) is getting ready" }
@@ -553,7 +511,6 @@ extension AppModel.Problem {
 }
 
 extension Session.Chime {
-    /// Sounds that come with macOS.
     var sound: String {
         switch self {
         case .awake: "Funk"
@@ -566,7 +523,6 @@ extension Session.Chime {
     }
 }
 
-/// Nothing is done on the Mac before the permission is there. The first time, macOS is asked to offer it.
 private struct GuardedHands: Hands {
     let computer: Computer
     let mayAct: @Sendable () async -> Bool
@@ -581,7 +537,6 @@ private struct GuardedHands: Hands {
     func answer() async -> AssistantAnswer? { await computer.answer() }
     func photograph() async throws -> Photograph { try await computer.photograph() }
     func perform(_ command: InstantCommand, for request: UserRequest) async -> ActionOutcome {
-        // The pill already says what is missing.
         await mayAct() ? await computer.perform(command, for: request) : .done
     }
     func perform(_ action: Action, for request: UserRequest) async -> ActionOutcome {

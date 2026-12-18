@@ -9,7 +9,6 @@ enum ParakeetBench {
         let units = options.string("units", "ane")
         let clips = try LibriSpeech.clips("dev-clean").filter { (2.0...5.0).contains($0.seconds) }
         guard clips.count >= runs else { throw BenchError("Only \(clips.count) clips of 2 to 5 s") }
-        // Spread over the whole set, so many speakers are heard.
         let step = clips.count / runs
         let chosen = (0..<runs).map { clips[$0 * step] }
 

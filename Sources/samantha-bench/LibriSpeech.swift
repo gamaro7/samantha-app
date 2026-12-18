@@ -1,7 +1,6 @@
 import AVFoundation
 import Foundation
 
-/// Public-domain read speech from openslr.org/12, unpacked in `models-local/librispeech`.
 enum LibriSpeech {
     struct Clip {
         let url: URL
@@ -11,7 +10,6 @@ enum LibriSpeech {
 
     static var root: URL { URL(filePath: FileManager.default.currentDirectoryPath).appending(path: "models-local/librispeech/LibriSpeech") }
 
-    /// Every clip of a set, in a fixed order.
     static func clips(_ set: String) throws -> [Clip] {
         let folder = root.appending(path: set)
         guard let files = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil) else {
@@ -39,7 +37,6 @@ enum LibriSpeech {
         return clips
     }
 
-    /// 16 kHz mono samples. LibriSpeech is already in that format.
     static func samples(_ clip: Clip) throws -> [Float] {
         let file = try AVAudioFile(forReading: clip.url, commonFormat: .pcmFormatFloat32, interleaved: false)
         guard file.processingFormat.sampleRate == 16_000, file.processingFormat.channelCount == 1,

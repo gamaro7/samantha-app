@@ -1,5 +1,3 @@
-/// The words of a sentence while it is still being said. A word is settled once two passes in a row agree on it,
-/// and settled words never change on screen.
 public struct LiveText: Equatable, Sendable {
     public private(set) var settled: [String] = []
     public private(set) var changing: [String] = []
@@ -12,18 +10,15 @@ public struct LiveText: Equatable, Sendable {
     public var text: String { (settled + changing).joined(separator: " ") }
     public var isEmpty: Bool { settled.isEmpty && changing.isEmpty }
 
-    /// Adds the result of one more pass over the same audio.
     public mutating func add(_ pass: String) {
         let words = Self.words(pass)
         var agreed = zip(words, previous).prefix { Words.normalized($0) == Words.normalized($1) }.count
-        // The last word may have been cut off halfway.
         agreed = min(agreed, words.count - 1)
         if agreed > settled.count { settled += words[settled.count..<agreed] }
         changing = Array(words.dropFirst(settled.count))
         previous = words
     }
 
-    /// Without its first `count` words.
     public func dropping(_ count: Int) -> LiveText {
         var rest = self
         rest.settled = Array(settled.dropFirst(count))

@@ -1,6 +1,5 @@
 import AVFoundation
 
-/// Changes the sample rate of a mono stream, keeping its state between calls.
 public final class Resampler {
     private let converter: AVAudioConverter
     private let input: AVAudioFormat
@@ -12,7 +11,6 @@ public final class Resampler {
         converter = AVAudioConverter(from: input, to: output)!
     }
 
-    /// `isLast` also returns what the filter is still holding.
     public func convert(_ samples: [Float], isLast: Bool = false) throws -> [Float] {
         guard !samples.isEmpty || isLast else { return [] }
         let source = AVAudioPCMBuffer.mono(samples, input)
@@ -44,6 +42,5 @@ extension AVAudioPCMBuffer {
         return buffer
     }
 
-    /// The first channel.
     var samples: [Float] { Array(UnsafeBufferPointer(start: floatChannelData![0], count: Int(frameLength))) }
 }
