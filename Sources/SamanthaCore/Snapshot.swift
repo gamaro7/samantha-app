@@ -11,7 +11,7 @@ public struct Snapshot: Equatable, Sendable {
         public let role: String
         public let label: String
         public let value: String?
-        public let isEnabled: Bool
+        let isEnabled: Bool
         public let at: Spot?
 
         public init(_ number: Int, _ role: String, _ label: String, value: String? = nil, isEnabled: Bool = true, at: Spot? = nil) {
@@ -24,17 +24,17 @@ public struct Snapshot: Equatable, Sendable {
         }
     }
 
-    public static let maxControls = 120
+    static let maxControls = 120
     public static let unread = "Controls: not read yet"
     public static let page = "page"
     static let maxLabel = 80
     static let maxValue = 200
 
     public var app: String
-    public var window: String
+    var window: String
     public var focused: Int?
     public var controls: [Control]
-    public var unlisted = 0
+    var unlisted = 0
     public var textDigest = 0
     public var imageSize: (width: Int, height: Int)? {
         get { size.map { ($0.width, $0.height) } }
@@ -88,13 +88,12 @@ public struct Snapshot: Equatable, Sendable {
         "\(called(line)): \(result.replacing("\n", with: "\n  "))"
     }
 
-    public static func called(_ line: String) -> String { line.count > 120 ? line.prefix(119) + "…" : line }
+    public static func called(_ line: String) -> String { line.cut(to: 120) }
 
     public static func quote(_ text: String, _ limit: Int) -> String {
-        let short = text.count > limit ? text.prefix(limit - 1) + "…" : Substring(text)
         let encoder = JSONEncoder()
         encoder.outputFormatting = .withoutEscapingSlashes
-        guard let data = try? encoder.encode(String(short)) else { return "\"\"" }
+        guard let data = try? encoder.encode(text.cut(to: limit)) else { return "\"\"" }
         return String(decoding: data, as: UTF8.self)
             .replacing("\u{2028}", with: "\\u2028").replacing("\u{2029}", with: "\\u2029")
     }

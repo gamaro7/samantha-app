@@ -14,7 +14,7 @@ public struct Lesson: Codable, Equatable, Identifiable, Sendable {
 }
 
 public actor Lessons {
-    public static let learnedKept = 100
+    static let learnedKept = 100
     static let stepsKept = 8
     static let shown = 3
     static let longest = 300
@@ -67,20 +67,20 @@ public actor Lessons {
         store()
     }
 
-    public func fitting(_ request: String) -> [Lesson] {
+    func fitting(_ request: String) -> [Lesson] {
         kept.map { (likeness: RequestKind.likeness(request, $0.when), lesson: $0) }
             .filter { $0.likeness >= 2 }
             .sorted { ($0.likeness, $0.lesson.isTaught ? 1 : 0, $0.lesson.at) > ($1.likeness, $1.lesson.isTaught ? 1 : 0, $1.lesson.at) }
             .prefix(Self.shown).map(\.lesson)
     }
 
-    public static func written(_ lessons: [Lesson]) -> String {
+    static func written(_ lessons: [Lesson]) -> String {
         lessons.map { "\(Snapshot.quote($0.when, longest)): \($0.how)" + ($0.isTaught ? " (taught by the user)" : " (worked before)") }.joined(separator: "\n")
     }
 
     private static func trimmed(_ text: String) -> String {
         let line = text.split(whereSeparator: \.isNewline).joined(separator: " ").trimmingCharacters(in: .whitespaces)
-        return line.count > longest ? String(line.prefix(longest - 1)) + "…" : line
+        return line.cut(to: longest)
     }
 
     private func store() { OwnFile.write(kept, to: file) }

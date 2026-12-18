@@ -8,13 +8,13 @@ public struct ScreenTree: Sendable {
         public var title: String
         public var description: String
         public var placeholder: String
-        public var help: String
+        var help: String
         public var value: String?
         public var frame: CGRect
-        public var isEnabled: Bool
-        public var url: URL?
-        public fileprivate(set) var parent: Int?
-        public fileprivate(set) var children: [Int] = []
+        var isEnabled: Bool
+        var url: URL?
+        fileprivate(set) var parent: Int?
+        fileprivate(set) var children: [Int] = []
 
         public init(
             _ role: String, subrole: String = "", title: String = "", description: String = "", placeholder: String = "", help: String = "",
@@ -73,7 +73,7 @@ public struct ScreenTree: Sendable {
         "button", "link", "checkbox", "switch", "radio button", "tab", "pop-up button", "menu button", "disclosure triangle", "menu item", "menu",
         "color", "stepper",
     ]
-    private static let fields: Set<String> = ["text field", "text area", "search field", "combo box", "slider", "date", "time"]
+    private static let fields = ActionContext.Target.textRoles.union(["slider"])
     private static let texts: Set<String> = ["text", "heading"]
 
     private func innerText(_ index: Int, limit: Int = 2_000) -> String {
@@ -105,7 +105,7 @@ public struct ScreenTree: Sendable {
 
     private func isArea(_ index: Int) -> Bool { ["AXWindow", "AXWebArea", "AXApplication"].contains(nodes[index].role) }
 
-    public func isWeb(_ index: Int) -> Bool { nodes[index].role == "AXWebArea" || ancestors(index).contains { nodes[$0].role == "AXWebArea" } }
+    func isWeb(_ index: Int) -> Bool { nodes[index].role == "AXWebArea" || ancestors(index).contains { nodes[$0].role == "AXWebArea" } }
 
     public var hasPage: Bool { nodes.contains { $0.role == "AXWebArea" } }
 

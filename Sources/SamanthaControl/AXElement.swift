@@ -17,7 +17,7 @@ public struct AXElement: @unchecked Sendable, Hashable {
         return AXElement(AXUIElementCreateApplication(pid))
     }
 
-    public var pid: pid_t? {
+    var pid: pid_t? {
         var pid: pid_t = 0
         return AXUIElementGetPid(raw, &pid) == .success ? pid : nil
     }
@@ -35,7 +35,7 @@ public struct AXElement: @unchecked Sendable, Hashable {
         return AXUIElementCopyAttributeValue(raw, kAXRoleAttribute as CFString, &result) != .cannotComplete
     }
 
-    public func string(_ attribute: String) -> String? { value(attribute) as? String }
+    func string(_ attribute: String) -> String? { value(attribute) as? String }
     public func bool(_ attribute: String) -> Bool? { value(attribute) as? Bool }
 
     public func element(_ attribute: String) -> AXElement? {
@@ -62,11 +62,11 @@ public struct AXElement: @unchecked Sendable, Hashable {
         return AXUIElementCopyElementAtPosition(raw, Float(point.x), Float(point.y), &found) == .success ? found.map(AXElement.init) : nil
     }
 
-    public var parent: AXElement? { element(kAXParentAttribute) }
+    var parent: AXElement? { element(kAXParentAttribute) }
 
     public var role: String { string(kAXRoleAttribute) ?? "" }
     public var subrole: String { string(kAXSubroleAttribute) ?? "" }
-    public var children: [AXElement] { elements(kAXChildrenAttribute) }
+    var children: [AXElement] { elements(kAXChildrenAttribute) }
     public var text: String? { string(kAXValueAttribute) }
 
     var visibleText: String? {
@@ -112,9 +112,9 @@ public struct AXElement: @unchecked Sendable, Hashable {
     }
 
     @discardableResult
-    public func perform(_ action: String) -> AXError { AXUIElementPerformAction(raw, action as CFString) }
+    func perform(_ action: String) -> AXError { AXUIElementPerformAction(raw, action as CFString) }
 
-    public func can(_ action: String) -> Bool {
+    func can(_ action: String) -> Bool {
         var names: CFArray?
         return AXUIElementCopyActionNames(raw, &names) == .success && (names as? [String])?.contains(action) == true
     }
@@ -132,11 +132,6 @@ public struct AXElement: @unchecked Sendable, Hashable {
 }
 
 extension AXElement {
-    public func wakeAccessibility() {
-        set("AXManualAccessibility", kCFBooleanTrue)
-        if value("AXManualAccessibility") == nil { set("AXEnhancedUserInterface", kCFBooleanTrue) }
-    }
-
     var firstPage: URL? {
         descendants(limit: 400, within: .milliseconds(150)).first { $0.role == "AXWebArea" }?.value(kAXURLAttribute) as? URL
     }

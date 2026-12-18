@@ -2,6 +2,7 @@ import SamanthaBrain
 import SamanthaControl
 import SamanthaCore
 import SamanthaSession
+import SamanthaSpeech
 import SwiftUI
 
 @MainActor
@@ -93,10 +94,12 @@ package enum Pictures {
             place.tab = tab
             pictures.append(("history-\(tab.rawValue.lowercased())", draw(HistoryView(model: model, place: place, days: days, notes: notes).frame(width: 640, height: 560), scheme)))
         }
+        let bytes = { (folders: [ModelFolder]) in folders.flatMap(\.files).reduce(0) { $0 + $1.bytes } }
+        let total = bytes(ModelStore.folders), hearing = bytes(ModelStore.folders.filter { ModelStore.hearing.contains($0.name) })
         for step in 0..<5 {
             let place = SetupWindow.Place()
             place.step = step
-            model.download = step == 2 ? .init(done: 615_000_000, total: 863_000_000, hearing: 483_000_000) : nil
+            model.download = step == 2 ? .init(done: hearing + (total - hearing) / 3, total: total, hearing: hearing) : nil
             pictures.append(("setup-\(step + 1)", draw(SetupView(model: model, place: place), scheme)))
         }
         return pictures
@@ -134,12 +137,12 @@ package enum Pictures {
         })
         .environment(\.colorScheme, .light)
         .environment(\.isGlassAvailable, false)
-        return png(scene)
+        return png(scene, scale: 2)
     }
 
-    static func png(_ view: some View) -> Data? {
+    package static func png(_ view: some View, scale: Double) -> Data? {
         let renderer = ImageRenderer(content: view)
-        renderer.scale = 2
+        renderer.scale = scale
         guard let image = renderer.cgImage else { return nil }
         return NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
     }

@@ -6,6 +6,20 @@ import Testing
 @testable import SamanthaCore
 
 @Suite struct ControlTests {
+    @Test func theAIDoesNothingInAnAppSheNeverLooksAt() {
+        let anywhere: [Action] = [.open("Notes"), .wait(milliseconds: 500), .window(app: "1Password", .left)]
+        let nowhere: [Action] = [
+            .key(KeyCombo([.cmd], "c")), .copy, .paste, .menu(["Edit", "Copy"]), .type(control: nil, text: "x"), .write(app: "1Password", text: "x", send: false),
+            .press(control: 1), .click(x: 1, y: 1, .left), .scroll(control: nil, .down, pixels: 100), .drag(fromX: 1, fromY: 1, toX: 2, toY: 2), .hover(control: 1),
+            .select(control: 1, option: "x"), .read(control: 1), .run("ls"),
+        ]
+        for action in anywhere + nowhere {
+            #expect(Computer.mayAct(action, from: .ai, inHiddenApp: true) == anywhere.contains(action))
+            #expect(Computer.mayAct(action, from: .ai, inHiddenApp: false))
+            #expect(Computer.mayAct(action, from: .user, inHiddenApp: true))
+        }
+    }
+
     @Test func aYesStandsWhileOnlyLiveTextAroundItChanges() {
         let app = App(pid: 1, name: "Brave Browser", bundle: "com.brave.Browser", isBrowser: true, isChromium: true, isElectron: false)
         func aim(page: String, nearby: String, label: String = "WhatsApp") -> Computer.Aim {

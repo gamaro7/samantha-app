@@ -34,7 +34,7 @@ final class MenuBarItem: NSObject, NSMenuDelegate {
                 ink = isDark ? NSColor(white: 0, alpha: 0.85) : .white
             }
             let wave = NSBezierPath()
-            let points = Loop.line(Loop.Pose(turn: 0.1, tilt: 0.08), in: CGRect(x: 3, y: 4.5, width: 18, height: 9))
+            let points = Loop.line(Loop.small, in: CGRect(x: 3, y: 4.5, width: 18, height: 9))
             wave.move(to: points[0])
             points.dropFirst().forEach(wave.line)
             wave.close()
@@ -75,8 +75,8 @@ final class MenuBarItem: NSObject, NSMenuDelegate {
         }
         menu.addItem(.separator())
         if model.status.state != .asleep { _ = add("Go to sleep") { model.sleep() } }
-        _ = add(model.isMuted ? "Unmute" : "Mute") { model.setMuted(!model.isMuted) }
-        _ = add("Type a request…", model.isReady ? { model.shortcut(.type) } : nil)
+        _ = add(model.isMuted ? "Unmute" : "Mute", key: "m") { model.setMuted(!model.isMuted) }
+        _ = add("Type a request…", key: "t", model.isReady ? { model.shortcut(.type) } : nil)
         let profiles = NSMenu()
         profiles.autoenablesItems = false
         for profile in model.profiles {
@@ -84,7 +84,7 @@ final class MenuBarItem: NSObject, NSMenuDelegate {
         }
         add("Profile") {}.submenu = profiles
         menu.addItem(.separator())
-        _ = add("History…") { model.openHistory(.conversations) }
+        _ = add("History…", key: "y") { model.openHistory(.conversations) }
         _ = add("Settings…", key: ",") { model.openSettings(nil) }
         _ = add("Help") { model.openSettings(.help) }
         if case .newer(let version, let page) = model.updates.state { _ = add("Version \(version) is available…") { NSWorkspace.shared.open(page) } }

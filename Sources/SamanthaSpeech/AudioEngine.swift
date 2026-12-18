@@ -28,7 +28,7 @@ public actor AudioEngine: SpeechOutput {
         case failed
     }
 
-    public static let listeningRate = 16_000.0
+    static let listeningRate = 16_000.0
 
     public nonisolated let frames: AsyncStream<Frame>
     public nonisolated let changes: AsyncStream<Change>

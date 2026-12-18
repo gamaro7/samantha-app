@@ -42,7 +42,6 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
     }
 
     private final class Bin: NSView {
-        var took: () -> Void = {}
         override func mouseUp(with event: NSEvent) {}
     }
 
@@ -274,7 +273,6 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
             let other = NSWindow(contentRect: NSRect(x: 60, y: 60, width: 300, height: 200), styleMask: [.titled, .closable], backing: .buffered, defer: false)
             (other.title, other.isReleasedWhenClosed, second) = ("Second", false, other)
             other.makeKeyAndOrderFront(nil)
-        case "quit": exit(0)
         case "chat": isChat = true
         case "freeze":
             note("told freeze")

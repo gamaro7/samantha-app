@@ -1,12 +1,12 @@
 import Foundation
 
 public struct Profile: Codable, Equatable, Identifiable, Sendable {
-    public var schema: Int
+    var schema: Int
     public var id: String
     public var name: String
     public var wakePhrase: String
     public var wakeVariants: [String]
-    public var sleepPhrases: [String]
+    var sleepPhrases: [String]
     public var goodbye: String { "Goodbye \(name)" }
     public var pronouns: Pronouns { SpokenVoice[voice]?.isFemale == false ? .he : .she }
     public var voice: String
@@ -17,9 +17,9 @@ public struct Profile: Codable, Equatable, Identifiable, Sendable {
 }
 
 public struct Pronouns: Equatable, Sendable {
-    public let subject: String, object: String
-    public static let she = Pronouns(subject: "she", object: "her")
-    public static let he = Pronouns(subject: "he", object: "him")
+    public let subject: String, object: String, possessive: String
+    static let she = Pronouns(subject: "she", object: "her", possessive: "her")
+    static let he = Pronouns(subject: "he", object: "him", possessive: "his")
 }
 
 public enum ProfileError: Error, Equatable {
@@ -30,8 +30,8 @@ public enum ProfileError: Error, Equatable {
 }
 
 extension Profile {
-    public static let currentSchema = 1
-    public static let maxFileBytes = 64 * 1024
+    static let currentSchema = 1
+    static let maxFileBytes = 64 * 1024
     public static let maxPersonalityCharacters = 2_000
 
     public static func load(from data: Data) throws -> Profile {

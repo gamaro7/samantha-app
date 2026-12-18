@@ -2,9 +2,9 @@ import FluidAudio
 import Foundation
 
 public actor Transcriber {
-    public struct Transcript: Sendable {
-        public let text: String
-        public let wordEnds: [Double]
+    struct Transcript: Sendable {
+        let text: String
+        let wordEnds: [Double]
     }
 
     private let manager: AsrManager
@@ -24,7 +24,7 @@ public actor Transcriber {
 
     public func text(_ samples: [Float]) async throws -> String { try await transcribe(samples).text }
 
-    public func transcribe(_ samples: [Float]) async throws -> Transcript {
+    func transcribe(_ samples: [Float]) async throws -> Transcript {
         let padded = samples + [Float](repeating: 0, count: 16_000)
         var state = TdtDecoderState.make(decoderLayers: layers)
         let result = try await manager.transcribe(padded, decoderState: &state, language: .english)

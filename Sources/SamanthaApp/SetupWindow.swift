@@ -41,7 +41,7 @@ final class SetupWindow {
     private func closed() {
         guard place.step > 0 else { return NSApp.terminate(nil) }
         model.isSettingUp = false
-        UserDefaults.standard.set(true, forKey: "isSetUp")
+        if place.step > 1 { UserDefaults.standard.set(true, forKey: "isSetUp") }
         model.greet()
     }
 }

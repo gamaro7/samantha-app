@@ -2,8 +2,7 @@ import Foundation
 import Testing
 @testable import SamanthaCore
 
-private let store = try! ProfileStore(builtIn: URL(filePath: #filePath)
-    .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appending(path: "Profiles"))
+private let store = try! ProfileStore(builtIn: builtIn)
 private let samantha = store["samantha"]!, jarvis = store["jarvis"]!, alfred = store["alfred"]!
 
 @Suite struct WakePhraseTests {
@@ -216,6 +215,13 @@ private let samantha = store["samantha"]!, jarvis = store["jarvis"]!, alfred = s
     private let start = ContinuousClock.now
     private func at(_ milliseconds: Int) -> ContinuousClock.Instant { start + .milliseconds(milliseconds) }
 
+    @Test func aTapTypesWhileMuted() {
+        #expect(ShortcutGesture.Meaning.talk.whenMuted(true) == .type)
+        #expect(ShortcutGesture.Meaning.talk.whenMuted(false) == .talk)
+        #expect(ShortcutGesture.Meaning.type.whenMuted(false) == .type)
+        #expect(ShortcutGesture.Meaning.finish.whenMuted(true) == .finish)
+    }
+
     @Test func tapHoldAndDoubleTap() {
         var gesture = ShortcutGesture()
         #expect(gesture.press(at: at(0)) == .talk)
@@ -228,33 +234,5 @@ private let samantha = store["samantha"]!, jarvis = store["jarvis"]!, alfred = s
         #expect(gesture.press(at: at(2_400)) == .type)
         #expect(gesture.release(at: at(2_500)) == nil)
         #expect(gesture.press(at: at(2_600)) == .talk)
-    }
-}
-
-@Suite struct ProfileStoreTests {
-    @Test func builtInsComeFirstAndOwnFilesShadowThem() throws {
-        let own = URL.temporaryDirectory.appending(path: UUID().uuidString)
-        try FileManager.default.createDirectory(at: own, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: own) }
-        var edited = jarvis
-        edited.voice = "bm_daniel"
-        var mine = samantha
-        (mine.id, mine.name, mine.wakePhrase) = ("friday", "Friday", "Hey Friday")
-        try JSONEncoder().encode(edited).write(to: own.appending(path: "jarvis.json"))
-        try JSONEncoder().encode(mine).write(to: own.appending(path: "friday.json"))
-        try Data("broken".utf8).write(to: own.appending(path: "broken.json"))
-        let profiles = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appending(path: "Profiles")
-        let store = try ProfileStore(builtIn: profiles, own: own)
-        #expect(store.profiles.map(\.id) == ["samantha", "jarvis", "alfred", "friday"])
-        #expect(store["jarvis"]?.voice == "bm_daniel")
-        #expect(throws: ProfileError.unreadable) { try ProfileStore(builtIn: own) }
-    }
-
-    @Test func accentsCanBeRead() {
-        for color in store.profiles.map(\.accentColor) + ["#000000", "#FFFFFF", "#FFFF00", "#808080"] {
-            let accent = Accent(color)
-            #expect(accent.onLight.contrast(with: Accent.lightBackground) >= 4.4, "\(color)")
-            #expect(accent.onDark.contrast(with: Accent.darkBackground) >= 5.9, "\(color)")
-        }
     }
 }

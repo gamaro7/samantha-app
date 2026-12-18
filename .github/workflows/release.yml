@@ -46,8 +46,13 @@ jobs:
       - name: Check the signatures and the disk image
         run: |
           codesign --verify --strict --deep dist/Samantha.app
-          codesign -dvv dist/Samantha.app 2>&1 | grep -F "Authority=Samantha Release Signing"
           codesign -dvv dist/Samantha.app 2>&1 | grep -F "flags=0x10000(runtime)"
+          expected=$(openssl x509 -in Support/release-certificate.pem -outform der | shasum -a 256 | cut -d' ' -f1)
+          for signed in dist/Samantha.app dist/Samantha.dmg; do
+            codesign -d --extract-certificates="$RUNNER_TEMP/certificate" "$signed"
+            test "$(shasum -a 256 < "$RUNNER_TEMP/certificate0" | cut -d' ' -f1)" = "$expected"
+          done
+          echo "Certificate fingerprint: $expected"
           hdiutil verify dist/Samantha.dmg
           shasum -a 256 dist/Samantha.dmg
       - name: Draft the release

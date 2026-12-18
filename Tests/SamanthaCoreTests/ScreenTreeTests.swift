@@ -88,7 +88,7 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
             $0.add(node("AXButton", "Send", frame: CGRect(x: 100, y: 50, width: 40, height: 20)), to: top)
             $0.add(node("AXButton", "Off screen", frame: CGRect(x: 790, y: 590, width: 40, height: 40)), to: top)
         }
-        let map = ScreenMap(display: 1, area: window, scale: 2, longEdge: 1_600)
+        let map = ScreenMap(area: window, scale: 2, longEdge: 1_600)
         let snapshot = screen.snapshot(app: "Mail", window: "", area: CGRect(x: 0, y: 0, width: 900, height: 700), map: map).snapshot
         #expect(snapshot.controls.map(\.at) == [.init(x: 240, y: 120), nil])
         #expect(snapshot.text.contains("#1 button \"Send\" @240,120\n#2 button \"Off screen\""))

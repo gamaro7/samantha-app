@@ -2,12 +2,8 @@ import Foundation
 import Testing
 @testable import SamanthaCore
 
-private let profilesFolder = URL(filePath: #filePath)
-    .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-    .appending(path: "Profiles")
-
 private func fileData(_ id: String) throws -> Data {
-    try Data(contentsOf: profilesFolder.appending(path: "\(id).json"))
+    try Data(contentsOf: builtIn.appending(path: "\(id).json"))
 }
 
 private func edited(_ changes: [String: Any]) throws -> Data {
@@ -36,6 +32,12 @@ private func edited(_ changes: [String: Any]) throws -> Data {
             #expect(!rules.contains("never say"))
             #expect(!rules.contains("never mention"))
         }
+    }
+
+    @Test(arguments: [("samantha", "she", "her", "her"), ("jarvis", "he", "him", "his")])
+    func pronounsFollowTheVoice(id: String, subject: String, object: String, possessive: String) throws {
+        let pronouns = try Profile.load(from: fileData(id)).pronouns
+        #expect([pronouns.subject, pronouns.object, pronouns.possessive] == [subject, object, possessive])
     }
 
     @Test func survivesSavingAndLoading() throws {

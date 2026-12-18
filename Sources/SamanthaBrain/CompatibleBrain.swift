@@ -1,16 +1,16 @@
 import Foundation
 
-public struct CompatibleBrain: Brain {
-    public struct Server: Equatable, Sendable {
+struct CompatibleBrain: Brain {
+    struct Server: Equatable, Sendable {
         enum Dialect: Sendable { case deepSeek, openAI }
 
         let base: URL
         let fast: String, smart: String
         let dialect: Dialect
 
-        public static let deepSeek = Server(
+        static let deepSeek = Server(
             base: URL(string: "https://api.deepseek.com")!, fast: "deepseek-flash", smart: "deepseek-flash", dialect: .deepSeek)
-        public static let openAI = Server(
+        static let openAI = Server(
             base: URL(string: "https://api.openai.com/v1")!, fast: "gpt-6-luna", smart: "gpt-6.1-terra", dialect: .openAI)
     }
 
@@ -20,7 +20,7 @@ public struct CompatibleBrain: Brain {
     private let key: @Sendable () throws -> String
     private let runner = TurnRunner()
 
-    public init(_ server: Server, isSmart: Bool = false, key: @escaping @Sendable () throws -> String) {
+    init(_ server: Server, isSmart: Bool = false, key: @escaping @Sendable () throws -> String) {
         self.init(server, isSmart: isSmart, events: EventStream(), key: key)
     }
 
@@ -28,11 +28,11 @@ public struct CompatibleBrain: Brain {
         (self.server, self.isSmart, self.events, self.key) = (server, isSmart, events, key)
     }
 
-    public func prepare(instructions: String, tools: Toolset?) async throws {
+    func prepare(instructions: String, tools: Toolset?) async throws {
         try await events.check(request("models"), failure: Self.failure)
     }
 
-    public func turn(_ input: TurnInput) -> AsyncThrowingStream<BrainEvent, Error> {
+    func turn(_ input: TurnInput) -> AsyncThrowingStream<BrainEvent, Error> {
         runner.stream { continuation in
             var usage: Usage?, ending: String?, calls: [Int: Tools.Call] = [:], current: Int?, reply = Tools.Reply(usesTools: input.tools != nil)
             func endCall() {
@@ -82,7 +82,7 @@ public struct CompatibleBrain: Brain {
         }
     }
 
-    public func interrupt() async { await runner.cancel() }
+    func interrupt() async { await runner.cancel() }
 
     func body(_ input: TurnInput) -> [String: Any] {
         var messages: [[String: Any]] = [["role": server.dialect == .openAI ? "developer" : "system", "content": input.instructions]]
@@ -152,10 +152,10 @@ public struct CompatibleBrain: Brain {
 
     private static func named(_ error: [String: Any], status: Int, retryAfter: TimeInterval?) -> BrainError {
         let names = Set([error["code"], error["type"]].compactMap { $0 as? String })
-        if status == 402 || !names.isDisjoint(with: outOfCredit) { return .noCredit }
-        if status == 429 || names.contains("rate_limit_exceeded") || names.contains("slow_down") { return .limitReached(retryAfter: retryAfter) }
-        if status == 401 || names.contains("invalid_api_key") { return .keyRejected }
-        if status >= 500 || names.contains("server_error") { return .unavailable }
-        return .failed(status: status, message: error["message"] as? String ?? "")
+        let meant = status == 402 || !names.isDisjoint(with: outOfCredit) ? 402
+            : status == 429 || names.contains("rate_limit_exceeded") || names.contains("slow_down") ? 429
+            : status == 401 || names.contains("invalid_api_key") ? 401
+            : names.contains("server_error") ? 500 : status
+        return .http(meant, message: error["message"] as? String ?? "", retryAfter: retryAfter)
     }
 }

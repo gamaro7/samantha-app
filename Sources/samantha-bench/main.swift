@@ -18,7 +18,7 @@ Without permissions:
   falsewakes [--hours 8]                                        other people talking for hours
   idle                                                          processor time while nobody speaks
   queue                                                         skipping and changing devices at random moments
-  downloads [--all]                                             cut off, damaged, offline and full disk. --all also fetches every model, 1.3 GB
+  downloads [--all]                                             cut off, damaged, offline and full disk. --all also fetches every model, about 920 MB
   pictures  --to FOLDER                                         the pill in every state, as images
   icon      --to FOLDER.iconset                                 the app icon at every size, for iconutil
   dmg-background --to FOLDER                                    the disk image window, at 1x and 2x
@@ -27,7 +27,7 @@ Without permissions:
 
 From the signed developer tool, `make bench-app`. It reads the key saved in Samantha's settings, and needs its own permissions:
   ai        --connection deepseek|openai [--model fast|smart] [--picture FILE]
-                                                                20 turns with the tools, with a screenshot every turn if given
+                                                                21 turns with the tools, with a screenshot every turn if given
   ai        --connection claude [--model haiku|sonnet|opus] [--thinking both]
   check     --connection claude|deepseek|openai                 one small request, to check the key
   memory    --connection … [--model …]                          six conversations kept as notes, merged, then recalled
@@ -35,10 +35,11 @@ From the signed developer tool, `make bench-app`. It reads the key saved in Sama
   tasks     --connection … [--model …] [--as samantha|jarvis|alfred|both|all] [--times N] [--case NAME] [--show all] [--learning off]
             [--context short|long] [--speaking "an extra speaking rule"]
                                                                 whole tasks on a simulated Mac, checked by what really happened
-  echo      [--device NAME] [--cues 20] [--minutes 10]          interrupting her over music
+  echo      [--device LABEL] [--cancel on|off] [--cues 20] [--minutes 10]
+                                                                interrupting her over music, through the Mac's default microphone and speakers. LABEL names them in the log
   e2e                                                           clicks, keys, questions, stop and takeover in a dummy app
   seeing    --connection … [--model …] [--times 2] [--save FOLDER] [--show all]
-                                                                the AI works the dummy app from real screenshots, and without them
+                                                                the AI works the dummy app from real screenshots
   probe     [--app NAME] [--dump]                               find, fill and check the input of other apps
 
   --connection fake [--delay MS]                                a stand-in AI with no key, to check a test runs
@@ -73,9 +74,6 @@ do {
     case "dmg-background": try drawDiskImageBackground(to: URL(filePath: options.string("to", ".")))
     case "readme-pictures": try drawReadmePictures(to: URL(filePath: options.string("to", ".")))
     case "network": await ConnectionSpeed.show(options)
-    case "icon-poses":
-        let numbers = { (key: String, fallback: String) in options.string(key, fallback).split(separator: ",").compactMap { Double($0) } }
-        try drawIconPoses(to: URL(filePath: options.string("to", ".")), turns: numbers("turns", "0,0.3,0.6,0.9,1.2"), tilts: numbers("tilts", "0.2,0.42"))
     case "ai": try await CommandBench.run(options)
     case "check":
         let (brain, name) = try Connections.brain(options)

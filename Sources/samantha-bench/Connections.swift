@@ -1,4 +1,5 @@
 import Foundation
+import SamanthaApp
 import SamanthaBrain
 import SamanthaCore
 
@@ -32,7 +33,7 @@ enum Connections {
         }
         guard let provider = providers[options.string("connection", "")] else { throw BenchError("Use --connection claude, deepseek, openai or fake") }
         let connection = Connection(provider, isSmart: options.string("model", "fast") == "smart")
-        return (connection.brain(key: try savedKey(connection.keyAccount)), "\(provider == .deepSeek ? "DeepSeek" : "OpenAI")\(connection.isSmart ? " Smart" : "")")
+        return (connection.brain(key: try savedKey(connection.keyAccount)), "\(provider.name)\(connection.isSmart ? " Smart" : "")")
     }
 }
 

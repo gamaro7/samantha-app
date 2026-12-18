@@ -2,7 +2,7 @@ import Foundation
 import SamanthaCore
 
 public actor Listener: Ears {
-    private static let rate = 16_000
+    private static let rate = Int(AudioEngine.listeningRate)
     private static let lead = rate / 2
     private static let interval = rate / 4
     private static let longest = rate * 14

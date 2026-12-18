@@ -256,14 +256,23 @@ enum EndToEnd {
             try await fixture.front()
             await fixture.tell("clear")
             let at = try await middle("Say hello")
+            let hello = try await number("Say hello")
             var rules = ControlRules()
             rules.neverSeen = [Fixture.identifier]
             await computer.use(rules)
-            let outcome = await computer.perform([.click(x: at.x, y: at.y, .left)], for: UserRequest("Click there"))
-            await computer.use(ControlRules())
+            fixture.forget()
+            let tries: [(String, Action)] = [
+                ("a click by position", .click(x: at.x, y: at.y, .left)), ("a press", .press(control: hello)), ("typing", .type(control: nil, text: "hi")),
+                ("a key", .key(KeyCombo("tab")!)), ("a menu", .menu(["File", "New Note"])),
+            ]
+            for (name, action) in tries {
+                let outcome = await computer.perform([action], for: UserRequest("Do it"))
+                check("\(name) by the AI is refused", describe(outcome).contains("never look at"), describe(outcome))
+            }
             try await Task.sleep(for: .milliseconds(300))
-            check("a click by position is refused", describe(outcome).contains("never look at"), describe(outcome))
-            check("nothing is pressed", !fixture.news().contains("pressed Say hello"))
+            check("nothing happens", fixture.news().isEmpty, "\(fixture.news())")
+            try await say("Scroll down.", nil)
+            await computer.use(ControlRules())
         }
 
         await section("The dialog behind a button") {

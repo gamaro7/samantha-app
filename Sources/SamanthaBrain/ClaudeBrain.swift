@@ -1,7 +1,7 @@
 import Foundation
 
 public struct ClaudeBrain: Brain {
-    public enum Model: String, CaseIterable, Sendable {
+    public enum Model: String, Sendable {
         case haiku = "claude-haiku-5-5"
         case sonnet = "claude-sonnet-5-5"
         case opus = "claude-opus-5-5"
@@ -9,7 +9,7 @@ public struct ClaudeBrain: Brain {
         var smarter: Model { self == .haiku ? .sonnet : .opus }
     }
 
-    public enum Thinking: String, CaseIterable, Sendable {
+    public enum Thinking: String, Sendable {
         case off
         case lowEffort
     }
@@ -150,12 +150,9 @@ public struct ClaudeBrain: Brain {
         let error = (try? JSONSerialization.jsonObject(with: body) as? [String: Any])?["error"] as? [String: Any]
         let message = error?["message"] as? String ?? ""
         switch status {
-        case 401, 403: return .keyRejected
-        case 402: return .noCredit
+        case 403: return .keyRejected
         case 400 where message.contains("credit balance"): return .noCredit
-        case 429: return .limitReached(retryAfter: EventStream.retryAfter(response))
-        case 500...: return .unavailable
-        default: return .failed(status: status, message: message)
+        default: return .http(status, message: message, retryAfter: EventStream.retryAfter(response))
         }
     }
 

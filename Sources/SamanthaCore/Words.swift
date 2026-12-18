@@ -1,7 +1,7 @@
 import Foundation
 
 public enum Words {
-    public static func tokens(_ text: String) -> [(word: String, range: Range<String.Index>)] {
+    static func tokens(_ text: String) -> [(word: String, range: Range<String.Index>)] {
         var found: [(String, Range<String.Index>)] = []
         var start: String.Index?
         func close(_ end: String.Index) {
@@ -27,6 +27,12 @@ public enum Words {
     private static func isApostrophe(_ character: Character) -> Bool { character == "'" || character == "’" }
 
     public static func normalized(_ text: String) -> [String] { tokens(text).map(\.word) }
+
+    static func firstIndex(of phrase: [String], in words: [String]) -> Int? {
+        phrase.isEmpty ? nil : words.indices.first { words[$0...].starts(with: phrase) }
+    }
+
+    package static func appears(_ phrase: [String], in words: [String]) -> Bool { firstIndex(of: phrase, in: words) != nil }
 
     public static func errors(expected: [String], heard: [String]) -> Int {
         var row = Array(0...heard.count)
@@ -71,4 +77,8 @@ public enum Words {
         "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen",
     ].enumerated().map { ($1, $0) })
     private static let tens = ["twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90]
+}
+
+extension String {
+    package func cut(to limit: Int) -> String { count > limit ? String(prefix(limit - 1)) + "…" : self }
 }

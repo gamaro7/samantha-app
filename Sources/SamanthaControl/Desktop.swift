@@ -48,9 +48,8 @@ enum Desktop {
 
     static var installed: [String: URL] {
         if let found, .now - found.at < .seconds(60) { return found.apps }
-        var apps = ["Finder": URL(filePath: "/System/Library/CoreServices/Finder.app")]
-        var folders = ["/Applications", "/System/Applications", NSHomeDirectory() + "/Applications"].map { URL(filePath: $0, directoryHint: .isDirectory) }
-        folders.append(URL(filePath: "/System/Cryptexes/App/System/Applications", directoryHint: .isDirectory))
+        var apps = ["Finder": Opening.finder]
+        var folders = Opening.appFolders
         while let folder = folders.popLast() {
             let items = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.isDirectoryKey])) ?? []
             for item in items where (try? item.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true || item.pathExtension == "app" {

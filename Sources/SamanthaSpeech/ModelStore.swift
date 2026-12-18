@@ -11,16 +11,17 @@ public enum ModelStore {
     public struct Progress: Equatable, Sendable {
         public var done: Int
         public var total: Int
-        public var hearing = 0
+        public var hearing: Int
 
-        public init(done: Int, total: Int, hearing: Int = 0) { (self.done, self.total, self.hearing) = (done, total, hearing) }
+        public init(done: Int, total: Int, hearing: Int) { (self.done, self.total, self.hearing) = (done, total, hearing) }
     }
 
-    public static var root: URL {
+    static var root: URL {
         URL.applicationSupportDirectory.appending(path: "Samantha/Models", directoryHint: .isDirectory)
     }
 
     package static let folders = [VoiceDetector.model, ModelFolder.parakeet, .pronunciation, .kokoro, .kokoroBase, .kokoroVocoder]
+    package static let hearing = [VoiceDetector.model.name, ModelFolder.parakeet.name]
 
     package static let roomNeeded = 2_000_000_000
 
@@ -34,7 +35,7 @@ public enum ModelStore {
     ) async throws {
         let missing = folders.map { ($0, $0.missing(in: root, deep: deep)) }
         let total = missing.flatMap(\.1).reduce(0) { $0 + $1.bytes }
-        let hearing = missing.filter { [VoiceDetector.model.name, ModelFolder.parakeet.name].contains($0.0.name) }.flatMap(\.1).reduce(0) { $0 + $1.bytes }
+        let hearing = missing.filter { Self.hearing.contains($0.0.name) }.flatMap(\.1).reduce(0) { $0 + $1.bytes }
         guard total > 0 else { return }
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let free = try root.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage ?? .max

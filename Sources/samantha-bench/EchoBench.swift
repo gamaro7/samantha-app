@@ -1,4 +1,3 @@
-import AVFoundation
 import Foundation
 import SamanthaCore
 import SamanthaSpeech
@@ -128,7 +127,7 @@ actor SpeechLog {
 enum Music {
     static func start() throws -> Process {
         let url = URL.temporaryDirectory.appending(path: "samantha-bench-music.wav")
-        try write(to: url)
+        try Recordings.write(loop(), rate: rate, to: url, times: Int(20 * 60 / seconds))
         let process = Process()
         process.executableURL = URL(filePath: "/usr/bin/afplay")
         process.arguments = ["-v", "0.5", url.path]
@@ -136,10 +135,11 @@ enum Music {
         return process
     }
 
-    private static func write(to url: URL) throws {
-        let rate = 44_100.0, beat = 0.5
+    private static let rate = 44_100.0, seconds = 16.0
+
+    private static func loop() -> [Float] {
+        let beat = 0.5
         let chords: [[Double]] = [[220, 261.6, 329.6], [174.6, 220, 261.6], [130.8, 164.8, 196], [196, 246.9, 293.7]]
-        let seconds = 16.0
         var loop = [Float](repeating: 0, count: Int(seconds * rate))
         for i in loop.indices {
             let time = Double(i) / rate
@@ -151,14 +151,6 @@ enum Music {
             value += Double.random(in: -1...1) * 0.12 * exp(-inBeat * 40)
             loop[i] = Float(value)
         }
-        let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 1)!
-        let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(loop.count))!
-        buffer.frameLength = AVAudioFrameCount(loop.count)
-        for (i, sample) in loop.enumerated() { buffer.floatChannelData![0][i] = sample }
-        let settings: [String: Any] = [
-            AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: rate, AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 16,
-        ]
-        let file = try AVAudioFile(forWriting: url, settings: settings)
-        for _ in 0..<Int(20 * 60 / seconds) { try file.write(from: buffer) }
+        return loop
     }
 }

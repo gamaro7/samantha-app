@@ -20,7 +20,7 @@ public actor Session {
         public var heard = LiveText()
         public var saying = ""
         public var notice: Notice?
-        public var isMuted = false
+        var isMuted = false
         public var question: Question?
         public var questions = 0
         public var doing = ""
@@ -51,10 +51,10 @@ public actor Session {
     }
 
     public struct Waits: Sendable {
-        public var memory = Duration.seconds(30 * 60)
+        var memory = Duration.seconds(30 * 60)
         public var answer = Duration.seconds(20)
         public var firstWord = Duration.seconds(8)
-        public var glance = Duration.milliseconds(400)
+        var glance = Duration.milliseconds(400)
         public init(memory: Duration = .seconds(30 * 60), answer: Duration = .seconds(20), firstWord: Duration = .seconds(8)) {
             (self.memory, self.answer, self.firstWord) = (memory, answer, firstWord)
         }
@@ -121,6 +121,7 @@ public actor Session {
         var sentences: [String] = []
         var begun = 0
         var isComplete = false
+        var spoken: String { sentences.prefix(begun).joined(separator: " ") }
     }
     private var reply: Reply?
     private var replies = 0
@@ -294,7 +295,7 @@ public actor Session {
             return await hold(false)
         }
         if let reply {
-            let said = reply.sentences.prefix(reply.begun).joined(separator: " "), words = Words.normalized(text)
+            let said = reply.spoken, words = Words.normalized(text)
             let mayAnswer = said.contains("?") && words.count <= 4
             if !mayAnswer, EchoCheck.isEcho(heard: text, of: said) || Self.nods.contains(words.joined(separator: " ")) {
                 status.heard = LiveText()
@@ -435,7 +436,7 @@ public actor Session {
                 guard work?.allowed.contains(question) != true else { return .allowedBefore }
                 let isAllowed = await isAllowed(question)
                 happened(.question, question.text, detail: isAllowed ? "Yes" : "No")
-                guard !Task.isCancelled, isAllowed, !Task.isCancelled else { return .declined }
+                guard isAllowed, !Task.isCancelled else { return .declined }
                 allowed.append(question)
                 await enter(.acting)
                 outcome = await go()
@@ -499,7 +500,7 @@ public actor Session {
         let text = WakePhrase(status.profile).withoutName(text)
         let words = Words.normalized(text)
         guard !words.isEmpty else { return }
-        let mayBeHers = !byHand && isOverheard, hers = (reply?.sentences.prefix(reply?.begun ?? 0) ?? []).joined(separator: " ")
+        let mayBeHers = !byHand && isOverheard, hers = reply?.spoken ?? ""
         switch Question.answer(text) {
         case true?: if byHand || !mayBeHers && status.question?.needsHand == false { answer(true) }
         case false?: answer(false)
@@ -710,12 +711,12 @@ public actor Session {
                     if isLookAsked {
                         guard !now.told.contains(.look) else {
                             work?.isFailing = true
-                            await say(Self.describe(error), id)
+                            await say(Self.notice(for: error).text, id)
                             return .finished
                         }
                         now.told.append(.look)
-                        failure = Self.describe(error)
-                        now.results.append("look: no picture. \(Self.describe(error))")
+                        failure = Self.notice(for: error).text
+                        now.results.append("look: no picture. \(Self.notice(for: error).text)")
                     }
                 }
                 pictured = picture.map { ($0.width, $0.height) }
@@ -726,8 +727,8 @@ public actor Session {
             } catch let lost as AppLost {
                 return reply?.id == id ? .problem(Notice(lost.text)) : .gone
             } catch {
-                now.results.append("look: failed. \(Self.describe(error))")
-                if let pictured { screen = place + "\n" + Snapshot.pictureOnly(pictured) } else { failure = Self.describe(error) }
+                now.results.append("look: failed. \(Self.notice(for: error).text)")
+                if let pictured { screen = place + "\n" + Snapshot.pictureOnly(pictured) } else { failure = Self.notice(for: error).text }
             }
         }
         guard reply?.id == id else { return .gone }
@@ -933,10 +934,8 @@ public actor Session {
     }
 
     public static let tooLong = "This is taking a while. Shall I go on?"
-    public static let doneAlready = "Done."
+    static let doneAlready = "Done."
     public static let limitReached = Notice("Today’s token limit is reached. Instant commands still work.", .raiseLimit)
-
-    static func describe(_ error: any Error) -> String { (error as? Problem)?.text ?? notice(for: error).text }
 
     public static func notice(for error: any Error, now: Date = .now) -> Notice {
         if let problem = error as? Problem { return Notice(problem.text) }
@@ -1012,10 +1011,9 @@ public actor Session {
         guard let reply, !reply.question.isEmpty || !reply.news.isEmpty else { return }
         var lines: [String] = []
         if let steps = work?.steps, !steps.isEmpty { lines.append("done \(Snapshot.quote(steps.suffix(8).joined(separator: ", "), 400))") }
-        if reply.begun > 0 { lines.append("say \(Snapshot.quote(reply.sentences.prefix(reply.begun).joined(separator: " "), 4_000))") }
+        if reply.begun > 0 { lines.append("say \(Snapshot.quote(reply.spoken, 4_000))") }
         guard !lines.isEmpty else { return }
-        let heard = reply.sentences.prefix(reply.begun).joined(separator: " ")
-        if !heard.isEmpty { happened(.her, heard) }
+        if !reply.spoken.isEmpty { happened(.her, reply.spoken) }
         memory.add(asked: Snapshot.turn(reply.question, on: reply.place, results: reply.news, at: .now), answered: lines.joined(separator: "\n"))
     }
 }

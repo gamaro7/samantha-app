@@ -2,7 +2,7 @@ public enum DrawnScreen {
     public struct Box: Sendable {
         public let x: Int, y: Int, width: Int, height: Int
         public init(x: Int, y: Int, width: Int, height: Int) { (self.x, self.y, self.width, self.height) = (x, y, width, height) }
-        public func contains(x: Int, y: Int) -> Bool {
+        func contains(x: Int, y: Int) -> Bool {
             (self.x...self.x + width).contains(x) && (self.y...self.y + height).contains(y)
         }
     }

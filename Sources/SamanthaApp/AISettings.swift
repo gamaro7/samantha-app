@@ -16,7 +16,7 @@ final class AISettings {
     @ObservationIgnored private let settings: UserDefaults
     @ObservationIgnored private var work: Task<Void, Never>?
 
-    init(picture connection: Connection?, connected: Set<Connection.Provider>, draft: Connection? = nil, problem: String? = nil) {
+    init(picture connection: Connection?, connected: Set<Connection.Provider>, draft: Connection?, problem: String?) {
         (keychain, settings) = (Keychain(service: "app.samantha.pictures"), UserDefaults())
         (self.connection, self.connected, self.draft, self.problem, brain) = (connection, connected, draft, problem, CurrentBrain(NoAI()))
     }
@@ -125,7 +125,7 @@ final class AISettings {
 }
 
 extension Connection.Provider {
-    var name: String {
+    package var name: String {
         switch self {
         case .claude: "Claude"
         case .deepSeek: "DeepSeek"

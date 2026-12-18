@@ -23,11 +23,8 @@ final class OverlayWindow {
     }
 
     private static func panel() -> NSPanel {
-        let panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        panel.level = .statusBar
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-        (panel.isOpaque, panel.backgroundColor, panel.hasShadow) = (false, .clear, false)
-        (panel.ignoresMouseEvents, panel.hidesOnDeactivate, panel.isReleasedWhenClosed) = (true, false, false)
+        let panel = NSPanel(floating: .zero)
+        panel.ignoresMouseEvents = true
         return panel
     }
 }

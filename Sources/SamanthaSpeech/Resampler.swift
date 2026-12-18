@@ -33,7 +33,7 @@ public final class Resampler {
 }
 
 extension AVAudioPCMBuffer {
-    static func mono(_ samples: [Float], _ format: AVAudioFormat) -> AVAudioPCMBuffer {
+    package static func mono(_ samples: [Float], _ format: AVAudioFormat) -> AVAudioPCMBuffer {
         let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(max(samples.count, 1)))!
         buffer.frameLength = AVAudioFrameCount(samples.count)
         samples.withUnsafeBufferPointer { source in
@@ -42,5 +42,5 @@ extension AVAudioPCMBuffer {
         return buffer
     }
 
-    var samples: [Float] { Array(UnsafeBufferPointer(start: floatChannelData![0], count: Int(frameLength))) }
+    package var samples: [Float] { Array(UnsafeBufferPointer(start: floatChannelData![0], count: Int(frameLength))) }
 }

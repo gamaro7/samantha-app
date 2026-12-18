@@ -3,7 +3,7 @@ import SamanthaTesting
 import Testing
 @testable import SamanthaCore
 
-private let builtIn = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appending(path: "Profiles")
+let builtIn = BuiltInProfiles.folder
 
 private func folder() -> URL { FileManager.default.temporaryDirectory.appending(path: "profiles-\(UUID().uuidString)") }
 
@@ -171,6 +171,35 @@ private func folder() -> URL { FileManager.default.temporaryDirectory.appending(
         let phrase = WakePhrase(profile)
         return [sentence, phrase.request(in: sentence) ?? sentence, phrase.withoutName(sentence)].flatMap { said in
             [Question.answer(said), SendPermission.isGiven(by: said, places: [["messages"]], recipients: ["Ana"])]
+        }
+    }
+}
+
+@Suite struct ProfileStoreTests {
+    private let builtIns = try! ProfileStore(builtIn: builtIn)
+
+    @Test func builtInsComeFirstAndOwnFilesShadowThem() throws {
+        let own = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: own, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: own) }
+        var edited = try #require(builtIns["jarvis"])
+        edited.voice = "bm_daniel"
+        var mine = try #require(builtIns["samantha"])
+        (mine.id, mine.name, mine.wakePhrase) = ("friday", "Friday", "Hey Friday")
+        try JSONEncoder().encode(edited).write(to: own.appending(path: "jarvis.json"))
+        try JSONEncoder().encode(mine).write(to: own.appending(path: "friday.json"))
+        try Data("broken".utf8).write(to: own.appending(path: "broken.json"))
+        let store = try ProfileStore(builtIn: builtIn, own: own)
+        #expect(store.profiles.map(\.id) == ["samantha", "jarvis", "alfred", "friday"])
+        #expect(store["jarvis"]?.voice == "bm_daniel")
+        #expect(throws: ProfileError.unreadable) { try ProfileStore(builtIn: own) }
+    }
+
+    @Test func accentsCanBeRead() {
+        for color in builtIns.profiles.map(\.accentColor) + ["#000000", "#FFFFFF", "#FFFF00", "#808080"] {
+            let accent = Accent(color)
+            #expect(accent.onLight.contrast(with: Accent.lightBackground) >= 4.4, "\(color)")
+            #expect(accent.onDark.contrast(with: Accent.darkBackground) >= 5.9, "\(color)")
         }
     }
 }

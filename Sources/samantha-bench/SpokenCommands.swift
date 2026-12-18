@@ -10,8 +10,7 @@ enum SpokenCommands {
         case .click(.label(let label), let kind): return "click \(kind) \(plain(label))"
         case .click(.pointer, let kind): return "click \(kind) here"
         case .type(let text): return "type \(plain(text))"
-        case .key(let combo, let times):
-            return "key " + (KeyCombo.Modifier.allCases.filter(combo.modifiers.contains).map(\.rawValue) + [combo.key]).joined(separator: "+") + (times > 1 ? " x\(times)" : "")
+        case .key(let combo, let times): return "key \(combo.text)" + (times > 1 ? " x\(times)" : "")
         case .find(let text): return "find \(plain(text))"
         case .open(let name): return "open \(name.lowercased())"
         case .switchTo(let app): return "switch \(app.lowercased())"

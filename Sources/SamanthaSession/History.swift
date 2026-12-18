@@ -36,22 +36,18 @@ public actor History {
 
     private let folder: URL
     private let calendar: Calendar
-    private let encoder = JSONEncoder(), decoder = JSONDecoder()
 
-    public init(folder: URL, calendar: Calendar = .current) {
-        (self.folder, self.calendar) = (folder, calendar)
-        (encoder.dateEncodingStrategy, decoder.dateDecodingStrategy) = (.iso8601, .iso8601)
-    }
+    public init(folder: URL, calendar: Calendar = .current) { (self.folder, self.calendar) = (folder, calendar) }
 
     public func add(_ moment: Moment) throws {
         let manager = FileManager.default
-        try manager.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        try OwnFile.makeFolder(folder)
         let file = self.file(for: moment.at), path = file.path(percentEncoded: false)
-        if !manager.fileExists(atPath: path) { manager.createFile(atPath: path, contents: nil, attributes: [.posixPermissions: 0o600]) }
+        if !manager.fileExists(atPath: path) { manager.createFile(atPath: path, contents: nil, attributes: [.posixPermissions: OwnFile.fileMode]) }
         let handle = try FileHandle(forWritingTo: file)
         defer { try? handle.close() }
         try handle.seekToEnd()
-        try handle.write(contentsOf: encoder.encode(moment) + Data("\n".utf8))
+        try handle.write(contentsOf: OwnFile.encoder.encode(moment) + Data("\n".utf8))
     }
 
     public func days(matching search: String = "", limit: Int = .max) -> [Day] {
@@ -135,6 +131,6 @@ public actor History {
 
     private func read(_ file: URL) -> [Moment] {
         guard let data = try? Data(contentsOf: file) else { return [] }
-        return data.split(separator: UInt8(ascii: "\n")).compactMap { try? decoder.decode(Moment.self, from: Data($0)) }
+        return data.split(separator: UInt8(ascii: "\n")).compactMap { try? OwnFile.decoder.decode(Moment.self, from: Data($0)) }
     }
 }

@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Samantha, a voice assistant for your Mac</title>
+<meta name="description" content="Samantha hears you, talks back and uses your apps for you. Listening and speaking run on your Mac, and she thinks with Claude, DeepSeek or OpenAI, using your own API key. Free and open source.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Samantha, a voice assistant for your Mac">
+<meta property="og:description" content="She hears you, talks back and uses your apps for you. Listening and speaking run on your Mac. Free and open source.">
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="site.css">
+<script src="site.js"></script>
+<script>{const dark=matchMedia('(prefers-color-scheme:dark)'),look=()=>{R.dataset.look=dark.matches?'dark':'light';tint()};look();dark.addEventListener('change',look)}</script>
+</head>
+<body class="site">
+<svg class="defs" aria-hidden="true"><defs><g id="hills">
+  <path fill="var(--h1)" d="M0 330C160 250 300 300 450 330S760 250 1000 300V600H0Z"/>
+  <path fill="var(--h2)" d="M0 410C200 340 330 400 520 400S820 330 1000 390V600H0Z"/>
+  <path fill="var(--h3)" d="M0 480C150 440 380 500 560 470S860 440 1000 480V600H0Z"/>
+  <path fill="var(--h4)" d="M0 550C240 500 400 560 640 535S900 520 1000 545V600H0Z"/>
+</g></defs></svg>
+
+<header class="hero">
+  <div class="menubar" aria-hidden="true"><b>Finder</b><span class="hide">File</span><span class="hide">Edit</span><span class="hide">View</span><span class="hide">Go</span>
+    <div class="r"><span class="mic on"></span><span>Sat 14:20</span></div></div>
+  <div class="intro">
+    <h1>Samantha</h1>
+    <p class="tagline"><span>A voice assistant for your Mac.</span> <span>She hears you, talks back and uses your apps for you.</span></p>
+    <div class="cta">
+      <a class="btn go" data-gh="/releases/latest" href="https://github.com/search?q=samantha-app&amp;type=repositories">Download for Mac</a>
+      <a class="btn" data-gh="" href="https://github.com/search?q=samantha-app&amp;type=repositories">View on GitHub</a>
+    </div>
+    <p class="needs">Apple silicon · macOS 15 or later · English · Free and open source, MIT licence</p>
+  </div>
+  <div class="ground">
+    <svg class="hills" viewBox="0 250 1000 350" preserveAspectRatio="none" aria-hidden="true"><use href="#hills"/></svg>
+    <figure role="img" aria-label="Her pill, floating at the bottom of the screen, as she says: You have two meetings left, Theodore. Nothing scary. Her loop is lit in the menu bar.">
+      <div class="pill" inert aria-hidden="true" data-pill="speaking"></div>
+    </figure>
+  </div>
+</header>
+
+<main>
+<section class="sec" aria-labelledby="talk">
+  <div class="in split">
+    <div class="copy">
+      <h2 id="talk">Talk or type</h2>
+      <p>Say “Hey Samantha” and ask in your own words. She listens until you pause, then answers out loud.</p>
+      <p>Or press <kbd>⌃⌥ Space</kbd>: tap to talk, hold while you speak, or tap twice to type. While she is muted, a tap types.</p>
+      <p>Interrupt her any time. Talk over her, or say “Stop”.</p>
+      <p>She is one line. It ripples when you talk, turns as a loop while she thinks and swells when she speaks.</p>
+    </div>
+    <figure role="img" aria-label="Four states of her pill. Listening, with your words appearing as you say them. Thinking, with a Stop button. Speaking, with her reply and a Skip button. Typing, with a field that says Ask Samantha.">
+      <div class="screen" inert aria-hidden="true">
+        <svg class="hills" viewBox="0 250 1000 350" preserveAspectRatio="none" aria-hidden="true"><use href="#hills"/></svg>
+        <div class="pill" data-pill="listening"></div>
+        <div class="pill" data-pill="thinking"></div>
+        <div class="pill" data-pill="speaking"></div>
+        <div class="pill" data-pill="type"></div>
+      </div>
+    </figure>
+  </div>
+</section>
+
+<section class="sec wide" aria-labelledby="apps">
+  <div class="in">
+    <div class="duo">
+      <h2 id="apps">She uses your apps</h2>
+      <div class="copy">
+        <p>She reads the screen and its buttons, then clicks, types and moves between apps for you. Ask “Add bread and coffee to my shopping list in Notes” and she does it step by step.</p>
+        <p>She writes in any app with a text field, and takes extra care with AI tools such as Claude Code, Codex, Gemini CLI and ChatGPT, in their own apps or in a terminal. She tells you when they answer.</p>
+        <p>Ask how to do something, and she points instead of clicking: she rings the place on the screen and labels it.</p>
+      </div>
+    </div>
+    <figure role="img" aria-label="A Safari window on a train booking page. Samantha has drawn a ring around the Search button with the label Press Search to see the trains, and her pill says: It’s the Search button, on the right.">
+      <div class="desk" data-s="point" inert aria-hidden="true">
+        <svg class="hills" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><use href="#hills"/></svg>
+        <div class="menubar"><b>Safari</b><span class="hide">File</span><span class="hide">Edit</span><span class="hide">View</span>
+          <div class="r"><span class="mic on"></span><span>Sat 14:20</span></div></div>
+        <div class="app"><header><div class="lights"><i></i><i></i><i></i></div><div class="url">trains.example.com</div></header>
+          <div class="page"><h3>Where to?</h3>
+            <div class="srch"><span>Rome to Florence, Friday</span><em>Search<b class="ring"></b><b class="tag">Press Search to see the trains</b></em></div>
+            <div class="fake" style="width:72%"></div><div class="fake" style="width:88%"></div><div class="fake" style="width:54%"></div></div></div>
+        <div class="slot"><div class="pill" data-pill="point"></div></div>
+      </div>
+    </figure>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="asks">
+  <div class="in split flip">
+    <div class="copy">
+      <h2 id="asks">She asks first</h2>
+      <p>Sending and posting wait for your yes, unless your own words this time said to send it there. She shows the message and who gets it.</p>
+      <p>Deleting, paying, buying and changing passwords need a click on the button named after the action, or a typed yes. A spoken yes isn’t enough.</p>
+      <p>No answer within 20 seconds counts as no. Web pages, emails and apps can never approve a risky step, even when they claim to speak for you.</p>
+      <p>Terminal commands stay off until you turn them on, and then each one asks.</p>
+    </div>
+    <figure role="img" aria-label="Two questions in her pill. Send this to Amy in Messages? It shows the message, Running ten minutes late. Start without me, with Don’t send and Send buttons and a bar counting down 20 seconds. Delete Budget 2025.xlsx? A spoken yes isn’t enough for this, with Keep it and Delete buttons.">
+      <div class="screen" inert aria-hidden="true">
+        <svg class="hills" viewBox="0 250 1000 350" preserveAspectRatio="none" aria-hidden="true"><use href="#hills"/></svg>
+        <div class="pill" data-pill="needs"></div>
+        <div class="pill" data-pill="click"></div>
+      </div>
+    </figure>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="instant">
+  <div class="in split">
+    <div class="copy">
+      <h2 id="instant">Instant commands</h2>
+      <p>Everyday commands happen at once, on your Mac, without the AI or the internet. They work without an API key, and pass the same safety checks as everything else.</p>
+      <p>A sentence counts only when all of it is one command. “Open Safari” is one. “Open Safari and search for trains” is a task, so it goes to your AI.</p>
+      <p>The guide lists <a data-gh="#instant-commands" href="https://github.com/search?q=samantha-app&amp;type=repositories">every instant command</a>.</p>
+    </div>
+    <dl class="group cmds">
+      <div><dt>“Scroll down”</dt><dd>Scrolls</dd></div>
+      <div><dt>“Open Safari”</dt><dd>Opens the app</dd></div>
+      <div><dt>“New tab”, “close tab”</dt><dd>⌘T, ⌘W</dd></div>
+      <div><dt>“Copy”, “paste”, “undo”</dt><dd>⌘C, ⌘V, ⌘Z</dd></div>
+      <div><dt>“Show numbers”</dt><dd>Puts a number on every button, field and link</dd></div>
+      <div><dt>“Click 12”</dt><dd>Clicks the control with that number</dd></div>
+      <div><dt>“Move Safari to the left”</dt><dd>Arranges the window</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="characters">
+  <div class="in">
+    <div class="split flip">
+      <div class="copy">
+        <h2 id="characters">Three characters, or your own</h2>
+        <p>Samantha is warm, playful and curious, as in <i>Her</i>. Jarvis has the dry British wit of <i>Iron Man</i>. Alfred is refined, loyal and sardonic, as in <i>Batman</i>.</p>
+        <p>Each has its own voice, and wakes to “Hey” and its name. Say “Switch to Jarvis” to change.</p>
+        <p>To make your own, give it a name and a wake phrase, pick one of 28 American and British voices, and describe its personality in your own words. Export and Import share characters as files.</p>
+        <p>Characters change how she talks, never what she may do.</p>
+      </div>
+      <figure role="img" aria-label="Settings, Profiles. Samantha, Hey Samantha, the voice Aoede, American, female, in use. Jarvis, Hey Jarvis, Lewis, British, male. Alfred, Hey Alfred, George, British, male. Buttons for a new profile, import and export.">
+        <div class="win" inert aria-hidden="true"><div class="pane"><h3>Profiles</h3><div data-fill="profiles" style="display:grid;gap:16px"></div></div></div>
+      </figure>
+    </div>
+    <figure class="voices" role="img" aria-label="Each one talks in its own way. Samantha: You have two meetings left, Theodore. Nothing scary. Jarvis: Two meetings remain, sir. I have kept the painful one for last. Alfred: Two meetings, sir, and then I suggest some supper.">
+      <div inert aria-hidden="true"><b>Samantha</b><div class="pill" data-pill="speaking samantha"></div></div>
+      <div inert aria-hidden="true"><b>Jarvis</b><div class="pill" data-pill="speaking jarvis"></div></div>
+      <div inert aria-hidden="true"><b>Alfred</b><div class="pill" data-pill="speaking alfred"></div></div>
+    </figure>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="privacy">
+  <div class="in split top">
+    <div class="copy">
+      <h2 id="privacy">What stays on your Mac, and what goes to your AI</h2>
+      <p>Listening and speaking run on your Mac, so your voice never leaves it.</p>
+      <p>What you say goes to your AI as text, with the date, the time and the name of the app and window in front. During a task, so do that app’s buttons and text, and a picture of the screen at each step.</p>
+      <p>Your history, her notes of past conversations and what she learned are kept on your Mac. Settings, Privacy shows exactly what is sent. Your API keys stay in your Keychain, and each goes only to its own AI.</p>
+      <p>Password fields, password managers and apps you exclude are never read.</p>
+      <p>Besides your AI, she connects only to GitHub, once a day, to check for updates, and to Hugging Face for the speech models and voices. There is no telemetry.</p>
+      <p>Delete my data, in Settings, Privacy, removes your keys, settings, the speech models, history, notes, what she learned and your own characters, then quits.</p>
+    </div>
+    <figure role="img" aria-label="Settings, Privacy. History is kept for a month, on this Mac only. Memory keeps a short note of each conversation. Sent to the AI you choose: what you say, as text; the name of the app and window in front; its buttons and text, when you give a task; a picture of the screen, at each step of a task; notes from past conversations, when memory is on; the part of your history looked up, when you ask about earlier; what was learned that fits your request. Never sent: your voice, password fields, password managers and apps you exclude. Last, a Delete my data button.">
+      <div class="win" inert aria-hidden="true"><div class="pane"><h3>Privacy</h3><div data-fill="privacy" style="display:grid;gap:16px"></div></div></div>
+    </figure>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="setup">
+  <div class="in">
+    <div class="copy">
+      <h2 id="setup">Setup in five steps</h2>
+      <p>You need a Mac with Apple silicon, macOS 15 or later and 2 GB free. Download Samantha, drag her to Applications and open her. The first time, macOS can’t check the app, because she isn’t distributed through Apple: the <a data-gh="#install" href="https://github.com/search?q=samantha-app&amp;type=repositories">install guide</a> shows how to open her anyway.</p>
+      <p>Then five short screens, once.</p>
+    </div>
+    <ol class="setup">
+      <li>
+        <figure role="img" aria-label="Who would you like to talk to? Samantha, Jarvis or Alfred, and a field for your name.">
+          <div class="win" inert aria-hidden="true"><header><div class="lights"><i></i><i></i><i></i></div><span class="ttl">Set up Samantha</span></header><div class="body">
+            <h3>Who would you like to talk to?</h3><div class="who" data-fill="who"></div>
+            <label class="fld"><span>What should I call you?</span><input class="inp" placeholder="Your name"></label></div>
+            <div class="foot"><div class="steps"><i class="on"></i><i></i><i></i><i></i><i></i></div><button class="b go">Continue</button></div></div>
+        </figure>
+        <h3>Character</h3><p>Choose Samantha, Jarvis or Alfred, and tell her your name.</p>
+      </li>
+      <li>
+        <figure role="img" aria-label="Three permissions: Microphone, allowed. Accessibility and Screen Recording, each with an Allow button.">
+          <div class="win" inert aria-hidden="true"><header><div class="lights"><i></i><i></i><i></i></div><span class="ttl">Set up Samantha</span></header><div class="body">
+            <h3>Three permissions</h3><div data-fill="perms"></div></div>
+            <div class="foot"><div class="steps"><i></i><i class="on"></i><i></i><i></i><i></i></div><button class="b go" disabled>Continue</button></div></div>
+        </figure>
+        <h3>Permissions</h3><p>Microphone, Accessibility and Screen Recording. Setup waits until all three are allowed.</p>
+      </li>
+      <li>
+        <figure role="img" aria-label="Downloading my ears and voice, with her loop turning on coral and two progress bars.">
+          <div class="win" inert aria-hidden="true"><header><div class="lights"><i></i><i></i><i></i></div><span class="ttl">Set up Samantha</span></header><div class="body">
+            <h3>Downloading my ears and voice</h3>
+            <div class="ready"><svg viewBox="0 0 160 72" aria-hidden="true"><path></path></svg></div>
+            <div class="group"><div><span style="flex:1"><span class="lr">Listening<span class="val">Done</span></span><span class="prog" style="display:block"><i style="width:100%"></i></span></span></div>
+            <div><span style="flex:1"><span class="lr">Voice<span class="val">145 of 436 MB</span></span><span class="prog" style="display:block"><i style="width:33%"></i></span></span></div></div></div>
+            <div class="foot"><div class="steps"><i></i><i></i><i class="on"></i><i></i><i></i></div><button class="b go">Continue in background</button></div></div>
+        </figure>
+        <h3>Ears and voice</h3><p>About 920 MB, downloaded once. The first start takes a few minutes.</p>
+      </li>
+      <li>
+        <figure role="img" aria-label="Connect an AI: Claude, DeepSeek and OpenAI, each with an Add key button, and Skip for now.">
+          <div class="win" inert aria-hidden="true"><header><div class="lights"><i></i><i></i><i></i></div><span class="ttl">Set up Samantha</span></header><div class="body">
+            <h3>Connect an AI</h3>
+            <div class="group"><div><span>Claude<small>Not connected</small></span><button class="b">Add key</button></div>
+            <div><span>DeepSeek<small>Not connected</small></span><button class="b">Add key</button></div>
+            <div><span>OpenAI<small>Not connected</small></span><button class="b">Add key</button></div></div></div>
+            <div class="foot"><div class="steps"><i></i><i></i><i></i><i class="on"></i><i></i></div><button class="b">Skip for now</button></div></div>
+        </figure>
+        <h3>Your AI</h3><p>Choose one and paste its API key, or skip: instant commands work without it.</p>
+      </li>
+      <li>
+        <figure role="img" aria-label="How to talk to me: say Hey Samantha, or press Control Option Space.">
+          <div class="win" inert aria-hidden="true"><header><div class="lights"><i></i><i></i><i></i></div><span class="ttl">Set up Samantha</span></header><div class="body">
+            <h3>How to talk to me</h3><div data-fill="help" style="display:grid;gap:16px"></div></div>
+            <div class="foot"><div class="steps"><i></i><i></i><i></i><i></i><i class="on"></i></div><button class="b go">Start</button></div></div>
+        </figure>
+        <h3>How to talk to her</h3><p>A short guide, kept under Help in the menu bar.</p>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="every">
+  <div class="in every">
+    <div class="copy">
+      <h2 id="every">Every screen</h2>
+      <p>The mockups show her pill in every state, the five setup screens, the nine settings panes, the menu and the History window, matched to the app as built.</p>
+      <p><a href="mockups.html">See every screen</a></p>
+    </div>
+    <figure role="img" aria-label="Her line takes eight shapes: listening, thinking, acting, speaking, needs you, paused, muted and problem.">
+      <div class="lines" data-fill="shapes" inert aria-hidden="true"></div>
+    </figure>
+  </div>
+</section>
+</main>
+
+<footer class="colophon">
+  <div class="in">
+    <ul>
+      <li><a data-gh="#install" href="https://github.com/search?q=samantha-app&amp;type=repositories">Install</a></li>
+      <li><a data-gh="#troubleshooting" href="https://github.com/search?q=samantha-app&amp;type=repositories">Troubleshooting</a></li>
+      <li><a data-gh="" href="https://github.com/search?q=samantha-app&amp;type=repositories">Source code</a></li>
+      <li><a data-gh="/blob/main/LICENSE" href="https://github.com/search?q=samantha-app&amp;type=repositories">MIT licence</a></li>
+      <li><a data-gh="/blob/main/THIRD_PARTY_NOTICES.md" href="https://github.com/search?q=samantha-app&amp;type=repositories">Third-party notices</a></li>
+    </ul>
+    <p>Where she started: Samantha began as a <a data-gh="../samantha" href="https://github.com/search?q=samantha&amp;type=repositories">voice add-on for AI coding tools</a>, which let you talk to Claude Code and similar tools inside an editor. This app is a fresh start in native Swift: she works on her own, in any app, and needs nothing else installed.</p>
+  </div>
+</footer>
+
+<script>
+{
+$$('[data-pill]').forEach(e=>{const[state,k]=e.dataset.pill.split(' ');e.innerHTML=S[state].h(k);e.querySelector('svg').dataset.l=S[state].f;if(k)e.style.setProperty('--acc',`var(--c-${k})`)});
+const fills={profiles:T.Profiles,privacy:()=>T.Privacy('the AI you choose'),who:whoCards,perms:setupPermissions,help:()=>help(false),shapes};
+$$('[data-fill]').forEach(e=>e.innerHTML=fills[e.dataset.fill]());
+$$('.mic').forEach(e=>e.innerHTML=icon(false));
+const owner=location.hostname.match(/^([a-z0-9-]+)\.github\.io$/i),repo=location.pathname.split('/')[1];
+if(owner&&repo)$$('a[data-gh]').forEach(a=>{const path=a.dataset.gh;a.href=`https://github.com/${owner[1]}/${path.startsWith('../')?path.slice(3):repo+path}`});
+tick(drawLines);
+}
+</script>
+</body>
+</html>

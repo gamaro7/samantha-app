@@ -3,7 +3,7 @@ import Foundation
 import SamanthaCore
 
 public struct PaperPage: Sendable {
-    public indirect enum Thing: Sendable {
+    indirect enum Thing: Sendable {
         case one(_ role: String, _ label: String, value: String? = nil, subrole: String = "")
         case group(_ role: String, [Thing])
     }
@@ -11,13 +11,13 @@ public struct PaperPage: Sendable {
     public let name: String
     public let request: String
     public let app: String
-    public let window: String
-    public let address: String?
+    let window: String
+    let address: String?
     public let program: String?
     public let focus: String?
-    public let things: [Thing]
-    public let tricks: [String]
-    public let friend: String
+    let things: [Thing]
+    let tricks: [String]
+    let friend: String
 
     init(
         _ name: String, _ request: String, app: String = "Safari", window: String = "", at address: String? = nil, program: String? = nil,

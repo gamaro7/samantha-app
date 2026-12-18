@@ -70,7 +70,7 @@ extension Risk {
     }
 
     private static func removing(_ phrase: [String], from words: [String]) -> [String] {
-        guard let start = words.indices.first(where: { words[$0...].starts(with: phrase) }) else { return words }
+        guard let start = Words.firstIndex(of: phrase, in: words) else { return words }
         return Array(words[..<start] + words[(start + phrase.count)...])
     }
 
@@ -79,7 +79,7 @@ extension Risk {
     private static func find(_ table: Table, in words: [String], atStart: Bool = false) -> Risk? {
         table.first { entry in
             entry.phrases.contains { phrase in
-                atStart ? words.starts(with: phrase) : words.indices.contains { words[$0...].starts(with: phrase) }
+                atStart ? words.starts(with: phrase) : Words.appears(phrase, in: words)
             }
         }?.risk
     }
@@ -90,11 +90,10 @@ extension Risk {
     private static func phrases(_ list: [String]) -> [[String]] { list.map { $0.split(separator: " ").map(String.init) } }
 
     private static let actions = table([
-        (.password, [
-            "password", "passwords", "passcode", "passphrase", "passkey", "passkeys", "two factor", "2fa", "two step", "2 step", "security key",
-            "security keys", "recovery key", "recovery code", "recovery codes", "recovery email", "recovery phone", "ssh key", "api key",
-            "token", "access key", "private key", "remote login", "remote management", "screen sharing", "filevault", "firewall", "gatekeeper",
-            "palavra passe", "senha", "contrasena", "mot de passe", "passwort",
+        (.password, Secret.words + [
+            "passwords", "passkey", "passkeys", "two factor", "2fa", "two step", "2 step", "security key", "security keys", "recovery key",
+            "recovery code", "recovery codes", "recovery email", "recovery phone", "ssh key", "api key", "token", "access key", "private key",
+            "remote login", "remote management", "screen sharing", "filevault", "firewall", "gatekeeper",
         ]),
         (.pay, [
             "pay", "payer", "pagar", "paga", "buy", "purchase", "checkout", "check out", "subscribe", "donate", "transfer", "withdraw", "top up",

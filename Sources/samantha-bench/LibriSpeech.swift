@@ -36,13 +36,4 @@ enum LibriSpeech {
         guard !clips.isEmpty else { throw BenchError("LibriSpeech \(set) is missing") }
         return clips
     }
-
-    static func samples(_ clip: Clip) throws -> [Float] {
-        let file = try AVAudioFile(forReading: clip.url, commonFormat: .pcmFormatFloat32, interleaved: false)
-        guard file.processingFormat.sampleRate == 16_000, file.processingFormat.channelCount == 1,
-            let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length))
-        else { throw BenchError("Unexpected audio format in \(clip.url.lastPathComponent)") }
-        try file.read(into: buffer)
-        return Array(UnsafeBufferPointer(start: buffer.floatChannelData![0], count: Int(buffer.frameLength)))
-    }
 }

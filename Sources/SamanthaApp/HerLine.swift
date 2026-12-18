@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct HerLine: View {
-    enum Form: CaseIterable { case listening, thinking, acting, speaking, needsYou, paused, muted, problem }
+    enum Form { case listening, thinking, acting, speaking, needsYou, paused, muted, problem }
 
     let form: Form
     var level: () -> Double = { 0.7 }

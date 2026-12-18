@@ -13,9 +13,9 @@ public enum SimulatedTasks {
     public struct Seen: Sendable {
         public let world: SimulatedMac.World
         public let heard: Heard
-        public let lookedBack: Bool
-        public let started: Date
-        public let isLearning: Bool
+        let lookedBack: Bool
+        let started: Date
+        let isLearning: Bool
 
         public init(world: SimulatedMac.World, heard: Heard, lookedBack: Bool, started: Date, isLearning: Bool) {
             (self.world, self.heard, self.lookedBack, self.started, self.isLearning) = (world, heard, lookedBack, started, isLearning)

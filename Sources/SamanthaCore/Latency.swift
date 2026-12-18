@@ -7,7 +7,7 @@ public struct Timings: Sendable {
 
     public mutating func add(_ milliseconds: Double) { values.append(milliseconds) }
 
-    public func percentile(_ p: Double) -> Double {
+    func percentile(_ p: Double) -> Double {
         guard !values.isEmpty else { return .nan }
         let rank = Int((p / 100 * Double(values.count)).rounded(.up))
         return values.sorted()[min(max(rank, 1), values.count) - 1]

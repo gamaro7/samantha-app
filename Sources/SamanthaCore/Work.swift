@@ -55,7 +55,7 @@ public enum RequestKind {
 
     public static func promises(_ spoken: String) -> Bool {
         let words = Words.normalized(spoken)
-        return words.indices.contains { start in promises.contains { words[start...].starts(with: $0) } }
+        return promises.contains { Words.appears($0, in: words) }
     }
 
     private static let small: Set<String> = [

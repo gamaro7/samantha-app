@@ -1,16 +1,16 @@
-import AppKit
 import SwiftUI
 
 package enum Loop {
     package struct Pose: Sendable {
         package var turn: Double
-        package var tilt: Double
-        package init(turn: Double, tilt: Double = 0.42) { (self.turn, self.tilt) = (turn, tilt) }
+        var tilt: Double
+        package init(turn: Double, tilt: Double) { (self.turn, self.tilt) = (turn, tilt) }
     }
 
-    package static let still = Pose(turn: 0.2, tilt: 0.15)
+    static let still = Pose(turn: 0.2, tilt: 0.15)
+    static let small = Pose(turn: 0.1, tilt: 0.08)
 
-    package static func pose(at seconds: Double, period: Double = 7, tilt: Double = 0.42) -> Pose {
+    static func pose(at seconds: Double, period: Double = 7, tilt: Double = 0.42) -> Pose {
         let phase = seconds / period * 2 * .pi
         let lingersFacingFront = 0.35 * sin(2 * phase)
         return Pose(turn: phase - lingersFacingFront, tilt: tilt + 0.08 * sin(seconds * 0.9))
@@ -135,14 +135,14 @@ struct TurningLoop: View {
 }
 
 package enum Her {
-    package static let peach = Color(red: 1.0, green: 0.66, blue: 0.52)
+    static let peach = Color(red: 1.0, green: 0.66, blue: 0.52)
     package static let coral = Color(red: 0.96, green: 0.40, blue: 0.31)
     package static let ember = Color(red: 0.84, green: 0.25, blue: 0.22)
     package static let glow = Color(red: 1.0, green: 0.80, blue: 0.68)
     package static let line = Color(red: 1.0, green: 0.975, blue: 0.955)
     package static let fadedLine = Color(red: 0.99, green: 0.78, blue: 0.70)
 
-    package static func ground(_ context: GraphicsContext, _ shape: Path, _ area: CGRect) {
+    static func ground(_ context: GraphicsContext, _ shape: Path, _ area: CGRect) {
         context.fill(shape, with: .linearGradient(Gradient(stops: [.init(color: peach, location: 0), .init(color: coral, location: 0.55), .init(color: ember, location: 1)]),
                                                   startPoint: CGPoint(x: area.midX, y: area.minY), endPoint: CGPoint(x: area.midX, y: area.maxY)))
         context.fill(shape, with: .radialGradient(Gradient(colors: [glow.opacity(0.55), glow.opacity(0)]),
@@ -151,9 +151,8 @@ package enum Her {
 }
 
 package struct AppIconArt: View {
-    package let pixels: Double
-    package var pose = Loop.still
-    package init(pixels: Double, pose: Loop.Pose = Loop.still) { (self.pixels, self.pose) = (pixels, pose) }
+    let pixels: Double
+    package init(pixels: Double) { self.pixels = pixels }
 
     package var body: some View {
         Canvas { context, size in
@@ -166,7 +165,7 @@ package struct AppIconArt: View {
             }
             Her.ground(context, shape, tile)
             let isSmall = pixels <= 32
-            let pose = isSmall ? Loop.Pose(turn: 0.1, tilt: 0.08) : pose
+            let pose = isSmall ? Loop.small : Loop.still
             let boost = min(pixels <= 16 ? 3 : 4, max(1, pow(256 / pixels, 0.6)))
             let width = 34 * unit * boost
             let area = tile.insetBy(dx: (isSmall ? 70 : 118) * unit, dy: (isSmall ? 200 : 220) * unit)
@@ -182,12 +181,5 @@ package struct AppIconArt: View {
         }
         .foregroundStyle(Her.line)
         .frame(width: pixels, height: pixels)
-    }
-
-    @MainActor package static func png(pixels: Int, pose: Loop.Pose = Loop.still) -> Data? {
-        let renderer = ImageRenderer(content: AppIconArt(pixels: Double(pixels), pose: pose))
-        renderer.scale = 1
-        guard let image = renderer.cgImage else { return nil }
-        return NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
     }
 }

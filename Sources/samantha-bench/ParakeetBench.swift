@@ -19,13 +19,13 @@ enum ParakeetBench {
         let layers = await manager.decoderLayerCount
         for clip in chosen.prefix(5) {
             var state = TdtDecoderState.make(decoderLayers: layers)
-            _ = try await manager.transcribe(LibriSpeech.samples(clip), decoderState: &state)
+            _ = try await manager.transcribe(Recordings.read(clip.url), decoderState: &state)
         }
 
         var timings = Timings()
         var errors = 0, words = 0
         for clip in chosen {
-            let samples = try LibriSpeech.samples(clip)
+            let samples = try Recordings.read(clip.url)
             var state = TdtDecoderState.make(decoderLayers: layers)
             let began = ContinuousClock.now
             let result = try await manager.transcribe(samples, decoderState: &state)

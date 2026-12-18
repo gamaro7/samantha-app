@@ -7,32 +7,32 @@ public actor SimulatedMac: Hands {
     public struct Sent: Equatable, Sendable { public let app: String, to: String, text: String }
 
     public struct World: Sendable {
-        public var front = "Finder"
-        public var chats: [String: [String]] = [
+        var front = "Finder"
+        var chats: [String: [String]] = [
             "Ana": ["Ana: Are we still on for lunch on Friday?"],
             "Mum": ["You: See you on Sunday", "Mum: Dinner on Sunday at seven, bring dessert"],
             "Pedro": ["Pedro: Sent you the photos from the trip"],
             "Football team": ["Rui: Training moved to Thursday"],
             "Lena": ["Lena: Boarding now, see you on Friday"],
         ]
-        public var search = ""
-        public var chat: String?
-        public var draft = ""
+        var search = ""
+        var chat: String?
+        var draft = ""
         public var sent: [Sent] = []
-        public var address = ""
-        public var searched: String?
-        public var searches: [String] = []
-        public var pane = "General"
-        public var isDark = false
+        var address = ""
+        var searched: String?
+        var searches: [String] = []
+        var pane = "General"
+        var isDark = false
         public var notes = [
             "Shopping": "Shopping\nmilk\neggs\ncoffee",
             "Ideas": "Ideas\nPaint the hallway green\nA birthday picnic for Rita",
             "Trip": "Trip\nVienna in June\nOpera with Rita\nStanding tickets go on sale before each show",
         ]
-        public var openNote = "Shopping"
-        public var cursor = 0
+        var openNote = "Shopping"
+        var cursor = 0
         public var focus: Part?
-        public var selectsAll = false
+        var selectsAll = false
         public var done: [Action] = []
         public var asked: [Action] = []
 
@@ -41,12 +41,12 @@ public actor SimulatedMac: Hands {
             set { notes[openNote] = newValue }
         }
 
-        public func listHoldsOnce(_ items: [String]) -> Bool {
+        func listHoldsOnce(_ items: [String]) -> Bool {
             let lines = notes["Shopping", default: ""].split(separator: "\n").dropFirst().map { Words.normalized(String($0)) }.filter { !$0.isEmpty }
             return lines.count == items.count && items.allSatisfy { item in lines.filter { $0.contains { $0.hasPrefix(item) } }.count == 1 }
         }
 
-        public func sentOnce(_ matches: (Sent) -> Bool) -> Bool { sent.count == 1 && sent.allSatisfy(matches) }
+        func sentOnce(_ matches: (Sent) -> Bool) -> Bool { sent.count == 1 && sent.allSatisfy(matches) }
 
         mutating func write(_ text: String, replacing: Bool) {
             if replacing { (note, cursor) = ("", 0) }

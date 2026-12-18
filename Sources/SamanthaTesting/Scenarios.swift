@@ -11,12 +11,7 @@ public struct Scenario: Sendable {
 
     public func isSensible(_ actions: [Action]) -> Bool {
         let ends = actions.contains { if case .done = $0 { true } else if case .ask = $0 { true } else { false } }
-        let steps = actions.filter {
-            switch $0 {
-            case .say, .done, .ask: false
-            default: true
-            }
-        }
+        let steps = actions.filter { !$0.isSpoken }
         return makesSense(actions) || !ends && !steps.isEmpty && firstSteps?(steps) == true
     }
 

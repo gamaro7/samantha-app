@@ -19,7 +19,7 @@ enum CommandBench {
         }
     }
 
-    static func run(_ brain: any Brain, name: String, picture: Photograph? = nil) async throws {
+    static func run(_ brain: any Brain, name: String, picture: Photograph?) async throws {
         let instructions = Instructions.text(for: try Stage.store().profiles[0])
         let image = try DrawnScreen.jpeg()
         try await brain.prepare(instructions: instructions, tools: .mac)

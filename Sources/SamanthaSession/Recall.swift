@@ -4,8 +4,8 @@ import SamanthaCore
 
 public struct MemoryNote: Codable, Equatable, Identifiable, Sendable {
     public var id = UUID()
-    public let from: Date
-    public let to: Date
+    let from: Date
+    let to: Date
     public let text: String
 
     public init(from: Date, to: Date, text: String) { (self.from, self.to, self.text) = (from, to, text) }
@@ -31,7 +31,6 @@ public actor Recall {
     }
 
     public var notes: [MemoryNote] { kept.notes }
-    var waiting: [Moment] { kept.waiting }
     public var hasWaiting: Bool { kept.waiting.contains { $0.kind == .you } }
 
     public func add(_ moment: Moment) {

@@ -4,7 +4,7 @@ import SamanthaSession
 import SwiftUI
 
 struct Pill: Equatable {
-    enum Button: String { case stop = "Stop", skip = "Skip", carryOn = "Continue", raiseLimit = "Raise limit", connect = "Connect", changeKey = "Change key", addCredit = "Add credit", aiSettings = "AI Settings", dismiss = "Dismiss", unmute = "Unmute", retry = "Retry", allow = "Allow", otherShortcut = "Choose another" }
+    enum Button: String { case stop = "Stop", skip = "Skip", carryOn = "Continue", raiseLimit = "Raise limit", connect = "Connect", changeKey = "Change key", addCredit = "Add credit", aiSettings = "AI Settings", dismiss = "Dismiss", unmute = "Unmute", retry = "Try again", allow = "Allow", otherShortcut = "Choose another" }
 
     var form: HerLine.Form
     var text = LiveText()
@@ -73,10 +73,7 @@ struct PillView: View {
         .accessibilityLabel(profile.name)
     }
 
-    private var accent: Color {
-        let accent = Accent(profile.accentColor), shade = scheme == .dark ? accent.onDark : accent.onLight
-        return Color(.sRGB, red: shade.red, green: shade.green, blue: shade.blue)
-    }
+    private var accent: Color { Color(profile: profile.accentColor, scheme) }
 
     private var words: some View {
         VStack(alignment: .leading, spacing: 2) {

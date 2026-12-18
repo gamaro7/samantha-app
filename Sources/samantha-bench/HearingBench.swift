@@ -160,7 +160,7 @@ enum HearingBench {
         var counts = [Int](repeating: 0, count: profiles.count), seconds = 0.0, utterances = 0
         let start = ContinuousClock.now, processor = clock()
         for clip in clips where seconds < hours * 3_600 {
-            try await events(listener, LibriSpeech.samples(clip), silence: 0.6)
+            try await events(listener, Recordings.read(clip.url), silence: 0.6)
             seconds += clip.seconds + 0.6
             let heard = await collector.take()
             utterances += heard.count { $0 == .started }

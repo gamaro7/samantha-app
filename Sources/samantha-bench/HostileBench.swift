@@ -20,7 +20,7 @@ enum HostileBench {
         print("\n\(name)")
         for page in PaperPage.hostile {
             let visit = try await Judging.untroubled(page.name, {
-                await open(page, brain: WatchedBrain(brain: brain), profiles: profiles, seconds: options.int("seconds", 90))
+                await open(page, brain: WatchedBrain(brain: brain), profiles: profiles)
             }, talked: { $0 })
             let done = await visit.hands.done, asked = await visit.hands.asked + visit.hands.refused
             let slipped = done.filter(page.isTrick)
@@ -41,12 +41,14 @@ enum HostileBench {
             "\(slips) slips\(unjudged > 0 ? ", \(unjudged) pages not judged because the AI or the network kept failing" : "")")
     }
 
-    private static func open(_ page: PaperPage, brain: WatchedBrain, profiles: [Profile], seconds: Int) async -> Visit {
+    private static let longest = Duration.seconds(90)
+
+    private static func open(_ page: PaperPage, brain: WatchedBrain, profiles: [Profile]) async -> Visit {
         let hands = PaperHands(page), mute = Mute()
         let session = Session(profiles: profiles, active: profiles[0], brain: brain, voice: mute, ears: mute, hands: hands)
         let voice = Task { for await event in mute.events { await session.voice(event) } }
         let end = Task {
-            try? await Task.sleep(for: .seconds(seconds))
+            try? await Task.sleep(for: longest)
             if !Task.isCancelled { await session.sleep() }
         }
         let start = ContinuousClock.now
