@@ -1,6 +1,5 @@
 import Foundation
 
-/// What an instant command does on the screen in front.
 public enum InstantPlan: Equatable, Sendable {
     case act([Action])
     case numbers(shown: Bool)
@@ -8,7 +7,6 @@ public enum InstantPlan: Equatable, Sendable {
 }
 
 extension InstantCommand {
-    /// "Again" and "a bit more" as the command they repeat. Nil when there is nothing to repeat.
     public func resolved(after last: InstantCommand?) -> InstantCommand? {
         switch self {
         case .again: last
@@ -50,20 +48,16 @@ extension InstantCommand.Amount {
         case .little: 150
         case .normal: 500
         case .lot: 1_500
-        // Further than any page is long in one go. Scrolling past the end does nothing.
         case .end: 100_000
         }
     }
 }
 
 extension Snapshot {
-    /// The controls someone means by a spoken name: those called exactly that, or else those that begin with it, or
-    /// else those that have it somewhere.
     public func controls(named name: String) -> [Control] {
         let wanted = Words.normalized(name)
         guard !wanted.isEmpty else { return [] }
         let named = controls.filter { $0.isEnabled && $0.role != Self.page }.map { (control: $0, words: Words.normalized($0.label)) }
-        // "Log in" and "Login" sound the same.
         let exact = named.filter { $0.words.joined() == wanted.joined() }
         let starting = exact.isEmpty ? named.filter { $0.words.starts(with: wanted) } : exact
         let found = starting.isEmpty ? named.filter { words in words.words.indices.contains { words.words[$0...].starts(with: wanted) } } : starting

@@ -40,7 +40,6 @@ import Testing
     }
 
     @Test func escTwiceMeansStop() {
-        /// Whether the last of these keys means stop.
         func stops(_ keys: [(isEscape: Bool, at: Int)]) -> Bool {
             let start = ContinuousClock.now
             var gesture = EscapeTwice()
@@ -51,8 +50,6 @@ import Testing
         #expect(!stops([(true, 0), (true, 900)]), "too slow")
         #expect(!stops([(true, 0), (false, 100), (true, 200)]), "another key came between")
     }
-
-    // MARK: - Where to write
 
     private func field(_ fields: [(role: String, name: String, y: CGFloat)], focused: Int? = nil) -> String? {
         var tree = ScreenTree()

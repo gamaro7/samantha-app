@@ -1,9 +1,6 @@
-/// One shortcut, three uses: tap to talk, hold to push to talk, tap twice to type.
 public struct ShortcutGesture: Sendable {
     public enum Meaning: Equatable, Sendable {
-        /// Start listening. Given at once, because waiting to see what follows would cost time.
         case talk
-        /// A held shortcut was let go.
         case finish
         case type
     }

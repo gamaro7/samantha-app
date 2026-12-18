@@ -1,6 +1,5 @@
 import Foundation
 
-/// The user's ChatGPT plan, through OpenAI's own sign-in.
 public struct ChatGPTBrain: Brain {
     public struct Model: Equatable, Sendable {
         public let id: String
@@ -9,7 +8,6 @@ public struct ChatGPTBrain: Brain {
 
     private static let base = URL(string: "https://api.openai.com/v1")!
 
-    /// What the plan offers, asked for once.
     private actor Offer {
         private var models: [Model] = []
         func models(_ account: ChatGPTAccount) async throws -> [Model] {
@@ -25,12 +23,10 @@ public struct ChatGPTBrain: Brain {
     private let events = EventStream()
     private let runner = TurnRunner()
 
-    /// Without a model it picks one that suits Fast or Smart.
     public init(account: ChatGPTAccount, model: String? = nil, isSmart: Bool = false) {
         (self.account, self.model, self.isSmart) = (account, model, isSmart)
     }
 
-    /// The list says nothing about speed, so this goes by OpenAI's names for its sizes.
     public static func pick(from models: [Model], isSmart: Bool) -> Model? {
         let sizes = isSmart ? ["terra", "sol", "astra"] : ["luna", "mini", "terra"]
         return sizes.lazy.compactMap { size in models.first { $0.id.contains(size) } }.first ?? models.first
@@ -58,7 +54,6 @@ public struct ChatGPTBrain: Brain {
     }
 
     public func prepare(instructions: String) async throws {
-        // Opens the connection and refreshes the token if needed, without using the plan.
         var request = URLRequest(url: Self.base.appending(path: "models"))
         request.setValue("Bearer \(try await account.accessToken())", forHTTPHeaderField: "Authorization")
         do {
@@ -133,7 +128,6 @@ public struct ChatGPTBrain: Brain {
     private static func named(_ error: [String: Any], status: Int, retryAfter: TimeInterval?) -> BrainError {
         let message = error["message"] as? String ?? ""
         switch error["code"] as? String {
-        // OpenAI says not to guess from this when the plan can be used again.
         case "subscription_sharing_usage_limit_exceeded": return .limitReached(retryAfter: nil)
         case "rate_limit_exceeded": return .limitReached(retryAfter: retryAfter)
         case "subscription_sharing_user_not_eligible": return .notEligible

@@ -1,7 +1,6 @@
 import Foundation
 import SamanthaCore
 
-/// Looks for a newer version on GitHub, at most once a day unless asked. Nothing about the user or this Mac is sent.
 @MainActor
 @Observable
 final class Updates {
@@ -11,13 +10,11 @@ final class Updates {
     private(set) var checked: Date?
     static let current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
 
-    /// Such as `owner/name`. `make app` writes it into the app. Without it there is nowhere to look.
     static let repository = (Bundle.main.object(forInfoDictionaryKey: "SamanthaRepository") as? String)
         .flatMap { $0.wholeMatch(of: /[A-Za-z0-9-]+\/[A-Za-z0-9._-]+/) == nil ? nil : $0 }
 
     init() { checked = UserDefaults.standard.object(forKey: "checkedForUpdates") as? Date }
 
-    /// For pictures.
     init(picture state: State) { (self.state, checked) = (state, .now) }
 
     func checkDaily() {
@@ -47,11 +44,9 @@ final class Updates {
 
     static func read(_ data: Data, status: Int, current: String, repository: String) -> State {
         struct Release: Decodable { let tag_name: String, html_url: URL }
-        // Nothing has been released yet.
         if status == 404 { return .upToDate }
         guard status == 200, let release = try? JSONDecoder().decode(Release.self, from: data), let new = AppVersion(release.tag_name), let mine = AppVersion(current)
         else { return .failed }
-        // Only to this project on GitHub, whatever the answer says.
         guard release.html_url.absoluteString.lowercased().hasPrefix("https://github.com/\(repository.lowercased())/releases/") else { return .failed }
         return new > mine ? .newer(String(release.tag_name.drop { $0 == "v" }), release.html_url) : .upToDate
     }

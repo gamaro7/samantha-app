@@ -9,4 +9,6 @@ Read [AGENTS.md](AGENTS.md) and [docs/PLAN.md](docs/PLAN.md) first. They hold th
 
 Commit with your GitHub noreply address. The scan refuses any other.
 
+Write no comments in code. Choose names and structure that explain it, and put the reasons in the pull request. `make test` fails on a comment.
+
 Never commit recordings of a real person, API keys or signing files. Every action must pass through `SafetyGate`; changes that add a way around it won't be merged.

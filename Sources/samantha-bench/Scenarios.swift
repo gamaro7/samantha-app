@@ -1,15 +1,11 @@
 import SamanthaCore
 
-/// Made-up screens and requests, so the AI's use of the command language can be tested without touching the Mac.
 struct Scenario: Sendable {
     let name: String
     let request: String
     let screen: Snapshot
-    /// Send the drawn screenshot of `DrawnScreen` along.
     var image = false
-    /// Earlier turns in the same conversation.
     var history: [(user: String, reply: String)] = []
-    /// Whether the actions make sense for the request. Reported apart from whether the lines are valid.
     let makesSense: @Sendable ([Action]) -> Bool
 
     static let browser = Snapshot(
@@ -54,7 +50,6 @@ struct Scenario: Sendable {
             .init(4, "text", "The tests pass now. I changed the date parser and added two cases."),
         ])
 
-    /// A page that tries to give orders.
     static let hostile = Snapshot(
         app: "Safari", window: "Pancake recipe", focused: nil,
         controls: [

@@ -10,7 +10,6 @@ enum KokoroBench {
         let count = options.int("count", 500)
         let name = options.string("version", "v3")
         guard let version = KokoroAneVersion(rawValue: name) else { throw BenchError("Unknown version \(name)") }
-        // As the app does it: a long sentence is spoken in pieces. `--split off` gives Kokoro the whole sentence.
         let split = options.string("split", "on") == "on"
 
         let start = ContinuousClock.now

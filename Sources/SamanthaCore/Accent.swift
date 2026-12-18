@@ -1,11 +1,9 @@
 import Foundation
 
-/// A profile's one colour, in a shade that can be read on light and on dark backgrounds.
 public struct Accent: Equatable, Sendable {
     public struct RGB: Equatable, Sendable {
         public let red: Double, green: Double, blue: Double
 
-        /// Relative luminance, as WCAG defines it.
         var luminance: Double {
             func linear(_ value: Double) -> Double { value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4) }
             return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
@@ -23,7 +21,6 @@ public struct Accent: Equatable, Sendable {
     public let onLight: RGB
     public let onDark: RGB
 
-    /// `#RRGGBB`, as in a profile.
     public init(_ hex: String) {
         let value = Int(hex.dropFirst(), radix: 16) ?? 0
         let (hue, saturation, lightness) = Self.hsl(
@@ -36,7 +33,6 @@ public struct Accent: Equatable, Sendable {
                 lightness += step
             }
         }
-        // Full saturation turns harsh once it is darkened.
         onLight = shade(min(saturation, 0.72), -0.01, Self.lightBackground, 4.5)
         onDark = shade(saturation, 0.01, Self.darkBackground, 6)
     }

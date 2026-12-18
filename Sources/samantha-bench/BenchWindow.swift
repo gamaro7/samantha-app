@@ -5,36 +5,38 @@ import SamanthaBrain
 import SamanthaSpeech
 import SwiftUI
 
-/// What the signed test app shows: the few things only the user can do, and the prompts of the echo test.
-/// This is a tool for testing. It isn't part of Samantha.
 @MainActor
 @Observable
 final class BenchState {
     var title = ""
     var detail = ""
     var isTesting = false
-    var hasKey = false
+    var provider = Connection.Provider.deepSeek
+    var savedKeys: Set<Connection.Provider> = []
     var keyMessage = ""
     var chatGPT = ""
     var microphone = false
     var accessibility = false
 
     func refresh() {
-        hasKey = (try? Keychain().read(ClaudeBrain.keyAccount)) != nil
+        savedKeys = Set([Connection.Provider.deepSeek, .claude].filter { provider in
+            Connection(provider).keyAccount.flatMap { try? Keychain().read($0) } != nil
+        })
         microphone = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
         accessibility = AXIsProcessTrusted()
     }
 
     func save(_ key: String) async {
         let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        let connection = Connection(provider), name = provider == .deepSeek ? "DeepSeek" : "Anthropic"
+        guard let account = connection.keyAccount else { return }
         keyMessage = "Checking…"
         do {
-            // One tiny request, so a wrong key is noticed now.
-            try await ClaudeBrain { key }.prepare(instructions: "Reply with one word.")
-            try Keychain().save(Data(key.utf8), ClaudeBrain.keyAccount)
+            try await connection.brain(key: key).check()
+            try Keychain().save(Data(key.utf8), account)
             keyMessage = "Saved in your Keychain"
         } catch BrainError.signedOut {
-            keyMessage = "Anthropic didn't accept this key"
+            keyMessage = "\(name) didn't accept this key"
         } catch {
             keyMessage = "Couldn't check the key: \(error)"
         }
@@ -53,7 +55,7 @@ final class BenchState {
 }
 
 struct BenchView: View {
-    let state: BenchState
+    @Bindable var state: BenchState
     @State private var key = ""
 
     var body: some View {
@@ -66,7 +68,12 @@ struct BenchView: View {
             .frame(width: 560, height: 360)
         } else {
             Form {
-                Section("Claude") {
+                Section("AI key") {
+                    Picker("AI", selection: $state.provider) {
+                        Text("DeepSeek").tag(Connection.Provider.deepSeek)
+                        Text("Claude").tag(Connection.Provider.claude)
+                    }
+                    .onChange(of: state.provider) { state.keyMessage = "" }
                     SecureField("API key", text: $key)
                     HStack {
                         Button("Save to Keychain") {
@@ -75,7 +82,8 @@ struct BenchView: View {
                             Task { await state.save(entered) }
                         }
                         .disabled(key.isEmpty)
-                        Text(state.keyMessage.isEmpty && state.hasKey ? "A key is saved" : state.keyMessage).foregroundStyle(.secondary)
+                        Text(state.keyMessage.isEmpty && state.savedKeys.contains(state.provider) ? "A key is saved" : state.keyMessage)
+                            .foregroundStyle(.secondary)
                     }
                 }
                 Section("ChatGPT, optional") {
@@ -101,7 +109,7 @@ struct BenchView: View {
                 }
             }
             .formStyle(.grouped)
-            .frame(width: 560, height: 420)
+            .frame(width: 560, height: 470)
             .task {
                 while !Task.isCancelled {
                     state.refresh()
@@ -116,7 +124,6 @@ struct BenchView: View {
 enum BenchWindow {
     private static var window: NSWindow?
 
-    /// Opens the window and runs `work`, if any. Without work it stays open for setup.
     static func open(_ work: (@MainActor (BenchState) async -> Void)? = nil) -> Never {
         let app = NSApplication.shared
         app.setActivationPolicy(.regular)
@@ -129,7 +136,6 @@ enum BenchWindow {
         window.makeKeyAndOrderFront(nil)
         Self.window = window
         NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { _ in exit(0) }
-        // Cmd+V in the key field needs an Edit menu.
         let menu = NSMenu(), item = NSMenuItem(), edit = NSMenu(title: "Edit")
         edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
         item.submenu = edit

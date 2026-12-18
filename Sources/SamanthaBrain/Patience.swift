@@ -2,7 +2,6 @@ import Foundation
 import Synchronization
 
 extension Brain {
-    /// The same as `turn`, but asks a second time when nothing arrives within `patience`, and then gives up.
     public func turn(_ input: TurnInput, patience: Duration) -> AsyncThrowingStream<BrainEvent, Error> {
         AsyncThrowingStream { continuation in
             let work = Task {
@@ -39,7 +38,6 @@ extension Brain {
     }
 }
 
-/// Something that happens once.
 private final class Moment: Sendable {
     private let passed = Atomic(false)
     func pass() { passed.store(true, ordering: .sequentiallyConsistent) }

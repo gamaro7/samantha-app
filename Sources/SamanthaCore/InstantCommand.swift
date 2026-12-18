@@ -1,30 +1,23 @@
-/// A request clear enough to act on without an AI. What is on screen decides later which control "click Send" means.
 public enum InstantCommand: Equatable, Sendable {
     public enum Amount: Sendable { case little, normal, lot, end }
     public enum Target: Equatable, Sendable {
         case number(Int)
         case label(String)
-        /// Wherever the pointer is.
         case pointer
     }
 
     case scroll(Action.Direction, Amount)
     case click(Target, Action.Click)
-    /// The user's exact words.
     case type(String)
     case key(KeyCombo, times: Int)
     case find(String)
-    /// An app, folder or site.
     case open(String)
     case switchTo(app: String)
-    /// Without an app, the window in front.
     case arrange(app: String?, Action.Placement)
     case showNumbers, hideNumbers
     case again
-    /// "A little more", after something that has an amount.
     case more(Amount)
 
-    /// True when more words are likely to follow, so a short pause isn't the end.
     public var isOpenEnded: Bool {
         switch self {
         case .type, .find: true
@@ -32,7 +25,6 @@ public enum InstantCommand: Equatable, Sendable {
         }
     }
 
-    /// What is on screen has to be read first.
     public var needsControls: Bool {
         switch self {
         case .click(.number, _), .click(.label, _), .showNumbers: true
@@ -44,17 +36,13 @@ public enum InstantCommand: Equatable, Sendable {
 }
 
 extension InstantCommand {
-    /// Reads a whole sentence. Anything that isn't clearly one of these is nil, and goes to the AI.
     public static func parse(_ text: String) -> InstantCommand? { parseExactly(text) ?? parseLoosely(text) }
 
     private static let fillers: Set<String> = ["uh", "um", "so", "and", "okay", "ok", "well", "oh", "alright", "i"]
-    /// The words of commands that leave no room for a name or free text.
     private static let closedWords = Set(fixed.keys.flatMap { $0.split(separator: " ").map(String.init) })
         .union(["scroll", "page", "down", "press", "click", "double", "right", "left", "arrow", "bottom", "window", "enter", "escape", "times", "twice", "number"])
         .union(Words.numberWords)
 
-    /// Short sentences that are almost a command: "um, scroll down" or "page downs". Only for commands without a name
-    /// or free text in them, where a near miss can't mean something else.
     private static func parseLoosely(_ text: String) -> InstantCommand? {
         var words = Words.normalized(text)
         if let first = words.first, fillers.contains(first) { words.removeFirst() }
@@ -85,7 +73,6 @@ extension InstantCommand {
         where tokens.count > ending.count && Array(tokens.suffix(ending.count).map(\.word)) == ending { tokens = tokens.dropLast(ending.count) }
         guard let first = tokens.first else { return nil }
 
-        // Dictation keeps the user's words as they are, whatever they say.
         if first.word == "type" {
             guard tokens.count > 1 else { return nil }
             return .type(exactWords(text[tokens[tokens.startIndex + 1].range.lowerBound...]))
@@ -98,13 +85,11 @@ extension InstantCommand {
             ?? scroll(phrase) ?? window(phrase) ?? key(phrase) ?? click(phrase) ?? find(phrase) ?? open(phrase)
     }
 
-    /// A sentence being taken apart from the front.
     private struct Phrase {
         var words: [String]
         let text: String
         var tokens: [(word: String, range: Range<String.Index>)]
 
-        /// Removes the first of `openings` that fits.
         mutating func take(_ openings: [String]) -> String? {
             for opening in openings {
                 let parts = opening.split(separator: " ").map(String.init)
@@ -129,14 +114,12 @@ extension InstantCommand {
             return nil
         }
 
-        /// What is left, as it was written.
         var rest: String {
             guard let first = tokens.first, let last = tokens.last else { return "" }
             return String(text[first.range.lowerBound..<last.range.upperBound])
         }
     }
 
-    /// The transcriber ends every sentence with a full stop. In a single sentence the user didn't dictate it.
     private static func exactWords(_ text: Substring) -> String {
         var exact = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let inner = exact.dropLast()
@@ -149,12 +132,9 @@ extension InstantCommand {
         "read", "copy", "paste", "put", "move", "select", "show", "start", "look", "make", "create", "check", "reply", "switch",
     ]
 
-    /// "Open Safari and search for flights" needs the AI. "Click Terms and conditions" doesn't.
     private static func holdsTwoRequests(_ words: [String]) -> Bool {
         words.contains("then") || zip(words, words.dropFirst()).contains { $0 == "and" && verbs.contains($1) }
     }
-
-    // MARK: - Scrolling
 
     private static let directions: [String: (Action.Direction, Amount)] = [
         "up": (.up, .normal), "down": (.down, .normal), "left": (.left, .normal), "right": (.right, .normal),
@@ -180,14 +160,11 @@ extension InstantCommand {
         }
         guard let (direction, usual) = directions[phrase.words.joined(separator: " ")] else { return nil }
         switch verb {
-        // "Go up" could mean a folder or a floor. "Go to the top" can't.
         case "go" where usual != .end: return nil
         case "page": return phrase.words == ["up"] || phrase.words == ["down"] ? .scroll(direction, .lot) : nil
         default: return .scroll(direction, usual == .end ? .end : amount ?? usual)
         }
     }
-
-    // MARK: - Windows
 
     private static let places: [(String, Action.Placement)] = [
         ("to the left half", .left), ("to the right half", .right), ("to the left side", .left), ("to the right side", .right),
@@ -215,15 +192,12 @@ extension InstantCommand {
         else { return nil }
         if phrase.words.joined(separator: " ") == ending { phrase.words = []; phrase.tokens = [] }
         switch verb {
-        // "But notes on the left" is how "put Notes on the left" sometimes sounds.
         case nil: return place == .full && phrase.words.isEmpty ? .arrange(app: nil, .full) : nil
         case "make" where place != .full: return nil
         case "window": return phrase.words.isEmpty ? .arrange(app: nil, place) : nil
         default: return app(phrase).map { .arrange(app: $0, place) }
         }
     }
-
-    // MARK: - Keys
 
     private static let modifiers: [String: KeyCombo.Modifier] = [
         "command": .cmd, "cmd": .cmd, "control": .ctrl, "ctrl": .ctrl, "option": .opt, "alt": .opt, "shift": .shift,
@@ -262,9 +236,6 @@ extension InstantCommand {
         return .key(KeyCombo(held, name), times: times)
     }
 
-    // MARK: - Clicking
-
-    /// Words that point at something only the AI can work out from the screen.
     private static let vague: Set<String> = [
         "first", "second", "third", "fourth", "fifth", "last", "next", "previous", "that", "this", "it", "one", "other", "top", "bottom",
         "a", "an", "any", "some", "something", "every", "all", "which", "where", "for", "with",
@@ -290,15 +261,12 @@ extension InstantCommand {
         return .click(.label(phrase.rest), kind)
     }
 
-    // MARK: - Finding and opening
-
     private static func find(_ start: Phrase) -> InstantCommand? {
         var phrase = start
         let here = ["on this page", "on the page", "in this page", "on here", "in this document", "in the document"]
         if phrase.take(["search this page for", "search the page for", "find the word", "find the words"]) != nil {
             _ = phrase.takeLast(here)
         } else {
-            // "Find a good restaurant" is a job for the AI, so this needs to say where.
             guard phrase.take(["find", "search for", "look for"]) != nil, phrase.takeLast(here) != nil else { return nil }
         }
         return phrase.words.isEmpty ? nil : .find(phrase.rest)
@@ -306,7 +274,6 @@ extension InstantCommand {
 
     private static func open(_ start: Phrase) -> InstantCommand? {
         var phrase = start
-        // "Open wikipedia.org", heard as one word.
         if phrase.words.first?.hasPrefix("open") == true, phrase.words.count > 1, let site = site(String(phrase.rest.dropFirst(4))), site.contains(".") { return .open(site) }
         guard let verb = phrase.take(["open up", "open", "launch", "go to", "visit", "switch to", "switch two", "switch over to", "focus on", "focus"]) else { return nil }
         if let site = site(phrase.rest) { return verb.hasPrefix("switch") || verb.hasPrefix("focus") ? nil : .open(site) }
@@ -322,13 +289,10 @@ extension InstantCommand {
         }
     }
 
-    /// "GitHub dot com" and "github.com" as an address. Nil for anything else.
     private static func site(_ text: String) -> String? {
         let address = text.lowercased().replacing(" dot ", with: ".").replacing(" slash ", with: "/")
         return address.wholeMatch(of: /(https?:\/\/)?([a-z0-9-]+\.)+[a-z]{2,}(\/\S*)?/) != nil ? address : nil
     }
-
-    // MARK: - Fixed phrases
 
     private static let fixed: [String: InstantCommand] = {
         func key(_ combo: String) -> InstantCommand { .key(KeyCombo(combo)!, times: 1) }

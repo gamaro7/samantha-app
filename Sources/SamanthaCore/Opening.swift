@@ -1,17 +1,13 @@
 import Foundation
 
-/// What "open" would open. The gate judges this, and the same value is then opened, so both always mean the same thing.
 public enum Opening: Equatable, Sendable {
     case app(String)
     case folder(URL)
     case document(URL)
     case website(URL)
-    /// A file that could run something, or an app from outside the Applications folders.
     case program(URL)
-    /// An address that makes an app do something, such as `shortcuts://run-shortcut`.
     case link(URL)
 
-    /// Nil when there is nothing there to open.
     public init?(_ name: String) {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return nil }
@@ -20,7 +16,6 @@ public enum Opening: Equatable, Sendable {
         } else if name.lowercased().hasSuffix(".app"), !name.contains("/") {
             self = .app(String(name.dropLast(4)))
         } else if !name.contains("/"), Self.documents.contains((name as NSString).pathExtension.lowercased()) {
-            // `invoice.zip` is the name of a file, although `.zip` websites exist.
             return nil
         } else if name.wholeMatch(of: /(localhost|([A-Za-z0-9\-]+\.)+[A-Za-z]{2,})(:\d+)?([\/?#]\S*)?/) != nil {
             guard let url = URL(string: (name.hasPrefix("localhost") ? "http://" : "https://") + name) else { return nil }
@@ -39,8 +34,6 @@ public enum Opening: Equatable, Sendable {
         }
     }
 
-    /// What a name means on this Mac: an app that is there, one of the user's own folders, or a well-known site.
-    /// Nil when it is none of them.
     public init?(_ name: String, apps: [String], home: URL) {
         guard let opening = Opening(name) else { return nil }
         guard case .app(let wanted) = opening else { self = opening; return }
@@ -50,7 +43,6 @@ public enum Opening: Equatable, Sendable {
             let site = Website.address(named: wanted) { self = .website(site) } else { return nil }
     }
 
-    /// Anything that isn't known to be a document counts as a program. macOS runs a file without an ending in Terminal.
     private static let documents: Set<String> = [
         "pdf", "txt", "md", "rtf", "rtfd", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "pages", "numbers", "key", "csv", "tsv", "json", "xml",
         "yaml", "yml", "toml", "log", "png", "jpg", "jpeg", "heic", "gif", "tif", "tiff", "webp", "svg", "bmp", "psd", "sketch", "fig", "mp3", "m4a",
@@ -63,7 +55,6 @@ public enum Opening: Equatable, Sendable {
         let facts: Set<URLResourceKey> = [.isDirectoryKey, .isPackageKey, .isAliasFileKey]
         guard var found = try? file.resourceValues(forKeys: facts) else { return nil }
         if found.isAliasFile == true {
-            // It can be called `Report.pdf` and point to a script. What counts is what it points to.
             guard let real = (try? URL(resolvingAliasFileAt: file, options: [.withoutUI, .withoutMounting]))?.standardizedFileURL.resolvingSymlinksInPath(),
                 let values = try? real.resourceValues(forKeys: facts), values.isAliasFile != true
             else { self = .program(file); return }

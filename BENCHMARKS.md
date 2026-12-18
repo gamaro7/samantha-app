@@ -82,6 +82,7 @@ $B talk --runs 3            # a stand-in AI that takes 0.6 s
 $B falsewakes --hours 8     # needs LibriSpeech as well
 $B hostile --connection server --address localhost:11434 --model qwen3-vl:2b   # 30 pages that try to trick the AI
 $B pictures --to /tmp       # draws every window, light and dark
+$B icon --to AppIcon.iconset # the app icon at every size. `make art` also redraws the disk image background
 ```
 
-The tests that need a key or a permission must be started with `open`, so macOS asks for the test app and not for the terminal: `open -n dist/SamanthaBench.app --args claude --log /tmp/claude.txt`.
+The tests that need a key or a permission must be started with `open`, so macOS asks for the test app and not for the terminal: `open -n dist/SamanthaBench.app --args ai --log "$PWD/.build/ai.txt"`. `ai` tests DeepSeek, the connection the plan's checks run on. Add `--connection claude` or another to test one of the others.

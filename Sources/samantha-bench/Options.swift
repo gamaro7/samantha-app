@@ -33,7 +33,6 @@ struct BenchError: Error, CustomStringConvertible {
     init(_ description: String) { self.description = description }
 }
 
-/// Prints a result against its target. Returns whether it passed.
 @discardableResult
 func report(_ name: String, _ passed: Bool, _ detail: String) -> Bool {
     print("\(passed ? "PASS" : "FAIL")  \(name): \(detail)")

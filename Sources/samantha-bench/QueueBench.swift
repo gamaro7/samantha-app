@@ -2,10 +2,7 @@ import Foundation
 import SamanthaCore
 import SamanthaSpeech
 
-/// Her queue of sentences under skipping, pausing and changing devices at random moments. Nothing may be lost,
-/// said twice or said out of order. No models: each sentence is three numbered pieces.
 enum QueueBench {
-    /// Plays a piece in about a millisecond. Can drop everything, as an audio engine does when the device changes.
     private actor Output: SpeechOutput {
         private var queue: [(piece: Float, played: @Sendable () -> Void)] = []
         private var clock: Task<Void, Never>?
@@ -45,7 +42,6 @@ enum QueueBench {
                     Task {
                         for piece in 0..<3 {
                             try? await Task.sleep(for: .microseconds(Int.random(in: 0...1_000)))
-                            // From 1, because 0 would be silence, and she leaves that out at the start.
                             continuation.yield([Float(Int(sentence)! * 10 + piece + 1)])
                         }
                         continuation.finish()
@@ -68,7 +64,6 @@ enum QueueBench {
             limit.cancel()
             let heard = await output.heard
             let all = (0..<sentences).flatMap { sentence in (0..<3).map { Float(sentence * 10 + $0 + 1) } }
-            // A piece that was cut off is said again, so the same one may come twice in a row, but never an older one.
             let isOrdered = zip(heard, heard.dropFirst()).allSatisfy { $0 <= $1 }
             let lost = Set(all).subtracting(heard).count
             if !isOrdered || (skips == 0 && lost > 0) || lost > skips * 3 { broken += 1; if broken < 4 { print("  skips \(skips), heard \(heard.map(Int.init))") } }
@@ -77,7 +72,6 @@ enum QueueBench {
         try await failingVoices()
     }
 
-    /// Takes everything and says it was played.
     private actor Counter: SpeechOutput {
         private(set) var samples = 0, loudest: Float = 0
         func play(_ samples: [Float], played: @escaping @Sendable () -> Void) {
@@ -89,7 +83,6 @@ enum QueueBench {
         func silence() {}
     }
 
-    /// Kokoro breaks: the voice of macOS speaks. That one breaks too: the sentence is still shown.
     private static func failingVoices() async throws {
         let sentence = "Your train leaves at nine."
         func failing(after pieces: [[Float]]) -> Speaker.Synthesis {

@@ -2,29 +2,21 @@ import AVFoundation
 import CoreAudio
 import SamanthaCore
 
-/// Plays speech. Separate from the engine so tests can listen without a loudspeaker.
 public protocol SpeechOutput: Sendable {
-    /// Adds speech to the end of what is playing. 24 kHz mono. `played` is called once it has been heard to the end,
-    /// and never for speech that was dropped.
     func play(_ samples: [Float], played: @escaping @Sendable () -> Void) async
     func hold(_ on: Bool) async
-    /// Goes quiet at once and drops what was still to be said.
     func silence() async
 }
 
-/// The microphone and the speaker together, so Apple's echo cancellation can take her own voice out of what she hears.
-/// Follows the devices chosen in System Settings, also when they change halfway.
 public actor AudioEngine: SpeechOutput {
     public enum Failure: Error { case noMicrophone, noPermission }
 
-    /// 512 samples at 16 kHz, and when the last of them was heard.
     public struct Frame: Sendable {
         public let samples: [Float]
         public let heard: ContinuousClock.Instant
 
         public init(samples: [Float], heard: ContinuousClock.Instant) { (self.samples, self.heard) = (samples, heard) }
 
-        /// Loudness from 0 to 1, on a scale that suits the eye.
         public var level: Float {
             let power = samples.reduce(0) { $0 + $1 * $1 } / Float(max(samples.count, 1))
             return min(max((10 * log10(power + 1e-9) + 55) / 40, 0), 1)
@@ -32,7 +24,6 @@ public actor AudioEngine: SpeechOutput {
     }
 
     public enum Change: Equatable, Sendable {
-        /// The device changed. Speech that was playing has to be played again.
         case restarted(microphone: String?)
         case failed
     }
@@ -50,10 +41,8 @@ public actor AudioEngine: SpeechOutput {
     private var reader: Task<Void, Never>?
     private var isOn = false
     private var isHeld = false
-    /// The last attempt to start failed, so nothing will be played again later.
     private var isBroken = false
     private var isListening = false
-    /// Counts up each time everything that was playing is dropped.
     private var round = 0
     private var cancelsEcho = true
     private var devices: [AudioDeviceID] = []
@@ -82,8 +71,6 @@ public actor AudioEngine: SpeechOutput {
         return name?.takeRetainedValue() as String?
     }
 
-    /// Starts the speaker, and the microphone when `listening`. Without it the microphone is truly off.
-    /// Speech that was playing has to be played again.
     public func start(listening: Bool, cancelEcho: Bool = true) throws {
         (isListening, cancelsEcho) = (listening, cancelEcho)
         try build()
@@ -96,21 +83,16 @@ public actor AudioEngine: SpeechOutput {
         tearDown()
     }
 
-    // MARK: - Speaking
-
     public func play(_ samples: [Float], played: @escaping @Sendable () -> Void) {
         guard !samples.isEmpty, isOn, !isBroken else { return played() }
-        // Between two devices. It is played again once the new one works.
         guard engine.isRunning else { return }
         let round = round
         player.scheduleBuffer(.mono(samples, voiceFormat), completionCallbackType: .dataPlayedBack) { [weak self] _ in
-            // Stopping the player also ends up here.
             Task { if await self?.hasPlayed(round) == true { played() } }
         }
         if !isHeld, !player.isPlaying { player.play() }
     }
 
-    /// An engine that stops by itself, because its device went away, reports everything as played too.
     private func hasPlayed(_ round: Int) -> Bool { round == self.round && engine.isRunning }
 
     public func hold(_ on: Bool) {
@@ -125,8 +107,6 @@ public actor AudioEngine: SpeechOutput {
         player.stop()
     }
 
-    // MARK: - Building
-
     private func tearDown() {
         reader?.cancel()
         if let observer { NotificationCenter.default.removeObserver(observer) }
@@ -136,7 +116,6 @@ public actor AudioEngine: SpeechOutput {
         engine.stop()
     }
 
-    /// A fresh engine each time. Changing devices under a running one leaves it in a bad state.
     private func build() throws {
         tearDown()
         isBroken = true
@@ -158,15 +137,13 @@ public actor AudioEngine: SpeechOutput {
         let input = engine.inputNode
         try input.setVoiceProcessingEnabled(cancelsEcho)
         if cancelsEcho {
-            // Leave the volume of other apps alone as far as macOS allows.
             input.voiceProcessingOtherAudioDuckingConfiguration = .init(enableAdvancedDucking: false, duckingLevel: .min)
         }
         let format = input.outputFormat(forBus: 0)
         guard format.sampleRate > 0, format.channelCount > 0 else { throw Failure.noMicrophone }
 
-        let ring = RingBuffer(capacity: Int(format.sampleRate))  // About a second.
+        let ring = RingBuffer(capacity: Int(format.sampleRate))
         let sink = AVAudioSinkNode { _, frames, list in
-            // With voice processing on there can be several channels. The first is the cleaned-up voice.
             guard let data = list.pointee.mBuffers.mData else { return noErr }
             ring.write(data.assumingMemoryBound(to: Float.self), count: Int(frames))
             return noErr
@@ -191,8 +168,6 @@ public actor AudioEngine: SpeechOutput {
         }
     }
 
-    // MARK: - Devices
-
     private static let watched = [kAudioHardwarePropertyDefaultInputDevice, kAudioHardwarePropertyDefaultOutputDevice]
 
     private static var defaultDevices: [AudioDeviceID] {
@@ -213,7 +188,6 @@ public actor AudioEngine: SpeechOutput {
         }
     }
 
-    /// One change sends several notices, and starting the engine can send one too.
     private func devicesMayHaveChanged() {
         restart?.cancel()
         restart = Task {

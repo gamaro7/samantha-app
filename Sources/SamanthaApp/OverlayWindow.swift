@@ -3,8 +3,6 @@ import SamanthaControl
 import SamanthaCore
 import SwiftUI
 
-/// Draws over everything: the numbers of "show numbers", where she is about to act, and what she points out. Clicks
-/// go through it.
 @MainActor
 final class OverlayWindow {
     private var panels: [NSScreen: NSPanel] = [:]
@@ -13,7 +11,6 @@ final class OverlayWindow {
         let top = NSScreen.screens.first?.frame.height ?? 0
         for (screen, panel) in panels where !NSScreen.screens.contains(screen) { panel.orderOut(nil); panels[screen] = nil }
         for screen in NSScreen.screens {
-            // Positions of controls start at the top left of the main display.
             let area = CGRect(x: screen.frame.minX, y: top - screen.frame.maxY, width: screen.frame.width, height: screen.frame.height)
             let here = marks.filter { $0.area.intersects(area) }
             guard !here.isEmpty else { panels[screen]?.orderOut(nil); continue }
@@ -36,7 +33,6 @@ final class OverlayWindow {
 }
 
 extension Computer.Mark {
-    /// What it covers.
     var area: CGRect {
         switch self {
         case .number(_, let frame), .target(let frame), .label(_, let frame): frame.insetBy(dx: -4, dy: -4)
@@ -48,11 +44,9 @@ extension Computer.Mark {
 
 struct MarksView: View {
     let marks: [Computer.Mark]
-    /// The part of the screen it covers.
     let area: CGRect
     let profile: Profile
 
-    /// The darker shade, because white on it can be read over anything.
     private var shade: Color { Color(Accent(profile.accentColor).onLight) }
 
     var body: some View {
@@ -75,14 +69,12 @@ struct MarksView: View {
         .accessibilityHidden(true)
     }
 
-    /// On the corner of the control, and never off the display.
     private func corner(_ frame: CGRect) -> CGSize { CGSize(width: max(0, frame.minX - area.minX - 6), height: max(0, frame.minY - area.minY - 6)) }
 
     private func ring(_ frame: CGRect, _ gap: CGFloat) -> some View {
         stroke { $0.addRoundedRect(in: frame.insetBy(dx: -gap, dy: -gap), cornerSize: CGSize(width: 9, height: 9)) }
     }
 
-    /// With a white edge, so it is seen on any colour.
     private func stroke(_ draw: (inout Path) -> Void) -> some View {
         var path = Path()
         draw(&path)
@@ -101,7 +93,6 @@ struct MarksView: View {
         })
     }
 
-    /// Above the control, or below it when there is no room.
     private func caption(_ label: String, for frame: CGRect) -> some View {
         let isAbove = frame.minY - area.minY > 44
         return tag(label, size: 14)

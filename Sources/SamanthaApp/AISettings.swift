@@ -1,20 +1,15 @@
 import AppKit
 import SamanthaBrain
 
-/// Which AI answers, and everything the user can do to connect one.
 @MainActor
 @Observable
 final class AISettings {
-    private(set) var connection: Connection
-    /// Those that have a key or a sign-in.
+    private(set) var connection: Connection?
     private(set) var connected: Set<Connection.Provider> = []
     private(set) var chatGPTName: String?
-    /// The one whose fields are open, and what is typed in them.
     var draft: Connection?
-    /// Why it didn't work, below the fields.
     private(set) var problem: String?
     private(set) var isChecking = false
-    /// OpenAI asks for this to be said once, after the first sign-in.
     var explainsPlan = false
 
     @ObservationIgnored let brain: CurrentBrain
@@ -24,40 +19,34 @@ final class AISettings {
     @ObservationIgnored private let account: ChatGPTAccount
     @ObservationIgnored private var work: Task<Void, Never>?
 
-    /// For pictures, which show one that is connected without any key.
-    init(picture connection: Connection, connected: Set<Connection.Provider>, draft: Connection? = nil, problem: String? = nil) {
+    init(picture connection: Connection?, connected: Set<Connection.Provider>, draft: Connection? = nil, problem: String? = nil) {
         (keychain, settings, account) = (Keychain(service: "app.samantha.pictures"), UserDefaults(), ChatGPTAccount())
         (self.connection, self.connected, self.draft, self.problem, brain) = (connection, connected, draft, problem, CurrentBrain(ClaudeBrain { "" }))
     }
 
     init(keychain: Keychain = Keychain(), settings: UserDefaults = .standard) {
         (self.keychain, self.settings, account) = (keychain, settings, ChatGPTAccount(keychain: keychain))
-        let saved = settings.data(forKey: "connection").flatMap { try? JSONDecoder().decode(Connection.self, from: $0) } ?? Connection()
+        let saved = settings.data(forKey: "connection").flatMap { try? JSONDecoder().decode(Connection.self, from: $0) }
         connection = saved
-        brain = CurrentBrain((try? saved.brain(keychain: keychain)) ?? ClaudeBrain(keychain: keychain))
+        brain = CurrentBrain(saved.flatMap { try? $0.brain(keychain: keychain) } ?? NoAI())
     }
 
     func refresh() async {
         var found = Set([Connection.Provider.claude, .deepSeek, .other].filter { provider in
             let one = with(provider)
             if let account = one.keyAccount, (try? keychain.key(account)) != nil { return true }
-            // A server without a key counts once it has been set up.
-            return provider == .other && connection.provider == .other && !one.needsKey
+            return provider == .other && connection?.provider == .other && !one.needsKey
         })
         if (try? await account.isSignedIn) == true { found.insert(.chatGPT) }
         (connected, chatGPTName) = (found, try? await account.email)
     }
 
-    /// Another provider, with the rest as it is.
     private func with(_ provider: Connection.Provider) -> Connection {
-        var new = connection
+        var new = connection ?? Connection(provider)
         new.provider = provider
         return new
     }
 
-    // MARK: - What the user does
-
-    /// Opens the fields of one, to connect it or to change its key.
     func edit(_ provider: Connection.Provider) {
         cancel()
         draft = with(provider)
@@ -68,19 +57,17 @@ final class AISettings {
         (draft, problem, isChecking) = (nil, nil, false)
     }
 
-    /// Uses one that is already connected.
     func use(_ provider: Connection.Provider) {
         cancel()
         take(with(provider))
     }
 
     func setSmart(_ isSmart: Bool) {
-        var new = connection
+        guard var new = connection else { return }
         new.isSmart = isSmart
         take(new)
     }
 
-    /// Asks the AI one small question with the new key, and keeps the key only when that works.
     func connect(key typed: String) {
         guard let draft, !isChecking else { return }
         let key = typed.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -101,7 +88,6 @@ final class AISettings {
         }
     }
 
-    /// Removes the key or ends the sign-in.
     func disconnect(_ provider: Connection.Provider) {
         cancel()
         Task {
@@ -166,7 +152,6 @@ extension Connection.Provider {
         }
     }
 
-    /// Who gets what is sent.
     var company: String {
         switch self {
         case .claude: "Anthropic"
@@ -176,7 +161,6 @@ extension Connection.Provider {
         }
     }
 
-    /// Where the user gets a key.
     var keyPage: URL? {
         switch self {
         case .claude: URL(string: "https://platform.claude.com/settings/keys")

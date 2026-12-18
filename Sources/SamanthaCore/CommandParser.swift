@@ -1,6 +1,5 @@
 import Foundation
 
-/// Reads the line language every AI uses. A line is either exactly right or refused: nothing is guessed.
 public enum CommandParser {
     public struct Refusal: Error, Equatable, Sendable {
         public let line: String
@@ -37,7 +36,6 @@ public enum CommandParser {
         case "point":
             return give(two(rest, control, text).map { .point(control: $0, label: $1) }, "use: point #12 \"label\"")
         case "click":
-            // Weaker models write this for "press #12", and it can't mean anything else.
             if let number = one(rest, control) { return .success(.press(control: number)) }
             let usage = "use: click X Y, then right or double if needed"
             guard (2...3).contains(rest.count), let at = numbers(rest.prefix(2)) else { return refuse(usage) }
@@ -101,9 +99,6 @@ public enum CommandParser {
         }
     }
 
-    // MARK: - Pieces
-
-    /// Words separated by spaces, and JSON strings. Nil when a string is broken or touches its neighbour.
     static func tokenize(_ line: String) -> [Token]? {
         var tokens: [Token] = []
         var i = line.startIndex

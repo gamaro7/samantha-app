@@ -1,4 +1,3 @@
-/// 500 different sentences of the kind she says: short answers, questions, numbers and names.
 enum Sentences {
     private static let openings = [
         "All right", "Of course", "Done", "Let me see", "Good question", "One moment", "Honestly", "Right then",

@@ -5,7 +5,6 @@ import Testing
 @testable import SamanthaControl
 @testable import SamanthaCore
 
-/// Only what needs no permission. The rest runs in `FixtureApp`, from the signed test app.
 @Suite struct ControlTests {
     @Test func aProgramGoesByTheNameItWasStartedWith() async throws {
         let folder = URL.temporaryDirectory.appending(path: "samantha-\(UUID())", directoryHint: .isDirectory)
@@ -20,7 +19,6 @@ import Testing
             (process.executableURL, process.arguments) = (program, arguments)
             try process.run()
             defer { process.terminate() }
-            // `env` needs a moment to become Python, and Python to become the real Python.
             var seen: String?
             for _ in 0..<100 where seen != name {
                 try await Task.sleep(for: .milliseconds(30))
@@ -40,7 +38,6 @@ import Testing
         typealias Tab = Terminals.Tab
         let title = "claude — -zsh — 80×24"
         #expect(Terminals.program(titled: title, of: [Tab(program: "zsh", folder: "claude"), Tab(program: "claude", folder: "site")]) == "")
-        // The same without the name of the shell.
         #expect(Terminals.program(titled: "claude — 80×24", of: [Tab(program: "zsh", folder: "claude"), Tab(program: "claude", folder: "site")]) == "")
         #expect(Terminals.program(titled: "site — claude — 80×24", of: [Tab(program: "zsh", folder: "home"), Tab(program: "claude", folder: "site")]) == "claude")
         #expect(Terminals.program(titled: "anything", of: [Tab(program: "grok", folder: "site")]) == "grok")
@@ -56,7 +53,6 @@ import Testing
     }
 
     @Test @MainActor func knowsTheKeysOfThisKeyboard() throws {
-        // A Mac without a screen, such as the one that runs these tests on GitHub, may have no layout.
         guard let keyboard = Keyboard.current() else { return }
         #expect(keyboard.key(KeyCombo("cmd+return")!)?.flags == .maskCommand)
         for key in ["a", "c", "v", "z", "1"] { #expect(keyboard.key(KeyCombo([.cmd], key)) != nil, "\(key)") }
@@ -96,7 +92,6 @@ import Testing
         task.cancel()
         await #expect(throws: CancellationError.self) { try await task.value }
         #expect(.now - start < .seconds(5))
-        // What it left running in the background doesn't hold her up.
         #expect(try await Shell.run("sleep 2 & echo done") == "done")
         #expect(.now - start < .seconds(5))
     }

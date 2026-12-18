@@ -4,8 +4,6 @@ import SamanthaCore
 import SamanthaSession
 import SwiftUI
 
-/// The pill in every state, as a picture, to check its look without running the app. Only the bench uses this.
-/// Glass can't be drawn outside a window, so the pills here have a plain surface.
 @MainActor
 package enum Pictures {
     package static func pills(_ profile: Profile, _ scheme: ColorScheme) -> NSImage? {
@@ -49,13 +47,12 @@ package enum Pictures {
         return renderer.nsImage
     }
 
-    /// Every pane of the settings, the profile editor and the setup screens, by name.
     package static func windows(_ store: ProfileStore, _ scheme: ColorScheme) -> [(name: String, image: NSImage)] {
         let model = AppModel(store)
         var server = Connection(.other)
         (server.address, server.model, server.smartModel) = ("http://example.com:11434", "qwen3-vl:2b", "")
         let problem = AISettings.describe(CompatibleBrain.Server.AddressProblem.notEncrypted)
-        let busy = AISettings(picture: Connection(), connected: [.claude, .chatGPT], draft: server, problem: problem)
+        let busy = AISettings(picture: Connection(.deepSeek), connected: [.deepSeek, .chatGPT], draft: server, problem: problem)
 
         var pictures = SettingsPane.allCases.map { pane in
             let place = SettingsWindow.Place()
@@ -63,6 +60,12 @@ package enum Pictures {
             return ("settings-\(pane.rawValue.lowercased())", draw(SettingsView(model: model, place: place), scheme))
         }
         pictures.append(("settings-ai-busy", draw(AIPane(ai: busy, spent: Spent()).frame(width: 540, height: 620), scheme)))
+        let old = FileManager.default.temporaryDirectory.appending(path: ".samantha")
+        let leftovers = Leftovers(
+            parts: [.init(name: "Speech services", url: old.appending(path: "services")), .init(name: "Transcripts in plain text", url: old.appending(path: "conversation.log")),
+                    .init(name: "Logs", url: old.appending(path: "logs")), .init(name: "Background service whisper", url: old.appending(path: "com.samantha.whisper.plist"))],
+            bytes: 3_456_000_000, otherPrograms: [.tool(uninstall: "uv tool uninstall samantha"), .claudeCode, .cursor])
+        pictures.append(("settings-general-earlier", draw(GeneralPane(model: model, preferences: model.preferences, leftovers: leftovers).frame(width: 540, height: 620), scheme)))
         pictures.append(("editor", draw(ProfileEditor(model: model, original: store.profiles[0]), scheme)))
         pictures.append(("editor-new", draw(ProfileEditor(model: model, original: store.copy(of: store.profiles[1]), isNew: true, wakePhrase: "Hey Friday"), scheme)))
         for step in 0..<4 {
@@ -75,7 +78,6 @@ package enum Pictures {
         return pictures
     }
 
-    /// The marks she makes on the screen.
     package static func marks(_ profile: Profile, _ scheme: ColorScheme) -> NSImage? {
         let marks: [Computer.Mark] = [
             .number(7, CGRect(x: 30, y: 30, width: 90, height: 26)), .target(CGRect(x: 180, y: 30, width: 110, height: 30)),
@@ -90,7 +92,6 @@ package enum Pictures {
         return renderer.nsImage
     }
 
-    /// A form can only be drawn by a real window, which never comes on screen.
     private static func draw(_ view: some View, _ scheme: ColorScheme) -> NSImage {
         let host = NSHostingView(rootView: view.background(Color(nsColor: .windowBackgroundColor)).environment(\.colorScheme, scheme))
         let window = NSWindow(contentRect: NSRect(origin: .zero, size: host.fittingSize), styleMask: [.titled], backing: .buffered, defer: false)

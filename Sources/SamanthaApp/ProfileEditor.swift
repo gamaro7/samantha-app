@@ -1,7 +1,6 @@
 import SamanthaCore
 import SwiftUI
 
-/// Changes one profile. Nothing is kept before Save, and a new wake phrase has to be heard three times first.
 struct ProfileEditor: View {
     let model: AppModel
     let original: Profile
@@ -28,7 +27,6 @@ struct ProfileEditor: View {
             Form {
                 Section {
                     TextField("Name", text: $draft.name).onChange(of: draft.name) { old, new in
-                        // For a new one the phrase follows the name, until it is changed by hand.
                         if isNew, [old, original.name].contains(where: { draft.wakePhrase == "Hey \($0)" }) || draft.wakePhrase == original.wakePhrase {
                             draft.wakePhrase = "Hey \(new)"
                         }
@@ -96,8 +94,6 @@ struct ProfileEditor: View {
         }
     }
 
-    // MARK: - What is saved
-
     private var count: Int { draft.personality.count + draft.speakingRules.count }
     private var isPhraseNew: Bool { draft.wakePhrase != original.wakePhrase }
     private var isPhraseHeard: Bool { model.trial?.phrase == draft.wakePhrase && model.trial?.isDone == true }
@@ -140,8 +136,6 @@ struct ProfileEditor: View {
         default: "The profile couldn’t be saved."
         }
     }
-
-    // MARK: - Parts
 
     private static let voices = Dictionary(grouping: SpokenVoice.all, by: \.about).sorted { $0.key < $1.key }.map { (about: $0.key, voices: $0.value) }
 

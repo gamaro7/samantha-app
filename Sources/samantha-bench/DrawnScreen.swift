@@ -1,6 +1,5 @@
 import AppKit
 
-/// A picture of a window that doesn't exist, so no real screen is ever sent to an AI during a test.
 enum DrawnScreen {
     struct Box {
         let x: Int, y: Int, width: Int, height: Int
@@ -25,7 +24,6 @@ enum DrawnScreen {
 
         func fill(_ box: Box, _ color: NSColor, radius: CGFloat = 0) {
             color.setFill()
-            // Positions count from the top, and AppKit draws from the bottom.
             let rect = NSRect(x: box.x, y: height - box.y - box.height, width: box.width, height: box.height)
             NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
         }

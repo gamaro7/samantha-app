@@ -1,10 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// Keeps the pill at the bottom centre of the active display, above every app and without taking the keyboard.
 @MainActor
 final class PillWindow {
-    /// High enough for the longest question with its buttons.
     private static let size = NSSize(width: 560, height: 460)
     private static let aboveBottom = 26.0
 
@@ -22,7 +20,6 @@ final class PillWindow {
         }
     }
 
-    /// Lets the first click on a button count, although the app isn't in front.
     private final class Host<Content: View>: NSHostingView<Content> {
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     }
@@ -62,7 +59,6 @@ final class PillWindow {
             panel.orderFrontRegardless()
         } else if !isShown, wasShown {
             Task {
-                // Time to fade out.
                 try? await Task.sleep(for: .milliseconds(300))
                 if !isShown { panel.orderOut(nil) }
             }
@@ -70,7 +66,6 @@ final class PillWindow {
         let isTyping = pill?.isTyping == true
         guard isTyping != panel.takesKeyboard else { return }
         panel.takesKeyboard = isTyping
-        // A panel that stays in front but gives the keyboard back has to leave the screen for a moment.
         if isTyping { panel.makeKey() } else if panel.isKeyWindow { panel.orderOut(nil); if isShown { panel.orderFrontRegardless() } }
     }
 
@@ -83,9 +78,7 @@ final class PillWindow {
     }
 }
 
-/// The clear space around the pill, in which it grows upwards.
 private struct PillStage: View {
-    /// Room for the shadow.
     static let margin = 24.0
 
     let model: AppModel

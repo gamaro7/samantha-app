@@ -1,7 +1,6 @@
 import Carbon.HIToolbox
 import SamanthaCore
 
-/// The keys that call her, in any app. macOS needs no permission for this kind of shortcut.
 @MainActor
 final class Shortcut {
     enum Keys: String, CaseIterable, Codable {
@@ -31,7 +30,6 @@ final class Shortcut {
     private let act: (ShortcutGesture.Meaning) -> Void
     private let hold: (Bool) -> Void
 
-    /// `hold` is told when the keys go down and come up.
     init(act: @escaping (ShortcutGesture.Meaning) -> Void, hold: @escaping (Bool) -> Void) {
         (self.act, self.hold) = (act, hold)
         var kinds = [kEventHotKeyPressed, kEventHotKeyReleased].map { EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32($0)) }
@@ -44,7 +42,6 @@ final class Shortcut {
         }, kinds.count, &kinds, me, nil)
     }
 
-    /// False when another app already has these keys.
     func use(_ keys: Keys) -> Bool {
         if let key { UnregisterEventHotKey(key) }
         key = nil

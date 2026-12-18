@@ -7,7 +7,6 @@ import SamanthaCore
 private let store = try! ProfileStore(builtIn: URL(filePath: #filePath)
     .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appending(path: "Profiles"))
 
-/// Answers from a script and keeps every request.
 private actor Script {
     var replies: [String]
     var asked: [TurnInput] = []
@@ -53,7 +52,6 @@ private actor Mouth: Voice, Ears {
     var sentences: [String] { said.map(\.text) }
 }
 
-/// A session with everything around it made up.
 private struct Stage {
     let session: Session
     let mouth = Mouth()
@@ -61,17 +59,13 @@ private struct Stage {
     let log: Log
     let hands: Hands
 
-    /// Does nothing, and remembers what it was asked to do.
     actor Hands: SamanthaCore.Hands {
         var outcome = ActionOutcome.done
-        /// What happens with the next actions of an AI, in order. After that, everything works.
         var outcomes: [ActionOutcome] = []
         var done: [String] = []
-        /// What was done for an AI, as it wrote it.
         var lines: [String] = []
         var requests: [UserRequest] = []
         var looks = 0, pictures = 0, prepared = 0
-        /// What the AI that was written to answers, and when.
         var answer: (text: String, after: Duration)?
         func willAnswer(_ text: String, after time: Duration = .zero) { answer = (text, time) }
         func prepare() { prepared += 1 }
@@ -81,7 +75,6 @@ private struct Stage {
             guard (try? await Task.sleep(for: answer.after)) != nil else { return nil }
             return AssistantAnswer(name: "Grok Build", text: answer.text)
         }
-        /// How long everything takes.
         var time = Duration.zero
         var screen = Snapshot(app: "Notes", window: "", controls: [.init(1, "button", "New Note"), .init(2, "text field", "Search")])
 
@@ -119,7 +112,6 @@ private struct Stage {
         var commands: [InstantCommand] = []
         var used: [Usage] = []
         var exchanges: [String] = []
-        /// Everything that was shown on the way, also when it was gone in a moment.
         var states: [Session.State] = [], questions: [String] = [], doing: [String] = []
         func add(_ update: Session.Update) {
             switch update {
@@ -153,7 +145,6 @@ private struct Stage {
         await session.heard(.finished(text, lastSound: .now))
     }
 
-    /// Waits for something that happens in the background.
     func until(_ what: Comment, _ check: () async -> Bool) async {
         for _ in 0..<400 {
             if await check() { return }
@@ -162,12 +153,10 @@ private struct Stage {
         Issue.record("Never happened: \(what)")
     }
 
-    /// A click on one of the buttons that are on screen.
     func answer(_ yes: Bool) async { await session.answer(yes, to: log.status?.questions ?? 0) }
 
     func state(_ state: Session.State) async { await until("\(state)") { await log.status?.state == state } }
 
-    /// Her voice says everything it was given.
     func speakAll(_ count: Int) async {
         await until("\(count) sentences") { await mouth.said.count >= count }
         for sentence in await mouth.sentences.suffix(count) { await session.voice(.began(sentence)) }
@@ -183,7 +172,6 @@ private struct Stage {
         await stage.session.heard(.started)
         #expect(await stage.mouth.isHeld)
         await stage.until("her answer is ready") { await stage.mouth.said.count == 1 }
-        // Her voice has the sentence, but is paused before the first sound.
         await stage.session.voice(.began("Of what?"))
         #expect(await stage.log.status?.state == .thinking)
         await stage.session.heard(.finished("Of Australia?", lastSound: .now))
@@ -214,7 +202,6 @@ private struct Stage {
         await stage.hear("Count to two.")
         await stage.until("both sentences") { await stage.mouth.said.count == 2 }
         await stage.session.voice(.began("One."))
-        // Sent before the second sentence arrived, handled after.
         await stage.session.voice(.finished(count: 1))
         await stage.state(.speaking)
         await stage.session.voice(.began("Two."))
@@ -375,7 +362,6 @@ private struct Stage {
         await stage.session.heard(.finished("Actually, what's your favourite colour?", lastSound: .now))
         #expect(await stage.mouth.stops == 1)
         await stage.until("the new question") { await stage.script.asked.count == 2 }
-        // Only the sentence that was heard counts as said.
         #expect(await stage.script.asked[1].history.last?.text == #"say "It is a long story.""#)
     }
 
@@ -463,8 +449,6 @@ private struct Stage {
         #expect(memory.messages.first?.text == "q3")
     }
 
-    // MARK: - Asking before something risky
-
     private func asking(_ needsHand: Bool, answer: Duration = .seconds(20)) async -> Stage {
         let stage = Stage(waits: .init(answer: answer))
         let hands = stage.hands
@@ -486,7 +470,6 @@ private struct Stage {
             await stage.session.listen()
             await stage.hear("Scroll down.")
             await stage.state(.acting)
-            // A noise isn't a reason to stop.
             await stage.session.heard(.started)
             await stage.session.heard(.nothing)
             #expect(await stage.log.status?.state == .acting)
@@ -530,7 +513,6 @@ private struct Stage {
         await stage.answer(true)
         await stage.state(.listening)
         #expect(await stage.hands.done == ["did it"])
-        // A second click does nothing.
         await stage.answer(true)
         try? await Task.sleep(for: .milliseconds(20))
         #expect(await stage.hands.done.count == 1)
@@ -590,8 +572,6 @@ private struct Stage {
         #expect(await stage.log.status?.notice == nil)
     }
 
-    // MARK: - Working on a request
-
     private static let choice = ActionOutcome.question(Question("Really?", yes: "Yes", no: "No")) { .done }
 
     @Test func sheWorksUntilTheAISaysItIsDone() async {
@@ -611,7 +591,6 @@ private struct Stage {
         await stage.until("she is done") { await stage.log.status?.isWorking == false }
         await stage.speakAll(1)
         await stage.state(.listening)
-        // One permission covers one request, so all of it has to be the same one.
         let requests = await stage.hands.requests
         #expect(Set(requests.map(\.id)).count == 1 && requests[0].said == "write milk in a new note")
     }
@@ -698,7 +677,6 @@ private struct Stage {
             #expect(await stage.log.status?.doing == "Paused while you use the Mac")
             #expect(await stage.log.status?.isWorking == false)
             await stage.hands.take(.zero)
-            // A command in between doesn't lose the work.
             await stage.hear("Scroll down.")
             await stage.state(.paused)
             if goOn == "said" { await stage.hear("Continue.") } else { await stage.session.carryOn() }
@@ -795,9 +773,6 @@ private struct Stage {
         #expect(await stage.mouth.said.isEmpty)
     }
 
-    // MARK: - Yes to the right thing
-
-    /// Asked by the AI while her voice is still saying something.
     private func askingWhileShe(says sentence: String) async -> Stage {
         let stage = Stage(["say \"\(sentence)\"\npress #1", #"done "Done.""#])
         await stage.hands.will([Self.choice])
@@ -810,7 +785,6 @@ private struct Stage {
     @Test func herOwnVoiceCantSayYes() async {
         let stage = await askingWhileShe(says: "Yes, send it.")
         for echo in ["Yes, send it.", "Yes.", "send it"] { await stage.hear(echo) }
-        // It can also arrive just after she ends.
         await stage.session.heard(.started)
         await stage.session.voice(.finished(count: 1))
         await stage.session.heard(.finished("Yes, send it.", lastSound: .now))
@@ -859,8 +833,6 @@ private struct Stage {
         #expect(asked[1].text.contains("press #1: failed. You hadn't seen the controls yet."))
         #expect(asked[2].screenshot != nil)
     }
-
-    // MARK: - The answer of another AI
 
     private static let telling = [#"write "Grok Build" "Fix the test." send"#, #"done "Sent.""#].joined(separator: "\n")
 
@@ -959,8 +931,6 @@ private struct Stage {
         #expect(await stage.log.commands.count == 1)
     }
 
-    // MARK: - Settings
-
     @Test func withoutInterruptingOnlyStopAndHerNameCount() async {
         var habits = Session.Habits()
         habits.mayBeInterrupted = false
@@ -974,7 +944,6 @@ private struct Stage {
         #expect(await stage.mouth.stops == 0)
         #expect(await stage.script.asked.count == 1)
         await stage.hear("Samantha, what's your favourite colour?")
-        // Her name has to begin with the wake phrase, as when she is asleep.
         #expect(await stage.mouth.stops == 0)
         await stage.hear("Hey Samantha, what's your favourite colour?")
         await stage.until("the new question") { await stage.script.asked.count == 2 }
@@ -1010,7 +979,6 @@ private struct Stage {
         await stage.until("an answer") { await stage.mouth.said.count == 1 }
         #expect(await stage.mouth.said.first?.voice == "bf_emma")
         #expect(await stage.script.asked.first?.instructions.contains("Calm.") == true)
-        // The one in use was deleted, so the first takes over.
         await stage.session.use("jarvis")
         await stage.session.setProfiles([profiles[0]])
         await stage.until("Samantha again") { await stage.log.status?.profile == profiles[0] }

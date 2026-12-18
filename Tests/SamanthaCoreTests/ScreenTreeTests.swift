@@ -4,7 +4,6 @@ import Testing
 
 @testable import SamanthaCore
 
-/// Windows written out by hand, the way real apps describe theirs.
 private func tree(_ build: (inout ScreenTree) -> Void) -> ScreenTree {
     var tree = ScreenTree()
     build(&tree)
@@ -29,8 +28,6 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
         c.target = tree.target(tree.pressed(index))
         return gate.decide(.press(control: 1), c)
     }
-
-    // MARK: - Numbers
 
     @Test func numbersWhatCanBeUsed() {
         let screen = tree {
@@ -78,15 +75,12 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
         let screen = tree {
             let top = $0.add(node("AXWindow", frame: window))
             $0.add(node("AXTextField", "Password", value: "••••", subrole: "AXSecureTextField"), to: top)
-            // After "Show password", a page has a plain field.
             $0.add(.init("AXTextField", placeholder: "Your password", value: "hunter2", frame: seen), to: top)
             $0.add(node("AXTextField", "Email", value: "me"), to: top)
         }
         #expect(screen.snapshot(app: "", window: "", area: window).snapshot.controls.map(\.value) == [nil, nil, "me"])
         #expect(screen.target(2).value == nil)
     }
-
-    // MARK: - What the gate is told
 
     @Test func aClickOnTheTextOfAButtonIsAClickOnTheButton() {
         var text = 0, icon = 0, plain = 0
@@ -111,7 +105,6 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
         }
         #expect(press(x, page) == .ask(.erase))
         #expect(press(help, page) == .ask(.pay))
-        // People and the AI still see its own title.
         #expect(page.label(x) == "X")
     }
 
@@ -154,8 +147,6 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
         #expect(context(page, app: "Slack", isBrowser: false).site == nil)
         #expect(context(tree { $0.add(node("AXWindow")) }).site == "", "An unknown page is not the same as no page")
     }
-
-    // MARK: - Who it goes to
 
     @Test func findsWhoAMessageIsFor() {
         let mail = tree {
@@ -202,8 +193,6 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
         #expect(finder.file(row)?.path == "/tmp/run.command" && finder.file(name) == finder.file(row))
         #expect(finder.label(row) == "run.command")
     }
-
-    // MARK: - Found by a review
 
     @Test func returnFindsThePaymentFurtherOut() {
         var field = 0, pay = 0, search = 0, message = 0

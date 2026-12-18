@@ -3,14 +3,9 @@ import SamanthaBrain
 import SamanthaCore
 import SamanthaSpeech
 
-/// Whole conversations with the app's own listener, session and voice. Recorded questions are played to her at the
-/// speed of speech, and a clock stands in for the loudspeaker.
 enum TalkBench {
     private static func percent(_ part: Int, _ whole: Int) -> Double { Double(part) / Double(max(whole, 1)) * 100 }
 
-    // MARK: - How long an answer takes
-
-    /// From the last sound of a question to the first sound of the answer.
     static func run(_ options: Options) async throws {
         let connection = options.string("connection", "fake"), delay = options.int("delay", 600)
         let brain: any Brain, name: String
@@ -71,14 +66,12 @@ enum TalkBench {
         print(String(format: "Words misheard: %.1f%% of %d", percent(errors, words), words))
         print("One or two sentences: \(short) of \(replies). Screenshots asked for: \(looks)")
         if connection != "fake" {
-            let (typical, slow) = connection == "claude" ? (2_000.0, 3_000.0) : (3_000.0, 4_500.0)
+            let (typical, slow) = ["chatgpt", "server"].contains(connection) ? (3_000.0, 4_500.0) : (2_000.0, 3_000.0)
             report("Reply heard, \(name), typical \(Int(typical)) and slow \(Int(slow)) ms",
                    total.typical <= typical && total.slowCase <= slow, total.summary)
         }
         report("Samantha's own share, typical 700 and slow 800 ms", own.typical <= 700 && own.slowCase <= 800, own.summary)
     }
-
-    // MARK: - Talking over her
 
     private static let interruptions = [
         "Stop.", "Wait, what about Tuesday?", "No, the other one.", "Hold on a second.", "What do you mean by that?",
@@ -87,7 +80,6 @@ enum TalkBench {
         "What's the weather like there?", "Please be quiet.", "And how much does it cost?", "Let's talk about something else.", "Who told you that?",
     ]
 
-    /// From the first sound of an interruption until she is quiet.
     static func interrupt() async throws {
         let items = interruptions.enumerated().map { Recordings.Item(text: $1, voice: Recordings.voices[$0 % Recordings.voices.count]) }
         let audio = try await Recordings.load("interruptions", items)
@@ -118,9 +110,6 @@ enum TalkBench {
         report("Quiet when talked over, typical 300 and slow 500 ms", quiet.typical <= 300 && quiet.slowCase <= 500, quiet.summary)
     }
 
-    // MARK: - Changing who she is
-
-    /// "Switch to Jarvis", and whether he knows what was said before.
     static func switching() async throws {
         let order = ["Jarvis", "Alfred", "Samantha"]
         let items = (0..<12).map { Recordings.Item(text: "Switch to \(order[$0 % 3]).", voice: Recordings.voices[$0 % Recordings.voices.count]) }
@@ -145,7 +134,6 @@ enum TalkBench {
             changed.add((at - last).milliseconds)
             greeted.add((sound - last).milliseconds)
             await stage.session.stop()
-            // The next question goes out in the new character, with the conversation so far.
             let turns = await log.turns.count
             await stage.session.typed("And why is that?")
             _ = await stage.until { await log.turns.count > turns }

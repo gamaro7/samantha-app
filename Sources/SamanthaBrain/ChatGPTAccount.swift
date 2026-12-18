@@ -1,13 +1,10 @@
 import CryptoKit
 import Foundation
 
-/// "Sign in with ChatGPT" for open-source apps. Follows developers.openai.com/siwc/token-sharing-open-source.
 public actor ChatGPTAccount {
     public enum SignInError: Error, Equatable, Sendable {
         case denied
-        /// The answer didn't belong to this sign-in.
         case mismatch(String)
-        /// Signed in, but the plan wasn't shared.
         case planNotShared
         case timedOut
         case failed(String)
@@ -18,13 +15,11 @@ public actor ChatGPTAccount {
         var subject: String
         var email: String?
         var idToken: String
-        /// Nil after a sign-out or a refused refresh. The client ID is kept for the next sign-in.
         var accessToken: String?
         var refreshToken: String?
         var expires: Date
     }
 
-    /// The values that tie one sign-in attempt to its answer.
     struct Attempt: Sendable {
         let state = Data.random(32).base64URL
         let nonce = Data.random(32).base64URL
@@ -63,9 +58,6 @@ public actor ChatGPTAccount {
     public var email: String? { get throws { try session()?.email } }
     public var isSignedIn: Bool { get throws { try session()?.accessToken != nil } }
 
-    // MARK: - Sign in and out
-
-    /// Opens OpenAI's page with `open` and waits up to five minutes for the answer.
     public func signIn(open: @Sendable (URL) async -> Void) async throws {
         let listener = try LoopbackListener()
         defer { listener.stop() }
@@ -100,7 +92,6 @@ public actor ChatGPTAccount {
             refreshToken: reply["refresh_token"] as? String, expires: Self.expiry(reply)))
     }
 
-    /// Returns false when the tokens were cleared here but OpenAI didn't confirm ending the session.
     @discardableResult
     public func signOut() async throws -> Bool {
         guard var session = try session() else { return true }
@@ -119,10 +110,6 @@ public actor ChatGPTAccount {
         return confirmed
     }
 
-    // MARK: - Tokens
-
-    /// A token that is good for at least another minute. Only one refresh runs at a time, because each one
-    /// replaces the refresh token.
     public func accessToken() async throws -> String {
         guard let session = try session() else { throw BrainError.notConnected }
         guard let token = session.accessToken else { throw BrainError.signedOut }
@@ -177,8 +164,6 @@ public actor ChatGPTAccount {
         }
     }
 
-    // MARK: - Pieces
-
     static func address(_ attempt: Attempt, host: String, hint: String?) -> URL {
         var items = [
             URLQueryItem(name: "client_id", value: attempt.clientID),
@@ -200,7 +185,6 @@ public actor ChatGPTAccount {
         return authorize.appending(queryItems: items)
     }
 
-    /// Checks the browser's answer. Returns the code and the client ID to keep.
     static func read(_ answer: URLComponents, for attempt: Attempt) throws -> (code: String, clientID: String) {
         var values: [String: String] = [:]
         for item in answer.queryItems ?? [] {
@@ -244,7 +228,6 @@ public actor ChatGPTAccount {
         try keychain.save(JSONEncoder().encode(session), Self.account)
     }
 
-    /// Identifies this Mac to OpenAI across sign-ins. It isn't a secret.
     private func hostID() throws -> String {
         if let saved = try keychain.read(Self.hostAccount), let id = String(data: saved, encoding: .utf8) { return id }
         let id = "urn:uuid:\(UUID().uuidString.lowercased())"

@@ -2,20 +2,17 @@ import Foundation
 import SamanthaCore
 import SamanthaSession
 
-/// What the user chose in Settings, apart from the AI and the profiles.
 @MainActor
 @Observable
 final class Preferences {
     struct Values: Codable, Equatable {
         var shortcut = Shortcut.Keys.controlOption
         var hasChimes = true
-        /// Every profile answers to its own name, not only the one in use.
         var everyoneAnswers = false
         var wakesByName = true
         var minutesAwake = 1
         var mayBeInterrupted = true
         var rules = ControlRules()
-        /// The app for a message when the user names none.
         var writesIn: String?
         var keepsTranscripts = false
     }
@@ -27,7 +24,6 @@ final class Preferences {
             changed(oldValue)
         }
     }
-    /// Told what they were before.
     @ObservationIgnored var changed: (Values) -> Void = { _ in }
     @ObservationIgnored private let store: UserDefaults
 
@@ -36,8 +32,6 @@ final class Preferences {
         values = store.data(forKey: "preferences").flatMap(Self.read) ?? Values()
     }
 
-    /// Settings saved by an older version lack what is new, which then gets its usual value. One that can't be read
-    /// gets it too, and never costs the others: an app she must not look at stays on its list.
     static func read(_ data: Data) -> Values? {
         func merge(_ new: Any, over old: Any?) -> Any {
             guard let new = new as? [String: Any], let old = old as? [String: Any] else { return new }

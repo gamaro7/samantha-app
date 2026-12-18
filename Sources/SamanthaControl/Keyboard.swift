@@ -1,7 +1,6 @@
 import Carbon.HIToolbox
 import SamanthaCore
 
-/// Which key makes which character on the user's own keyboard layout.
 struct Keyboard: Sendable {
     private let characters: [String: (code: CGKeyCode, needsShift: Bool)]
 
@@ -12,7 +11,6 @@ struct Keyboard: Sendable {
         "f5": kVK_F5, "f6": kVK_F6, "f7": kVK_F7, "f8": kVK_F8, "f9": kVK_F9, "f10": kVK_F10, "f11": kVK_F11, "f12": kVK_F12,
     ]
 
-    /// macOS only answers this on the main thread.
     @MainActor
     static func current() -> Keyboard? {
         guard let source = TISCopyCurrentASCIICapableKeyboardLayoutInputSource()?.takeRetainedValue(),
@@ -22,9 +20,7 @@ struct Keyboard: Sendable {
         var characters: [String: (CGKeyCode, Bool)] = [:]
         data.withUnsafeBytes { bytes in
             guard let layout = bytes.bindMemory(to: UCKeyboardLayout.self).baseAddress else { return }
-            // Keys without Shift come first, so "1" is never typed as Shift and something else.
             for needsShift in [false, true] {
-                // The keys above 49 are the keypad and the named keys.
                 for code in 0..<UInt16(51) where code != UInt16(kVK_Return) && code != UInt16(kVK_Tab) && code != UInt16(kVK_Space) {
                     var dead: UInt32 = 0, length = 0, buffer = [UniChar](repeating: 0, count: 4)
                     let status = UCKeyTranslate(
@@ -39,7 +35,6 @@ struct Keyboard: Sendable {
         return Keyboard(characters: characters)
     }
 
-    /// Nil when this keyboard has no such key.
     func key(_ combo: KeyCombo) -> (code: CGKeyCode, flags: CGEventFlags)? {
         var flags: CGEventFlags = []
         for modifier in combo.modifiers {

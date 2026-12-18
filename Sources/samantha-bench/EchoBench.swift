@@ -3,8 +3,6 @@ import Foundation
 import SamanthaCore
 import SamanthaSpeech
 
-/// Can the user interrupt her while she talks over music, without her hearing herself? Needs a person for the first
-/// part and a quiet room for the second. Uses whichever devices are chosen in System Settings.
 @MainActor
 enum EchoBench {
     static func run(_ options: Options, show: @escaping @MainActor (String, String) -> Void) async throws {
@@ -30,7 +28,6 @@ enum EchoBench {
 
         show("Wait…", "She will talk over music. When the screen says so, say \"Samantha, stop\" in your normal voice.")
         try await Task.sleep(for: .seconds(8))
-        // Her first words are when echo cancellation is still settling, so count them, but apart.
         let settling = await ears.take()
         print("While settling: \(settling.count) triggers")
 
@@ -73,7 +70,6 @@ enum EchoBench {
         "\(triggers.count) sounds taken for speech, \(triggers.count { !$0.isEcho }) left after the echo check"
     }
 
-    /// Keeps her talking, a few seconds ahead of what is playing.
     private static func talk(_ voice: KokoroVoice, _ name: String, _ audio: AudioEngine, _ log: SpeechLog) async throws {
         var ends = ContinuousClock.now
         for index in 0... {
@@ -104,13 +100,11 @@ enum EchoBench {
                 await ears.add(Ears.Trigger(at: at, text: text, isEcho: EchoCheck.isEcho(heard: text, of: await speech.recent)))
                 started = nil
             }
-            // Keep half a second from before the speech began.
             if started == nil, recent.count > 8_000 { recent.removeFirst(recent.count - 8_000) }
         }
     }
 }
 
-/// Everything taken for speech since it was last asked.
 actor Ears {
     struct Trigger: Sendable {
         let at: ContinuousClock.Instant
@@ -125,14 +119,12 @@ actor Ears {
     }
 }
 
-/// Her last few sentences.
 actor SpeechLog {
     private var sentences: [String] = []
     func add(_ sentence: String) { sentences = (sentences + [sentence]).suffix(5) }
     var recent: String { sentences.joined(separator: " ") }
 }
 
-/// Simple made-up music, played by another process, as a music app would.
 enum Music {
     static func start() throws -> Process {
         let url = URL.temporaryDirectory.appending(path: "samantha-bench-music.wav")
@@ -144,7 +136,6 @@ enum Music {
         return process
     }
 
-    /// Chords, a bass line and a soft beat, long enough for the whole test.
     private static func write(to url: URL) throws {
         let rate = 44_100.0, beat = 0.5
         let chords: [[Double]] = [[220, 261.6, 329.6], [174.6, 220, 261.6], [130.8, 164.8, 196], [196, 246.9, 293.7]]

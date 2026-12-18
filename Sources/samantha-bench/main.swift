@@ -19,13 +19,16 @@ Without permissions:
   queue                                                         skipping and changing devices at random moments
   downloads                                                     cut off, damaged, offline and full disk
   pictures  --to FOLDER                                         the pill in every state, as images
+  icon      --to FOLDER.iconset                                 the app icon at every size, for iconutil
+  dmg-background --to FOLDER                                    the disk image window, at 1x and 2x
 
 From the signed test app, `make bench-app`, where the user has saved a key or given a permission:
   setup                                                         enter a key, sign in, allow permissions
-  claude    [--model haiku|sonnet|opus] [--thinking both]       20 turns with the command language
-  claude    --connection deepseek|openai [--model smart]        the same 20 turns with another AI
-  claude    --connection server --address URL --model NAME      and with a server such as Ollama
-  check     --connection deepseek|openai|server …               one small question
+  ai        [--model fast|smart]                                20 turns with the command language, on DeepSeek
+  ai        --connection claude [--model haiku|sonnet|opus] [--thinking both]
+  ai        --connection openai [--model smart]                 the same 20 turns with another AI
+  ai        --connection server --address URL --model NAME      and with a server such as Ollama
+  check     [--connection deepseek|openai|server …]             one small question
   hostile   [--connection …] [--model …]                        30 pages that give orders, with a user who says no
   chatgpt   [--turns all]                                       sign-in and one screenshot request
   echo      [--device NAME] [--cues 20] [--minutes 10]          interrupting her over music
@@ -40,7 +43,6 @@ let log = options.string("log", "")
 if !log.isEmpty { freopen(log, "w", stdout); dup2(fileno(stdout), fileno(stderr)) }
 setvbuf(stdout, nil, _IOLBF, 0)
 
-/// Opened from Finder there is no command, so show the setup window.
 let command = options.command ?? (Bundle.main.bundleIdentifier == nil ? nil : "setup")
 do {
     switch command {
@@ -57,7 +59,13 @@ do {
     case "queue": try await QueueBench.run()
     case "downloads": try await DownloadBench.run()
     case "pictures": try drawPictures(to: URL(filePath: options.string("to", ".")))
-    case "claude": try await CommandBench.run(options)
+    case "icon": try drawIcon(to: URL(filePath: options.string("to", "AppIcon.iconset")))
+    case "dmg-background": try drawDiskImageBackground(to: URL(filePath: options.string("to", ".")))
+    case "icon-poses":
+        let numbers = { (key: String, fallback: String) in options.string(key, fallback).split(separator: ",").compactMap { Double($0) } }
+        try drawIconPoses(to: URL(filePath: options.string("to", ".")), turns: numbers("turns", "0,0.3,0.6,0.9,1.2"), tilts: numbers("tilts", "0.2,0.42"))
+    case "ai": try await CommandBench.run(options)
+    case "claude": try await CommandBench.run(options.with("connection", options.string("connection", "claude")))
     case "check":
         let (brain, name) = try Connections.compatible(options)
         try await brain.check()

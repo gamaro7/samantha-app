@@ -1,18 +1,12 @@
 import Foundation
 import SamanthaCore
 
-/// Turns audio into sentences: live words while someone speaks, and the final words once they stop.
 public actor Listener: Ears {
     private static let rate = 16_000
-    /// How much is kept from before speech was noticed, so the first sound isn't lost.
     private static let lead = rate / 2
-    /// Live words are refreshed this often.
     private static let interval = rate / 4
-    /// Parakeet reads up to 15 s at once. Before that, the words already settled are put aside.
     private static let longest = rate * 14
-    /// The final pass starts this far into a silence, in milliseconds, and is thrown away if speech goes on.
     private static let draftAfter = 96
-    /// When to look for the wake phrase while someone speaks: 0.5, 0.9, 1.4 and 2 s in.
     private static let wakeChecks = [0.5, 0.9, 1.4, 2.0].map { lead + Int($0 * Double(rate)) }
 
     public nonisolated let events: AsyncStream<HearingEvent>
@@ -20,7 +14,6 @@ public actor Listener: Ears {
 
     private let detector: VoiceDetector
     private let transcriber: Transcriber
-    /// True when a sentence needs no more words.
     private var isComplete: @Sendable (String) -> Bool
 
     private var attention = Attention.asleep
@@ -31,13 +24,10 @@ public actor Listener: Ears {
         let id: Int
         var samples: [Float]
         var lastSound: ContinuousClock.Instant
-        /// Words already put aside from a long sentence.
         var before: [String] = []
         var live = LiveText()
-        /// How much audio the newest live pass has seen.
         var covered = 0
         var isPassRunning = false
-        /// Counts up each time speech goes on, so an older final pass is recognised.
         var turn = 0
         var draftTurn = -1
         var draft: String?
@@ -61,7 +51,6 @@ public actor Listener: Ears {
 
     public func attend(_ attention: Attention) {
         self.attention = attention
-        // While she talks, a cough shouldn't count. 160 ms of voice does.
         tracker.framesToStart = attention == .speaking ? 5 : SpeechTracker.framesToStart
     }
 
@@ -69,10 +58,8 @@ public actor Listener: Ears {
         if utterance != nil { utterance?.mustFinish = true } else { send.yield(.nothing) }
     }
 
-    /// While the shortcut is held, a pause doesn't end the sentence.
     public func keepOpen(_ on: Bool) { isKeptOpen = on }
 
-    /// Keeps a moment at most, in case the user began to speak just before pressing the shortcut.
     public func startOver() {
         recent = []
         guard let old = utterance else { return }
@@ -82,7 +69,6 @@ public actor Listener: Ears {
         utterance = Utterance(id: count, samples: Array(old.samples.suffix(Self.rate * 3 / 10)), lastSound: old.lastSound)
     }
 
-    /// Forgets a sentence that was being said, for when the microphone is switched off.
     public func reset() throws {
         if utterance != nil { send.yield(.nothing) }
         (utterance, recent) = (nil, [])
@@ -91,7 +77,6 @@ public actor Listener: Ears {
         try detector.reset()
     }
 
-    /// Takes the next 32 ms.
     public func hear(_ frame: AudioEngine.Frame) throws {
         let change = tracker.add(try detector.probability(frame.samples))
         guard utterance != nil else {
@@ -116,13 +101,9 @@ public actor Listener: Ears {
         finishIfDone()
     }
 
-    /// Waits for passes that are still running. Lets tests go through hours of audio faster than it was spoken,
-    /// with the same result.
     public func settle() async {
         while let pass = passes.popLast() { await pass.value }
     }
-
-    // MARK: - While speaking
 
     private var isLivePassDue: Bool {
         guard let utterance, !utterance.isPassRunning else { return false }
@@ -155,7 +136,6 @@ public actor Listener: Ears {
         if length >= Self.longest { putAside(transcript, length) }
     }
 
-    /// Cuts a long sentence after its last settled word, so each pass stays within what Parakeet reads at once.
     private func putAside(_ transcript: Transcriber.Transcript, _ length: Int) {
         let settled = utterance!.live.settled
         var cut = length - 2 * Self.rate
@@ -169,12 +149,9 @@ public actor Listener: Ears {
         utterance!.samples.removeFirst(min(max(cut, 0), utterance!.samples.count))
         utterance!.live = LiveText()
         utterance!.covered = 0
-        // A final pass that is still running has seen the old audio.
         utterance!.turn += 1
         utterance!.draft = nil
     }
-
-    // MARK: - Finishing
 
     private func startDraft() {
         guard let utterance, utterance.draftTurn != utterance.turn else { return }

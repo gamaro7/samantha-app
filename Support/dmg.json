@@ -1,0 +1,33 @@
+{
+  "title": "Samantha",
+  "icon": "Support/AppIcon.icns",
+  "background": "Support/dmg-background.png",
+  "icon-size": 128,
+  "text-size": 13,
+  "window": {
+    "position": {
+      "x": 200,
+      "y": 140
+    },
+    "size": {
+      "width": 640,
+      "height": 420
+    }
+  },
+  "format": "ULFO",
+  "filesystem": "HFS+",
+  "contents": [
+    {
+      "x": 170,
+      "y": 190,
+      "type": "file",
+      "path": "dist/Samantha.app"
+    },
+    {
+      "x": 470,
+      "y": 190,
+      "type": "link",
+      "path": "/Applications"
+    }
+  ]
+}

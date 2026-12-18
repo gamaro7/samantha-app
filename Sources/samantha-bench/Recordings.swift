@@ -2,31 +2,24 @@ import AVFoundation
 import Foundation
 import SamanthaSpeech
 
-/// Spoken test audio, made once with voices no profile uses and then kept, so every run hears the same thing.
-/// These are computer voices. A person's own voice is tested by hand.
 enum Recordings {
     struct Item: Sendable {
         let text: String
         let voice: String
         var speed: Float = 1
-        /// Background hiss this many decibels below the voice. Nil for none.
         var noise: Float?
     }
 
-    /// American and British, women and men.
     static let voices = [
         "af_heart", "am_michael", "bf_emma", "am_puck", "af_bella", "bm_daniel", "af_sarah", "am_adam", "bf_isabella", "bm_fable",
     ]
 
-    /// Voices that were never used while improving anything.
     static let freshVoices = [
         "af_nova", "am_eric", "bf_alice", "am_liam", "af_river", "bf_lily", "am_onyx", "af_sky", "am_fenrir", "af_kore",
     ]
 
-    /// The voices built into macOS. A cross-check, because Kokoro slurs very short sentences. Not kept in the repo.
     static let macVoices = ["mac:Samantha", "mac:Daniel", "mac:Karen", "mac:Moira", "mac:Tessa", "mac:Rishi"]
 
-    /// 16 kHz, cut right after the last sound.
     static func load(_ set: String, _ items: [Item]) async throws -> [[Float]] {
         let folder = URL.applicationSupportDirectory.appending(path: "Samantha/Bench/\(set)", directoryHint: .isDirectory)
         let files = items.indices.map { folder.appending(path: String(format: "%03d.wav", $0 + 1)) }
@@ -79,7 +72,6 @@ enum Recordings {
         try AVAudioFile(forWriting: url, settings: settings).write(from: buffer)
     }
 
-    /// The last 10 ms window louder than 1% of the peak counts as the end of speech.
     static func cutAfterLastSound(_ samples: [Float]) -> [Float] {
         let window = 160
         let peak = samples.reduce(0) { max($0, abs($1)) }
@@ -92,13 +84,11 @@ enum Recordings {
         return Array(samples[..<end])
     }
 
-    /// Seconds until the first 10 ms window louder than 1% of the peak.
     static func firstSound(_ samples: [Float]) -> Double {
         let peak = samples.reduce(0) { max($0, abs($1)) }
         return Double((samples.firstIndex { abs($0) > peak * 0.01 } ?? 0) / 160) / 100
     }
 
-    /// As a microphone would hear it: the voice fades into a quiet room, never into perfect silence.
     static func inRoom(_ samples: [Float], before: Double = 0, then after: Double) -> [Float] {
         let lead = [Float](repeating: 0, count: Int(before * 16_000))
         var audio = lead + samples + [Float](repeating: 0, count: Int(after * 16_000))
@@ -108,7 +98,6 @@ enum Recordings {
         return audio
     }
 
-    /// Random noise from a fixed seed, so a recording made again is the same.
     private struct Hiss {
         private var seed: UInt64 = 1
         mutating func add(to samples: inout [Float], decibelsBelow: Float) {

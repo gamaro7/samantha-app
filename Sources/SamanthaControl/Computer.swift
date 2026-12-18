@@ -2,38 +2,30 @@ import ApplicationServices
 import Foundation
 import SamanthaCore
 
-/// Her hands and eyes. Whatever is done on the Mac goes through `run`, which asks the gate about each action.
 public actor Computer: Hands {
-    /// What the user asked for, and how far it is.
     struct Request: Sendable {
         let origin: ActionContext.Origin
         let words: UserRequest
         var said: String { words.said }
     }
-    /// Requests whose one message has been sent. Permission to send covers no more than that.
     private var sent: Set<UUID> = []
 
-    /// The controls that have a number now.
     struct Shown: Sendable {
         let app: App
         let reading: Reading
         let order: [Int]
     }
 
-    /// One action, with everything it touches on the screen as it is now.
     struct Aim: Sendable {
         var action: Action
         var app: App
-        /// The one it happens in, which isn't always the one in front.
         var window: AXElement?
         var context: ActionContext
         var element: AXElement?
         var point: CGPoint?
         var end: CGPoint?
-        /// What "delete" would delete.
         var selection: [AXElement] = []
 
-        /// Nothing that mattered to the answer has changed. Text further away may, such as a clock.
         func isSame(as other: Aim) -> Bool {
             func close(_ context: ActionContext) -> ActionContext {
                 var context = context
@@ -45,12 +37,9 @@ public actor Computer: Hands {
         }
     }
 
-    /// Something drawn over the screen. Clicks go through it.
     public enum Mark: Equatable, Sendable {
         case number(Int, CGRect)
-        /// Where she is about to act.
         case target(CGRect)
-        /// For teaching: a control with a few words, a circle and an arrow.
         case label(String, CGRect)
         case circle(CGPoint, radius: CGFloat)
         case arrow(CGPoint, CGPoint)
@@ -59,20 +48,15 @@ public actor Computer: Hands {
     var gate = SafetyGate()
     let fingers = Fingers()
     private var shown: Shown?
-    /// Where the last picture came from. Positions the AI gives are pixels in it.
     private var picture: ScreenMap?
     private var last: InstantCommand?
-    /// Being read while the user speaks.
     private var early: (app: App, at: ContinuousClock.Instant, reading: Task<Shown?, Never>)?
     private var isShownEarly = false
-    /// The AI that was written to last.
     var watch: AnswerWatch?
     let isAssistant: @Sendable (String) -> Bool
-    /// Draws all marks there should be now.
     private let draw: @Sendable ([Mark]) async -> Void
     private var numbers: [Mark] = [], lesson: [Mark] = [], target: Mark?
     private var hasNumbers = false
-    /// What the lesson belongs to. It goes away with the next request, or after a while.
     private var lessonID: UUID?
     private var lessonTimer: Task<Void, Never>?, targetTimer: Task<Void, Never>?
 
@@ -80,32 +64,24 @@ public actor Computer: Hands {
         (self.isAssistant, self.draw) = (isAssistant, draw)
     }
 
-    /// What the user set in Settings.
     public func use(_ rules: ControlRules) { gate.rules = rules }
 
     public static var isAllowed: Bool { AXIsProcessTrusted() }
 
-    /// Adds the app to the list in System Settings, and opens macOS's own question the first time.
     public static func askForPermission() { _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary) }
 
-    /// The app and window in front, which is all that goes with plain conversation.
     public func place() async -> String {
         guard let app = await Desktop.front, !app.isSamantha else { return Snapshot(app: "", window: "").place }
         return Snapshot(app: app.name, window: Self.isAllowed && !isNeverSeen(app) ? window(of: app)?.label ?? "" : "").place
     }
 
-    // MARK: - Instant commands
-
     public func perform(_ command: InstantCommand, for request: UserRequest) async -> ActionOutcome {
         guard Self.isAllowed else { return .problem("I need Accessibility in System Settings before I can press or type.") }
         await endLesson()
         guard var command = command.resolved(after: last) else { return .problem("There is nothing to repeat yet.") }
-        // Nobody means a number they can't see. But "5" can be a key of a calculator.
         if case .click(.number(let number), let kind) = command, !hasNumbers { command = .click(.label("\(number)"), kind) }
         do {
-            // Numbers stay what they are while the user can see them.
             if command.needsControls, !command.isByNumber {
-                // What was read while the user spoke will do, if what they mean is in it and still there.
                 try await look(within: .seconds(10))
                 if isShownEarly, !canDo(command) { try await look() }
             }
@@ -114,17 +90,13 @@ public actor Computer: Hands {
             case .problem(let problem): return .problem(problem)
             case .numbers(let isOn): return await showNumbers(isOn)
             case .act(let actions):
-                // The same number is something else by then.
                 last = command.isByNumber ? nil : command
                 let outcome = await run(actions[...], Request(origin: .user, words: request))
-                // Whatever was numbered has probably moved.
                 if hasNumbers { await showNumbers(false) }
                 return outcome
             }
         } catch let lost as AppLost { return .lost(lost.text) } catch { return .problem(Self.describe(error)) }
     }
-
-    // MARK: - What an AI asks for
 
     public func perform(_ action: Action, for request: UserRequest) async -> ActionOutcome { await perform([action], for: request) }
 
@@ -170,7 +142,6 @@ public actor Computer: Hands {
         await drawAll()
     }
 
-    /// Shows where she is about to act. It stays for a moment, and holds nothing up unless the user wants to follow.
     private func show(_ aim: Aim) async throws {
         let frame = aim.point.map { CGRect(x: $0.x - 14, y: $0.y - 14, width: 28, height: 28) } ?? aim.element?.frame
         guard let frame, frame.width < 1_200 || frame.height < 400 else { return }
@@ -186,24 +157,18 @@ public actor Computer: Hands {
         if gate.rules.isSlow { try await Task.sleep(for: .milliseconds(400)) }
     }
 
-    // MARK: - Looking
-
-    /// Password managers and what the user added. Their text stays out of everything, not only out of pictures.
     private func isNeverSeen(_ app: App) -> Bool {
         ScreenCapture.passwordManagers.union(gate.rules.neverSeen).contains { ScreenCapture.belongs(app.bundle, to: $0) }
     }
 
-    /// Reads the window in front and numbers its controls.
     @discardableResult
     public func look() async throws -> Snapshot {
         early = nil
         return try await look(within: .zero)
     }
 
-    /// The same for an AI, which may be shown what was read at the end of the user's words.
     public func lookAhead() async throws -> Snapshot { try await look(within: .milliseconds(1_200)) }
 
-    /// Called as the user begins to speak, and when they pause.
     public func prepare() async {
         guard Self.isAllowed, let app = await Desktop.front, !app.isSamantha, !isNeverSeen(app), !hasNumbers else { return }
         if let early, early.app == app, .now - early.at < .milliseconds(300) { return }
@@ -235,7 +200,6 @@ public actor Computer: Hands {
             }
         }
         self.shown = shown
-        // The numbers on screen have to be the ones that count.
         if hasNumbers { await showNumbers(true) }
         return snapshot(of: shown!)
     }
@@ -258,7 +222,6 @@ public actor Computer: Hands {
         return Shown(app: app, reading: reading, order: reading.tree.snapshot(app: app.name, window: "", area: area).order)
     }
 
-    /// A picture of the display that the window in front is on.
     public func photograph() async throws -> Photograph {
         let app = try await frontApp()
         let taken = try await ScreenCapture.take(showing: window(of: app)?.frame ?? .zero, hidden: gate.rules.neverSeen)
@@ -266,7 +229,6 @@ public actor Computer: Hands {
         return Photograph(jpeg: taken.jpeg, width: taken.map.width, height: taken.map.height)
     }
 
-    /// The same positions without a picture, for tests that have no Screen Recording permission.
     package func measure() async throws -> ScreenMap {
         guard let display = await Desktop.display(showing: window(of: try await frontApp())?.frame ?? .zero) else { throw Problem("I can't find a display.") }
         let map = ScreenMap(display: display.id, area: display.frame, scale: display.scale)
@@ -285,7 +247,6 @@ public actor Computer: Hands {
         return shown.reading.tree.snapshot(app: shown.app.name, window: window?.title ?? "", area: window?.frame ?? .infinite).snapshot
     }
 
-    /// Chrome and Electron apps show their controls only after being asked, and then need a moment.
     static func wake(_ app: App) {
         if app.isElectron { app.element.set("AXManualAccessibility", kCFBooleanTrue) }
         if app.isChromium { app.element.set("AXEnhancedUserInterface", kCFBooleanTrue) }
@@ -297,9 +258,7 @@ public actor Computer: Hands {
         return app
     }
 
-    /// The app that gets the keys. A launcher such as Spotlight gets them without being in front.
     private func keyboardApp() async throws -> App {
-        // After the user typed to her, the keyboard takes a moment to go back.
         for _ in 0..<20 {
             if let pid = AXElement.system.element(kAXFocusedApplicationAttribute)?.pid {
                 if pid != getpid(), let app = await Desktop.app(pid) { return app }
@@ -309,11 +268,8 @@ public actor Computer: Hands {
         throw Problem("I don't control my own windows.")
     }
 
-    // MARK: - Acting
-
     static func describe(_ error: any Error) -> String { (error as? Problem)?.text ?? "That didn't work." }
 
-    /// Every action passes here, one after another, until one has to be asked about or fails.
     func run(_ actions: ArraySlice<Action>, _ request: Request) async -> ActionOutcome {
         var rest = actions
         while let action = rest.popFirst() {
@@ -333,7 +289,6 @@ public actor Computer: Hands {
         return .done
     }
 
-    /// In an app that was closed or is frozen, everything fails in its own way. So first see whether it still answers.
     private func failed(_ error: any Error, _ action: Action) async -> ActionOutcome {
         let app: App? = switch action {
         case .write(let name, _, _), .window(let name, _): await Desktop.running(named: name)
@@ -343,7 +298,6 @@ public actor Computer: Hands {
         return .problem(Self.describe(error))
     }
 
-    /// Nil while it answers. One that is only busy gets three seconds.
     private func lost(_ app: App) async -> String? {
         let end = ContinuousClock.now + .seconds(3)
         repeat {
@@ -354,7 +308,6 @@ public actor Computer: Hands {
         return "\(app.name) isn’t responding."
     }
 
-    /// After a yes. The answer was about what was on screen then, so it must still be there.
     private func goOn(_ asked: Aim, _ risk: Risk, _ rest: ArraySlice<Action>, _ request: Request) async -> ActionOutcome {
         do {
             var aim = try await aim(asked.action, request, at: asked.point)
@@ -362,14 +315,12 @@ public actor Computer: Hands {
             guard aim.isSame(as: asked), [.allow, .ask(risk)].contains(gate.decide(aim.action, aim.context)) else {
                 return .problem("The screen changed while I was asking, so I left it.")
             }
-            // This was the one message.
             if risk == .send { sent.insert(request.words.id) }
             if let text = try await carryOut(aim, request) { return .text(text) }
         } catch is CancellationError { return .done } catch { return await failed(error, asked.action) }
         return await run(rest, request)
     }
 
-    /// What the gate says. Before something is sent without asking, it is made sure who gets it.
     private func decide(_ aim: inout Aim, _ request: Request) -> Decision {
         var context = aim.context
         context.hasSent = true
@@ -381,7 +332,6 @@ public actor Computer: Hands {
         return decision
     }
 
-    /// Reading the whole window takes time, so it is only done for something that sends.
     func recipients(_ aim: Aim) -> [String] {
         guard let window = aim.window ?? window(of: aim.app) else { return [] }
         return people(Reading.window(window, focus: nil), in: aim.app)
@@ -390,7 +340,6 @@ public actor Computer: Hands {
     func people(_ reading: Reading, in app: App) -> [String] {
         let title = reading.window?.label ?? ""
         let found = ActionContext(.ai, said: "", app: app.name, isBrowser: app.isBrowser, window: title, page: nil, tree: reading.tree).recipients
-        // The title of a chat names everyone. Otherwise someone could be in the part that wasn't read.
         return reading.isWhole || reading.tree.addressees.isEmpty && !found.isEmpty ? found : found + [ActionContext.unreadable]
     }
 
@@ -399,18 +348,14 @@ public actor Computer: Hands {
         return element.element(kAXFocusedWindowAttribute) ?? element.element(kAXMainWindowAttribute) ?? element.elements(kAXWindowsAttribute).first
     }
 
-    /// The AI that was written to last, and what it answered.
     public func answer() async -> AssistantAnswer? {
         guard let watch else { return nil }
-        // Reading takes a while, so it doesn't hold up anything else she does.
         let reading = Task.detached { await watch.answer() }
         let text = await withTaskCancellationHandler { await reading.value } onCancel: { reading.cancel() }
         guard self.watch?.id == watch.id else { return nil }
         self.watch = nil
         return text.map { AssistantAnswer(name: watch.name, text: $0) }
     }
-
-    // MARK: - Aiming
 
     func aim(_ action: Action, _ request: Request, at point: CGPoint? = nil) async throws -> Aim {
         switch action {
@@ -438,7 +383,6 @@ public actor Computer: Hands {
         case .select(let number, let option):
             let (app, element, around) = try control(number)
             var aim = try aimed(action, at: element, in: app, request, around: around)
-            // Its list is opened to see what is in it, and that is a press like any other.
             guard let list = aim.context.target, ["pop-up button", "menu button"].contains(list.role),
                 [.allow, .ask(.anything)].contains(gate.decide(.press(control: number), aim.context))
             else {
@@ -455,7 +399,6 @@ public actor Computer: Hands {
                 let found = try control(number)
                 (app, place) = (found.app, found.element.frame.map { CGPoint(x: $0.midX, y: $0.midY) })
             } else if let frame = window(of: app)?.frame {
-                // Where the pointer is, if it is over the window. Otherwise the middle.
                 let pointer = await Desktop.pointer
                 place = frame.contains(pointer) ? pointer : CGPoint(x: frame.midX, y: frame.midY)
             }
@@ -473,7 +416,6 @@ public actor Computer: Hands {
             return aim
         case .menu(let path):
             let app = try await frontApp(), (item, titles) = try menuItem(path, in: app)
-            // A launcher can have the keyboard, but the menus belong to the app behind it.
             var aim = try await focused(.menu(titles), request, in: app)
             aim.element = item
             return aim
@@ -493,7 +435,6 @@ public actor Computer: Hands {
             let start = try place(x, y), end = try place(toX, toY)
             let (app, element) = try await under(start), (other, goal) = try await under(end)
             var aim = try aimed(action, at: element, in: app, request, point: start)
-            // Where it is dropped decides what happens to it.
             let drop = try aimed(action, at: goal, in: other, request)
             aim.context.destination = drop.context.target
             aim.context.terminalProgram = terminalProgram(other, drop.context.target, drop.window)
@@ -515,7 +456,6 @@ public actor Computer: Hands {
         return context
     }
 
-    /// A control by its number, if it is still the one that had it.
     private func control(_ number: Int) throws -> (app: App, element: AXElement, around: Reading) {
         guard let shown, shown.order.indices.contains(number - 1) else { throw Problem("I don't see number \(number).") }
         let index = shown.order[number - 1], element = shown.reading.elements[index], tree = shown.reading.tree
@@ -527,7 +467,6 @@ public actor Computer: Hands {
     }
 
     private func under(_ point: CGPoint) async throws -> (App, AXElement) {
-        // Asking her own windows through accessibility would make her wait for herself.
         guard let pid = await Desktop.owner(at: point), let app = await Desktop.app(pid) else { throw Problem("There is nothing there.") }
         guard !app.isSamantha else { throw Problem("I don't control my own windows.") }
         guard let element = app.element.element(at: point) else { throw Problem("\(app.name) isn't responding.") }
@@ -540,7 +479,6 @@ public actor Computer: Hands {
     ) throws -> Aim {
         let around = around ?? Reading.around(element), index = around.index(of: element)!, pressed = around.tree.pressed(index)
         var context = context(app, around, request)
-        // What is drawn there can't be read, so the gate is told nothing.
         context.target = around.tree.isBlank(pressed) ? nil : around.tree.target(pressed)
         context.defaultButton = nil
         context.focus = app.element.element(kAXFocusedUIElementAttribute).flatMap { focus in
@@ -551,7 +489,6 @@ public actor Computer: Hands {
         return Aim(action: action, app: app, window: around.window, context: context, element: around.elements[pressed], point: point)
     }
 
-    /// For keys and the clipboard, which go wherever the keyboard is.
     private func focused(_ action: Action, _ request: Request, in owner: App? = nil) async throws -> Aim {
         let app: App
         if let owner { app = owner } else { app = try await keyboardApp() }
@@ -571,7 +508,6 @@ public actor Computer: Hands {
             window = reading.window ?? window
         } else {
             context = self.context(app, Reading(), request)
-            // A dialog without a field can still have a button that Return presses.
             if needsSurroundings, let button = window?.element(kAXDefaultButtonAttribute) {
                 let around = Reading.around(button)
                 context.defaultButton = around.index(of: button).map(around.tree.target)
@@ -590,7 +526,6 @@ public actor Computer: Hands {
 
     func context(_ app: App, _ reading: Reading, _ request: Request) -> ActionContext {
         let window = reading.window ?? window(of: app), title = window?.label ?? ""
-        // The focus can be in the toolbar, outside the page.
         let page = app.isBrowser && !reading.tree.hasPage ? window?.firstPage : nil
         var context = ActionContext(request.origin, said: request.said, app: app.name, isBrowser: app.isBrowser, window: title, page: page, tree: reading.tree)
         context.hasSent = sent.contains(request.words.id)
@@ -603,13 +538,10 @@ public actor Computer: Hands {
 
     func terminalProgram(_ app: App, _ focus: ActionContext.Target?, _ window: AXElement?) -> String? {
         if Terminals.apps.contains(app.bundle) { return Terminals.program(under: app.pid, title: (window ?? self.window(of: app))?.label ?? "") }
-        // An editor that doesn't say where the keyboard is could have it in its terminal.
         guard let focus else { return Terminals.isEditor(app.bundle) ? "" : nil }
-        // What the terminals inside editors and web pages call themselves.
         return Words.normalized(focus.label).first == "terminal" ? Terminals.program(under: app.pid, title: focus.label) : nil
     }
 
-    /// What is selected in the list that has the keyboard.
     private func selected(_ focus: AXElement) -> [AXElement] {
         var list: AXElement? = focus
         for _ in 0..<5 {
@@ -621,8 +553,6 @@ public actor Computer: Hands {
         }
         return []
     }
-
-    // MARK: - Menus
 
     func menuItem(_ path: [String], in app: App) throws -> (AXElement, [String]) {
         var items = app.element.element(kAXMenuBarAttribute)?.children ?? [], titles: [String] = [], found: AXElement?
@@ -649,7 +579,6 @@ public actor Computer: Hands {
         throw Problem("Its list didn't open.")
     }
 
-    /// The option as it is on screen. Opens the list to read it, and closes it again.
     private func choice(_ option: String, in control: AXElement) async throws -> (item: AXElement, label: String) {
         let items = try await openMenu(of: control).map { (item: $0, label: $0.label) }
         let wanted = Words.normalized(option)
@@ -659,16 +588,12 @@ public actor Computer: Hands {
         return match
     }
 
-    // MARK: - Doing
-
-    /// What it read, if that is what was asked for.
     private func carryOut(_ aim: Aim, _ request: Request) async throws -> String? {
         try Task.checkCancellation()
         switch aim.action {
         case .press, .click, .select, .drag, .type(control: _?, _): try await show(aim)
         default: break
         }
-        // Whatever was read ahead is out of date now.
         defer { early = nil }
         switch aim.action {
         case .click(_, _, let kind): if let element = aim.element { try await click(element, kind, aim) }
@@ -721,7 +646,6 @@ public actor Computer: Hands {
         return nil
     }
 
-    /// A dialog may have opened since it was judged, and would get the key.
     private func isStillThere(_ aim: Aim) throws {
         guard aim.app.element.element(kAXFocusedUIElementAttribute) == aim.element else { throw Problem("The screen just changed, so I stopped.") }
     }
@@ -743,10 +667,8 @@ public actor Computer: Hands {
         if byNumber, kind == .left {
             if aim.context.target?.isText == true { return try await focus(element, aim) }
             if element.can(kAXPressAction) {
-                // An app that opens a dialog may not answer until the dialog closes. It was pressed all the same.
                 if [.success, .cannotComplete].contains(element.perform(kAXPressAction)) { return }
             } else if element.canSet(kAXSelectedAttribute), element.set(kAXSelectedAttribute, kCFBooleanTrue) == .success {
-                // A click would also give the list the keyboard.
                 var list = element.parent
                 for _ in 0..<3 {
                     guard let place = list else { break }
@@ -759,17 +681,14 @@ public actor Computer: Hands {
         try await click(element, kind, aim)
     }
 
-    /// With the pointer, and only if it lands on what the gate was asked about.
     private func click(_ element: AXElement, _ kind: Action.Click, _ aim: Aim) async throws {
         let name = aim.context.target.map { "“\($0.label)”" } ?? "That"
         for attempt in 0..<3 {
-            // The middle of a row can be a button of its own.
             let places = aim.point.map { [$0] } ?? element.frame.map { frame in [0.5, 0.25, 0.75, 0.1].map { CGPoint(x: frame.minX + frame.width * $0, y: frame.midY) } } ?? []
             for point in places {
                 guard await Desktop.owner(at: point) == aim.app.pid, let there = aim.app.element.element(at: point), isPart(there, of: element) else { continue }
                 return await fingers.click(point, kind)
             }
-            // Only a control can be brought into view. A point is where it is.
             guard aim.point == nil else { break }
             if attempt == 0 { _ = await Desktop.bringForward(aim.app); window(of: aim.app)?.perform(kAXRaiseAction) } else { element.perform("AXScrollToVisible") }
             try await Task.sleep(for: .milliseconds(150))
@@ -782,7 +701,6 @@ public actor Computer: Hands {
         let chain = Reading.chain(there)
         guard let index = chain.index(of: there) else { return false }
         let pressed = chain.tree.pressed(index)
-        // A button inside a row is something else than the row.
         return chain.elements[pressed] == element || !chain.tree.isControl(pressed) && chain.index(of: element) != nil
     }
 
@@ -803,10 +721,8 @@ public actor Computer: Hands {
         return focus == element || Reading.chain(focus).index(of: element) != nil
     }
 
-    /// Puts text where the keyboard is, and makes sure it arrived.
     private func insert(_ text: String, _ aim: Aim, replacing: Bool) async throws {
         let field = aim.app.element.element(kAXFocusedUIElementAttribute)
-        // A terminal's text is everything it ever showed.
         let isReadable = aim.context.terminalProgram == nil && field?.text != nil
         var before = isReadable ? field?.text ?? "" : ""
         if replacing, !before.isEmpty {
@@ -823,7 +739,6 @@ public actor Computer: Hands {
             let lent = await Clipboard.put(text)
             do {
                 try await key(KeyCombo([.cmd], "v"))
-                // The app reads the clipboard when it gets to it, so it must not change back too soon.
                 try await Task.sleep(for: .milliseconds(250))
                 if isReadable { try await wait(for: "The text didn't arrive.", 1_000) { Self.holds(field?.text, text, since: before) } }
             } catch {
@@ -834,7 +749,6 @@ public actor Computer: Hands {
         }
     }
 
-    /// Apps change quotes, dashes and spaces as they like, so only letters and numbers are compared.
     static func holds(_ now: String?, _ text: String, since before: String) -> Bool {
         func plain(_ text: String) -> String { String(text.lowercased().filter { $0.isLetter || $0.isNumber }) }
         guard let now else { return false }
@@ -844,7 +758,6 @@ public actor Computer: Hands {
 
     private func arrange(_ app: App, _ place: Action.Placement) async throws {
         guard let window = window(of: app) else {
-            // Opening an app that has no window usually makes one.
             guard place == .front else { throw Problem("\(app.name) has no open window.") }
             return try await Desktop.open(.app(app.name))
         }
@@ -863,7 +776,6 @@ public actor Computer: Hands {
         }
         var origin = frame.origin, size = frame.size
         guard let position = AXValueCreate(.cgPoint, &origin), let extent = AXValueCreate(.cgSize, &size) else { return }
-        // The size first, so it fits, then the place, and the size again, because some apps cut it off at the old place.
         window.set(kAXSizeAttribute, extent)
         guard window.set(kAXPositionAttribute, position) == .success else { throw Problem("This window can't be moved.") }
         window.set(kAXSizeAttribute, extent)

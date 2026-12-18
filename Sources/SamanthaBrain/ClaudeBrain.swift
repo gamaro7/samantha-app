@@ -1,6 +1,5 @@
 import Foundation
 
-/// Claude by API key. Plain HTTP, because there is no official Swift SDK.
 public struct ClaudeBrain: Brain {
     public enum Model: String, CaseIterable, Sendable {
         case haiku = "claude-haiku-5-5"
@@ -11,12 +10,10 @@ public struct ClaudeBrain: Brain {
     }
 
     public enum Thinking: String, CaseIterable, Sendable {
-        /// Off where the model allows it. Opus always thinks, so it uses low effort.
         case off
         case lowEffort
     }
 
-    /// Where the key is kept in the Keychain.
     public static let keyAccount = "claude-api-key"
 
     private static let endpoint = URL(string: "https://api.anthropic.com/v1/messages")!
@@ -33,7 +30,6 @@ public struct ClaudeBrain: Brain {
         self.init(model: model, thinking: thinking, events: EventStream(), key: key)
     }
 
-    /// Uses the key the user saved.
     public init(model: Model = .haiku, thinking: Thinking = .off, keychain: Keychain = Keychain()) {
         self.init(model: model, thinking: thinking) {
             guard let key = try keychain.key(Self.keyAccount) else { throw BrainError.notConnected }
@@ -49,7 +45,6 @@ public struct ClaudeBrain: Brain {
     }
 
     public func prepare(instructions: String) async throws {
-        // Zero reply tokens: opens the connection and caches the instructions. It can't be a streaming request.
         var body = self.body(TurnInput(instructions: instructions, text: "Ready?"))
         body["max_tokens"] = 0
         body["stream"] = nil
@@ -100,14 +95,11 @@ public struct ClaudeBrain: Brain {
 
     public func interrupt() async { await runner.cancel() }
 
-    // MARK: - Request
-
     func body(_ input: TurnInput) -> [String: Any] {
         var content: [[String: Any]] = []
         if let screenshot = input.screenshot {
             content.append([
                 "type": "image",
-                // A resized image would shift every position Claude gives, so refuse it instead.
                 "transformations": ["oversized_image": "error"],
                 "source": ["type": "base64", "media_type": "image/jpeg", "data": screenshot.jpeg.base64EncodedString()],
             ])

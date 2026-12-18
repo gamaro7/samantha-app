@@ -4,7 +4,6 @@ import SamanthaCore
 import ScreenCaptureKit
 import UniformTypeIdentifiers
 
-/// Pictures of the screen for an AI. Password managers and Samantha herself are never in them.
 public enum ScreenCapture {
     public struct Picture: Sendable { public let jpeg: Data, map: ScreenMap }
 
@@ -16,13 +15,10 @@ public enum ScreenCapture {
     ]
 
     public static var isAllowed: Bool { CGPreflightScreenCaptureAccess() }
-    /// macOS shows its own question the first time, and does nothing later.
     public static func askForPermission() { _ = CGRequestScreenCaptureAccess() }
 
-    /// Also its parts, such as `com.apple.Passwords.MenuBarExtra`.
     static func belongs(_ bundle: String, to app: String) -> Bool { bundle == app || bundle.hasPrefix(app + ".") }
 
-    /// The display that shows most of `area`, without the windows of the apps in `hidden`.
     static func take(showing area: CGRect, hidden: Set<String> = []) async throws -> Picture {
         guard isAllowed else { throw Problem("I need Screen Recording in System Settings before I can look at the screen.") }
         guard let display = await Desktop.display(showing: area) else { throw Problem("I can't find a display.") }

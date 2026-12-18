@@ -1,8 +1,6 @@
 import CoreML
 import Foundation
 
-/// Silero voice detection, one probability per 32 ms. The speech library only offers it in steps of 256 ms, too
-/// coarse to notice a 200 ms pause, so this runs the library's 32 ms model directly.
 public final class VoiceDetector {
     public static let frameSamples = 512
     public static let frameMilliseconds = 32
@@ -36,12 +34,10 @@ public final class VoiceDetector {
         try await ModelStore.download { _ in }
         let folder = ModelStore.root.appending(path: model.name)
         let configuration = MLModelConfiguration()
-        // Tiny and constant, so the CPU is quicker than handing each frame to the Neural Engine.
         configuration.computeUnits = .cpuOnly
         return try VoiceDetector(MLModel(contentsOf: folder, configuration: configuration))
     }
 
-    /// The chance that a frame of 512 samples at 16 kHz holds speech, from 0 to 1.
     public func probability(_ frame: [Float]) throws -> Float {
         precondition(frame.count == Self.frameSamples)
         audio.withUnsafeMutableBufferPointer(ofType: Float.self) { buffer, _ in
@@ -59,7 +55,6 @@ public final class VoiceDetector {
         return chance[0].floatValue
     }
 
-    /// Forgets what came before, for a new stretch of audio.
     public func reset() throws {
         hidden = try Self.zeros(128)
         cell = try Self.zeros(128)

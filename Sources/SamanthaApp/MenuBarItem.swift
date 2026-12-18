@@ -1,8 +1,6 @@
 import AppKit
 import SamanthaCore
 
-/// Her icon and menu. The icon fills with the profile's colour while she listens, and is struck through when the
-/// microphone is off.
 @MainActor
 final class MenuBarItem: NSObject, NSMenuDelegate {
     private let model: AppModel
@@ -36,11 +34,11 @@ final class MenuBarItem: NSObject, NSMenuDelegate {
                 ink = isDark ? NSColor(white: 0, alpha: 0.85) : .white
             }
             let wave = NSBezierPath()
-            wave.move(to: NSPoint(x: 4.5, y: 9))
-            for (i, height) in [-7.0, 7, -7].enumerated() {
-                let x = 4.5 + Double(i) * 5
-                wave.curve(to: NSPoint(x: x + 5, y: 9), controlPoint1: NSPoint(x: x + 1.7, y: 9 + height), controlPoint2: NSPoint(x: x + 3.3, y: 9 + height))
-            }
+            let points = Loop.line(Loop.Pose(turn: 0.1, tilt: 0.08), in: CGRect(x: 3, y: 4.5, width: 18, height: 9))
+            wave.move(to: points[0])
+            points.dropFirst().forEach(wave.line)
+            wave.close()
+            wave.lineJoinStyle = .round
             if isMuted {
                 wave.move(to: NSPoint(x: 6, y: 16))
                 wave.line(to: NSPoint(x: 18, y: 2))
@@ -51,7 +49,6 @@ final class MenuBarItem: NSObject, NSMenuDelegate {
             wave.stroke()
             return true
         }
-        // A template takes the menu bar's own colour.
         image.isTemplate = !isFilled
         return image
     }

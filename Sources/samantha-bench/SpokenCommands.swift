@@ -1,8 +1,6 @@
 import SamanthaCore
 
-/// A hundred commands as people say them, and what each one means.
 enum SpokenCommands {
-    /// One line that says exactly what she understood. Names ignore capitals, because the screen decides later.
     static func meaning(_ text: String, _ profiles: [Profile]) -> String? {
         if let control = SpokenControl.parse(text, active: profiles[0], all: profiles) { return "\(control)" }
         switch InstantCommand.parse(text) {

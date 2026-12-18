@@ -1,18 +1,13 @@
 import Foundation
 
-/// The settings file of the earlier Python version. It is read once, so nobody has to start over, and never changed.
 public struct OldSettings: Equatable, Sendable {
-    /// The profile that was in use, with the user's own voice, names and phrases.
     public private(set) var profile: Profile
-    /// The app that messages went to.
     public private(set) var writesIn: String?
     public private(set) var goesBack: Bool?
-    /// What was set there and has no meaning here.
     public private(set) var notNeeded: [String]
 
     public static var file: URL { URL.homeDirectory.appending(path: ".samantha/config.json") }
 
-    /// Nil when there is nothing to bring over.
     public init?(_ data: Data, profiles: [Profile]) {
         guard data.count <= Profile.maxFileBytes, let old = try? JSONSerialization.jsonObject(with: data) as? [String: Any], !old.isEmpty else { return nil }
         let id = (old["profile"] as? String)?.trimmingCharacters(in: .whitespaces).lowercased() ?? ProfileStore.standard
@@ -25,7 +20,6 @@ public struct OldSettings: Equatable, Sendable {
         writesIn = Self.lines(old["target_app"]).first.map { String($0.prefix(60)) }
         goesBack = Self.flag(old["restore_focus"])
 
-        // Each is tried alone, so one that can't be used here doesn't cost the others.
         if let voice = old["voice"] as? String { keep { $0.voice = voice } }
         if let names = Self.names(old, for: found) { keep { $0.callsYou = names } }
         let wake = Self.lines(old["wake_words"]).map(\.capitalized)
@@ -47,7 +41,6 @@ public struct OldSettings: Equatable, Sendable {
         if (try? new.validate()) != nil { profile = new }
     }
 
-    /// What she called the user. "You" was in the old lists, and is no name.
     private static func names(_ old: [String: Any], for profile: Profile) -> [String]? {
         if let names = old["user_names"] as? [Any] { return Array(lines(names).filter { $0.lowercased() != "you" }.prefix(10)) }
         if let name = old["user_name"] as? String { return lines(name) }
@@ -56,7 +49,6 @@ public struct OldSettings: Equatable, Sendable {
 
     private static func flag(_ value: Any?) -> Bool? { value as? Bool ?? (value as? String).map { $0.lowercased() == "true" } }
 
-    /// A list, or words with commas between them.
     private static func lines(_ value: Any?) -> [String] {
         let all = (value as? [Any])?.compactMap { $0 as? String } ?? (value as? String)?.components(separatedBy: ",") ?? []
         return all.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }

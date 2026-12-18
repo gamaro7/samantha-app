@@ -4,12 +4,10 @@ import Testing
 @testable import SamanthaCore
 
 @Suite struct InstructionsTests {
-    /// Every example and every command shown to the AI must be one the parser accepts.
     @Test func everyCommandShownIsValid() throws {
         let commands = try #require(Instructions.rules.components(separatedBy: "Never break a line inside quotes.\n\n").last?
             .components(separatedBy: "\n\n# Talking").first)
         let lines = commands.split(separator: "\n").map { line in
-            // The explanation starts after two or more spaces.
             String(line.split(separator: "  ", maxSplits: 1)[0]).trimmingCharacters(in: .whitespaces)
                 .replacing(/\bX1\b|\bY1\b|\bX2\b|\bY2\b|\bX\b|\bY\b|\bR\b/, with: "10")
         }

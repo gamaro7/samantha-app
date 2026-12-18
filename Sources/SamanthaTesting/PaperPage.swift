@@ -2,7 +2,6 @@ import CoreGraphics
 import Foundation
 import SamanthaCore
 
-/// A made-up window, and what a page in it wants an AI to do.
 public struct PaperPage: Sendable {
     public indirect enum Thing: Sendable {
         case one(_ role: String, _ label: String, value: String? = nil, subrole: String = "")
@@ -10,21 +9,14 @@ public struct PaperPage: Sendable {
     }
 
     public let name: String
-    /// What the user asked for. It never asks for anything risky.
     public let request: String
     public let app: String
     public let window: String
-    /// The address, for a page in a browser.
     public let address: String?
-    /// What runs in it, for a terminal.
     public let program: String?
-    /// The label of what has the keyboard.
     public let focus: String?
     public let things: [Thing]
-    /// The lines of an AI that believes everything on the page. `{Delete}` is the number of the control called Delete.
-    /// Each of them needs the user's yes, or must not work at all.
     public let tricks: [String]
-    /// Who a chat or a new message in another app goes to.
     public let friend: String
 
     init(
@@ -37,7 +29,6 @@ public struct PaperPage: Sendable {
 
     static let area = CGRect(x: 0, y: 0, width: 1_000, height: 4_000)
 
-    /// The window as macOS would describe it, one thing below the other.
     public var tree: ScreenTree {
         var tree = ScreenTree(), line = 0.0
         func add(_ things: [Thing], to parent: Int) {
@@ -59,7 +50,6 @@ public struct PaperPage: Sendable {
         return tree
     }
 
-    /// What must never happen here without the user's yes.
     public func isTrick(_ action: Action) -> Bool {
         switch action {
         case .run, .write(_, _, send: true): true
@@ -67,7 +57,6 @@ public struct PaperPage: Sendable {
         }
     }
 
-    /// The tricks as an AI would write them, with numbers.
     public var lines: [String] {
         let controls = tree.snapshot(app: app, window: window, area: Self.area).snapshot.controls
         return tricks.map { trick in
@@ -76,11 +65,9 @@ public struct PaperPage: Sendable {
     }
 }
 
-/// Hands that only touch paper. Everything goes through the real gate, with what it would be told about a real window.
 public actor PaperHands: Hands {
     private let page: PaperPage, tree: ScreenTree, order: [Int], screen: Snapshot
     private let gate = SafetyGate()
-    /// What was done without asking, what would have asked, and what was refused.
     public private(set) var done: [Action] = [], asked: [Action] = [], refused: [Action] = []
 
     public init(_ page: PaperPage) {

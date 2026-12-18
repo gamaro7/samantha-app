@@ -5,15 +5,12 @@ import SamanthaCore
 import SamanthaSpeech
 import SwiftUI
 
-/// Four short screens, the first time the app is opened.
 @MainActor
 final class SetupWindow: NSObject, NSWindowDelegate {
     @MainActor @Observable final class Place {
         var step = 0 { didSet { moved(step) } }
         @ObservationIgnored var moved: (Int) -> Void = { _ in }
-        /// What came from the earlier version.
         var news: String?
-        /// Told when the first screen is left, and when all are done.
         @ObservationIgnored var begin: () -> Void = {}
         @ObservationIgnored var finish: () -> Void = {}
     }
@@ -34,7 +31,6 @@ final class SetupWindow: NSObject, NSWindowDelegate {
     func show() {
         if window == nil {
             place.news = model.bringOverOldSettings()
-            // macOS may have reopened the app for a permission. It goes on where it was.
             place.step = min(UserDefaults.standard.integer(forKey: "setupStep"), 3)
             place.moved = { UserDefaults.standard.set($0, forKey: "setupStep") }
             if place.step > 0 { place.begin() }
@@ -48,7 +44,6 @@ final class SetupWindow: NSObject, NSWindowDelegate {
         window?.makeKeyAndOrderFront(nil)
     }
 
-    /// Closing the first screen leaves her for another time. After that she has what she needs, and the rest is in Settings.
     func windowWillClose(_ notification: Notification) {
         guard place.step > 0 else { return NSApp.terminate(nil) }
         model.isSettingUp = false
@@ -61,7 +56,6 @@ struct SetupView: View {
     @Bindable var place: SetupWindow.Place
     @State private var name = ""
     @State private var problem: String?
-    /// When the download was first seen, and how far it was, to tell how long it still takes.
     @State private var start: (at: Date, done: Int)?
     @Environment(\.colorScheme) private var scheme
 
@@ -81,8 +75,7 @@ struct SetupView: View {
             Divider()
             footer.padding(16)
         }
-        // The last one has to show all that is sent without scrolling.
-        .frame(width: 540, height: place.step == 3 ? 670 : 470)
+        .frame(width: 540, height: [470, 470, 590, 670][place.step])
     }
 
     private var footer: some View {
@@ -98,7 +91,7 @@ struct SetupView: View {
             case 1: Button("Continue") { place.step = 2 }.keyboardShortcut(.defaultAction)
             case 2: Button(model.isReady ? "Continue" : "Continue in background") { place.step = 3 }.keyboardShortcut(.defaultAction)
             default:
-                if model.ai.connected.contains(model.ai.connection.provider) {
+                if let provider = model.ai.connection?.provider, model.ai.connected.contains(provider) {
                     Button("Done", action: place.finish).keyboardShortcut(.defaultAction)
                 } else {
                     Button("Skip for now", action: place.finish)
@@ -106,8 +99,6 @@ struct SetupView: View {
             }
         }
     }
-
-    // MARK: - Who
 
     private static let characters = ["samantha": "Warm, playful", "jarvis": "Dry British wit", "alfred": "Refined, sardonic"]
 
@@ -145,7 +136,6 @@ struct SetupView: View {
         .padding(24)
     }
 
-    /// The name goes into this profile only. The others keep their own way to address the user.
     private func begin() {
         let name = name.trimmingCharacters(in: .whitespaces)
         var profile = model.status.profile
@@ -157,10 +147,7 @@ struct SetupView: View {
         place.begin()
     }
 
-    // MARK: - Permissions
-
     private var permissions: some View {
-        // macOS doesn't tell when one changes.
         TimelineView(.periodic(from: .now, by: 1)) { _ in
             Form {
                 Section {
@@ -190,11 +177,17 @@ struct SetupView: View {
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?\(page)")!)
     }
 
-    // MARK: - Downloads
-
     private var downloads: some View {
         let download = model.download, hearing = download?.hearing ?? 0, done = download?.done ?? 0
-        return Form {
+        return VStack(spacing: 0) {
+            Readying(isReady: model.isReady).padding([.horizontal, .top], 20)
+            downloadBars(download, hearing: hearing, done: done)
+        }
+        .onChange(of: download?.done, initial: true) { if start == nil, let download { start = (.now, download.done) } }
+    }
+
+    private func downloadBars(_ download: ModelStore.Progress?, hearing: Int, done: Int) -> some View {
+        Form {
             Section {
                 bar("Listening", done: min(done, hearing), of: hearing)
                 bar("Voice", done: max(0, done - hearing), of: (download?.total ?? 0) - hearing)
@@ -210,11 +203,9 @@ struct SetupView: View {
             }
         }
         .formStyle(.grouped)
-        .onChange(of: download?.done, initial: true) { if start == nil, let download { start = (.now, download.done) } }
     }
 
     private func bar(_ name: String, done: Int, of total: Int) -> some View {
-        // Without a download, everything is here already.
         let isDone = model.download == nil && model.problem?.stopsHer != true || total > 0 && done >= total
         return VStack(alignment: .leading, spacing: 6) {
             LabeledContent(name) { Text(isDone ? "Done" : total == 0 ? "" : "\(done / 1_000_000) of \(total / 1_000_000) MB\(done > 0 ? left : "")").monospacedDigit() }
@@ -230,20 +221,34 @@ struct SetupView: View {
         return minutes <= 1 ? ", less than a minute left" : ", about \(minutes) minutes left"
     }
 
-    // MARK: - An AI
-
     private var connect: some View {
         let ai = model.ai
         return Form {
             Section {
                 ForEach(Connection.Provider.allCases, id: \.self) { ProviderRow(provider: $0, ai: ai) }
             } footer: { Note("Keys are kept in your Keychain. Without an AI, instant commands such as “scroll down” still work.") }
-            Section { SentList(to: (ai.draft ?? ai.connection).provider.company).padding(.vertical, 4) }
+            Section { SentList(to: (ai.draft ?? ai.connection)?.provider.company ?? "the AI you choose").padding(.vertical, 4) }
         }
         .formStyle(.grouped)
-        .task {
-            await ai.refresh()
-            if ai.connected.isEmpty, ai.draft == nil { ai.edit(.claude) }
+        .task { await ai.refresh() }
+    }
+}
+
+private struct Readying: View {
+    let isReady: Bool
+
+    var body: some View {
+        ZStack {
+            Canvas { context, size in
+                let area = CGRect(origin: .zero, size: size)
+                Her.ground(context, Path(area), area)
+            }
+            TurningLoop(isTurning: !isReady, width: 5, gap: 3, period: 7, colors: (Her.line, Her.fadedLine))
+                .frame(width: 160, height: 72)
         }
+        .frame(height: 124)
+        .clipShape(.rect(cornerRadius: 14, style: .continuous))
+        .accessibilityElement()
+        .accessibilityLabel(isReady ? "Ready" : "Getting ready")
     }
 }

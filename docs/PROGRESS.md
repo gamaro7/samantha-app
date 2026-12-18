@@ -2,7 +2,7 @@
 
 **Current phase:** 0, Measure and design
 
-**Next step:** the user's part of Phase 0, listed under "Waiting on the user". Then run `claude`, `talk --connection claude`, `chatgpt`, `echo` and `probe` from the signed test app and record the results. `make e2e` needs the same permission and is the first thing to run after it is given: nothing in the control layer has touched a real app yet. Everything that can be built without the user is built, apart from `make bench` for action speed and the last scenarios listed under "To watch".
+**Next step:** the user's part of Phase 0, listed under "Waiting on the user". Then run `make e2e` first, because nothing in the control layer has touched a real app yet, then `ai`, `talk --connection deepseek`, `hostile`, `echo` and `probe` from the signed test app, and record the results. The first release needs the project certificate on GitHub (`scripts/release-certificate.sh`) and a dry run of the release workflow. Not built yet: `make bench` for action speed and the last scenarios listed under "To watch".
 
 | Phase | Status | Check result |
 |---|---|---|
@@ -12,7 +12,7 @@
 | 2. Act safely | Built, not run. Can't pass before Phases 0 and 1 do | The gate and everything that can be tested without a real app pass their logic tests. `make e2e` is written and needs the Accessibility permission |
 | 3. Think | Built. Can't pass before Phases 0 to 2 do | The task loop passes its logic tests with a stand-in AI and stand-in hands. The 20 tasks and the hostile pages still have to be run with a real AI |
 | 4. Finish | Built. Can't pass before the others do | Profiles, hostile profile files, settings and setup pass their tests. The user still has to sign off the voices, the personalities and the design |
-| 5. Release version 1.0 | Not started | |
+| 5. Release version 1.0 | Built ahead. Can't pass before the others do | The icon, the disk image, the release workflow, the install steps and the removal of the old version are built. Nothing is released |
 
 ## Results
 
@@ -32,7 +32,7 @@ Numbers are in [BENCHMARKS.md](../BENCHMARKS.md).
 | Parakeet final pass | **Passed** on the Neural Engine: 88.1 ms in the slow case, target 120 ms. It misses on a busy Mac |
 | Kokoro, 500 sentences, both versions | **Passed** with v3: no crash, all three voices, 208.4 ms in the slow case, target 250 ms. The older version didn't crash either, but is much slower |
 | Echo cancellation | Not run. Test written. Needs a person, AirPods and an external microphone |
-| Claude API, 20 turns | Not run. Test written. Needs the API key |
+| DeepSeek API, 20 turns | Not run. Test written (`samantha-bench ai`). Needs the DeepSeek key. The checks run on DeepSeek since 2026-12-18 |
 | Conversation speed per connection | Not run with a real AI. Samantha's own share, measured with a stand-in AI, is 642 ms typical and 691 ms in the slow case, targets 700 and 800 ms |
 | ChatGPT sign-in | Not run. Sign-in written from OpenAI's guide and covered by logic tests only. Needs a ChatGPT plan |
 | Writing into seven apps | Not run. Test written. Needs the Accessibility permission |
@@ -90,8 +90,16 @@ Every pane, the profile editor, the four setup screens and the teaching marks we
 
 ## Decisions made during the build
 
-Only one changes the plan: English only. Both copies of the plan say so.
+Three change the plan: English only, no default AI with the checks run on DeepSeek, and releases signed on GitHub with a project certificate. Both copies of the plan say so.
 
+- **No AI is the default,** decided by the user on 2026-12-18. Setup lists every connection alike and opens none by itself. Until the user chooses, Samantha says no AI is connected, and instant commands still work. The user tests DeepSeek and won't use a Claude key or ChatGPT, so the checks for the main connection run on DeepSeek, and the test app has a field for its key. Claude, ChatGPT and OpenAI stay, marked "not tested". DeepSeek's reply-time target is the plan's one for an API key, 2.0 s typical and 3.0 s slow: the `talk` test had given it the looser target of a subscription.
+- **Releases are signed on GitHub with a project certificate,** decided by the user on 2026-12-18. No Apple Developer account, and no personal name or Mac in any release. The private key exists only as two encrypted GitHub secrets, made by `scripts/release-certificate.sh`, and the public certificate is in `Support/release-certificate.pem` so anyone can check a download. A tag starting with `v` builds, signs and checks the disk image and makes a draft release; publishing it stays a person's decision. The `make cert` certificate is for this Mac's builds and tests only.
+- **The app runs with the hardened runtime.** Without it, any program on the Mac could start Samantha with its own code loaded and borrow her Accessibility and microphone permissions. The microphone then needs an entitlement, in `Support/Samantha.entitlements`.
+- **The icon and the turning loop follow the film "Her",** asked for by the user. They are an original design in its spirit, not its logo, which belongs to the studio: one white line in an endless loop, nearer parts wider, with a gap where it passes behind itself, on the film's warm coral and with no blue. The icon is one still moment. The loop turns in the pill while she thinks, and on the download screen of setup, lingering when it faces the front. The menu bar shows it small. Both the icon and the disk image's background are drawn from code with `make art`. macOS 26 shows the icon without a frame around it.
+- **The disk image is laid out by `dmgbuild` 2.0.0,** pinned with its two parts by SHA-256 in `Support/dmg-requirements.txt` and installed into `.build`. It writes the window's layout itself instead of driving Finder, so it works the same on GitHub's Macs. Its settings are plain JSON.
+- **No comments in code,** a rule of the repo since 2026-12-18 at the user's request. 1,414 were removed from 151 Swift files, and the rest from the Makefile, scripts, workflows and the entitlements. `RepoRulesTests` fails `make test` when one comes back. The first line of `Package.swift` stays, because Swift reads it.
+- **The disk image was built and checked on this Mac on 2026-12-18:** 14.6 MB, checksum valid, the app inside signed with the hardened runtime. Its window puts the app at (170, 190) and Applications at (470, 190), at the two ends of the background's arrow, which comes in 1× and 2×. Here it is signed with the local certificate. On GitHub the project certificate signs it.
+- **The old version's leftovers go to the Trash, not away for good,** after a confirmation in Settings, General. That covers its speech services and models, transcripts, logs and background service, which is stopped first. Its settings file stays. The `samantha` command and its MCP entries belong to uv, Claude Code and Cursor, whose files Samantha doesn't edit, so she shows the command or step for each with a Copy button.
 - **Kokoro v3** is the version to use. The plan left this to Phase 0.
 - **The voice stays Kokoro, and Samantha is English only,** decided by the user on 2026-12-18. Pocket TTS and Phonon were tried. Copies of Kokoro's voices on Pocket TTS were as clear, but started later: 345 to 903 ms in the slow case, against 186 to 243 ms. All test code for them is gone.
 - **Long sentences are spoken in pieces** (`SpokenPieces`). Kokoro v3 is fast up to about 6 s of audio per pass and slow past that. The first piece is at most 60 characters where the sentence has a pause to cut at.
@@ -137,6 +145,8 @@ Only one changes the plan: English only. Both copies of the plan say so.
 ## To watch
 
 - Not built yet: `make bench` for action speed, and in `make e2e` a fake terminal assistant, the teaching marks, the rules under Control, `run`, stopping in the middle of a drag and a mail whose recipients change.
+- **Check:** the install steps in the README and on the disk image follow Apple's description of opening an app that isn't notarized on macOS 15 and later. They haven't been tried on a fresh account yet, which is a check of Phase 4.
+- The release workflow hasn't run yet. It needs the project certificate on GitHub first.
 - On this Mac, macOS reports that some of Kokoro's parts can't be compiled for the Neural Engine. They run elsewhere, and the target is still met.
 - FluidAudio warns of an intermittent Kokoro crash on macOS 26.4 to 26.5. It didn't happen in 2,000 sentences here.
 - A sentence over 60 characters with no pause and no joining word can't be split, and starts late: 15 of 500 test sentences took over 250 ms.
@@ -151,6 +161,6 @@ Only one changes the plan: English only. Both copies of the plan say so.
 
 ## Waiting on the user
 
-1. Run `make cert` and approve it.
-2. In the test app: enter the Claude API key, allow the microphone and Accessibility, and sign in to ChatGPT if there is a plan.
+1. ~~Run `make cert` and approve it.~~ Done on 2026-12-18.
+2. In the test app: enter the DeepSeek API key, and allow the microphone and Accessibility.
 3. Be there for about two minutes of echo testing on each audio device.

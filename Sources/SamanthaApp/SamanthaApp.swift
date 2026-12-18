@@ -1,7 +1,6 @@
 import AppKit
 import SamanthaCore
 
-/// The app, apart from its one-line `main.swift`, so the bench can draw the interface too.
 @MainActor
 public enum SamanthaApp {
     private static var delegate: AppDelegate?
@@ -49,13 +48,11 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// Opening the app again is the same as tapping the shortcut.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
         if SetupWindow.isDone { model?.talk() } else { setup?.show() }
         return false
     }
 
-    /// Never seen, but without it Cmd+V does nothing while typing, and Cmd+W nothing in Settings.
     private static var editMenu: NSMenu {
         let menu = NSMenu(), item = NSMenuItem(), edit = NSMenu(title: "Edit")
         edit.addItem(withTitle: "Close", action: #selector(NSWindow.performClose), keyEquivalent: "w")
@@ -69,7 +66,6 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
-/// Runs `apply` now, and again each time something it read has changed.
 @MainActor
 func follow(_ apply: @escaping @MainActor () -> Void) {
     withObservationTracking(apply) { Task { @MainActor in follow(apply) } }

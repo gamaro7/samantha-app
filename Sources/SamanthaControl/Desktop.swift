@@ -1,25 +1,19 @@
 import AppKit
 import SamanthaCore
 
-/// An app that is running.
 struct App: Sendable, Equatable {
     let pid: pid_t
-    /// The name of its file, which is the same in every language: "Notes", not "Notas".
     let name: String
     let bundle: String
     let isBrowser: Bool
-    /// Shows its controls only after being asked.
     let isChromium: Bool, isElectron: Bool
 
     var element: AXElement { .app(pid) }
     var isSamantha: Bool { pid == getpid() }
 }
 
-/// Apps, windows and displays, as macOS lists them. Positions start at the top left of the main display.
 @MainActor
 enum Desktop {
-    // MARK: - Apps
-
     private static var known: [pid_t: App] = [:]
     private static let browsers: Set<String> = {
         let apps = NSWorkspace.shared.urlsForApplications(toOpen: URL(string: "https://example.com")!)
@@ -52,7 +46,6 @@ enum Desktop {
 
     private static var found: (apps: [String: URL], at: ContinuousClock.Instant)?
 
-    /// Every app that can be opened by name, under its file name and the name the user sees.
     static var installed: [String: URL] {
         if let found, .now - found.at < .seconds(60) { return found.apps }
         var apps = ["Finder": URL(filePath: "/System/Library/CoreServices/Finder.app")]
@@ -66,7 +59,6 @@ enum Desktop {
                     let shown = FileManager.default.displayName(atPath: item.path)
                     apps[shown.hasSuffix(".app") ? String(shown.dropLast(4)) : shown] = item
                 } else if item.pathComponents.count <= folder.pathComponents.count + 1, folder.pathComponents.count <= 4 {
-                    // "Utilities", and the folders that some makers use.
                     folders.append(item)
                 }
             }
@@ -91,27 +83,22 @@ enum Desktop {
         }
     }
 
-    /// Waits until the app is in front.
     static func bringForward(_ app: App) async -> Bool {
         guard let running = NSRunningApplication(processIdentifier: app.pid) else { return false }
         if running.isHidden { running.unhide() }
         for attempt in 0..<40 {
             if NSWorkspace.shared.frontmostApplication?.processIdentifier == app.pid { return true }
-            // macOS may ignore the polite way. Setting it through accessibility works from the background.
             if attempt % 10 == 0 { running.activate(); app.element.set(kAXFrontmostAttribute, kCFBooleanTrue) }
             try? await Task.sleep(for: .milliseconds(25))
         }
         return false
     }
 
-    // MARK: - Positions
-
     private static var mainHeight: CGFloat { NSScreen.screens.first?.frame.height ?? 0 }
     private static func flipped(_ rect: CGRect) -> CGRect { CGRect(x: rect.minX, y: mainHeight - rect.maxY, width: rect.width, height: rect.height) }
 
     static var pointer: CGPoint { CGEvent(source: nil)?.location ?? .zero }
 
-    /// The app whose window a click at this point would reach. Windows that let clicks through don't count.
     static func owner(at point: CGPoint) -> pid_t? {
         let number = NSWindow.windowNumber(at: CGPoint(x: point.x, y: mainHeight - point.y), belowWindowWithWindowNumber: 0)
         guard number > 0, let list = CGWindowListCopyWindowInfo(.optionIncludingWindow, CGWindowID(number)) as? [[String: Any]] else { return nil }
@@ -120,7 +107,6 @@ enum Desktop {
 
     struct Display: Sendable { let id: CGDirectDisplayID, frame: CGRect, usable: CGRect, scale: CGFloat }
 
-    /// The display that shows most of `area`.
     static func display(showing area: CGRect) -> Display? {
         let screens = NSScreen.screens.map { screen in
             Display(

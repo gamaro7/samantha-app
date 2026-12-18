@@ -1,11 +1,8 @@
-/// The English voices of Kokoro, as a list to choose from.
 public struct SpokenVoice: Equatable, Identifiable, Sendable {
-    /// As in a profile: `af_aoede`.
     public let id: String
     public let name: String
     public let isBritish: Bool, isFemale: Bool
 
-    /// "British, male"
     public var about: String { "\(isBritish ? "British" : "American"), \(isFemale ? "female" : "male")" }
 
     private init(_ id: String) {

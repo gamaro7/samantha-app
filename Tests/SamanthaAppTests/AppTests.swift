@@ -4,7 +4,6 @@ import Testing
 
 @testable import SamanthaApp
 
-/// A folder of its own for each test.
 private struct Folder: ~Copyable {
     let url = FileManager.default.temporaryDirectory.appending(path: "samantha test \(UUID().uuidString)", directoryHint: .isDirectory)
     deinit { try? FileManager.default.removeItem(at: url) }
@@ -76,7 +75,6 @@ private let builtIn = URL(filePath: #filePath).deletingLastPathComponent().appen
     }
 }
 
-/// The model as it is before her ears are loaded. They share the settings of the test program.
 @MainActor @Suite(.serialized) struct AppModelTests {
     private let settings = UserDefaults.standard
 
@@ -128,5 +126,53 @@ private let builtIn = URL(filePath: #filePath).deletingLastPathComponent().appen
         #expect(model.trial?.phrase == "Hey Friday")
         model.tryPhrase(nil)
         #expect(model.trial == nil)
+    }
+}
+
+@Suite struct LeftoversTests {
+    private func home() throws -> URL {
+        let home = FileManager.default.temporaryDirectory.appending(path: "leftovers-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: home.appending(path: ".samantha/services/whisper"), withIntermediateDirectories: true)
+        try Data(count: 4_096).write(to: home.appending(path: ".samantha/services/whisper/model.bin"))
+        try Data("hello".utf8).write(to: home.appending(path: ".samantha/conversation.log"))
+        try Data("{}".utf8).write(to: home.appending(path: ".samantha/config.json"))
+        try FileManager.default.createDirectory(at: home.appending(path: "Library/LaunchAgents"), withIntermediateDirectories: true)
+        try Data().write(to: home.appending(path: "Library/LaunchAgents/com.samantha.whisper.plist"))
+        try Data().write(to: home.appending(path: "Library/LaunchAgents/com.other.app.plist"))
+        try FileManager.default.createDirectory(at: home.appending(path: ".local/share/uv/tools/samantha"), withIntermediateDirectories: true)
+        try Data(#"{"mcpServers":{"samantha":{"command":"samantha"},"other":{}}}"#.utf8).write(to: home.appending(path: ".claude.json"))
+        try FileManager.default.createDirectory(at: home.appending(path: ".cursor"), withIntermediateDirectories: true)
+        try Data(#"{"mcpServers":{"other":{}}}"#.utf8).write(to: home.appending(path: ".cursor/mcp.json"))
+        return home
+    }
+
+    @Test func findsWhatTheOldVersionLeft() throws {
+        let home = try home()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let found = Leftovers.find(home: home)
+        #expect(found.parts.map(\.name) == ["Speech services", "Transcripts in plain text", "Background service whisper"])
+        #expect(found.bytes >= 4_096)
+        #expect(found.otherPrograms == [.tool(uninstall: "uv tool uninstall samantha"), .claudeCode])
+    }
+
+    @Test func movesOnlyItsOwnPartsAndStopsTheServiceFirst() throws {
+        let home = try home()
+        defer { try? FileManager.default.removeItem(at: home) }
+        var events: [String] = []
+        try Leftovers.find(home: home).moveToTrash(stopping: { events.append("stop \($0)") }, trash: { url in
+            events.append("trash \(url.lastPathComponent)")
+            try FileManager.default.removeItem(at: url)
+        })
+        #expect(events == ["stop com.samantha.whisper", "trash services", "trash conversation.log", "trash com.samantha.whisper.plist"])
+        #expect(FileManager.default.fileExists(atPath: home.appending(path: ".samantha/config.json").path))
+        #expect(FileManager.default.fileExists(atPath: home.appending(path: "Library/LaunchAgents/com.other.app.plist").path))
+        #expect(Leftovers.find(home: home).parts.isEmpty)
+    }
+
+    @Test func findsNothingOnAMacThatNeverHadIt() throws {
+        let home = FileManager.default.temporaryDirectory.appending(path: "leftovers-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+        #expect(Leftovers.find(home: home).isEmpty)
     }
 }

@@ -1,11 +1,8 @@
-/// Things said to Samantha about herself. They work in every state and never reach an AI.
 public enum SpokenControl: Equatable, Sendable {
     case stop
-    /// Jump to her next sentence.
     case skip
     case sleep
     case carryOn
-    /// The id of another profile.
     case switchTo(String)
 
     public static func parse(_ text: String, active: Profile, all: [Profile]) -> SpokenControl? {
@@ -29,7 +26,6 @@ public enum SpokenControl: Equatable, Sendable {
         let groups: [(SpokenControl, [String])] = [
             (.stop, ["stop", "stop it", "stop that", "stop talking", "stop stop", "be quiet", "quiet", "cancel", "cancel that",
                      "never mind", "nevermind", "enough", "that's enough"]),
-            // The last four are what the transcriber makes of a short "skip".
             (.skip, ["skip", "skip that", "skip this", "skip it", "skip here", "skib", "skep", "scape"]),
             (.carryOn, ["continue", "carry on", "go on", "keep going"]),
         ]

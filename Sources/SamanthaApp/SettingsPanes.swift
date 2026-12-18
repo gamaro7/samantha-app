@@ -9,8 +9,11 @@ import UniformTypeIdentifiers
 struct GeneralPane: View {
     let model: AppModel
     @Bindable var preferences: Preferences
+    @State var leftovers: Leftovers?
     @State private var opensAtLogin = SMAppService.mainApp.status == .enabled
     @State private var problem: String?
+    @State private var asksToRemove = false
+    @State private var removal: String?
 
     var body: some View {
         Form {
@@ -43,8 +46,58 @@ struct GeneralPane: View {
                     Text(update)
                 }
             }
+            if let leftovers, !leftovers.isEmpty { earlierVersion(leftovers) }
         }
         .formStyle(.grouped)
+        .task {
+            if leftovers == nil { leftovers = await Task.detached { Leftovers.find() }.value }
+        }
+    }
+
+    private func earlierVersion(_ found: Leftovers) -> some View {
+        let names = found.parts.map(\.name).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }.joined(separator: ", ")
+        return Section("Earlier version") {
+            if !found.parts.isEmpty {
+                LabeledContent {
+                    Button("Move to Trash…") { asksToRemove = true }
+                } label: {
+                    Text("The Python version left \(ByteCountFormatter.string(fromByteCount: found.bytes, countStyle: .file)) on this Mac")
+                    Text(names)
+                }
+            }
+            ForEach(found.otherPrograms, id: \.step) { program in
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(program.step)
+                    if let command = program.command {
+                        HStack {
+                            Text(command).font(.body.monospaced()).textSelection(.enabled)
+                            Spacer()
+                            Button("Copy") {
+                                NSPasteboard.general.clearContents()
+                                NSPasteboard.general.setString(command, forType: .string)
+                            }
+                            .accessibilityLabel("Copy \(command)")
+                        }
+                    }
+                }
+            }
+            if let removal { Text(removal).foregroundStyle(.secondary) }
+        }
+        .confirmationDialog("Move the earlier version to the Trash?", isPresented: $asksToRemove) {
+            Button("Move to Trash", role: .destructive) { remove(found) }
+        } message: {
+            Text("\(names). Your settings were already brought over, and its settings file stays where it is.")
+        }
+    }
+
+    private func remove(_ found: Leftovers) {
+        do {
+            try found.moveToTrash()
+            removal = "Moved to the Trash. Empty the Trash to free the space."
+        } catch {
+            removal = "Some of it couldn’t be moved to the Trash: \(error.localizedDescription)"
+        }
+        Task { leftovers = await Task.detached { Leftovers.find() }.value }
     }
 
     private var update: String {
@@ -104,7 +157,6 @@ struct ControlPane: View {
     @Bindable var preferences: Preferences
     @State private var isAdding = false
 
-    /// The apps that are open now, and those that were chosen before.
     private var apps: [String] {
         let open = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && $0.processIdentifier != getpid() }
             .compactMap { $0.bundleURL?.deletingPathExtension().lastPathComponent }
@@ -193,7 +245,7 @@ struct PrivacyPane: View {
                     }
                 }
             }
-            Section("What is sent") { SentList(to: model.ai.connection.provider.company).padding(.vertical, 4) }
+            Section("What is sent") { SentList(to: model.ai.connection?.provider.company ?? "the AI you choose").padding(.vertical, 4) }
             Section {
                 LabeledContent {
                     Button("Delete…", role: .destructive) { isDeleting = true }
@@ -215,7 +267,6 @@ struct PrivacyPane: View {
     }
 }
 
-/// What goes to the AI and what never does.
 struct SentList: View {
     let company: String
     init(to company: String) { self.company = company }

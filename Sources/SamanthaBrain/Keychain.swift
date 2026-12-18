@@ -1,7 +1,6 @@
 import Foundation
 import Security
 
-/// Keys and tokens. They live only here: never in settings, logs or files.
 public struct Keychain: Sendable {
     public static let service = "app.samantha.mac"
 
@@ -24,7 +23,6 @@ public struct Keychain: Sendable {
         return result as? Data
     }
 
-    /// A saved API key.
     public func key(_ account: String) throws -> String? { try read(account).flatMap { String(data: $0, encoding: .utf8) } }
 
     public func save(_ data: Data, _ account: String) throws {
@@ -43,11 +41,9 @@ public struct Keychain: Sendable {
         guard status == errSecSuccess || status == errSecItemNotFound else { throw Failure(status: status) }
     }
 
-    /// Everything she ever saved here.
     public func deleteAll() throws {
         let all: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: service]
         var status = errSecSuccess
-        // Each call may remove only one.
         while status == errSecSuccess { status = SecItemDelete(all as CFDictionary) }
         guard status == errSecItemNotFound else { throw Failure(status: status) }
     }

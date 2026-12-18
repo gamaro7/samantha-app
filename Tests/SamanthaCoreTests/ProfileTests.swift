@@ -10,7 +10,6 @@ private func fileData(_ id: String) throws -> Data {
     try Data(contentsOf: profilesFolder.appending(path: "\(id).json"))
 }
 
-/// The Samantha profile with some fields replaced.
 private func edited(_ changes: [String: Any]) throws -> Data {
     var object = try #require(try JSONSerialization.jsonObject(with: fileData("samantha")) as? [String: Any])
     object.merge(changes) { _, new in new }

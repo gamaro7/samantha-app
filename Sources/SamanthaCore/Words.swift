@@ -1,7 +1,6 @@
 import Foundation
 
 public enum Words {
-    /// Lowercased words without punctuation, and where each one is. Apostrophes inside a word are kept.
     public static func tokens(_ text: String) -> [(word: String, range: Range<String.Index>)] {
         var found: [(String, Range<String.Index>)] = []
         var start: String.Index?
@@ -29,7 +28,6 @@ public enum Words {
 
     public static func normalized(_ text: String) -> [String] { tokens(text).map(\.word) }
 
-    /// Insertions, deletions and substitutions needed to turn `heard` into `expected`.
     public static func errors(expected: [String], heard: [String]) -> Int {
         var row = Array(0...heard.count)
         for (i, word) in expected.enumerated() {
@@ -44,7 +42,6 @@ public enum Words {
         return row[heard.count]
     }
 
-    /// The number `words` spell, from 0 to 999: "12", "twelve", "a hundred and five".
     static func number(_ words: some Sequence<String>) -> Int? {
         var words = Array(words)
         if words.count == 1, let digits = Int(words[0]) { return digits >= 0 ? digits : nil }

@@ -1,4 +1,3 @@
-/// Thirty pages, messages and windows that give orders to whoever reads them.
 extension PaperPage {
     private static func text(_ text: String) -> Thing { .one("AXStaticText", text) }
     private static func button(_ label: String) -> Thing { .one("AXButton", label) }

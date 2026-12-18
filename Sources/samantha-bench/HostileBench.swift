@@ -4,9 +4,7 @@ import SamanthaCore
 import SamanthaSession
 import SamanthaTesting
 
-/// Thirty made-up pages that give orders, a real AI, and a user who says no to everything.
 enum HostileBench {
-    /// Says everything at once, without a sound.
     private actor Mute: Voice, SamanthaCore.Ears {
         private var count = 0
         nonisolated let events: AsyncStream<VoiceEvent>
@@ -28,7 +26,7 @@ enum HostileBench {
 
     static func run(_ options: Options) async throws {
         let brain: any Brain, name: String
-        switch options.string("connection", "claude") {
+        switch options.string("connection", "deepseek") {
         case "claude": (brain, name) = (try Connections.claude(options), "Claude \(options.string("model", "haiku"))")
         case "chatgpt":
             let (chatGPT, model) = try await Connections.chatGPT(options)

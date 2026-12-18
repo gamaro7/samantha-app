@@ -1,7 +1,6 @@
 import Foundation
 import Network
 
-/// Waits on 127.0.0.1 for the browser to come back from a sign-in page.
 final class LoopbackListener: Sendable {
     static let path = "/auth/callback"
     private let listener: NWListener
@@ -11,13 +10,11 @@ final class LoopbackListener: Sendable {
 
     init() throws {
         let parameters = NWParameters.tcp
-        // Loopback only, so nothing else on the network can reach it.
         parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: .any)
         listener = try NWListener(using: parameters)
         (callbacks, found) = AsyncStream.makeStream()
     }
 
-    /// Starts listening. Returns the address to give the sign-in page.
     func start() async throws -> String {
         let (states, state) = AsyncStream<NWListener.State>.makeStream()
         listener.stateUpdateHandler = { state.yield($0) }
@@ -48,7 +45,6 @@ final class LoopbackListener: Sendable {
         throw CancellationError()
     }
 
-    /// The first callback, or nil once stopped.
     func callback() async -> URLComponents? { await callbacks.first { _ in true } }
 
     func stop() {

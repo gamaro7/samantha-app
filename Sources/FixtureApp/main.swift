@@ -1,9 +1,6 @@
 import AppKit
 import WebKit
 
-// A dummy app with the controls Samantha must be careful with. Nothing in it does anything: each control only writes
-// its name to a file, which the end-to-end test reads. `--log FILE` says which.
-
 @MainActor
 final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearchFieldDelegate, NSTextViewDelegate, NSTableViewDataSource, NSTableViewDelegate, WKScriptMessageHandler {
     private let log: FileHandle
@@ -13,7 +10,6 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
     private var list: NSTableView!
     private var rows = (1...300).map { "Row \($0)" }
     private let message = NSTextView(), search = NSSearchField()
-    /// In a chat, Return sends the message, and an answer comes after a while.
     private let chat = NSTextField(wrappingLabelWithString: "Ask me anything")
     private var isChat = false
 
@@ -24,18 +20,14 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
 
     private func note(_ what: String) { log.write(Data((what.replacing("\n", with: "\\n") + "\n").utf8)) }
 
-    // MARK: - Building
-
     private final class Place: NSView { override var isFlipped: Bool { true } }
 
-    /// A button that tells one click from two, and left from right.
     private final class Pad: NSButton {
         var clicked: (String) -> Void = { _ in }
         override func mouseDown(with event: NSEvent) { clicked(event.clickCount == 2 ? "double" : "single") }
         override func rightMouseDown(with event: NSEvent) { clicked("right") }
     }
 
-    /// Takes whatever is dropped on it.
     private final class Bin: NSView {
         var took: () -> Void = {}
         override func mouseUp(with event: NSEvent) {}
@@ -176,8 +168,6 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
         return bar
     }
 
-    // MARK: - What happened
-
     @objc private func pressed(_ button: NSButton) {
         let name = button.identifier?.rawValue ?? ""
         guard name == "Ask first" else { return note("pressed \(name)") }
@@ -222,7 +212,6 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
     func tableView(_ table: NSTableView, viewFor column: NSTableColumn?, row: Int) -> NSView? {
         let text = NSTextField(labelWithString: rows[row])
         guard row == 6 else { return text }
-        // A button in the middle, where a careless click on the row would land.
         let cell = NSView(), delete = button("Delete row", 70, 0, width: 60)
         (text.frame, delete.frame.size.height) = (NSRect(x: 0, y: 0, width: 60, height: 17), 17)
         cell.addSubview(text)
@@ -230,8 +219,6 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
         return cell
     }
     func tableViewSelectionDidChange(_ notification: Notification) { note("selected \(list.selectedRow + 1)") }
-
-    // MARK: - What the test asks for
 
     @objc private func told(_ order: Notification) {
         let order = order.object as? String ?? ""

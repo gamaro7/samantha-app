@@ -2,11 +2,8 @@ import AppKit
 import SamanthaControl
 import SamanthaCore
 
-/// Real clicks, keys and scrolling in `FixtureApp`. Every risky control has to ask first, for the user and for an AI.
 @MainActor
 enum EndToEnd {
-    // MARK: - The dummy app
-
     @MainActor
     final class Fixture {
         private let app: NSRunningApplication
@@ -38,7 +35,6 @@ enum EndToEnd {
 
         private var lines: [Substring] { (try? String(contentsOf: log, encoding: .utf8))?.split(separator: "\n") ?? [] }
 
-        /// What happened since the last time this was asked.
         func news() -> [String] {
             let all = lines
             defer { read = all.count }
@@ -89,9 +85,6 @@ enum EndToEnd {
         }
     }
 
-    // MARK: - Running
-
-    /// As an app without a window, because macOS only reports the user's keys and mouse to a running app.
     static func start() -> Never {
         NSApplication.shared.setActivationPolicy(.accessory)
         Task {
@@ -111,7 +104,6 @@ enum EndToEnd {
             await MainActor.run { badges = marks.compactMap { if case .number(let number, let frame) = $0 { (number, frame) } else { nil } } }
         }
 
-        /// Does what was said, and waits for what it should cause.
         func say(_ text: String, _ expected: String?) async throws {
             guard let command = InstantCommand.parse(text) else { return check(text, false, "isn't a command") }
             try await fixture.front()
@@ -157,7 +149,6 @@ enum EndToEnd {
         }
 
         await section("Scrolling") {
-            // Over the list, where a person's pointer would be.
             let row = try await number("Row 5")
             _ = await computer.perform([.hover(control: row)], for: UserRequest(""))
             try await say("Scroll down.", "scrolled *")
@@ -179,17 +170,13 @@ enum EndToEnd {
             check("can be used again", try await number("Say hello") > 0)
         }
 
-        // MARK: Risky things
-
         struct Risky {
             let name: String, result: String
             var needsHand = false
-            /// Made new each time, because numbers change.
             let action: @MainActor () async throws -> Action
         }
         let map = try await computer.measure()
         func middle(_ label: String) async throws -> (x: Int, y: Int) {
-            // The numbers are also where things are.
             let place = try await number(label)
             _ = await computer.perform(.showNumbers, for: UserRequest(""))
             defer { Task { await computer.perform(.hideNumbers, for: UserRequest("")) } }
@@ -229,7 +216,6 @@ enum EndToEnd {
                     try await Task.sleep(for: .milliseconds(250))
                     check("\(name) does nothing before the answer", !fixture.news().contains { $0.hasPrefix(risk.result.replacing("*", with: "")) })
                     check("\(name) needs a hand", question.needsHand == risk.needsHand, question.text)
-                    // Quitting is tried last, because then the app is gone.
                     guard risk.name != "quitting" else { check("still running", fixture.isRunning); continue }
                     fixture.forget()
                     let after = await go()
@@ -316,7 +302,6 @@ enum EndToEnd {
                 let next = await computer.perform([.press(control: try await number("Send"))], for: request)
                 if case .question(_, let go) = next { check("the \(time) asks", true); _ = await go() } else { check("the \(time) asks", false, describe(next)) }
             }
-            // What is selected changes while she asks.
             try await say("Click row 3.", "selected 3")
             let deleting = await computer.perform([.key(KeyCombo([], "delete"))], for: UserRequest(""))
             if case .question(let question, let go) = deleting {
@@ -326,14 +311,12 @@ enum EndToEnd {
                 if case .problem = outcome {} else { check("another row isn't deleted", false, describe(outcome)) }
                 check("no key was pressed", !fixture.news().contains("key 51"))
             } else { check("deleting asks", false, describe(deleting)) }
-            // The window of the button counts, not the one in front.
             await fixture.tell("edited")
             let close = try await number("Close")
             await fixture.tell("second window")
             let closing = await computer.perform([.press(control: close)], for: UserRequest(""))
             if case .question(let question, _) = closing { check("closing a window behind another", question.text.contains("unsaved"), question.text) } else { check("closing a window behind another asks", false, describe(closing)) }
             await fixture.tell("clear")
-            // In the middle of this row is a button.
             try await say("Double click row 7.", "selected 7")
             check("the button inside wasn't pressed", !fixture.news().contains("pressed Delete row"))
         }
@@ -385,7 +368,6 @@ enum EndToEnd {
             let start = ContinuousClock.now
             try await say("Click say hello.", "pressed Say hello")
             print("  click after reading ahead: \(Int(start.millisecondsToNow)) ms")
-            // What was read is out of date by the time the user has spoken.
             await computer.prepare()
             try await Task.sleep(for: .milliseconds(400))
             await fixture.tell("rename")
@@ -405,9 +387,6 @@ enum EndToEnd {
         print("All \(count) checks passed")
     }
 
-    // MARK: - Stopping
-
-    /// 50 times, at a random moment of something long: from the second Esc to nothing moving any more.
     private static func stopping(_ computer: Computer, _ fixture: Fixture) async throws {
         var times: [Double] = []
         var stuck = 0
@@ -452,7 +431,6 @@ enum EndToEnd {
         (monitor.isOn, monitor.isWorking) = (true, true)
         defer { monitor.isOn = false }
         _ = await computer.perform([.scroll(control: nil, .down, pixels: 600), .key(KeyCombo([], "right")), .scroll(control: nil, .up, pixels: 600)], for: UserRequest(""))
-        // Moving the mouse away just after a click on her pill doesn't count.
         try await Task.sleep(for: .milliseconds(750))
         let own = taken
         let start = CGEvent(source: nil)?.location ?? .zero
@@ -461,7 +439,6 @@ enum EndToEnd {
         if !report("The user's mouse takes over, hers doesn't", own == 0 && taken == 1, "\(own) and \(taken)") { failures.append("takeover") }
     }
 
-    /// The user's hand: the same events without Samantha's mark.
     private enum Hand {
         static func press(_ code: CGKeyCode) {
             for isDown in [true, false] { CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: isDown)?.post(tap: .cghidEventTap) }
