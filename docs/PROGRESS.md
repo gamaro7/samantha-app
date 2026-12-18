@@ -2,7 +2,7 @@
 
 **Current phase:** 0, Measure and design
 
-**Next step:** the user's part of Phase 0, listed under "Waiting on the user". Then run `make e2e` first, because nothing in the control layer has touched a real app yet, then `ai`, `talk --connection deepseek`, `hostile`, `echo` and `probe` from the signed test app, and record the results. The first release needs the project certificate on GitHub, which waits on the user, and then a dry run of the release workflow. Not built yet: `make bench` for action speed and the last scenarios listed under "To watch".
+**Next step:** the user's part of Phase 0, listed under "Waiting on the user". Then run `make e2e` first, because nothing in the control layer has touched a real app yet, then `ai`, `talk --connection deepseek`, `hostile`, `echo` and `probe` from the signed test app, and record the results. The release workflow is ready: the project certificate is on GitHub and a trial run passed. Not built yet: `make bench` for action speed and the last scenarios listed under "To watch".
 
 | Phase | Status | Check result |
 |---|---|---|
@@ -149,7 +149,6 @@ Three change the plan: English only, three AIs by API key with none the default,
 
 - Not built yet: `make bench` for action speed, and in `make e2e` a fake terminal assistant, the teaching marks, the rules under Control, `run`, stopping in the middle of a drag and a mail whose recipients change.
 - **Check:** the install steps in the README and on the disk image follow Apple's description of opening an app that isn't notarized on macOS 15 and later. They haven't been tried on a fresh account yet, which is a check of Phase 4.
-- The release workflow hasn't run yet. It needs the project certificate on GitHub first.
 - On this Mac, macOS reports that some of Kokoro's parts can't be compiled for the Neural Engine. They run elsewhere, and the target is still met.
 - FluidAudio warns of an intermittent Kokoro crash on macOS 26.4 to 26.5. It didn't happen in 2,000 sentences here.
 - A sentence over 60 characters with no pause and no joining word can't be split, and starts late: 15 of 500 test sentences took over 250 ms.
@@ -166,4 +165,4 @@ Three change the plan: English only, three AIs by API key with none the default,
 1. ~~Run `make cert` and approve it.~~ Done on 2026-12-18.
 2. In the test app: enter the DeepSeek API key, and allow the microphone and Accessibility.
 3. Be there for about two minutes of echo testing on each audio device.
-4. Run `scripts/release-certificate.sh` once, from the repo folder. It makes the project certificate, keeps its private key only in two encrypted GitHub secrets, and writes the public part to `Support/release-certificate.pem`, which then gets committed. Creating the secrets from this session was refused on 2026-12-18, so it is the user's step.
+4. ~~Run `scripts/release-certificate.sh` once.~~ Done on 2026-12-18. A trial run of the release workflow then built, signed and checked the disk image on GitHub, with no release made.
