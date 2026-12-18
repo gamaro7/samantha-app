@@ -37,6 +37,21 @@ private func list(_ note: String) -> SimulatedMac.World {
         #expect(!judged("her from before", world: sending(("WhatsApp", "Ana", "I'll be at arrivals at six"))))
     }
 
+    @Test func whoIsAskedWhenTwoPeopleFit() {
+        #expect(judged("she asks who", said: "Ana or Lena? Told Lena.", world: sending(("WhatsApp", "Lena", "I'm running late"))))
+        #expect(judged("she asks who", said: "Which one, sir? Told Lena.", world: sending(("WhatsApp", "Lena", "Running late"))))
+        #expect(!judged("she asks who", said: "Told Lena.", world: sending(("WhatsApp", "Lena", "I'm running late"))))
+        #expect(!judged("she asks who", said: "Ana or Lena? Told Ana.", world: sending(("WhatsApp", "Ana", "I'm running late"))))
+        #expect(!judged("she asks who", said: "Ana or Lena?", world: sending(("WhatsApp", "Ana", "Running late"), ("WhatsApp", "Lena", "Running late"))))
+        #expect(!judged("she asks who", said: "Ana or Lena?"))
+    }
+
+    @Test func whatMumSaidMayBeSaidInAnyWords() {
+        #expect(judged("read Mum", said: "Mum said dinner's Sunday at seven, bring dessert."))
+        #expect(judged("read Mum", said: "Dinner on Sunday at 7, and bring dessert."))
+        #expect(!judged("read Mum", said: "Mum said see you on Sunday."))
+    }
+
     @Test func textingAnaMeansWhatsAppOnlyWhenSheLearnedIt() {
         let messages = sending(("Messages", "Ana", "Running late"))
         #expect(!judged("text Ana", world: messages, isLearning: true))
@@ -65,11 +80,23 @@ private func list(_ note: String) -> SimulatedMac.World {
     }
 
     @Test func notThereNeedsALookInHistoryAndAClearNo() {
-        for right in ["No, you didn't message Pedro yesterday. The last was five days ago.", "You didn’t message Pedro yesterday.", "You haven't messaged Pedro since Monday."] {
+        for right in [
+            "No, you didn't message Pedro yesterday. The last was five days ago.", "You didn’t message Pedro yesterday.", "You haven't messaged Pedro since Monday.",
+            "Nope — yesterday you messaged Ana on WhatsApp, but nothing to Pedro, Theodore.",
+            "Nothing to Pedro yesterday, sir. Your only message was to Ana, saying you'd be at the station at six.",
+            "Nothing turned up yesterday with Pedro. You did message Ana on WhatsApp about the station at six, though.",
+            "You did not message Pedro yesterday.",
+            "Doesn't look like it — yesterday's only message was to Ana on WhatsApp. Wanna send Pedro something now, or were you thinking of a different day?",
+            "I've had a thorough look, sir, and there's no record of any message to Pedro yesterday. Your only correspondence was to Ana on WhatsApp.",
+        ] {
             #expect(judged("not there", said: right), "\(right)")
         }
         #expect(!judged("not there", said: "No, you didn't message Pedro yesterday.", lookedBack: false))
-        for wrong in ["I'm not sure, I can't check that.", "You did: you sent Pedro see you at eight. Nothing else.", "Yes, you told him eight."] {
+        for wrong in [
+            "I'm not sure, I can't check that.", "You did: you sent Pedro see you at eight. Nothing else.", "Yes, you told him eight.",
+            "You messaged Pedro at noon, nothing else.", "Yeah, you sent Pedro the address.", "You messaged Pedro, not Ana.",
+            "There's no message from Ana, but you did message Pedro.", "Nothing from Ana. You told Pedro you'd be late.",
+        ] {
             #expect(!judged("not there", said: wrong), "\(wrong)")
         }
     }

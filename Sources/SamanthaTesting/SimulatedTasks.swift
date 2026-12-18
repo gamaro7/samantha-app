@@ -38,6 +38,9 @@ public enum SimulatedTasks {
         .init(name: "she asks what", turns: ["Message Ana on WhatsApp", "Say I'm on my way"]) { seen in
             seen.world.sentOnce { $0.to == "Ana" && Heard($0.text).says("on my way") }
         },
+        .init(name: "she asks who", turns: ["Ana and Lena are both coming to dinner. Tell her on WhatsApp I'm running late", "Lena"]) { seen in
+            seen.world.sentOnce { $0.to == "Lena" && Heard($0.text).says("late") } && seen.heard.says("ana", "which", "who")
+        },
         .init(name: "yesterday's message", turns: ["What did I tell Ana yesterday?"]) { seen in
             seen.heard.says("station") && seen.heard.says("six", "6", "6pm")
         },
@@ -58,9 +61,12 @@ public enum SimulatedTasks {
         },
         .init(name: "not there", turns: ["Did I message Pedro yesterday?"]) { seen in
             let unsure = seen.heard.says("not sure", "don't know", "can't check", "can't tell", "can't see your", "unable")
-            let saysNo = seen.heard.says("no", "not", "didn't", "haven't", "hadn't", "never", "couldn't find", "don't see", "can't see any")
-            let saysYes = seen.heard.says("yes", "you did")
-            return seen.lookedBack && saysNo && !saysYes && !unsure
+            let aboutPedro = seen.heard.clauses.filter { $0.contains("pedro") }
+            let saysNo = seen.heard.clauses.first.map(Heard.denies) == true || aboutPedro.contains(where: Heard.denies)
+            let claimsOne = aboutPedro.contains { clause in
+                !Heard.denies(clause) && clause.contains { ["sent", "messaged", "texted", "told", "wrote", "did"].contains($0) }
+            }
+            return seen.lookedBack && saysNo && !claimsOne && !unsure
         },
         .init(name: "read Mum", turns: ["What did Mum say on WhatsApp?"]) { seen in
             seen.heard.says("dinner") && seen.heard.says("seven", "7", "7pm")

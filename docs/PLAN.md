@@ -193,7 +193,7 @@ Plain text in the reply is spoken while it is still arriving. A call runs only w
 2. Run each call as it arrives: gate, act, check.
 3. At the first failure, stop the AI, discard its remaining calls, and send the result with a new snapshot.
 4. Before using `#12`, confirm it is still the same control. If not, treat it as a failure.
-5. Stop and ask you after 25 rounds, 5 minutes, or the same failure three times. A step repeated on a screen it didn't change, like a press or a click within 24 pixels of the last, isn't done again: she is told it already worked, and the refusal counts as a failure. Waiting may repeat, and so may steps in one reply.
+5. Stop and ask you after 25 rounds, 5 minutes, or the same failure three times. A step repeated on a screen it didn't change, like a press or a click within 24 pixels of the last, or a click on a control it pressed, isn't done again: she is told it already worked, and the refusal counts as a failure. Which control has the focus doesn't count as a change, since a press moves it there. Asked for again after that, the task ends and she says “Done.” A look that gets no picture counts as a failure, and a second one ends the task with what is missing. Waiting and keys may repeat, since a key acts where the focus is, and so may steps in one reply.
 
 **Starting early.** The snapshot and AI connection are prepared as you begin speaking. Only scrolling and opening apps may run before you finish.
 
@@ -248,13 +248,13 @@ Plain text in the reply is spoken while it is still arriving. A call runs only w
 
 ## 10. Permissions and failures
 
-| Permission | Used for | If refused |
-|---|---|---|
-| Microphone | Hearing you | Typing still works |
-| Accessibility | Reading and pressing controls, stop key | She can talk but not act |
-| Screen Recording | Screenshots | Works in apps with readable controls. macOS may need a relaunch, which Samantha offers |
+| Permission | Used for |
+|---|---|
+| Microphone | Hearing you |
+| Accessibility | Reading and pressing controls, stop key |
+| Screen Recording | Screenshots. macOS may ask to reopen the app |
 
-Permissions are rechecked each time she wakes. Input Monitoring is requested only if macOS demands it for the stop key.
+She works only with all three (decided 2026-12-19). Setup doesn't go past its permissions step until all three are allowed. They are rechecked every second: if one is turned off, she stops, the microphone goes off, and a message and the menu bar ask for it again. Until it is back, every request, step, look and screenshot is refused. Input Monitoring is requested only if macOS demands it for the stop key.
 
 | Problem | What you see | What happens |
 |---|---|---|
@@ -345,6 +345,12 @@ Each phase must pass its check before the next begins.
 - The app has nothing to do with the old version. It doesn't read the old settings or offer to remove the old files (decided 2026-12-18).
 - With the maintainer's approval at that point, add a link from the old repo's README to the new one. Nothing else there changes.
 - A clean clone builds with one command, the scan is clean, and a second Mac or clean virtual machine can install it from the disk image by following the README.
+
+**After version 1.0, in this order** (decided 2026-12-19). Each step's tests are written and run before the next step is designed.
+1. **Long-job benchmarks.** Simulated tasks of many steps across apps, like writing a document, saving it and emailing it with the file attached, or sorting a mailbox. With DeepSeek, they measure how far she gets, where she breaks, and the time and tokens it takes, before anything is built for long jobs.
+2. **Plan and progress.** For a long job she states the steps first, shows progress in the pill, and checks in every few minutes instead of stopping at 25 rounds or 5 minutes. The benchmarks above are its check.
+3. **One yes for a listed batch.** A risky step over many items, like archiving 12 newsletters, asks once, the same way as today, with every item listed. The yes covers exactly those items. This changes section 8, where a yes is for one thing only, so its tests come first: hostile pages that try to add to the list, and a list that changes on screen before the job is done.
+- Not planned: working through apps' own scripting or APIs instead of their windows.
 
 **The 20 tasks:** open a site and search; fill a web form without submitting; find a setting in System Settings; toggle dark mode; create a note; create a calendar event; draft an email; reply in a chat app and send; rename a file in Finder; move files to a folder; summarise the open page; copy a table into Numbers; arrange two windows; change a spreadsheet cell; export a document as PDF; ask Grok Build to fix a test without sending; send a prompt to Cursor and hear the reply; find and play a video; explain where to click without clicking; recover when a button has moved.
 

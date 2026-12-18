@@ -68,6 +68,8 @@ final class MenuBarItem: NSObject, NSMenuDelegate {
         _ = add(model.doing)
         if model.problem?.stopsHer == true {
             _ = add("Try again") { model.press(.retry) }
+        } else if let missing = model.missing {
+            _ = add("Allow \(missing.rawValue)…") { missing.ask() }
         } else {
             _ = add(model.microphone)
         }

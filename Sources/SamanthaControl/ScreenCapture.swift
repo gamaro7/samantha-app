@@ -19,7 +19,7 @@ public enum ScreenCapture {
 
     public static var isAllowed: Bool { CGPreflightScreenCaptureAccess() }
     public static func askForPermission() { _ = CGRequestScreenCaptureAccess() }
-    public static let notAllowed = Problem("I need Screen Recording in System Settings before I can look at the screen.")
+    private static let notAllowed = Problem("I need Screen Recording in System Settings before I can look at the screen.")
 
     static func belongs(_ bundle: String, to app: String) -> Bool { bundle == app || bundle.hasPrefix(app + ".") }
 

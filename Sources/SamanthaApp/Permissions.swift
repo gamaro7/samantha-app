@@ -8,8 +8,8 @@ enum Permission: String, CaseIterable {
 
     var why: String {
         switch self {
-        case .microphone: "To hear you. Without it, you can still type."
-        case .accessibility: "To press buttons and type for you. Without it, I can talk but not act."
+        case .microphone: "To hear you."
+        case .accessibility: "To press buttons and type for you."
         case .screenRecording: "To see the screen at each step of a task. macOS may ask to reopen the app."
         }
     }
@@ -56,16 +56,16 @@ enum Permission: String, CaseIterable {
 }
 
 struct PermissionList: View {
+    let model: AppModel
     let bringForward: () -> Void
     var isInSettings = false
-    @State private var allowed = Set(Permission.allCases.filter(\.isAllowed))
 
     var body: some View {
         Form {
             Section {
                 ForEach(Permission.allCases, id: \.self) { row($0) }
             } footer: {
-                if !isInSettings { Note("macOS asks you to confirm each one. You can turn them off in System Settings at any time.") }
+                Note(isInSettings ? "I work only with all three allowed." : "I need all three. macOS asks you to confirm each one.")
             }
             if !isInSettings {
                 Section { LoginToggle() }
@@ -81,19 +81,12 @@ struct PermissionList: View {
             }
         }
         .formStyle(.grouped)
-        .task {
-            while !Task.isCancelled {
-                let now = Set(Permission.allCases.filter(\.isAllowed))
-                if !now.isSubset(of: allowed) { bringForward() }
-                allowed = now
-                try? await Task.sleep(for: .seconds(1))
-            }
-        }
+        .onChange(of: model.allowed) { old, new in if !new.isSubset(of: old) { bringForward() } }
     }
 
     private func row(_ permission: Permission) -> some View {
         LabeledContent {
-            if allowed.contains(permission) {
+            if model.allowed.contains(permission) {
                 Text("\(Image(systemName: "checkmark")) Allowed").foregroundStyle(.green)
             } else {
                 Button("Allow") { permission.ask() }.accessibilityLabel("Allow \(permission.rawValue)")

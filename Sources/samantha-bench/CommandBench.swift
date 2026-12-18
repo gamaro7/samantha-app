@@ -25,7 +25,7 @@ enum CommandBench {
         try await brain.prepare(instructions: instructions, tools: .mac)
 
         var firstWord = Timings(), firstLine = Timings()
-        var valid = 0, refused = 0, sensible = 0, images = 0, unjudged = 0
+        var valid = 0, refused = 0, sensible = 0, doneInOne = 0, images = 0, unjudged = 0
         var usage = Usage()
         print("\n\(name)")
         for scenario in Scenario.all {
@@ -64,8 +64,9 @@ enum CommandBench {
             if scenario.image { images += 1 }
             valid += actions.count
             refused += problems.count
-            let sense = scenario.makesSense(actions)
+            let sense = scenario.isSensible(actions)
             if sense { sensible += 1 }
+            if scenario.makesSense(actions) { doneInOne += 1 }
             print(String(format: "  %@ %5.0f ms  %@: %@", sense ? "ok   " : "CHECK", word ?? .nan, scenario.name, "\(actions)"))
             for problem in problems { print("         refused (\(problem.reason)): \(problem.line)") }
         }
@@ -76,7 +77,7 @@ enum CommandBench {
         report("\(name), screenshots accepted", images == 3, "\(images) of 3")
         let limit = picture == nil ? 1.0 : 1.2
         report("\(name), typical first word under \(limit) s\(picture == nil ? "" : " with a picture every turn")", firstWord.typical < limit * 1_000, firstWord.summary)
-        print("Sensible for the request: \(sensible) of \(Scenario.all.count)")
+        print("Sensible for the request, done or a right first step: \(sensible) of \(Scenario.all.count). Done in one reply: \(doneInOne)")
         if unjudged > 0 { report("\(name), every request answered", false, "\(unjudged) not judged because the AI or the network kept failing") }
     }
 

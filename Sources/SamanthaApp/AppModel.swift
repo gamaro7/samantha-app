@@ -13,13 +13,13 @@ let log = Logger.samantha("app")
 @Observable
 public final class AppModel {
     enum Problem: Equatable {
-        case microphoneRefused, noMicrophone, noAccessibility, noScreenRecording, shortcutTaken
+        case notAllowed(Permission), noMicrophone, shortcutTaken
         case downloadStopped, downloadDamaged, diskFull(gigabytes: Int), notStarted
 
         var stopsHer: Bool {
             switch self {
             case .downloadStopped, .downloadDamaged, .diskFull, .notStarted: true
-            case .microphoneRefused, .noMicrophone, .noAccessibility, .noScreenRecording, .shortcutTaken: false
+            case .notAllowed, .noMicrophone, .shortcutTaken: false
             }
         }
     }
@@ -54,7 +54,9 @@ public final class AppModel {
     private var isSlow = false
     var trial: WakeTrial?
     var isReady: Bool { parts != nil }
-    var canHear: Bool { AudioEngine.isMicrophoneAllowed && problem != .noMicrophone }
+    private(set) var allowed: Set<Permission> = []
+    var missing: Permission? { Permission.allCases.first { !allowed.contains($0) } }
+    var canHear: Bool { missing == nil && problem != .noMicrophone }
     var isSettingUp = false
 
     @ObservationIgnored let meter = Meter()
@@ -67,7 +69,6 @@ public final class AppModel {
     private(set) var isMicrophoneOn = false
     private(set) var isMuted = UserDefaults.standard.bool(forKey: "muted")
     @ObservationIgnored private var isCalled = false
-    @ObservationIgnored private var wasRefused = false
     @ObservationIgnored private var briefTimer: Task<Void, Never>?
     @ObservationIgnored private var slowTimer: Task<Void, Never>?
     @ObservationIgnored private let overlay = OverlayWindow()
@@ -92,7 +93,7 @@ public final class AppModel {
         status = Session.Status(profile: store[saved] ?? store.profiles[0])
     }
 
-    private var wantsMicrophone: Bool { !isMuted && (preferences.values.wakesByName || isCalled || trial != nil) }
+    private var wantsMicrophone: Bool { !isMuted && missing == nil && (preferences.values.wakesByName || isCalled || trial != nil) }
 
     func start() {
         Task { await prepare() }
@@ -109,20 +110,30 @@ public final class AppModel {
         }
         Task { [weak self] in
             while true {
-                try? await Task.sleep(for: .seconds(2))
-                await self?.recheckPermissions()
+                self?.recheckPermissions()
+                try? await Task.sleep(for: .seconds(1))
             }
         }
     }
 
-    private func recheckPermissions() async {
-        switch problem {
-        case .noAccessibility where Computer.isAllowed, .noScreenRecording where ScreenCapture.isAllowed: problem = nil
-        default: break
+    func recheckPermissions(_ now: Set<Permission> = Set(Permission.allCases.filter(\.isAllowed))) {
+        guard now != allowed else { return }
+        let couldWork = missing == nil
+        allowed = now
+        if let missing {
+            if !isSettingUp { problem = .notAllowed(missing) }
+            if let session = parts?.session { Task { await session.stop() } }
+        } else if case .notAllowed = problem {
+            problem = nil
         }
-        guard wasRefused, parts != nil, AudioEngine.isMicrophoneAllowed else { return }
-        wasRefused = false
-        await updateMicrophone()
+        guard couldWork != (missing == nil) else { return }
+        Task { await updateMicrophone() }
+        if missing == nil, !isSettingUp { greet() }
+    }
+
+    private func askForMissing() -> Permission? {
+        if let missing { problem = .notAllowed(missing) }
+        return missing
     }
 
     private func preferencesChanged(from old: Preferences.Values) {
@@ -193,7 +204,7 @@ public final class AppModel {
         await computer.use(preferences.values.rules)
         let session = Session(
             profiles: profiles, active: status.profile, habits: preferences.habits(profiles), brain: ai.brain, voice: speaker, ears: listener,
-            hands: GuardedHands(computer: computer, mayAct: { [weak self] in await self?.mayAct() == true }, checkSeeing: { [weak self] in await self?.checkSeeing() }),
+            hands: GuardedHands(computer: computer, missing: { [weak self] in await self?.askForMissing() }),
             history: history, lessons: lessons, mayAsk: { [weak self] in await self?.spent.isLimitReached != true })
         parts = Parts(session: session, listener: listener, speaker: speaker, voice: voice, computer: computer)
         ai.changed = { Task { await session.changedAI() } }
@@ -232,24 +243,6 @@ public final class AppModel {
     }
 
     private func show(_ marks: [Computer.Mark]) { overlay.show(marks, status.profile) }
-
-    private func mayAct() -> Bool {
-        if Computer.isAllowed {
-            if problem == .noAccessibility { problem = nil }
-            return true
-        }
-        Computer.askForPermission()
-        problem = .noAccessibility
-        return false
-    }
-
-    private func checkSeeing() {
-        if ScreenCapture.isAllowed {
-            if problem == .noScreenRecording { problem = nil }
-        } else {
-            problem = .noScreenRecording
-        }
-    }
 
     private func received(_ update: Session.Update) async {
         switch update {
@@ -329,7 +322,7 @@ public final class AppModel {
     }
 
     func greet() {
-        guard let parts, !UserDefaults.standard.bool(forKey: "greeted") else { return }
+        guard let parts, !UserDefaults.standard.bool(forKey: "greeted"), askForMissing() == nil else { return }
         UserDefaults.standard.set(true, forKey: "greeted")
         let keys = preferences.values.shortcut.name, phrase = status.profile.wakePhrase
         let how = preferences.values.wakesByName && isMicrophoneOn ? "Say “\(phrase)”, or press \(keys)" : "Press \(keys)"
@@ -355,19 +348,16 @@ public final class AppModel {
         defer { isUpdatingMicrophone = false }
         while isMicrophoneStale {
             isMicrophoneStale = false
-            if problem == .microphoneRefused || problem == .noMicrophone { problem = nil }
+            if problem == .noMicrophone { problem = nil }
             try? await parts.listener.reset()
             var isOn = false
-            if wantsMicrophone, !AudioEngine.isMicrophoneAllowed { try? await audio.start(listening: false) }
             if wantsMicrophone {
-                if await !AudioEngine.askForMicrophone() { (problem, wasRefused) = (.microphoneRefused, true) } else if wantsMicrophone {
-                    do {
-                        try await audio.start(listening: true)
-                        (isOn, microphoneName) = (true, AudioEngine.microphoneName)
-                    } catch {
-                        log.error("Microphone didn’t start: \(String(describing: error), privacy: .public)")
-                        problem = .noMicrophone
-                    }
+                do {
+                    try await audio.start(listening: true)
+                    (isOn, microphoneName) = (true, AudioEngine.microphoneName)
+                } catch {
+                    log.error("Microphone didn’t start: \(String(describing: error), privacy: .public)")
+                    problem = .noMicrophone
                 }
             }
             do {
@@ -384,7 +374,7 @@ public final class AppModel {
     private func changed(_ change: AudioEngine.Change) async {
         switch change {
         case .restarted(let name):
-            if wantsMicrophone, !isMicrophoneOn, AudioEngine.isMicrophoneAllowed { return await updateMicrophone() }
+            if wantsMicrophone, !isMicrophoneOn { return await updateMicrophone() }
             await parts?.speaker.playAgain()
             if let name, let old = microphoneName, name != old, status.state != .asleep { show(Pill(.listening, "Switched to \(name)"), for: .seconds(3)) }
             microphoneName = name ?? microphoneName
@@ -397,6 +387,7 @@ public final class AppModel {
             if isPreparing, download == nil { show(Pill(.thinking, "Getting ready"), for: .seconds(3)) }
             return
         }
+        guard askForMissing() == nil else { return }
         switch meaning {
         case .talk: talk()
         case .finish: if isMicrophoneOn { Task { await session.finishTalking() } }
@@ -412,7 +403,7 @@ public final class AppModel {
         guard let session = parts?.session else { return shortcut(.talk) }
         isCalled = true
         Task {
-            if wantsMicrophone, !isMicrophoneOn || !AudioEngine.isMicrophoneAllowed { await updateMicrophone() }
+            if wantsMicrophone, !isMicrophoneOn { await updateMicrophone() }
             if !isMicrophoneOn {
                 await session.stop()
                 if problem == nil { show(Pill(.muted, "Microphone off", button: .unmute), for: .seconds(3)) }
@@ -424,7 +415,7 @@ public final class AppModel {
 
     func type(_ text: String?) {
         isTyping = false
-        guard let text, let session = parts?.session else { return }
+        guard let text, let session = parts?.session, askForMissing() == nil else { return }
         problem = nil
         Task { await session.typed(text) }
     }
@@ -538,14 +529,10 @@ public final class AppModel {
         case .retry:
             let deep = problem == .downloadDamaged || problem == .notStarted
             Task { await prepare(deep: deep) }
-        case .openSettings:
-            let permission: Permission = switch problem {
-            case .noAccessibility: .accessibility
-            case .noScreenRecording: .screenRecording
-            default: .microphone
-            }
+        case .allow:
+            guard case .notAllowed(let permission) = problem else { return }
             problem = nil
-            permission.openSystemSettings()
+            permission.ask()
         }
     }
 
@@ -590,6 +577,7 @@ public final class AppModel {
     var doing: String {
         let name = status.profile.name
         if problem?.stopsHer == true { return "\(name) couldn’t start" }
+        if let missing { return "\(name) needs \(missing.rawValue)" }
         if parts == nil { return "\(name) is getting ready" }
         return switch status.state {
         case .asleep: "\(name) is asleep"
@@ -605,7 +593,6 @@ public final class AppModel {
     var microphone: String {
         if isMuted { return "Microphone off" }
         if parts == nil { return "Microphone off until \(status.profile.name) is ready" }
-        if problem == .microphoneRefused { return "Microphone not allowed" }
         if status.state != .asleep { return "Microphone on" }
         return preferences.values.wakesByName ? "Waiting for “\(status.profile.wakePhrase)”" : "Listening when you press \(preferences.values.shortcut.name)"
     }
@@ -614,10 +601,8 @@ public final class AppModel {
 extension AppModel.Problem {
     var pill: Pill {
         switch self {
-        case .microphoneRefused: Pill(.muted, "I can't hear you. Allow the microphone in System Settings.", detail: "You can still type", button: .openSettings)
+        case .notAllowed(let permission): Pill(.problem, "I need \(permission.rawValue) to work.", button: .allow)
         case .noMicrophone: Pill(.muted, "No microphone found. You can still type.", button: .dismiss)
-        case .noAccessibility: Pill(.problem, "Allow Accessibility in System Settings, so I can press and type.", button: .openSettings)
-        case .noScreenRecording: Pill(.problem, "Allow Screen Recording in System Settings, so I can see this app.", button: .openSettings)
         case .shortcutTaken: Pill(.problem, "macOS or another app uses my shortcut. My name and the menu bar still work.", button: .otherShortcut)
         case .downloadStopped: Pill(.problem, "The download stopped. Check the internet and try again.", button: .retry)
         case .downloadDamaged: Pill(.problem, "A downloaded file is damaged. Try again to replace it.", button: .retry)
@@ -640,27 +625,29 @@ extension Session.Chime {
     }
 }
 
-private struct GuardedHands: Hands {
+struct GuardedHands: Hands {
     let computer: Computer
-    let mayAct: @Sendable () async -> Bool
-    let checkSeeing: @Sendable () async -> Void
-    private static let refused = "Allow Accessibility in System Settings first."
+    let missing: @Sendable () async -> Permission?
+
+    private func refusal() async -> String? { await missing().map { "Allow \($0.rawValue) in System Settings first." } }
 
     func place() async -> String { await computer.place() }
     func look() async throws -> Snapshot {
-        guard await mayAct() else { throw Problem(Self.refused) }
+        if let refusal = await refusal() { throw Problem(refusal) }
         return try await computer.lookAhead()
     }
     func prepare() async { await computer.prepare() }
     func answer() async -> AssistantAnswer? { await computer.answer() }
     func photograph(longEdge: Int) async throws -> Photograph {
-        await checkSeeing()
+        if let refusal = await refusal() { throw Problem(refusal) }
         return try await computer.photograph(longEdge: longEdge)
     }
     func perform(_ command: InstantCommand, for request: UserRequest) async -> ActionOutcome {
-        await mayAct() ? await computer.perform(command, for: request) : .done
+        if let refusal = await refusal() { return .problem(refusal) }
+        return await computer.perform(command, for: request)
     }
     func perform(_ action: Action, for request: UserRequest) async -> ActionOutcome {
-        await mayAct() ? await computer.perform(action, for: request) : .problem(Self.refused)
+        if let refusal = await refusal() { return .problem(refusal) }
+        return await computer.perform(action, for: request)
     }
 }
