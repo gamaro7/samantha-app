@@ -102,6 +102,8 @@ public actor Session {
         var screen = ""
         var doneNow: [Action] = []
         var doneOnScreen: [Action] = []
+        var told: [Action] = []
+        var allowed: Set<Question> = []
     }
     private var work: Work?
     private var shown: Snapshot?
@@ -349,7 +351,7 @@ public actor Session {
         await ask(text, isTyped: isTyped, isAnswer: isAnswer)
     }
 
-    private enum Ending: Equatable { case done, text(String), problem(String), lost(String), declined }
+    private enum Ending: Equatable { case done, text(String), problem(String), lost(String), declined, allowedBefore }
 
     private func act(_ command: InstantCommand, _ request: UserRequest, saying words: String, isTyped: Bool, isAnswer: Bool) async {
         dropAction()
@@ -392,7 +394,7 @@ public actor Session {
         switch ending {
         case .done, .text: happened(.did, done)
         case .problem(let problem), .lost(let problem): happened(.failed, done, detail: problem)
-        case .declined: break
+        case .declined, .allowedBefore: break
         }
     }
 
@@ -408,7 +410,7 @@ public actor Session {
         status.isWorking = false
         switch ending {
         case .problem(let problem), .lost(let problem): status.notice = Notice(problem)
-        case .done, .text, .declined: break
+        case .done, .text, .declined, .allowedBefore: break
         }
         await rest()
     }
@@ -420,17 +422,21 @@ public actor Session {
     }
 
     private func settle(_ outcome: ActionOutcome) async -> Ending {
-        var outcome = outcome
+        var outcome = outcome, allowed: [Question] = []
         while true {
             switch outcome {
-            case .done: return .done
-            case .text(let text): return .text(text)
+            case .done, .text:
+                work?.allowed.formUnion(allowed)
+                if case .text(let text) = outcome { return .text(text) }
+                return .done
             case .problem(let problem): return .problem(problem)
             case .lost(let lost): return .lost(lost)
             case .question(let question, let go):
+                guard work?.allowed.contains(question) != true else { return .allowedBefore }
                 let isAllowed = await isAllowed(question)
                 happened(.question, question.text, detail: isAllowed ? "Yes" : "No")
                 guard !Task.isCancelled, isAllowed, !Task.isCancelled else { return .declined }
+                allowed.append(question)
                 await enter(.acting)
                 outcome = await go()
             }
@@ -607,7 +613,7 @@ public actor Session {
         } else if var work = work ?? held?.work, work.news.isEmpty, let addition = RequestKind.addition(text) {
             work.request.said += "\n" + addition
             work.results.append("The user added something to the request.")
-            (work.doneOnScreen, work.doneNow) = ([], [])
+            (work.doneOnScreen, work.doneNow, work.told) = ([], [], [])
             next = work
         }
         next.isSecret = next.isSecret || isAnswer || Secret.isMentioned(in: next.request.said)
@@ -701,7 +707,16 @@ public actor Session {
         if isLookAsked || !now.rounds.isEmpty || RequestKind.needsScreen(now.request.said) || now.learned?.isEmpty == false {
             do {
                 do { picture = try await hands.photograph(longEdge: brain.pictureEdge) } catch {
-                    if isLookAsked { now.results.append("look: no picture. \(Self.describe(error))") }
+                    if isLookAsked {
+                        guard !now.told.contains(.look) else {
+                            work?.isFailing = true
+                            await say(Self.describe(error), id)
+                            return .finished
+                        }
+                        now.told.append(.look)
+                        failure = Self.describe(error)
+                        now.results.append("look: no picture. \(Self.describe(error))")
+                    }
                 }
                 pictured = picture.map { ($0.width, $0.height) }
                 var seen = try await hands.look()
@@ -717,7 +732,11 @@ public actor Session {
         }
         guard reply?.id == id else { return .gone }
         if reply?.place.isEmpty == true { reply?.place = place }
-        let read = shown.map { "\($0.text)\n\($0.textDigest)" } ?? ""
+        let read = shown.map { shown in
+            var content = shown
+            content.focused = nil
+            return "\(content.text)\n\(content.textDigest)"
+        } ?? ""
         now.doneOnScreen = !read.isEmpty && read == now.screen ? now.doneOnScreen + now.doneNow : []
         (now.screen, now.doneNow) = (read, [])
 
@@ -775,7 +794,9 @@ public actor Session {
         return .again(isLookAsked: false)
     }
 
-    static let unchanged = "not done again. You did this already and the screen hasn't changed since, so it already worked. If the task is done, call done. If not, try something else."
+    static let unchanged = "not done again. You did this already and the screen hasn't changed since, " + alreadyWorked
+    static let allowedBefore = "not done again. The user said yes to exactly this earlier in this task, and it was done then, " + alreadyWorked
+    private static let alreadyWorked = "so it already worked. Go on with the next step, or call done if there is none."
     static let onlySpoke = "You only spoke, and nothing was done. If the user asked you to do something, do it now with your tools, without repeating what you said. If they only wanted an answer, call done."
 
     private func handle(_ event: CommandStream.Event, _ id: Int, _ lines: inout [String], _ isLastSpeech: inout Bool, _ failure: inout String?) async -> Next? {
@@ -824,7 +845,12 @@ public actor Session {
                 failure = problem
                 return .again(isLookAsked: action.isByPosition)
             }
-            if work?.doneNow.contains(where: \.mayChangeScreen) == false, work?.doneOnScreen.contains(where: action.repeats) == true {
+            if work?.doneNow.contains(where: \.mayChangeScreen) == false, work?.doneOnScreen.contains(where: { action.repeats($0, on: shown) }) == true {
+                if work?.told.contains(where: { action.repeats($0, on: shown) }) == true {
+                    if reply?.sentences.count == saidBeforeRound { await say(Self.doneAlready, id) }
+                    return .finished
+                }
+                work?.told.append(action)
                 note(action.line, Self.unchanged)
                 failure = Self.unchanged
                 return .again(isLookAsked: false)
@@ -844,7 +870,7 @@ public actor Session {
                 work?.did.append(done)
                 work?.doneNow.append(action)
             case .problem, .lost: work?.isFailing = true
-            case .declined: break
+            case .declined, .allowedBefore: break
             }
             switch ending {
             case .done:
@@ -856,6 +882,10 @@ public actor Session {
             case .problem(let problem):
                 note(action.line, "failed. \(problem)")
                 failure = problem
+                return .again(isLookAsked: false)
+            case .allowedBefore:
+                note(action.line, Self.allowedBefore)
+                failure = Self.allowedBefore
                 return .again(isLookAsked: false)
             case .lost(let lost): return .problem(Notice(lost))
             case .declined: return .declined
@@ -903,6 +933,7 @@ public actor Session {
     }
 
     public static let tooLong = "This is taking a while. Shall I go on?"
+    public static let doneAlready = "Done."
     public static let limitReached = Notice("Today’s token limit is reached. Instant commands still work.", .raiseLimit)
 
     static func describe(_ error: any Error) -> String { (error as? Problem)?.text ?? notice(for: error).text }

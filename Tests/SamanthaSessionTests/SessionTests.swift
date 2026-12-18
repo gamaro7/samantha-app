@@ -97,12 +97,15 @@ private struct Stage {
             return screen
         }
         func cantRead() { canRead = false }
-        private var isChanging = false, isRewording = false
+        private var isChanging = false, isRewording = false, isFocusing = false
         func changeScreenEachStep() { isChanging = true }
         func changeOnlyTheTextEachStep() { isRewording = true }
+        func moveTheFocusEachStep() { isFocusing = true }
+        func placeTheControls() { screen.controls = screen.controls.map { .init($0.number, $0.role, $0.label, at: .init(x: 100 * $0.number, y: 100)) } }
         func cantPhotograph() { canPhotograph = false }
+        static let noPicture = "I need Screen Recording before I can look at the screen."
         func photograph(longEdge: Int) throws -> Photograph {
-            guard canPhotograph else { throw CocoaError(.featureUnsupported) }
+            guard canPhotograph else { throw Problem(Self.noPicture) }
             pictures += 1
             return Photograph(jpeg: Data([1]), width: longEdge, height: longEdge * 5 / 8)
         }
@@ -115,6 +118,7 @@ private struct Stage {
             lines.append(action.line)
             if isChanging { screen.controls.append(.init(screen.controls.count + 1, "text", "Step \(lines.count)")) }
             if isRewording { screen.textDigest = lines.count }
+            if isFocusing { screen.focused = action.control ?? (screen.focused ?? 0) + 1 }
             requests.append(request)
             do { try await Task.sleep(for: time) } catch { done.append("stopped"); return .done }
             return outcomes.isEmpty ? .done : outcomes.removeFirst()
@@ -487,6 +491,29 @@ private struct Stage {
         #expect(await stage.script.asked[2].text.contains("press #1: \(Session.unchanged)"))
     }
 
+    @Test func aPressThatOnlyMovedTheFocusChangedNothing() async {
+        let stage = Stage(["press #1", "press #1", #"done "Said hello.""#])
+        await stage.hands.moveTheFocusEachStep()
+        await stage.session.typed("Use the button on this page that greets me")
+        await stage.until("the answer") { await stage.mouth.sentences == ["Said hello."] }
+        #expect(await stage.hands.lines == ["press #1"])
+        let tabbing = Stage(["key tab", "key tab", #"done "On the third field.""#])
+        await tabbing.hands.moveTheFocusEachStep()
+        await tabbing.session.typed("Go to the third field")
+        await tabbing.until("the answer") { await tabbing.mouth.sentences == ["On the third field."] }
+        #expect(await tabbing.hands.lines == ["key tab", "key tab"], "A key acts where the focus is, so moving the focus is its change")
+    }
+
+    @Test func aClickOnAControlRepeatsPressingIt() async {
+        for (script, done) in [(["press #1", "click 104 96"], ["press #1"]), (["click 96 104", "press #1"], ["click 96 104"]), (["press #1", "click 200 100"], ["press #1", "click 200 100"])] {
+            let stage = Stage(script + [#"done "Made a note.""#])
+            await stage.hands.placeTheControls()
+            await stage.session.typed("There's a New Note button on this page, use it")
+            await stage.until("the answer") { await stage.mouth.sentences == ["Made a note."] }
+            #expect(await stage.hands.lines == done, "\(script)")
+        }
+    }
+
     @Test func aNearbyClickOrALookOrAWaitInBetweenIsStillARepeat() async {
         let stage = Stage(["click 100 100", "click 103 98", "click 140 100", #"done "Clicked it.""#])
         await stage.session.typed("There is a blue circle on this page, click on it")
@@ -512,19 +539,20 @@ private struct Stage {
     @Test func somethingTheUserAddsMayRepeatAStep() async {
         let stage = Stage(Array(repeating: "press #1", count: 5) + [#"done "Pressed again.""#])
         await stage.session.typed("Use the button on this page that greets me")
-        await stage.until("she asks") { await stage.mouth.sentences == [Session.tooLong] }
+        await stage.until("she ends it") { await stage.mouth.sentences == [Session.doneAlready] }
         await stage.session.typed("Also press it once more")
         await stage.until("the answer") { await stage.mouth.sentences.last == "Pressed again." }
         #expect(await stage.hands.lines == ["press #1", "press #1"])
     }
 
-    @Test func sheStopsWhenSheKeepsRepeatingIt() async {
+    @Test func askedAgainForAStepThatAlreadyWorkedSheEndsTheTask() async {
         let stage = Stage(Array(repeating: "press #1", count: 6))
         await stage.session.typed("Use the button on this page that greets me")
-        await stage.until("she asks") { await stage.mouth.sentences == [Session.tooLong] }
+        await stage.until("she ends it") { await stage.mouth.sentences == [Session.doneAlready] }
         let (lines, asked) = (await stage.hands.lines, await stage.script.asked.count)
         #expect(lines == ["press #1"])
-        #expect(asked == 4)
+        #expect(asked == 3)
+        #expect(await !stage.log.moments.contains { $0.contains("failed") })
     }
 
     @Test func aRepeatThatChangesTheScreenOrComesInOneReplyIsDone() async {
@@ -1019,6 +1047,46 @@ private struct Stage {
         #expect(await stage.script.asked[1].text.contains("press #1: done"))
     }
 
+    private static func sending(_ hands: Stage.Hands, _ outcome: ActionOutcome = .done) -> ActionOutcome {
+        .question(Question("Send this to Pedro in WhatsApp?", detail: "Hotel Altstadt", yes: "Send", no: "Don’t send")) {
+            await hands.add("sent")
+            return outcome
+        }
+    }
+
+    @Test func whatTheUserAllowedIsNotDoneAgainInTheSameTask() async {
+        let stage = Stage(["press #2", "press #3", #"done "Sent.""#, "press #2", #"done "Sent again.""#])
+        await stage.hands.will([Self.sending(stage.hands), Self.sending(stage.hands), Self.sending(stage.hands)])
+        await stage.hear("Hey Samantha, send Pedro the hotel")
+        await stage.until("a question") { await stage.log.questions.count == 1 }
+        await stage.hear("Yes.")
+        await stage.until("the end") { await stage.mouth.sentences == ["Sent."] }
+        #expect(await stage.hands.done == ["sent"])
+        #expect(await stage.log.questions.count == 1, "The repeat isn't asked about")
+        #expect(await stage.script.asked.dropFirst(2).first?.text.contains("press #3: " + Session.allowedBefore) == true)
+        #expect(await !stage.log.moments.contains { $0.contains("failed") })
+        await stage.speakAll(1)
+        await stage.state(.listening)
+
+        await stage.hear("Hey Samantha, send it again")
+        await stage.until("a new question") { await stage.log.questions.count == 2 }
+        await stage.answer(true)
+        await stage.until("the second end") { await stage.mouth.sentences == ["Sent.", "Sent again."] }
+        #expect(await stage.hands.done == ["sent", "sent"], "A new request may do it again")
+    }
+
+    @Test func whatFailedAfterAYesIsAskedAboutAgain() async {
+        let stage = Stage(["press #2", "press #3", #"done "Sent.""#])
+        await stage.hands.will([Self.sending(stage.hands, .problem("No connection.")), Self.sending(stage.hands)])
+        await stage.hear("Hey Samantha, send Pedro the hotel")
+        await stage.until("a question") { await stage.log.questions.count == 1 }
+        await stage.hear("Yes.")
+        await stage.until("the second question") { await stage.log.questions.count == 2 }
+        await stage.hear("Yes.")
+        await stage.until("the end") { await stage.mouth.sentences == ["Sent."] }
+        #expect(await stage.hands.done == ["sent", "sent"])
+    }
+
     @Test func theUsersHandsPauseHer() async {
         for goOn in ["said", "pressed"] {
             let stage = Stage(["press #1\npress #2", #"done "Done.""#])
@@ -1178,6 +1246,16 @@ private struct Stage {
         #expect(await stage.log.status?.question?.text == "Delete?")
         await stage.session.answer(true, to: 2)
         await stage.until("the end") { await stage.mouth.sentences == ["Done."] }
+    }
+
+    @Test func lookingAgainWithNoPictureEndsWithWhatIsMissing() async {
+        let stage = Stage(Array(repeating: "look", count: 12))
+        await stage.hands.cantPhotograph()
+        await stage.session.typed("There's a blue circle in this window, click on it")
+        await stage.until("she says why") { await stage.mouth.sentences == [Stage.Hands.noPicture] }
+        #expect(await stage.script.asked.count == 2)
+        #expect(await stage.script.asked[1].text.contains("look: no picture. \(Stage.Hands.noPicture)"))
+        #expect(await stage.hands.lines.isEmpty)
     }
 
     @Test func theAICantUseNumbersOrPositionsItWasNeverShown() async {

@@ -95,7 +95,7 @@ Setup takes a few minutes and walks you through five steps.
 </p>
 
 1. **Her character.** Pick Samantha, Jarvis or Alfred, and tell her your name. You can switch any time by saying “Switch to Jarvis”.
-2. **Permissions.** The microphone, to hear you. Accessibility, to click and type. Screen Recording, to see the screen while she works on a task. Every month or so macOS asks again whether she may keep seeing the screen. Allow it, or she works from the window's buttons and text alone.
+2. **Permissions.** The microphone, to hear you. Accessibility, to click and type. Screen Recording, to see the screen while she works on a task. She works only with all three: setup waits for them, and if one is turned off later, she stops and asks for it again. Every month or so macOS asks again whether she may keep seeing the screen.
 3. **Her ears and voice.** The speech models download once, about 920 MB, and then work without the internet. A bar shows each one. If the download stops, **Try again** picks up where it left off.
 4. **Your AI.** Choose Claude, DeepSeek or OpenAI and paste its API key. You can skip this: instant commands work without one.
 5. **How to talk to her.** A short guide, which is also under Help in the menu bar.
@@ -343,7 +343,7 @@ Fast suits most requests. If a task fails twice, she moves to Smart on her own. 
 </p>
 
 - **Hearing.** A voice detector (Silero) notices speech, and Parakeet turns it into text, both on your Mac. She reads the screen while you finish your sentence, so she is ready when you stop.
-- **Seeing.** She reads the window in front through macOS Accessibility: every button, field, tab and link, numbered, with its place on the screen. With Screen Recording on, a picture of the screen goes with it at each step, 1,600 pixels on its long side, or 1,920 for Claude, so she can find what has no name.
+- **Seeing.** She reads the window in front through macOS Accessibility: every button, field, tab and link, numbered, with its place on the screen. A picture of the screen goes with it at each step, 1,600 pixels on its long side, or 1,920 for Claude, so she can find what has no name.
 - **Thinking.** Your AI gets the request, the screen and the conversation, and answers with tool calls: press, type, select, scroll, drag, open, write to another app, point, look back in history, learn. Instructions and tools are cached, so each step costs little.
 - **Acting.** Every action, including instant commands, passes one safety gate before it happens. Clicks and keys go to the app through macOS, as if you made them.
 - **Speaking.** Kokoro speaks each sentence as soon as it is written, in a separate helper process, so a problem with the voice can't take the app down.
@@ -357,8 +357,7 @@ The speech models are kept in `~/Library/Application Support/Samantha/Models`. S
 | macOS says it can't check the app | See [Install](#install): **Open Anyway** in Privacy & Security, once |
 | macOS asks for your password after an update | It's the Keychain, letting the new version use your AI key. Choose **Always Allow** |
 | She doesn't hear you | Check the microphone in Settings, **Permissions**, and that Settings, **Voice** shows the microphone you use. Say the wake phrase as one phrase |
-| She can't click or type | Turn on Accessibility for Samantha in Settings, **Permissions** |
-| She says she can't see the screen | Turn on Screen Recording for Samantha. macOS asks again every month or so |
+| She says she needs a permission | Press **Allow**, or turn it on in Settings, **Permissions**. She works only with all three. macOS asks again about Screen Recording every month or so |
 | The shortcut does nothing | Another app may use it. She says so, and Settings, **General** offers other combinations |
 | The download stopped | Click **Try again**. It goes on from where it stopped |
 | She stops in the middle of a sentence | Her own voice is reaching the microphone. Lower the volume, use headphones, or turn off **Interrupt by talking** in Settings, **Voice** |

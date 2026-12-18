@@ -50,11 +50,14 @@ extension Action {
         }
     }
 
-    public func repeats(_ earlier: Action) -> Bool {
+    public func repeats(_ earlier: Action, on screen: Snapshot?) -> Bool {
+        func near(_ x: Int, _ y: Int, _ spot: Snapshot.Control.Spot?) -> Bool { spot.map { abs(x - $0.x) <= 24 && abs(y - $0.y) <= 24 } == true }
         switch (self, earlier) {
-        case (.wait, _): false
-        case let (.click(x, y, kind), .click(earlierX, earlierY, earlierKind)): kind == earlierKind && abs(x - earlierX) <= 24 && abs(y - earlierY) <= 24
-        default: line == earlier.line
+        case (.wait, _), (.key, _): return false
+        case let (.click(x, y, kind), .click(earlierX, earlierY, earlierKind)): return kind == earlierKind && near(x, y, .init(x: earlierX, y: earlierY))
+        case let (.click(x, y, .left), .press(control?, .left)), let (.press(control?, .left), .click(x, y, .left)):
+            return near(x, y, screen?.controls.first { $0.number == control }?.at)
+        default: return line == earlier.line
         }
     }
 

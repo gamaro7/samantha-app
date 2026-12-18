@@ -310,6 +310,19 @@ enum EndToEnd {
             }
         }
 
+        await section("A step that changed nothing isn't done again") {
+            try await fixture.front()
+            let more = try await number("Show more"), profiles = try Stage.store().profiles
+            let watched = WatchedBrain(brain: FakeBrain(replies: ["press #\(more)\n", "press #\(more)\n", "done \"Shown more\"\n"]))
+            fixture.forget()
+            _ = await TaskBench.talk(
+                ["I'd like to see more items on the shop page"], as: profiles[0], profiles: profiles, brain: watched, hands: Computer(isAssistant: { _ in false }),
+                isLearning: false, past: [])
+            let seen = fixture.news(), screens = await watched.log.turns.map { Set($0.input.text.split(separator: "\n").filter { $0.hasPrefix("#") }) }
+            let changed = screens.count > 1 ? screens[1].subtracting(screens[0]).sorted().joined(separator: "; ") : "one round only"
+            check("a press repeated on a screen it didn't change", seen.filter { $0 == "web more" }.count == 1, "\(seen.suffix(4)), changed: \(changed)")
+        }
+
         await section("Reading") {
             await fixture.tell("clear")
             _ = await computer.perform([.type(control: try await number("Name"), text: "one")], for: UserRequest(""))

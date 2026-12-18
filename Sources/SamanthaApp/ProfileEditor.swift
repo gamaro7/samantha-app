@@ -201,6 +201,7 @@ struct ProfileEditor: View {
 
     private func advice(_ trial: WakeTrial?) -> String {
         guard let trial else {
+            if let missing = model.missing { return "Allow \(missing.rawValue) to try it, or save it untried" }
             if !model.canHear { return "Without a microphone it is saved untried" }
             return model.isReady ? "So you know it’s heard, before it is saved" : "Once the app is ready, you can try it here"
         }

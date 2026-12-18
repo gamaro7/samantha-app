@@ -1,4 +1,5 @@
 import Foundation
+import SamanthaControl
 import SamanthaCore
 import Testing
 
@@ -106,6 +107,41 @@ private let builtIn = URL(filePath: #filePath).deletingLastPathComponent().appen
         #expect(model.profiles == others)
         #expect(try model.add(file) == new)
         #expect(model.profiles == others + [new])
+    }
+
+    @Test func aPermissionTurnedOffIsAskedForUntilItIsBack() {
+        let model = AppModel(try! ProfileStore(builtIn: builtIn)), all = Set(Permission.allCases)
+        model.recheckPermissions(all)
+        #expect(model.missing == nil && model.problem == nil && model.canHear)
+        model.recheckPermissions([.microphone, .accessibility])
+        #expect(model.missing == .screenRecording && model.problem == .notAllowed(.screenRecording) && !model.canHear)
+        #expect(model.pill?.button == .allow)
+        model.recheckPermissions([.accessibility])
+        #expect(model.problem == .notAllowed(.microphone))
+        model.recheckPermissions(all)
+        #expect(model.missing == nil && model.problem == nil)
+    }
+
+    @Test func nothingIsAskedForWhileSettingUpOrOverAnotherProblem() {
+        let model = AppModel(try! ProfileStore(builtIn: builtIn))
+        model.isSettingUp = true
+        model.recheckPermissions([.microphone])
+        #expect(model.missing == .accessibility && model.problem == nil)
+        model.isSettingUp = false
+        model.problem = .shortcutTaken
+        model.recheckPermissions(Set(Permission.allCases))
+        #expect(model.problem == .shortcutTaken)
+    }
+
+    @Test func everyStepIsRefusedWhileAPermissionIsMissing() async {
+        let hands = GuardedHands(computer: Computer(isAssistant: { _ in false }), missing: { .accessibility })
+        let request = UserRequest("scroll down"), refusal = "Allow Accessibility in System Settings first."
+        for outcome in [await hands.perform(.scroll(.down, .normal), for: request), await hands.perform(.click(x: 10, y: 10, .left), for: request)] {
+            guard case .problem(let said) = outcome else { Issue.record("\(outcome) wasn't refused"); continue }
+            #expect(said == refusal)
+        }
+        await #expect(throws: Problem(refusal)) { try await hands.look() }
+        await #expect(throws: Problem(refusal)) { try await hands.photograph(longEdge: 1600) }
     }
 
     @Test func nothingHeardGoesToHerWhileAPhraseIsTried() {

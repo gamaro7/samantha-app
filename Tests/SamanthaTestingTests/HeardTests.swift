@@ -22,6 +22,28 @@ import Testing
         #expect(Heard("You didn't message him").says("didn’t"))
     }
 
+    @Test func aWordWithSIsTheWord() {
+        #expect(Heard("Mum said dinner's Sunday at seven").says("dinner"))
+        #expect(Heard("That's Pedro's chat").says("pedro"))
+        #expect(Heard("Mum said dinner is at seven").says("dinner's"))
+        #expect(!Heard("Two dinners on Sunday").says("dinner"))
+        #expect(Heard("Nothing in Pedro's chat, sir").clauses == [["nothing", "in", "pedro", "chat"], ["sir"]])
+    }
+
+    @Test func clausesEndAtPunctuation() {
+        #expect(Heard("Doesn't look like it — only Ana, sir. Want to text Pedro?").clauses == [
+            ["doesn't", "look", "like", "it"], ["only", "ana"], ["sir"], ["want", "to", "text", "pedro"],
+        ])
+        #expect(Heard("At 7:05, Porto").clauses == [["at", "7", "05"], ["porto"]])
+    }
+
+    @Test func aNoIsAnyNoWord() {
+        for no in ["there's no record", "you didn’t", "nothing to Pedro", "nope", "never", "it doesn't look like it"] {
+            #expect(Heard.denies(Heard(no).words), "\(no)")
+        }
+        for yes in ["you messaged Pedro", "nothingness", "I know", "notes"] { #expect(!Heard.denies(Heard(yes).words), "\(yes)") }
+    }
+
     @Test func theFirstPlaceOfAWordIsFound() {
         #expect(Heard("The evening one, not the morning").first("evening") == 1)
         #expect(Heard("nothing here").first("evening") == nil)

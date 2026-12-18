@@ -16,7 +16,7 @@ package enum Pictures {
             Pill(.muted, "Microphone off", button: .unmute),
             Pill(.problem, "No internet. Instant commands still work.", button: .dismiss),
             Pill(.acting, "Downloading my ears and voice", detail: "212 of 920 MB, once only", fraction: 0.23),
-            AppModel.Problem.microphoneRefused.pill,
+            AppModel.Problem.notAllowed(.microphone).pill,
             Pill(asking: Question("Send this to Amy in Messages?", detail: "Running ten minutes late. Start without me.", yes: "Send", no: "Don’t send")),
             Pill(asking: Question("Delete “Budget 2025.xlsx”?", yes: "Delete", no: "Keep it", needsHand: true)),
             Pill(.acting, "Typing in Search", detail: "Step 3", button: .stop),

@@ -84,7 +84,7 @@ struct SetupView: View {
             Spacer()
             switch place.step {
             case 0: Button("Continue", action: begin).keyboardShortcut(.defaultAction)
-            case 1: Button("Continue") { place.step = 2 }.keyboardShortcut(.defaultAction)
+            case 1: Button("Continue") { place.step = 2 }.keyboardShortcut(.defaultAction).disabled(model.missing != nil)
             case 2: Button(model.isReady ? "Continue" : "Continue in background") { place.step = 3 }.keyboardShortcut(.defaultAction)
             case 3:
                 if let provider = model.ai.connection?.provider, model.ai.connected.contains(provider) {
@@ -144,7 +144,7 @@ struct SetupView: View {
         place.begin()
     }
 
-    private var permissions: some View { PermissionList(bringForward: place.bringForward) }
+    private var permissions: some View { PermissionList(model: model, bringForward: place.bringForward) }
 
     private var downloads: some View {
         let download = model.download, hearing = download?.hearing ?? 0, done = download?.done ?? 0
