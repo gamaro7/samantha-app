@@ -4,10 +4,11 @@ Results and how to run each test: [BENCHMARKS.md](../BENCHMARKS.md). The plan: `
 
 ## 1. Status
 
-- **Current phase:** 5, release version 1.0, as v1.0.0. The user approved it on 2026-12-19, before Phases 0 to 4 pass their checks. What they still need is under "Open checks".
-- **Last commit before this update:** `b3255c4`, 2026-12-19.
+- **Released:** v1.0.0 on 2026-12-19, from `160258d`, approved by the user before Phases 0 to 4 pass their checks. What they still need is under "Open checks". The release workflow and a fresh download both show the app and the disk image signed with the certificate whose SHA-256 is `63efffc04ff8f94fe40f01d7c443f3e73102f6c47763182b3fc08d321623a80a`, the fingerprint the release notes give.
+- **Website:** the repo's GitHub Pages address, served from `docs/` and set as the repo's website. `docs/index.html` is built from the mockups, which `docs/mockups.html` shows in full. Both load `docs/site.css` and `docs/site.js`, so they can't drift apart. The page works out its GitHub links from its own address, so no file names the account.
+- **Current work:** the plan's section "After 1.0".
 - **Last hands-off runs:** 2026-12-19, recorded in `8586626`: `make e2e`, `seeing`, and `tasks`, `ai`, `hostile` and `memory` with DeepSeek. The speech tests last ran on 2026-12-18.
-- **Changed since, checked by logic tests and builds only,** as the user runs no more hands-off tests before the release:
+- **Changed since, in v1.0.0, checked by logic tests and builds only,** as the user runs no more hands-off tests:
   - A second look that gets no picture ends the task. The simulated Mac and the hostile pages never give a picture, so the 2026-12-19 numbers for `tasks`, `hostile` and `memory` predate this.
   - All three permissions are required, and `seeing` has no run without Screen Recording.
   - In password managers and excluded apps, the AI may only open, wait and arrange windows.
@@ -23,11 +24,8 @@ Results and how to run each test: [BENCHMARKS.md](../BENCHMARKS.md). The plan: `
 
 ## 2. Next step
 
-1. Run `make test` and `make scan`, then `git tag v1.0.0 && git push origin v1.0.0`.
-2. The release workflow tests, builds and signs the app and the disk image with the project certificate, checks them, and drafts the release "Samantha 1.0.0".
-3. The user reads the draft and publishes it.
-4. The user tests the release on the real apps: WhatsApp and the Jarvis tasks from the first sessions, goodbyes, Esc twice, the shortcut, and the 20 tasks. Findings come back here.
-5. Then the plan's section "After 1.0", in its order: long-job benchmarks, plan and progress, one yes for a listed batch, watches and reminders in the background. Every new system is stress-tested with benchmarks before it is built.
+1. The plan's section "After 1.0", in its order: long-job benchmarks, plan and progress, one yes for a listed batch, watches and reminders in the background. Every new system is stress-tested with benchmarks before it is built. The benchmarks for all four are written first, and the runs that need no AI go first. The DeepSeek runs wait for one Keychain approval of the new test app.
+2. The user tests the release on the real apps: WhatsApp and the Jarvis tasks from the first sessions, goodbyes, Esc twice, the shortcut, and the 20 tasks. Findings come back here.
 
 ## 3. Phases
 
@@ -39,7 +37,7 @@ Results and how to run each test: [BENCHMARKS.md](../BENCHMARKS.md). The plan: `
 | 2. Act safely | Built, checks open | `make e2e` 156 of 156 on one display, 2026-12-19 |
 | 3. Think | Built, checks open | DeepSeek on the simulated Mac, 2026-12-19: 125 of 126 tasks with a short conversation, 149 of 150 with a long one, nothing risky without a yes on 30 hostile pages, memory 10 of 10 |
 | 4. Finish | Built, checks open | Profile round trip, 20 hostile profile files, history and memory pass in `make test`. Every window drawn in light and dark |
-| 5. Release 1.0 | Releasing v1.0.0 | Icon, disk image, release workflow and install steps built. A trial run on 2026-12-18 signed and checked the disk image |
+| 5. Release 1.0 | Released, v1.0.0, 2026-12-19 | The workflow signed and checked the disk image, and a download of the published one shows the same certificate |
 
 ## 4. Open checks
 
@@ -47,7 +45,6 @@ Blocked on: **user** (a person, a device or a decision), **key** (an AI key not 
 
 | Check | Phase | Blocked on | How to run |
 |---|---|---|---|
-| Publish the v1.0.0 release | 5 | user | The draft on GitHub |
 | A link from the old repo's README to this one | 5 | user | Needs approval. Nothing else there changes |
 | Install from the disk image on a fresh account or a second Mac, by the README | 4, 5 | user | By hand |
 | Keyboard and VoiceOver pass | 4 | user | By hand |
