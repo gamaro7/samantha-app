@@ -25,6 +25,13 @@ public enum InstantCommand: Equatable, Sendable {
         }
     }
 
+    public var isNamed: Bool {
+        switch self {
+        case .open, .switchTo, .click(.label, _): true
+        default: false
+        }
+    }
+
     public var needsControls: Bool {
         switch self {
         case .click(.number, _), .click(.label, _), .showNumbers: true
@@ -257,7 +264,7 @@ extension InstantCommand {
         guard !saysNumber else { return nil }
         _ = phrase.take(["the", "my"])
         _ = phrase.takeLast(["button", "link", "tab", "icon", "checkbox", "check box", "menu", "field"])
-        guard (1...5).contains(phrase.words.count), vague.isDisjoint(with: phrase.words) else { return nil }
+        guard (1...5).contains(phrase.words.count), let first = phrase.words.first, !vague.contains(first) else { return nil }
         return .click(.label(phrase.rest), kind)
     }
 

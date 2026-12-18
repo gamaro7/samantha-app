@@ -28,20 +28,18 @@ public struct CompatibleBrain: Brain {
         (self.server, self.isSmart, self.events, self.key) = (server, isSmart, events, key)
     }
 
-    public func prepare(instructions: String) async throws {
-        let asked = try request("models")
-        do {
-            let (data, response) = try await events.session.data(for: asked)
-            guard let http = response as? HTTPURLResponse else { throw BrainError.unavailable }
-            if http.statusCode != 200 { throw Self.failure(http.statusCode, data, http) }
-        } catch let error as URLError {
-            throw EventStream.translate(error)
-        }
+    public func prepare(instructions: String, tools: Toolset?) async throws {
+        try await events.check(request("models"), failure: Self.failure)
     }
 
     public func turn(_ input: TurnInput) -> AsyncThrowingStream<BrainEvent, Error> {
         runner.stream { continuation in
-            var usage: Usage?, ending: String?
+            var usage: Usage?, ending: String?, calls: [Int: Tools.Call] = [:], current: Int?, reply = Tools.Reply(usesTools: input.tools != nil)
+            func endCall() {
+                if let current, let call = calls[current] { continuation.yield(reply.act(call)) }
+                current = nil
+            }
+            defer { continuation.yield(reply.pause()) }
             do {
                 try await events.run(request("chat/completions", body(input)), failure: Self.failure) { event in
                     if let error = Self.error(in: event) { throw Self.named(error, status: 200, retryAfter: nil) }
@@ -52,11 +50,27 @@ public struct CompatibleBrain: Brain {
                     func text(_ name: String) -> String? { (delta[name] as? String).flatMap { $0.isEmpty ? nil : $0 } }
                     if text("refusal") != nil { throw BrainError.declined }
                     if text("reasoning_content") ?? text("reasoning") != nil { continuation.yield(.thinking) }
-                    if let words = text("content") { continuation.yield(.text(words)) }
+                    if let words = text("content") {
+                        endCall()
+                        continuation.yield(reply.speak(words))
+                    }
+                    for piece in delta["tool_calls"] as? [[String: Any]] ?? [] {
+                        continuation.yield(reply.pause())
+                        let index = piece["index"] as? Int ?? 0
+                        if current != index { endCall() }
+                        current = index
+                        var call = calls[index] ?? Tools.Call()
+                        let function = piece["function"] as? [String: Any] ?? [:]
+                        call.name += function["name"] as? String ?? ""
+                        call.arguments += function["arguments"] as? String ?? ""
+                        calls[index] = call
+                    }
                     ending = choice["finish_reason"] as? String ?? ending
                     return false
                 }
             } catch BrainError.interrupted where ending != nil {}
+            if ending != nil { endCall() }
+            continuation.yield(reply.pause())
             if let usage { continuation.yield(.usage(usage)) }
             switch ending {
             case nil: throw BrainError.interrupted
@@ -72,18 +86,31 @@ public struct CompatibleBrain: Brain {
 
     func body(_ input: TurnInput) -> [String: Any] {
         var messages: [[String: Any]] = [["role": server.dialect == .openAI ? "developer" : "system", "content": input.instructions]]
-        messages += input.history.map { ["role": $0.role.rawValue, "content": $0.text] }
-        if let screenshot = input.screenshot {
-            var picture = ["url": "data:image/jpeg;base64,\(screenshot.jpeg.base64EncodedString())"]
-            if server.dialect == .openAI { picture["detail"] = "high" }
-            messages.append(["role": "user", "content": [["type": "image_url", "image_url": picture], ["type": "text", "text": input.text]]])
-        } else {
-            messages.append(["role": "user", "content": input.text])
+        let turns = Tools.turns(input)
+        for (index, turn) in turns.enumerated() {
+            switch turn {
+            case .assistant(let spoken, let uses):
+                var reply: [String: Any] = ["role": "assistant", "content": spoken.isEmpty ? NSNull() : spoken as Any]
+                if !uses.isEmpty {
+                    reply["tool_calls"] = uses.map { ["id": $0.id, "type": "function", "function": ["name": $0.name, "arguments": Tools.json($0.input)]] }
+                }
+                messages.append(reply)
+            case .user(let text, let answers):
+                messages += answers.map { ["role": "tool", "tool_call_id": $0.id, "content": $0.result] }
+                guard index == turns.count - 1, let screenshot = input.screenshot else {
+                    messages.append(["role": "user", "content": text])
+                    continue
+                }
+                var picture = ["url": "data:image/jpeg;base64,\(screenshot.jpeg.base64EncodedString())"]
+                if server.dialect == .openAI { picture["detail"] = "high" }
+                messages.append(["role": "user", "content": [["type": "image_url", "image_url": picture], ["type": "text", "text": text]]])
+            }
         }
 
         let isSmart = isSmart || input.isSmart, model = isSmart ? server.smart : server.fast
         let longest = isSmart ? 16_384 : 2_048
         var body: [String: Any] = ["model": model, "messages": messages, "stream": true, "stream_options": ["include_usage": true]]
+        if let tools = input.tools { body["tools"] = Tools.openAI(tools) }
         switch server.dialect {
         case .deepSeek:
             body["max_tokens"] = longest

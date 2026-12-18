@@ -78,6 +78,7 @@ public final class AppModel {
     let updates = Updates()
     let history = History(folder: OwnData.history)
     let recall = Recall(file: OwnData.memories)
+    let lessons = Lessons(file: OwnData.lessons)
     private(set) var pastChanged = 0
     @ObservationIgnored var openSettings: (SettingsPane?) -> Void = { _ in }
     @ObservationIgnored var openSetup: () -> Void = {}
@@ -128,6 +129,7 @@ public final class AppModel {
         let new = preferences.values
         if new.shortcut != old.shortcut {
             if keys?.use(new.shortcut) == false { problem = .shortcutTaken } else if problem == .shortcutTaken { problem = nil }
+            monitor?.hers = new.shortcut.press
         }
         guard let parts else { return }
         let habits = preferences.habits(profiles)
@@ -192,7 +194,7 @@ public final class AppModel {
         let session = Session(
             profiles: profiles, active: status.profile, habits: preferences.habits(profiles), brain: ai.brain, voice: speaker, ears: listener,
             hands: GuardedHands(computer: computer, mayAct: { [weak self] in await self?.mayAct() == true }, maySee: { [weak self] in await self?.maySee() == true }),
-            mayAsk: { [weak self] in await self?.spent.isLimitReached != true })
+            history: history, lessons: lessons, mayAsk: { [weak self] in await self?.spent.isLimitReached != true })
         parts = Parts(session: session, listener: listener, speaker: speaker, voice: voice, computer: computer)
         ai.changed = { Task { await session.changedAI() } }
         monitor = InputMonitor { event in
@@ -203,6 +205,7 @@ public final class AppModel {
                 }
             }
         }
+        monitor?.hers = preferences.values.shortcut.press
 
         await useMemories()
         Task { await keepHistory() }
@@ -268,8 +271,8 @@ public final class AppModel {
                 if !preferences.values.wakesByName { Task { await updateMicrophone() } }
             }
             monitor?.isWorking = new.isWorking && new.state != .needsYou && Computer.isAllowed
+            monitor?.isBusy = [.thinking, .acting, .speaking].contains(new.state) && Computer.isAllowed
             guard new.state != old.state else { return }
-            monitor?.isOn = new.state != .asleep && Computer.isAllowed
             slowTimer?.cancel()
             isSlow = false
             if new.state == .thinking {
@@ -294,6 +297,21 @@ public final class AppModel {
     func forget(_ note: MemoryNote.ID?) async {
         if let note { await recall.forget(note) } else { await recall.forgetAll() }
         await useMemories()
+    }
+
+    func teach(_ lesson: Lesson.ID?, when: String, how: String) async {
+        if let lesson { await lessons.change(lesson, when: when, how: how) } else { await lessons.teach(when: when, how: how) }
+        pastChanged += 1
+    }
+
+    func forget(lesson: Lesson.ID?) async {
+        if let lesson { await lessons.forget(lesson) } else { await lessons.forgetAll() }
+        pastChanged += 1
+    }
+
+    func troubles() async -> [History.Trouble] {
+        let now = Date.now
+        return await history.troubles(in: now.addingTimeInterval(-7 * 86_400)..<now.addingTimeInterval(60))
     }
 
     func clearHistory() async throws {
@@ -601,7 +619,7 @@ extension AppModel.Problem {
         case .noMicrophone: Pill(.muted, "No microphone found. You can still type.", button: .dismiss)
         case .noAccessibility: Pill(.problem, "Allow Accessibility in System Settings, so I can press and type.", button: .openSettings)
         case .noScreenRecording: Pill(.problem, "Allow Screen Recording in System Settings, so I can see this app.", button: .openSettings)
-        case .shortcutTaken: Pill(.problem, "Another app uses my shortcut. My name and the menu bar still work.", button: .otherShortcut)
+        case .shortcutTaken: Pill(.problem, "macOS or another app uses my shortcut. My name and the menu bar still work.", button: .otherShortcut)
         case .downloadStopped: Pill(.problem, "The download stopped. Check the internet and try again.", button: .retry)
         case .downloadDamaged: Pill(.problem, "A downloaded file is damaged. Try again to replace it.", button: .retry)
         case .diskFull(let gigabytes): Pill(.problem, "I need \(gigabytes) GB of free space for my ears and voice.", button: .retry)

@@ -57,4 +57,14 @@ enum SpokenCommands {
         ("Undo that.", "key cmd+z"), ("Select all.", "key cmd+a"), ("Save the document.", "key cmd+s"), ("Show numbers.", "numbers on"),
         ("Again.", "again"), ("A little more.", "more little"), ("Stop.", "stop"), ("Skip.", "skip"), ("Samantha, sleep.", "sleep"),
     ]
+
+    static let goodbyes = [
+        "Bye, NAME.", "Goodbye, NAME.", "Bye bye, NAME.", "Okay, bye.", "Thanks NAME, bye.", "Thank you, goodbye.", "Good night, NAME.",
+        "See you later, NAME.", "That's all, NAME.", "Alright, that's all for now.", "Bye for now.", "Okay NAME, see you.", "Cool, thanks, bye.",
+        "NAME, go to sleep.", "Bye.",
+    ]
+
+    static let notGoodbyes = [
+        "Tell Ana I said bye.", "Say goodbye to the team on Slack.", "Buy milk on the way home.", "What's the time?", "Open WhatsApp.", "Bye the way, what's the weather?",
+    ]
 }

@@ -45,23 +45,19 @@ public struct ClaudeBrain: Brain {
         self.key = key
     }
 
-    public func prepare(instructions: String) async throws {
-        var body = self.body(TurnInput(instructions: instructions, text: "Ready?"))
+    public func prepare(instructions: String, tools: Toolset?) async throws {
+        var body = self.body(TurnInput(instructions: instructions, text: "Ready?", tools: tools))
         body["max_tokens"] = 0
         body["stream"] = nil
-        do {
-            let (data, response) = try await events.session.data(for: request(body))
-            guard let http = response as? HTTPURLResponse else { throw BrainError.unavailable }
-            if http.statusCode != 200 { throw Self.failure(http.statusCode, data, http) }
-        } catch let error as URLError {
-            throw EventStream.translate(error)
-        }
+        try await events.check(request(body), failure: Self.failure)
     }
 
     public func turn(_ input: TurnInput) -> AsyncThrowingStream<BrainEvent, Error> {
         runner.stream { continuation in
-            var usage = Usage()
+            var usage = Usage(), reply = Tools.Reply(usesTools: input.tools != nil), calls: [Int: Tools.Call] = [:]
+            defer { continuation.yield(reply.pause()) }
             try await events.run(request(body(input)), failure: Self.failure) { event in
+                let index = event["index"] as? Int ?? 0
                 switch event["type"] as? String {
                 case "message_start":
                     let start = (event["message"] as? [String: Any])?["usage"] as? [String: Any] ?? [:]
@@ -69,12 +65,24 @@ public struct ClaudeBrain: Brain {
                     usage.input = (start["input_tokens"] as? Int ?? 0) + usage.cachedInput
                         + (start["cache_creation_input_tokens"] as? Int ?? 0)
                 case "content_block_start":
-                    if (event["content_block"] as? [String: Any])?["type"] as? String == "thinking" { continuation.yield(.thinking) }
-                case "content_block_delta":
-                    if let delta = event["delta"] as? [String: Any], delta["type"] as? String == "text_delta",
-                        let text = delta["text"] as? String {
-                        continuation.yield(.text(text))
+                    let block = event["content_block"] as? [String: Any] ?? [:]
+                    switch block["type"] as? String {
+                    case "thinking": continuation.yield(.thinking)
+                    case "tool_use": calls[index] = Tools.Call(name: block["name"] as? String ?? "")
+                    default: break
                     }
+                case "content_block_delta":
+                    let delta = event["delta"] as? [String: Any] ?? [:]
+                    switch delta["type"] as? String {
+                    case "text_delta":
+                        guard let text = delta["text"] as? String, !text.isEmpty else { break }
+                        continuation.yield(reply.speak(text))
+                    case "input_json_delta":
+                        calls[index]?.arguments += delta["partial_json"] as? String ?? ""
+                    default: break
+                    }
+                case "content_block_stop":
+                    continuation.yield(calls.removeValue(forKey: index).map { reply.act($0) } ?? reply.pause())
                 case "message_delta":
                     usage.output = (event["usage"] as? [String: Any])?["output_tokens"] as? Int ?? usage.output
                     switch (event["delta"] as? [String: Any])?["stop_reason"] as? String {
@@ -83,6 +91,7 @@ public struct ClaudeBrain: Brain {
                     default: break
                     }
                 case "message_stop":
+                    continuation.yield(reply.pause())
                     continuation.yield(.usage(usage))
                     return true
                 case "error":
@@ -97,17 +106,26 @@ public struct ClaudeBrain: Brain {
     public func interrupt() async { await runner.cancel() }
 
     func body(_ input: TurnInput) -> [String: Any] {
-        var content: [[String: Any]] = []
-        if let screenshot = input.screenshot {
-            content.append([
-                "type": "image",
-                "transformations": ["oversized_image": "error"],
-                "source": ["type": "base64", "media_type": "image/jpeg", "data": screenshot.jpeg.base64EncodedString()],
-            ])
+        var messages: [[String: Any]] = []
+        let turns = Tools.turns(input)
+        for (index, turn) in turns.enumerated() {
+            switch turn {
+            case .assistant(let spoken, let uses):
+                let said: [[String: Any]] = spoken.isEmpty ? [] : [["type": "text", "text": spoken]]
+                messages.append(["role": "assistant", "content": said + uses.map { ["type": "tool_use", "id": $0.id, "name": $0.name, "input": $0.input] }])
+            case .user(let text, let answers):
+                var content: [[String: Any]] = answers.map { ["type": "tool_result", "tool_use_id": $0.id, "content": $0.result] }
+                if index == turns.count - 1, let screenshot = input.screenshot {
+                    content.append([
+                        "type": "image",
+                        "transformations": ["oversized_image": "error"],
+                        "source": ["type": "base64", "media_type": "image/jpeg", "data": screenshot.jpeg.base64EncodedString()],
+                    ])
+                }
+                content.append(["type": "text", "text": text])
+                messages.append(["role": "user", "content": content])
+            }
         }
-        content.append(["type": "text", "text": input.text])
-        var messages: [[String: Any]] = input.history.map { ["role": $0.role.rawValue, "content": $0.text] }
-        messages.append(["role": "user", "content": content])
 
         let model = input.isSmart ? model.smarter : model
         var body: [String: Any] = [
@@ -117,6 +135,7 @@ public struct ClaudeBrain: Brain {
             "system": [["type": "text", "text": input.instructions, "cache_control": ["type": "ephemeral"]] as [String: Any]],
             "messages": messages,
         ]
+        if let tools = input.tools { body["tools"] = Tools.anthropic(tools) }
         switch (thinking, model) {
         case (.off, .haiku): body["thinking"] = ["type": "disabled"]
         case (.off, .sonnet): body["thinking"] = ["type": "between_tools"]

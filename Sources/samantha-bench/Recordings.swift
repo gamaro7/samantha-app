@@ -26,7 +26,7 @@ enum Recordings {
         let index = folder.appending(path: "items.txt")
         let description = items.map { "\($0)" }.joined(separator: "\n")
         if (try? String(contentsOf: index, encoding: .utf8)) != description {
-            print("Recording \(items.count) sentences once, with Kokoro")
+            print("Recording \(items.count) sentences once")
             try? FileManager.default.removeItem(at: folder)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             let names = Set(items.map(\.voice).filter { !$0.hasPrefix("mac:") })
@@ -34,7 +34,7 @@ enum Recordings {
             var hiss = Hiss()
             for (item, file) in zip(items, files) {
                 var speech: [Float] = []
-                if let kokoro {
+                if let kokoro, !item.voice.hasPrefix("mac:") {
                     for try await chunk in kokoro.speak(item.text, voice: item.voice, speed: item.speed) { speech += chunk }
                     speech = try Resampler(from: KokoroVoice.sampleRate, to: 16_000).convert(speech, isLast: true)
                 } else {

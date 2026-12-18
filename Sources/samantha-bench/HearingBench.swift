@@ -51,6 +51,39 @@ enum HearingBench {
         report("At least 95 of 100 commands understood exactly", right * 100 >= audio.count * 95, "\(right) of \(audio.count)")
     }
 
+    static func goodbyes() async throws {
+        let profiles = try Stage.store().profiles
+        let voices = Recordings.voices + Recordings.macVoices
+        var items: [Recordings.Item] = [], expected: [(profile: Profile, text: String, isGoodbye: Bool)] = []
+        for profile in profiles where ["samantha", "jarvis"].contains(profile.id) {
+            for (index, text) in (SpokenCommands.goodbyes.map { ($0, true) } + SpokenCommands.notGoodbyes.map { ($0, false) }).enumerated() {
+                let said = text.0.replacing("NAME", with: profile.name)
+                for take in 0..<(text.1 ? 4 : 2) {
+                    let n = index * 4 + take + (profile.id == "jarvis" ? 1 : 0)
+                    items.append(.init(text: said, voice: voices[n % voices.count], speed: [1, 1.15, 0.9][n % 3], noise: take % 2 == 0 ? nil : 20))
+                    expected.append((profile, said, text.1))
+                }
+            }
+        }
+        let audio = try await Recordings.load("goodbyes", items)
+        let listener = try await Listener.load { Session.isComplete($0, profiles: profiles) }
+        let collector = collect(listener)
+        await listener.attend(.awake)
+        var caught = 0, slept = 0
+        for (wanted, samples) in zip(expected, audio) {
+            try await events(listener, samples)
+            try await Task.sleep(for: .milliseconds(2))
+            let texts = await collector.take().compactMap { if case .finished(let text, _) = $0 { text } else { nil } }
+            let sleeps = texts.contains { SpokenControl.parse($0, active: wanted.profile, all: profiles) == .sleep }
+            if sleeps, wanted.isGoodbye { caught += 1 }
+            if sleeps, !wanted.isGoodbye { slept += 1 }
+            if sleeps != wanted.isGoodbye { print("  said \"\(wanted.text)\" to \(wanted.profile.name), heard \(texts), \(sleeps ? "went to sleep" : "stayed awake")") }
+        }
+        let goodbyes = expected.count { $0.isGoodbye }
+        report("At least 95% of spoken goodbyes end the conversation", caught * 100 >= goodbyes * 95, "\(caught) of \(goodbyes)")
+        report("No other request ends it", slept == 0, "\(slept) of \(expected.count - goodbyes)")
+    }
+
     static func shortcut() async throws {
         let items = ["I left the keys on the kitchen table and then I went to the garden", "Scroll down.", "What's the capital", "of Australia?"]
             .map { Recordings.Item(text: $0, voice: Recordings.voices[0]) }

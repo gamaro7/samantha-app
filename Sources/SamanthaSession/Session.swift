@@ -46,6 +46,7 @@ public actor Session {
         public var mayBeInterrupted = true
         public var mayRunCommands = false
         public var writesIn: String?
+        public var learns = true
         public init() {}
     }
 
@@ -69,6 +70,8 @@ public actor Session {
     private let ears: any Ears
     private let hands: any Hands
     private let waits: Waits
+    private let history: History?
+    private let lessons: Lessons?
     private let mayAsk: @Sendable () async -> Bool
 
     private var status: Status {
@@ -90,6 +93,11 @@ public actor Session {
         var steps: [String] = []
         var limits = WorkLimits()
         var news: [String] = []
+        var isNudged = false
+        var learned: String?
+        var did: [String] = []
+        var isFailing = false
+        var isAsking = false
     }
     private var work: Work?
     private var shown: Snapshot?
@@ -110,7 +118,7 @@ public actor Session {
     private var asking: Task<Void, Never>?
     private var watching: Task<Void, Never>?
     private var isHearing = false
-    private var warmed: (instructions: String, at: ContinuousClock.Instant)?
+    private var warmed: (instructions: String, tools: Toolset, at: ContinuousClock.Instant)?
     private var given = 0
     private var isVoiceDone = true
     private var quietSince: ContinuousClock.Instant?
@@ -120,10 +128,11 @@ public actor Session {
 
     public init(
         profiles: [Profile], active: Profile, habits: Habits = Habits(), brain: any Brain, voice: any Voice, ears: any Ears,
-        hands: any Hands, waits: Waits = Waits(), mayAsk: @escaping @Sendable () async -> Bool = { true }
+        hands: any Hands, waits: Waits = Waits(), history: History? = nil, lessons: Lessons? = nil,
+        mayAsk: @escaping @Sendable () async -> Bool = { true }
     ) {
         (self.profiles, self.habits, self.brain, self.voice, self.ears) = (profiles, habits, brain, voice, ears)
-        (self.hands, self.waits, self.mayAsk) = (hands, waits, mayAsk)
+        (self.hands, self.waits, self.history, self.lessons, self.mayAsk) = (hands, waits, history, lessons, mayAsk)
         status = Status(profile: active)
         (updates, send) = AsyncStream.makeStream()
     }
@@ -218,9 +227,11 @@ public actor Session {
 
     private var remembered = ""
     private var instructions: String {
-        let text = Instructions.text(for: status.profile, mayRunCommands: habits.mayRunCommands, writesIn: habits.writesIn)
+        let text = Instructions.text(for: status.profile, writesIn: habits.writesIn)
         return remembered.isEmpty ? text : text + "\n\n" + remembered
     }
+
+    private var tools: Toolset { habits.mayRunCommands ? .macAndShell : .mac }
 
     public func remember(_ notes: String) { remembered = notes }
 
@@ -319,7 +330,7 @@ public actor Session {
         let words = WakePhrase(profile).withoutName(text)
         if let command = InstantCommand.parse(words) {
             await endReply()
-            return await act(command, UserRequest(text), saying: words.prefix(1).uppercased() + words.dropFirst())
+            return await act(command, UserRequest(text), saying: words.prefix(1).uppercased() + words.dropFirst(), isTyped: isTyped)
         }
         if held != nil, let goesOn = Question.answer(text) {
             if goesOn { return await carryOn() }
@@ -331,15 +342,19 @@ public actor Session {
 
     private enum Ending: Equatable { case done, text(String), problem(String), lost(String), declined }
 
-    private func act(_ command: InstantCommand, _ request: UserRequest, saying words: String) async {
+    private func act(_ command: InstantCommand, _ request: UserRequest, saying words: String, isTyped: Bool) async {
         dropAction()
         sleepTimer?.cancel()
         let id = acts
         let (moment, end) = AsyncStream.makeStream(of: Never.self)
         acting = Task {
             let ending = await self.settle(self.hands.perform(command, for: request))
-            self.record(ending, words)
-            await self.acted(ending, id)
+            if case .problem = ending, command.isNamed {
+                await self.handOver(request, id, isTyped: isTyped)
+            } else {
+                self.record(ending, words)
+                await self.acted(ending, id)
+            }
             end.finish()
         }
         Task {
@@ -356,6 +371,12 @@ public actor Session {
         case .problem(let problem), .lost(let problem): send.yield(.happened(Moment(.failed, done, detail: problem)))
         case .declined: break
         }
+    }
+
+    private func handOver(_ request: UserRequest, _ id: Int, isTyped: Bool) async {
+        guard id == acts else { return }
+        acting = nil
+        await ask(request.said, isTyped: isTyped)
     }
 
     private func acted(_ ending: Ending, _ id: Int) async {
@@ -548,10 +569,10 @@ public actor Session {
     }
 
     private func warmUp() {
-        let instructions = instructions
-        if let last = warmed, last.instructions == instructions, .now - last.at < .seconds(30) { return }
-        warmed = (instructions, .now)
-        Task { [brain] in try? await brain.prepare(instructions: instructions) }
+        let (instructions, tools) = (instructions, tools)
+        if let last = warmed, last.instructions == instructions, last.tools == tools, .now - last.at < .seconds(30) { return }
+        warmed = (instructions, tools, .now)
+        Task { [brain] in try? await brain.prepare(instructions: instructions, tools: tools) }
     }
 
     private func ask(_ text: String, isTyped: Bool) async {
@@ -605,7 +626,9 @@ public actor Session {
         while reply?.id == id {
             switch await round(id, withPicture: withPicture) {
             case .gone: return
-            case .finished: return await finish(id)
+            case .finished:
+                await learnFromWork()
+                return await finish(id)
             case .problem(let problem):
                 status.notice = problem
                 return await finish(id)
@@ -639,12 +662,14 @@ public actor Session {
     private func round(_ id: Int, withPicture: Bool) async -> Next {
         guard var now = work else { return .gone }
         guard await mayAsk() else { return .problem(Self.limitReached) }
+        if now.learned == nil { now.learned = await fitting(now.request.said) }
+        let learned = now.rounds.isEmpty ? now.learned ?? "" : ""
         shown = nil
         let started = ContinuousClock.now
         waited = .zero
         let place = await hands.place()
-        var screen = place, picture: Photograph?, failure: String?
-        if withPicture || !now.rounds.isEmpty || RequestKind.needsScreen(now.request.said) {
+        var screen = place + "\n" + Snapshot.unread, picture: Photograph?, failure: String?
+        if withPicture || !now.rounds.isEmpty || RequestKind.needsScreen(now.request.said) || now.learned?.isEmpty == false {
             do {
                 var seen = try await hands.look()
                 if withPicture {
@@ -667,24 +692,28 @@ public actor Session {
 
         let input = TurnInput(
             instructions: instructions, history: memory.messages + now.rounds,
-            text: Snapshot.turn(now.request.said, on: screen, results: now.results), screenshot: picture.map { .init(jpeg: $0.jpeg) }, isSmart: now.limits.needsSmart)
-        let asked = Snapshot.turn(now.request.said, on: place, results: now.results)
+            text: Snapshot.turn(now.request.said, on: screen, results: now.results, at: .now, learned: learned), screenshot: picture.map { .init(jpeg: $0.jpeg) },
+            isSmart: now.limits.needsSmart, tools: tools)
+        let asked = Snapshot.turn(now.request.said, on: place, results: now.results, at: .now, learned: learned)
         now.results = []
         work = now
 
         var reader = CommandStream(), lines: [String] = [], next: Next?, isLastSpeech = true
-        var letters: Int?
-        defer { if let letters { send.yield(.used(Usage(brokenOff: input, after: letters))) } }
+        var letters: Int?, isCounted = false
+        defer { if let letters, !isCounted { send.yield(.used(Usage(brokenOff: input, after: letters))) } }
         do {
             answer: for try await event in brain.turn(input, patience: waits.firstWord) {
                 if letters == nil { letters = 0 }
                 if case .usage(let usage) = event {
-                    letters = nil
+                    isCounted = true
                     send.yield(.used(usage))
                 }
                 guard reply?.id == id else { return .gone }
                 switch event {
                 case .usage, .thinking: break
+                case .refused(let refusal):
+                    next = await handle(.refused(refusal), id, &lines, &isLastSpeech, &failure)
+                    if next != nil { break answer }
                 case .text(let text):
                     letters = (letters ?? 0) + text.utf8.count
                     for event in reader.add(text) {
@@ -704,11 +733,20 @@ public actor Session {
         if lines.isEmpty { return .problem("I didn't get an answer. Please ask again.") }
         work?.rounds += [.init(.user, asked), .init(.assistant, lines.joined(separator: "\n"))]
         work?.limits.ended(failure, took: .now - started - waited)
-        return next ?? (isLastSpeech ? .finished : .again(withPicture: false))
+        if let next { return next }
+        if !isLastSpeech || work?.steps.count ?? 0 > now.steps.count { return .again(withPicture: false) }
+        guard now.rounds.isEmpty, now.steps.isEmpty, !now.isNudged,
+            RequestKind.needsScreen(now.request.said) || RequestKind.promises(reply?.sentences.joined(separator: " ") ?? "")
+        else { return .finished }
+        work?.isNudged = true
+        work?.results.append(Self.onlySpoke)
+        return .again(withPicture: false)
     }
 
+    static let onlySpoke = "You only spoke, and nothing was done. If the user asked you to do something, do it now with your tools, without repeating what you said. If they only wanted an answer, call done."
+
     private func handle(_ event: CommandStream.Event, _ id: Int, _ lines: inout [String], _ isLastSpeech: inout Bool, _ failure: inout String?) async -> Next? {
-        func note(_ line: String, _ result: String) { work?.results.append("\(line.count > 120 ? line.prefix(119) + "…" : line): \(result)") }
+        func note(_ line: String, _ result: String) { work?.results.append(Snapshot.result(of: line, result)) }
         switch event {
         case .sentence(let sentence):
             await say(sentence, id)
@@ -725,12 +763,22 @@ public actor Session {
             if work?.news.isEmpty == false, action.isSpoken == false { return .finished }
             switch action {
             case .ask(let question):
+                work?.isAsking = true
                 await say(question, id)
                 return .finished
             case .done(let summary):
                 if reply?.sentences.isEmpty == true { await say(summary, id) }
                 return .finished
             case .look: return .again(withPicture: true)
+            case .history(let from, let to, let search):
+                note(action.line, await lookUp(from, to, search))
+                return .again(withPicture: false)
+            case .learn(let when, let how):
+                guard let lessons else { note(action.line, "failed. Nothing can be kept here."); return nil }
+                await lessons.teach(when: when, how: how)
+                send.yield(.happened(Moment(.did, action.did(on: nil), detail: how)))
+                note(action.line, "saved")
+                return nil
             default: break
             }
             if action.control != nil && shown == nil || action.isByPosition && shown?.imageSize == nil {
@@ -749,6 +797,13 @@ public actor Session {
             record(ending, done)
             guard reply?.id == id else { return .gone }
             switch ending {
+            case .done, .text:
+                work?.isFailing = false
+                work?.did.append(done)
+            case .problem, .lost: work?.isFailing = true
+            case .declined: break
+            }
+            switch ending {
             case .done:
                 note(action.line, "done")
                 if case .write(_, _, true) = action { watch() }
@@ -764,6 +819,27 @@ public actor Session {
             }
             return nil
         }
+    }
+
+    static let shownMoments = 60
+
+    private func fitting(_ said: String) async -> String {
+        guard let lessons, !said.isEmpty else { return "" }
+        return Lessons.written(await lessons.fitting(said))
+    }
+
+    private func learnFromWork() async {
+        guard habits.learns, let lessons, let work, !work.request.said.isEmpty, !work.did.isEmpty, !work.isFailing, !work.isAsking else { return }
+        await lessons.learn(from: work.request.said, steps: work.did)
+    }
+
+    private func lookUp(_ from: String, _ to: String, _ search: String) async -> String {
+        guard let history, let span = LocalTime.span(from: from, to: to) else { return "failed. No history is kept." }
+        let found = await history.moments(in: span, matching: search)
+        guard !found.isEmpty else { return search.isEmpty ? "nothing in that time" : "nothing found. Try fewer words, or none, or a wider time" }
+        let shown = found.suffix(Self.shownMoments)
+        let more = found.count > shown.count ? "the last \(shown.count) of \(found.count). Narrow the time or add words for the rest.\n" : "\n"
+        return more + Recall.transcript(Array(shown), as: status.profile.name)
     }
 
     private func say(_ sentence: String, _ id: Int) async {
@@ -862,7 +938,7 @@ public actor Session {
         guard !lines.isEmpty else { return }
         let heard = reply.sentences.prefix(reply.begun).joined(separator: " ")
         if !heard.isEmpty { send.yield(.happened(Moment(.her, heard, detail: status.profile.name))) }
-        memory.add(asked: Snapshot.turn(reply.question, on: reply.place, results: reply.news), answered: lines.joined(separator: "\n"))
+        memory.add(asked: Snapshot.turn(reply.question, on: reply.place, results: reply.news, at: .now), answered: lines.joined(separator: "\n"))
     }
 }
 

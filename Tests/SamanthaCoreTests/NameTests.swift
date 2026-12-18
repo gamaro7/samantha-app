@@ -63,6 +63,7 @@ import Testing
         #expect(field([("AXTextField", "Search", 10), ("AXTextArea", "Message Ana", 500)]) == "Message Ana")
         #expect(field([("AXTextArea", "Editor content", 100), ("AXTextArea", "Ask anything", 300)], focused: 0) == "Ask anything")
         #expect(field([("AXTextArea", "Comment", 100), ("AXTextArea", "Reply", 300)]) == "Reply")
+        #expect(field([("AXTextArea", "Message", 100), ("AXTextField", "Comment", 300)]) == "Message")
         #expect(field([("AXTextArea", "", 100)]) == "")
         #expect(field([("AXTextField", "Address and search bar", 0), ("AXTextArea", "Terminal 1, zsh", 300)]) == nil)
         #expect(field([("AXTextField", "Email", 0)]) == nil)

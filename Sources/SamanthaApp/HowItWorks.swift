@@ -17,12 +17,13 @@ struct HowItWorks: View {
             }
             Section("While she works") {
                 row("bolt", "Instant commands", "“Scroll down”, “open Safari” or “new tab” happen at once, even without an AI.")
-                row("hand.raised", "Say “Stop”, or press Esc twice", "She stops whatever she is doing.")
+                row("hand.raised", "Say “Stop”, or press Esc twice", "She stops whatever she is doing. While she's busy, Esc is hers alone.")
                 row("checkmark.shield", "She asks first", "Sending, deleting, buying or posting waits for your yes.")
+                row("lightbulb", "Teach her", "Say “Remember that my list is the Shopping note in Notes”. Settings, Learned shows what she knows.")
             }
             Section {
                 row("lock", "Your voice stays on this Mac", "Only the text of a request goes to your AI, and the screen during a task.")
-                row("clock", "She remembers", "Past conversations and what she did are in History, in the menu bar. You can forget any of it.")
+                row("clock", "She remembers", "Ask “What did I tell Ana yesterday?” and she looks it up. History, in the menu bar, shows it all, and you can forget any of it.")
                 row("menubar.rectangle", "Find her in the menu bar", "Mute her, type a request, or open Settings.")
             }
             if isInSettings, let repository = Updates.repository, let guide = URL(string: "https://github.com/\(repository)#readme") {

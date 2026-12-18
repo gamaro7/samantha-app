@@ -40,7 +40,7 @@ enum AppProbe {
     ]
 
     static func run(_ options: Options) async throws {
-        guard AXIsProcessTrusted() else { throw BenchError("Accessibility isn't allowed yet") }
+        try await EndToEnd.needAccessibility()
         let only = options.string("app", "")
         if options.string("dump", "") == "true" { return try dump(only) }
         for target in targets where only.isEmpty || target.name == only {

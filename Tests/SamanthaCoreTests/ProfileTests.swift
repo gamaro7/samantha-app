@@ -52,7 +52,7 @@ private func edited(_ changes: [String: Any]) throws -> Data {
     @Test func badFieldsAreRefused() throws {
         let cases: [(String, Any)] = [
             ("id", "../../evil"), ("id", ""), ("name", " "), ("name", "a\nb"),
-            ("wakePhrase", ""), ("voice", "../voice"), ("sleepPhrases", [String]()),
+            ("wakePhrase", ""), ("voice", "../voice"), ("sleepPhrases", [String](repeating: "bye", count: 41)),
             ("callsYou", [String(repeating: "x", count: 41)]),
             ("personality", String(repeating: "x", count: 2_001)),
             ("accentColor", "red"),

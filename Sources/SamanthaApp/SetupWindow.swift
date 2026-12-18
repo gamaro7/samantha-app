@@ -161,9 +161,7 @@ struct SetupView: View {
                 bar("Listening", done: min(done, hearing), of: hearing)
                 bar("Voice", done: max(0, done - hearing), of: (download?.total ?? 0) - hearing)
                 if let problem = model.problem, problem.stopsHer {
-                    LabeledContent {
-                        Button("Try again") { model.press(.retry) }
-                    } label: { Text(problem.pill.text.text).foregroundStyle(.red) }
+                    TryAgain(problem, model)
                 } else if !model.isReady, download == nil {
                     LabeledContent("Getting ready. The first time takes a few minutes") { ProgressView().controlSize(.small) }
                 }

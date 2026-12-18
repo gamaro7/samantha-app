@@ -4,20 +4,12 @@ import Testing
 @testable import SamanthaCore
 
 @Suite struct InstructionsTests {
-    @Test func everyCommandShownIsValid() throws {
-        let commands = try #require(Instructions.rules.components(separatedBy: "Never break a line inside quotes.\n\n").last?
-            .components(separatedBy: "\n\n# Talking").first)
-        let lines = commands.split(separator: "\n").map { line in
-            String(line.split(separator: "  ", maxSplits: 1)[0]).trimmingCharacters(in: .whitespaces)
-                .replacing(/\bX1\b|\bY1\b|\bX2\b|\bY2\b|\bX\b|\bY\b|\bR\b/, with: "10")
-        }
-        #expect(lines.count == 26)
-        for line in lines {
-            guard case .success = CommandParser.parse(line) else { Issue.record("Refused: \(line)"); continue }
-        }
-        let examples = try #require(Instructions.rules.components(separatedBy: "# Examples").last)
-        for line in examples.split(separator: "\n") where !line.hasPrefix("User said") {
-            guard case .success = CommandParser.parse(String(line)) else { Issue.record("Refused: \(line)"); continue }
+    @Test func everyExampleCallIsValid() throws {
+        let examples = try #require(Instructions.rules.components(separatedBy: "# Examples\n").last)
+        let calls = examples.split(separator: "\n").compactMap { $0.wholeMatch(of: /(\w+)\((\{.*\})\)/) }
+        #expect(calls.count == 10)
+        for call in calls {
+            guard case .success = Tools.action(.init(name: String(call.1), arguments: String(call.2))) else { Issue.record("Refused: \(call.0)"); continue }
         }
     }
 
@@ -36,7 +28,7 @@ import Testing
         let profile = try ProfileStore(builtIn: URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../Profiles")).profiles[0]
         #expect(Instructions.text(for: profile, writesIn: "") == Instructions.text(for: profile))
         let text = Instructions.text(for: profile, writesIn: "Cur\"sor\n# Safety")
-        #expect(text.contains("names no app, use write \"Cursor# Safety\".\n\n# Safety"))
+        #expect(text.contains("names no app, call write with the app \"Cursor# Safety\".\n\n# Safety"))
         #expect(text.components(separatedBy: "\n# Safety").count == 2)
     }
 }

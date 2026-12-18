@@ -16,6 +16,7 @@ final class Preferences {
         var writesIn: String?
         var historyDays = 30
         var remembers = true
+        var learns = true
     }
 
     var values: Values {
@@ -57,7 +58,7 @@ final class Preferences {
         habits.answering = values.everyoneAnswers ? Set(profiles.map(\.id)) : []
         habits.awake = .seconds(60 * values.minutesAwake)
         (habits.wakesByName, habits.mayBeInterrupted) = (values.wakesByName, values.mayBeInterrupted)
-        (habits.mayRunCommands, habits.writesIn) = (values.rules.mayRunCommands, values.writesIn)
+        (habits.mayRunCommands, habits.writesIn, habits.learns) = (values.rules.mayRunCommands, values.writesIn, values.learns)
         return habits
     }
 }

@@ -1,4 +1,5 @@
 import AppKit
+import SamanthaApp
 import SamanthaControl
 import SamanthaCore
 
@@ -95,8 +96,14 @@ enum EndToEnd {
         exit(0)
     }
 
+    static func needAccessibility() throws {
+        guard !Computer.isAllowed else { return }
+        Computer.askForPermission()
+        throw BenchError("Accessibility isn't allowed yet. Turn on SamanthaBench in System Settings, Privacy & Security, Accessibility")
+    }
+
     private static func run() async throws {
-        guard Computer.isAllowed else { throw BenchError("Accessibility isn't allowed yet") }
+        try needAccessibility()
         let fixture = try await Fixture()
         defer { fixture.end() }
         var badges: [(number: Int, frame: CGRect)] = []
@@ -134,7 +141,12 @@ enum EndToEnd {
             try await say("Type hello there.", "name hello there")
             try await say("Select all.", nil)
             try await say("Copy.", nil)
-            check("copied", NSPasteboard.general.string(forType: .string) == "hello there")
+            var copied = NSPasteboard.general.string(forType: .string)
+            for _ in 0..<20 where copied != "hello there" {
+                try await Task.sleep(for: .milliseconds(25))
+                copied = NSPasteboard.general.string(forType: .string)
+            }
+            check("copied", copied == "hello there", copied ?? "nothing")
             try await say("Cut.", "name ")
             try await say("Paste.", "name hello there")
             try await say("Undo.", "name *")
@@ -154,7 +166,7 @@ enum EndToEnd {
             try await say("Scroll down.", "scrolled *")
             try await say("Scroll to the bottom.", "scrolled *")
             try await Task.sleep(for: .milliseconds(300))
-            let bottom = fixture.news().last
+            let bottom = fixture.news().last { $0.hasPrefix("scrolled") }
             try await say("Scroll up a bit.", "scrolled *")
             try await say("Scroll to the top.", "scrolled 0")
             check("the bottom is far down", (bottom?.split(separator: " ").last.flatMap { Int($0) } ?? 0) > 3_000, bottom ?? "")
@@ -336,6 +348,7 @@ enum EndToEnd {
         }
 
         try await stopping(computer, fixture)
+        try await talking(fixture)
         try await takingOver(computer)
 
         await section("Two displays") {
@@ -371,7 +384,11 @@ enum EndToEnd {
             await computer.prepare()
             try await Task.sleep(for: .milliseconds(400))
             await fixture.tell("rename")
-            try await say("Click delete all 300 rows.", nil)
+            guard let command = InstantCommand.parse("Click delete all 300 rows.") else { return check("Click delete all 300 rows.", false, "isn't a command") }
+            let renamed = await computer.perform(command, for: UserRequest("Click delete all 300 rows."))
+            if case .question(let question, _) = renamed {
+                check("asks about what is there now", question.text.contains("Delete all 300 rows"), question.text)
+            } else { check("asks about what is there now", false, describe(renamed)) }
         }
 
         await section("A frozen app") {
@@ -382,23 +399,28 @@ enum EndToEnd {
             check("works again afterwards", await fixture.saw("thawed", within: .seconds(8)))
         }
         let quit = await computer.perform([.key(KeyCombo([.cmd], "q"))], for: UserRequest(""))
-        if case .question(_, let go) = quit { _ = await go(); check("quits after a yes", await fixture.saw("quit")) }
+        if case .question(_, let go) = quit {
+            let after = await go()
+            check("quits after a yes", await fixture.saw("quit", within: .seconds(3)) || !fixture.isRunning, describe(after))
+        } else { check("quitting asks", false, describe(quit)) }
         if !failures.isEmpty { throw BenchError("\(failures.count) of \(count) checks failed") }
         print("All \(count) checks passed")
     }
 
     private static func stopping(_ computer: Computer, _ fixture: Fixture) async throws {
         var times: [Double] = []
-        var stuck = 0
+        var stuck: [String] = []
         let (stops, tell) = AsyncStream.makeStream(of: ContinuousClock.Instant.self)
         let monitor = InputMonitor { if case .stop = $0 { tell.yield(.now) } }
-        monitor.isOn = true
-        defer { monitor.isOn = false }
+        monitor.isWorking = true
+        defer { monitor.isWorking = false }
         var iterator = stops.makeAsyncIterator()
+        var reached = 0
         for round in 0..<50 {
             try await fixture.front()
             await fixture.tell("clear")
             let map = try await computer.measure(), y = map.height / 2
+            let kind = ["scrolling", "keys", "dragging"][round % 3]
             let actions: [Action] = switch round % 3 {
             case 0: Array(repeating: .scroll(control: nil, .down, pixels: 20_000), count: 20)
             case 1: Array(repeating: .key(KeyCombo([.shift], "right")), count: 200)
@@ -414,22 +436,56 @@ enum EndToEnd {
             work.cancel()
             _ = await work.value
             times.append((ContinuousClock.now - pressed).milliseconds)
-            if CGEventSource.buttonState(.combinedSessionState, button: .left) || CGEventSource.flagsState(.combinedSessionState).contains(.maskShift) { stuck += 1 }
-            fixture.forget()
-            try await Task.sleep(for: .milliseconds(150))
-            if fixture.news().contains(where: { $0.hasPrefix("wheel") || $0.hasPrefix("key") }) { stuck += 1 }
+            try await Task.sleep(for: .milliseconds(400))
+            if CGEventSource.buttonState(.combinedSessionState, button: .left) { stuck.append("\(kind): the button stayed down") }
+            if CGEventSource.flagsState(.combinedSessionState).contains(.maskShift) { stuck.append("\(kind): shift stayed down") }
+            if fixture.news().contains("key 53") { reached += 1 }
+            try await Task.sleep(for: .milliseconds(300))
+            if fixture.news().contains(where: { $0.hasPrefix("wheel") || $0.hasPrefix("key") }) { stuck.append("\(kind): went on") }
         }
         let timings = Timings(times), isQuick = timings.typical <= 100 && timings.slowCase <= 150
         report("Esc twice to everything halted: typical 100 ms, slow 150 ms", isQuick, timings.summary)
-        report("Nothing stays pressed or goes on", stuck == 0, "\(50 - stuck) of 50")
-        if !isQuick || stuck > 0 { failures.append("stopping") }
+        report("Nothing stays pressed or goes on", stuck.isEmpty, stuck.isEmpty ? "50 of 50" : stuck.joined(separator: ", "))
+        report("Her Esc never reaches the app in front", reached == 0, "\(50 - reached) of 50 kept")
+        monitor.isWorking = false
+        try await fixture.front()
+        fixture.forget()
+        Hand.press(53)
+        let isFree = report("Once she's done, Esc is the app's again", await fixture.saw("key 53"), "")
+        if !isQuick || !stuck.isEmpty || reached > 0 || !isFree { failures.append("stopping") }
+    }
+
+    private static func talking(_ fixture: Fixture) async throws {
+        var heard: [ShortcutGesture.Meaning] = []
+        let shortcut = Shortcut(act: { heard.append($0) }, hold: { _ in })
+        guard shortcut.use(.controlOption) else {
+            failures.append("shortcut")
+            return print("  FAIL   ⌃⌥ Space is taken on this Mac")
+        }
+        var taken = 0
+        let monitor = InputMonitor { if case .takeover = $0 { taken += 1 } }
+        monitor.hers = Shortcut.Keys.controlOption.press
+        defer { monitor.isWorking = false }
+        try await fixture.front()
+        for isWorking in [false, true] {
+            monitor.isWorking = isWorking
+            (heard, taken) = ([], 0)
+            fixture.forget()
+            let seen = Seen()
+            Hand.press(49, [.maskControl, .maskAlternate])
+            try await Task.sleep(for: .milliseconds(600))
+            let isHers = heard == [.talk] && taken == 0 && !fixture.news().contains("key 49")
+            let when = isWorking ? "while she works, without pausing her" : "while she waits"
+            let detail = "\(heard), \(taken) takeovers, the Mac saw \(seen.events)"
+            if !report("⌃⌥ Space reaches her and not the app in front, \(when)", isHers, detail) { failures.append("shortcut") }
+        }
     }
 
     private static func takingOver(_ computer: Computer) async throws {
         var taken = 0
         let monitor = InputMonitor { if case .takeover = $0 { taken += 1 } }
-        (monitor.isOn, monitor.isWorking) = (true, true)
-        defer { monitor.isOn = false }
+        monitor.isWorking = true
+        defer { monitor.isWorking = false }
         _ = await computer.perform([.scroll(control: nil, .down, pixels: 600), .key(KeyCombo([], "right")), .scroll(control: nil, .up, pixels: 600)], for: UserRequest(""))
         try await Task.sleep(for: .milliseconds(750))
         let own = taken
@@ -439,9 +495,33 @@ enum EndToEnd {
         if !report("The user's mouse takes over, hers doesn't", own == 0 && taken == 1, "\(own) and \(taken)") { failures.append("takeover") }
     }
 
+    @MainActor private final class Seen {
+        private(set) var events: [String] = []
+        private var tap: CFMachPort?
+
+        init() {
+            let kinds: [CGEventType] = [.keyDown, .flagsChanged, .leftMouseDown, .rightMouseDown, .mouseMoved, .scrollWheel]
+            tap = CGEvent.tapCreate(
+                tap: .cgSessionEventTap, place: .tailAppendEventTap, options: .listenOnly,
+                eventsOfInterest: kinds.reduce(CGEventMask(0)) { $0 | 1 << $1.rawValue },
+                callback: { _, kind, event, me in
+                    let line = "\(kind.rawValue) \(event.getIntegerValueField(.keyboardEventKeycode)) \(String(event.flags.rawValue, radix: 16))"
+                    MainActor.assumeIsolated { Unmanaged<Seen>.fromOpaque(me!).takeUnretainedValue().events.append(line) }
+                    return .passUnretained(event)
+                }, userInfo: Unmanaged.passUnretained(self).toOpaque())
+            if let tap { CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(nil, tap, 0), .commonModes) }
+        }
+
+        isolated deinit { tap.map { CFMachPortInvalidate($0) } }
+    }
+
     private enum Hand {
-        static func press(_ code: CGKeyCode) {
-            for isDown in [true, false] { CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: isDown)?.post(tap: .cghidEventTap) }
+        static func press(_ code: CGKeyCode, _ flags: CGEventFlags = []) {
+            for isDown in [true, false] {
+                let event = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: isDown)
+                event?.flags = flags
+                event?.post(tap: .cghidEventTap)
+            }
         }
         static func move(_ point: CGPoint) {
             let event = CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: point, mouseButton: .left)

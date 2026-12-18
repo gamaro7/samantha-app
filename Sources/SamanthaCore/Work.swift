@@ -36,6 +36,8 @@ public enum RequestKind {
     private static let places: Set<String> = [
         "screen", "page", "window", "tab", "here", "button", "website", "site", "app", "document", "email", "mail", "message", "file", "folder", "article",
         "selected", "selection", "cursor", "spreadsheet", "conversation", "field", "menu", "this", "these", "safari", "chrome", "finder",
+        "whatsapp", "imessage", "slack", "telegram", "discord", "gmail", "outlook", "inbox", "chat", "chats", "calendar", "reminders", "spotify",
+        "firefox", "xcode", "facetime", "notification", "notifications",
     ]
 
     public static func needsScreen(_ request: String) -> Bool {
@@ -44,6 +46,30 @@ public enum RequestKind {
         if ["tell", "ask", "message"].contains(words.first) { return true }
         if let first = words.first(where: { !openings.contains($0) }), verbs.contains(first) { return true }
         return words.contains(where: places.contains)
+    }
+
+    private static let promises: [[String]] = [
+        ["i'll"], ["i", "will"], ["let", "me"], ["i'm", "going", "to"], ["on", "it"], ["right", "away"], ["coming", "right", "up"],
+        ["one", "moment"], ["just", "a", "moment"], ["give", "me", "a"], ["opening"], ["checking"], ["looking"], ["sending"],
+    ]
+
+    public static func promises(_ spoken: String) -> Bool {
+        let words = Words.normalized(spoken)
+        return words.indices.contains { start in promises.contains { words[start...].starts(with: $0) } }
+    }
+
+    private static let small: Set<String> = [
+        "the", "and", "but", "for", "from", "with", "that", "this", "these", "those", "there", "here", "what", "when", "where", "which", "who", "how",
+        "you", "your", "yours", "i'm", "i'll", "i've", "i'd", "it's", "its", "his", "her", "him", "she", "they", "them", "our", "out", "into", "onto",
+        "about", "some", "any", "all", "can", "could", "would", "will", "should", "please", "just", "now", "then", "also", "again", "too", "very",
+        "say", "says", "saying", "said", "that's", "let's", "lets", "one", "get", "got", "are", "was", "were", "been", "have", "has", "had", "not",
+        "don't", "okay", "hey", "thanks", "thank", "today", "tonight", "tomorrow", "yesterday", "something", "thing", "things",
+    ]
+    private static let asking: Set<String> = ["tell", "text", "message", "ask", "write"]
+
+    public static func likeness(_ request: String, _ other: String) -> Int {
+        func keywords(_ text: String) -> Set<String> { Set(Words.normalized(text).filter { $0.count >= 3 && !small.contains($0) }) }
+        return keywords(request).intersection(keywords(other)).reduce(0) { $0 + (verbs.contains($1) || asking.contains($1) ? 1 : 2) }
     }
 
     public static func addition(_ request: String) -> String? {

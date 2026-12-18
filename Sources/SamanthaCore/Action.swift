@@ -28,6 +28,8 @@ public enum Action: Equatable, Sendable {
     case arrow(fromX: Int, fromY: Int, toX: Int, toY: Int)
     case clear
     case run(String)
+    case history(from: String, to: String, search: String)
+    case learn(when: String, how: String)
 }
 
 public struct KeyCombo: Equatable, Hashable, Sendable {

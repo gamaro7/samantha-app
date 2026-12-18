@@ -1,5 +1,6 @@
 import Foundation
 import SamanthaBrain
+import SamanthaCore
 
 public struct MemoryNote: Codable, Equatable, Identifiable, Sendable {
     public var id = UUID()
@@ -23,12 +24,10 @@ public actor Recall {
     private let file: URL
     private var kept: Kept
     private var isSettling = false
-    private static let encoder: JSONEncoder = { let coder = JSONEncoder(); coder.dateEncodingStrategy = .iso8601; return coder }()
-    private static let decoder: JSONDecoder = { let coder = JSONDecoder(); coder.dateDecodingStrategy = .iso8601; return coder }()
 
     public init(file: URL) {
         self.file = file
-        kept = (try? Self.decoder.decode(Kept.self, from: Data(contentsOf: file))) ?? Kept()
+        kept = OwnFile.read(Kept.self, from: file) ?? Kept()
     }
 
     public var notes: [MemoryNote] { kept.notes }
@@ -50,7 +49,7 @@ public actor Recall {
         var spent = [usage]
         let ids = Set(taken.map(\.id))
         kept.waiting.removeAll { ids.contains($0.id) }
-        if !summary.isEmpty, summary.uppercased() != Self.nothing, let first = taken.first, let last = taken.last {
+        if !Self.isNothing(summary), let first = taken.first, let last = taken.last {
             kept.notes.append(MemoryNote(from: first.at, to: last.at, text: summary))
         }
         store()
@@ -90,9 +89,8 @@ public actor Recall {
     }
 
     static func transcript(_ moments: [Moment], as name: String) -> String {
-        let time = Date.FormatStyle(date: .abbreviated, time: .shortened)
-        return moments.map { moment in
-            let at = moment.at.formatted(time)
+        moments.map { moment in
+            let at = LocalTime.short(moment.at)
             return switch moment.kind {
             case .you: "\(at) The user: \(moment.text)"
             case .her: "\(at) \(moment.detail ?? name): \(moment.text)"
@@ -104,13 +102,17 @@ public actor Recall {
         .joined(separator: "\n")
     }
 
+    static func isNothing(_ summary: String) -> Bool {
+        summary.split(whereSeparator: { !$0.isLetter }).first.map { $0.uppercased() == nothing } ?? true
+    }
+
     static func summarizing(as name: String) -> String {
         """
         You keep the memory of \(name), a voice assistant on the user's Mac. Below is a stretch of conversation, with times. \
         Write one short note to remember it by: what the user told you about themselves, people, preferences and plans, \
         and what was asked and done, with app names. Mention anything left unfinished. Plain sentences, at most 60 words, \
         no list and no heading. Leave out greetings and small talk that says nothing about the user. \
-        Never write passwords, codes or card numbers. If nothing is worth remembering, reply with the single word \(nothing).
+        Never write passwords, codes or card numbers. If nothing is worth remembering, reply with the single word \(nothing). A note never begins with that word.
         """
     }
 
@@ -128,17 +130,11 @@ public actor Recall {
             switch event {
             case .text(let piece): reply += piece
             case .usage(let spent): usage = spent
-            case .thinking: break
+            case .thinking, .refused: break
             }
         }
         return (reply.trimmingCharacters(in: .whitespacesAndNewlines), usage)
     }
 
-    private func store() {
-        let folder = file.deletingLastPathComponent()
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        guard let data = try? Self.encoder.encode(kept) else { return }
-        try? data.write(to: file, options: .atomic)
-        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path(percentEncoded: false))
-    }
+    private func store() { OwnFile.write(kept, to: file) }
 }

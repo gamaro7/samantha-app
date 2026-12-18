@@ -36,7 +36,8 @@ Say **“Hey Samantha”** and ask for what you need. She answers out loud, open
 | ⚡ **Instant commands** | “Scroll down”, “open Safari”, “new tab” and other everyday commands happen at once, with no AI and no internet. |
 | 🖱️ **Any app** | She reads what is on screen, clicks, types and moves between apps, including writing into Cursor, Claude and terminal programs. |
 | 🛡️ **She asks first** | Sending, deleting, paying and anything else that can't be undone waits for your yes. The riskiest need a click, not just your voice. |
-| 🧠 **She remembers** | When a conversation ends she keeps a short note, so she can pick up where you left off. History shows every day's conversations and everything she did. |
+| 🧠 **She remembers** | When a conversation ends she keeps a short note, so she can pick up where you left off. Ask “what did I tell Ana yesterday?” and she looks it up in your history. |
+| 💡 **She learns your ways** | Say “remember that my list is the Shopping note in Notes”, and from then on that is what she does. When a task works she keeps the steps, so “text Ana” goes to the app you use with Ana. Settings shows what she has learned and what didn't work, and you can change any of it. |
 | 🎭 **Three characters** | Samantha, Jarvis and Alfred, each with a voice and manner of their own, or one you make yourself. |
 | 🔑 **Your choice of AI** | Claude, DeepSeek or OpenAI, with your own API key. |
 | 🔒 **Speech stays on your Mac** | Listening runs on Parakeet and her voice on Kokoro, both on your Mac. |
@@ -50,6 +51,8 @@ Say **“Hey Samantha”** and ask for what you need. She answers out loud, open
 > “Switch to dark mode.”
 >
 > “Where do I click to share this note? Don't click it.”
+>
+> “Remember that when I say my list, I mean the Shopping note in Notes.”
 >
 > “Switch to Jarvis.”
 >
@@ -89,12 +92,13 @@ She lives in the menu bar. From there you can mute her, type a request, see your
 | Ask her something | Say “Hey Samantha …”, or press ⌃⌥ Space and speak |
 | Talk while holding the key | Hold ⌃⌥ Space while you speak, and let go when you're done |
 | Type instead | Press ⌃⌥ Space twice |
-| Stop her | Say “Stop”, press Esc twice, or click **Stop** |
+| Stop her | Say “Stop”, click **Stop**, or press Esc twice while she thinks, acts or speaks. She keeps those Esc presses from the app in front |
 | Take over | Use the mouse or keyboard. She pauses until you click **Continue** |
 | End the conversation | Say “Goodbye Samantha”, or “Thanks, bye Samantha”. She also goes back to sleep after a minute of quiet |
 | See what she did | Choose **History** in the menu bar |
+| Teach her | Say “Remember that …”, or add it in **Settings**, **Learned** |
 
-The shortcut, her character, the apps she may not read, permissions, history and memory are all in Settings.
+The shortcut, her character, the apps she may not read, what she has learned, permissions, history and memory are all in Settings.
 
 ## Choosing an AI
 
@@ -112,6 +116,8 @@ Fast suits most requests. If a task fails twice, she moves to Smart on her own. 
 - The AI you choose receives what you say, as text. During a task it also receives the name of the app and window in front, its buttons and text, and a picture of the screen when she needs to look.
 - Password fields, password managers and apps you exclude are never read.
 - History and her notes are kept on your Mac only. Her notes from past conversations go to your AI with each request, so she remembers. You can read and forget them, keep history for a week, a month or a year, or turn either off in Settings, Privacy.
+- When you ask about something earlier, she looks it up in your history and sends your AI only the part she found.
+- What she learned is kept on your Mac. Only what fits your request goes to your AI with it. Settings, Learned shows all of it, and you can turn learning off.
 - API keys are kept in your Keychain.
 - There is no telemetry. Once a day she asks GitHub whether there is a newer version.
 

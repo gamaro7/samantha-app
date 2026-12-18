@@ -22,7 +22,7 @@ private actor Script {
 private struct ScriptedBrain: Brain {
     let script: Script
     var delay = Duration.zero
-    func prepare(instructions: String) async throws {}
+    func prepare(instructions: String, tools: Toolset?) async throws {}
     func interrupt() async {}
     func turn(_ input: TurnInput) -> AsyncThrowingStream<BrainEvent, Error> {
         AsyncThrowingStream { continuation in
@@ -130,7 +130,7 @@ private struct Stage {
         func add(_ command: InstantCommand) { commands.append(command) }
     }
 
-    init(_ replies: [String] = [], error: BrainError? = nil, habits: Session.Habits = .init(), delay: Duration = .zero, waits: Session.Waits = .init(), placeDelay: Duration = .zero, isCareful: Bool = false, mayAsk: Bool = true) {
+    init(_ replies: [String] = [], error: BrainError? = nil, habits: Session.Habits = .init(), delay: Duration = .zero, waits: Session.Waits = .init(), placeDelay: Duration = .zero, isCareful: Bool = false, history: History? = nil, lessons: Lessons? = nil, mayAsk: Bool = true) {
         script = Script(replies, error: error)
         log = Log()
         hands = Hands(log, placeDelay: placeDelay)
@@ -138,7 +138,7 @@ private struct Stage {
         if !isCareful { waits.glance = .zero }
         session = Session(
             profiles: store.profiles, active: store["samantha"]!, habits: habits,
-            brain: ScriptedBrain(script: script, delay: delay), voice: mouth, ears: mouth, hands: hands, waits: waits, mayAsk: { mayAsk })
+            brain: ScriptedBrain(script: script, delay: delay), voice: mouth, ears: mouth, hands: hands, waits: waits, history: history, lessons: lessons, mayAsk: { mayAsk })
         Task { [session, log] in for await update in session.updates { await log.add(update) } }
     }
 
@@ -438,6 +438,72 @@ private struct Stage {
         #expect(await stage.log.moments.first?.hasPrefix("did Scroll down") == true)
     }
 
+    @Test func anAppThatIsNotFoundGoesToTheAI() async {
+        let stage = Stage([#"open "System Settings""#, #"done "Dark mode is on""#])
+        await stage.hands.will(.problem("I can't find “dark mode”."))
+        await stage.session.typed("Switch to dark mode")
+        await stage.until("the AI") { await stage.script.asked.count == 2 }
+        #expect(await stage.log.commands == [.switchTo(app: "dark mode")])
+        #expect(await stage.script.asked.first?.text.hasSuffix("User said\n\"Switch to dark mode\"") == true)
+        await stage.speakAll(1)
+        await stage.state(.listening)
+        #expect(await stage.log.status?.notice == nil)
+        #expect(await stage.log.moments.first == "you Switch to dark mode Typed")
+    }
+
+    @Test func aButtonThatIsNotOnScreenGoesToTheAI() async {
+        let stage = Stage([#"done "Opened it""#])
+        await stage.hands.will(.problem("I don't see “result for shoes”."))
+        await stage.session.typed("Click result for shoes")
+        await stage.until("the AI") { await stage.script.asked.count == 1 }
+        #expect(await stage.log.commands == [.click(.label("result for shoes"), .left)])
+        #expect(await stage.script.asked.first?.text.hasSuffix("User said\n\"Click result for shoes\"") == true)
+    }
+
+    @Test func sheLooksBackInHerHistory() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "samantha history \(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let history = History(folder: folder), yesterday = try #require(Calendar.current.date(byAdding: .day, value: -1, to: .now))
+        try await history.add(Moment(.you, "Tell Ana I'll be at the station at six", at: yesterday))
+        try await history.add(Moment(.did, "Sent a message in WhatsApp", at: yesterday.addingTimeInterval(30)))
+        let day = LocalTime.short(yesterday).prefix(10)
+        let stage = Stage(["history \(day) \(day) \"Pedro\"", "history \(day) \(day) \"Ana\"", #"say "You told Ana six.""#], history: history)
+        await stage.session.typed("What did I tell Ana yesterday?")
+        await stage.until("the answer") { await stage.mouth.sentences == ["You told Ana six."] }
+        let asked = await stage.script.asked
+        #expect(asked[0].text.hasPrefix("Now\n"))
+        #expect(asked[1].text.contains("\"Pedro\": nothing found"))
+        #expect(asked[2].text.contains("The user: Tell Ana I'll be at the station at six") && !asked[2].text.contains("WhatsApp"))
+        await stage.speakAll(1)
+        await stage.state(.listening)
+    }
+
+    @Test(arguments: [true, false])
+    func whatSheLearnedComesWithTheRequestAndSheLearnsMore(learns: Bool) async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "samantha lessons \(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let lessons = Lessons(file: folder.appending(path: "Lessons.json"))
+        await lessons.teach(when: "text Ana", how: "use WhatsApp")
+        var habits = Session.Habits()
+        habits.learns = learns
+        let task = [#"learn "my list" "the Shopping note in Notes""#, #"open "WhatsApp""#, "press #1", #"done "Told her""#].joined(separator: "\n")
+        let stage = Stage([task, #"say "Fine, thanks.""#], habits: habits, lessons: lessons)
+        await stage.session.typed("Text Ana that I'm running late")
+        await stage.until("the task") { await stage.log.moments.contains { $0.hasPrefix("did Pressed New Note") } }
+        await stage.until("the end") { await stage.log.status?.isWorking == false }
+        #expect(await stage.script.asked[0].text.contains("Learned\n\"text Ana\": use WhatsApp (taught by the user)"))
+        #expect(await stage.hands.looks == 1, "A request that fits what she learned reads the screen at once")
+        #expect(await stage.log.moments.contains("did Learned “my list” the Shopping note in Notes"))
+        let kept = await lessons.all.map { "\($0.when): \($0.how)" }
+        #expect(kept.contains("my list: the Shopping note in Notes"))
+        #expect(kept.contains("Text Ana that I'm running late: Opened WhatsApp, Pressed New Note in Notes") == learns)
+        await stage.speakAll(1)
+        await stage.state(.listening)
+        await stage.session.typed("How are you?")
+        await stage.until("the second answer") { await stage.script.asked.count == 2 }
+        #expect(await !stage.script.asked[1].text.contains("Learned\n"))
+    }
+
     @Test func problemsAreShown() async {
         let cases: [(BrainError, String, Session.Notice.Remedy)] = [
             (.offline, "No internet", .dismiss), (.notConnected, "No AI is connected", .connect), (.keyRejected, "didn’t accept", .changeKey),
@@ -622,6 +688,16 @@ private struct Stage {
         #expect(await stage.hands.looks == 0)
         #expect(await !stage.script.asked[0].text.contains("New Note"))
         #expect(await stage.script.asked.count == 1, "Nothing was done, so there is nothing to look at again")
+    }
+
+    @Test func aPromiseWithNothingDoneIsSentBack() async {
+        let stage = Stage([#"say "I'll take a look at WhatsApp for you.""#, #"open "WhatsApp""#, #"say "Mum asked about Sunday.""#])
+        await stage.hear("Hey Samantha, what did Mum say on WhatsApp?")
+        await stage.until("the second round") { await stage.script.asked.count == 3 }
+        #expect(await stage.script.asked[1].text.contains(Session.onlySpoke))
+        #expect(await stage.hands.lines == [#"open "WhatsApp""#])
+        await stage.speakAll(2)
+        await stage.state(.listening)
     }
 
     @Test func whatFollowsAFailureIsDropped() async {
@@ -863,7 +939,7 @@ private struct Stage {
         await stage.until("the news") { await stage.mouth.sentences == ["Sent.", "Grok fixed it."] }
         let asked = await stage.script.asked[1]
         #expect(asked.text.contains(#"Grok Build answered: "All 12 tests pass now.""#) && asked.text.hasSuffix("User said\n\"\""))
-        #expect(asked.screenshot == nil && !asked.text.contains("Controls"))
+        #expect(asked.screenshot == nil && asked.text.contains(Snapshot.unread))
         await stage.speakAll(2)
         await stage.state(.listening)
         await stage.hear("What did it say?")
@@ -1015,14 +1091,14 @@ private struct Stage {
         await stage.until("what was said") { await stage.log.moments == ["you how are you?", "her Hi there. Samantha"] }
     }
 
-    @Test func theAIHearsOfCommandsOnlyWhenTheyAreAllowed() async {
+    @Test func theAIGetsTheShellToolOnlyWhenItIsAllowed() async {
         var habits = Session.Habits()
         habits.mayRunCommands = true
-        for (habits, isThere) in [(Session.Habits(), false), (habits, true)] {
+        for (habits, tools) in [(Session.Habits(), Toolset.mac), (habits, .macAndShell)] {
             let stage = Stage([#"say "Hi.""#], habits: habits)
             await stage.hear("Hey Samantha, how are you?")
             await stage.until("a request") { await stage.script.asked.count == 1 }
-            #expect(await stage.script.asked.first?.instructions.contains("run \"command\"") == isThere)
+            #expect(await stage.script.asked.first?.tools == tools)
         }
     }
 }

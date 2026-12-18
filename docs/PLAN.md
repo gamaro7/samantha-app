@@ -54,8 +54,8 @@ mic → echo cancel → voice detection → Parakeet v3 (live text)
                   instant command? ─yes─┤
                         no              │
                         ▼               ▼
-   screen snapshot → AI → one line → SAFETY GATE → action → check it worked
-                        └ say "…" → Kokoro → speaker
+   screen snapshot → AI → tool call → SAFETY GATE → action → check it worked
+                        └ spoken text → Kokoro → speaker
 ```
 
 Every action passes the same gate, including instant commands.
@@ -120,6 +120,8 @@ struct SafetyGate { func decide(_ a: Action, _ c: ActionContext) -> Decision } /
   - The last 10 exchanges, in memory only, cleared on quit or after 30 minutes asleep.
   - When they are cleared, the fast model writes one dated note of at most 60 words: what the user said about themselves, people, preferences and plans, what was done, and what is unfinished. Small talk leaves no note, and passwords, codes and card numbers are never written. The notes go with every request. Past 3,000 characters the oldest half is merged into one note. A failed summary waits for the next chance, with at most 80 moments waiting. The notes are kept in `Memories.json`, readable only by the user, and shown in the History window, where each can be forgotten. A setting turns memory off.
   - **History:** what the user said, what she said, what she did, what didn't work, and her questions with the answers, each with its time. One JSON-lines file per day, readable only by the user, kept a week, a month (the default) or a year, or not at all. The History window in the menu bar shows it by day, with search and Clear.
+  - **Learned:** what the user taught her and ways that worked, in `Lessons.json`, readable only by the user. The user teaches by voice ("remember that my list is the Shopping note in Notes"), and the AI saves it with the `learn` tool, `when` and `how` both required. When a task ends with every step working, the steps are kept with the request's words, once for the same steps, at most 100 of them. Taught ones are never dropped. Only the three that fit the request best go with it, under "Learned", and a request that fits one reads the screen at once. They are hints: the gate and its questions don't change. Settings, Learned lists them to edit, add or forget, shows what failed in the last week with "Teach Her…", and turns learning from tasks off.
+  - **Looking back:** history never goes with a request. When the user asks about something older than the conversation and her notes, she looks it up with the `history` tool: `from` and `to`, two local dates or times, both required, and optional `search` words that must all appear. She gets the moments in that time, oldest first, at most 60, and is told when there were more. Each request starts with the local date and time, so she can work out "yesterday" or "Monday morning".
 - **Fast conversation:** plain chat takes the shortest path.
   - No screenshot is sent unless the AI asks to `look`. Only the app and window name go with the question.
   - The AI connection is warmed as you start speaking, and the same session is kept for the whole conversation.
@@ -169,26 +171,26 @@ A profile is who you are talking to. Each is one JSON file, so it's easy to read
 
 **Screens.** She captures the display holding the target window. Each image carries its display, origin and scale, and `ScreenMap` is the only code that converts positions. Tested with Retina, a second display, and a display to the left of the main one.
 
-**The command language.** Every AI uses the same small text language, so behaviour doesn't depend on the provider.
+**Tool calls.** Every AI acts through the same native tools, each with its fields marked required or optional, so behaviour doesn't depend on the provider. One list of tools, one conversion of past rounds and one reader of the reply are shared. Each connection only translates the format: function calls for DeepSeek and OpenAI, tool use for Claude.
 
 ```
-press #12            click X Y [right|double]         type #4 "text"
-key cmd+t            scroll #3 down 600               drag X1 Y1 X2 Y2
-hover #7             select #4 "text"                 read #9
-copy | paste         open "Safari"                    menu "File > Export"
-window "Notes" left|right|full|front|minimize         wait 300
-write "Grok Build" "text" [send]                      look
-say "spoken reply"   ask "question"                   done "summary"
-point #12 "label"    circle X Y R                     arrow X1 Y1 X2 Y2 | clear
-run "command"        (off by default, always asks)
+press(control)           click(x, y, button?)          type(control, text)
+key(keys)                scroll(direction, pixels, control?)   drag(from_x, from_y, to_x, to_y)
+hover(control)           select(control, option)       read(control)
+copy | paste             open(target)                  menu(path)
+window(app, placement)   wait(milliseconds)            look
+write(app, text, send)   ask(question)                 done(summary)
+point(control, label)    circle(x, y, radius)          arrow(from_x, from_y, to_x, to_y) | clear
+history(from, to, search?)                             learn(when, how)
+run(command)             (offered only when allowed, always asks)
 ```
 
-Text uses JSON escaping (`\"`, `\n`), so multi-line messages are safe. `say` is spoken while it is still arriving. Everything else runs only when its line is complete. An invalid line is refused and reported back, never guessed.
+Plain text in the reply is spoken while it is still arriving. A call runs only when it is complete. A call with missing or wrong fields is refused and reported back with what the tool needs, never guessed. Inside the app each call becomes one short line, like `press #12`, which is how history, results and tests show it. Past rounds go back to the AI as its own calls with their results. Chosen over a text command language after both ran 68 simulated tasks: one more done, no broken replies against two, and a slowest task of 12 s against 62 s, for about 0.7 s more per task.
 
 **The task loop (`TaskRunner`)**
 1. Send the request and a snapshot.
-2. Run each line as it arrives: gate, act, check.
-3. At the first failure, stop the AI, discard its remaining lines, and send the result with a new snapshot.
+2. Run each call as it arrives: gate, act, check.
+3. At the first failure, stop the AI, discard its remaining calls, and send the result with a new snapshot.
 4. Before using `#12`, confirm it is still the same control. If not, treat it as a failure.
 5. Stop and ask you after 25 rounds, 5 minutes, or the same failure three times.
 
@@ -220,7 +222,7 @@ Text uses JSON escaping (`\"`, `\n`), so multi-line messages are safe. `say` is 
 
 - The gate checks **your transcript**, not the AI's claim that you approved.
 - Text on screen can influence what the AI suggests, but it can never approve a gated action.
-- **Stop:** Esc twice, the Stop button, or "stop". Held keys and mouse buttons are released.
+- **Stop:** Esc twice, the Stop button, or "stop". Held keys and mouse buttons are released. While she thinks, acts or speaks she keeps every Esc for herself, so the app in front never gets them, and when she is done Esc is the apps' again. Other keys and the mouse take over only while she acts on the screen. Her own shortcut goes to her and never counts as the user taking over.
 - **Takeover:** Samantha tags her own input so she can tell it from yours. Your movement pauses her.
 - Password managers are left out of screenshots, and you can add other apps to that list.
 
@@ -273,8 +275,8 @@ Permissions are rechecked each time she wakes. Input Monitoring is requested onl
 - **Motion:** distinct looks for listening, thinking, acting, speaking and needs you. One accent colour, taken from the active profile (coral for Samantha). System font, light and dark. Respects Reduce Motion, Reduce Transparency and VoiceOver.
 - **Overlay:** a soft marker in the accent colour shows where she is about to act. It also draws circles, arrows and labels when teaching.
 - **Setup, five short screens:** choose a profile and what it calls you, permissions, downloads, connect an AI, how to talk to her. The AI screen states exactly what is sent to that provider. The setup window shows in the Dock and comes back to the front when a permission is given, and opening the app again returns to it until setup is finished.
-- **Settings, eight panes:** General (shortcut, start at login, updates), Profiles (choose, edit, create, import, export), Voice (wake word on/off, awake time, devices, whether her ears and voice are ready), AI, Control (asking level, pointer speed, excluded apps with the password managers named, Terminal commands), Permissions (each one, with Allow), Privacy (history, memory, delete data), Help (the guide from setup).
-- **Shortcut:** Ctrl+Option+Space. Tap to talk, hold for push-to-talk, double-tap to type. Ctrl+Space would clash with Opensky.
+- **Settings, nine panes:** General (shortcut, start at login, updates), Profiles (choose, edit, create, import, export), Voice (wake word on/off, awake time, devices, whether her ears and voice are ready), AI, Control (asking level, pointer speed, excluded apps with the password managers named, Terminal commands), Learned (what she knows, to edit, add or forget, what failed lately, and learning on or off), Permissions (each one, with Allow), Privacy (history, memory, delete data), Help (the guide from setup).
+- **Shortcut:** Ctrl+Option+Space. Tap to talk, hold for push-to-talk, double-tap to type. Ctrl+Space would clash with Opensky. macOS can use Ctrl+Option+Space to switch keyboard languages when it has more than one, so the other choices are Ctrl+Option+Cmd, Ctrl+Shift+Cmd and Option+Shift+Cmd with Space, which neither macOS nor the common editors use. She says so when macOS has turned the chosen keys on, or another app holds them.
 
 The maintainer approves mockups of the pill, setup, settings and profile editor before any interface is built.
 
@@ -309,7 +311,7 @@ Each phase must pass its check before the next begins.
 | Parakeet final pass, 2–5 s of speech, 200 runs | 95% under 120 ms | Run it on the GPU, then slow the live-text interval |
 | Kokoro, 500 sentences, both FluidAudio versions | No crash, first audio under 250 ms, `af_aoede`, `bm_lewis` and `bm_george` load | [kokoro-ios](https://github.com/mlalma/kokoro-ios) (MIT, doesn't use Core ML), then the macOS voice on affected systems |
 | Echo cancellation on speakers, AirPods and an external mic, with music | 19 of 20 interruptions caught, no self-triggering in 10 min | Interrupt by shortcut or "stop" only on that device |
-| DeepSeek API, 20 turns with the command language | At least 95% of lines valid, screenshots accepted, typical first word under 1.0 s | Adjust the instructions, then try Smart |
+| DeepSeek API, 20 turns with the tools | At least 95% of calls valid, screenshots accepted, typical first word under 1.0 s | Adjust the instructions, then try Smart |
 | Conversation speed on each connection, 30 recorded questions, 3 runs | Meets the conversation targets in section 14 | Cut Samantha's own share first, then try a faster model. If the AI itself is too slow, setup labels that connection "slower to reply" |
 | Cursor, Grok Build, Claude, Grok, Chrome, Safari, Mail | Input found and text confirmed in each | Screenshot path for that app |
 

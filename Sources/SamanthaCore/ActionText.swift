@@ -30,6 +30,8 @@ extension Action {
         case .arrow(let x, let y, let toX, let toY): "arrow \(x) \(y) \(toX) \(toY)"
         case .clear: "clear"
         case .run(let command): "run \(quote(command))"
+        case .history(let from, let to, let search): "history \(from) \(to)" + (search.isEmpty ? "" : " \(quote(search))")
+        case .learn(let when, let how): "learn \(quote(when)) \(quote(how))"
         }
     }
 
@@ -57,7 +59,13 @@ extension Action {
 
     public func doing(on screen: Snapshot?) -> String { words(on: screen).now }
 
-    public func did(on screen: Snapshot?) -> String { words(on: screen).past }
+    public func did(on screen: Snapshot?) -> String {
+        let past = words(on: screen).past
+        switch self {
+        case .open, .window, .write, .run, .wait, .look, .history, .learn, .say, .ask, .done, .clear, .circle, .arrow: return past
+        default: return screen.map { $0.app.isEmpty ? past : "\(past) in \($0.app)" } ?? past
+        }
+    }
 
     private func words(on screen: Snapshot?) -> (now: String, past: String) {
         func name(_ control: Int?) -> String {
@@ -91,6 +99,8 @@ extension Action {
         case .circle: both("Circling", "Circled")
         case .arrow: both("Drawing an arrow", "Drew an arrow")
         case .clear: both("Clearing the marks", "Cleared the marks")
+        case .history: both("Looking back", "Looked back")
+        case .learn(let when, _): both("Learning", "Learned", "“\(when.count > 40 ? when.prefix(39) + "…" : when)”")
         case .say, .ask, .done: both("Working on it", "Worked on it")
         }
     }

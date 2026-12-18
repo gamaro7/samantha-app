@@ -89,7 +89,7 @@ public struct ScreenTree: Sendable {
 
     private func names(_ index: Int) -> [String] {
         let node = nodes[index], role = role(index)
-        var names = [node.title, node.description]
+        var names = node.title.count == 1 && node.description.count > 1 ? [node.description, node.title] : [node.title, node.description]
         if Self.texts.contains(role) { names.insert(node.value ?? "", at: 0) }
         if !Self.fields.contains(role), !Self.texts.contains(role) { names.append(innerText(index)) }
         names += [node.placeholder, node.help, node.url.map(\.lastPathComponent) ?? ""]
@@ -240,7 +240,7 @@ public struct ScreenTree: Sendable {
             guard ["text area", "text field", "combo box"].contains(role), node.isEnabled, node.frame.width >= 40, node.frame.height >= 10 else { return nil }
             let target = bareTarget(index), first = Words.normalized(target.label), words = Set(first)
             guard !SafetyGate.isPassword(target, evenShown: true), first.first != "terminal" else { return nil }
-            if !words.isDisjoint(with: Self.messageWords) { return 4 }
+            if !words.isDisjoint(with: Self.messageWords) { return role == "text area" ? 5 : 4 }
             if !words.isDisjoint(with: Self.otherWords) { return nil }
             return (role == "text area" ? 2 : 0) + (index == focused ? 1 : 0)
         }

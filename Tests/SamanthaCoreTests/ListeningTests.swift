@@ -77,6 +77,16 @@ private let samantha = store["samantha"]!, jarvis = store["jarvis"]!, alfred = s
         for phrase in ["Tell Ana goodbye Samantha", "Write bye in the chat", "Say good night to the kids"] { #expect(parse(phrase) == nil, "\(phrase)") }
     }
 
+    @Test func goodbyesComeInManyForms() {
+        for phrase in ["Bye for now.", "Alright, that's all for now.", "Okay Samantha, see you.", "See you later!", "Goodbye, thank you.", "Night, Samantha.", "by Samantha", "Hey Samantha, bye."] {
+            #expect(parse(phrase) == .sleep, "\(phrase)")
+        }
+        for phrase in ["Good night, Javis.", "by Jarvis.", "Bye-bye, Jabis."] { #expect(parse(phrase, jarvis) == .sleep, "\(phrase)") }
+        for phrase in ["That's it.", "Later.", "I'm done.", "Thank you.", "Night.", "By the way, what's the weather?", "Tell Ana I said bye.", "Buy milk.", "See you at eight"] {
+            #expect(parse(phrase) == nil, "\(phrase)")
+        }
+    }
+
     @Test func leavesOtherSentencesAlone() {
         for text in ["Stop the music and open Mail", "Switch to Safari", "How do I sleep better?", "Skip to the next song", ""] {
             #expect(parse(text) == nil, "\(text)")
@@ -112,6 +122,8 @@ private let samantha = store["samantha"]!, jarvis = store["jarvis"]!, alfred = s
         ("Right click on Budget", .click(.label("Budget"), .right)),
         ("Click on the Sign in button.", .click(.label("Sign in"), .left)),
         ("Click Terms and conditions", .click(.label("Terms and conditions"), .left)),
+        ("Click ask first.", .click(.label("ask first"), .left)),
+        ("Click delete all 300 rows", .click(.label("delete all 300 rows"), .left)),
         ("Click.", .click(.pointer, .left)),
         ("Can you please scroll down?", .scroll(.down, .normal)),
         ("Press Enter.", .key(KeyCombo([], "return"), times: 1)),
@@ -150,7 +162,8 @@ private let samantha = store["samantha"]!, jarvis = store["jarvis"]!, alfred = s
         "Open Safari and search for flights to Vienna", "Tell Grok to send the report and then run the tests",
         "Find a good restaurant", "Click the first result", "Open the latest invoice", "Go to the next page", "What's the time?",
         "Copy the table into Numbers", "Write to Dana that I'm late", "Scroll until you find the price", "Go up", "Make it left", "Number", "",
-        "Close the window", "Select the second paragraph", "Move the meeting to the afternoon",
+        "Close the window", "Select the second paragraph", "Move the meeting to the afternoon", "Click that one", "Click on a link",
+        "Click any button", "Press the last one",
     ])
     func everythingElseGoesToTheAI(text: String) { #expect(InstantCommand.parse(text) == nil) }
 

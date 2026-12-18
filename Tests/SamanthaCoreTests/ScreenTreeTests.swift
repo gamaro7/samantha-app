@@ -97,15 +97,17 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
     }
 
     @Test func aHarmlessTitleCantHideWhatAButtonDoes() {
-        var x = 0, help = 0
+        var x = 0, help = 0, ok = 0
         let page = tree {
             let web = $0.add(node("AXWebArea", frame: window))
             x = $0.add(node("AXButton", "X", about: "Delete conversation"), to: web)
             help = $0.add(.init("AXButton", title: "Continue", help: "Pay now", frame: seen), to: web)
+            ok = $0.add(node("AXButton", "OK", about: "Confirm"), to: web)
         }
         #expect(press(x, page) == .ask(.erase))
         #expect(press(help, page) == .ask(.pay))
-        #expect(page.label(x) == "X")
+        #expect(page.label(x) == "Delete conversation", "A button shown as one sign is named by what it does")
+        #expect(page.label(ok) == "OK")
     }
 
     @Test func theDialogAroundAButtonExplainsIt() {
@@ -266,5 +268,16 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
         #expect(snapshot.controls.last.map { "\($0.role) \($0.label)" } == "page News")
         #expect(snapshot.controls(named: "news").isEmpty, "It isn't something to click")
         #expect(page.text(of: 0) == "Rain tomorrow.\nMore inside.")
+    }
+
+    @Test func aNumberIsOnlyAControlNamedExactlyThat() {
+        let keys = tree {
+            let top = $0.add(node("AXWindow", "Calculator", frame: window))
+            for name in ["Row 1", "1", "Row 12"] { $0.add(node("AXButton", name), to: top) }
+        }
+        let snapshot = keys.snapshot(app: "Calculator", window: "", area: window).snapshot
+        #expect(snapshot.controls(named: "1").map(\.label) == ["1"])
+        #expect(snapshot.controls(named: "12").isEmpty)
+        #expect(snapshot.controls(named: "row").map(\.label) == ["Row 1", "Row 12"])
     }
 }

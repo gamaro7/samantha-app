@@ -16,7 +16,7 @@ private let builtIn = URL(filePath: #filePath).deletingLastPathComponent().appen
 
     @Test func nothingIsLost() throws {
         var values = Preferences.Values()
-        (values.shortcut, values.minutesAwake, values.historyDays, values.remembers, values.writesIn) = (.commandShift, 30, 365, false, "Cursor")
+        (values.shortcut, values.minutesAwake, values.historyDays, values.remembers, values.writesIn) = (.controlOptionCommand, 30, 365, false, "Cursor")
         (values.rules.neverSeen, values.rules.onlyApp, values.rules.asksEveryTime) = (["com.example.diary"], "Notes", true)
         #expect(Preferences.read(try JSONEncoder().encode(values)) == values)
     }
@@ -37,6 +37,26 @@ private let builtIn = URL(filePath: #filePath).deletingLastPathComponent().appen
     }
 
     @Test(arguments: ["", "[]", "nonsense"]) func damaged(_ text: String) { #expect(read(text) == nil) }
+}
+
+@Suite struct ShortcutTests {
+    private func macOS(_ enabled: Bool, keyCode: Int = 49, flags: Int) -> [String: Any] {
+        ["61": ["enabled": enabled, "value": ["parameters": [32, keyCode, flags], "type": "standard"]]]
+    }
+
+    @Test func keysThatMacOSHasTurnedOnAreTaken() {
+        let controlOption = 0x40000 | 0x80000
+        #expect(Shortcut.Keys.controlOption.isUsedByMacOS(macOS(true, flags: controlOption)))
+        #expect(Shortcut.Keys.controlOption.isUsedByMacOS(macOS(true, flags: controlOption | 0x800000)))
+        #expect(!Shortcut.Keys.controlOption.isUsedByMacOS(macOS(false, flags: controlOption)))
+        #expect(!Shortcut.Keys.controlOption.isUsedByMacOS(macOS(true, keyCode: 36, flags: controlOption)))
+        #expect(!Shortcut.Keys.controlOptionCommand.isUsedByMacOS(macOS(true, flags: controlOption)))
+        #expect(!Shortcut.Keys.controlOption.isUsedByMacOS(["x": "damaged"]))
+    }
+
+    @Test func everyChoiceIsDifferent() {
+        #expect(Set(Shortcut.Keys.allCases.map(\.flags.rawValue)).count == Shortcut.Keys.allCases.count)
+    }
 }
 
 @MainActor @Suite struct UpdatesTests {

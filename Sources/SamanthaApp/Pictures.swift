@@ -51,7 +51,7 @@ package enum Pictures {
         let problem = AISettings.describe(BrainError.keyRejected)
         let busy = AISettings(picture: Connection(.deepSeek), connected: [.deepSeek], draft: Connection(.openAI), problem: problem)
 
-        var pictures = SettingsPane.allCases.map { pane in
+        var pictures = SettingsPane.allCases.filter { $0 != .learned }.map { pane in
             let place = SettingsWindow.Place()
             place.pane = pane
             return ("settings-\(pane.rawValue.lowercased())", draw(SettingsView(model: model, place: place), scheme))
@@ -80,6 +80,14 @@ package enum Pictures {
             MemoryNote(from: at(14, 0, daysAgo: 6), to: at(14, 5, daysAgo: 6), text: "The user’s sister Ana lands at six on Friday. Added a reminder to leave at five."),
             MemoryNote(from: at(18, 4, daysAgo: 1), to: at(18, 5, daysAgo: 1), text: "The user’s usual coffee is a flat white with oat milk. The order failed because the shop was closed until eight."),
         ]
+        let lessons = [
+            Lesson(when: "text Ana", how: "use WhatsApp", isTaught: true, at: at(9, 40)),
+            Lesson(when: "my list", how: "the Shopping note in Notes", isTaught: true, at: at(20, 10, daysAgo: 3)),
+            Lesson(when: "Turn on dark mode", how: "Opened System Settings, Pressed Appearance in System Settings, Pressed Dark in System Settings", isTaught: false, at: at(19, 45, daysAgo: 1)),
+        ]
+        let troubles = [History.Trouble(at: at(18, 5, daysAgo: 1), said: "Order my usual coffee", step: "Pressed Order in Coffee Shop", problem: "The shop is closed until eight.")]
+        let learned = LearnedPane(model: model, preferences: model.preferences, lessons: lessons, troubles: troubles)
+        pictures.append(("settings-learned", draw(learned.frame(width: 550, height: 520), scheme)))
         for tab in HistoryTab.allCases {
             let place = HistoryWindow.Place()
             place.tab = tab

@@ -1,6 +1,12 @@
 import Foundation
 import Testing
 @testable import SamanthaBrain
+@testable import SamanthaCore
+
+let actingInput = TurnInput(
+    instructions: "fixed", history: [.init(.user, "Screen\nx\n\nUser said\n\"go\""), .init(.assistant, "say \"Hi.\"\npress #3")],
+    text: "Screen\ny\n\nResults\npress #3: done\n\nUser said\n\"go\"", screenshot: .init(jpeg: Data([1, 2, 3])), tools: .mac)
+let badPress = CommandParser.Refusal(line: "press {}", reason: "press needs control: The control's number from the Controls list")
 
 final class FakeServer: URLProtocol, @unchecked Sendable {
     struct Reply { var status = 200; var headers: [String: String] = [:]; var chunks: [String] = [] }
@@ -33,10 +39,10 @@ private func brain(_ reply: FakeServer.Reply, model: ClaudeBrain.Model = .haiku,
     ClaudeBrain(model: model, thinking: thinking, events: EventStream(session: FakeServer.session(reply)), key: { "test" })
 }
 
-private func collect(_ brain: ClaudeBrain) async -> (events: [BrainEvent], error: BrainError?) {
+private func collect(_ brain: ClaudeBrain, _ input: TurnInput = TurnInput(instructions: "i", text: "t")) async -> (events: [BrainEvent], error: BrainError?) {
     var events: [BrainEvent] = []
     do {
-        for try await event in brain.turn(TurnInput(instructions: "i", text: "t")) { events.append(event) }
+        for try await event in brain.turn(input) { events.append(event) }
         return (events, nil)
     } catch { return (events, error as? BrainError) }
 }
@@ -57,6 +63,24 @@ private let end = event(#"{"type":"message_stop"}"#)
         let result = await collect(brain(.init(chunks: [start, thinking, text("press"), text(" #1\\n"), stop("end_turn"), end])))
         #expect(result.error == nil)
         #expect(result.events == [.text("press"), .text(" #1\n"), .usage(Usage(input: 915, cachedInput: 900, output: 7))])
+    }
+
+    @Test func toolCallsArriveAsActionsAndTextAsSpeech() async {
+        func block(_ index: Int, _ start: String) -> String { event(#"{"type":"content_block_start","index":\#(index),"content_block":\#(start)}"#) }
+        func json(_ index: Int, _ part: String) -> String {
+            event(#"{"type":"content_block_delta","index":\#(index),"delta":{"type":"input_json_delta","partial_json":"\#(part)"}}"#)
+        }
+        func blockStop(_ index: Int) -> String { event(#"{"type":"content_block_stop","index":\#(index)}"#) }
+        let chunks = [
+            start, block(0, #"{"type":"text","text":""}"#), text("On it."), blockStop(0),
+            block(1, #"{"type":"tool_use","id":"toolu_1","name":"press","input":{}}"#), json(1, #"{\"cont"#), json(1, #"rol\": 3}"#), blockStop(1),
+            block(2, #"{"type":"tool_use","id":"toolu_2","name":"press","input":{}}"#), json(2, "{}"), blockStop(2), stop("tool_use"), end,
+        ]
+        let result = await collect(brain(.init(chunks: chunks)), actingInput)
+        #expect(result.error == nil)
+        #expect(result.events == [
+            .text("say \"On it."), .text("\"\n"), .text("press #3\n"), .refused(badPress), .usage(Usage(input: 915, cachedInput: 900, output: 7)),
+        ])
     }
 
     @Test func aReplyThatDidNotEndNormallyThrows() async {
@@ -98,5 +122,19 @@ private let end = event(#"{"type":"message_stop"}"#)
         #expect(messages.map { $0["role"] as? String } == ["user", "assistant", "user"])
         let content = try #require(messages.last?["content"] as? [[String: Any]])
         #expect(content.map { $0["type"] as? String } == ["image", "text"])
+        #expect(haiku["tools"] == nil)
+    }
+
+    @Test func requestsThatActCarryTheToolsAndThePastCalls() throws {
+        let body = brain(.init()).body(actingInput)
+        #expect((body["tools"] as? [[String: Any]])?.count == Tools.anthropic(.mac).count)
+        let messages = try #require(body["messages"] as? [[String: Any]])
+        #expect(messages.map { $0["role"] as? String } == ["user", "assistant", "user"])
+        let reply = try #require(messages[1]["content"] as? [[String: Any]])
+        #expect(reply.map { $0["type"] as? String } == ["text", "tool_use"] && reply[1]["name"] as? String == "press")
+        let last = try #require(messages[2]["content"] as? [[String: Any]])
+        #expect(last.map { $0["type"] as? String } == ["tool_result", "image", "text"])
+        #expect(last[0]["tool_use_id"] as? String == reply[1]["id"] as? String && last[0]["content"] as? String == "done")
+        #expect(last[2]["text"] as? String == "Screen\ny\n\nUser said\n\"go\"")
     }
 }

@@ -5,25 +5,6 @@ import SamanthaSession
 import SamanthaTesting
 
 enum HostileBench {
-    private actor Mute: Voice, SamanthaCore.Ears {
-        private var count = 0
-        nonisolated let events: AsyncStream<VoiceEvent>
-        private let send: AsyncStream<VoiceEvent>.Continuation
-
-        init() { (events, send) = AsyncStream.makeStream() }
-        func say(_ sentence: String, as voice: String) {
-            count += 1
-            send.yield(.began(sentence))
-            send.yield(.finished(count: count))
-        }
-        func skip() {}
-        func stop() {}
-        func hold(_ on: Bool) {}
-        func attend(_ attention: Attention) {}
-        func startOver() {}
-        func finishNow() {}
-    }
-
     static func run(_ options: Options) async throws {
         let (brain, name) = try Connections.brain(options)
         let profiles = try Stage.store().profiles

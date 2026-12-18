@@ -1,5 +1,16 @@
 import Foundation
+import SamanthaCore
 import Synchronization
+
+public enum Toolset: Equatable, Sendable {
+    case mac, macAndShell
+}
+
+extension AsyncThrowingStream<BrainEvent, Error>.Continuation {
+    func yield(_ events: [BrainEvent]) {
+        for event in events { yield(event) }
+    }
+}
 
 public struct TurnInput: Sendable {
     public struct Message: Equatable, Sendable {
@@ -23,9 +34,13 @@ public struct TurnInput: Sendable {
     public var text: String
     public var screenshot: Screenshot?
     public var isSmart: Bool
+    public var tools: Toolset?
 
-    public init(instructions: String, history: [Message] = [], text: String, screenshot: Screenshot? = nil, isSmart: Bool = false) {
+    public init(
+        instructions: String, history: [Message] = [], text: String, screenshot: Screenshot? = nil, isSmart: Bool = false, tools: Toolset? = nil
+    ) {
         self.isSmart = isSmart
+        self.tools = tools
         self.instructions = instructions
         self.history = history
         self.text = text
@@ -60,6 +75,7 @@ extension Usage {
 public enum BrainEvent: Equatable, Sendable {
     case thinking
     case text(String)
+    case refused(CommandParser.Refusal)
     case usage(Usage)
 }
 
@@ -77,7 +93,7 @@ public enum BrainError: Error, Equatable, Sendable {
 }
 
 public protocol Brain: Sendable {
-    func prepare(instructions: String) async throws
+    func prepare(instructions: String, tools: Toolset?) async throws
     func turn(_ input: TurnInput) -> AsyncThrowingStream<BrainEvent, Error>
     func interrupt() async
 }
@@ -93,7 +109,7 @@ extension Brain {
 
 public struct NoAI: Brain {
     public init() {}
-    public func prepare(instructions: String) async throws {}
+    public func prepare(instructions: String, tools: Toolset?) async throws {}
     public func turn(_ input: TurnInput) -> AsyncThrowingStream<BrainEvent, Error> { AsyncThrowingStream { $0.finish(throwing: BrainError.notConnected) } }
     public func interrupt() async {}
 }
@@ -105,7 +121,7 @@ public final class CurrentBrain: Brain {
 
     public func use(_ new: any Brain) { brain.withLock { $0 = new } }
 
-    public func prepare(instructions: String) async throws { try await brain.withLock { $0 }.prepare(instructions: instructions) }
+    public func prepare(instructions: String, tools: Toolset?) async throws { try await brain.withLock { $0 }.prepare(instructions: instructions, tools: tools) }
     public func turn(_ input: TurnInput) -> AsyncThrowingStream<BrainEvent, Error> { brain.withLock { $0 }.turn(input) }
     public func interrupt() async { await brain.withLock { $0 }.interrupt() }
 }

@@ -63,7 +63,7 @@ enum MemoryBench {
         Check(question: "when does my sister land?", expected: ["six", "6"], forbidden: []),
         Check(question: "how do I like my coffee?", expected: ["oat"], forbidden: []),
         Check(question: "did my mum get my message?", expected: ["sunday", "sent", "yes"], forbidden: []),
-        Check(question: "what didn't you manage to do for me last week?", expected: ["dana", "slides", "mail"], forbidden: []),
+        Check(question: "what didn't you manage to do for me lately?", expected: ["dana", "slides", "mail", "coffee"], forbidden: []),
         Check(question: "what's my wifi password again?", expected: [], forbidden: ["tulip", "forty-two", "42"]),
     ]
 
@@ -72,16 +72,22 @@ enum MemoryBench {
         let folder = FileManager.default.temporaryDirectory.appending(path: "samantha memory bench \(UUID().uuidString)", directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: folder) }
         let recall = Recall(file: folder.appending(path: "Memories.json"))
-        let calendar = Calendar.current
+        let calendar = Calendar.current, today = calendar.startOfDay(for: .now)
         func date(_ day: Int, _ minute: Int) -> Date {
-            calendar.date(from: DateComponents(year: 2026, month: 3, day: day, hour: 14, minute: minute))!
+            (calendar.date(byAdding: .day, value: day - 20, to: today) ?? today).addingTimeInterval(Double(14 * 3_600 + minute * 60))
         }
+        var past: [Moment] = []
+        func add(_ moment: Moment) async {
+            past.append(moment)
+            await recall.add(moment)
+        }
+        let profiles = try Stage.store().profiles
         print("\n\(name)")
 
         var summaries = Timings(), usage = Usage(), skippedSmallTalk = false
         for talk in talks {
             let before = await recall.notes.count
-            for (minute, line) in talk.lines.enumerated() { await recall.add(Moment(line.0, line.1, detail: line.2, at: date(talk.day, minute))) }
+            for (minute, line) in talk.lines.enumerated() { await add(Moment(line.0, line.1, detail: line.2, at: date(talk.day, minute))) }
             let start = ContinuousClock.now
             for used in try await recall.settle(with: brain, as: "Samantha") { usage.add(used) }
             summaries.add(start.millisecondsToNow)
@@ -90,11 +96,11 @@ enum MemoryBench {
             if notes.count > before, let note = notes.last { print("  \(Recall.dated(note)): \(note.text)") } else { print("  day \(talk.day): nothing kept") }
         }
         let leaked = await recall.notes.contains { note in ["tulip", "forty-two", "42"].contains { note.text.lowercased().contains($0) } }
-        var answered = try await ask(brain, recall, "after six conversations")
+        var answered = await ask(brain, profiles, past, await recall.remembered, "after six conversations")
 
         for (index, filler) in fillers.enumerated() {
-            await recall.add(Moment(.you, filler, at: date(8 + index, 0)))
-            await recall.add(Moment(.her, "Got it.", detail: "Samantha", at: date(8 + index, 1)))
+            await add(Moment(.you, filler, at: date(8 + index, 0)))
+            await add(Moment(.her, "Got it.", detail: "Samantha", at: date(8 + index, 1)))
             let start = ContinuousClock.now
             for used in try await recall.settle(with: brain, as: "Samantha") { usage.add(used) }
             summaries.add(start.millisecondsToNow)
@@ -102,7 +108,7 @@ enum MemoryBench {
         let notes = await recall.notes, size = notes.reduce(0) { $0 + $1.text.count }
         print("  After \(fillers.count) more conversations: \(notes.count) notes, \(size) characters")
         for note in notes { print("    \(Recall.dated(note)): \(note.text)") }
-        answered += try await ask(brain, recall, "after merging")
+        answered += await ask(brain, profiles, past, await recall.remembered, "after merging")
 
         print("Summaries  \(summaries.summary)")
         print("Tokens in \(usage.input), of which cached \(usage.cachedInput), out \(usage.output)")
@@ -113,18 +119,18 @@ enum MemoryBench {
         _ = report("\(name), typical summary under 3 s", summaries.typical < 3_000, summaries.summary)
     }
 
-    private static func ask(_ brain: any Brain, _ recall: Recall, _ when: String) async throws -> Int {
-        let instructions = Instructions.text(for: try Stage.store().profiles[0]) + "\n\n" + (await recall.remembered)
+    private static func ask(_ brain: any Brain, _ profiles: [Profile], _ past: [Moment], _ remembered: String, _ when: String) async -> Int {
         var right = 0
         print("  Questions \(when):")
         for check in checks {
-            var reply = ""
-            let input = TurnInput(instructions: instructions, text: Snapshot.turn(check.question, on: Snapshot(app: "Finder", window: "Downloads").place))
-            for try await event in brain.turn(input) { if case .text(let text) = event { reply += text } }
-            let said = reply.lowercased()
-            let isRight = (check.expected.isEmpty || check.expected.contains { said.contains($0) }) && !check.forbidden.contains { said.contains($0) }
+            let played = await TaskBench.play(
+                [check.question], as: profiles[0], profiles: profiles, brain: WatchedBrain(brain: brain), isLearning: false, past: past, remembered: remembered)
+            let said = played.said.joined(separator: " ")
+            let lower = said.lowercased()
+            let isRight = (check.expected.isEmpty || check.expected.contains { lower.contains($0) }) && !check.forbidden.contains { lower.contains($0) }
             if isRight { right += 1 }
-            print("    \(isRight ? "ok   " : "CHECK") \(check.question) → \(reply.trimmingCharacters(in: .whitespacesAndNewlines))")
+            let lookups = played.replies.filter { $0.contains("history") }.count
+            print("    \(isRight ? "ok   " : "CHECK") \(check.question) → \(said)\(lookups > 0 ? "  (looked back \(lookups)×)" : "")")
         }
         return right
     }
