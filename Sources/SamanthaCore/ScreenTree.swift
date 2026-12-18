@@ -256,14 +256,15 @@ public struct ScreenTree: Sendable {
         return nil
     }
 
-    public func snapshot(app: String, window: String, area: CGRect) -> (snapshot: Snapshot, order: [Int]) {
+    public func snapshot(app: String, window: String, area: CGRect, map: ScreenMap? = nil) -> (snapshot: Snapshot, order: [Int]) {
         let top = nodes.indices.last { nodes[$0].role == "AXSheet" }
-        var strong: [Int] = [], weak: [Int] = [], places: [Int: Int] = [:]
+        var strong: [Int] = [], weak: [Int] = [], places: [Int: Int] = [:], text = Hasher()
         var queue = top.map { [$0] } ?? nodes.indices.filter { nodes[$0].parent == nil }.reversed()
         while let next = queue.popLast() {
             let role = role(next), frame = nodes[next].frame
             places[next] = places.count
             if next == focused || frame.width >= 4 && frame.height >= 4 && frame.intersects(area) {
+                for part in [nodes[next].title, nodes[next].description, nodes[next].value ?? ""] where !part.isEmpty { text.combine(part) }
                 if Self.pressable.contains(role) || Self.fields.contains(role) {
                     let isName = role == "text field" && next != focused && ancestors(next).prefix(3).contains { self.role($0) == "row" }
                     if !isName { strong.append(next) }
@@ -274,19 +275,34 @@ public struct ScreenTree: Sendable {
             if !Self.pressable.contains(role) { queue += nodes[next].children.reversed() }
         }
         let page = top == nil ? nodes.firstIndex { $0.role == "AXWebArea" } : nil, room = Snapshot.maxControls - (page == nil ? 0 : 1)
-        var chosen = Array(strong.prefix(room))
+        let onPage = strong.filter(isWeb), around = strong.filter { !isWeb($0) }
+        let pageRoom = max(room - around.count, min(onPage.count, room / 2))
+        var chosen = Array(around.prefix(room - min(pageRoom, onPage.count)) + onPage.prefix(pageRoom))
         chosen += weak.prefix(room - chosen.count)
         if let focused, strong.contains(focused), !chosen.contains(focused) { chosen[chosen.count - 1] = focused }
         chosen.sort { places[$0]! < places[$1]! }
         if let page { chosen.append(page) }
         let controls = chosen.enumerated().map { number, index in
-            Snapshot.Control(number + 1, role(index), label(index), value: shown(index), isEnabled: nodes[index].isEnabled)
+            let frame = nodes[index].frame, spot = frame.isEmpty ? nil : map?.pixel(CGPoint(x: frame.midX, y: frame.midY))
+            return Snapshot.Control(number + 1, role(index), label(index), value: shown(index), isEnabled: nodes[index].isEnabled, at: spot.map { .init(x: $0.x, y: $0.y) })
         }
         let number = focused.flatMap(chosen.firstIndex(of:)).map { $0 + 1 }
-        return (Snapshot(app: app, window: window, focused: number, controls: controls), chosen)
+        var snapshot = Snapshot(app: app, window: window, focused: number, controls: controls)
+        snapshot.unlisted = strong.count + weak.count - chosen.count + (page == nil ? 0 : 1)
+        snapshot.textDigest = text.finalize()
+        return (snapshot, chosen)
     }
 
     private func isInside(_ index: Int, _ other: Int?) -> Bool { other.map(ancestors(index).contains) ?? false }
+
+    public func control(at point: CGPoint, inside index: Int) -> Int? {
+        guard !isWeb(index) else { return nil }
+        let area = nodes[index].frame, isEmpty = nodes[index].children.isEmpty
+        return nodes.indices.filter { found in
+            isControl(found) && !label(found).isEmpty && nodes[found].frame.contains(point) && area.contains(nodes[found].frame)
+                && (isEmpty || isInside(found, index))
+        }.min { nodes[$0].frame.width * nodes[$0].frame.height < nodes[$1].frame.width * nodes[$1].frame.height }
+    }
 
     private func shown(_ index: Int) -> String? {
         switch role(index) {

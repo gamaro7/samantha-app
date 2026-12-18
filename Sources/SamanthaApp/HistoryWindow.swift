@@ -66,10 +66,10 @@ private struct Conversations: View {
     var body: some View {
         VStack(spacing: 0) {
             if model.preferences.values.historyDays == 0, days?.isEmpty != false {
-                Empty("History is off", "clock", "Turn it on in Settings, Privacy, to see what you said and what she did, day by day.", "Privacy Settings") { model.openSettings(.privacy) }
+                Empty("History is off", "clock", "Turn it on in Settings, Privacy, to see your conversations and actions, day by day.", "Privacy Settings") { model.openSettings(.privacy) }
             } else if let days, days.isEmpty {
                 if search.isEmpty {
-                    Empty("Nothing yet", "clock", "What you say, what she answers and what she does will appear here, day by day.")
+                    Empty("Nothing yet", "clock", "What you ask, the replies and every action will appear here, day by day.")
                 } else {
                     ContentUnavailableView.search(text: search)
                 }
@@ -115,7 +115,7 @@ private struct Conversations: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Every day of conversations and actions is deleted from this Mac. Her memories stay until you forget them.")
+            Text("Every day of conversations and actions is deleted from this Mac. Memories stay until you forget them.")
         }
     }
 
@@ -159,10 +159,10 @@ private struct MomentRow: View {
     private var who: String {
         switch moment.kind {
         case .you: moment.detail == "Typed" ? "You typed" : "You said"
-        case .her: moment.detail ?? "She said"
+        case .her: moment.by ?? "Reply"
         case .did: "Done"
         case .failed: "Didn’t work"
-        case .question: "She asked"
+        case .question: moment.by.map { "\($0) asked" } ?? "Question"
         }
     }
 
@@ -210,9 +210,9 @@ private struct Memories: View {
         VStack(spacing: 0) {
             if let notes, notes.isEmpty {
                 if model.preferences.values.remembers {
-                    Empty("No memories yet", "brain", "When a conversation ends, \(model.status.profile.name) keeps a short note of it here, so she can pick up where you left off.")
+                    Empty("No memories yet", "brain", "When a conversation ends, \(model.status.profile.name) keeps a short note of it here, so \(model.status.profile.pronouns.subject) can pick up where you left off.")
                 } else {
-                    Empty("Memory is off", "brain", "Turn it on in Settings, Privacy, so she remembers past conversations.", "Privacy Settings") { model.openSettings(.privacy) }
+                    Empty("Memory is off", "brain", "Turn it on in Settings, Privacy, so \(model.status.profile.name) remembers past conversations.", "Privacy Settings") { model.openSettings(.privacy) }
                 }
             } else if let notes {
                 List {
@@ -229,7 +229,7 @@ private struct Memories: View {
                             .padding(.vertical, 4)
                         }
                     } footer: {
-                        Text(model.preferences.values.remembers ? "These notes go to your AI with each request, so she remembers. Forget any you’d rather she didn’t know." : "Memory is off, so these notes aren’t used.")
+                        Text(model.preferences.values.remembers ? "These notes go to your AI with each request, so \(model.status.profile.name) remembers. Forget any you’d rather keep to yourself." : "Memory is off, so these notes aren’t used.")
                     }
                 }
                 .listStyle(.inset)
@@ -244,11 +244,11 @@ private struct Memories: View {
             .padding(12)
         }
         .task(id: model.pastChanged) { if !isPicture { notes = await model.recall.notes } }
-        .alert("Forget everything she remembers?", isPresented: $isForgetting) {
+        .alert("Forget every memory?", isPresented: $isForgetting) {
             Button("Forget All", role: .destructive) { Task { await model.forget(nil) } }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Her notes from past conversations are deleted. Your history stays.")
+            Text("Notes from past conversations are deleted. Your history stays.")
         }
     }
 }

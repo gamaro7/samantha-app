@@ -65,7 +65,7 @@ struct SettingsView: View {
                 case .profiles: ProfilesPane(model: model, preferences: model.preferences)
                 case .voice: VoicePane(model: model, preferences: model.preferences)
                 case .ai: AIPane(ai: model.ai, spent: model.spent)
-                case .control: ControlPane(preferences: model.preferences)
+                case .control: ControlPane(preferences: model.preferences, pronouns: model.status.profile.pronouns)
                 case .learned: LearnedPane(model: model, preferences: model.preferences)
                 case .permissions: PermissionList(bringForward: place.bringForward, isInSettings: true)
                 case .privacy: PrivacyPane(model: model, preferences: model.preferences)

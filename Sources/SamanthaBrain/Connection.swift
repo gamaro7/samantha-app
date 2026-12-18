@@ -18,6 +18,14 @@ public struct Connection: Codable, Equatable, Sendable {
         }
     }
 
+    public var server: URL {
+        switch provider {
+        case .claude: ClaudeBrain.endpoint
+        case .deepSeek: CompatibleBrain.Server.deepSeek.base
+        case .openAI: CompatibleBrain.Server.openAI.base
+        }
+    }
+
     public func brain(key typed: String? = nil, keychain: Keychain = Keychain()) -> any Brain {
         let account = keyAccount
         let key: @Sendable () throws -> String = {

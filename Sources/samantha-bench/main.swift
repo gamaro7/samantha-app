@@ -7,7 +7,7 @@ Without permissions:
   parakeet  [--units ane|gpu] [--runs 200]                     final-pass time on 2 to 5 s of speech
   kokoro    [--version v3|legacy] [--count 500] [--split off]   first audio, stability and voices
   talk      [--connection fake|claude|deepseek|openai] [--runs 3]
-            [--delay 600] [--model …] [--thinking off|lowEffort]
+            [--model …] [--thinking off|lowEffort]
                                                                 30 spoken questions, last sound to first answer
   interrupt                                                     20 times talking over her
   switch                                                        "Switch to Jarvis", and whether he remembers
@@ -18,24 +18,30 @@ Without permissions:
   falsewakes [--hours 8]                                        other people talking for hours
   idle                                                          processor time while nobody speaks
   queue                                                         skipping and changing devices at random moments
-  downloads                                                     cut off, damaged, offline and full disk
+  downloads [--all]                                             cut off, damaged, offline and full disk. --all also fetches every model, 1.3 GB
   pictures  --to FOLDER                                         the pill in every state, as images
   icon      --to FOLDER.iconset                                 the app icon at every size, for iconutil
   dmg-background --to FOLDER                                    the disk image window, at 1x and 2x
   readme-pictures --to FOLDER                                   the animation and the pills shown in the README
+  network   --connection claude|deepseek|openai                 the round trip to the AI and the connection's speed. Every test that uses an AI starts with it
 
 From the signed developer tool, `make bench-app`. It reads the key saved in Samantha's settings, and needs its own permissions:
-  ai        --connection deepseek|openai [--model fast|smart]   20 turns with the tools
+  ai        --connection deepseek|openai [--model fast|smart] [--picture FILE]
+                                                                20 turns with the tools, with a screenshot every turn if given
   ai        --connection claude [--model haiku|sonnet|opus] [--thinking both]
   check     --connection claude|deepseek|openai                 one small request, to check the key
   memory    --connection … [--model …]                          six conversations kept as notes, merged, then recalled
   hostile   --connection … [--model …]                          30 pages that give orders, with a user who says no
-  tasks     --connection … [--model …] [--as samantha|jarvis|both] [--times N] [--case NAME] [--show all] [--learning off]
+  tasks     --connection … [--model …] [--as samantha|jarvis|alfred|both|all] [--times N] [--case NAME] [--show all] [--learning off]
+            [--context short|long] [--speaking "an extra speaking rule"]
                                                                 whole tasks on a simulated Mac, checked by what really happened
   echo      [--device NAME] [--cues 20] [--minutes 10]          interrupting her over music
   e2e                                                           clicks, keys, questions, stop and takeover in a dummy app
+  seeing    --connection … [--model …] [--times 2] [--save FOLDER] [--show all]
+                                                                the AI works the dummy app from real screenshots, and without them
   probe     [--app NAME] [--dump]                               find, fill and check the input of other apps
 
+  --connection fake [--delay MS]                                a stand-in AI with no key, to check a test runs
   --log FILE                                                    write the results to a file
 """
 
@@ -45,6 +51,8 @@ if !log.isEmpty { freopen(log, "w", stdout); dup2(fileno(stdout), fileno(stderr)
 setvbuf(stdout, nil, _IOLBF, 0)
 
 let command = options.command
+let usesTheAI: Set<String> = ["talk", "ai", "hostile", "tasks", "memory"]
+if usesTheAI.contains(command ?? "") { await ConnectionSpeed.show(options) }
 do {
     switch command {
     case "parakeet": try await ParakeetBench.run(options)
@@ -59,11 +67,12 @@ do {
     case "falsewakes": try await HearingBench.falseWakes(options)
     case "idle": try await HearingBench.idle()
     case "queue": try await QueueBench.run()
-    case "downloads": try await DownloadBench.run()
+    case "downloads": try await DownloadBench.run(options)
     case "pictures": try drawPictures(to: URL(filePath: options.string("to", ".")))
     case "icon": try drawIcon(to: URL(filePath: options.string("to", "AppIcon.iconset")))
     case "dmg-background": try drawDiskImageBackground(to: URL(filePath: options.string("to", ".")))
     case "readme-pictures": try drawReadmePictures(to: URL(filePath: options.string("to", ".")))
+    case "network": await ConnectionSpeed.show(options)
     case "icon-poses":
         let numbers = { (key: String, fallback: String) in options.string(key, fallback).split(separator: ",").compactMap { Double($0) } }
         try drawIconPoses(to: URL(filePath: options.string("to", ".")), turns: numbers("turns", "0,0.3,0.6,0.9,1.2"), tilts: numbers("tilts", "0.2,0.42"))
@@ -75,7 +84,12 @@ do {
     case "hostile": try await HostileBench.run(options)
     case "tasks": try await TaskBench.run(options)
     case "memory": try await MemoryBench.run(options)
-    case "e2e": EndToEnd.start()
+    case "e2e": EndToEnd.start(EndToEnd.run)
+    case "seeing":
+        EndToEnd.start {
+            await ConnectionSpeed.show(options)
+            try await SeeingBench.run(options)
+        }
     case "probe": try await AppProbe.run(options)
     case "echo":
         CueWindow.open { cue in

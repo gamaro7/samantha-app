@@ -17,7 +17,7 @@ package enum Pictures {
             Pill(.problem, "No internet. Instant commands still work.", button: .dismiss),
             Pill(.acting, "Downloading my ears and voice", detail: "212 of 920 MB, once only", fraction: 0.23),
             AppModel.Problem.microphoneRefused.pill,
-            Pill(asking: Question("Send this to Priya in Messages?", detail: "Running ten minutes late. Start without me.", yes: "Send", no: "Don’t send")),
+            Pill(asking: Question("Send this to Amy in Messages?", detail: "Running ten minutes late. Start without me.", yes: "Send", no: "Don’t send")),
             Pill(asking: Question("Delete “Budget 2025.xlsx”?", yes: "Delete", no: "Keep it", needsHand: true)),
             Pill(.acting, "Typing in Search", detail: "Step 3", button: .stop),
             Pill(.paused, "Paused while you use the Mac", button: .carryOn),
@@ -63,16 +63,16 @@ package enum Pictures {
         func at(_ hour: Int, _ minute: Int, daysAgo: Int = 0) -> Date { today.addingTimeInterval(Double(((hour - daysAgo * 24) * 60 + minute) * 60)) }
         let days = [
             History.Day(date: today, moments: [
-                Moment(.her, "Done. Ana has it.", detail: "Jarvis", at: at(9, 42)),
-                Moment(.did, "Sent a message in WhatsApp", at: at(9, 42)),
-                Moment(.question, "Send the message to Ana in WhatsApp?", detail: "Yes", at: at(9, 41)),
-                Moment(.did, "Wrote in WhatsApp", at: at(9, 41)),
+                Moment(.her, "Done. Ana has it.", by: "Jarvis", at: at(9, 42)),
+                Moment(.did, "Sent a message in WhatsApp", by: "Jarvis", at: at(9, 42)),
+                Moment(.question, "Send the message to Ana in WhatsApp?", detail: "Yes", by: "Jarvis", at: at(9, 41)),
+                Moment(.did, "Wrote in WhatsApp", by: "Jarvis", at: at(9, 41)),
                 Moment(.you, "Tell Ana I’m running ten minutes late", at: at(9, 41)),
                 Moment(.did, "Opened Safari", at: at(9, 12)),
             ]),
             History.Day(date: today.addingTimeInterval(-86_400), moments: [
-                Moment(.her, "The shop is closed until eight, so I couldn’t order it.", detail: "Samantha", at: at(18, 5, daysAgo: 1)),
-                Moment(.failed, "Pressed Order", detail: "The shop is closed until eight.", at: at(18, 5, daysAgo: 1)),
+                Moment(.her, "The shop is closed until eight, so I couldn’t order it.", by: "Samantha", at: at(18, 5, daysAgo: 1)),
+                Moment(.failed, "Pressed Order", detail: "The shop is closed until eight.", by: "Samantha", at: at(18, 5, daysAgo: 1)),
                 Moment(.you, "Order my usual coffee", detail: "Typed", at: at(18, 4, daysAgo: 1)),
             ]),
         ]
@@ -118,8 +118,8 @@ package enum Pictures {
 
     package static func showcase(_ profile: Profile) -> Data? {
         let pills: [Pill] = [
-            Pill(hearing: LiveText(final: "Tell Priya I’m running ten minutes late")),
-            Pill(asking: Question("Send this to Priya in Messages?", detail: "Running ten minutes late. Start without me.", yes: "Send", no: "Don’t send")),
+            Pill(hearing: LiveText(final: "Tell Amy I’m running ten minutes late")),
+            Pill(asking: Question("Send this to Amy in Messages?", detail: "Running ten minutes late. Start without me.", yes: "Send", no: "Don’t send")),
             Pill(.speaking, "Sent. She’ll know before the meeting starts.", button: .skip),
         ]
         let scene = VStack(spacing: 18) {

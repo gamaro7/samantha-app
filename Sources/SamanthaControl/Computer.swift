@@ -29,7 +29,12 @@ public actor Computer: Hands {
         func isSame(as other: Aim) -> Bool {
             func close(_ context: ActionContext) -> ActionContext {
                 var context = context
-                for part in [\ActionContext.target, \.focus, \.destination, \.defaultButton] { context[keyPath: part]?.further = "" }
+                for part in [\ActionContext.target, \.focus, \.destination, \.defaultButton] {
+                    guard var target = context[keyPath: part] else { continue }
+                    (target.nearby, target.further, target.isCut) = ("", "", false)
+                    if target.role == Snapshot.page { target.label = "" }
+                    context[keyPath: part] = target
+                }
                 return context
             }
             return app.pid == other.app.pid && window == other.window && action == other.action && element == other.element && selection == other.selection
@@ -157,6 +162,8 @@ public actor Computer: Hands {
         if gate.rules.isSlow { try await Task.sleep(for: .milliseconds(400)) }
     }
 
+    private static func neverLooked(_ app: App) -> Problem { Problem("\(app.name) is an app I never look at.") }
+
     private func isNeverSeen(_ app: App) -> Bool {
         ScreenCapture.passwordManagers.union(gate.rules.neverSeen).contains { ScreenCapture.belongs(app.bundle, to: $0) }
     }
@@ -187,7 +194,7 @@ public actor Computer: Hands {
         self.early = nil
         guard !isNeverSeen(app) else {
             shown = nil
-            throw Problem("\(app.name) is an app I never look at.")
+            throw Self.neverLooked(app)
         }
         var shown: Shown?
         if let early, early.app == app, .now - early.at < age, let found = await early.reading.value,
@@ -222,9 +229,10 @@ public actor Computer: Hands {
         return Shown(app: app, reading: reading, order: reading.tree.snapshot(app: app.name, window: "", area: area).order)
     }
 
-    public func photograph() async throws -> Photograph {
+    public func photograph(longEdge: Int) async throws -> Photograph {
+        picture = nil
         let app = try await frontApp()
-        let taken = try await ScreenCapture.take(showing: window(of: app)?.frame ?? .zero, hidden: gate.rules.neverSeen)
+        let taken = try await ScreenCapture.take(showing: window(of: app)?.frame ?? .zero, longEdge: longEdge, hidden: gate.rules.neverSeen)
         picture = taken.map
         return Photograph(jpeg: taken.jpeg, width: taken.map.width, height: taken.map.height)
     }
@@ -244,7 +252,7 @@ public actor Computer: Hands {
 
     private func snapshot(of shown: Shown) -> Snapshot {
         let window = shown.reading.tree.nodes.first
-        return shown.reading.tree.snapshot(app: shown.app.name, window: window?.title ?? "", area: window?.frame ?? .infinite).snapshot
+        return shown.reading.tree.snapshot(app: shown.app.name, window: window?.title ?? "", area: window?.frame ?? .infinite, map: picture).snapshot
     }
 
     static func wake(_ app: App) {
@@ -469,8 +477,16 @@ public actor Computer: Hands {
     private func under(_ point: CGPoint) async throws -> (App, AXElement) {
         guard let pid = await Desktop.owner(at: point), let app = await Desktop.app(pid) else { throw Problem("There is nothing there.") }
         guard !app.isSamantha else { throw Problem("I don't control my own windows.") }
+        guard !isNeverSeen(app) else { throw Self.neverLooked(app) }
         guard let element = app.element.element(at: point) else { throw Problem("\(app.name) isn't responding.") }
-        return (app, element)
+        return (app, named(at: point, under: element, in: app) ?? element)
+    }
+
+    private func named(at point: CGPoint, under element: AXElement, in app: App) -> AXElement? {
+        guard let shown, shown.app.pid == app.pid, let hit = shown.reading.index(of: element) else { return nil }
+        let tree = shown.reading.tree
+        guard !tree.isControl(tree.pressed(hit)), let found = tree.control(at: point, inside: hit) else { return nil }
+        return shown.reading.elements[found]
     }
 
     private func aimed(
@@ -686,7 +702,9 @@ public actor Computer: Hands {
         for attempt in 0..<3 {
             let places = aim.point.map { [$0] } ?? element.frame.map { frame in [0.5, 0.25, 0.75, 0.1].map { CGPoint(x: frame.minX + frame.width * $0, y: frame.midY) } } ?? []
             for point in places {
-                guard await Desktop.owner(at: point) == aim.app.pid, let there = aim.app.element.element(at: point), isPart(there, of: element) else { continue }
+                guard await Desktop.owner(at: point) == aim.app.pid, let there = aim.app.element.element(at: point),
+                    isPart(there, of: element) || aim.point != nil && named(at: point, under: there, in: aim.app) == element
+                else { continue }
                 return await fingers.click(point, kind)
             }
             guard aim.point == nil else { break }

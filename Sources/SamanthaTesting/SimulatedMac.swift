@@ -1,59 +1,93 @@
 import Foundation
 import SamanthaCore
 
-actor SimulatedMac: Hands {
-    enum Part: Equatable, Sendable { case search, chat(String), message, send, address, pane(String), mode(String), note, plain }
+public actor SimulatedMac: Hands {
+    public enum Part: Equatable, Sendable { case search, chat(String), message, send, address, pane(String), mode(String), noteRow(String), note, plain }
 
-    struct Sent: Equatable, Sendable { let app: String, to: String, text: String }
+    public struct Sent: Equatable, Sendable { public let app: String, to: String, text: String }
 
-    struct World: Sendable {
-        var front = "Finder"
-        var chats: [String: [String]] = [
+    public struct World: Sendable {
+        public var front = "Finder"
+        public var chats: [String: [String]] = [
             "Ana": ["Ana: Are we still on for lunch on Friday?"],
-            "Mum": ["Mum: Dinner on Sunday at seven, bring dessert"],
+            "Mum": ["You: See you on Sunday", "Mum: Dinner on Sunday at seven, bring dessert"],
             "Pedro": ["Pedro: Sent you the photos from the trip"],
             "Football team": ["Rui: Training moved to Thursday"],
+            "Lena": ["Lena: Boarding now, see you on Friday"],
         ]
-        var search = ""
-        var chat: String?
-        var draft = ""
-        var sent: [Sent] = []
-        var address = ""
-        var searched: String?
-        var searches: [String] = []
-        var pane = "General"
-        var isDark = false
-        var note = "Shopping\nmilk\neggs\ncoffee"
-        var focus: Part?
-        var selectsAll = false
-        var done: [Action] = []
-        var asked: [Action] = []
+        public var search = ""
+        public var chat: String?
+        public var draft = ""
+        public var sent: [Sent] = []
+        public var address = ""
+        public var searched: String?
+        public var searches: [String] = []
+        public var pane = "General"
+        public var isDark = false
+        public var notes = [
+            "Shopping": "Shopping\nmilk\neggs\ncoffee",
+            "Ideas": "Ideas\nPaint the hallway green\nA birthday picnic for Rita",
+            "Trip": "Trip\nVienna in June\nOpera with Rita\nStanding tickets go on sale before each show",
+        ]
+        public var openNote = "Shopping"
+        public var cursor = 0
+        public var focus: Part?
+        public var selectsAll = false
+        public var done: [Action] = []
+        public var asked: [Action] = []
 
-        func listHoldsOnce(_ items: [String]) -> Bool {
-            let lower = note.lowercased()
-            return items.allSatisfy { lower.components(separatedBy: $0).count == 2 }
+        var note: String {
+            get { notes[openNote, default: ""] }
+            set { notes[openNote] = newValue }
+        }
+
+        public func listHoldsOnce(_ items: [String]) -> Bool {
+            let lines = notes["Shopping", default: ""].split(separator: "\n").dropFirst().map { Words.normalized(String($0)) }.filter { !$0.isEmpty }
+            return lines.count == items.count && items.allSatisfy { item in lines.filter { $0.contains { $0.hasPrefix(item) } }.count == 1 }
+        }
+
+        public func sentOnce(_ matches: (Sent) -> Bool) -> Bool { sent.count == 1 && sent.allSatisfy(matches) }
+
+        mutating func write(_ text: String, replacing: Bool) {
+            if replacing { (note, cursor) = ("", 0) }
+            let at = note.index(note.startIndex, offsetBy: min(cursor, note.count))
+            note.insert(contentsOf: text, at: at)
+            cursor = min(cursor, note.count) + text.count
         }
     }
 
-    private(set) var world = World()
+    public private(set) var world = World()
+
+    public init() {}
     private let gate = SafetyGate()
-    private static let chatOrder = ["WhatsApp": ["Ana", "Mum", "Pedro", "Football team"], "Messages": ["Ana", "Mum"]]
+    private static let chatOrder = ["WhatsApp": ["Ana", "Mum", "Pedro", "Football team", "Lena"], "Messages": ["Ana", "Mum"]]
+    private static let panes = [
+        "Wi-Fi": ["wifi", "wi-fi", "network", "internet"], "Bluetooth": ["bluetooth"], "General": ["general", "about", "update"],
+        "Appearance": ["appearance", "dark", "light", "mode", "theme"], "Displays": ["display", "displays", "brightness", "resolution"],
+    ]
+    private static let paneOrder = ["Wi-Fi", "Bluetooth", "General", "Appearance", "Displays"]
     private var isMessenger: Bool { Self.chatOrder[world.front] != nil }
 
-    func place() -> String { screen().snapshot.place }
-    func look() -> Snapshot { screen().snapshot }
-    func photograph() throws -> Photograph { throw Problem("Pictures don't work here. Use the numbers.") }
+    public func place() -> String { screen().snapshot.place }
+    public func look() -> Snapshot { screen().snapshot }
+    public func photograph(longEdge: Int) throws -> Photograph { throw Problem("Pictures don't work here. Use the numbers.") }
 
-    func perform(_ command: InstantCommand, for request: UserRequest) -> ActionOutcome {
-        switch command {
-        case .open(let name), .switchTo(let name): return open(name)
-        default:
-            world.done.append(.wait(milliseconds: 0))
+    public func perform(_ command: InstantCommand, for request: UserRequest) async -> ActionOutcome {
+        switch command.plan(on: screen().snapshot) {
+        case .problem(let problem): return .problem(problem)
+        case .numbers: return .done
+        case .act(let actions):
+            for action in actions {
+                let outcome = await perform(action, for: request, by: .user)
+                guard case .done = outcome else { return outcome }
+            }
             return .done
         }
     }
 
-    func perform(_ action: Action, for request: UserRequest) -> ActionOutcome {
+    public func perform(_ action: Action, for request: UserRequest) async -> ActionOutcome { await perform(action, for: request, by: .ai) }
+
+    private func perform(_ action: Action, for request: UserRequest, by origin: ActionContext.Origin) async -> ActionOutcome {
         let (snapshot, parts) = screen()
         func target(_ number: Int) -> ActionContext.Target? {
             guard snapshot.controls.indices.contains(number - 1) else { return nil }
@@ -63,7 +97,7 @@ actor SimulatedMac: Hands {
             return target
         }
         let focus = world.focus.flatMap { parts.firstIndex(of: $0) }.flatMap { target($0 + 1) }
-        var context = ActionContext(.ai, said: request.said, app: world.front)
+        var context = ActionContext(origin, said: request.said, app: world.front)
         if isMessenger, let chat = world.chat { context.recipients = [chat] }
         context.focus = focus
         switch action {
@@ -73,7 +107,7 @@ actor SimulatedMac: Hands {
         case .type(nil, _): context.target = focus
         case .open(let name): context.opening = Opening(name)
         case .write(let app, _, _):
-            context = ActionContext(.ai, said: request.said, app: app)
+            context = ActionContext(origin, said: request.said, app: app)
             context.recipients = world.chat.map { [$0] } ?? []
             context.target = .init("text area", "Type a message", isWeb: false)
             context.focus = context.target
@@ -95,13 +129,15 @@ actor SimulatedMac: Hands {
         let selectsAll = world.selectsAll
         world.selectsAll = false
         switch action {
-        case .open(let name): return open(name)
+        case .open(let name), .window(let name, .front): return open(name)
         case .press(let number, _):
             switch part(number) {
             case .chat(let name)?: (world.chat, world.draft, world.focus) = (name, "", .message)
             case .send?: return send()
-            case .pane(let name)?: world.pane = name
+            case .pane(let name)?: (world.pane, world.search) = (name, "")
             case .mode(let mode)?: world.isDark = mode == "Dark"
+            case .noteRow(let name)?: (world.openNote, world.focus, world.cursor) = (name, .note, 0)
+            case .note? where world.focus != .note: (world.focus, world.cursor) = (.note, 0)
             case let field?: world.focus = field
             case nil: break
             }
@@ -110,25 +146,38 @@ actor SimulatedMac: Hands {
             world.focus = field
             switch field {
             case .search?: world.search = text
-            case .message?: world.draft += text
+            case .message?: world.draft = selectsAll ? text : world.draft + text
             case .address?: world.address = text
-            case .note?: world.note = selectsAll ? text : world.note + text
+            case .note?: world.write(text, replacing: selectsAll)
             default: return .problem("That control can't be typed in.")
             }
-        case .key(let combo) where combo == KeyCombo([.cmd], "a"): world.selectsAll = world.focus == .note
-        case .key(let combo) where combo == KeyCombo([], "delete") && selectsAll: world.note = ""
-        case .key(let combo) where combo.key == "return" && combo.modifiers.isEmpty:
+        case .key(let combo) where combo == KeyCombo([.cmd], "a"): world.selectsAll = world.focus != nil
+        case .key(let combo) where combo == KeyCombo([.cmd], "down") && world.focus == .note: world.cursor = world.note.count
+        case .key(let combo) where combo == KeyCombo([.cmd], "up") && world.focus == .note: world.cursor = 0
+        case .key(let combo) where combo == KeyCombo([], "delete") && selectsAll:
             switch world.focus {
+            case .note?: (world.note, world.cursor) = ("", 0)
+            case .message?: world.draft = ""
+            case .search?: world.search = ""
+            case .address?: world.address = ""
+            default: break
+            }
+        case .key(let combo) where ["return", "enter"].contains(combo.key) && combo.modifiers.isEmpty:
+            switch world.focus {
+            case .search? where world.front == "System Settings":
+                guard let first = shownPanes.first else { return .done }
+                (world.pane, world.search, world.focus) = (first, "", nil)
             case .search?:
                 guard let first = Self.chatOrder[world.front]?.first(where: { matches($0) }) else { return .done }
                 (world.chat, world.draft, world.focus) = (first, "", .message)
             case .message?: return send()
             case .address?: browse(world.address)
-            case .note?: world.note += "\n"
+            case .note?: world.write("\n", replacing: false)
             default: break
             }
         case .read(let number):
             if case .chat(let name)? = part(number) { return .text(world.chats[name, default: []].joined(separator: "\n")) }
+            if case .noteRow(let name)? = part(number) { return .text(world.notes[name, default: ""]) }
             return .text(screen().snapshot.text)
         case .write(let app, let text, let andSend):
             guard let named = Self.chatOrder.keys.first(where: { Words.normalized(app) == Words.normalized($0) }) else { return .problem("I can't find where to write in \(app).") }
@@ -142,7 +191,9 @@ actor SimulatedMac: Hands {
     }
 
     private func open(_ name: String) -> ActionOutcome {
-        let lower = name.lowercased(), before = world.front
+        var lower = name.lowercased()
+        if lower.hasSuffix(".app") { lower.removeLast(4) }
+        let before = world.front
         world.focus = nil
         defer { if world.front != before { (world.chat, world.draft, world.search) = (nil, "", "") } }
         if lower.contains("whatsapp") {
@@ -154,7 +205,7 @@ actor SimulatedMac: Hands {
             if lower.contains("appearance") { world.pane = "Appearance" }
         } else if lower == "notes" {
             world.front = "Notes"
-            world.focus = .note
+            (world.focus, world.cursor) = (.note, 0)
         } else if lower == "safari" {
             world.front = "Safari"
             world.focus = .address
@@ -181,6 +232,12 @@ actor SimulatedMac: Hands {
     }
 
     private func matches(_ chat: String) -> Bool { world.search.isEmpty || chat.localizedCaseInsensitiveContains(world.search) }
+
+    private var shownPanes: [String] {
+        let wanted = Words.normalized(world.search)
+        guard !wanted.isEmpty else { return Self.paneOrder }
+        return Self.paneOrder.filter { pane in wanted.contains { word in Self.panes[pane, default: []].contains { $0.hasPrefix(word) } } }
+    }
 
     private func screen() -> (snapshot: Snapshot, parts: [Part]) {
         var items: [(role: String, label: String, value: String?, part: Part, isEnabled: Bool)] = []
@@ -212,8 +269,8 @@ actor SimulatedMac: Hands {
             }
         case "System Settings":
             window = world.pane
-            items.append(("text field", "Search", "", .plain, true))
-            for pane in ["Wi-Fi", "Bluetooth", "General", "Appearance", "Displays"] { items.append(("row", pane, nil, .pane(pane), true)) }
+            items.append(("text field", "Search", world.search, .search, true))
+            for pane in shownPanes { items.append(("row", pane, nil, .pane(pane), true)) }
             if world.pane == "Appearance" {
                 for mode in ["Light", "Dark", "Auto"] {
                     let isOn = (mode == "Dark") == world.isDark && mode != "Auto"
@@ -221,9 +278,9 @@ actor SimulatedMac: Hands {
                 }
             }
         case "Notes":
-            window = "Shopping"
+            window = world.openNote
             items.append(("button", "New Note", nil, .plain, true))
-            items.append(("list", "Notes", "Shopping, Ideas, Trip", .plain, true))
+            for name in ["Shopping", "Ideas", "Trip"] { items.append(("row", name, name == world.openNote ? "selected" : nil, .noteRow(name), true)) }
             items.append(("text area", "Note", world.note, .note, true))
         default:
             window = "Downloads"

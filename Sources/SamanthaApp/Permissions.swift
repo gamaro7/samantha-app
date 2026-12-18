@@ -10,7 +10,7 @@ enum Permission: String, CaseIterable {
         switch self {
         case .microphone: "To hear you. Without it, you can still type."
         case .accessibility: "To press buttons and type for you. Without it, I can talk but not act."
-        case .screenRecording: "To see apps that don’t describe their buttons. macOS may ask to reopen the app."
+        case .screenRecording: "To see the screen at each step of a task. macOS may ask to reopen the app."
         }
     }
 

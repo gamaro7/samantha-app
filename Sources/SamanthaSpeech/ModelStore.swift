@@ -20,7 +20,7 @@ public enum ModelStore {
         URL.applicationSupportDirectory.appending(path: "Samantha/Models", directoryHint: .isDirectory)
     }
 
-    static let folders = [VoiceDetector.model, ModelFolder.parakeet, .pronunciation, .kokoro, .kokoroBase, .kokoroVocoder]
+    package static let folders = [VoiceDetector.model, ModelFolder.parakeet, .pronunciation, .kokoro, .kokoroBase, .kokoroVocoder]
 
     package static let roomNeeded = 2_000_000_000
 

@@ -9,14 +9,6 @@ private func brain(_ reply: FakeServer.Reply = .init(), _ server: Server = .deep
     CompatibleBrain(server, isSmart: isSmart, events: EventStream(session: FakeServer.session(reply)), key: { "test" })
 }
 
-private func collect(_ brain: some Brain, _ input: TurnInput = TurnInput(instructions: "i", text: "t")) async -> (events: [BrainEvent], error: BrainError?) {
-    var events: [BrainEvent] = []
-    do {
-        for try await event in brain.turn(input) { events.append(event) }
-        return (events, nil)
-    } catch { return (events, error as? BrainError) }
-}
-
 private func chunk(_ delta: String, _ ending: String = "null", usage: String = "null") -> String {
     "data: {\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\(delta)},\"finish_reason\":\(ending)}],\"usage\":\(usage)}\n\n"
 }

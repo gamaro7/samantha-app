@@ -3,7 +3,7 @@ import SamanthaSpeech
 import Synchronization
 
 enum DownloadBench {
-    static func run() async throws {
+    static func run(_ options: Options) async throws {
         let root = URL.temporaryDirectory.appending(path: "samantha-downloads-\(UUID().uuidString)", directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: root) }
         let folder = ModelFolder.kokoroVocoder
@@ -51,5 +51,14 @@ enum DownloadBench {
         let refetched = Mutex(0)
         try await download(deep: true) { done in refetched.withLock { $0 = max($0, done) } }
         report("Only a damaged file is fetched again", wrong == [largest.path] && refetched.withLock { $0 } == largest.bytes && folder.missing(in: root, deep: true).isEmpty, "\(wrong.count) file")
+
+        guard options.string("all", "") == "true" else { return }
+        let everything = root.appending(path: "everything", directoryHint: .isDirectory), start = ContinuousClock.now
+        let bytes = Mutex(0)
+        try await ModelStore.download(ModelStore.folders, to: everything, deep: true, with: ModelDownload()) { step in bytes.withLock { $0 = step.total } }
+        let wrongFiles = ModelStore.folders.flatMap { $0.missing(in: everything, deep: true) }.count
+        report(
+            "Every model a new Mac needs is there to fetch, with every checksum right", wrongFiles == 0,
+            String(format: "%d MB in %.0f s, %d files wrong", bytes.withLock { $0 } / 1_000_000, (ContinuousClock.now - start).milliseconds / 1_000, wrongFiles))
     }
 }

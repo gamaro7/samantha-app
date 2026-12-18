@@ -1,7 +1,11 @@
 import os
 
+public enum Samantha {
+    public static let identifier = "app.samantha.mac"
+}
+
 extension Logger {
     public static func samantha(_ category: String) -> Logger {
-        Logger(subsystem: "app.samantha.mac", category: category)
+        Logger(subsystem: Samantha.identifier, category: category)
     }
 }

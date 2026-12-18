@@ -7,12 +7,8 @@ enum TalkBench {
     private static func percent(_ part: Int, _ whole: Int) -> Double { Double(part) / Double(max(whole, 1)) * 100 }
 
     static func run(_ options: Options) async throws {
-        let connection = options.string("connection", "fake"), delay = options.int("delay", 600)
-        let brain: any Brain, name: String
-        switch connection {
-        case "fake": (brain, name) = (FakeBrain(delay: .milliseconds(delay)), "fake AI, \(delay) ms")
-        default: (brain, name) = try Connections.brain(options)
-        }
+        let connection = options.string("connection", "fake")
+        let (brain, name) = try Connections.brain(options.with("connection", connection))
         let questions = try await Questions.load()
         let watched = WatchedBrain(brain: brain), log = watched.log
         let stage = try await Stage(brain: watched)

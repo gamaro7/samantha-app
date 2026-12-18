@@ -64,6 +64,8 @@ public enum Words {
 
     static var numberWords: [String] { Array(units.keys) + Array(tens.keys) }
 
+    static func digit(_ word: String) -> Int? { units[word].flatMap { $0 < 10 ? $0 : nil } }
+
     private static let units = Dictionary(uniqueKeysWithValues: [
         "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
         "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen",

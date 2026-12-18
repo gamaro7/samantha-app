@@ -69,9 +69,9 @@ import Testing
 
     @Test func asksAboutWhatIsReallyOnScreen() {
         var c = ActionContext(.ai, said: "", app: "Messages")
-        c.recipients = ["Priya"]
+        c.recipients = ["Amy"]
         let write = Question(about: .write(app: "harmless", text: "Running late", send: true), .send, c)
-        #expect(write.text == "Send this to Priya in Messages?")
+        #expect(write.text == "Send this to Amy in Messages?")
         #expect(write.detail == "Running late")
         #expect(!write.needsHand)
         c.target = .init("button", "Delete\n  everything")

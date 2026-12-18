@@ -1,0 +1,83 @@
+import SamanthaCore
+import Testing
+@testable import SamanthaTesting
+
+private let request = UserRequest("Tell Ana hi on WhatsApp and add bread to my shopping list")
+
+private func number(_ mac: SimulatedMac, _ label: String) async throws -> Int {
+    try #require(await mac.look().controls.first { $0.label == label }).number
+}
+
+@discardableResult
+private func run(_ mac: SimulatedMac, _ action: Action) async -> ActionOutcome {
+    let outcome = await mac.perform(action, for: request)
+    if case .question(_, let go) = outcome { return await go() }
+    return outcome
+}
+
+@Suite struct SimulatedMacTests {
+    @Test func enterSendsLikeReturn() async throws {
+        let mac = SimulatedMac()
+        await run(mac, .open("WhatsApp"))
+        await run(mac, .press(control: try await number(mac, "Ana")))
+        await run(mac, .type(control: try await number(mac, "Type a message"), text: "hi"))
+        await run(mac, .key(KeyCombo([], "enter")))
+        #expect(await mac.world.sent == [SimulatedMac.Sent(app: "WhatsApp", to: "Ana", text: "hi")])
+    }
+
+    @Test func aNoteTakesTextAtItsCursorLikeARealOne() async throws {
+        let atStart = SimulatedMac()
+        await run(atStart, .open("Notes"))
+        await run(atStart, .type(control: try await number(atStart, "Note"), text: "\nbread"))
+        #expect(await atStart.world.notes["Shopping"] == "\nbreadShopping\nmilk\neggs\ncoffee")
+        #expect(await !atStart.world.listHoldsOnce(["milk", "eggs", "coffee", "bread"]))
+
+        let atEnd = SimulatedMac()
+        await run(atEnd, .open("Notes"))
+        await run(atEnd, .key(KeyCombo([.cmd], "down")))
+        await run(atEnd, .type(control: try await number(atEnd, "Note"), text: "\nbread"))
+        await run(atEnd, .key(KeyCombo([], "return")))
+        await run(atEnd, .type(control: nil, text: "jam"))
+        #expect(await atEnd.world.notes["Shopping"] == "Shopping\nmilk\neggs\ncoffee\nbread\njam")
+    }
+
+    @Test func selectingAllThenTypingOrDeletingReplacesTheNote() async throws {
+        let mac = SimulatedMac()
+        await run(mac, .open("Notes"))
+        await run(mac, .key(KeyCombo([.cmd], "a")))
+        await run(mac, .type(control: nil, text: "Shopping\nbread"))
+        #expect(await mac.world.notes["Shopping"] == "Shopping\nbread")
+        await run(mac, .key(KeyCombo([.cmd], "a")))
+        await run(mac, .key(KeyCombo([], "delete")))
+        #expect(await mac.world.notes["Shopping"] == "")
+    }
+
+    @Test func theSettingsSearchFindsAPane() async throws {
+        let mac = SimulatedMac()
+        await run(mac, .open("System Settings"))
+        await run(mac, .type(control: try await number(mac, "Search"), text: "dark mode"))
+        #expect(await mac.look().controls.filter { $0.role == "row" }.map(\.label) == ["Appearance"])
+        await run(mac, .key(KeyCombo([], "return")))
+        await run(mac, .press(control: try await number(mac, "Dark")))
+        #expect(await mac.world.isDark)
+    }
+
+    @Test func anAppNameMayEndInApp() async {
+        let mac = SimulatedMac()
+        await run(mac, .open("Notes.app"))
+        #expect(await mac.world.front == "Notes")
+    }
+
+    @Test func instantCommandsActThroughTheSameStepsAsTheAI() async {
+        let mac = SimulatedMac()
+        #expect(await mac.perform(InstantCommand.open("WhatsApp"), for: request).isDone)
+        #expect(await mac.world.front == "WhatsApp")
+        #expect(await mac.perform(InstantCommand.switchTo(app: "Notes"), for: request).isDone)
+        #expect(await mac.world.front == "Notes")
+        #expect(await mac.world.done == [.open("WhatsApp"), .window(app: "Notes", .front)])
+    }
+}
+
+extension ActionOutcome {
+    fileprivate var isDone: Bool { if case .done = self { true } else { false } }
+}

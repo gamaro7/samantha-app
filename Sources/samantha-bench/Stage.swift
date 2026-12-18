@@ -33,7 +33,7 @@ struct Stage {
         let notes: Notes
         func place() async -> String { Snapshot(app: "Notes", window: "Shopping").place }
         func look() async throws -> Snapshot { throw Problem("There is no screen here.") }
-        func photograph() async throws -> Photograph { throw Problem("There is no screen here.") }
+        func photograph(longEdge: Int) async throws -> Photograph { throw Problem("There is no screen here.") }
         func perform(_ command: InstantCommand, for request: UserRequest) async -> ActionOutcome { await notes.add(command); return .done }
         func perform(_ action: Action, for request: UserRequest) async -> ActionOutcome { .done }
     }

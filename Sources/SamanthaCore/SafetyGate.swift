@@ -99,13 +99,10 @@ public struct SafetyGate: Sendable {
         return settle(Risk.worst(.send, c.defaultButton.flatMap { risk(pressing: $0, c) }), c)
     }
 
-    private static let secrets = [
-        "password", "passcode", "passphrase", "pin", "cvv", "cvc", "senha", "contrasena", "passwort", "kennwort", "mot de passe", "palavra passe",
-    ]
+    private static let secrets = Secret.words + ["pin"]
 
     static func isPassword(_ target: ActionContext.Target, evenShown: Bool = false) -> Bool {
-        let label = " " + Risk.split(target.label).joined(separator: " ") + " "
-        return target.isSecure || (target.isText || evenShown && target.role == "text") && secrets.contains { label.contains(" \($0) ") }
+        return target.isSecure || (target.isText || evenShown && target.role == "text") && Secret.mentions(secrets, in: target.label)
     }
 
     private func isSecure(_ target: ActionContext.Target?, evenShown: Bool = false) -> Bool {

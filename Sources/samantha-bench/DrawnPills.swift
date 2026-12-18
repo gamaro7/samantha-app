@@ -4,23 +4,32 @@ import SamanthaApp
 import SwiftUI
 
 @MainActor
-func drawPictures(to folder: URL) throws {
-    let store = try Stage.store()
+private func inEachLook(_ draw: (_ name: String, _ scheme: ColorScheme, _ look: NSAppearance.Name) throws -> Void) throws {
     for (name, scheme, look) in [("light", .light, .aqua), ("dark", .dark, .darkAqua)] as [(String, ColorScheme, NSAppearance.Name)] {
         NSApplication.shared.appearance = NSAppearance(named: look)
-        func save(_ image: NSImage?, _ title: String) throws {
-            guard let picture = image?.tiffRepresentation.flatMap(NSBitmapImageRep.init)?.representation(using: .png, properties: [:]) else {
-                throw BenchError("Nothing was drawn")
-            }
-            try picture.write(to: folder.appending(path: "\(title)-\(name).png"))
-        }
+        try draw(name, scheme, look)
+    }
+}
+
+@MainActor
+private func save(_ image: NSImage?, to file: URL) throws {
+    guard let picture = image?.tiffRepresentation.flatMap(NSBitmapImageRep.init)?.representation(using: .png, properties: [:]) else {
+        throw BenchError("Nothing was drawn")
+    }
+    try picture.write(to: file)
+}
+
+@MainActor
+func drawPictures(to folder: URL) throws {
+    let store = try Stage.store()
+    try inEachLook { name, scheme, look in
         for profile in store.profiles {
             var pills: NSImage?
             NSAppearance(named: look)!.performAsCurrentDrawingAppearance { pills = Pictures.pills(profile, scheme) }
-            try save(pills, "pill-\(profile.id)")
-            try save(Pictures.marks(profile, scheme), "marks-\(profile.id)")
+            try save(pills, to: folder.appending(path: "pill-\(profile.id)-\(name).png"))
+            try save(Pictures.marks(profile, scheme), to: folder.appending(path: "marks-\(profile.id)-\(name).png"))
         }
-        for (title, image) in Pictures.windows(store, scheme) { try save(image, title) }
+        for (title, image) in Pictures.windows(store, scheme) { try save(image, to: folder.appending(path: "\(title)-\(name).png")) }
     }
 }
 
@@ -43,6 +52,12 @@ func drawReadmePictures(to folder: URL) throws {
     }
     try showcase.write(to: folder.appending(path: "showcase.png"))
     try drawBanner(to: folder.appending(path: "samantha.gif"))
+    let shown = ["setup-1": "characters", "settings-learned": "learned"], store = try Stage.store()
+    try inEachLook { name, scheme, _ in
+        for (title, image) in Pictures.windows(store, scheme) {
+            if let kept = shown[title] { try save(image, to: folder.appending(path: "\(kept)-\(name).png")) }
+        }
+    }
 }
 
 private struct Banner: View {

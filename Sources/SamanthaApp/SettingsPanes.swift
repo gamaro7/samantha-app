@@ -23,7 +23,7 @@ struct GeneralPane: View {
                 LoginToggle()
                 Toggle(isOn: $preferences.values.hasChimes) {
                     Text("Chimes")
-                    Text("When she wakes, sleeps, asks or is stopped")
+                    Text("When \(model.status.profile.pronouns.subject) wakes, sleeps, asks or is stopped")
                 }
             }
             Section {
@@ -46,7 +46,7 @@ struct GeneralPane: View {
         if Updates.repository == nil { return "This copy was built without a place to look for updates" }
         return switch model.updates.state {
         case .checking: "Checking…"
-        case .newer(let version, _): "Version \(version) is available"
+        case .newer(let version, _): "Version \(version) is available. When it first uses your AI key, macOS asks for your Mac password once: choose Always Allow"
         case .failed: "GitHub couldn’t be reached"
         case .upToDate, .unknown: model.updates.checked.map { "Up to date. Checked \($0.formatted(.relative(presentation: .named)))" } ?? "Not checked yet"
         }
@@ -60,7 +60,7 @@ struct LoginToggle: View {
     var body: some View {
         Toggle(isOn: Binding { isOn } set: { set($0) }) {
             Text("Open at login")
-            Text(problem ?? "So she is there after you restart the Mac").foregroundStyle(problem == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
+            Text(problem ?? "Starts again after you restart the Mac").foregroundStyle(problem == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
         }
     }
 
@@ -83,6 +83,8 @@ struct LoginToggle: View {
 struct VoicePane: View {
     let model: AppModel
     @Bindable var preferences: Preferences
+    private var she: String { model.status.profile.pronouns.subject }
+    private var her: String { model.status.profile.pronouns.object }
 
     var body: some View {
         Form {
@@ -99,7 +101,7 @@ struct VoicePane: View {
                 }
                 Toggle(isOn: $preferences.values.mayBeInterrupted) {
                     Text("Interrupt by talking")
-                    Text(preferences.values.mayBeInterrupted ? "Talk over her and she goes quiet" : "Only “stop”, her name and the shortcut end what she says")
+                    Text(preferences.values.mayBeInterrupted ? "Talk over \(her) and \(she) goes quiet" : "Only “stop”, \(model.status.profile.name) and the shortcut end what \(she) says")
                 }
             }
             Section {
@@ -118,7 +120,7 @@ struct VoicePane: View {
         let download = model.download, hearing = download?.hearing ?? 0, done = download?.done ?? 0, total = download?.total ?? 0
         return Section {
             part("Listening", "Turns what you say into text", done: min(done, hearing), of: hearing)
-            part("Voice", "Speaks her replies", done: max(0, done - hearing), of: total - hearing)
+            part("Voice", "Speaks the replies", done: max(0, done - hearing), of: total - hearing)
             if let problem = model.problem, problem.stopsHer { TryAgain(problem, model) }
         } header: {
             Text("Ears and voice")
@@ -153,6 +155,7 @@ struct VoicePane: View {
 
 struct ControlPane: View {
     @Bindable var preferences: Preferences
+    let pronouns: Pronouns
     @State private var isAdding = false
 
     private var apps: [String] {
@@ -176,14 +179,14 @@ struct ControlPane: View {
                     ForEach(apps, id: \.self) { Text($0).tag(String?.some($0)) }
                 } label: {
                     Text("Work in")
-                    Text("With one app chosen, she does nothing in the others")
+                    Text("With one app chosen, \(pronouns.subject) does nothing in the others")
                 }
                 Picker(selection: $preferences.values.rules.isSlow) {
                     Text("Normal").tag(false)
                     Text("Slow").tag(true)
                 } label: {
                     Text("Pace")
-                    Text("Slow shows each place for a moment before she acts there")
+                    Text("Slow shows each place for a moment before \(pronouns.subject) acts there")
                 }
                 Picker(selection: $preferences.values.writesIn) {
                     Text("The app you name").tag(String?.none)
@@ -194,14 +197,14 @@ struct ControlPane: View {
                 }
                 Toggle(isOn: $preferences.values.rules.goesBack) {
                     Text("Return to your app")
-                    Text("After she wrote in another one")
+                    Text("After \(pronouns.subject) wrote in another one")
                 }
                 Toggle(isOn: $preferences.values.rules.mayRunCommands) {
                     Text("Terminal commands")
-                    Text("She shows the command and always asks first")
+                    Text("\(pronouns.subject.capitalized) shows the command and always asks first")
                 }
             }
-            Section("Apps she never looks at") {
+            Section("Apps \(pronouns.subject) never looks at") {
                 LabeledContent {
                     Text("Always").foregroundStyle(.secondary)
                 } label: {
@@ -243,7 +246,7 @@ struct PrivacyPane: View {
                     Text("Off").tag(0)
                 } label: {
                     Text("Keep history")
-                    Text("What you said, and what she said and did, day by day, on this Mac only. She looks things up in it when you ask about earlier. Older days are deleted")
+                    Text("Your conversations and actions, day by day, on this Mac only. \(model.status.profile.name) looks things up in it when you ask about earlier. Anything said about a password or code is left out, and card numbers are hidden. Older days are deleted")
                 }
                 LabeledContent {
                     Button("Show History…") { model.openHistory(.conversations) }
@@ -254,12 +257,12 @@ struct PrivacyPane: View {
             Section("Memory") {
                 Toggle(isOn: $preferences.values.remembers) {
                     Text("Remember past conversations")
-                    Text("When a conversation ends, she keeps a short note of it, so she can pick up where you left off")
+                    Text("When a conversation ends, \(model.status.profile.name) keeps a short note of it, to pick up where you left off")
                 }
                 LabeledContent {
                     Button("Show Memories…") { model.openHistory(.memories) }
                 } label: {
-                    Text("Read her notes, or forget them").foregroundStyle(.secondary)
+                    Text("Read the notes, or forget them").foregroundStyle(.secondary)
                 }
             }
             Section("What is sent") { SentList(to: model.ai.connection?.provider.company ?? "the AI you choose").padding(.vertical, 4) }
@@ -268,7 +271,7 @@ struct PrivacyPane: View {
                     Button("Delete…", role: .destructive) { isDeleting = true }
                 } label: {
                     Text("Delete my data")
-                    Text(problem ?? "Removes models, keys, settings, history, memories, what she learned and your own profiles")
+                    Text(problem ?? "Removes models, keys, settings, history, memories, what was learned and your own profiles")
                 }
             }
         }
@@ -279,7 +282,7 @@ struct PrivacyPane: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Models, keys, settings, history, memories, what she learned and the profiles you made. This can’t be undone. Export a profile first if you want to keep it.")
+            Text("Models, keys, settings, history, memories, what was learned and the profiles you made. This can’t be undone. Export a profile first if you want to keep it.")
         }
     }
 }
@@ -291,8 +294,8 @@ struct SentList: View {
     var body: some View {
         HStack(alignment: .top, spacing: 24) {
             list("Sent to \(company)", [
-                "What you say, as text", "The name of the app and window in front", "Its buttons and text, when you give a task", "A picture of the screen, only when she needs to look",
-                "Her notes from past conversations, when memory is on", "The part of your history she looks up, when you ask about earlier", "What she learned that fits your request",
+                "What you say, as text", "The name of the app and window in front", "Its buttons and text, when you give a task", "A picture of the screen, at each step of a task",
+                "Notes from past conversations, when memory is on", "The part of your history looked up, when you ask about earlier", "What was learned that fits your request",
             ])
             list("Never sent", ["Your voice", "Password fields", "Password managers, and apps you exclude"])
         }

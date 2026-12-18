@@ -50,6 +50,93 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
         #expect(order.count == 4)
     }
 
+    @Test func allTheTextInTheWindowIsDigestedSoAChangeShows() {
+        func screen(_ step: String, below: String = "Below") -> Snapshot {
+            tree {
+                let top = $0.add(node("AXWindow", "Setup", frame: window))
+                $0.add(node("AXStaticText", value: step), to: top)
+                $0.add(node("AXButton", "Continue"), to: top)
+                $0.add(node("AXStaticText", value: below, frame: CGRect(x: 0, y: 900, width: 80, height: 20)), to: top)
+            }.snapshot(app: "Installer", window: "Setup", area: window).snapshot
+        }
+        #expect(screen("Step 1 of 3").text == screen("Step 2 of 3").text)
+        #expect(screen("Step 1 of 3").textDigest != screen("Step 2 of 3").textDigest)
+        #expect(screen("Step 1 of 3").textDigest == screen("Step 1 of 3", below: "Out of sight").textDigest)
+    }
+
+    @Test func aBusyPageLeavesRoomForTheBrowsersTabs() {
+        let screen = tree {
+            let top = $0.add(node("AXWindow", "Prices", frame: window))
+            $0.add(node("AXButton", "Back"), to: top)
+            let page = $0.add(node("AXWebArea", "Prices", frame: window), to: top)
+            for number in 1...300 { $0.add(node("AXLink", "Price \(number)"), to: page) }
+            let strip = $0.add(node("AXTabGroup", frame: window), to: top)
+            for number in 1...62 { $0.add(node("AXRadioButton", "Tab \(number)", value: "0", subrole: "AXTabButton"), to: strip) }
+        }
+        let snapshot = screen.snapshot(app: "Brave Browser", window: "Prices", area: window).snapshot, labels = snapshot.controls.map(\.label)
+        #expect(snapshot.controls.count == Snapshot.maxControls)
+        #expect(labels.contains("Back") && labels.contains("Tab 1") && labels.contains("Tab 59") && !labels.contains("Tab 60"))
+        #expect(labels.filter { $0.hasPrefix("Price ") }.count == 59)
+        #expect(snapshot.controls.last?.role == Snapshot.page)
+        #expect(snapshot.unlisted == 1 + 300 + 62 - 119)
+        #expect(snapshot.text.contains("Controls (244 more not listed):"))
+    }
+
+    @Test func eachControlSaysWhereItIsInThePicture() {
+        let screen = tree {
+            let top = $0.add(node("AXWindow", frame: window))
+            $0.add(node("AXButton", "Send", frame: CGRect(x: 100, y: 50, width: 40, height: 20)), to: top)
+            $0.add(node("AXButton", "Off screen", frame: CGRect(x: 790, y: 590, width: 40, height: 40)), to: top)
+        }
+        let map = ScreenMap(display: 1, area: window, scale: 2, longEdge: 1_600)
+        let snapshot = screen.snapshot(app: "Mail", window: "", area: CGRect(x: 0, y: 0, width: 900, height: 700), map: map).snapshot
+        #expect(snapshot.controls.map(\.at) == [.init(x: 240, y: 120), nil])
+        #expect(snapshot.text.contains("#1 button \"Send\" @240,120\n#2 button \"Off screen\""))
+        #expect(screen.snapshot(app: "Mail", window: "", area: window).snapshot.controls.allSatisfy { $0.at == nil })
+    }
+
+    @Test func aSmallPageKeepsEverything() {
+        let screen = tree {
+            let top = $0.add(node("AXWindow", frame: window))
+            let page = $0.add(node("AXWebArea", "Shop", frame: window), to: top)
+            for number in 1...30 { $0.add(node("AXLink", "Item \(number)"), to: page) }
+            for number in 1...80 { $0.add(node("AXRadioButton", "Tab \(number)", subrole: "AXTabButton"), to: top) }
+        }
+        let snapshot = screen.snapshot(app: "Safari", window: "Shop", area: window).snapshot
+        #expect(snapshot.controls.filter { $0.label.hasPrefix("Item ") }.count == 30)
+        #expect(snapshot.controls.filter { $0.label.hasPrefix("Tab ") }.count == 80)
+        #expect(snapshot.unlisted == 0 && snapshot.text.contains("\nControls:\n"))
+    }
+
+    @Test func aPointOnAnEmptyStripFindsTheTabUnderIt() {
+        var hit = 0, first = 0, card = 0, inside = 0
+        let screen = tree {
+            let top = $0.add(node("AXWindow", frame: window))
+            let strip = $0.add(node("AXTabGroup", frame: CGRect(x: 86, y: 33, width: 600, height: 40)), to: top)
+            first = $0.add(node("AXRadioButton", "WhatsApp", subrole: "AXTabButton", frame: CGRect(x: 86, y: 33, width: 38, height: 40)), to: strip)
+            $0.add(node("AXRadioButton", "Gmail", subrole: "AXTabButton", frame: CGRect(x: 124, y: 33, width: 38, height: 40)), to: strip)
+            hit = $0.add(node("AXGroup", frame: CGRect(x: 86, y: 33, width: 600, height: 40)), to: top)
+            $0.add(node("AXButton", "Far away", frame: CGRect(x: 90, y: 300, width: 38, height: 40)), to: top)
+            card = $0.add(node("AXGroup", frame: CGRect(x: 0, y: 200, width: 400, height: 200)), to: top)
+            inside = $0.add(node("AXButton", "Inside", frame: CGRect(x: 10, y: 210, width: 60, height: 30)), to: card)
+            $0.add(node("AXButton", "Beside", frame: CGRect(x: 5, y: 205, width: 20, height: 20)), to: top)
+        }
+        #expect(screen.control(at: CGPoint(x: 100, y: 50), inside: hit) == first)
+        #expect(screen.control(at: CGPoint(x: 100, y: 310), inside: hit) == nil)
+        #expect(screen.control(at: CGPoint(x: 15, y: 215), inside: card) == inside)
+    }
+
+    @Test func aLayerOnAWebPageIsNeverTakenForTheLinkUnderIt() {
+        var layer = 0
+        let screen = tree {
+            let top = $0.add(node("AXWindow", frame: window))
+            let page = $0.add(node("AXWebArea", "Shop", frame: window), to: top)
+            $0.add(node("AXLink", "Read more", frame: CGRect(x: 100, y: 200, width: 80, height: 20)), to: page)
+            layer = $0.add(node("AXGroup", frame: window), to: page)
+        }
+        #expect(screen.control(at: CGPoint(x: 120, y: 210), inside: layer) == nil)
+    }
+
     @Test func onlyTheSheetCountsWhileItIsOpen() {
         let screen = tree {
             let top = $0.add(node("AXWindow", frame: window))

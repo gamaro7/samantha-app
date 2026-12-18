@@ -3,35 +3,64 @@ import SamanthaBrain
 import SamanthaCore
 
 enum Connections {
-    static func claude(_ options: Options) throws -> ClaudeBrain {
+    static func claude(_ options: Options, key: String) throws -> ClaudeBrain {
         let name = options.string("model", "haiku")
         let models: [String: ClaudeBrain.Model] = ["haiku": .haiku, "sonnet": .sonnet, "opus": .opus]
         guard let model = models[name] else { throw BenchError("Unknown model \(name)") }
         guard let thinking = ClaudeBrain.Thinking(rawValue: options.string("thinking", "off")) else {
             throw BenchError("Use --thinking off or lowEffort")
         }
-        return ClaudeBrain(model: model, thinking: thinking)
+        return ClaudeBrain(model: model, thinking: thinking) { key }
     }
 
+    static func savedKey(_ account: String) throws -> String {
+        guard let key = try Keychain().key(account) else { throw BenchError("No key yet. Enter it in Samantha's AI settings") }
+        return key
+    }
+
+    private static let providers: [String: Connection.Provider] = ["claude": .claude, "deepseek": .deepSeek, "openai": .openAI]
+
+    static func server(_ options: Options) -> URL? { providers[options.string("connection", "")].map { Connection($0).server } }
+
     static func brain(_ options: Options) throws -> (any Brain, name: String) {
-        let providers: [String: Connection.Provider] = ["deepseek": .deepSeek, "openai": .openAI]
-        if options.string("connection", "") == "claude" { return (try claude(options), "Claude \(options.string("model", "haiku"))") }
-        guard let provider = providers[options.string("connection", "")] else { throw BenchError("Use --connection claude, deepseek or openai") }
+        switch options.string("connection", "") {
+        case "claude": return (try claude(options, key: try savedKey(ClaudeBrain.keyAccount)), "Claude \(options.string("model", "haiku"))")
+        case "fake":
+            let delay = options.int("delay", 600)
+            return (FakeBrain(delay: .milliseconds(delay)), "fake AI, \(delay) ms")
+        default: break
+        }
+        guard let provider = providers[options.string("connection", "")] else { throw BenchError("Use --connection claude, deepseek, openai or fake") }
         let connection = Connection(provider, isSmart: options.string("model", "fast") == "smart")
-        return (connection.brain(), "\(provider == .deepSeek ? "DeepSeek" : "OpenAI")\(connection.isSmart ? " Smart" : "")")
+        return (connection.brain(key: try savedKey(connection.keyAccount)), "\(provider == .deepSeek ? "DeepSeek" : "OpenAI")\(connection.isSmart ? " Smart" : "")")
     }
 }
 
 struct FakeBrain: Brain {
     let delay: Duration
-    var answer = "That's a lovely question, let me think about it. I'd go with the second one."
+    private let script: Script
+
+    init(delay: Duration, answer: String = "That's a lovely question, let me think about it. I'd go with the second one.") {
+        self.init(delay: delay, replies: ["say \"\(answer)\"\n"])
+    }
+    init(delay: Duration = .zero, replies: [String]) { (self.delay, script) = (delay, Script(replies)) }
+
+    private actor Script {
+        private let replies: [String]
+        private var next = 0
+        init(_ replies: [String]) { self.replies = replies }
+        func take() -> String {
+            defer { next += 1 }
+            return replies[next % replies.count]
+        }
+    }
 
     func prepare(instructions: String, tools: Toolset?) async throws {}
     func turn(_ input: TurnInput) -> AsyncThrowingStream<BrainEvent, Error> {
         AsyncThrowingStream { continuation in
             Task {
                 try? await Task.sleep(for: delay)
-                continuation.yield(.text("say \"\(answer)\"\n"))
+                continuation.yield(.text(await script.take()))
                 continuation.finish()
             }
         }
@@ -42,6 +71,7 @@ struct FakeBrain: Brain {
 struct WatchedBrain: Brain {
     let brain: any Brain
     let log = Log()
+    var pictureEdge: Int { brain.pictureEdge }
 
     actor Log {
         private(set) var turns: [(input: TurnInput, asked: ContinuousClock.Instant)] = []
@@ -50,6 +80,8 @@ struct WatchedBrain: Brain {
         private(set) var isDone = false
         private(set) var replies: [String] = []
         private(set) var usage = Usage()
+        private(set) var waits: [Double] = []
+        private(set) var errors: [BrainError] = []
         private var reader = CommandStream()
 
         func start(_ input: TurnInput) {
@@ -64,12 +96,18 @@ struct WatchedBrain: Brain {
                 replies[replies.count - 1] += refusal.line + "\n"
                 add([.refused(refusal)])
             case .text(let text):
+                if replies[replies.count - 1].isEmpty, let asked = turns.last?.asked { waits.append(asked.millisecondsToNow) }
                 replies[replies.count - 1] += text
                 add(reader.add(text))
             case .thinking: break
             }
         }
         func finish() { add(reader.finish()); isDone = true }
+        func fail(_ error: any Error) {
+            if let error = error as? BrainError { errors.append(error) }
+            if replies.last?.isEmpty == true { replies.removeLast() }
+            finish()
+        }
         private func add(_ new: [CommandStream.Event]) {
             events += new
             if firstSentence == nil, new.contains(where: { if case .sentence = $0 { true } else { false } }) { firstSentence = .now }
@@ -90,7 +128,7 @@ struct WatchedBrain: Brain {
                     await log.finish()
                     continuation.finish()
                 } catch {
-                    await log.finish()
+                    await log.fail(error)
                     continuation.finish(throwing: error)
                 }
             }

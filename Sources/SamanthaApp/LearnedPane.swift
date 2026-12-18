@@ -1,3 +1,4 @@
+import SamanthaCore
 import SamanthaSession
 import SwiftUI
 
@@ -16,6 +17,8 @@ struct LearnedPane: View {
     @State private var draft: Draft?
     @State private var isForgetting = false
     private let isPicture: Bool
+    private var she: String { model.status.profile.pronouns.subject }
+    private var her: String { model.status.profile.pronouns.object }
 
     init(model: AppModel, preferences: Preferences, lessons: [Lesson]? = nil, troubles: [History.Trouble]? = nil) {
         (self.model, self.preferences, isPicture) = (model, preferences, lessons != nil)
@@ -26,8 +29,8 @@ struct LearnedPane: View {
         Form {
             Section {
                 Toggle(isOn: $preferences.values.learns) {
-                    Text("Learn from what she does")
-                    Text("When a task works, she keeps the steps, so next time she knows which app and which way you mean")
+                    Text("Learn from what \(she) does")
+                    Text("When a task works, \(she) keeps the steps, so next time \(she) knows which app and which way you mean")
                 }
             }
             Section {
@@ -47,7 +50,7 @@ struct LearnedPane: View {
                     }
                 }
             } header: {
-                Text("What she knows")
+                Text("What \(she) knows")
             } footer: {
                 HStack {
                     Button("Add…") { draft = Draft(when: "", how: "") }
@@ -61,7 +64,7 @@ struct LearnedPane: View {
                 }
                 ForEach(troubles ?? []) { trouble in
                     LabeledContent {
-                        Button("Teach Her…") { draft = Draft(when: trouble.said, how: "") }
+                        Button("Teach \(her.capitalized)…") { draft = Draft(when: trouble.said, how: "") }
                     } label: {
                         Text("“\(trouble.said)”")
                         Text(trouble.problem.isEmpty ? trouble.step : "\(trouble.step): \(trouble.problem)")
@@ -76,13 +79,13 @@ struct LearnedPane: View {
             (lessons, troubles) = (await model.lessons.all, await model.troubles())
         }
         .sheet(item: $draft) { draft in
-            LessonEditor(draft: draft) { when, how in Task { await model.teach(draft.lesson, when: when, how: how) } }
+            LessonEditor(draft: draft, pronouns: model.status.profile.pronouns) { when, how in Task { await model.teach(draft.lesson, when: when, how: how) } }
         }
-        .alert("Forget everything she learned?", isPresented: $isForgetting) {
+        .alert("Forget everything \(she) learned?", isPresented: $isForgetting) {
             Button("Forget All", role: .destructive) { Task { await model.forget(lesson: nil) } }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("What you taught her and the ways she learned are deleted. Your history stays.")
+            Text("What you taught \(her) and the ways \(she) learned are deleted. Your history stays.")
         }
     }
 }
@@ -92,22 +95,23 @@ private struct LessonEditor: View {
     @State private var when: String
     @State private var how: String
     private let isNew: Bool
+    private let pronouns: Pronouns
     private let save: (String, String) -> Void
 
-    init(draft: LearnedPane.Draft, save: @escaping (String, String) -> Void) {
-        (_when, _how, isNew, self.save) = (State(initialValue: draft.when), State(initialValue: draft.how), draft.lesson == nil, save)
+    init(draft: LearnedPane.Draft, pronouns: Pronouns, save: @escaping (String, String) -> Void) {
+        (_when, _how, isNew, self.pronouns, self.save) = (State(initialValue: draft.when), State(initialValue: draft.how), draft.lesson == nil, pronouns, save)
     }
 
     private var isFilled: Bool { [when, how].allSatisfy { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(isNew ? "Teach Her" : "Edit What She Knows").font(.headline)
+            Text(isNew ? "Teach \(pronouns.object.capitalized)" : "Edit What \(pronouns.subject.capitalized) Knows").font(.headline)
             Form {
                 TextField("When you say", text: $when, prompt: Text("text Ana"))
-                TextField("She does", text: $how, prompt: Text("use WhatsApp"), axis: .vertical).lineLimit(2...4)
+                TextField("\(pronouns.subject.capitalized) does", text: $how, prompt: Text("use WhatsApp"), axis: .vertical).lineLimit(2...4)
             }
-            Text("A hint for finding the right app and steps. It never changes what she asks you first.").font(.callout).foregroundStyle(.secondary)
+            Text("A hint for finding the right app and steps. It never changes what \(pronouns.subject) asks you first.").font(.callout).foregroundStyle(.secondary)
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)

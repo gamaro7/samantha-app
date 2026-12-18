@@ -1,17 +1,7 @@
 import AppKit
+import SamanthaTesting
 
-enum DrawnScreen {
-    struct Box {
-        let x: Int, y: Int, width: Int, height: Int
-        func contains(x: Int, y: Int) -> Bool {
-            (self.x...self.x + width).contains(x) && (self.y...self.y + height).contains(y)
-        }
-    }
-
-    static let width = 1_280, height = 800
-    static let green = Box(x: 890, y: 560, width: 180, height: 56)
-    static let red = Box(x: 210, y: 560, width: 180, height: 56)
-
+extension DrawnScreen {
     static func jpeg() throws -> Data {
         guard let image = NSBitmapImageRep(
             bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8, samplesPerPixel: 4,
