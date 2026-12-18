@@ -6,7 +6,7 @@ public actor Session {
     public enum State: Equatable, Sendable { case asleep, listening, thinking, acting, speaking, needsYou, paused }
 
     public struct Notice: Equatable, Sendable, ExpressibleByStringLiteral {
-        public enum Remedy: Sendable { case dismiss, raiseLimit, connect, signIn, otherAI }
+        public enum Remedy: Sendable { case dismiss, raiseLimit, connect, changeKey, aiSettings }
         public let text: String
         public let remedy: Remedy
 
@@ -767,10 +767,9 @@ public actor Session {
         return switch error as? BrainError ?? .unavailable {
         case .offline: "No internet. Instant commands still work."
         case .notConnected: Notice("No AI is connected yet. Instant commands still work.", .connect)
-        case .signedOut: Notice("Your AI didn’t accept the key or sign-in.", .signIn)
-        case .noCredit: Notice("Your account with this AI has no credit left.", .otherAI)
-        case .limitReached(let seconds): Notice("Your AI plan’s limit is reached.\(seconds.map { " " + Self.again(in: $0, now) } ?? "")", .otherAI)
-        case .notEligible: Notice("This account can’t be used here.", .otherAI)
+        case .keyRejected: Notice("Your AI didn’t accept the key.", .changeKey)
+        case .noCredit: Notice("Your AI account has no credit left.", .aiSettings)
+        case .limitReached(let seconds): Notice("Your AI account’s limit is reached.\(seconds.map { " " + Self.again(in: $0, now) } ?? "")", .aiSettings)
         case .declined: "The AI declined to answer that."
         case .cutOff: "The answer was cut off."
         case .interrupted, .unavailable, .failed: "The AI isn’t answering right now."

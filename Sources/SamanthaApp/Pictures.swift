@@ -23,7 +23,7 @@ package enum Pictures {
             Pill(.acting, "Typing in Search", detail: "Step 3", button: .stop),
             Pill(.paused, "Paused while you use the Mac", button: .carryOn),
             Pill(Session.limitReached),
-            Pill(Session.Notice("Your AI didn’t accept the key or sign-in.", .signIn)),
+            Pill(Session.Notice("Your AI didn’t accept the key.", .changeKey)),
             Pill(asking: Question(
                 "Send this in Grok Build?", detail: (1...14).map { "\($0). Fix the failing test in part \($0) and explain what was wrong with it." }.joined(separator: "\n"),
                 yes: "Send", no: "Don’t send")),
@@ -49,10 +49,8 @@ package enum Pictures {
 
     package static func windows(_ store: ProfileStore, _ scheme: ColorScheme) -> [(name: String, image: NSImage)] {
         let model = AppModel(store)
-        var server = Connection(.other)
-        (server.address, server.model, server.smartModel) = ("http://example.com:11434", "qwen3-vl:2b", "")
-        let problem = AISettings.describe(CompatibleBrain.Server.AddressProblem.notEncrypted)
-        let busy = AISettings(picture: Connection(.deepSeek), connected: [.deepSeek, .chatGPT], draft: server, problem: problem)
+        let problem = AISettings.describe(BrainError.keyRejected)
+        let busy = AISettings(picture: Connection(.deepSeek), connected: [.deepSeek], draft: Connection(.openAI), problem: problem)
 
         var pictures = SettingsPane.allCases.map { pane in
             let place = SettingsWindow.Place()
@@ -62,8 +60,8 @@ package enum Pictures {
         pictures.append(("settings-ai-busy", draw(AIPane(ai: busy, spent: Spent()).frame(width: 540, height: 620), scheme)))
         let old = FileManager.default.temporaryDirectory.appending(path: ".samantha")
         let leftovers = Leftovers(
-            parts: [.init(name: "Speech services", url: old.appending(path: "services")), .init(name: "Transcripts in plain text", url: old.appending(path: "conversation.log")),
-                    .init(name: "Logs", url: old.appending(path: "logs")), .init(name: "Background service whisper", url: old.appending(path: "com.samantha.whisper.plist"))],
+            parts: [.init(name: "Speech servers and models", url: old.appending(path: "services")), .init(name: "Transcripts in plain text", url: old.appending(path: "conversation.log")),
+                    .init(name: "Logs", url: old.appending(path: "logs")), .init(name: "Speech recognition service", url: old.appending(path: "com.samantha.whisper.plist"))],
             bytes: 3_456_000_000, otherPrograms: [.tool(uninstall: "uv tool uninstall samantha"), .claudeCode, .cursor])
         pictures.append(("settings-general-earlier", draw(GeneralPane(model: model, preferences: model.preferences, leftovers: leftovers).frame(width: 540, height: 620), scheme)))
         pictures.append(("editor", draw(ProfileEditor(model: model, original: store.profiles[0]), scheme)))
@@ -71,7 +69,7 @@ package enum Pictures {
         for step in 0..<4 {
             let place = SetupWindow.Place()
             place.step = step
-            if step == 0 { place.news = "I brought over the settings of the earlier version. These aren’t needed any more: injection_mode." }
+            if step == 0 { place.news = "I brought over your settings from the earlier version." }
             model.download = step == 2 ? .init(done: 615_000_000, total: 863_000_000, hearing: 483_000_000) : nil
             pictures.append(("setup-\(step + 1)", draw(SetupView(model: model, place: place), scheme)))
         }
@@ -90,6 +88,30 @@ package enum Pictures {
                 .background(scheme == .dark ? Color(white: 0.15) : Color(white: 0.95)).environment(\.colorScheme, scheme))
         renderer.scale = 2
         return renderer.nsImage
+    }
+
+    package static func showcase(_ profile: Profile) -> Data? {
+        let pills: [Pill] = [
+            Pill(hearing: LiveText(final: "Tell Priya I’m running ten minutes late")),
+            Pill(asking: Question("Send this to Priya in Messages?", detail: "Running ten minutes late. Start without me.", yes: "Send", no: "Don’t send")),
+            Pill(.speaking, "Sent. She’ll know before the meeting starts.", button: .skip),
+        ]
+        let scene = VStack(spacing: 18) {
+            ForEach(pills.indices, id: \.self) { PillView(pill: pills[$0], profile: profile) }
+        }
+        .padding(.horizontal, 64)
+        .padding(.vertical, 56)
+        .frame(width: 720)
+        .background(Canvas { context, size in
+            let area = CGRect(origin: .zero, size: size)
+            Her.ground(context, Path(roundedRect: area, cornerRadius: 28, style: .continuous), area)
+        })
+        .environment(\.colorScheme, .light)
+        .environment(\.isGlassAvailable, false)
+        let renderer = ImageRenderer(content: scene)
+        renderer.scale = 2
+        guard let image = renderer.cgImage else { return nil }
+        return NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
     }
 
     private static func draw(_ view: some View, _ scheme: ColorScheme) -> NSImage {

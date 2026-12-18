@@ -60,10 +60,9 @@ public enum BrainEvent: Equatable, Sendable {
 public enum BrainError: Error, Equatable, Sendable {
     case offline
     case notConnected
-    case signedOut
+    case keyRejected
     case limitReached(retryAfter: TimeInterval?)
     case noCredit
-    case notEligible
     case declined
     case cutOff
     case interrupted

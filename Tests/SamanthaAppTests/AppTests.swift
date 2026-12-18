@@ -111,7 +111,7 @@ private let builtIn = URL(filePath: #filePath).deletingLastPathComponent().appen
         try Data(text.utf8).write(to: file)
         let model = AppModel(try ProfileStore(builtIn: builtIn, own: folder.url.appending(path: "Profiles")))
         let news = try #require(model.bringOverOldSettings(from: file))
-        #expect(news.contains("injection_mode"))
+        #expect(news == "I brought over your settings from the earlier version.")
         #expect(model.status.profile.id == "alfred")
         #expect(model.status.profile.callsYou == ["Ana"])
         #expect(model.preferences.values.writesIn == "Cursor")
@@ -150,7 +150,7 @@ private let builtIn = URL(filePath: #filePath).deletingLastPathComponent().appen
         let home = try home()
         defer { try? FileManager.default.removeItem(at: home) }
         let found = Leftovers.find(home: home)
-        #expect(found.parts.map(\.name) == ["Speech services", "Transcripts in plain text", "Background service whisper"])
+        #expect(found.parts.map(\.name) == ["Speech servers and models", "Transcripts in plain text", "Speech recognition service"])
         #expect(found.bytes >= 4_096)
         #expect(found.otherPrograms == [.tool(uninstall: "uv tool uninstall samantha"), .claudeCode])
     }

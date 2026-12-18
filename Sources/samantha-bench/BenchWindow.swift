@@ -11,46 +11,33 @@ final class BenchState {
     var title = ""
     var detail = ""
     var isTesting = false
-    var provider = Connection.Provider.deepSeek
+    var provider: Connection.Provider?
     var savedKeys: Set<Connection.Provider> = []
     var keyMessage = ""
-    var chatGPT = ""
     var microphone = false
     var accessibility = false
 
     func refresh() {
-        savedKeys = Set([Connection.Provider.deepSeek, .claude].filter { provider in
-            Connection(provider).keyAccount.flatMap { try? Keychain().read($0) } != nil
-        })
+        savedKeys = Set(Connection.Provider.allCases.filter { (try? Keychain().read(Connection($0).keyAccount)) != nil })
         microphone = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
         accessibility = AXIsProcessTrusted()
     }
 
     func save(_ key: String) async {
         let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        let connection = Connection(provider), name = provider == .deepSeek ? "DeepSeek" : "Anthropic"
-        guard let account = connection.keyAccount else { return }
+        guard let provider else { return }
+        let connection = Connection(provider)
         keyMessage = "Checking…"
         do {
             try await connection.brain(key: key).check()
-            try Keychain().save(Data(key.utf8), account)
+            try Keychain().save(Data(key.utf8), connection.keyAccount)
             keyMessage = "Saved in your Keychain"
-        } catch BrainError.signedOut {
-            keyMessage = "\(name) didn't accept this key"
+        } catch BrainError.keyRejected {
+            keyMessage = "This key wasn't accepted"
         } catch {
             keyMessage = "Couldn't check the key: \(error)"
         }
         refresh()
-    }
-
-    func signIn() async {
-        chatGPT = "Waiting for your browser…"
-        do {
-            try await ChatGPTAccount().signIn { url in _ = await MainActor.run { NSWorkspace.shared.open(url) } }
-            chatGPT = "Signed in"
-        } catch {
-            chatGPT = "Sign-in failed: \(error)"
-        }
     }
 }
 
@@ -70,8 +57,10 @@ struct BenchView: View {
             Form {
                 Section("AI key") {
                     Picker("AI", selection: $state.provider) {
-                        Text("DeepSeek").tag(Connection.Provider.deepSeek)
-                        Text("Claude").tag(Connection.Provider.claude)
+                        Text("Choose…").tag(Connection.Provider?.none)
+                        Text("Claude").tag(Connection.Provider?.some(.claude))
+                        Text("DeepSeek").tag(Connection.Provider?.some(.deepSeek))
+                        Text("OpenAI").tag(Connection.Provider?.some(.openAI))
                     }
                     .onChange(of: state.provider) { state.keyMessage = "" }
                     SecureField("API key", text: $key)
@@ -81,15 +70,9 @@ struct BenchView: View {
                             key = ""
                             Task { await state.save(entered) }
                         }
-                        .disabled(key.isEmpty)
-                        Text(state.keyMessage.isEmpty && state.savedKeys.contains(state.provider) ? "A key is saved" : state.keyMessage)
+                        .disabled(key.isEmpty || state.provider == nil)
+                        Text(state.keyMessage.isEmpty && state.provider.map(state.savedKeys.contains) == true ? "A key is saved" : state.keyMessage)
                             .foregroundStyle(.secondary)
-                    }
-                }
-                Section("ChatGPT, optional") {
-                    HStack {
-                        Button("Continue with ChatGPT") { Task { await state.signIn() } }
-                        Text(state.chatGPT).foregroundStyle(.secondary)
                     }
                 }
                 Section("Permissions for this test app") {
@@ -109,7 +92,7 @@ struct BenchView: View {
                 }
             }
             .formStyle(.grouped)
-            .frame(width: 560, height: 470)
+            .frame(width: 560, height: 400)
             .task {
                 while !Task.isCancelled {
                     state.refresh()

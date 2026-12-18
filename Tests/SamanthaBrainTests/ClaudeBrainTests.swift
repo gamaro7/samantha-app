@@ -69,7 +69,7 @@ private let end = event(#"{"type":"message_stop"}"#)
 
     @Test func refusedRequestsAreNamed() async {
         let body = [#"{"type":"error","error":{"type":"x","message":"bad field"}}"#]
-        #expect(await collect(brain(.init(status: 401, chunks: body))).error == .signedOut)
+        #expect(await collect(brain(.init(status: 401, chunks: body))).error == .keyRejected)
         #expect(await collect(brain(.init(status: 429, headers: ["retry-after": "12"], chunks: body))).error == .limitReached(retryAfter: 12))
         #expect(await collect(brain(.init(status: 529, chunks: body))).error == .unavailable)
         #expect(await collect(brain(.init(status: 400, chunks: body))).error == .failed(status: 400, message: "bad field"))
@@ -87,6 +87,7 @@ private let end = event(#"{"type":"message_stop"}"#)
         #expect(thinking(body(.sonnet, .off)) == "between_tools")
         #expect(thinking(body(.opus, .off)) == nil)
         #expect(thinking(body(.haiku, .lowEffort)) == nil)
+        #expect(body(.sonnet, .off)["fallbacks"] as? String == "default" && body(.opus, .off)["fallbacks"] as? String == "default")
 
         let haiku = body(.haiku, .off)
         for field in ["temperature", "top_p", "top_k", "fallbacks"] { #expect(haiku[field] == nil) }

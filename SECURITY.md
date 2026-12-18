@@ -9,4 +9,4 @@ Reports that matter most:
 - A profile file that changes more than style
 - API keys or transcripts leaving the Mac unexpectedly
 
-Until 1.0, only the latest commit on `main` is supported.
+Fixes go into the latest release, so please check your report against it.

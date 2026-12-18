@@ -35,6 +35,16 @@ func drawIcon(to folder: URL) throws {
 }
 
 @MainActor
+func drawReadmePictures(to folder: URL) throws {
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    guard let samantha = try Stage.store().profiles.first(where: { $0.name == "Samantha" }), let showcase = Pictures.showcase(samantha),
+        let icon = AppIconArt.png(pixels: 256)
+    else { throw BenchError("The pictures weren't drawn") }
+    try showcase.write(to: folder.appending(path: "showcase.png"))
+    try icon.write(to: folder.appending(path: "icon.png"))
+}
+
+@MainActor
 func drawIconPoses(to folder: URL, turns: [Double], tilts: [Double]) throws {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     for tilt in tilts {

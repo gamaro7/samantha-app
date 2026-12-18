@@ -38,7 +38,7 @@ struct Leftovers: Equatable, Sendable {
         let files = FileManager.default, old = home.appending(path: ".samantha")
         var found = Leftovers()
         let candidates = [
-            ("Speech services", old.appending(path: "services")),
+            ("Speech servers and models", old.appending(path: "services")),
             ("Voice models", old.appending(path: "piper-models")),
             ("Transcripts in plain text", old.appending(path: "conversation.log")),
             ("Logs", old.appending(path: "logs")),
@@ -48,7 +48,7 @@ struct Leftovers: Equatable, Sendable {
         let services = ((try? files.contentsOfDirectory(atPath: agents.path)) ?? [])
             .filter { $0.hasPrefix("com.samantha.") && $0.hasSuffix(".plist") }
             .sorted()
-            .map { ("Background service \($0.dropFirst("com.samantha.".count).dropLast(".plist".count))", agents.appending(path: $0)) }
+            .map { ($0 == "com.samantha.whisper.plist" ? "Speech recognition service" : "Background service", agents.appending(path: $0)) }
         for (name, url) in candidates + services where files.fileExists(atPath: url.path) {
             found.parts.append(Part(name: name, url: url))
             found.bytes += size(of: url)

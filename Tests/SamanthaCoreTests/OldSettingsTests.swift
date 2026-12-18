@@ -24,7 +24,6 @@ import Testing
         #expect(old.profile.sleepPhrases.count == Self.profiles[1].sleepPhrases.count + 1)
         #expect(old.writesIn == "Cursor")
         #expect(old.goesBack == false)
-        #expect(old.notNeeded == ["injection_mode", "ide_focus_commands", "input_device"])
         try old.profile.validate()
     }
 

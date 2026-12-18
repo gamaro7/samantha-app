@@ -1,9 +1,8 @@
 import Foundation
-import Network
 
 public struct CompatibleBrain: Brain {
     public struct Server: Equatable, Sendable {
-        enum Dialect: Sendable { case deepSeek, openAI, plain }
+        enum Dialect: Sendable { case deepSeek, openAI }
 
         let base: URL
         let fast: String, smart: String
@@ -11,29 +10,26 @@ public struct CompatibleBrain: Brain {
 
         public static let deepSeek = Server(
             base: URL(string: "https://api.deepseek.com")!, fast: "deepseek-flash", smart: "deepseek-flash", dialect: .deepSeek)
+        public static let openAI = Server(
+            base: URL(string: "https://api.openai.com/v1")!, fast: "gpt-6-luna", smart: "gpt-6.1-terra", dialect: .openAI)
     }
 
     private let server: Server
     private let isSmart: Bool
     private let events: EventStream
-    private let key: @Sendable () throws -> String?
+    private let key: @Sendable () throws -> String
     private let runner = TurnRunner()
 
-    public init(_ server: Server, isSmart: Bool = false, key: @escaping @Sendable () throws -> String?) {
+    public init(_ server: Server, isSmart: Bool = false, key: @escaping @Sendable () throws -> String) {
         self.init(server, isSmart: isSmart, events: EventStream(), key: key)
     }
 
-    init(_ server: Server, isSmart: Bool = false, events: EventStream, key: @escaping @Sendable () throws -> String?) {
+    init(_ server: Server, isSmart: Bool = false, events: EventStream, key: @escaping @Sendable () throws -> String) {
         (self.server, self.isSmart, self.events, self.key) = (server, isSmart, events, key)
     }
 
     public func prepare(instructions: String) async throws {
-        var asked = try request("models")
-        if server.dialect == .plain {
-            var body = self.body(TurnInput(instructions: instructions, text: "Ready?"))
-            (body["max_tokens"], body["stream"], body["stream_options"]) = (1, nil, nil)
-            asked = try request("chat/completions", body)
-        }
+        let asked = try request("models")
         do {
             let (data, response) = try await events.session.data(for: asked)
             guard let http = response as? HTTPURLResponse else { throw BrainError.unavailable }
@@ -75,17 +71,18 @@ public struct CompatibleBrain: Brain {
     public func interrupt() async { await runner.cancel() }
 
     func body(_ input: TurnInput) -> [String: Any] {
-        var messages: [[String: Any]] = [["role": "system", "content": input.instructions]]
+        var messages: [[String: Any]] = [["role": server.dialect == .openAI ? "developer" : "system", "content": input.instructions]]
         messages += input.history.map { ["role": $0.role.rawValue, "content": $0.text] }
         if let screenshot = input.screenshot {
-            let picture = ["url": "data:image/jpeg;base64,\(screenshot.jpeg.base64EncodedString())"]
+            var picture = ["url": "data:image/jpeg;base64,\(screenshot.jpeg.base64EncodedString())"]
+            if server.dialect == .openAI { picture["detail"] = "high" }
             messages.append(["role": "user", "content": [["type": "image_url", "image_url": picture], ["type": "text", "text": input.text]]])
         } else {
             messages.append(["role": "user", "content": input.text])
         }
 
         let isSmart = isSmart || input.isSmart, model = isSmart ? server.smart : server.fast
-        let longest = isSmart ? 8_192 : 2_048
+        let longest = isSmart ? 16_384 : 2_048
         var body: [String: Any] = ["model": model, "messages": messages, "stream": true, "stream_options": ["include_usage": true]]
         switch server.dialect {
         case .deepSeek:
@@ -94,14 +91,13 @@ public struct CompatibleBrain: Brain {
             if isSmart { body["reasoning_effort"] = "low" }
         case .openAI:
             body["max_completion_tokens"] = longest
-            if Connection.openAIModels.contains(model) { body["reasoning_effort"] = isSmart ? "low" : "none" }
-        case .plain: body["max_tokens"] = longest
+            body["reasoning_effort"] = isSmart ? "low" : "none"
         }
         return body
     }
 
     private func request(_ path: String, _ body: [String: Any]? = nil) throws -> URLRequest {
-        let url = server.base.appending(path: path), headers = try key().map { ["Authorization": "Bearer \($0)"] } ?? [:]
+        let url = server.base.appending(path: path), headers = ["Authorization": "Bearer \(try key())"]
         if let body { return try EventStream.post(url, body, headers: headers) }
         var request = URLRequest(url: url)
         for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
@@ -122,54 +118,17 @@ public struct CompatibleBrain: Brain {
         return named(error(in: reply) ?? [:], status: status, retryAfter: EventStream.retryAfter(response))
     }
 
+    private static let outOfCredit: Set = [
+        "insufficient_quota", "credit_balance_exhausted", "api_key_spend_limit_exceeded", "project_spend_limit_exceeded",
+        "organization_spend_limit_exceeded", "organization_usage_limit_exceeded",
+    ]
+
     private static func named(_ error: [String: Any], status: Int, retryAfter: TimeInterval?) -> BrainError {
-        switch (status, error["code"] as? String) {
-        case (_, "insufficient_quota"), (402, _): .noCredit
-        case (_, "rate_limit_exceeded"), (429, _): .limitReached(retryAfter: retryAfter)
-        case (_, "invalid_api_key"), (401, _), (403, _): .signedOut
-        case (_, "server_error"), (500..., _): .unavailable
-        default: .failed(status: status, message: error["message"] as? String ?? "")
-        }
-    }
-}
-
-extension CompatibleBrain.Server {
-    public enum AddressProblem: Error, Equatable, Sendable { case unreadable, notEncrypted }
-
-    public init(address: String, model: String, smartModel: String = "") throws(AddressProblem) {
-        let url = try Self.url(address)
-        self.init(base: url, fast: model, smart: smartModel.isEmpty ? model : smartModel, dialect: url.host() == "api.openai.com" ? .openAI : .plain)
-    }
-
-    static func url(_ address: String) throws(AddressProblem) -> URL {
-        var text = address.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !text.contains("://") { text = "http://" + text }
-        let hasScheme = address.contains("://")
-        guard var parts = URLComponents(string: text), let host = parts.host, !host.isEmpty, let scheme = parts.scheme?.lowercased(),
-            ["http", "https"].contains(scheme), parts.user == nil, parts.password == nil, parts.query == nil, parts.fragment == nil
-        else { throw .unreadable }
-        let isLocal = isLocal(host)
-        if !hasScheme, !isLocal { parts.scheme = "https" }
-        guard parts.scheme?.lowercased() == "https" || isLocal else { throw .notEncrypted }
-        for end in ["/", "/chat/completions", "/"] where parts.path.hasSuffix(end) { parts.path.removeLast(end.count) }
-        if parts.path.isEmpty { parts.path = "/v1" }
-        guard let url = parts.url else { throw .unreadable }
-        return url
-    }
-
-    static func isLocal(_ host: String) -> Bool {
-        let host = host.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
-        if let address = IPv4Address(host) {
-            let bytes = [UInt8](address.rawValue)
-            return switch (bytes[0], bytes[1]) {
-            case (127, _), (10, _), (192, 168), (169, 254), (172, 16...31): true
-            default: false
-            }
-        }
-        if let address = IPv6Address(host) {
-            let bytes = [UInt8](address.rawValue)
-            return address.isLoopback || bytes[0] & 0xfe == 0xfc || bytes[0] == 0xfe && bytes[1] & 0xc0 == 0x80
-        }
-        return host.hasSuffix(".local") || host.hasSuffix(".localhost") || !host.contains(".") && host.first?.isLetter == true
+        let names = Set([error["code"], error["type"]].compactMap { $0 as? String })
+        if status == 402 || !names.isDisjoint(with: outOfCredit) { return .noCredit }
+        if status == 429 || names.contains("rate_limit_exceeded") || names.contains("slow_down") { return .limitReached(retryAfter: retryAfter) }
+        if status == 401 || names.contains("invalid_api_key") { return .keyRejected }
+        if status >= 500 || names.contains("server_error") { return .unavailable }
+        return .failed(status: status, message: error["message"] as? String ?? "")
     }
 }

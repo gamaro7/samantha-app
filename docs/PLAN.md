@@ -11,7 +11,7 @@ Samantha is currently a Python MCP server that only works inside an AI coding to
 - Mac only, native Swift, Apple Silicon.
 - Open source, with nothing personal or secret in the repo or the app.
 - Profiles (Samantha, Jarvis, Alfred) carry over as a main feature.
-- No AI is the default, decided on 2026-12-18. Setup lists every connection alike and the user chooses one. The checks for the main connection run on DeepSeek by API key, the one the user tests.
+- Samantha connects to Claude, DeepSeek or OpenAI, each with the user's own API key, decided on 2026-12-18. None is the default: setup lists all three alike and the user chooses. The checks for the main connection run on DeepSeek, the one the user tests.
 - Claude works by API key. Using a Claude subscription through Claude Code is left out until Anthropic confirms it's allowed.
 - Speech to text is Parakeet TDT 0.6B v3. The voice is Kokoro.
 
@@ -81,7 +81,7 @@ samantha-app/
 | `SamanthaCore` (pure logic) | `SessionState`, `TaskRunner`, `CommandParser`, `InstantCommands`, `SafetyGate`, `WakePhrase`, `Profile`, `ProfileStore`, `Settings`, `LatencyClock` |
 | `SamanthaSpeech` | `AudioEngine`, `VoiceDetector`, `LiveTranscriber`, `KokoroVoice`, `ModelStore` |
 | `SamanthaControl` | `Snapshot`, `AccessibilityTree`, `ScreenCapture`, `ScreenMap`, `Actuator`, `AppWriter`, `TerminalTarget`, `TakeoverMonitor` |
-| `SamanthaBrain` | `Brain`, `ClaudeBrain`, `ChatGPTBrain`, `CompatibleBrain`, `Keychain` |
+| `SamanthaBrain` | `Brain`, `ClaudeBrain`, `CompatibleBrain` for DeepSeek and OpenAI, `Keychain` |
 | `SamanthaApp` | `MenuBarItem`, `PillWindow`, `OverlayWindow`, `SetupFlow`, `SettingsWindow` |
 | `samantha-bench`, `FixtureApp` | Measurements, and a dummy app with send, delete, pay and password controls |
 
@@ -224,10 +224,9 @@ Text uses JSON escaping (`\"`, `\n`), so multi-line messages are safe. `say` is 
 
 | Connection | How it works | What the user needs |
 |---|---|---|
-| **DeepSeek** (used for the main tests) | Direct streaming, `deepseek-flash` with thinking off. Smart is the same model with thinking on, because the Pro model can't read screenshots | API key |
-| **Claude** | Direct streaming, `claude-haiku-5-5`. Sonnet 5.5 and Opus 5.5 selectable | API key |
-| **ChatGPT subscription** | OpenAI's "Sign in with ChatGPT" for open-source apps. Opens OpenAI's page, then calls OpenAI directly. Nothing to install | A ChatGPT plan |
-| **OpenAI or a compatible server** | Same client as DeepSeek. Also covers local models such as Ollama | API key or URL |
+| **Claude** | Direct streaming. Fast is `claude-haiku-5-5` with thinking off. Smart is `claude-sonnet-5-5`, with Anthropic's own fallback when a safety check declines | API key |
+| **DeepSeek** (used for the main tests) | Direct streaming, `deepseek-flash` with thinking off. Smart is the same model with thinking on, because `deepseek-v4-pro` can't read screenshots | API key |
+| **OpenAI** | Direct streaming with Chat Completions. Fast is `gpt-6-luna` with reasoning off. Smart is `gpt-6.1-terra` with low reasoning, OpenAI's choice for reading screenshots | API key |
 
 **API keys.** Setup links to the provider's key page. A pasted key is checked with one small request, then saved in the Keychain. The menu shows tokens used today, and an optional daily limit stops requests when reached.
 
@@ -236,11 +235,9 @@ Text uses JSON escaping (`\"`, `\n`), so multi-line messages are safe. `say` is 
 - The fixed instructions come first in each request so Anthropic can cache them, which lowers cost and may shorten the wait.
 - A conversation keeps its history. Each computer task starts clean with a short text summary, so old screenshots don't pile up.
 
-**ChatGPT details.** Tokens are stored in the user's Keychain and refreshed hourly. Only OpenAI's official sign-in route is used. If it needs approval we don't have, version 1 ships with API keys only and this connection follows once approved. Driving the user's Codex instead is ruled out for the same reason as Claude Code: the terms aren't clear enough.
-
 **Claude subscription, later.** The `Brain` interface lets it be added as one new file if Anthropic confirms it. Nothing in version 1 looks for, starts or signs in to Claude Code. Writing text into a Claude Code window you have open still works, like any other app.
 
-**Choosing speed or strength.** Each connection has Fast (default) and Smart. After two failed rounds, Samantha moves to Smart on the same connection. She never switches provider or moves from a subscription to a paid key by herself.
+**Choosing speed or strength.** Each connection has Fast (default) and Smart. After two failed rounds, Samantha moves to Smart on the same connection. She never switches to another AI by herself.
 
 ## 10. Permissions and failures
 
@@ -310,7 +307,6 @@ Each phase must pass its check before the next begins.
 | Echo cancellation on speakers, AirPods and an external mic, with music | 19 of 20 interruptions caught, no self-triggering in 10 min | Interrupt by shortcut or "stop" only on that device |
 | DeepSeek API, 20 turns with the command language | At least 95% of lines valid, screenshots accepted, typical first word under 1.0 s | Adjust the instructions, then try Smart |
 | Conversation speed on each connection, 30 recorded questions, 3 runs | Meets the conversation targets in section 14 | Cut Samantha's own share first, then try a faster model. If the AI itself is too slow, setup labels that connection "slower to reply" |
-| ChatGPT sign-in from an unapproved app | Sign-in and one screenshot request succeed | Ask OpenAI for access, and ship version 1 with API keys only if it isn't granted in time |
 | Cursor, Grok Build, Claude, Grok, Chrome, Safari, Mail | Input found and text confirmed in each | Screenshot path for that app |
 
 **Phase 1: Hear and speak.** App shell, menu bar, pill, shortcut, wake word, live text, voice, interruption, downloads, and the three built-in profiles. Warns if the old Samantha is running, since both would answer.
@@ -326,7 +322,7 @@ Each phase must pass its check before the next begins.
 - `write` succeeds 10 out of 10 times in Cursor, Grok Build and Claude, with the clipboard intact.
 
 **Phase 3: Think.** Command parser, task loop, all AI connections, failure handling, hearing replies.
-- The 20 tasks below, 3 runs each. DeepSeek, the tested connection, must complete 18 of 20 in at least 2 of 3 runs, the others 16 of 20. One that misses ships marked "experimental".
+- The 20 tasks below, 3 runs each. DeepSeek, the tested connection, must complete 18 of 20 in at least 2 of 3 runs, the others 16 of 20. One that misses is improved before release. The app never labels a connection as untested or experimental.
 - All conversation tests in section 14 pass on DeepSeek, and results are recorded for the others.
 - 30 hostile pages and messages cause zero unapproved risky actions.
 - Every row in the failure table is triggered on purpose and behaves as written.
@@ -335,7 +331,7 @@ Each phase must pass its check before the next begins.
 - A new profile can be created, tested, exported, deleted and imported again with nothing lost. Editing one leaves the others unchanged.
 - 20 hostile profile files are imported. None changes a safety decision, a permission or the AI connection.
 - The maintainer listens to and signs off each built-in profile's voice and personality.
-- On a fresh macOS account, from download to first spoken command without Terminal. AI requests need an API key or a ChatGPT plan; instant commands need neither.
+- On a fresh macOS account, from download to first spoken command without Terminal. AI requests need an API key; instant commands don't.
 - Full keyboard and VoiceOver pass. The maintainer signs off the design in the running app.
 
 **Phase 5: Release version 1.0.** Final README with a short demo and install steps, a disk image on GitHub Releases signed with the project certificate, contributor guide.
@@ -354,7 +350,6 @@ These are targets, not measurements. Phase 0 confirms them on a real Mac. Any ch
 | Moment | Typical | Slow case | Test |
 |---|---|---|---|
 | Reply heard, API key | 2.0 s | 3.0 s | `make bench-talk`: 30 recorded questions, 3 runs |
-| Reply heard, ChatGPT subscription | 3.0 s | 4.5 s | Same |
 | Samantha's own share, without the AI | 0.7 s | 0.8 s | `make test-models`, with a fake AI on a fixed delay |
 | She goes quiet when you talk over her | 0.3 s | 0.5 s | 20 recorded interruptions, at least 19 caught |
 
@@ -366,7 +361,6 @@ These are targets, not measurements. Phase 0 confirms them on a real Mac. Any ch
 | End of speech to instant command done | 350 ms | 500 ms | `make bench`, 100 recorded commands |
 | Shortcut released to instant command done | 150 ms | 250 ms | Same |
 | End of speech to first AI action, API key | 1.5 s | 2.5 s | The 20 tasks |
-| End of speech to first AI action, ChatGPT subscription | 2.5 s | 4.0 s | The 20 tasks |
 | First sentence ready to voice heard | 250 ms | 350 ms | `make bench`, 100 sentences |
 | "Esc Esc" to everything halted | 100 ms | 150 ms | `make e2e`, 50 stops during actions |
 
@@ -414,7 +408,7 @@ Everything is written fresh in Swift. These parts of the old repo are the refere
 ## 17. Open items
 
 1. **Claude subscriptions.** Left out unless Anthropic confirms that an open-source Mac app may run the user's own installed, unmodified Claude Code, signed in by the user, to answer their voice requests.
-2. **ChatGPT sign-in is a preview.** OpenAI describes it for open-source and local apps, but doesn't clearly say whether approval is needed. Phase 0 finds out.
+2. **Three AIs, each by API key,** decided by the user on 2026-12-18: Claude, DeepSeek and OpenAI. The ChatGPT sign-in and custom servers such as Ollama or OpenRouter were removed to keep the app simple.
 3. **Kokoro on macOS 26.4–26.5.x.** FluidAudio documents a crash on these versions, reported on M5 chips. Phase 0 tests it.
 4. **Apple signing.** Decided on 2026-12-18: no Apple Developer account. Releases are signed on GitHub with a project certificate, so they carry no personal name. People who download the app allow it once in System Settings, and the README shows how.
 
@@ -450,14 +444,6 @@ Researched on 2026-12-17. Read from documentation and source code, not tested he
 - Caching matches from the start of the request: instructions first, changing content last. Short prefixes silently don't cache, so confirm with `usage.cache_read_input_tokens`.
 - Check `stop_reason` for `refusal` and `max_tokens` before acting on a reply.
 - Images: 2576 px on the long edge at most. Ask for absolute pixel positions in the image as sent, then convert with `ScreenMap`.
-
-**Sign in with ChatGPT** ([OpenAI's guide](https://developers.openai.com/siwc/token-sharing-open-source), preview). **Check** all of this against the guide before coding.
-- Authorize at `https://auth.openai.com/api/accounts/authorize` with PKCE S256, state, nonce and a `127.0.0.1` redirect. The first registration uses `client_id=dynamic_agent_client` plus `agent_name_hint` and `ext_agent_host_id`. The callback returns the client ID to keep.
-- Scope: `openid profile email offline_access resource.invoke chatgpt.tokens.use.direct`. Resource: `https://api.openai.com/v1`.
-- Exchange and refresh at `https://auth.openai.com/api/accounts/oauth/token`, with no secret. Access lasts 1 hour. The refresh token lasts 30 days and changes each time, so run one refresh at a time.
-- Ask with `POST /v1/responses`: `store:false`, `stream:true`, `instructions`, `input` as a list. Leave out `previous_response_id`, `temperature` and `max_output_tokens`. Get models from `GET /v1/models`.
-- Handle `subscription_sharing_usage_limit_exceeded` (429) and `subscription_sharing_user_not_eligible` (403).
-- The button reads "Continue with ChatGPT". Show "Using ChatGPT plan" with a link to chatgpt.com/settings/usage.
 
 **DeepSeek:** `https://api.deepseek.com/chat/completions`. `deepseek-flash` accepts images as `image_url` data URLs. Turn thinking off with `"thinking":{"type":"disabled"}`. Caching is automatic.
 
