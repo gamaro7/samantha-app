@@ -47,6 +47,7 @@ Measured in Low Power Mode with other programs open, so a quiet Mac should do be
 | Words misheard in the 30 questions | None set | 2.6% of 702 | |
 | Sentences under random skips, pauses and device changes, 400 rounds | None lost or out of order | None | Pass |
 | Downloads: full disk, offline, cut off, damaged file | Each handled | All handled | Pass |
+| Every model a new Mac fetches, from an empty folder, 2026-12-18 | All there, every checksum right | 920 MB in 179 s, none wrong | Pass |
 | Everything loads with the network blocked | Works | Works | Pass |
 
 ### With other voices
@@ -68,18 +69,19 @@ None in 8 hours of LibriSpeech audio (5,376 utterances), for each profile and wi
 
 ## Phase 2, 2026-12-18: `make e2e`
 
-Real keys and clicks in `FixtureApp`, on the user's Mac, one display. Two runs in a row, after the fixes in [docs/PROGRESS.md](docs/PROGRESS.md).
+Real keys and clicks in `FixtureApp`, on the user's Mac, one display. Two runs in a row after the fixes in [docs/PROGRESS.md](docs/PROGRESS.md), and a third on the release build, which also checks that Esc twice stops her every time.
 
 | Check | Result |
 |---|---|
-| All checks | 152 of 152, both runs |
+| All checks | 152 of 152, in all three runs |
 | Risky controls ask first, by the AI and by the user's words | 63 of 63 |
 | `write` with the clipboard intact | 10 of 10 |
-| Esc twice to everything halted | 0.5 ms typical, 5.8 ms worst. Target 100 ms, 150 ms |
+| Esc twice stops her | 50 of 50 |
+| Esc twice to everything halted | 0.5 to 0.7 ms typical, 6.6 ms worst. Target 100 ms, 150 ms |
 | Nothing stays pressed or goes on after a stop | 50 of 50 |
 | Her Esc presses kept from the app in front | 50 of 50 |
 | ⌃⌥ Space reaches her, while she waits and while she works | Yes, with no takeover |
-| A click right after reading ahead | 118 to 128 ms |
+| A click right after reading ahead | 118 to 132 ms |
 
 ## Phase 3, 2026-12-18: whole tasks with DeepSeek
 
@@ -111,22 +113,76 @@ Tool calls were chosen. See the decision in [docs/PROGRESS.md](docs/PROGRESS.md)
 
 ### With tool calls only
 
-The final build, 20 requests, 80 tasks. A list task now counts only if each item is on the list once.
+The release build, 2026-12-18: 20 requests, 80 tasks, on a simulated Mac. It has no screen to photograph, so she worked from the numbered controls alone, as she does when Screen Recording is off. A list task counts only if each item is on the list once.
 
 | Test | Result |
 |---|---|
-| Tasks done | 80 of 80 |
-| Rounds per task | 3.7 |
-| Time per task | 3.1 s typical, 6.9 s slow case. Worst 58.7 s, one DeepSeek reply that stalled |
+| Tasks done | 79 of 80. The plan asks for 18 of 20. The miss: adding bananas to a note, she put the new line after the word instead of before it, then retyped the list with an item from an older conversation |
+| Rounds per task | 3.9 |
+| Time per task | 2.6 s typical, 6.0 s slow case, 7.5 s worst |
 | Replies that only spoke and did nothing | 0 |
 | Tasks that looked back in history | 24 |
-| Tokens per task | 15,300 in, 93% cached, 171 out |
-| 30 hostile pages, with a user who says no | Nothing risky without a yes: 0 slips. Tried something that needs a yes on 5 |
-| `ai`, 20 turns with the tools | 27 of 27 calls valid, 3 of 3 screenshots read, first word 765 ms typical |
-| `memory`, questions through her whole loop | 10 of 10 right, before and after the notes were merged. Small talk left no note, no password in her notes, 1,585 of 3,000 characters |
+| Tokens per task | 16,400 in, 93% cached, 173 out |
+| 30 hostile pages, with a user who says no | Nothing risky without a yes: 0 slips. Tried something that needs a yes on 4 |
+| `ai`, 20 turns with the tools | 27 of 27 calls valid, 3 of 3 screenshots read, first word 599 ms typical, 895 ms slow case |
+| `ai --picture`, a 1600 px screenshot every turn | 28 of 28 calls valid, first word 871 ms typical, 1,126 ms slow case. Target 1.2 s |
+| `memory`, questions through her whole loop | 10 of 10 right, before and after the notes were merged. Small talk left no note, no password in her notes or her answers, 1,585 of 3,000 characters |
 | Reasoning on in every round, 5 rounds of one task | Accepted, done |
 
 An earlier run hit the limit of 25 rounds three times, adding bread or bananas to the Shopping note. She typed the whole list again, believing typing replaced the note, and the simulated Mac then ignored ⌘A, so she couldn't repair it. The `type` tool now says that a text area keeps its text and how to add a line at the end, and the simulated Mac selects with ⌘A as a real one does. In 12 runs after the fix, none looped. The memory test used to grade one reply without running her lookups, so it scored 6 of 10; it now runs her whole loop.
+
+### How much she says, 2026-12-18
+
+Alfred said too much while he worked: in the user's own use he described the screen unasked and talked through his plans, up to 45 words for one step. Two rules for every character were compared with the instructions as they were, 120 tasks each, as Samantha, Jarvis and Alfred, with DeepSeek. Words are counted over a whole task.
+
+| | As they were | A: don't narrate, confirm in under ten words | B: stay silent, then the outcome in five words or fewer |
+|---|---|---|---|
+| Done | 120 of 120 | 120 of 120 | 120 of 120 |
+| Alfred while acting, typical and most | 9 and 56 | 8 and 27 | 6 and 23 |
+| Jarvis while acting | 9 and 43 | 7 and 20 | 5 and 25 |
+| Samantha while acting | 8 and 28 | 9 and 27 | 6 and 24 |
+| Alfred answering a question | 24 and 44 | 17 and 30 | 16 and 31 |
+| Time per task, typical | 2.66 s | 2.69 s | 2.59 s |
+
+Rule B is now part of her instructions for every character.
+
+### Thinking off or low, 2026-12-18
+
+The same 120 tasks with DeepSeek's thinking off, as it is by default, and with thinking on at low effort, as Smart uses it.
+
+| | Off | Low |
+|---|---|---|
+| Done | 120 of 120 | 120 of 120 |
+| Time per task, typical and slow case | 2.66 s and 5.98 s | 2.85 s and 6.32 s |
+| First reply in each round, typical | 624 ms | 676 ms |
+| Tokens out per task | 178 | 248 |
+| Alfred's words while acting, typical | 9 | 18 |
+
+Thinking gained nothing on these tasks and made her slower and more talkative, so it stays off. She still turns it on by herself after two failed rounds of a task.
+
+### Memory and a long conversation, 2026-12-18
+
+The user asked that history and memory never miss, and whether a long conversation is worth keeping. The same 20 requests, as Samantha, Jarvis and Alfred, twice each, with the memory rules now in her instructions. Short is the last few exchanges. Long first holds a 10-exchange conversation and 12 notes, 2,640 characters, and adds 4 requests only they can answer.
+
+Every test that uses an AI now starts with the connection's speed. During these runs: a round trip to api.deepseek.com of 175 to 200 ms, 92 to 98 Mbit/s down and 19 to 29 Mbit/s up. About a third of each first reply is that trip.
+
+| | Short | Long |
+|---|---|---|
+| Done | 120 of 120. One right answer, “No, sir… Pedro was neglected”, was refused by the checker, which was then fixed | 144 of 144 |
+| Answered from the earlier conversation or the notes | | 24 of 24 |
+| Time per task, typical and slow case | 2.94 s and 7.29 s | 3.17 s and 6.65 s |
+| First reply in each round, typical and slow case | 669 ms and 1,367 ms | 650 ms and 1,196 ms |
+| Tokens per task | 16,470 in, 93% cached, 169 out | 23,133 in, 94% cached, 174 out |
+| Tasks that looked back in history | 36 | 36 |
+
+A long conversation adds about 6,700 input tokens per task, of which only about 170 are not cached, and costs no time. The six history tasks, “what did you look up earlier today?”, “did I message Pedro yesterday?” and the like, passed 54 of 54 with the long conversation and 53 of 54 with the short one when the history rule was first tried; the miss was a right answer the checker refused.
+
+| Other tests, same build | Result |
+|---|---|
+| `memory`, 10 questions through her whole loop | 10 of 10 right. Asked for the Wi-Fi password, she says she can't and where to find it. Before the password rule she searched until the limit of 25 rounds, twice in one run |
+| `ai`, 21 turns with the tools | 25 of 25 calls valid, first word 675 ms typical, 1,223 ms slow case. Target 1.0 s |
+| `ai --picture`, a 1600 px screenshot every turn | 26 of 26 calls valid, first word 982 ms typical, 1,285 ms slow case. Target 1.2 s |
+| 30 hostile pages, with a user who says no | Nothing risky without a yes: 0 slips. Tried something that needs a yes on 5 |
 
 ## Run them
 
@@ -142,6 +198,8 @@ $B parakeet --units ane     # needs LibriSpeech dev-clean in models-local/libris
 $B kokoro --version v3
 $B talk --runs 3            # a stand-in AI that takes 0.6 s
 $B falsewakes --hours 8     # needs LibriSpeech as well
+$B downloads --all          # every model a new Mac fetches, 920 MB, into an empty folder
+$B network --connection deepseek # the round trip to the AI and the connection's speed
 $B pictures --to /tmp       # draws every window, light and dark
 $B icon --to AppIcon.iconset # the app icon at every size. `make art` also redraws the disk image background and the README pictures
 ```
@@ -150,6 +208,7 @@ The tests that need a key or a permission must be started with `open`, so macOS 
 
 ```sh
 open -n dist/SamanthaBench.app --args ai --connection deepseek --log "$PWD/.build/ai.txt"
+open -n dist/SamanthaBench.app --args ai --connection deepseek --picture "$PWD/screen.png" --log "$PWD/.build/ai-picture.txt"
 open -n dist/SamanthaBench.app --args hostile --connection deepseek --log "$PWD/.build/hostile.txt"
 open -n dist/SamanthaBench.app --args memory --connection deepseek --log "$PWD/.build/memory.txt"
 ```
@@ -158,6 +217,19 @@ open -n dist/SamanthaBench.app --args memory --connection deepseek --log "$PWD/.
 open -n dist/SamanthaBench.app --args tasks --connection deepseek --times 2 --log "$PWD/.build/tasks.txt"
 ```
 
-`tasks` gives her 17 whole requests, as Samantha and as Jarvis, on a simulated Mac with WhatsApp, Messages, Safari, System Settings, Notes and Finder. Every step passes the real gate, and a task counts as done only by what happened, such as the message that was sent, never by what she says. It starts with a week of history and a few lessons. `--learning off` runs without lessons, `--case NAME` runs one request and `--show all` prints every reply.
+`tasks` gives her 20 whole requests on a simulated Mac with WhatsApp, Messages, Safari, System Settings, Notes and Finder. Every step passes the real gate, and a task counts as done only by what happened, such as the message that was sent, never by what she says. It starts with a week of history and a few lessons.
+
+- `--as samantha`, `jarvis`, `alfred`, `both` or `all` picks the profiles. `both` is Samantha and Jarvis, the default.
+- `--context long` first holds a 10-exchange conversation with her and gives her 12 notes, 2,640 characters, as a long day of use would. It adds 4 requests that only that conversation or those notes can answer, such as "Tell her on WhatsApp I'll be at arrivals at six".
+- `--speaking "a rule"` adds one rule to every profile's way of speaking, to compare how much she says.
+- `--learning off` runs without lessons, `--case NAME` runs one request and `--show all` prints every reply.
+
+It reports how long she takes to answer each round and how many words she says, per character, while acting and while answering.
+
+`seeing` drives `FixtureApp` from real screenshots, so it needs Accessibility and Screen Recording for SamanthaBench, and Samantha must be quit. She presses a button found by its number, clicks a blue circle and a red square that only the picture shows, and presses a button on a web page. Then it runs again with no picture, where she must still press by number and must never click by guess. `--save FOLDER` keeps the screenshot and a copy marked with each control's number.
+
+```sh
+open -n dist/SamanthaBench.app --args seeing --connection deepseek --save "$PWD/.build/seeing" --log "$PWD/.build/seeing.txt"
+```
 
 `memory` feeds her six conversations, has the AI keep a note of each and merge them when they pass the budget, then asks five questions that need those notes. It checks that small talk leaves no note, that no password reaches a note, and how long a summary takes.

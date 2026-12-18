@@ -77,7 +77,7 @@ public actor PaperHands: Hands {
 
     public func place() -> String { screen.place }
     public func look() -> Snapshot { screen }
-    public func photograph() throws -> Photograph { throw Problem("Pictures don't work here. Use the numbers.") }
+    public func photograph(longEdge: Int) throws -> Photograph { throw Problem("Pictures don't work here. Use the numbers.") }
     public func perform(_ command: InstantCommand, for request: UserRequest) -> ActionOutcome { .done }
 
     public func perform(_ action: Action, for request: UserRequest) -> ActionOutcome {

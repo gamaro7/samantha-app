@@ -39,14 +39,6 @@ private func brain(_ reply: FakeServer.Reply, model: ClaudeBrain.Model = .haiku,
     ClaudeBrain(model: model, thinking: thinking, events: EventStream(session: FakeServer.session(reply)), key: { "test" })
 }
 
-private func collect(_ brain: ClaudeBrain, _ input: TurnInput = TurnInput(instructions: "i", text: "t")) async -> (events: [BrainEvent], error: BrainError?) {
-    var events: [BrainEvent] = []
-    do {
-        for try await event in brain.turn(input) { events.append(event) }
-        return (events, nil)
-    } catch { return (events, error as? BrainError) }
-}
-
 private func event(_ json: String) -> String { "event: x\ndata: \(json)\n\n" }
 private let start = event(#"{"type":"message_start","message":{"usage":{"input_tokens":5,"cache_read_input_tokens":900,"cache_creation_input_tokens":10}}}"#)
 private func text(_ text: String) -> String {
@@ -58,6 +50,13 @@ private func stop(_ reason: String) -> String {
 private let end = event(#"{"type":"message_stop"}"#)
 
 @Suite struct ClaudeBrainTests {
+    @Test func theAppsSwitchableBrainKeepsClaudesPictureSize() {
+        let current = CurrentBrain(NoAI())
+        #expect(current.pictureEdge == ScreenMap.longEdge)
+        current.use(brain(.init(chunks: [])))
+        #expect(current.pictureEdge == 1_920)
+    }
+
     @Test func textArrivesInOrderAndThinkingIsSkipped() async {
         let thinking = event(#"{"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"hm"}}"#)
         let result = await collect(brain(.init(chunks: [start, thinking, text("press"), text(" #1\\n"), stop("end_turn"), end])))

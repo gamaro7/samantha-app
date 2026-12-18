@@ -22,15 +22,17 @@ extension Brain {
                     }
                     let result = await withTaskCancellationHandler { await reading.result } onCancel: { reading.cancel() }
                     watch.cancel()
-                    guard late.hasPassed, !begun.hasPassed else {
-                        switch result {
-                        case .success: continuation.finish()
-                        case .failure(let error): continuation.finish(throwing: error)
-                        }
-                        return
-                    }
                     if Task.isCancelled { return continuation.finish() }
-                    if isLast { continuation.finish(throwing: BrainError.unavailable) }
+                    let outcome = late.hasPassed && !begun.hasPassed ? .failure(BrainError.unavailable) : result
+                    if !isLast, !begun.hasPassed, case .failure(let error as BrainError) = outcome, error.mayPass {
+                        if !late.hasPassed, (try? await Task.sleep(for: BrainError.pauseBeforeAgain)) == nil { return continuation.finish() }
+                        continue
+                    }
+                    switch outcome {
+                    case .success: continuation.finish()
+                    case .failure(let error): continuation.finish(throwing: error)
+                    }
+                    return
                 }
             }
             continuation.onTermination = { _ in work.cancel() }

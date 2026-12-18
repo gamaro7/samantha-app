@@ -81,7 +81,7 @@ struct ProfileEditor: View {
                     .disabled(!model.store.isEdited(original.id))
                     .confirmationDialog("Reset \(original.name) to the original?", isPresented: $isResetting) {
                         Button("Reset", role: .destructive) { finish { try model.delete(original.id) } }
-                    } message: { Text("Your changes to \(original.name) are lost, including the name she calls you.") }
+                    } message: { Text("Your changes to \(original.name) are lost, including what \(original.name) calls you.") }
             } else if !isNew {
                 Button("Delete…", role: .destructive) { isDeleting = true }
                     .confirmationDialog("Delete \(original.name)?", isPresented: $isDeleting) {
@@ -202,7 +202,7 @@ struct ProfileEditor: View {
     private func advice(_ trial: WakeTrial?) -> String {
         guard let trial else {
             if !model.canHear { return "Without a microphone it is saved untried" }
-            return model.isReady ? "So you know she hears it, before it is saved" : "Once the app is ready, you can try it here"
+            return model.isReady ? "So you know it’s heard, before it is saved" : "Once the app is ready, you can try it here"
         }
         if trial.isDone { return "Heard three times" }
         if !model.isMicrophoneOn { return model.isMuted ? "The microphone is off. Unmute it in the menu bar" : "Waiting for the microphone" }

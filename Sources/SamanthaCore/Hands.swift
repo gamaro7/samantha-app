@@ -5,7 +5,7 @@ public protocol Hands: Sendable {
     func answer() async -> AssistantAnswer?
     func place() async -> String
     func look() async throws -> Snapshot
-    func photograph() async throws -> Photograph
+    func photograph(longEdge: Int) async throws -> Photograph
     func perform(_ command: InstantCommand, for request: UserRequest) async -> ActionOutcome
     func perform(_ action: Action, for request: UserRequest) async -> ActionOutcome
 }

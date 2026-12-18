@@ -90,11 +90,11 @@ private func day(_ day: Int, _ hour: Int = 12, minute: Int = 0) -> Date {
         try await history.add(Moment(.you, "Open WhatsApp", at: day(2, 9)))
         try await history.add(Moment(.did, "Opened WhatsApp", at: day(2, 9, minute: 1)))
         try await history.add(Moment(.you, "What time is it?", at: day(3, 23, minute: 59)))
-        try await history.add(Moment(.her, "It’s midnight.", detail: "Samantha", at: day(4, 0)))
+        try await history.add(Moment(.her, "It’s midnight.", by: "Alfred", at: day(4, 0)))
         let days = await history.days()
         #expect(days.map { calendar.component(.day, from: $0.date) } == [4, 3, 2])
         #expect(days[2].moments.map(\.text) == ["Opened WhatsApp", "Open WhatsApp"])
-        #expect(days[0].moments.first?.detail == "Samantha")
+        #expect(days[0].moments.first?.by == "Alfred")
     }
 
     @Test func searchFindsEveryWordInTextOrDetail() async throws {
@@ -183,12 +183,85 @@ private func day(_ day: Int, _ hour: Int = 12, minute: Int = 0) -> Date {
         try await history.add(Moment(.you, "Again", at: day(3)))
         #expect(await history.days().count == 1)
     }
+
+    @Test func passwordsCodesAndCardNumbersAreNeverKept() async throws {
+        let folder = Folder(), history = History(folder: folder.url, calendar: calendar)
+        let said: [(Moment.Kind, String)] = [
+            (.you, "My wifi password is tulip-forty-two, type it in the box"),
+            (.you, "Type hunter2 into the passcode box"),
+            (.question, "Type the security code 7723 into the box?"),
+            (.you, "My bank PIN is 4471"),
+            (.you, "the door code is 9083"),
+            (.you, "The gate code is four eight two one"),
+            (.you, "My code: 5-3-1-7"),
+            (.you, "the alarm code is 66 21"),
+            (.her, "What's the password for the router?"),
+            (.you, "My passwords are hunter2 and swordfish"),
+            (.you, "Pay with 4111 1111 1111 1111 please"),
+            (.you, "my card is 4111111111111111 123"),
+            (.you, "use 4111 1111 1111 1111 12 26"),
+            (.did, "Pressed Change password in Settings"),
+            (.you, "Pin this tab"),
+            (.you, "Call +44 20 7946 0958"),
+            (.you, "Find my order 112-9031023-5512"),
+            (.you, "Track my order 200082229831355"),
+            (.you, "Where is order 413-1860913-9099603?"),
+            (.you, "Tell Claude Code to fix issue 123"),
+            (.you, "Open VS Code at line 250"),
+        ]
+        for (hour, line) in said.enumerated() {
+            try await history.add(Moment(line.0, line.1, detail: line.0 == .question ? "Yes" : nil, at: day(2, hour)))
+        }
+        let texts = Array(await history.days().flatMap(\.moments).map(\.text).reversed())
+        let all = texts.joined(separator: " ")
+        for secret in ["tulip", "hunter2", "swordfish", "7723", "4471", "9083", "four eight", "5-3-1-7", "66 21", "4111"] { #expect(!all.contains(secret)) }
+        #expect(texts.filter { $0 == Secret.notKept }.count == 10)
+        #expect(texts.suffix(11) == [
+            "Pay with ••• please", "my card is •••", "use •••", "Pressed Change password in Settings", "Pin this tab", "Call +44 20 7946 0958",
+            "Find my order 112-9031023-5512", "Track my order 200082229831355",
+            "Where is order 413-1860913-9099603?", "Tell Claude Code to fix issue 123", "Open VS Code at line 250",
+        ])
+    }
+
+    @Test(arguments: [
+        ("What's your PIN?", Secret.Asked.secret), ("What's the password for the router?", .secret), ("Please read me the verification code.", .secret),
+        ("What code did they send you?", .code), ("Tell me the code they sent you.", .code), ("Please read me the six digit code.", .code),
+        ("Opening the code in Cursor.", .code), ("Which tab should I pin?", .code), ("Done, the note is saved.", nil),
+        ("Should I send that to Claude Code?", nil), ("Want me to open it in VS Code?", nil),
+    ])
+    func herLinesThatAskForASecretAreSpotted(sentence: String, asked: Secret.Asked?) {
+        #expect(Secret.asks(sentence) == asked)
+    }
+
+    @Test(arguments: [
+        ("482913", Secret.Asked.code, true), ("four eight two nine one three", .code, true), ("It's 48 29 13", .code, true),
+        ("Hold on, let me check my phone", .code, false), ("The third one", .code, false), ("hunter2", .secret, true), ("Hold on", .secret, true),
+    ])
+    func anAnswerToACodeHoldsANumber(said: String, asked: Secret.Asked, isAnswer: Bool) {
+        #expect(Secret.answers(said, asked) == isAnswer)
+    }
+
+    @Test func searchFindsWhoSpoke() async throws {
+        let folder = Folder(), history = History(folder: folder.url, calendar: calendar)
+        try await history.add(Moment(.her, "On my way.", by: "Jarvis", at: day(2)))
+        try await history.add(Moment(.her, "Hello.", by: "Samantha", at: day(2, 1)))
+        #expect(await history.days(matching: "jarvis").flatMap(\.moments).map(\.text) == ["On my way."])
+    }
+
+    @Test func oldLinesAreFilteredWhenRead() async throws {
+        let folder = Folder(), history = History(folder: folder.url, calendar: calendar)
+        try await history.add(Moment(.you, "Open Notes", at: day(2)))
+        let file = try #require(FileManager.default.contentsOfDirectory(at: folder.url, includingPropertiesForKeys: nil).first)
+        let line = try String(contentsOf: file, encoding: .utf8).replacingOccurrences(of: "Open Notes", with: "My PIN is 4471")
+        try line.write(to: file, atomically: true, encoding: .utf8)
+        #expect(await history.days().flatMap(\.moments).map(\.text) == [Secret.notKept])
+    }
 }
 
 @Suite struct RecallTests {
     private func conversation(_ recall: Recall, on date: Int) async {
         await recall.add(Moment(.you, "My sister Ana lands at six, remind me to leave at five", at: day(date, 14)))
-        await recall.add(Moment(.her, "I’ll remind you at five.", detail: "Samantha", at: day(date, 14, minute: 1)))
+        await recall.add(Moment(.her, "I’ll remind you at five.", by: "Samantha", at: day(date, 14, minute: 1)))
         await recall.add(Moment(.question, "Add “Leave for Ana” to Reminders?", detail: "Yes", at: day(date, 14, minute: 1)))
         await recall.add(Moment(.did, "Typed in Reminders", at: day(date, 14, minute: 2)))
     }

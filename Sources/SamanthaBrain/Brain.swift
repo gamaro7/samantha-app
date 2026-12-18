@@ -90,15 +90,27 @@ public enum BrainError: Error, Equatable, Sendable {
     case interrupted
     case unavailable
     case failed(status: Int, message: String)
+
+    public var mayPass: Bool {
+        switch self {
+        case .offline, .interrupted, .unavailable: true
+        default: false
+        }
+    }
+
+    static let pauseBeforeAgain = Duration.seconds(1)
 }
 
 public protocol Brain: Sendable {
+    var pictureEdge: Int { get }
     func prepare(instructions: String, tools: Toolset?) async throws
     func turn(_ input: TurnInput) -> AsyncThrowingStream<BrainEvent, Error>
     func interrupt() async
 }
 
 extension Brain {
+    public var pictureEdge: Int { ScreenMap.longEdge }
+
     public func check() async throws {
         do {
             for try await _ in turn(TurnInput(instructions: "Reply with one word.", text: "Ready?")) {}
@@ -120,6 +132,8 @@ public final class CurrentBrain: Brain {
     public init(_ brain: any Brain) { self.brain = Mutex(brain) }
 
     public func use(_ new: any Brain) { brain.withLock { $0 = new } }
+
+    public var pictureEdge: Int { brain.withLock { $0 }.pictureEdge }
 
     public func prepare(instructions: String, tools: Toolset?) async throws { try await brain.withLock { $0 }.prepare(instructions: instructions, tools: tools) }
     public func turn(_ input: TurnInput) -> AsyncThrowingStream<BrainEvent, Error> { brain.withLock { $0 }.turn(input) }

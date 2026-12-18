@@ -1,8 +1,9 @@
 import Foundation
+import SamanthaCore
 import Security
 
 public struct Keychain: Sendable {
-    public static let service = "app.samantha.mac"
+    public static let service = Samantha.identifier
 
     public struct Failure: Error, Equatable { public let status: OSStatus }
 

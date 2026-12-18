@@ -1,4 +1,5 @@
 import Foundation
+import SamanthaCore
 
 public struct Moment: Codable, Equatable, Hashable, Identifiable, Sendable {
     public enum Kind: String, Codable, Sendable { case you, her, did, failed, question }
@@ -8,9 +9,20 @@ public struct Moment: Codable, Equatable, Hashable, Identifiable, Sendable {
     public let kind: Kind
     public let text: String
     public var detail: String?
+    public var by: String?
 
-    public init(_ kind: Kind, _ text: String, detail: String? = nil, at: Date = .now) {
-        (self.kind, self.text, self.detail, self.at) = (kind, text, detail, at)
+    public init(_ kind: Kind, _ text: String, detail: String? = nil, by: String? = nil, at: Date = .now) {
+        let isSaid = kind == .you || kind == .her || kind == .question
+        (self.kind, self.text, self.by, self.at) = (kind, Secret.kept(text, isSaid: isSaid), by, at)
+        self.detail = detail.map { Secret.kept($0, isSaid: false) }
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            try values.decode(Kind.self, forKey: .kind), try values.decode(String.self, forKey: .text), detail: try values.decodeIfPresent(String.self, forKey: .detail),
+            by: try values.decodeIfPresent(String.self, forKey: .by), at: try values.decode(Date.self, forKey: .at))
+        id = try values.decode(UUID.self, forKey: .id)
     }
 }
 
@@ -63,7 +75,7 @@ public actor History {
     private static func matcher(_ search: String) -> (Moment) -> Bool {
         let words = fold(search).split(whereSeparator: \.isWhitespace)
         return { moment in
-            let text = fold("\(moment.text) \(moment.detail ?? "")")
+            let text = fold("\(moment.text) \(moment.detail ?? "") \(moment.by ?? "")")
             return words.allSatisfy { text.contains($0) }
         }
     }

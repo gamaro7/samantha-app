@@ -8,23 +8,23 @@ struct HowItWorks: View {
 
     var body: some View {
         let profile = model.status.profile, keys = model.preferences.values.shortcut.name
-        let minutes = model.preferences.values.minutesAwake
+        let minutes = model.preferences.values.minutesAwake, she = profile.pronouns.subject, her = profile.pronouns.object
         Form {
             Section("Talking to \(profile.name)") {
-                row("waveform", "Say “\(profile.wakePhrase)”", "Then ask in your own words. She listens until you pause.")
+                row("waveform", "Say “\(profile.wakePhrase)”", "Then ask in English, in your own words. \(profile.name) listens until you pause.")
                 row("keyboard", "Or press \(keys)", "Tap to talk, hold while you speak, or tap twice to type.")
-                row("moon.zzz", "Say “\(profile.goodbye)”", "She goes back to sleep. She also sleeps after \(minutes == 1 ? "a minute" : "\(minutes) minutes") of quiet.")
+                row("moon.zzz", "Say “\(profile.goodbye)”", "\(she.capitalized) goes back to sleep, and also sleeps after \(minutes == 1 ? "a minute" : "\(minutes) minutes") of quiet.")
             }
-            Section("While she works") {
+            Section("While \(she) works") {
                 row("bolt", "Instant commands", "“Scroll down”, “open Safari” or “new tab” happen at once, even without an AI.")
-                row("hand.raised", "Say “Stop”, or press Esc twice", "She stops whatever she is doing. While she's busy, Esc is hers alone.")
-                row("checkmark.shield", "She asks first", "Sending, deleting, buying or posting waits for your yes.")
-                row("lightbulb", "Teach her", "Say “Remember that my list is the Shopping note in Notes”. Settings, Learned shows what she knows.")
+                row("hand.raised", "Say “Stop”, or press Esc twice", "\(she.capitalized) stops whatever \(she) is doing. While \(she) is busy, Esc only goes to \(her).")
+                row("checkmark.shield", "\(she.capitalized) asks first", "Sending, deleting, buying or posting waits for your yes.")
+                row("lightbulb", "Teach \(her)", "Say “Remember that my list is the Shopping note in Notes”. Settings, Learned shows what \(she) knows.")
             }
             Section {
                 row("lock", "Your voice stays on this Mac", "Only the text of a request goes to your AI, and the screen during a task.")
-                row("clock", "She remembers", "Ask “What did I tell Ana yesterday?” and she looks it up. History, in the menu bar, shows it all, and you can forget any of it.")
-                row("menubar.rectangle", "Find her in the menu bar", "Mute her, type a request, or open Settings.")
+                row("clock", "\(she.capitalized) remembers", "Ask “What did I tell Ana yesterday?” and \(she) looks it up. History, in the menu bar, shows it all, and you can forget any of it.")
+                row("menubar.rectangle", "Find \(her) in the menu bar", "Mute \(her), type a request, or open Settings.")
             }
             if isInSettings, let repository = Updates.repository, let guide = URL(string: "https://github.com/\(repository)#readme") {
                 Section {

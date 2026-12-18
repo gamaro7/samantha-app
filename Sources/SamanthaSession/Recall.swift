@@ -93,10 +93,10 @@ public actor Recall {
             let at = LocalTime.short(moment.at)
             return switch moment.kind {
             case .you: "\(at) The user: \(moment.text)"
-            case .her: "\(at) \(moment.detail ?? name): \(moment.text)"
-            case .did: "\(at) \(name) did: \(moment.text)"
-            case .failed: "\(at) \(name) couldn't: \(moment.text). \(moment.detail ?? "")"
-            case .question: "\(at) \(name) asked: \(moment.text) The user: \(moment.detail ?? "no answer")"
+            case .her: "\(at) \(moment.by ?? name): \(moment.text)"
+            case .did: "\(at) \(moment.by ?? name) did: \(moment.text)"
+            case .failed: "\(at) \(moment.by ?? name) couldn't: \(moment.text). \(moment.detail ?? "")"
+            case .question: "\(at) \(moment.by ?? name) asked: \(moment.text) The user: \(moment.detail ?? "no answer")"
             }
         }
         .joined(separator: "\n")

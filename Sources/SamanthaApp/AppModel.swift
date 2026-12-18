@@ -193,7 +193,7 @@ public final class AppModel {
         await computer.use(preferences.values.rules)
         let session = Session(
             profiles: profiles, active: status.profile, habits: preferences.habits(profiles), brain: ai.brain, voice: speaker, ears: listener,
-            hands: GuardedHands(computer: computer, mayAct: { [weak self] in await self?.mayAct() == true }, maySee: { [weak self] in await self?.maySee() == true }),
+            hands: GuardedHands(computer: computer, mayAct: { [weak self] in await self?.mayAct() == true }, checkSeeing: { [weak self] in await self?.checkSeeing() }),
             history: history, lessons: lessons, mayAsk: { [weak self] in await self?.spent.isLimitReached != true })
         parts = Parts(session: session, listener: listener, speaker: speaker, voice: voice, computer: computer)
         ai.changed = { Task { await session.changedAI() } }
@@ -243,13 +243,12 @@ public final class AppModel {
         return false
     }
 
-    private func maySee() -> Bool {
+    private func checkSeeing() {
         if ScreenCapture.isAllowed {
             if problem == .noScreenRecording { problem = nil }
-            return true
+        } else {
+            problem = .noScreenRecording
         }
-        problem = .noScreenRecording
-        return false
     }
 
     private func received(_ update: Session.Update) async {
@@ -605,7 +604,7 @@ public final class AppModel {
 
     var microphone: String {
         if isMuted { return "Microphone off" }
-        if parts == nil { return "Microphone off until she’s ready" }
+        if parts == nil { return "Microphone off until \(status.profile.name) is ready" }
         if problem == .microphoneRefused { return "Microphone not allowed" }
         if status.state != .asleep { return "Microphone on" }
         return preferences.values.wakesByName ? "Waiting for “\(status.profile.wakePhrase)”" : "Listening when you press \(preferences.values.shortcut.name)"
@@ -644,7 +643,7 @@ extension Session.Chime {
 private struct GuardedHands: Hands {
     let computer: Computer
     let mayAct: @Sendable () async -> Bool
-    let maySee: @Sendable () async -> Bool
+    let checkSeeing: @Sendable () async -> Void
     private static let refused = "Allow Accessibility in System Settings first."
 
     func place() async -> String { await computer.place() }
@@ -654,9 +653,9 @@ private struct GuardedHands: Hands {
     }
     func prepare() async { await computer.prepare() }
     func answer() async -> AssistantAnswer? { await computer.answer() }
-    func photograph() async throws -> Photograph {
-        guard await maySee() else { throw Problem("Screen Recording isn’t allowed yet, so I can’t see this app.") }
-        return try await computer.photograph()
+    func photograph(longEdge: Int) async throws -> Photograph {
+        await checkSeeing()
+        return try await computer.photograph(longEdge: longEdge)
     }
     func perform(_ command: InstantCommand, for request: UserRequest) async -> ActionOutcome {
         await mayAct() ? await computer.perform(command, for: request) : .done

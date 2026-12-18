@@ -7,12 +7,13 @@ import SamanthaCore
 enum EndToEnd {
     @MainActor
     final class Fixture {
+        static let identifier = "app.samantha.fixture"
         private let app: NSRunningApplication
         private let log: URL
         private var read = 0
 
         init() async throws {
-            for old in NSRunningApplication.runningApplications(withBundleIdentifier: "app.samantha.fixture") { old.forceTerminate() }
+            for old in NSRunningApplication.runningApplications(withBundleIdentifier: Self.identifier) { old.forceTerminate() }
             guard let place = Bundle.main.url(forResource: "FixtureApp", withExtension: "app") else { throw BenchError("Run this from dist/SamanthaBench.app, made by `make bench-app`") }
             log = URL.temporaryDirectory.appending(path: "samantha-fixture.log")
             try? FileManager.default.removeItem(at: log)
@@ -21,13 +22,13 @@ enum EndToEnd {
             app = try await NSWorkspace.shared.openApplication(at: place, configuration: how)
             guard await saw("ready", within: .seconds(10)) else { throw BenchError("The dummy app didn't start") }
             try await Task.sleep(for: .milliseconds(800))
-            try await front()
+            do { try await front(tries: 200) } catch { app.forceTerminate(); throw error }
         }
 
         var isRunning: Bool { !app.isTerminated }
 
-        func front() async throws {
-            for _ in 0..<40 where NSWorkspace.shared.frontmostApplication != app {
+        func front(tries: Int = 40) async throws {
+            for _ in 0..<tries where NSWorkspace.shared.frontmostApplication != app {
                 app.activate()
                 try await Task.sleep(for: .milliseconds(50))
             }
@@ -86,10 +87,10 @@ enum EndToEnd {
         }
     }
 
-    static func start() -> Never {
+    static func start(_ body: @escaping @MainActor () async throws -> Void) -> Never {
         NSApplication.shared.setActivationPolicy(.accessory)
         Task {
-            do { try await run() } catch { print("FAILED: \(error)"); exit(1) }
+            do { try await body() } catch { print("FAILED: \(error)"); exit(1) }
             exit(0)
         }
         NSApplication.shared.run()
@@ -102,8 +103,15 @@ enum EndToEnd {
         throw BenchError("Accessibility isn't allowed yet. Turn on SamanthaBench in System Settings, Privacy & Security, Accessibility")
     }
 
-    private static func run() async throws {
+    static func needSamanthaQuit() throws {
+        guard NSRunningApplication.runningApplications(withBundleIdentifier: Samantha.identifier).isEmpty else {
+            throw BenchError("Quit Samantha while this runs. She holds the same shortcut and watches the same keys")
+        }
+    }
+
+    static func run() async throws {
         try needAccessibility()
+        try needSamanthaQuit()
         let fixture = try await Fixture()
         defer { fixture.end() }
         var badges: [(number: Int, frame: CGRect)] = []
@@ -234,6 +242,28 @@ enum EndToEnd {
                     check("\(name) works after a yes", await fixture.saw(risk.result), "\(describe(after)) \(fixture.news().suffix(4))")
                 }
             }
+        }
+
+        await section("A click on a blank strip over a tab") {
+            try await fixture.front()
+            await fixture.tell("clear")
+            let at = try await middle("Inbox tab")
+            let outcome = await computer.perform([.click(x: at.x, y: at.y, .left)], for: UserRequest("Open the inbox tab"))
+            check("presses the tab under it", await fixture.saw("pressed Inbox tab"), "\(describe(outcome)) \(fixture.news().suffix(4))")
+        }
+
+        await section("An app you exclude") {
+            try await fixture.front()
+            await fixture.tell("clear")
+            let at = try await middle("Say hello")
+            var rules = ControlRules()
+            rules.neverSeen = [Fixture.identifier]
+            await computer.use(rules)
+            let outcome = await computer.perform([.click(x: at.x, y: at.y, .left)], for: UserRequest("Click there"))
+            await computer.use(ControlRules())
+            try await Task.sleep(for: .milliseconds(300))
+            check("a click by position is refused", describe(outcome).contains("never look at"), describe(outcome))
+            check("nothing is pressed", !fixture.news().contains("pressed Say hello"))
         }
 
         await section("The dialog behind a button") {
@@ -410,15 +440,15 @@ enum EndToEnd {
     private static func stopping(_ computer: Computer, _ fixture: Fixture) async throws {
         var times: [Double] = []
         var stuck: [String] = []
-        let (stops, tell) = AsyncStream.makeStream(of: ContinuousClock.Instant.self)
-        let monitor = InputMonitor { if case .stop = $0 { tell.yield(.now) } }
-        monitor.isWorking = true
+        let (stops, tell) = AsyncStream.makeStream(of: (at: ContinuousClock.Instant, event: InputMonitor.Event?).self)
+        let monitor = InputMonitor { tell.yield((.now, $0)) }
         defer { monitor.isWorking = false }
         var iterator = stops.makeAsyncIterator()
-        var reached = 0
+        var reached = 0, missed = 0
         for round in 0..<50 {
             try await fixture.front()
             await fixture.tell("clear")
+            monitor.isWorking = true
             let map = try await computer.measure(), y = map.height / 2
             let kind = ["scrolling", "keys", "dragging"][round % 3]
             let actions: [Action] = switch round % 3 {
@@ -432,10 +462,15 @@ enum EndToEnd {
             try await Task.sleep(for: .milliseconds(120))
             let pressed = ContinuousClock.now
             Hand.press(53)
-            _ = await iterator.next()
+            let limit = Task { if (try? await Task.sleep(for: .seconds(3))) != nil { tell.yield((.now, nil)) } }
+            var next = await iterator.next()
+            while let stale = next, stale.at < pressed, stale.event != .takeover { next = await iterator.next() }
+            let heard = next?.event
+            limit.cancel()
             work.cancel()
             _ = await work.value
-            times.append((ContinuousClock.now - pressed).milliseconds)
+            if case .takeover = heard { throw BenchError("The mouse or keyboard was used during the test. Leave the Mac alone while this runs") }
+            if heard == nil { missed += 1 } else { times.append((ContinuousClock.now - pressed).milliseconds) }
             try await Task.sleep(for: .milliseconds(400))
             if CGEventSource.buttonState(.combinedSessionState, button: .left) { stuck.append("\(kind): the button stayed down") }
             if CGEventSource.flagsState(.combinedSessionState).contains(.maskShift) { stuck.append("\(kind): shift stayed down") }
@@ -444,6 +479,7 @@ enum EndToEnd {
             if fixture.news().contains(where: { $0.hasPrefix("wheel") || $0.hasPrefix("key") }) { stuck.append("\(kind): went on") }
         }
         let timings = Timings(times), isQuick = timings.typical <= 100 && timings.slowCase <= 150
+        report("Esc twice stops her every time", missed == 0, "\(50 - missed) of 50")
         report("Esc twice to everything halted: typical 100 ms, slow 150 ms", isQuick, timings.summary)
         report("Nothing stays pressed or goes on", stuck.isEmpty, stuck.isEmpty ? "50 of 50" : stuck.joined(separator: ", "))
         report("Her Esc never reaches the app in front", reached == 0, "\(50 - reached) of 50 kept")
@@ -452,7 +488,7 @@ enum EndToEnd {
         fixture.forget()
         Hand.press(53)
         let isFree = report("Once she's done, Esc is the app's again", await fixture.saw("key 53"), "")
-        if !isQuick || !stuck.isEmpty || reached > 0 || !isFree { failures.append("stopping") }
+        if missed > 0 || !isQuick || !stuck.isEmpty || reached > 0 || !isFree { failures.append("stopping") }
     }
 
     private static func talking(_ fixture: Fixture) async throws {

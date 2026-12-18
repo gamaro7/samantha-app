@@ -42,7 +42,7 @@ enum AppProbe {
     static func run(_ options: Options) async throws {
         try await EndToEnd.needAccessibility()
         let only = options.string("app", "")
-        if options.string("dump", "") == "true" { return try dump(only) }
+        if options.string("dump", "") == "true" { return try await dump(only) }
         for target in targets where only.isEmpty || target.name == only {
             do {
                 let how = try await write(to: target)
@@ -153,17 +153,16 @@ enum AppProbe {
         throw BenchError("couldn't find \(what)")
     }
 
-    private static func dump(_ name: String) throws {
+    private static func dump(_ name: String) async throws {
         guard let app = NSWorkspace.shared.runningApplications.first(where: { $0.localizedName == name }) else {
             throw BenchError("\(name) isn't running")
         }
-        let element = AXElement.app(app.processIdentifier)
-        element.wakeAccessibility()
-        Thread.sleep(forTimeInterval: 1)
-        guard let window = element.element(kAXFocusedWindowAttribute) else { throw BenchError("No window") }
-        let roles = Dictionary(grouping: window.descendants(), by: \.role).mapValues(\.count)
-        print("\(name): \(roles.sorted { $0.value > $1.value }.map { "\($0.key) \($0.value)" }.joined(separator: ", "))")
-        for input in window.descendants().filter(isInput) { print("  input: \(input.role), \(input.frame.map { "\($0)" } ?? "no frame")") }
+        app.activate()
+        for _ in 0..<20 where NSWorkspace.shared.frontmostApplication != app { try await Task.sleep(for: .milliseconds(100)) }
+        guard NSWorkspace.shared.frontmostApplication == app else { throw BenchError("\(name) didn't come to the front") }
+        let computer = Computer()
+        do { _ = try await computer.photograph(longEdge: ScreenMap.longEdge) } catch { print("No picture: \(error)") }
+        print(try await computer.look().text)
     }
 
     private static func openFile(_ folder: URL, with app: String) throws {

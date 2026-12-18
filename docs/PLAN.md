@@ -119,13 +119,13 @@ struct SafetyGate { func decide(_ a: Action, _ c: ActionContext) -> Decision } /
 - **Memory,** in three layers:
   - The last 10 exchanges, in memory only, cleared on quit or after 30 minutes asleep.
   - When they are cleared, the fast model writes one dated note of at most 60 words: what the user said about themselves, people, preferences and plans, what was done, and what is unfinished. Small talk leaves no note, and passwords, codes and card numbers are never written. The notes go with every request. Past 3,000 characters the oldest half is merged into one note. A failed summary waits for the next chance, with at most 80 moments waiting. The notes are kept in `Memories.json`, readable only by the user, and shown in the History window, where each can be forgotten. A setting turns memory off.
-  - **History:** what the user said, what she said, what she did, what didn't work, and her questions with the answers, each with its time. One JSON-lines file per day, readable only by the user, kept a week, a month (the default) or a year, or not at all. The History window in the menu bar shows it by day, with search and Clear.
-  - **Learned:** what the user taught her and ways that worked, in `Lessons.json`, readable only by the user. The user teaches by voice ("remember that my list is the Shopping note in Notes"), and the AI saves it with the `learn` tool, `when` and `how` both required. When a task ends with every step working, the steps are kept with the request's words, once for the same steps, at most 100 of them. Taught ones are never dropped. Only the three that fit the request best go with it, under "Learned", and a request that fits one reads the screen at once. They are hints: the gate and its questions don't change. Settings, Learned lists them to edit, add or forget, shows what failed in the last week with "Teach Her…", and turns learning from tasks off.
+  - **History:** what the user said, what she said, what she did, what didn't work, and her questions with the answers, each with its time and the name of the profile that spoke, acted or asked. A line said by either of them, or a quick command, that mentions a password, passcode, PIN, security or verification code, or a pin or code with a number of three or more digits, said as digits or as words and split by spaces or dashes, is kept only as “Not kept, because it mentioned a password or code”. App names such as Claude Code and VS Code don't count as a code. When she says something that mentions a password, the user's next line is not kept either; when she mentions a pin or code, the first of the user's next three lines that holds such a number is not kept, also when the user answers over her or in pieces. A request said in pieces is judged as a whole. Once a task has a secret in it, nothing she says or asks in that task is kept, and she learns nothing from it. A card number, 13 to 19 digits with a card's opening digits that pass the card check where a group of digits ends, is kept as •••, also with the expiry or security code after it; a number that starts with + is a phone number and stays. A long order number can be hidden too, when it looks like a card. The lines said by the user or her are checked again when read, so older files follow rules added later. So neither the file nor the AI ever has them. She never learns a way from a request with a secret or a card number, and the learn tool refuses one. One JSON-lines file per day, readable only by the user, kept a week, a month (the default) or a year, or not at all. The History window in the menu bar shows it by day, with search and Clear.
+  - **Learned:** what the user taught her and ways that worked, in `Lessons.json`, readable only by the user. The user teaches by voice ("remember that my list is the Shopping note in Notes"), and the AI saves it with the `learn` tool, `when` and `how` both required. When a task ends with every step working, the steps are kept with the request's words, once for the same steps, at most 100 of them. Taught ones are never dropped. Only the three that fit the request best go with it, under "Learned", and a request that fits one reads the screen at once. They are hints: the gate and its questions don't change. Settings, Learned lists them to edit, add or forget, shows what failed in the last week with "Teach Her…" ("Teach Him…" for a male voice), and turns learning from tasks off.
   - **Looking back:** history never goes with a request. When the user asks about something older than the conversation and her notes, she looks it up with the `history` tool: `from` and `to`, two local dates or times, both required, and optional `search` words that must all appear. She gets the moments in that time, oldest first, at most 60, and is told when there were more. Each request starts with the local date and time, so she can work out "yesterday" or "Monday morning".
 - **Fast conversation:** plain chat takes the shortest path.
-  - No screenshot is sent unless the AI asks to `look`. Only the app and window name go with the question.
+  - Plain chat sends no screenshot unless the AI asks to `look`. Only the app and window name go with the question.
   - The AI connection is warmed as you start speaking, and the same session is kept for the whole conversation.
-  - She starts speaking after the first sentence. Replies are one or two sentences unless you ask for detail.
+  - She starts speaking after the first sentence. Replies are one or two sentences unless you ask for detail. While she does a task she stays quiet, then says the outcome in five words or fewer, or answers your question in one short sentence.
   - You can talk over her, and follow up without the wake word.
 - **Languages:** English only. Parakeet understands 25 languages, but no other language is supported or tested. Decided on 2026-12-18; before that, Portuguese was planned with the macOS voice.
 
@@ -143,6 +143,7 @@ A profile is who you are talking to. Each is one JSON file, so it's easy to read
 | Accent colour (new) | Coral | Ice blue | Deep green |
 
 **Using them**
+- **He or she** follows the profile's voice, in the app's wording and her history: Jarvis and Alfred are he.
 - **Switch** by saying "switch to Jarvis", from the menu bar, or in Settings. The voice, wake phrase, personality and colour change at once, and the conversation carries on.
 - **More than one at a time (new):** turn on several and each answers to its own name. Only the chosen one is on by default, which keeps false wakes low.
 - **Your own changes stay with that profile (new).** Changing Samantha's voice no longer changes Jarvis's, as it does today.
@@ -167,7 +168,7 @@ A profile is who you are talking to. Each is one JSON file, so it's easy to read
 
 ## 7. Operating the computer
 
-**How she sees.** A snapshot holds the app, window, focused field and up to 120 controls numbered `#1, #2…`. A screenshot (1280 px long edge) is added only when controls are missing or the AI asks to `look`. For Chrome and Electron apps such as Cursor, Samantha first switches on their accessibility support, since they can otherwise look empty.
+**How she sees.** Every step of a task, and every question about the screen, sends two things together, as Skydive, Freefall and Opensky do: a screenshot of the display with the front window, and a snapshot of the app, window, focused field and up to 120 controls numbered `#1, #2…`, each with its center in the screenshot (`@x,y`), so the AI can match what it sees to a number. The page's controls and the window's own, such as toolbars and tabs, share the 120 places, so neither crowds the other out, and the snapshot says how many more were left out. The screenshot is 1600 px on the long edge for DeepSeek, which reads about 1.7 million pixels at most and gets it at `high` detail, its full size, and for OpenAI, at its default detail, since OpenAI's `high` and `original` both keep 1600 px whole. Claude gets 1920 px, the 1080p class Anthropic recommends for computer use. A click by position on an unnamed area of the app's own window that holds a named control, as Chromium's tab strip answers, counts as a click on that control. On a web page it never does, so a clear layer laid over a link can't pass for the link. When the window can't be read but the picture was taken, she still gets the picture, with no controls, and may click by position. A click by position in a password manager or an app the user excluded is refused, so nothing in it is read. After a yes, live text around a control, such as a page title with a price, doesn't cancel it. For Chrome and Electron apps such as Cursor, Samantha first switches on their accessibility support, since they can otherwise look empty.
 
 **Screens.** She captures the display holding the target window. Each image carries its display, origin and scale, and `ScreenMap` is the only code that converts positions. Tested with Retina, a second display, and a display to the left of the main one.
 
@@ -192,7 +193,7 @@ Plain text in the reply is spoken while it is still arriving. A call runs only w
 2. Run each call as it arrives: gate, act, check.
 3. At the first failure, stop the AI, discard its remaining calls, and send the result with a new snapshot.
 4. Before using `#12`, confirm it is still the same control. If not, treat it as a failure.
-5. Stop and ask you after 25 rounds, 5 minutes, or the same failure three times.
+5. Stop and ask you after 25 rounds, 5 minutes, or the same failure three times. A step repeated on a screen it didn't change, like a press or a click within 24 pixels of the last, isn't done again: she is told it already worked, and the refusal counts as a failure. Waiting may repeat, and so may steps in one reply.
 
 **Starting early.** The snapshot and AI connection are prepared as you begin speaking. Only scrolling and opening apps may run before you finish.
 
@@ -203,7 +204,7 @@ Plain text in the reply is spoken while it is still arriving. A call runs only w
 - **Normal apps:** find the input, focus it, insert, read it back to confirm.
 - **Cursor and Zed:** focus shortcuts come from `injection/inject.py`. Cmd+Esc is a toggle, so focus is checked first.
 - **Grok Build, Claude Code and other terminal programs:** find the terminal tab running the program, paste as one block so line breaks don't submit it, and confirm from the visible text. `grok` is missing from today's detection list (`constants.py:79`) and is added. Covers Terminal, iTerm, Warp, Ghostty, kitty, Alacritty, and the Cursor and VS Code terminals.
-- Return is pressed only if you said to send. Your clipboard and previous app are restored.
+- Return is pressed only when you asked to send, tell, message, text or reply, as the safety gate counts them. "Write … but don't send it" leaves the text in place. Your clipboard and previous app are restored.
 - **Hearing the reply:** after sending to another AI, Samantha watches that window until the text settles, then reads a short summary aloud. This replaces today's `samantha_speak` conversation.
 
 ## 8. Safety
@@ -311,7 +312,7 @@ Each phase must pass its check before the next begins.
 | Parakeet final pass, 2–5 s of speech, 200 runs | 95% under 120 ms | Run it on the GPU, then slow the live-text interval |
 | Kokoro, 500 sentences, both FluidAudio versions | No crash, first audio under 250 ms, `af_aoede`, `bm_lewis` and `bm_george` load | [kokoro-ios](https://github.com/mlalma/kokoro-ios) (MIT, doesn't use Core ML), then the macOS voice on affected systems |
 | Echo cancellation on speakers, AirPods and an external mic, with music | 19 of 20 interruptions caught, no self-triggering in 10 min | Interrupt by shortcut or "stop" only on that device |
-| DeepSeek API, 20 turns with the tools | At least 95% of calls valid, screenshots accepted, typical first word under 1.0 s | Adjust the instructions, then try Smart |
+| DeepSeek API, 20 turns with the tools | At least 95% of calls valid, screenshots accepted, typical first word under 1.0 s, and under 1.2 s with a 1600 px screenshot every turn | Adjust the instructions, then try Smart |
 | Conversation speed on each connection, 30 recorded questions, 3 runs | Meets the conversation targets in section 14 | Cut Samantha's own share first, then try a faster model. If the AI itself is too slow, setup labels that connection "slower to reply" |
 | Cursor, Grok Build, Claude, Grok, Chrome, Safari, Mail | Input found and text confirmed in each | Screenshot path for that app |
 
@@ -402,7 +403,7 @@ Everything is written fresh in Swift. These parts of the old repo were the refer
 - `make e2e`: scripted tasks in `FixtureApp` with a fake AI, plus the failure table.
 - `make bench`: the action speed targets, with pass or fail for each.
 - `make bench-talk`: the conversation targets and quality tests on a chosen connection. It uses real AI calls, so it runs only when asked.
-- **By hand:** a five-minute spoken conversation with interruptions and follow-ups; "switch to Jarvis" halfway through; "Hey Samantha, scroll down"; "open Safari and search for flights to Rome"; "tell Grok Build to fix the failing test" (text appears, not sent); talk over her; move the mouse mid-task; ask her to delete a file and say nothing.
+- **By hand:** a five-minute spoken conversation with interruptions and follow-ups; "switch to Jarvis" halfway through; "Hey Samantha, scroll down"; "open Safari and search for flights to Rome"; "tell Grok Build to fix the failing test" (sent, and she reads out its answer); "write in Grok Build that the test fails, but don't send it" (text appears, not sent); talk over her; move the mouse mid-task; ask her to delete a file and say nothing.
 
 ## 17. Open items
 

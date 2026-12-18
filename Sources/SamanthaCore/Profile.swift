@@ -8,11 +8,18 @@ public struct Profile: Codable, Equatable, Identifiable, Sendable {
     public var wakeVariants: [String]
     public var sleepPhrases: [String]
     public var goodbye: String { "Goodbye \(name)" }
+    public var pronouns: Pronouns { SpokenVoice[voice]?.isFemale == false ? .he : .she }
     public var voice: String
     public var callsYou: [String]
     public var personality: String
     public var speakingRules: String
     public var accentColor: String
+}
+
+public struct Pronouns: Equatable, Sendable {
+    public let subject: String, object: String
+    public static let she = Pronouns(subject: "she", object: "her")
+    public static let he = Pronouns(subject: "he", object: "him")
 }
 
 public enum ProfileError: Error, Equatable {

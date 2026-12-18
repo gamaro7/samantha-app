@@ -50,6 +50,21 @@ extension Action {
         }
     }
 
+    public func repeats(_ earlier: Action) -> Bool {
+        switch (self, earlier) {
+        case (.wait, _): false
+        case let (.click(x, y, kind), .click(earlierX, earlierY, earlierKind)): kind == earlierKind && abs(x - earlierX) <= 24 && abs(y - earlierY) <= 24
+        default: line == earlier.line
+        }
+    }
+
+    public var mayChangeScreen: Bool {
+        switch self {
+        case .wait, .hover, .read, .copy, .look, .say, .ask, .done, .point, .circle, .arrow, .clear, .history, .learn: false
+        default: true
+        }
+    }
+
     public var isByPosition: Bool {
         switch self {
         case .click, .drag, .circle, .arrow: true

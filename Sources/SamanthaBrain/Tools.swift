@@ -41,7 +41,7 @@ enum Tools {
 
     private static let all: [Tool] = [
         Tool(name: "ask", about: "Ask the user a question, then end your reply.", fields: [Field(name: "question", kind: .text, about: "The question, spoken aloud")]),
-        Tool(name: "done", about: "The task is finished.", fields: [Field(name: "summary", kind: .text, about: "A few words on what was done")]),
+        Tool(name: "done", about: "The task is finished.", fields: [Field(name: "summary", kind: .text, about: "Said to the user when you said nothing else. The result in a few words, or the answer when they asked something, like what the message says")]),
         Tool(name: "look", about: "Get a screenshot of the screen, then end your reply."),
         Tool(name: "press", about: "Press a control.", fields: [control]),
         Tool(name: "type", about: "Write in a field. A one-line field is replaced. In a text area the text goes in at the cursor and what is there stays, so write only what is new. To add a line at the end, call key with cmd+down first and begin the text with a new line.", fields: [control, Field(name: "text", kind: .text, about: "What to write")]),
@@ -75,7 +75,7 @@ enum Tools {
         Tool(name: "arrow", about: "Draw an arrow on the screen.", fields: point("from_") + point("to_")),
         Tool(name: "clear", about: "Remove your drawings."),
         Tool(name: "history", about: "Look up what the user and you said and did between two local times, oldest first, then end your reply.", fields: [
-            Field(name: "from", kind: .text, about: "Start, like 2026-03-02 or 2026-03-02T09:00"),
+            Field(name: "from", kind: .text, about: "Start, like 2026-03-02 from the start of that day, or 2026-03-02T09:00. For days, like yesterday or the last few days, give dates without times"),
             Field(name: "to", kind: .text, about: "End, like 2026-03-02 for the whole day or 2026-03-02T18:00"),
             Field(name: "search", kind: .text, about: "Words that must all appear, like Ana. Leave out to get everything in that time", isRequired: false),
         ]),

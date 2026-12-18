@@ -65,7 +65,7 @@ private struct Stage {
         var done: [String] = []
         var lines: [String] = []
         var requests: [UserRequest] = []
-        var looks = 0, pictures = 0, prepared = 0
+        var looks = 0, pictures = 0, prepared = 0, canPhotograph = true, canRead = true
         var answer: (text: String, after: Duration)?
         func willAnswer(_ text: String, after time: Duration = .zero) { answer = (text, time) }
         func prepare() { prepared += 1 }
@@ -91,8 +91,21 @@ private struct Stage {
             try? await Task.sleep(for: placeDelay)
             return screen.place
         }
-        func look() throws -> Snapshot { looks += 1; return screen }
-        func photograph() throws -> Photograph { pictures += 1; return Photograph(jpeg: Data([1]), width: 1_280, height: 800) }
+        func look() throws -> Snapshot {
+            guard canRead else { throw CocoaError(.featureUnsupported) }
+            looks += 1
+            return screen
+        }
+        func cantRead() { canRead = false }
+        private var isChanging = false, isRewording = false
+        func changeScreenEachStep() { isChanging = true }
+        func changeOnlyTheTextEachStep() { isRewording = true }
+        func cantPhotograph() { canPhotograph = false }
+        func photograph(longEdge: Int) throws -> Photograph {
+            guard canPhotograph else { throw CocoaError(.featureUnsupported) }
+            pictures += 1
+            return Photograph(jpeg: Data([1]), width: longEdge, height: longEdge * 5 / 8)
+        }
         func perform(_ command: InstantCommand, for request: UserRequest) async -> ActionOutcome {
             await log.add(command)
             do { try await Task.sleep(for: time) } catch { done.append("stopped"); return .done }
@@ -100,6 +113,8 @@ private struct Stage {
         }
         func perform(_ action: Action, for request: UserRequest) async -> ActionOutcome {
             lines.append(action.line)
+            if isChanging { screen.controls.append(.init(screen.controls.count + 1, "text", "Step \(lines.count)")) }
+            if isRewording { screen.textDigest = lines.count }
             requests.append(request)
             do { try await Task.sleep(for: time) } catch { done.append("stopped"); return .done }
             return outcomes.isEmpty ? .done : outcomes.removeFirst()
@@ -123,7 +138,7 @@ private struct Stage {
                 status = new
             case .chime(let chime): chimes.append(chime)
             case .used(let usage): used.append(usage)
-            case .happened(let moment): moments.append([moment.kind.rawValue, moment.text, moment.detail].compactMap(\.self).joined(separator: " "))
+            case .happened(let moment): moments.append([moment.kind.rawValue, moment.text, moment.detail, moment.kind == .you ? nil : moment.by.map { "by \($0)" }].compactMap(\.self).joined(separator: " "))
             case .conversationEnded: conversationsEnded += 1
             }
         }
@@ -451,6 +466,84 @@ private struct Stage {
         #expect(await stage.log.moments.first == "you Switch to dark mode Typed")
     }
 
+    @Test func theAnswerIsSpokenAfterSheSaidSomethingEarlier() async {
+        let stage = Stage(["say \"I'll have a look.\"\nopen \"WhatsApp\"", "press #1", #"done "Dinner on Sunday at seven.""#])
+        await stage.session.typed("What did Mum say on WhatsApp?")
+        await stage.until("her first words") { await stage.mouth.sentences.count == 1 }
+        await stage.speakAll(1)
+        await stage.until("the answer") { await stage.mouth.sentences == ["I'll have a look.", "Dinner on Sunday at seven."] }
+        let twice = Stage(["say \"Mum says dinner at seven.\"\ndone \"Mum says dinner at seven.\""])
+        await twice.session.typed("What did Mum say?")
+        await twice.until("the answer") { await twice.mouth.sentences == ["Mum says dinner at seven."] }
+        await twice.speakAll(1)
+        #expect(await twice.mouth.sentences == ["Mum says dinner at seven."])
+    }
+
+    @Test func anActionThatChangedNothingIsNotDoneAgain() async {
+        let stage = Stage(["press #1", "press #1", #"done "Said hello.""#])
+        await stage.session.typed("Use the button on this page that greets me")
+        await stage.until("the answer") { await stage.mouth.sentences == ["Said hello."] }
+        #expect(await stage.hands.lines == ["press #1"])
+        #expect(await stage.script.asked[2].text.contains("press #1: \(Session.unchanged)"))
+    }
+
+    @Test func aNearbyClickOrALookOrAWaitInBetweenIsStillARepeat() async {
+        let stage = Stage(["click 100 100", "click 103 98", "click 140 100", #"done "Clicked it.""#])
+        await stage.session.typed("There is a blue circle on this page, click on it")
+        await stage.until("the answer") { await stage.mouth.sentences == ["Clicked it."] }
+        #expect(await stage.hands.lines == ["click 100 100", "click 140 100"])
+        let looking = Stage(["press #1", "look", "press #1", #"done "Said hello.""#])
+        await looking.session.typed("Use the button on this page that greets me")
+        await looking.until("the answer") { await looking.mouth.sentences == ["Said hello."] }
+        #expect(await looking.hands.lines == ["press #1"])
+        let waiting = Stage(["press #1", "wait 500\npress #1", #"done "Said hello.""#])
+        await waiting.session.typed("Use the button on this page that greets me")
+        await waiting.until("the answer") { await waiting.mouth.sentences == ["Said hello."] }
+        #expect(await waiting.hands.lines == ["press #1", "wait 500"])
+    }
+
+    @Test func aStepAfterSomethingElseWasDoneIsNotARepeat() async {
+        let stage = Stage([#"type #2 "first"\#npress #1"#, #"type #2 "second"\#npress #1"#, #"done "Sent both.""#])
+        await stage.session.typed("Write first in this field and press the button, then the same with second")
+        await stage.until("the answer") { await stage.mouth.sentences == ["Sent both."] }
+        #expect(await stage.hands.lines == [#"type #2 "first""#, "press #1", #"type #2 "second""#, "press #1"])
+    }
+
+    @Test func somethingTheUserAddsMayRepeatAStep() async {
+        let stage = Stage(Array(repeating: "press #1", count: 5) + [#"done "Pressed again.""#])
+        await stage.session.typed("Use the button on this page that greets me")
+        await stage.until("she asks") { await stage.mouth.sentences == [Session.tooLong] }
+        await stage.session.typed("Also press it once more")
+        await stage.until("the answer") { await stage.mouth.sentences.last == "Pressed again." }
+        #expect(await stage.hands.lines == ["press #1", "press #1"])
+    }
+
+    @Test func sheStopsWhenSheKeepsRepeatingIt() async {
+        let stage = Stage(Array(repeating: "press #1", count: 6))
+        await stage.session.typed("Use the button on this page that greets me")
+        await stage.until("she asks") { await stage.mouth.sentences == [Session.tooLong] }
+        let (lines, asked) = (await stage.hands.lines, await stage.script.asked.count)
+        #expect(lines == ["press #1"])
+        #expect(asked == 4)
+    }
+
+    @Test func aRepeatThatChangesTheScreenOrComesInOneReplyIsDone() async {
+        let stage = Stage(["press #1\npress #1", "press #1", #"done "Two more.""#])
+        await stage.hands.changeScreenEachStep()
+        await stage.session.typed("Use the plus button on this page three times")
+        await stage.until("the answer") { await stage.mouth.sentences == ["Two more."] }
+        #expect(await stage.hands.lines == ["press #1", "press #1", "press #1"])
+        let wizard = Stage(["press #1", "press #1", #"done "Through the setup.""#])
+        await wizard.hands.changeOnlyTheTextEachStep()
+        await wizard.session.typed("Click continue on each page of this setup")
+        await wizard.until("the answer") { await wizard.mouth.sentences == ["Through the setup."] }
+        #expect(await wizard.hands.lines == ["press #1", "press #1"])
+        let waits = Stage(["wait 500", "wait 500", #"done "Loaded.""#])
+        await waits.session.typed("Wait for this page to load")
+        await waits.until("the answer") { await waits.mouth.sentences == ["Loaded."] }
+        #expect(await waits.hands.lines == ["wait 500", "wait 500"])
+    }
+
     @Test func aButtonThatIsNotOnScreenGoesToTheAI() async {
         let stage = Stage([#"done "Opened it""#])
         await stage.hands.will(.problem("I don't see “result for shoes”."))
@@ -493,7 +586,7 @@ private struct Stage {
         await stage.until("the end") { await stage.log.status?.isWorking == false }
         #expect(await stage.script.asked[0].text.contains("Learned\n\"text Ana\": use WhatsApp (taught by the user)"))
         #expect(await stage.hands.looks == 1, "A request that fits what she learned reads the screen at once")
-        #expect(await stage.log.moments.contains("did Learned “my list” the Shopping note in Notes"))
+        #expect(await stage.log.moments.contains("did Learned “my list” the Shopping note in Notes by Samantha"))
         let kept = await lessons.all.map { "\($0.when): \($0.how)" }
         #expect(kept.contains("my list: the Shopping note in Notes"))
         #expect(kept.contains("Text Ana that I'm running late: Opened WhatsApp, Pressed New Note in Notes") == learns)
@@ -502,6 +595,166 @@ private struct Stage {
         await stage.session.typed("How are you?")
         await stage.until("the second answer") { await stage.script.asked.count == 2 }
         #expect(await !stage.script.asked[1].text.contains("Learned\n"))
+    }
+
+    @Test func passwordsAreNeverKeptInHistoryOrLearned() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "samantha secrets \(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let lessons = Lessons(file: folder.appending(path: "Lessons.json"))
+        let replies = [
+            "learn \"wifi\" \"the password is tulip-forty-two\"\npress #1", "press #1\ndone \"Logged in.\"",
+            #"ask "What's the password for the router?""#, #"say "Thanks.""#,
+        ]
+        let stage = Stage(replies, lessons: lessons)
+        await stage.session.typed("My wifi password is tulip-forty-two, log in to the router with it")
+        await stage.until("the second round") { await stage.script.asked.count == 2 }
+        #expect(await stage.script.asked[1].text.contains("failed. Passwords and codes are never kept."))
+        await stage.until("the end") { await stage.log.status?.isWorking == false }
+        await stage.speakAll(1)
+        await stage.state(.listening)
+        await stage.session.typed("Set up the router")
+        await stage.until("her question") { await stage.mouth.sentences.count == 2 }
+        await stage.session.voice(.began(await stage.mouth.sentences[1]))
+        await stage.session.typed("It's hunter2")
+        await stage.until("the answer") { await stage.script.asked.count == 4 }
+        await stage.until("the last reply") { await stage.mouth.sentences.count == 3 }
+        await stage.speakAll(1)
+        let kept = await stage.log.moments.joined(separator: " ")
+        #expect(await stage.log.moments.filter { $0.contains(Secret.notKept) }.count == 5)
+        for secret in ["tulip", "hunter2"] { #expect(!kept.contains(secret)) }
+        #expect(await lessons.all.isEmpty)
+    }
+
+    @Test func aLongConversationKeepsNoSecretAndLearnsOnlyWhatIsSafe() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "samantha long \(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let lessons = Lessons(file: folder.appending(path: "Lessons.json"))
+        func chat(_ number: Int) -> (said: String, reply: String?) { ("What is fact number \(number)?", "say \"Fact \(number).\"") }
+        let turns: [(said: String, reply: String?)] = (1...6).map(chat) + [
+            ("Make a new note for me", "press #1\ndone \"Made it.\""),
+            ("Set up the router for me", #"ask "What's your PIN for the router?""#),
+            ("It's 482193, type it in the field", "press #2\ndone \"Router set.\""),
+            ("Scroll down", nil),
+            ("type my password hunter2", nil),
+            ("Use my card 4111 1111 1111 1111 to pay on this page", "press #1\ndone \"Paid.\""),
+            ("Can you check the code in Cursor?", #"done "I checked the code, it looks fine.""#),
+            ("Great, what is fact number 7?", #"say "Fact seven.""#),
+        ] + (8...14).map(chat)
+        let stage = Stage(turns.compactMap(\.reply), lessons: lessons)
+        var replies = 0, spoken = 0, commands = 0
+        for turn in turns {
+            await stage.session.typed(turn.said)
+            guard turn.reply != nil else {
+                commands += 1
+                await stage.until("the command \(turn.said)") { await stage.log.commands.count == commands }
+                continue
+            }
+            replies += 1
+            spoken += 1
+            await stage.until("reply \(replies)") { await stage.script.asked.count == replies }
+            await stage.until("sentence \(spoken)") { await stage.mouth.said.count == spoken }
+            await stage.speakAll(1)
+            await stage.state(.listening)
+        }
+        await stage.until("every moment") { await stage.log.moments.contains("her Fact 14. by Samantha") }
+        let moments = await stage.log.moments, all = moments.joined(separator: " ")
+        for secret in ["hunter2", "482193", "4111"] { #expect(!all.contains(secret)) }
+        #expect(moments.filter { $0.contains(Secret.notKept) }.count == 4)
+        #expect(moments.contains("her \(Secret.notKept) by Samantha") && moments.contains("her Paid. by Samantha"))
+        #expect(moments.contains("you Use my card ••• to pay on this page Typed"))
+        #expect(moments.contains("you Great, what is fact number 7? Typed"))
+        #expect(await lessons.all.map(\.when) == ["Make a new note for me"])
+        let last = try #require(await stage.script.asked.last)
+        #expect(last.history.count == 20)
+        #expect(!last.history.contains { $0.text.contains("fact number 3?") } && last.history.contains { $0.text.contains("fact number 13?") })
+    }
+
+    @Test func aCodeGivenAfterAPauseIsNeitherKeptNorLearned() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "samantha pause \(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let lessons = Lessons(file: folder.appending(path: "Lessons.json"))
+        let replies = [
+            #"ask "Tell me the code they sent you.""#, #"done "Sure, take your time.""#, "learn \"my bank\" \"use 4471\"\npress #1",
+            #"done "Entered 482913.""#,
+        ]
+        let stage = Stage(replies, lessons: lessons)
+        for (index, said) in ["Log in to my bank on this page", "Hold on, let me check my phone", "482913"].enumerated() {
+            await stage.session.typed(said)
+            await stage.until("reply \(index + 1)") { await stage.mouth.said.count == index + 1 }
+            await stage.speakAll(1)
+        }
+        #expect(await stage.script.asked[3].text.contains("failed. Passwords and codes are never kept."))
+        await stage.until("her last line") { await stage.log.moments.last?.hasPrefix("her") == true }
+        let moments = await stage.log.moments
+        #expect(!moments.joined(separator: " ").contains("482913") && !moments.joined(separator: " ").contains("4471"))
+        #expect(moments.contains("you Hold on, let me check my phone Typed"))
+        #expect(moments.filter { $0.contains(Secret.notKept) }.count == 2)
+        #expect(await lessons.all.isEmpty)
+    }
+
+    @Test func aSecretSpokenInPiecesIsNeverKept() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "samantha pieces \(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let lessons = Lessons(file: folder.appending(path: "Lessons.json"))
+        let pieces = [("Log in to my bank on this page, the PIN is", "4471"), ("Pay on this page with 4111 1111", "1111 1111 please")]
+        for (first, second) in pieces {
+            let stage = Stage(["press #1\ndone \"Done.\"", "press #1\ndone \"Done.\""], delay: .milliseconds(200), lessons: lessons)
+            await stage.hear("Hey Samantha, \(first)")
+            await stage.until("the first piece") { await stage.script.asked.count == 1 }
+            await stage.hear(second)
+            await stage.until("both pieces") { await stage.script.asked.count == 2 }
+            #expect(await stage.script.asked[1].text.contains(second))
+            await stage.speakAll(1)
+            await stage.until("the end") {
+                let moments = await stage.log.moments
+                return await stage.log.status?.isWorking == false && moments.contains { $0.hasPrefix("her") }
+            }
+            let moments = await stage.log.moments
+            #expect(!moments.contains { $0.contains(second) })
+            #expect(moments.filter { $0.hasPrefix("you") }.last == "you \(Secret.notKept)")
+        }
+        #expect(await lessons.all.isEmpty)
+    }
+
+    @Test func anInstantCommandNeverKeepsASecret() async {
+        let stage = Stage([#"ask "What's the verification code?""#])
+        await stage.session.typed("type my password hunter2")
+        await stage.until("the command") { await stage.log.commands.count == 1 }
+        await stage.session.typed("Log in to my bank on this page")
+        await stage.until("her question") { await stage.mouth.said.count == 1 }
+        await stage.speakAll(1)
+        await stage.state(.listening)
+        await stage.session.typed("type 482193")
+        await stage.until("the second command") { await stage.log.commands.count == 2 }
+        await stage.session.typed("Scroll down")
+        await stage.until("the third command") { await stage.log.commands.count == 3 }
+        await stage.until("every moment") { await stage.log.moments.contains("did Scroll down by Samantha") }
+        let moments = await stage.log.moments
+        #expect(!moments.joined(separator: " ").contains("hunter2") && !moments.joined(separator: " ").contains("482193"))
+        #expect(moments.filter { $0 == "did \(Secret.notKept) by Samantha" }.count == 2)
+    }
+
+    @Test func aCardNumberIsNeverLearned() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "samantha card \(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let lessons = Lessons(file: folder.appending(path: "Lessons.json"))
+        let stage = Stage(["learn \"paying\" \"use card 4111 1111 1111 1111\"\npress #1", #"done "Saved.""#], lessons: lessons)
+        await stage.session.typed("Make a new note for me")
+        await stage.until("the second round") { await stage.script.asked.count == 2 }
+        #expect(await stage.script.asked[1].text.contains("failed. Passwords and codes are never kept."))
+        await stage.until("the end") { await stage.log.status?.isWorking == false }
+        #expect(await !lessons.all.contains { $0.how.contains("4111") })
+    }
+
+    @Test func aPictureWithoutTheControlsStillAllowsAClick() async {
+        let stage = Stage(["click 100 200", #"done "Done.""#])
+        await stage.hands.cantRead()
+        await stage.hear("Hey Samantha, there's a blue circle on my screen, can you click on it?")
+        await stage.until("the end") { await stage.mouth.sentences == ["Done."] }
+        #expect(await stage.hands.lines == ["click 100 200"])
+        let asked = await stage.script.asked
+        #expect(asked[0].screenshot != nil && asked[0].text.contains("Screenshot: 1600 x 1000 pixels\nControls: none found"))
+        #expect(asked[0].text.contains("look: failed."))
     }
 
     @Test func problemsAreShown() async {
@@ -718,13 +971,20 @@ private struct Stage {
         #expect(await stage.script.asked[1].text.contains("press the button: not understood"))
     }
 
-    @Test func aPictureIsTakenOnlyWhenAskedFor() async {
-        let stage = Stage(["look", #"say "A cat.""#])
+    @Test func aPictureGoesWithEveryStepOnScreen() async {
+        let stage = Stage(["press #1", #"say "A cat.""#])
         await stage.hear("Hey Samantha, what's on my screen?")
         await stage.speakAll(1)
-        let asked = await stage.script.asked
-        #expect(asked.map { $0.screenshot != nil } == [false, true])
-        #expect(await stage.hands.pictures == 1)
+        #expect(await stage.script.asked.map { $0.screenshot != nil && $0.text.contains("Screenshot: 1600 x 1000 pixels") } == [true, true])
+        #expect(await stage.hands.pictures == 2)
+    }
+
+    @Test func aChatGoesWithoutThePicture() async {
+        let stage = Stage([#"say "Fine, thanks.""#])
+        await stage.hear("Hey Samantha, how are you?")
+        await stage.speakAll(1)
+        #expect(await stage.script.asked.map { $0.screenshot == nil } == [true])
+        #expect(await stage.hands.pictures == 0)
     }
 
     @Test func whatSheReadsIsGivenBack() async {
@@ -826,9 +1086,9 @@ private struct Stage {
         let stage = Stage(Array(repeating: "press #1", count: 3) + [#"done "Done.""#])
         await stage.hands.will(Array(repeating: .problem("It's gone."), count: 3))
         await stage.hear("Hey Samantha, make a new note")
-        await stage.until("she asks") { await stage.mouth.sentences == ["This is taking a while. Shall I go on?"] }
+        await stage.until("she asks") { await stage.mouth.sentences == [Session.tooLong] }
         #expect(await stage.script.asked.map(\.isSmart) == [false, false, true], "After two failures the stronger model takes over")
-        await stage.session.voice(.began("This is taking a while. Shall I go on?"))
+        await stage.session.voice(.began(Session.tooLong))
         await stage.state(.speaking)
         await stage.hear("Yes.")
         await stage.until("she goes on") { await stage.mouth.sentences.last == "Done." }
@@ -837,8 +1097,9 @@ private struct Stage {
 
     @Test func sheGivesBackWhatSheCannotFinish() async {
         let stage = Stage(Array(repeating: "press #1", count: 40))
+        await stage.hands.changeScreenEachStep()
         await stage.hear("Hey Samantha, make a new note")
-        await stage.until("she asks") { await stage.mouth.sentences == ["This is taking a while. Shall I go on?"] }
+        await stage.until("she asks") { await stage.mouth.sentences == [Session.tooLong] }
         #expect(await stage.script.asked.count == WorkLimits.rounds)
         await stage.speakAll(1)
         await stage.state(.paused)
@@ -919,14 +1180,16 @@ private struct Stage {
         await stage.until("the end") { await stage.mouth.sentences == ["Done."] }
     }
 
-    @Test func theAICantUseNumbersItWasNeverShown() async {
+    @Test func theAICantUseNumbersOrPositionsItWasNeverShown() async {
         let stage = Stage(["press #1", "click 10 10", #"done "Done.""#])
+        await stage.hands.cantPhotograph()
         await stage.hear("Hey Samantha, how are you?")
         await stage.until("the end") { await stage.mouth.sentences == ["Done."] }
         #expect(await stage.hands.lines.isEmpty)
         let asked = await stage.script.asked
-        #expect(asked[1].text.contains("press #1: failed. You hadn't seen the controls yet."))
-        #expect(asked[2].screenshot != nil)
+        #expect(asked[1].text.contains("press #1: failed. You hadn't seen the controls yet.") && !asked[1].text.contains("look: no picture"))
+        #expect(asked[2].text.contains("click 10 10: failed. There was no screenshot to take that position from.") && asked[2].text.contains("look: no picture"))
+        #expect(asked.allSatisfy { $0.screenshot == nil })
     }
 
     private static let telling = [#"write "Grok Build" "Fix the test." send"#, #"done "Sent.""#].joined(separator: "\n")
@@ -1088,7 +1351,7 @@ private struct Stage {
         await stage.until("an answer") { await stage.mouth.said.count == 2 }
         await stage.speakAll(1)
         await stage.state(.listening)
-        await stage.until("what was said") { await stage.log.moments == ["you how are you?", "her Hi there. Samantha"] }
+        await stage.until("what was said") { await stage.log.moments == ["you how are you?", "her Hi there. by Samantha"] }
     }
 
     @Test func theAIGetsTheShellToolOnlyWhenItIsAllowed() async {

@@ -2,18 +2,25 @@ import Foundation
 
 public struct Snapshot: Equatable, Sendable {
     public struct Control: Equatable, Sendable {
+        public struct Spot: Equatable, Sendable {
+            public let x: Int, y: Int
+            public init(x: Int, y: Int) { (self.x, self.y) = (x, y) }
+        }
+
         public let number: Int
         public let role: String
         public let label: String
         public let value: String?
         public let isEnabled: Bool
+        public let at: Spot?
 
-        public init(_ number: Int, _ role: String, _ label: String, value: String? = nil, isEnabled: Bool = true) {
+        public init(_ number: Int, _ role: String, _ label: String, value: String? = nil, isEnabled: Bool = true, at: Spot? = nil) {
             self.number = number
             self.role = role
             self.label = label
             self.value = value
             self.isEnabled = isEnabled
+            self.at = at
         }
     }
 
@@ -27,6 +34,8 @@ public struct Snapshot: Equatable, Sendable {
     public var window: String
     public var focused: Int?
     public var controls: [Control]
+    public var unlisted = 0
+    public var textDigest = 0
     public var imageSize: (width: Int, height: Int)? {
         get { size.map { ($0.width, $0.height) } }
         set { size = newValue.map { Size(width: $0.width, height: $0.height) } }
@@ -43,21 +52,26 @@ public struct Snapshot: Equatable, Sendable {
 
     public var text: String {
         var lines = [place]
-        if let size { lines.append("Screenshot: \(size.width) x \(size.height) pixels") }
+        if let size { lines.append(Self.screenshot((size.width, size.height))) }
         if controls.isEmpty {
-            lines.append("Controls: none found")
+            lines.append(Self.noControls)
         } else {
-            lines.append("Controls:")
+            lines.append(unlisted > 0 ? "Controls (\(unlisted) more not listed):" : "Controls:")
             lines += controls.prefix(Self.maxControls).map { control in
                 var line = "#\(control.number) \(control.role) \(Self.quote(control.label, Self.maxLabel))"
                 if let value = control.value, !value.isEmpty { line += " = \(Self.quote(value, Self.maxValue))" }
                 if !control.isEnabled { line += " off" }
                 if control.number == focused { line += " focused" }
+                if let at = control.at { line += " @\(at.x),\(at.y)" }
                 return line
             }
         }
         return lines.joined(separator: "\n")
     }
+
+    static let noControls = "Controls: none found"
+    static func screenshot(_ size: (width: Int, height: Int)) -> String { "Screenshot: \(size.width) x \(size.height) pixels" }
+    public static func pictureOnly(_ size: (width: Int, height: Int)) -> String { screenshot(size) + "\n" + noControls }
 
     public var place: String { "App: \(Self.quote(app, Self.maxLabel)), window: \(Self.quote(window, Self.maxLabel))" }
 

@@ -29,7 +29,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
                 builtIn: resources.appending(path: "Profiles"), own: OwnData.profiles)
         else {
             let alert = NSAlert()
-            alert.messageText = "Samantha is missing some of her files"
+            alert.messageText = "Samantha is missing some of its files"
             alert.informativeText = "Download the app again and replace this copy."
             alert.runModal()
             return NSApp.terminate(nil)

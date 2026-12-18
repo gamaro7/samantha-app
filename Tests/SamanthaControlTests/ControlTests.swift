@@ -6,6 +6,19 @@ import Testing
 @testable import SamanthaCore
 
 @Suite struct ControlTests {
+    @Test func aYesStandsWhileOnlyLiveTextAroundItChanges() {
+        let app = App(pid: 1, name: "Brave Browser", bundle: "com.brave.Browser", isBrowser: true, isChromium: true, isElectron: false)
+        func aim(page: String, nearby: String, label: String = "WhatsApp") -> Computer.Aim {
+            var context = ActionContext(.ai, said: "open the first tab", app: app.name, site: "www.tradingview.com")
+            context.target = .init("tab", label, nearby: nearby, isWeb: false)
+            context.focus = .init(Snapshot.page, page, nearby: nearby)
+            return Computer.Aim(action: .click(x: 20, y: 30, .left), app: app, context: context)
+        }
+        let asked = aim(page: "BTCUSD 44,426.73 ▼ −0.8%", nearby: "44,426.73")
+        #expect(aim(page: "BTCUSD 44,431.02 ▲ +0.1%", nearby: "44,431.02").isSame(as: asked))
+        #expect(!aim(page: "BTCUSD 44,431.02 ▲ +0.1%", nearby: "44,431.02", label: "Gmail").isSame(as: asked))
+    }
+
     @Test func aProgramGoesByTheNameItWasStartedWith() async throws {
         let folder = URL.temporaryDirectory.appending(path: "samantha-\(UUID())", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

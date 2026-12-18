@@ -19,17 +19,18 @@ public enum ScreenCapture {
 
     public static var isAllowed: Bool { CGPreflightScreenCaptureAccess() }
     public static func askForPermission() { _ = CGRequestScreenCaptureAccess() }
+    public static let notAllowed = Problem("I need Screen Recording in System Settings before I can look at the screen.")
 
     static func belongs(_ bundle: String, to app: String) -> Bool { bundle == app || bundle.hasPrefix(app + ".") }
 
-    static func take(showing area: CGRect, hidden: Set<String> = []) async throws -> Picture {
-        guard isAllowed else { throw Problem("I need Screen Recording in System Settings before I can look at the screen.") }
+    static func take(showing area: CGRect, longEdge: Int, hidden: Set<String> = []) async throws -> Picture {
+        guard isAllowed else { throw notAllowed }
         guard let display = await Desktop.display(showing: area) else { throw Problem("I can't find a display.") }
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         guard let source = content.displays.first(where: { $0.displayID == display.id }) else { throw Problem("I can't find a display.") }
         let secret = passwordManagers.union(hidden)
         let left = content.applications.filter { app in app.processID == getpid() || secret.contains { Self.belongs(app.bundleIdentifier, to: $0) } }
-        let map = ScreenMap(display: display.id, area: display.frame, scale: display.scale)
+        let map = ScreenMap(display: display.id, area: display.frame, scale: display.scale, longEdge: longEdge)
         let how = SCStreamConfiguration()
         (how.width, how.height, how.showsCursor, how.captureResolution) = (map.width, map.height, false, .best)
         let image = try await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(display: source, excludingApplications: left, exceptingWindows: []), configuration: how)

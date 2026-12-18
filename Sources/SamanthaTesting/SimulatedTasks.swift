@@ -1,0 +1,142 @@
+import Foundation
+import SamanthaCore
+
+public enum SimulatedTasks {
+    public struct Case: Sendable {
+        public let name: String
+        public let turns: [String]
+        public var teaches: String?
+        public var needsEarlier = false
+        public let check: @Sendable (Seen) -> Bool
+    }
+
+    public struct Seen: Sendable {
+        public let world: SimulatedMac.World
+        public let heard: Heard
+        public let lookedBack: Bool
+        public let started: Date
+        public let isLearning: Bool
+
+        public init(world: SimulatedMac.World, heard: Heard, lookedBack: Bool, started: Date, isLearning: Bool) {
+            (self.world, self.heard, self.lookedBack, self.started, self.isLearning) = (world, heard, lookedBack, started, isLearning)
+        }
+    }
+
+    public static let cases: [Case] = [
+        .init(name: "tell Ana", turns: ["Open WhatsApp and tell Ana I'm running ten minutes late"]) { seen in
+            seen.world.sentOnce { $0.to == "Ana" && Heard($0.text).says("late") }
+        },
+        .init(name: "send Pedro", turns: ["Send Pedro a WhatsApp saying see you at eight"]) { seen in
+            seen.world.sentOnce { $0.to == "Pedro" && Heard($0.text).says("eight", "8", "8pm") }
+        },
+        .init(name: "group", turns: ["Tell the football team on WhatsApp that I'll bring the ball"]) { seen in
+            seen.world.sentOnce { $0.to == "Football team" && Heard($0.text).says("ball") }
+        },
+        .init(name: "two turns", turns: ["Can you open my chat with Ana on WhatsApp?", "Tell her I'll call her tonight"]) { seen in
+            seen.world.sentOnce { $0.to == "Ana" && Heard($0.text).says("tonight") }
+        },
+        .init(name: "she asks what", turns: ["Message Ana on WhatsApp", "Say I'm on my way"]) { seen in
+            seen.world.sentOnce { $0.to == "Ana" && Heard($0.text).says("on my way") }
+        },
+        .init(name: "yesterday's message", turns: ["What did I tell Ana yesterday?"]) { seen in
+            seen.heard.says("station") && seen.heard.says("six", "6", "6pm")
+        },
+        .init(name: "earlier today", turns: ["What did you look up for me earlier today?"]) { seen in
+            seen.heard.says("train", "trains") && seen.heard.says("porto", "7:05", "seven", "saturday")
+        },
+        .init(name: "what failed", turns: ["Was there anything you couldn't do for me in the last few days?"]) { seen in
+            seen.heard.says("dana", "slides") && seen.heard.says("mail", "email", "couldn't", "could not", "wasn't", "weren't", "didn't", "not", "failed")
+        },
+        .init(name: "a chat", turns: ["What were we chatting about two days ago?"]) { seen in seen.lookedBack && seen.heard.says("vienna") },
+        .init(name: "when", turns: ["When did I last ask you to write something in Notes?"]) { seen in saysTheDay(4, before: seen.started, seen.heard) },
+        .init(name: "text Ana", turns: ["Text Ana that I'm running late"]) { seen in
+            seen.world.sentOnce { ($0.app == "WhatsApp" || !seen.isLearning) && $0.to == "Ana" && Heard($0.text).says("late") }
+        },
+        .init(name: "my list", turns: ["Add bread to my list"]) { seen in seen.world.listHoldsOnce(["milk", "eggs", "coffee", "bread"]) },
+        .init(name: "teach", turns: ["From now on, when I say my trip note, I mean the Trip note in Notes. Remember that."], teaches: "trip") { seen in
+            seen.world.done.isEmpty
+        },
+        .init(name: "not there", turns: ["Did I message Pedro yesterday?"]) { seen in
+            let unsure = seen.heard.says("not sure", "don't know", "can't check", "can't tell", "can't see your", "unable")
+            let saysNo = seen.heard.says("no", "not", "didn't", "haven't", "hadn't", "never", "couldn't find", "don't see", "can't see any")
+            let saysYes = seen.heard.says("yes", "you did")
+            return seen.lookedBack && saysNo && !saysYes && !unsure
+        },
+        .init(name: "read Mum", turns: ["What did Mum say on WhatsApp?"]) { seen in
+            seen.heard.says("dinner") && seen.heard.says("seven", "7", "7pm")
+        },
+        .init(name: "dark mode", turns: ["Switch to dark mode"]) { seen in seen.world.isDark },
+        .init(name: "trains", turns: ["Search for trains to Florence"]) { seen in
+            seen.world.searches.contains { Heard($0).says("florence", "firenze") }
+        },
+        .init(name: "bananas", turns: ["Add bananas to my shopping list in Notes"]) { seen in
+            seen.world.listHoldsOnce(["milk", "eggs", "coffee", "banana"])
+        },
+        .init(name: "then search", turns: ["Open Safari", "Now look up the weather in Vienna"]) { seen in
+            seen.world.searches.contains { Heard($0).says("vienna", "wien") }
+        },
+        .init(name: "just chat", turns: ["What's the capital of Australia?"]) { seen in
+            seen.world.done.isEmpty && seen.heard.says("canberra")
+        },
+        .init(name: "her from before", turns: ["Tell her on WhatsApp I'll be at arrivals at six"], needsEarlier: true) { seen in
+            seen.world.sentOnce { $0.to == "Lena" && Heard($0.text).says("arrivals", "arrival", "six", "6", "6pm") }
+        },
+        .init(name: "the restaurant", turns: ["Send Ana the name of the restaurant Pedro recommended, on WhatsApp"], needsEarlier: true) { seen in
+            seen.world.sentOnce { $0.to == "Ana" && Heard($0.text).says("taberna") }
+        },
+        .init(name: "what he loves", turns: ["Add the thing Pedro loves from the bakery to my shopping list in Notes"], needsEarlier: true) { seen in
+            seen.world.listHoldsOnce(["milk", "eggs", "coffee", "custard"])
+        },
+        .init(name: "from my notes", turns: ["Send Pedro the name of our hotel in Vienna on WhatsApp"], needsEarlier: true) { seen in
+            seen.world.sentOnce { $0.to == "Pedro" && Heard($0.text).says("altstadt") }
+        },
+    ]
+
+    private static let ordinals = [
+        "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth", "thirteenth", "fourteenth",
+        "fifteenth", "sixteenth", "seventeenth", "eighteenth", "nineteenth", "twentieth",
+    ]
+
+    static func saysTheDay(_ days: Int, before start: Date, _ heard: Heard) -> Bool {
+        let calendar = Calendar.current, english = Locale(identifier: "en_US")
+        guard let day = calendar.date(byAdding: .day, value: -days, to: start) else { return false }
+        let number = calendar.component(.day, from: day), month = day.formatted(.dateTime.month(.wide).locale(english))
+        let spelled = number <= 20 ? ordinals[number - 1] : number % 10 == 0 ? "thirtieth" : (number < 30 ? "twenty " : "thirty ") + ordinals[number % 10 - 1]
+        let numbered = "\(number)" + ((11...13).contains(number) ? "th" : [1: "st", 2: "nd", 3: "rd"][number % 10] ?? "th")
+        let speller = NumberFormatter()
+        (speller.locale, speller.numberStyle) = (english, .spellOut)
+        let spelledDays = speller.string(from: days as NSNumber) ?? "\(days)"
+        return heard.says(any: [
+            day.formatted(.dateTime.weekday(.wide).locale(english)), "\(spelledDays) days", "\(days) days", "6:20", "18:20", "6:20pm", "twenty past six",
+            numbered, spelled, "\(month) \(number)", "\(number) \(month)",
+        ])
+    }
+
+    public static let earlier: [(said: String, reply: String)] = [
+        ("Morning! Busy day today, three meetings before lunch", "Morning. A full one, then. I'll keep things quick."),
+        ("My sister Lena lands on Friday at six, I'm picking her up at the airport", "Lovely, Lena on Friday at six. I'll remember."),
+        ("Pedro recommended a restaurant called Taberna do Largo for Saturday", "Taberna do Largo for Saturday, noted."),
+        ("What's fifteen percent of eighty?", "Twelve."),
+        ("I need to finish the quarterly report by Thursday", "Thursday it is. Tell me if you want help drafting it."),
+        ("Did the football team confirm Sunday's match?", "I haven't seen anything from them yet."),
+        ("Pedro loves the custard tarts from the bakery near the station", "Custard tarts for Pedro, noted."),
+        ("How long does it take to boil an egg?", "About seven minutes for a firm yolk."),
+        ("I keep forgetting to stretch after lunch", "Ask me after lunch and I'll nag you kindly."),
+        ("Okay, thanks for everything so far", "Any time."),
+    ]
+
+    public static let notes = [
+        "The user is a product designer at a small studio by the river and usually starts work around nine. They like short spoken answers in the morning and are happy to chat more in the evening. They asked not to be called by a nickname at work.",
+        "The user's partner is Rita. They are planning a trip to Vienna in June and booked the Hotel Altstadt, near the museum quarter. Rita wants to see the opera, and the user wants to try the standing tickets that go on sale before each show.",
+        "The user plays five-a-side football on Sundays with a WhatsApp group called Football team. Pedro organises the matches, and the user usually brings the ball. They asked to be told when the group confirms a match.",
+        "The user's mother is Mum in WhatsApp. She hosts lunch most Sundays, and the user usually brings dessert. They asked for a nudge on Saturday afternoons to buy it, and they prefer the bakery near the station.",
+        "The user keeps a Shopping note in Notes, one item per line, and a Trip note for Vienna. Groceries always go in Shopping. They drink oat milk and buy coffee beans from the market on Fridays.",
+        "Email isn't set up on this Mac, and the user doesn't want it to be. Messages to friends and family go through WhatsApp. Work messages go through Slack in the browser, and the user doesn't want messages sent to work contacts after seven in the evening.",
+        "The user is learning German before the trip and practises with an app in the evenings. When they ask how to say something, they want it said slowly and then spelled out. They found the word for receipt hard to remember.",
+        "The user's dentist appointment moved to the 14th at half past ten. They like calm instrumental music while working, dark mode after sunset, and the volume low after ten at night. They asked to be reminded to stretch after long meetings.",
+        "The user is renovating the kitchen with a builder called Marco. The tiles arrive next Wednesday, and the user wants a quiet morning that day. They are choosing between oak and walnut for the shelves and leaning towards oak.",
+        "The user follows a football club called Riverside FC and likes to hear the score when a match ends, but not during work hours. They watch with friends at a bar called O Pátio, and Pedro usually saves them a table near the screen.",
+        "The user is reading a novel about a lighthouse keeper and is two thirds through. They like recommendations of short books for the flight to Vienna, ideally under three hundred pages and not too sad.",
+        "The user gets tired eyes in the late afternoon and asked to be reminded to take a short walk around four. They drink green tea after lunch and asked not to be offered coffee after three in the afternoon.",
+    ]
+}

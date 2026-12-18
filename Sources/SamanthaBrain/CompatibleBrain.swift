@@ -102,7 +102,7 @@ public struct CompatibleBrain: Brain {
                     continue
                 }
                 var picture = ["url": "data:image/jpeg;base64,\(screenshot.jpeg.base64EncodedString())"]
-                if server.dialect == .openAI { picture["detail"] = "high" }
+                if server.dialect == .deepSeek { picture["detail"] = "high" }
                 messages.append(["role": "user", "content": [["type": "image_url", "image_url": picture], ["type": "text", "text": text]]])
             }
         }

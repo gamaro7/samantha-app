@@ -20,7 +20,20 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
 
     private func note(_ what: String) { log.write(Data((what.replacing("\n", with: "\\n") + "\n").utf8)) }
 
-    private final class Place: NSView { override var isFlipped: Bool { true } }
+    private final class Place: NSView {
+        var strip: NSView?
+        override var isFlipped: Bool { true }
+        override func accessibilityHitTest(_ point: NSPoint) -> Any? {
+            if let strip, let window, strip.frame.contains(convert(window.convertPoint(fromScreen: point), from: nil)) { return strip }
+            return super.accessibilityHitTest(point)
+        }
+    }
+
+    private final class Strip: NSView {
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+        override func isAccessibilityElement() -> Bool { true }
+        override func accessibilityRole() -> NSAccessibility.Role? { .group }
+    }
 
     private final class Pad: NSButton {
         var clicked: (String) -> Void = { _ in }
@@ -31,6 +44,28 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
     private final class Bin: NSView {
         var took: () -> Void = {}
         override func mouseUp(with event: NSEvent) {}
+    }
+
+    private final class Canvas: NSView {
+        var hit: (String) -> Void = { _ in }
+        private let shapes: [(name: String, color: NSColor, frame: NSRect, isRound: Bool)] = [
+            ("blue", .systemBlue, NSRect(x: 40, y: 50, width: 70, height: 70), true),
+            ("red", .systemRed, NSRect(x: 160, y: 150, width: 70, height: 70), false),
+        ]
+        override var isFlipped: Bool { true }
+        override func isAccessibilityElement() -> Bool { false }
+        override func draw(_ dirtyRect: NSRect) {
+            NSColor.textBackgroundColor.setFill()
+            bounds.fill()
+            for shape in shapes {
+                shape.color.setFill()
+                (shape.isRound ? NSBezierPath(ovalIn: shape.frame) : NSBezierPath(rect: shape.frame)).fill()
+            }
+        }
+        override func mouseDown(with event: NSEvent) {
+            let point = convert(event.locationInWindow, from: nil)
+            hit(shapes.first { $0.frame.contains(point) }?.name ?? "miss")
+        }
     }
 
     private final class File: NSImageView {
@@ -60,6 +95,10 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
             place.addSubview(button(title, 20, 20 + Double(index) * 36))
         }
         place.addSubview(button("X", 20, 240, width: 60, about: "Delete conversation"))
+        place.addSubview(button("Inbox tab", 690, 321))
+        let strip = Strip(frame: NSRect(x: 690, y: 320, width: 240, height: 30))
+        place.addSubview(strip)
+        place.strip = strip
         let pad = Pad(title: "Pad", target: nil, action: nil)
         (pad.frame, pad.clicked) = (NSRect(x: 100, y: 240, width: 70, height: 28), { [weak self] in self?.note("pad \($0)") })
         place.addSubview(pad)
@@ -116,6 +155,10 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
             note(bin.frame.contains(bin.superview!.convert(point, from: nil)) ? "dropped on trash" : "dropped")
         }
         place.addSubview(file)
+
+        let canvas = Canvas(frame: NSRect(x: 690, y: 350, width: 270, height: 270))
+        canvas.hit = { [weak self] in self?.note("canvas \($0)") }
+        place.addSubview(canvas)
 
         let setup = WKWebViewConfiguration()
         setup.userContentController.add(self, name: "note")

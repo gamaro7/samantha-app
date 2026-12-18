@@ -17,6 +17,7 @@ let package = Package(
         .testTarget(name: "SamanthaBrainTests", dependencies: ["SamanthaBrain"]),
         .testTarget(name: "SamanthaControlTests", dependencies: ["SamanthaControl"]),
         .testTarget(name: "SamanthaSessionTests", dependencies: ["SamanthaSession"]),
+        .testTarget(name: "SamanthaTestingTests", dependencies: ["SamanthaTesting"]),
     ],
     swiftLanguageModes: [.v6]
 )

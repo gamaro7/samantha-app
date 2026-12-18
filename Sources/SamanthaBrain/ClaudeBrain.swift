@@ -16,10 +16,11 @@ public struct ClaudeBrain: Brain {
 
     public static let keyAccount = "claude-api-key"
 
-    private static let endpoint = URL(string: "https://api.anthropic.com/v1/messages")!
+    static let endpoint = URL(string: "https://api.anthropic.com/v1/messages")!
     private static let version = "2026-10-21"
     private static let fallbackBeta = "server-side-fallback-2026-07-01"
     static let maxReplyTokens = 2_048
+    public let pictureEdge = 1_920
 
     private let key: @Sendable () throws -> String
     private let model: Model
@@ -29,13 +30,6 @@ public struct ClaudeBrain: Brain {
 
     public init(model: Model = .haiku, thinking: Thinking = .off, key: @escaping @Sendable () throws -> String) {
         self.init(model: model, thinking: thinking, events: EventStream(), key: key)
-    }
-
-    public init(model: Model = .haiku, thinking: Thinking = .off, keychain: Keychain = Keychain()) {
-        self.init(model: model, thinking: thinking) {
-            guard let key = try keychain.key(Self.keyAccount) else { throw BrainError.notConnected }
-            return key
-        }
     }
 
     init(model: Model, thinking: Thinking, events: EventStream, key: @escaping @Sendable () throws -> String) {
