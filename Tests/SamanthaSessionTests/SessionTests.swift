@@ -558,17 +558,17 @@ private struct Stage {
         let stage = Stage()
         let hands = stage.hands
         await hands.will(.question(Question("Really?", yes: "Yes", no: "No")) {
+            await hands.add("started")
             do { try await Task.sleep(for: .seconds(5)) } catch { await hands.add("stopped") }
             return .problem("too late")
         })
         await stage.session.listen()
         await stage.hear("Click send.")
         let answering = Task { await stage.answer(true) }
-        await stage.until("it goes on") { await stage.log.status?.question == nil }
-        try? await Task.sleep(for: .milliseconds(20))
+        await stage.until("it goes on") { await hands.done == ["started"] }
         await stage.session.stop()
         await answering.value
-        #expect(await stage.hands.done == ["stopped"])
+        await stage.until("it is cut off") { await hands.done == ["started", "stopped"] }
         #expect(await stage.log.status?.notice == nil)
     }
 
