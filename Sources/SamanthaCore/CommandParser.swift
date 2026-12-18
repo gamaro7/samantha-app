@@ -4,6 +4,11 @@ public enum CommandParser {
     public struct Refusal: Error, Equatable, Sendable {
         public let line: String
         public let reason: String
+
+        public init(line: String, reason: String) {
+            self.line = line
+            self.reason = reason
+        }
     }
 
     enum Token: Equatable {
@@ -36,7 +41,6 @@ public enum CommandParser {
         case "point":
             return give(two(rest, control, text).map { .point(control: $0, label: $1) }, "use: point #12 \"label\"")
         case "click":
-            if let number = one(rest, control) { return .success(.press(control: number)) }
             let usage = "use: click X Y, then right or double if needed"
             guard (2...3).contains(rest.count), let at = numbers(rest.prefix(2)) else { return refuse(usage) }
             var kind = Action.Click.left
@@ -92,6 +96,17 @@ public enum CommandParser {
         case "ask": return give(one(rest, filled).map(Action.ask), "use: ask \"question\"")
         case "done": return give(one(rest, text).map(Action.done), "use: done \"summary\"")
         case "run": return give(one(rest, filled).map(Action.run), "use: run \"command\"")
+        case "history":
+            let usage = "use: history 2026-03-02 2026-03-02T18:00, then \"words\" if needed"
+            guard (2...3).contains(rest.count), let from = word(rest[0]), let to = word(rest[1]) else { return refuse(usage) }
+            guard LocalTime.span(from: from, to: to) != nil else { return refuse("dates must look like 2026-03-02 or 2026-03-02T18:00, the first not after the second") }
+            var search = ""
+            if rest.count == 3 {
+                guard let words = text(rest[2]) else { return refuse(usage) }
+                search = words
+            }
+            return .success(.history(from: from, to: to, search: search))
+        case "learn": return give(two(rest, filled, filled).map { .learn(when: $0, how: $1) }, "use: learn \"what the user says\" \"what to do\"")
         case "copy", "paste", "look", "clear":
             guard rest.isEmpty else { return refuse("\(verb) takes nothing after it") }
             return .success(["copy": Action.copy, "paste": .paste, "look": .look, "clear": .clear][verb]!)

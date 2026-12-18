@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import SamanthaBrain
+@testable import SamanthaCore
 
 private typealias Server = CompatibleBrain.Server
 
@@ -8,10 +9,10 @@ private func brain(_ reply: FakeServer.Reply = .init(), _ server: Server = .deep
     CompatibleBrain(server, isSmart: isSmart, events: EventStream(session: FakeServer.session(reply)), key: { "test" })
 }
 
-private func collect(_ brain: some Brain) async -> (events: [BrainEvent], error: BrainError?) {
+private func collect(_ brain: some Brain, _ input: TurnInput = TurnInput(instructions: "i", text: "t")) async -> (events: [BrainEvent], error: BrainError?) {
     var events: [BrainEvent] = []
     do {
-        for try await event in brain.turn(TurnInput(instructions: "i", text: "t")) { events.append(event) }
+        for try await event in brain.turn(input) { events.append(event) }
         return (events, nil)
     } catch { return (events, error as? BrainError) }
 }
@@ -36,6 +37,31 @@ private let done = "data: [DONE]\n\n"
         let result = await collect(brain(.init(chunks: [word("hi"), chunk("", #""stop""#), spent, done])))
         #expect(result.error == nil)
         #expect(result.events == [.text("hi"), .usage(Usage(input: 50, output: 3))])
+    }
+
+    @Test func toolCallsArriveAsActionsAndWordsAsSpeech() async {
+        func call(_ index: Int, _ fields: String) -> String { chunk(#""tool_calls":[{"index":\#(index),\#(fields)}]"#) }
+        let chunks = [
+            word("On it."), call(0, #""id":"c1","type":"function","function":{"name":"press","arguments":"{\"cont"}"#),
+            call(0, #""function":{"arguments":"rol\": 3}"}"#), call(1, #""id":"c2","type":"function","function":{"name":"press","arguments":"{}"}"#),
+            chunk("", #""tool_calls""#, usage: #"{"prompt_tokens":90,"completion_tokens":9}"#), done,
+        ]
+        let result = await collect(brain(.init(chunks: chunks)), actingInput)
+        #expect(result.error == nil)
+        #expect(result.events == [.text("say \"On it."), .text("\"\n"), .text("press #3\n"), .refused(badPress), .usage(Usage(input: 90, output: 9))])
+    }
+
+    @Test func aCallCutOffMidwayIsDropped() async {
+        let chunks = [word("On it."), chunk(#""tool_calls":[{"index":0,"id":"c1","type":"function","function":{"name":"press","arguments":"{\"cont"}}]"#)]
+        let result = await collect(brain(.init(chunks: chunks)), actingInput)
+        #expect(result.error == .interrupted)
+        #expect(result.events == [.text("say \"On it."), .text("\"\n")])
+    }
+
+    @Test func plainWordsAndTheEndCanShareAChunk() async {
+        let result = await collect(brain(.init(chunks: [chunk(#""content":"hi""#, #""stop""#), done])))
+        #expect(result.error == nil)
+        #expect(result.events == [.text("hi")])
     }
 
     @Test func aReplyMayLeaveOutTheUsageAndTheEndMark() async {
@@ -97,6 +123,19 @@ private let done = "data: [DONE]\n\n"
         let content = try #require(messages.last?["content"] as? [[String: Any]])
         #expect(content.map { $0["type"] as? String } == ["image_url", "text"])
         #expect((content[0]["image_url"] as? [String: String])?["url"] == "data:image/jpeg;base64,AQID")
+        #expect(brain().body(input)["tools"] == nil)
+    }
+
+    @Test func requestsThatActCarryTheToolsAndThePastCalls() throws {
+        let body = brain().body(actingInput)
+        #expect((body["tools"] as? [[String: Any]])?.count == Tools.openAI(.mac).count)
+        let messages = try #require(body["messages"] as? [[String: Any]])
+        #expect(messages.map { $0["role"] as? String } == ["system", "user", "assistant", "tool", "user"])
+        let call = try #require((messages[2]["tool_calls"] as? [[String: Any]])?.first)
+        #expect(messages[2]["content"] as? String == "Hi." && (call["function"] as? [String: Any])?["arguments"] as? String == #"{"control":3}"#)
+        #expect(messages[3]["tool_call_id"] as? String == call["id"] as? String && messages[3]["content"] as? String == "done")
+        let last = try #require(messages[4]["content"] as? [[String: Any]])
+        #expect(last.map { $0["type"] as? String } == ["image_url", "text"] && last[1]["text"] as? String == "Screen\ny\n\nUser said\n\"go\"")
     }
 
     @Test func eachAIKeepsItsOwnKey() {

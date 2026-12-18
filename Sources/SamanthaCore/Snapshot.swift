@@ -18,6 +18,7 @@ public struct Snapshot: Equatable, Sendable {
     }
 
     public static let maxControls = 120
+    public static let unread = "Controls: not read yet"
     public static let page = "page"
     static let maxLabel = 80
     static let maxValue = 200
@@ -60,12 +61,20 @@ public struct Snapshot: Equatable, Sendable {
 
     public var place: String { "App: \(Self.quote(app, Self.maxLabel)), window: \(Self.quote(window, Self.maxLabel))" }
 
-    public static func turn(_ request: String, on screen: String, results: [String] = []) -> String {
-        var parts = ["Screen\n\(screen)"]
+    public static func turn(_ request: String, on screen: String, results: [String] = [], at time: Date? = nil, learned: String = "") -> String {
+        var parts = time.map { ["Now\n\(LocalTime.now($0))"] } ?? []
+        if !learned.isEmpty { parts.append("Learned\n\(learned)") }
+        parts.append("Screen\n\(screen)")
         if !results.isEmpty { parts.append("Results\n\(results.joined(separator: "\n"))") }
         parts.append("User said\n\(quote(request, 4_000))")
         return parts.joined(separator: "\n\n")
     }
+
+    public static func result(of line: String, _ result: String) -> String {
+        "\(called(line)): \(result.replacing("\n", with: "\n  "))"
+    }
+
+    public static func called(_ line: String) -> String { line.count > 120 ? line.prefix(119) + "…" : line }
 
     public static func quote(_ text: String, _ limit: Int) -> String {
         let short = text.count > limit ? text.prefix(limit - 1) + "…" : Substring(text)

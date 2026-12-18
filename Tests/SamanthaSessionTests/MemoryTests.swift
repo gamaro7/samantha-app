@@ -1,5 +1,6 @@
 import Foundation
 import SamanthaBrain
+import SamanthaCore
 import Testing
 
 @testable import SamanthaSession
@@ -16,7 +17,7 @@ private actor Writer: Brain {
 
     init(_ replies: [String], failure: BrainError? = nil) { (self.replies, self.failure) = (replies, failure) }
 
-    func prepare(instructions: String) async throws {}
+    func prepare(instructions: String, tools: Toolset?) async throws {}
     func interrupt() async {}
 
     nonisolated func turn(_ input: TurnInput) -> AsyncThrowingStream<BrainEvent, Error> {
@@ -45,6 +46,44 @@ private func day(_ day: Int, _ hour: Int = 12, minute: Int = 0) -> Date {
     calendar.date(from: DateComponents(year: 2026, month: 3, day: day, hour: hour, minute: minute))!
 }
 
+@Suite struct LessonsTests {
+    @Test func whatWorkedIsKeptOnceAndWhatWasTaughtWins() async throws {
+        let folder = Folder(), lessons = Lessons(file: folder.url.appending(path: "Lessons.json"))
+        await lessons.learn(from: "Tell Ana on WhatsApp I'm late", steps: ["Opened WhatsApp", "Pressed Ana in WhatsApp", "Pressed Send in WhatsApp"], at: day(2))
+        await lessons.learn(from: "Tell Ana on WhatsApp I'm home", steps: ["Opened WhatsApp", "Pressed Ana in WhatsApp", "Pressed Send in WhatsApp"], at: day(3))
+        await lessons.learn(from: "Play some jazz", steps: ["Opened Music"], at: day(3))
+        #expect(await Set(lessons.all.filter { !$0.isTaught }.map(\.when)) == ["Tell Ana on WhatsApp I'm home", "Play some jazz"], "The same steps are kept once, with the newest words")
+        await lessons.teach(when: "text Ana", how: "use Messages", at: day(4))
+        await lessons.teach(when: "Text Ana", how: "use WhatsApp", at: day(5))
+        let fitting = await lessons.fitting("Text Ana that I'm running late")
+        #expect(fitting.map(\.how) == ["use WhatsApp", "Opened WhatsApp, Pressed Ana in WhatsApp, Pressed Send in WhatsApp"])
+        #expect(Lessons.written(fitting).hasPrefix(#""Text Ana": use WhatsApp (taught by the user)"#))
+        #expect(await lessons.fitting("What's the weather?").isEmpty)
+        let reopened = Lessons(file: folder.url.appending(path: "Lessons.json"))
+        let kept = await lessons.all
+        #expect(await reopened.all == kept)
+    }
+
+    @Test func learnedWaysAreCappedButTaughtOnesStay() async {
+        let folder = Folder(), lessons = Lessons(file: folder.url.appending(path: "Lessons.json"))
+        await lessons.teach(when: "my list", how: "the Shopping note in Notes", at: day(1))
+        for index in 0...Lessons.learnedKept { await lessons.learn(from: "Request \(index)", steps: ["Step \(index)"], at: day(2).addingTimeInterval(Double(index))) }
+        let all = await lessons.all
+        #expect(all.count == Lessons.learnedKept + 1 && all.contains { $0.isTaught } && !all.contains { $0.when == "Request 0" })
+    }
+
+    @Test func aChangeMakesItTaughtAndForgettingRemovesIt() async throws {
+        let folder = Folder(), lessons = Lessons(file: folder.url.appending(path: "Lessons.json"))
+        await lessons.learn(from: "Play some jazz", steps: ["Opened Music"])
+        let id = try #require(await lessons.all.first?.id)
+        await lessons.change(id, when: "play jazz", how: "Spotify, the Jazz playlist")
+        let changed = try #require(await lessons.all.first)
+        #expect([changed.when, changed.how] == ["play jazz", "Spotify, the Jazz playlist"] && changed.isTaught)
+        await lessons.forget(id)
+        #expect(await lessons.all.isEmpty)
+    }
+}
+
 @Suite struct HistoryTests {
     @Test func momentsComeBackByDayNewestFirst() async throws {
         let folder = Folder(), history = History(folder: folder.url, calendar: calendar)
@@ -66,6 +105,36 @@ private func day(_ day: Int, _ hour: Int = 12, minute: Int = 0) -> Date {
         #expect(await history.days(matching: "maria").first?.moments.count == 2)
         #expect(await history.days(matching: "WHATSAPP chats").first?.moments.map(\.kind) == [.failed])
         #expect(await history.days(matching: "jazz maria").isEmpty)
+    }
+
+    @Test func aTimeSpanGivesMomentsOldestFirst() async throws {
+        let folder = Folder(), history = History(folder: folder.url, calendar: calendar)
+        try await history.add(Moment(.you, "Tell Ana I’m late", at: day(3, 9)))
+        try await history.add(Moment(.did, "Sent a message in WhatsApp", detail: "To Ana", at: day(3, 9, minute: 1)))
+        try await history.add(Moment(.you, "Remind me about the café", at: day(3, 23, minute: 30)))
+        try await history.add(Moment(.you, "Good morning", at: day(4, 7)))
+        try await history.add(Moment(.you, "Tell Ana I’m here", at: day(5, 8)))
+        let third = try #require(LocalTime.span(from: "2026-03-03", to: "2026-03-03", calendar: calendar))
+        #expect(await history.moments(in: third).map(\.text) == ["Tell Ana I’m late", "Sent a message in WhatsApp", "Remind me about the café"])
+        let night = try #require(LocalTime.span(from: "2026-03-03T23:00", to: "2026-03-04T07:00", calendar: calendar))
+        #expect(await history.moments(in: night).map(\.text) == ["Remind me about the café", "Good morning"])
+        let week = try #require(LocalTime.span(from: "2026-03-01", to: "2026-03-07", calendar: calendar))
+        #expect(await history.moments(in: week, matching: "ana").map(\.text) == ["Tell Ana I’m late", "Sent a message in WhatsApp", "Tell Ana I’m here"])
+        #expect(await history.moments(in: week, matching: "CAFE i'm").isEmpty)
+        #expect(await history.moments(in: week, matching: "cafe remind").count == 1)
+    }
+
+    @Test func troublesNameWhatWasAsked() async throws {
+        let folder = Folder(), history = History(folder: folder.url, calendar: calendar)
+        try await history.add(Moment(.you, "Tell Ana in Messages I'm here", at: day(3, 9)))
+        try await history.add(Moment(.did, "Opened Messages", at: day(3, 9)))
+        try await history.add(Moment(.failed, "Pressed Ana in Messages", detail: "Ana isn't in your chats", at: day(3, 9, minute: 1)))
+        try await history.add(Moment(.you, "Play some jazz", at: day(3, 10)))
+        try await history.add(Moment(.did, "Opened Music", at: day(3, 10)))
+        let week = try #require(LocalTime.span(from: "2026-03-01", to: "2026-03-07", calendar: calendar))
+        let troubles = await history.troubles(in: week)
+        #expect(troubles.map(\.said) == ["Tell Ana in Messages I'm here"])
+        #expect(troubles.first?.step == "Pressed Ana in Messages" && troubles.first?.problem == "Ana isn't in your chats")
     }
 
     @Test func aLimitStopsAtThatManyDays() async throws {
@@ -147,10 +216,17 @@ private func day(_ day: Int, _ hour: Int = 12, minute: Int = 0) -> Date {
         let folder = Folder(), recall = Recall(file: folder.url.appending(path: "Memories.json"))
         await recall.add(Moment(.you, "Hey, how are you?", at: day(2)))
         await recall.add(Moment(.her, "Good, thanks!", at: day(2)))
-        _ = try await recall.settle(with: Writer(["NOTHING"]), as: "Samantha")
+        _ = try await recall.settle(with: Writer(["Nothing worth remembering in this one, just a greeting."]), as: "Samantha")
         #expect(await recall.notes.isEmpty)
         #expect(await !recall.hasWaiting)
         #expect(await recall.remembered.isEmpty)
+    }
+
+    @Test func onlyANoteThatBeginsWithNothingCountsAsNothing() {
+        #expect(Recall.isNothing("NOTHING"))
+        #expect(Recall.isNothing("  nothing."))
+        #expect(Recall.isNothing(""))
+        #expect(!Recall.isNothing("The user has nothing planned for Friday."))
     }
 
     @Test func herOwnWordsAloneAreNotWorthAsking() async throws {

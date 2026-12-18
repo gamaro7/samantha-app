@@ -30,7 +30,7 @@ public struct SafetyGate: Sendable {
 
     private func judge(_ action: Action, _ c: ActionContext) -> Decision {
         switch action {
-        case .say, .ask, .done, .look, .wait, .point, .circle, .arrow, .clear, .scroll, .hover, .window: return .allow
+        case .say, .ask, .done, .look, .wait, .point, .circle, .arrow, .clear, .scroll, .hover, .window, .history, .learn: return .allow
         case .read: return isSecure(c.target, evenShown: true) ? Self.noPasswords : .allow
         case .copy: return isSecure(c.focus, evenShown: true) ? Self.noPasswords : .allow
         case .open: return settle(risk(opening: c.opening, c), c)

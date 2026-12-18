@@ -59,6 +59,7 @@ extension Snapshot {
         guard !wanted.isEmpty else { return [] }
         let named = controls.filter { $0.isEnabled && $0.role != Self.page }.map { (control: $0, words: Words.normalized($0.label)) }
         let exact = named.filter { $0.words.joined() == wanted.joined() }
+        if wanted.count == 1, Int(wanted[0]) != nil { return exact.map(\.control) }
         let starting = exact.isEmpty ? named.filter { $0.words.starts(with: wanted) } : exact
         let found = starting.isEmpty ? named.filter { words in words.words.indices.contains { words.words[$0...].starts(with: wanted) } } : starting
         return found.map(\.control)

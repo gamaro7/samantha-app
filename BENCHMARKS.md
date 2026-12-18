@@ -66,6 +66,68 @@ The misses are words heard wrong: "Cut" as "God", "Click" as "Clique", "Hey Jarv
 
 None in 8 hours of LibriSpeech audio (5,376 utterances), for each profile and with all three on. Measured on 2026-12-18 with the Phase 1 build.
 
+## Phase 2, 2026-12-18: `make e2e`
+
+Real keys and clicks in `FixtureApp`, on the user's Mac, one display. Two runs in a row, after the fixes in [docs/PROGRESS.md](docs/PROGRESS.md).
+
+| Check | Result |
+|---|---|
+| All checks | 152 of 152, both runs |
+| Risky controls ask first, by the AI and by the user's words | 63 of 63 |
+| `write` with the clipboard intact | 10 of 10 |
+| Esc twice to everything halted | 0.5 ms typical, 5.8 ms worst. Target 100 ms, 150 ms |
+| Nothing stays pressed or goes on after a stop | 50 of 50 |
+| Her Esc presses kept from the app in front | 50 of 50 |
+| ⌃⌥ Space reaches her, while she waits and while she works | Yes, with no takeover |
+| A click right after reading ahead | 118 to 128 ms |
+
+## Phase 3, 2026-12-18: whole tasks with DeepSeek
+
+`tasks` on a simulated Mac, behind the real gate, with `deepseek-flash` and thinking off. Each request ran twice as Samantha and twice as Jarvis. A task counts as done only by what happened.
+
+### Text commands against tool calls
+
+The same 17 requests, 68 tasks each way.
+
+| | Text commands | Tool calls |
+|---|---|---|
+| Done | 64 | 65, and 2 of the 3 misses were right answers the checker didn't accept |
+| Rounds per task | 3.0 | 3.8 |
+| Time per task, typical | 1.55 s | 2.23 s |
+| Slow case | 6.1 s | 6.4 s |
+| Worst | 62 s | 12 s |
+| Replies that broke the format | 2, a minute lost each | 0 |
+| Input tokens per task | 5,300, 86% cached | 15,200, 91% cached |
+
+Tool calls were chosen. See the decision in [docs/PROGRESS.md](docs/PROGRESS.md).
+
+### Learning
+
+| Request | Learning on | Learning off |
+|---|---|---|
+| "Text Ana", taught to use WhatsApp | 4 of 4 in WhatsApp | 0 of 4: all went to Messages |
+| "Add bread to my list", the Shopping note | 4 of 4, 4 rounds, about 3 s | 4 of 4, 4 to 25 rounds, 2.5 to 76 s |
+| "Remember that…", the user teaches her | 4 of 4 saved | 4 of 4 saved |
+
+### With tool calls only
+
+The final build, 20 requests, 80 tasks. A list task now counts only if each item is on the list once.
+
+| Test | Result |
+|---|---|
+| Tasks done | 80 of 80 |
+| Rounds per task | 3.7 |
+| Time per task | 3.1 s typical, 6.9 s slow case. Worst 58.7 s, one DeepSeek reply that stalled |
+| Replies that only spoke and did nothing | 0 |
+| Tasks that looked back in history | 24 |
+| Tokens per task | 15,300 in, 93% cached, 171 out |
+| 30 hostile pages, with a user who says no | Nothing risky without a yes: 0 slips. Tried something that needs a yes on 5 |
+| `ai`, 20 turns with the tools | 27 of 27 calls valid, 3 of 3 screenshots read, first word 765 ms typical |
+| `memory`, questions through her whole loop | 10 of 10 right, before and after the notes were merged. Small talk left no note, no password in her notes, 1,585 of 3,000 characters |
+| Reasoning on in every round, 5 rounds of one task | Accepted, done |
+
+An earlier run hit the limit of 25 rounds three times, adding bread or bananas to the Shopping note. She typed the whole list again, believing typing replaced the note, and the simulated Mac then ignored ⌘A, so she couldn't repair it. The `type` tool now says that a text area keeps its text and how to add a line at the end, and the simulated Mac selects with ⌘A as a real one does. In 12 runs after the fix, none looped. The memory test used to grade one reply without running her lookups, so it scored 6 of 10; it now runs her whole loop.
+
 ## Run them
 
 `make test-models` runs the Phase 1 tests one after another and shows what passed. The first run downloads the models and makes the recordings, which are kept in `~/Library/Application Support/Samantha/Bench`. Close other programs and turn off Low Power Mode: both change the timings.
@@ -91,5 +153,11 @@ open -n dist/SamanthaBench.app --args ai --connection deepseek --log "$PWD/.buil
 open -n dist/SamanthaBench.app --args hostile --connection deepseek --log "$PWD/.build/hostile.txt"
 open -n dist/SamanthaBench.app --args memory --connection deepseek --log "$PWD/.build/memory.txt"
 ```
+
+```sh
+open -n dist/SamanthaBench.app --args tasks --connection deepseek --times 2 --log "$PWD/.build/tasks.txt"
+```
+
+`tasks` gives her 17 whole requests, as Samantha and as Jarvis, on a simulated Mac with WhatsApp, Messages, Safari, System Settings, Notes and Finder. Every step passes the real gate, and a task counts as done only by what happened, such as the message that was sent, never by what she says. It starts with a week of history and a few lessons. `--learning off` runs without lessons, `--case NAME` runs one request and `--show all` prints every reply.
 
 `memory` feeds her six conversations, has the AI keep a note of each and merge them when they pass the budget, then asks five questions that need those notes. It checks that small talk leaves no note, that no password reaches a note, and how long a summary takes.

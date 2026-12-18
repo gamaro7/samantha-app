@@ -18,7 +18,7 @@ enum CommandBench {
     static func run(_ brain: any Brain, name: String) async throws {
         let instructions = Instructions.text(for: try Stage.store().profiles[0])
         let image = try DrawnScreen.jpeg()
-        try await brain.prepare(instructions: instructions)
+        try await brain.prepare(instructions: instructions, tools: .mac)
 
         var firstWord = Timings(), firstLine = Timings()
         var valid = 0, refused = 0, sensible = 0, images = 0
@@ -33,7 +33,7 @@ enum CommandBench {
                     [.init(.user, Snapshot.turn($0.user, on: scenario.screen.place)), .init(.assistant, $0.reply)]
                 },
                 text: Snapshot.turn(scenario.request, on: screen.text),
-                screenshot: scenario.image ? .init(jpeg: image) : nil)
+                screenshot: scenario.image ? .init(jpeg: image) : nil, tools: .mac)
 
             var reader = CommandStream()
             var actions: [Action] = []
@@ -55,6 +55,7 @@ enum CommandBench {
                     case .text(let text):
                         if word == nil { word = start.millisecondsToNow }
                         take(reader.add(text))
+                    case .refused(let refusal): problems.append(refusal)
                     case .thinking: break
                     case .usage(let used): usage.add(used)
                     }

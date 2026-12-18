@@ -93,6 +93,25 @@ struct Stage {
     }
 }
 
+actor Mute: Voice, SamanthaCore.Ears {
+    private(set) var said: [String] = []
+    nonisolated let events: AsyncStream<VoiceEvent>
+    private let send: AsyncStream<VoiceEvent>.Continuation
+
+    init() { (events, send) = AsyncStream.makeStream() }
+    func say(_ sentence: String, as voice: String) {
+        said.append(sentence)
+        send.yield(.began(sentence))
+        send.yield(.finished(count: said.count))
+    }
+    func skip() {}
+    func stop() {}
+    func hold(_ on: Bool) {}
+    func attend(_ attention: Attention) {}
+    func startOver() {}
+    func finishNow() {}
+}
+
 actor SilentOutput: SpeechOutput {
     private var queue: [(samples: Int, lead: Int, played: @Sendable () -> Void)] = []
     private var clock: Task<Void, Never>?

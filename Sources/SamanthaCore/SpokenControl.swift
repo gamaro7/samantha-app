@@ -7,14 +7,8 @@ public enum SpokenControl: Equatable, Sendable {
 
     public static func parse(_ text: String, active: Profile, all: [Profile]) -> SpokenControl? {
         let wake = WakePhrase(active)
+        if isGoodbye(text, wake, also: active.sleepPhrases) { return .sleep }
         let said = Words.normalized(wake.withoutName(text)).filter { $0 != "please" }
-        let whole = Words.normalized(text).joined()
-        if active.sleepPhrases.contains(where: { phrase in
-            let bare = Words.normalized(wake.withoutName(phrase))
-            return Words.normalized(phrase).joined() == whole || said.count >= bare.count && Array(said.suffix(bare.count)) == bare
-                && said.dropLast(bare.count).allSatisfy { courtesies.contains($0) || wake.isName([$0]) }
-        }) { return .sleep }
-
         let words = said.joined(separator: " ")
         if let control = fixed[words] { return control }
         for opening in switching where words.hasPrefix(opening + " ") {
@@ -24,8 +18,42 @@ public enum SpokenControl: Equatable, Sendable {
         return nil
     }
 
+    private static func isGoodbye(_ text: String, _ wake: WakePhrase, also phrases: [String]) -> Bool {
+        var words = Words.normalized(text).map { $0.replacing("'", with: "") }[...], isCalled = false
+        func dropName(atEnd: Bool) -> Bool {
+            for count in 1...3 where words.count >= count {
+                let part = atEnd ? Array(words.suffix(count)) : Array(words.prefix(count))
+                guard wake.isName(part) else { continue }
+                if atEnd { words.removeLast(count) } else { words.removeFirst(count) }
+                isCalled = true
+                return true
+            }
+            return false
+        }
+        while let first = words.first, courtesies.contains(first) || dropName(atEnd: false) { if courtesies.contains(first) { words.removeFirst() } }
+        while !words.isEmpty {
+            if dropName(atEnd: true) { continue }
+            guard let ending = closings.first(where: { words.count > $0.count && Array(words.suffix($0.count)) == $0 }) else { break }
+            words.removeLast(ending.count)
+        }
+        let core = words.joined()
+        guard !core.isEmpty else { return false }
+        if goodbyes.contains(core) || phrases.contains(where: { Words.normalized(wake.withoutName($0)).joined().replacing("'", with: "") == core }) { return true }
+        if ["by", "night"].contains(core) { return isCalled }
+        guard words.count >= 2, let last = words.last, last.count >= 3, firm.contains(words.dropLast().joined()) else { return false }
+        return !courtesies.contains(last)
+    }
+
+    private static let goodbyes: Set<String> = [
+        "bye", "byebye", "goodbye", "goodnight", "sleep", "gotosleep", "seeyou", "seeya", "seeyoulater", "seeyalater", "seeyousoon", "talktoyoulater",
+        "talktoyousoon", "talklater", "catchyoulater", "thatsall", "thatisall", "thatllbeall", "thatwillbeall",
+    ]
+    private static let firm: Set<String> = ["bye", "byebye", "goodbye", "goodnight"]
+    private static let closings: [[String]] = [["for", "now"], ["for", "today"], ["for", "tonight"], ["thank", "you"], ["thanks"], ["then"], ["again"], ["please"]]
+
     private static let courtesies: Set<String> = [
         "ok", "okay", "alright", "all", "right", "thanks", "thank", "you", "great", "cool", "perfect", "nice", "awesome", "yes", "yeah", "so", "well", "then",
+        "hey", "oh", "and",
     ]
 
     private static let fixed: [String: SpokenControl] = {

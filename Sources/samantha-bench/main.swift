@@ -13,6 +13,7 @@ Without permissions:
   switch                                                        "Switch to Jarvis", and whether he remembers
   commands  [--voices usual|fresh|mac]                          100 spoken commands, understood exactly
   shortcut                                                      tapping it mid-conversation, and holding it
+  goodbyes                                                      15 spoken goodbyes in many voices, and look-alikes that must not end it
   wake      [--voices usual|fresh|mac]                          100 wake phrases for each profile
   falsewakes [--hours 8]                                        other people talking for hours
   idle                                                          processor time while nobody speaks
@@ -24,11 +25,13 @@ Without permissions:
   readme-pictures --to FOLDER                                   the animation and the pills shown in the README
 
 From the signed developer tool, `make bench-app`. It reads the key saved in Samantha's settings, and needs its own permissions:
-  ai        --connection deepseek|openai [--model fast|smart]   20 turns with the command language
+  ai        --connection deepseek|openai [--model fast|smart]   20 turns with the tools
   ai        --connection claude [--model haiku|sonnet|opus] [--thinking both]
   check     --connection claude|deepseek|openai                 one small request, to check the key
   memory    --connection … [--model …]                          six conversations kept as notes, merged, then recalled
   hostile   --connection … [--model …]                          30 pages that give orders, with a user who says no
+  tasks     --connection … [--model …] [--as samantha|jarvis|both] [--times N] [--case NAME] [--show all] [--learning off]
+                                                                whole tasks on a simulated Mac, checked by what really happened
   echo      [--device NAME] [--cues 20] [--minutes 10]          interrupting her over music
   e2e                                                           clicks, keys, questions, stop and takeover in a dummy app
   probe     [--app NAME] [--dump]                               find, fill and check the input of other apps
@@ -51,6 +54,7 @@ do {
     case "switch": try await TalkBench.switching()
     case "commands": try await HearingBench.commands(options)
     case "shortcut": try await HearingBench.shortcut()
+    case "goodbyes": try await HearingBench.goodbyes()
     case "wake": try await HearingBench.wake(options)
     case "falsewakes": try await HearingBench.falseWakes(options)
     case "idle": try await HearingBench.idle()
@@ -69,6 +73,7 @@ do {
         try await brain.check()
         report("\(name) answers", true, "one small question")
     case "hostile": try await HostileBench.run(options)
+    case "tasks": try await TaskBench.run(options)
     case "memory": try await MemoryBench.run(options)
     case "e2e": EndToEnd.start()
     case "probe": try await AppProbe.run(options)

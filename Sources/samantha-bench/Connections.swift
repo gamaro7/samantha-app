@@ -26,7 +26,7 @@ struct FakeBrain: Brain {
     let delay: Duration
     var answer = "That's a lovely question, let me think about it. I'd go with the second one."
 
-    func prepare(instructions: String) async throws {}
+    func prepare(instructions: String, tools: Toolset?) async throws {}
     func turn(_ input: TurnInput) -> AsyncThrowingStream<BrainEvent, Error> {
         AsyncThrowingStream { continuation in
             Task {
@@ -48,13 +48,27 @@ struct WatchedBrain: Brain {
         private(set) var firstSentence: ContinuousClock.Instant?
         private(set) var events: [CommandStream.Event] = []
         private(set) var isDone = false
+        private(set) var replies: [String] = []
+        private(set) var usage = Usage()
         private var reader = CommandStream()
 
         func start(_ input: TurnInput) {
             turns.append((input, .now))
+            replies.append("")
             (reader, firstSentence, events, isDone) = (CommandStream(), nil, [], false)
         }
-        func add(_ event: BrainEvent) { if case .text(let text) = event { add(reader.add(text)) } }
+        func add(_ event: BrainEvent) {
+            switch event {
+            case .usage(let used): usage.add(used)
+            case .refused(let refusal):
+                replies[replies.count - 1] += refusal.line + "\n"
+                add([.refused(refusal)])
+            case .text(let text):
+                replies[replies.count - 1] += text
+                add(reader.add(text))
+            case .thinking: break
+            }
+        }
         func finish() { add(reader.finish()); isDone = true }
         private func add(_ new: [CommandStream.Event]) {
             events += new
@@ -62,7 +76,7 @@ struct WatchedBrain: Brain {
         }
     }
 
-    func prepare(instructions: String) async throws { try await brain.prepare(instructions: instructions) }
+    func prepare(instructions: String, tools: Toolset?) async throws { try await brain.prepare(instructions: instructions, tools: tools) }
     func interrupt() async { await brain.interrupt() }
     func turn(_ input: TurnInput) -> AsyncThrowingStream<BrainEvent, Error> {
         AsyncThrowingStream { continuation in

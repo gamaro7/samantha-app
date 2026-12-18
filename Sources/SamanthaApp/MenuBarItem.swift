@@ -55,7 +55,7 @@ final class MenuBarItem: NSObject, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        func add(_ title: String, _ key: String = "", in menu: NSMenu = menu, _ act: (() -> Void)? = nil) -> NSMenuItem {
+        func add(_ title: String, key: String = "", in menu: NSMenu = menu, _ act: (() -> Void)? = nil) -> NSMenuItem {
             let item = MenuAction(title, key, act)
             menu.addItem(item)
             return item
@@ -73,8 +73,8 @@ final class MenuBarItem: NSObject, NSMenuDelegate {
         }
         menu.addItem(.separator())
         if model.status.state != .asleep { _ = add("Go to sleep") { model.sleep() } }
-        _ = add(model.isMuted ? "Unmute" : "Mute", "m") { model.setMuted(!model.isMuted) }
-        _ = add("Type a request…", "t", model.isReady ? { model.shortcut(.type) } : nil)
+        _ = add(model.isMuted ? "Unmute" : "Mute") { model.setMuted(!model.isMuted) }
+        _ = add("Type a request…", model.isReady ? { model.shortcut(.type) } : nil)
         let profiles = NSMenu()
         profiles.autoenablesItems = false
         for profile in model.profiles {
@@ -82,11 +82,11 @@ final class MenuBarItem: NSObject, NSMenuDelegate {
         }
         add("Profile") {}.submenu = profiles
         menu.addItem(.separator())
-        _ = add("History…", "y") { model.openHistory(.conversations) }
-        _ = add("Settings…", ",") { model.openSettings(nil) }
+        _ = add("History…") { model.openHistory(.conversations) }
+        _ = add("Settings…", key: ",") { model.openSettings(nil) }
         _ = add("Help") { model.openSettings(.help) }
         if case .newer(let version, let page) = model.updates.state { _ = add("Version \(version) is available…") { NSWorkspace.shared.open(page) } }
-        _ = add("Quit", "q") { NSApp.terminate(nil) }
+        _ = add("Quit", key: "q") { NSApp.terminate(nil) }
     }
 }
 

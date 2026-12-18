@@ -446,7 +446,7 @@ public actor Computer: Hands {
         case .circle, .arrow, .clear, .run:
             let app = await Desktop.front ?? App(pid: 0, name: "", bundle: "", isBrowser: false, isChromium: false, isElectron: false)
             return Aim(action: action, app: app, context: plain(app, request))
-        case .look, .say, .ask, .done: throw Problem("That isn't done with hands.")
+        case .look, .say, .ask, .done, .history, .learn: throw Problem("That isn't done with hands.")
         }
     }
 
@@ -641,7 +641,7 @@ public actor Computer: Hands {
         case .arrow(let x, let y, let toX, let toY): await teach(.arrow(try place(x, y), try place(toX, toY)), request)
         case .clear: await endLesson()
         case .run(let command): return try await Shell.run(command)
-        case .look, .say, .ask, .done: break
+        case .look, .say, .ask, .done, .history, .learn: break
         }
         return nil
     }

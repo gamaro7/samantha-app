@@ -43,16 +43,56 @@ public actor History {
     }
 
     public func days(matching search: String = "", limit: Int = .max) -> [Day] {
-        let words = search.lowercased().split(separator: " ")
+        let isFound = Self.matcher(search)
         var found: [Day] = []
         for (file, date) in files() where found.count < limit {
-            let moments = read(file).filter { moment in
-                let text = "\(moment.text) \(moment.detail ?? "")".lowercased()
-                return words.allSatisfy { text.contains($0) }
-            }
+            let moments = read(file).reversed().filter(isFound)
             if !moments.isEmpty { found.append(Day(date: date, moments: moments)) }
         }
         return found
+    }
+
+    public func moments(in span: Range<Date>, matching search: String = "") -> [Moment] {
+        let isFound = Self.matcher(search)
+        return files().reversed()
+            .filter { _, date in date < span.upperBound && calendar.date(byAdding: .day, value: 1, to: date).map { $0 > span.lowerBound } != false }
+            .flatMap { file, _ in read(file).filter { span.contains($0.at) && isFound($0) } }
+            .sorted { $0.at < $1.at }
+    }
+
+    private static func matcher(_ search: String) -> (Moment) -> Bool {
+        let words = fold(search).split(whereSeparator: \.isWhitespace)
+        return { moment in
+            let text = fold("\(moment.text) \(moment.detail ?? "")")
+            return words.allSatisfy { text.contains($0) }
+        }
+    }
+
+    private static func fold(_ text: String) -> String {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
+            .replacing("\u{2019}", with: "'")
+    }
+
+    public struct Trouble: Equatable, Identifiable, Sendable {
+        public let at: Date
+        public let said: String
+        public let step: String
+        public let problem: String
+        public var id: Date { at }
+
+        public init(at: Date, said: String, step: String, problem: String) { (self.at, self.said, self.step, self.problem) = (at, said, step, problem) }
+    }
+
+    public func troubles(in span: Range<Date>, limit: Int = 20) -> [Trouble] {
+        var said = "", found: [Trouble] = []
+        for moment in moments(in: span) {
+            switch moment.kind {
+            case .you: said = moment.text
+            case .failed where !said.isEmpty: found.append(Trouble(at: moment.at, said: said, step: moment.text, problem: moment.detail ?? ""))
+            default: break
+            }
+        }
+        return Array(found.suffix(limit).reversed())
     }
 
     public func keep(days: Int, now: Date = .now) {
@@ -83,6 +123,6 @@ public actor History {
 
     private func read(_ file: URL) -> [Moment] {
         guard let data = try? Data(contentsOf: file) else { return [] }
-        return data.split(separator: UInt8(ascii: "\n")).compactMap { try? decoder.decode(Moment.self, from: Data($0)) }.reversed()
+        return data.split(separator: UInt8(ascii: "\n")).compactMap { try? decoder.decode(Moment.self, from: Data($0)) }
     }
 }

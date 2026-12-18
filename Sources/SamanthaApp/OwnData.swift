@@ -11,6 +11,7 @@ enum OwnData {
     static var profiles: URL { folder.appending(path: "Profiles", directoryHint: .isDirectory) }
     static var history: URL { folder.appending(path: "History", directoryHint: .isDirectory) }
     static var memories: URL { folder.appending(path: "Memories.json") }
+    static var lessons: URL { folder.appending(path: "Lessons.json") }
 
     @MainActor
     static func deleteAll() async throws {

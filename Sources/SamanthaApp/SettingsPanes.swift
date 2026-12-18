@@ -17,7 +17,7 @@ struct GeneralPane: View {
                     ForEach(Shortcut.Keys.allCases, id: \.self) { Text($0.name).tag($0) }
                 } label: {
                     Text("Shortcut")
-                    Text(model.problem == .shortcutTaken ? "Another app uses these keys. Choose others." : "Tap to talk, hold to push to talk, tap twice to type")
+                    Text(model.problem == .shortcutTaken ? "macOS or another app uses these keys. Choose others." : "Tap to talk, hold to push to talk, tap twice to type")
                         .foregroundStyle(model.problem == .shortcutTaken ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
                 }
                 LoginToggle()
@@ -119,11 +119,7 @@ struct VoicePane: View {
         return Section {
             part("Listening", "Turns what you say into text", done: min(done, hearing), of: hearing)
             part("Voice", "Speaks her replies", done: max(0, done - hearing), of: total - hearing)
-            if let problem = model.problem, problem.stopsHer {
-                LabeledContent {
-                    Button("Try again") { model.press(.retry) }
-                } label: { Text(problem.pill.text.text).foregroundStyle(.red) }
-            }
+            if let problem = model.problem, problem.stopsHer { TryAgain(problem, model) }
         } header: {
             Text("Ears and voice")
         } footer: {
@@ -247,7 +243,7 @@ struct PrivacyPane: View {
                     Text("Off").tag(0)
                 } label: {
                     Text("Keep history")
-                    Text("What you said, and what she said and did, day by day, on this Mac only. Older days are deleted")
+                    Text("What you said, and what she said and did, day by day, on this Mac only. She looks things up in it when you ask about earlier. Older days are deleted")
                 }
                 LabeledContent {
                     Button("Show History…") { model.openHistory(.conversations) }
@@ -272,7 +268,7 @@ struct PrivacyPane: View {
                     Button("Delete…", role: .destructive) { isDeleting = true }
                 } label: {
                     Text("Delete my data")
-                    Text(problem ?? "Removes models, keys, settings, history, memories and your own profiles")
+                    Text(problem ?? "Removes models, keys, settings, history, memories, what she learned and your own profiles")
                 }
             }
         }
@@ -283,7 +279,7 @@ struct PrivacyPane: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Models, keys, settings, history, memories and the profiles you made. This can’t be undone. Export a profile first if you want to keep it.")
+            Text("Models, keys, settings, history, memories, what she learned and the profiles you made. This can’t be undone. Export a profile first if you want to keep it.")
         }
     }
 }
@@ -296,7 +292,7 @@ struct SentList: View {
         HStack(alignment: .top, spacing: 24) {
             list("Sent to \(company)", [
                 "What you say, as text", "The name of the app and window in front", "Its buttons and text, when you give a task", "A picture of the screen, only when she needs to look",
-                "Her notes from past conversations, when memory is on",
+                "Her notes from past conversations, when memory is on", "The part of your history she looks up, when you ask about earlier", "What she learned that fits your request",
             ])
             list("Never sent", ["Your voice", "Password fields", "Password managers, and apps you exclude"])
         }

@@ -1,10 +1,10 @@
+import Foundation
 import Testing
 @testable import SamanthaCore
 
 @Suite struct CommandParserTests {
     @Test(arguments: [
         ("press #12", Action.press(control: 12)),
-        ("click #12", .press(control: 12)),
         ("click 10 20", .click(x: 10, y: 20, .left)),
         ("click 10 20 right", .click(x: 10, y: 20, .right)),
         ("click 10 20 double", .click(x: 10, y: 20, .double)),
@@ -33,6 +33,8 @@ import Testing
         ("circle 5 6 70", .circle(x: 5, y: 6, radius: 70)),
         ("arrow 1 2 3 4", .arrow(fromX: 1, fromY: 2, toX: 3, toY: 4)),
         (#"run "ls -la""#, .run("ls -la")),
+        ("history 2026-03-02 2026-03-02", .history(from: "2026-03-02", to: "2026-03-02", search: "")),
+        (#"history 2026-03-01T22:00 2026-03-02T07:30 "Ana""#, .history(from: "2026-03-01T22:00", to: "2026-03-02T07:30", search: "Ana")),
     ])
     func reads(line: String, expected: Action) {
         #expect(CommandParser.parse(line) == .success(expected))
@@ -47,6 +49,8 @@ import Testing
         #"menu "File""#, #"menu "File > ""#, #"window "Notes" top"#, "wait 0", "wait 60000", "wait 1.5",
         #"write "Cursor""#, #"write "Cursor" "go" now"#, #"write "Cursor" "" send"#, #"say """#, "look now",
         "circle 5 6 0", "```", "# heading", #"say "a" say "b""#, "rm -rf /", #"run """#,
+        "history", "history 2026-03-02", "history yesterday today", "history 2026-03-03 2026-03-02", "history 2026-02-30 2026-03-02",
+        "history 2026-03-02T24:00 2026-03-03", #"history "2026-03-02" "2026-03-02""#, "history 2026-03-02 2026-03-02 Ana",
     ])
     func refuses(line: String) {
         guard case .failure(let refusal) = CommandParser.parse(line) else {
@@ -55,6 +59,26 @@ import Testing
         }
         #expect(refusal.line == line)
         #expect(!refusal.reason.isEmpty)
+    }
+}
+
+@Suite struct LocalTimeTests {
+    private let calendar = Calendar(identifier: .gregorian)
+
+    private func date(_ day: Int, _ hour: Int = 0, _ minute: Int = 0) -> Date {
+        calendar.date(from: DateComponents(year: 2026, month: 3, day: day, hour: hour, minute: minute))!
+    }
+
+    @Test func aDateIsTheWholeDayAndATimeItsWholeMinute() {
+        #expect(LocalTime.span(from: "2026-03-02", to: "2026-03-02", calendar: calendar) == date(2)..<date(3))
+        #expect(LocalTime.span(from: "2026-03-02T09:15", to: "2026-03-02 18:00", calendar: calendar) == date(2, 9, 15)..<date(2, 18, 1))
+        #expect(LocalTime.span(from: "2026-03-02T09:00", to: "2026-03-02T09:00", calendar: calendar) == date(2, 9)..<date(2, 9, 1))
+        #expect(LocalTime.span(from: "2026-03-03", to: "2026-03-02", calendar: calendar) == nil)
+    }
+
+    @Test func nowIsWrittenTheSameWayItIsRead() {
+        #expect(LocalTime.now(date(5, 10, 4), calendar: calendar) == "Thursday 2026-03-05 10:04")
+        #expect(LocalTime.short(date(5, 22, 9), calendar: calendar) == "2026-03-05 22:09")
     }
 }
 

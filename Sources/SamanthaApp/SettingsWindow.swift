@@ -4,7 +4,7 @@ import SamanthaCore
 import SwiftUI
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case general = "General", profiles = "Profiles", voice = "Voice", ai = "AI", control = "Control", permissions = "Permissions", privacy = "Privacy", help = "Help"
+    case general = "General", profiles = "Profiles", voice = "Voice", ai = "AI", control = "Control", learned = "Learned", permissions = "Permissions", privacy = "Privacy", help = "Help"
     var id: Self { self }
     var symbol: String {
         switch self {
@@ -13,6 +13,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .voice: "waveform"
         case .ai: "sparkles"
         case .control: "cursorarrow.click"
+        case .learned: "lightbulb"
         case .permissions: "lock.shield"
         case .privacy: "hand.raised"
         case .help: "questionmark.circle"
@@ -65,6 +66,7 @@ struct SettingsView: View {
                 case .voice: VoicePane(model: model, preferences: model.preferences)
                 case .ai: AIPane(ai: model.ai, spent: model.spent)
                 case .control: ControlPane(preferences: model.preferences)
+                case .learned: LearnedPane(model: model, preferences: model.preferences)
                 case .permissions: PermissionList(bringForward: place.bringForward, isInSettings: true)
                 case .privacy: PrivacyPane(model: model, preferences: model.preferences)
                 case .help: HowItWorks(model: model, isInSettings: true)
@@ -81,6 +83,17 @@ struct Note: View {
     init(_ text: String) { self.text = text }
     var body: some View {
         Text(text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+struct TryAgain: View {
+    let problem: AppModel.Problem
+    let model: AppModel
+    init(_ problem: AppModel.Problem, _ model: AppModel) { (self.problem, self.model) = (problem, model) }
+    var body: some View {
+        LabeledContent {
+            Button("Try again") { model.press(.retry) }
+        } label: { Text(problem.pill.text.text).foregroundStyle(.red) }
     }
 }
 

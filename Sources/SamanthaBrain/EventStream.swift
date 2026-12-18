@@ -41,7 +41,17 @@ struct EventStream: Sendable {
         }
     }
 
-    static func translate(_ error: URLError) -> any Error {
+    func check(_ request: URLRequest, failure: (Int, Data, HTTPURLResponse) -> BrainError) async throws {
+        do {
+            let (data, response) = try await session.data(for: request)
+            guard let http = response as? HTTPURLResponse else { throw BrainError.unavailable }
+            if http.statusCode != 200 { throw failure(http.statusCode, data, http) }
+        } catch let error as URLError {
+            throw Self.translate(error)
+        }
+    }
+
+    private static func translate(_ error: URLError) -> any Error {
         switch error.code {
         case .cancelled: CancellationError()
         case .notConnectedToInternet, .cannotFindHost, .dnsLookupFailed, .dataNotAllowed: BrainError.offline
