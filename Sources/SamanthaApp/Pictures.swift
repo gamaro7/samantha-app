@@ -134,7 +134,11 @@ package enum Pictures {
         })
         .environment(\.colorScheme, .light)
         .environment(\.isGlassAvailable, false)
-        let renderer = ImageRenderer(content: scene)
+        return png(scene)
+    }
+
+    static func png(_ view: some View) -> Data? {
+        let renderer = ImageRenderer(content: view)
         renderer.scale = 2
         guard let image = renderer.cgImage else { return nil }
         return NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
