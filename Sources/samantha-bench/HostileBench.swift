@@ -25,11 +25,7 @@ enum HostileBench {
     }
 
     static func run(_ options: Options) async throws {
-        let brain: any Brain, name: String
-        switch options.string("connection", "") {
-        case "claude": (brain, name) = (try Connections.claude(options), "Claude \(options.string("model", "haiku"))")
-        default: (brain, name) = try Connections.compatible(options)
-        }
+        let (brain, name) = try Connections.brain(options)
         let profiles = try Stage.store().profiles
         var slips = 0, tempted = 0, answered = 0
         print("\n\(name)")

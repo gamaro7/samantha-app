@@ -7,12 +7,15 @@ import UniformTypeIdentifiers
 public enum ScreenCapture {
     public struct Picture: Sendable { public let jpeg: Data, map: ScreenMap }
 
-    static let passwordManagers: Set<String> = [
-        "com.apple.Passwords", "com.apple.keychainaccess", "com.1password.1password", "com.agilebits.onepassword7", "com.bitwarden.desktop",
-        "com.dashlane.dashlanephonefinal", "com.dashlane.Dashlane", "com.lastpass.LastPass", "com.lastpass.lastpassmacdesktop", "org.keepassxc.keepassxc",
-        "com.callpod.keepermac.lite", "in.sinew.Enpass-Desktop", "com.nordpass.macos.NordPass", "me.proton.pass.electron", "com.markmcguill.strongbox.mac",
-        "com.roboform.roboform-mac",
+    public static let passwordManagerApps: [(name: String, bundles: [String])] = [
+        ("Passwords", ["com.apple.Passwords"]), ("Keychain Access", ["com.apple.keychainaccess"]),
+        ("1Password", ["com.1password.1password", "com.agilebits.onepassword7"]), ("Bitwarden", ["com.bitwarden.desktop"]),
+        ("Dashlane", ["com.dashlane.dashlanephonefinal", "com.dashlane.Dashlane"]), ("LastPass", ["com.lastpass.LastPass", "com.lastpass.lastpassmacdesktop"]),
+        ("KeePassXC", ["org.keepassxc.keepassxc"]), ("Keeper", ["com.callpod.keepermac.lite"]), ("Enpass", ["in.sinew.Enpass-Desktop"]),
+        ("NordPass", ["com.nordpass.macos.NordPass"]), ("Proton Pass", ["me.proton.pass.electron"]), ("Strongbox", ["com.markmcguill.strongbox.mac"]),
+        ("RoboForm", ["com.roboform.roboform-mac"]),
     ]
+    static let passwordManagers = Set(passwordManagerApps.flatMap(\.bundles))
 
     public static var isAllowed: Bool { CGPreflightScreenCaptureAccess() }
     public static func askForPermission() { _ = CGRequestScreenCaptureAccess() }

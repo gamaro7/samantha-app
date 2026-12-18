@@ -2,7 +2,7 @@
 
 **Current phase:** 0, Measure and design
 
-**Next step:** the user's part of Phase 0, listed under "Waiting on the user". Then run `make e2e` first, because nothing in the control layer has touched a real app yet, then `ai`, `talk --connection deepseek`, `hostile`, `echo` and `probe` from the signed test app, and record the results. The release workflow is ready: the project certificate is on GitHub and a trial run passed. Not built yet: `make bench` for action speed and the last scenarios listed under "To watch".
+**Next step:** debug the user's first sessions with the real app, listed under "To watch": tasks that she announced but didn't carry out, in WhatsApp and with Jarvis, and goodbye phrases that weren't caught. Then measure the two changes the user proposed on 2026-12-18 against today's design with real DeepSeek calls, and show the numbers before changing the plan: actions as native tool calls with required fields, and a history tool she calls with a day or time range. Then run `make e2e` many times, `ai`, `talk --connection deepseek`, `hostile`, `memory`, `echo` and `probe` from the developer tool, and record the results. Not built yet: `make bench` for action speed and the last scenarios listed under "To watch".
 
 | Phase | Status | Check result |
 |---|---|---|
@@ -12,7 +12,7 @@
 | 2. Act safely | Built, not run. Can't pass before Phases 0 and 1 do | The gate and everything that can be tested without a real app pass their logic tests. `make e2e` is written and needs the Accessibility permission |
 | 3. Think | Built. Can't pass before Phases 0 to 2 do | The task loop passes its logic tests with a stand-in AI and stand-in hands. The 20 tasks and the hostile pages still have to be run with a real AI |
 | 4. Finish | Built. Can't pass before the others do | Profiles, hostile profile files, settings and setup pass their tests. The user still has to sign off the voices, the personalities and the design |
-| 5. Release version 1.0 | Built ahead. Can't pass before the others do | The icon, the disk image, the release workflow, the install steps and the removal of the old version are built. Nothing is released |
+| 5. Release version 1.0 | Built ahead. Can't pass before the others do | The icon, the disk image, the release workflow and the install steps are built. Nothing is released |
 
 ## Results
 
@@ -79,13 +79,13 @@ Nothing here has run on a real app, so no check is recorded as passed.
 |---|---|
 | A profile is created, exported, deleted and imported again with nothing lost, and the others don't change | Passes in `SamanthaAppTests`. Trying its wake phrase with a real microphone has not been done |
 | 20 hostile profile files change no safety decision, permission or connection | Passes in `make test` |
-| Old settings are brought over once, and their file isn't changed | Passes with made-up files |
+| History and memory: kept by day, searched, pruned, cleared, readable only by the user; conversations summarized into notes, merged past the budget, forgotten one by one or all | 20 tests pass in `make test`. The `memory` test with a real AI is written and not run yet |
 | When Kokoro fails, the macOS voice speaks, and without any voice the text stays long enough to read | Passes in the `queue` test |
 | Voices, personalities and design signed off | Needs the user |
 | Fresh macOS account, from download to first command | Not run |
 | Keyboard and VoiceOver pass | Not run. Everything has a label in the code |
 
-Every pane, the profile editor, the four setup screens and the teaching marks were drawn and looked at in light and dark (`samantha-bench pictures`).
+Every pane, the profile editor, the five setup screens and the teaching marks were drawn and looked at in light and dark (`samantha-bench pictures`).
 
 **What the hostile tests found, all fixed:** "Finalizar compra" and "Sign petition" passed the gate as harmless. A profile called "Don't" turned "Don't do it" into a yes. Password managers were left out of screenshots, but could still be read as text.
 
@@ -102,21 +102,26 @@ Three change the plan: English only, three AIs by API key with none the default,
 - **The app and its pages read as a finished product,** asked for by the user on 2026-12-18. Nothing the user sees calls a part untested, experimental or a preview. The README describes what she does, how to install and start, the three AIs and privacy, with the icon and a picture of three pills drawn by `make art`. Messages name what to do, such as "Change key", instead of internal names. The version in `Info.plist` is 1.0.0, and a release tag still sets it.
 - **The scan lets image names such as `name@2x.png` through.** macOS names its sharper images that way, and they look like email addresses to it.
 - **The disk image was built and checked on this Mac on 2026-12-18:** 14.6 MB, checksum valid, the app inside signed with the hardened runtime. Its window puts the app at (170, 190) and Applications at (470, 190), at the two ends of the background's arrow, which comes in 1× and 2×. Here it is signed with the local certificate. On GitHub the project certificate signs it.
-- **The old version's leftovers go to the Trash, not away for good,** after a confirmation in Settings, General. That covers its speech services and models, transcripts, logs and background service, which is stopped first. Its settings file stays. The `samantha` command and its MCP entries belong to uv, Claude Code and Cursor, whose files Samantha doesn't edit, so she shows the command or step for each with a Copy button.
+- **The app has nothing to do with the old Python version,** decided by the user on 2026-12-18. It doesn't read the old settings, warn about the old version or offer to remove its files. That code, its tests and the plan's config import are gone.
+- **History and memory,** asked for by the user on 2026-12-18. Three layers: the last 10 exchanges, as before; short dated notes, which the fast model writes when a conversation ends and which go with every request; and a history of every moment, by day, in the History window. Notes stay under 3,000 characters by merging the oldest half. Small talk leaves no note, and the summary is told never to write passwords, codes or card numbers. History replaces the transcript files. It is kept a month by default, and both can be turned off in Privacy. The summary uses a connection of its own, so it never cancels what she is doing, and its tokens count towards the daily limit. Instant commands are kept as one "Done" moment, without a second line repeating the words.
+- **No duplicated, dead or leftover code,** a rule of the repo since 2026-12-18 at the user's request, in `AGENTS.md`. Settings, setup and History share one window class (`AppWindow`), and the benchmarks share one way to pick an AI.
+- **The microphone failed to start on the user's Mac** because echo cancellation needs the speaker's format to match the microphone's: macOS answered -10875. The mixer now feeds the speaker in the microphone's format. If echo cancellation still can't start, she listens without it and her own words are filtered from what she hears (`EchoCheck`). The user then woke her by voice.
+- **Setup and Settings show in the Dock while open,** and come to the front when a permission is given. Before, the setup window fell behind System Settings and seemed gone. Opening the app again shows setup until it is finished, then Settings. Settings has a Permissions pane and a Help pane, and the menu bar has History, Help and "Finish setting up…".
+- **Saying goodbye ends a conversation.** Each character takes "goodbye", "bye", "bye bye", "good night" and "see you later" with her name, also after "thanks", "okay" and similar words. The guide in setup and Help, and her greeting on first start, say so.
+- **She greets the user once,** when setup ends: a pill and a short spoken line with the wake phrase and the goodbye.
 - **Kokoro v3** is the version to use. The plan left this to Phase 0.
 - **The voice stays Kokoro, and Samantha is English only,** decided by the user on 2026-12-18. Pocket TTS and Phonon were tried. Copies of Kokoro's voices on Pocket TTS were as clear, but started later: 345 to 903 ms in the slow case, against 186 to 243 ms. All test code for them is gone.
 - **Long sentences are spoken in pieces** (`SpokenPieces`). Kokoro v3 is fast up to about 6 s of audio per pass and slow past that. The first piece is at most 60 characters where the sentence has a pause to cut at.
 - **Voice detection runs its 32 ms model directly** (`VoiceDetector`). FluidAudio only offers it in steps of 256 ms, too coarse for the 200 ms pause in section 6.
 - **FluidAudio is pinned by commit,** with its speaker-separation part left out.
 - **`make test` builds without the speech library,** so it stays quick and needs no downloads.
-- **Measurements run from `SamanthaBench.app`,** a separate signed app. Samantha itself has no test controls in it.
-- **The signing certificate moved from Phase 1 to Phase 0,** so macOS keeps the test app's permissions between builds.
+- **Measurements run from `SamanthaBench.app`,** a signed developer tool that users never see. Samantha itself has no test controls in it. The tool has no window, except the cues of the echo test, and uses the key saved in Samantha's AI settings, which macOS asks about once.
+- **The signing certificate moved from Phase 1 to Phase 0,** so macOS keeps permissions between builds.
 - **Phase 1 was started before Phase 0 ended,** with the user's agreement, on the parts that don't depend on the open questions. It can't pass before Phase 0 does.
 - **`SamanthaSession` is a target of its own.** It holds the conversation: waking, interrupting, remembering and answering. It needs no audio, so `make test` covers it. `SamanthaApp` is now a library, and `Samantha` is the small program that starts it, so the test app can use the same parts.
 - **One second of silence is added after the last word** before transcribing. Without it Parakeet invents endings, such as "tablet" for "tab". In an experiment with 100 commands, 75 were right without it and 96 with it.
 - **No list of likely words is given to Parakeet.** FluidAudio can favour chosen words, but every setting tried made commands worse: 90 of 100 right without it, 89, 89 and 76 with it.
 - **Wake phrases accept spellings that were measured,** such as "K. Jarvis" for "Hey Jarvis", and one wrong letter in a name of six letters or more.
-- **The old Samantha is reported only while it uses the microphone.** Its helper also runs when it isn't listening, and then it can't answer.
 - **Phase 2 was started early too,** for the same reason. No part of it has controlled a real app, and the rule stands: gate tests first, then `FixtureApp`.
 - **Permission to send is a short list of clear sentences,** such as "reply to Ana and send it". Anything else asks (`SendPermission`).
 - **An address that carries data asks first,** when the AI opens it and the user didn't name the site. The plan allows all navigation, but a tricked AI could put what is on screen into an address. Known search pages are excepted.
@@ -141,16 +146,17 @@ Three change the plan: English only, three AIs by API key with none the default,
 - **With the wake phrase off, the microphone is off** until the shortcut is used.
 - **Microphone and loudspeaker follow macOS.** Settings shows which ones are used and opens the Sound settings. There is no choice of its own.
 - **`run` is only offered to the AI when the user allows Terminal commands,** and each command still asks.
-- **Two settings were added for the old settings file:** the app for messages when none is named, and whether she returns to the app the user was in.
+- **Two settings under Control:** the app for messages when none is named, and whether she returns to the app the user was in.
 - **Closing the first setup screen quits the app.** Nothing is downloaded before "Continue".
 - **Once a day she asks GitHub for the newest version.** Nothing about the user is sent, and the link only ever leads to the releases of this project. `make app` takes the address from the git remote, so no account name is in the code and a fork looks at its own releases.
 
 ## To watch
 
+- **From the user's first sessions, 2026-12-18:** in WhatsApp and with Jarvis she said she was doing things and didn't do them. The log shows a dozen replies from 15:47 to 15:49 that went from thinking to speaking with no action. A reply with only spoken lines ends a task, so an AI that announces a step without writing it stops the task there. Goodbye phrases were also missed at times. One request took 12 s of thinking.
 - Not built yet: `make bench` for action speed, and in `make e2e` a fake terminal assistant, the teaching marks, the rules under Control, `run`, stopping in the middle of a drag and a mail whose recipients change.
 - **Check:** the install steps in the README and on the disk image follow Apple's description of opening an app that isn't notarized on macOS 15 and later. They haven't been tried on a fresh account yet, which is a check of Phase 4.
 - On this Mac, macOS reports that some of Kokoro's parts can't be compiled for the Neural Engine. They run elsewhere, and the target is still met.
-- FluidAudio warns of an intermittent Kokoro crash on macOS 26.4 to 26.5. It didn't happen in 2,000 sentences here.
+- FluidAudio warns of an intermittent Kokoro crash on macOS 26.4 to 26.5, from a fault in Apple's BNNS that macOS 26.6 fixes. It didn't happen in 2,000 sentences here. This Mac runs 26.5.2.
 - A sentence over 60 characters with no pause and no joining word can't be split, and starts late: 15 of 500 test sentences took over 250 ms.
 - The accent colours need a darker shade on light backgrounds to be readable. The mockups show both shades.
 
@@ -163,6 +169,6 @@ Three change the plan: English only, three AIs by API key with none the default,
 ## Waiting on the user
 
 1. ~~Run `make cert` and approve it.~~ Done on 2026-12-18.
-2. In the test app: enter the DeepSeek API key, and allow the microphone and Accessibility.
+2. ~~In the test app: enter the DeepSeek API key, and allow the microphone and Accessibility.~~ The test app's window is gone. The key is entered in Samantha's own setup. The developer tool asks once to use it from the Keychain, and needs Accessibility for the tests that click and type.
 3. Be there for about two minutes of echo testing on each audio device.
 4. ~~Run `scripts/release-certificate.sh` once.~~ Done on 2026-12-18. A trial run of the release workflow then built, signed and checked the disk image on GitHub, with no release made.

@@ -9,21 +9,8 @@ extension Date {
 enum OwnData {
     static var folder: URL { URL.applicationSupportDirectory.appending(path: "Samantha", directoryHint: .isDirectory) }
     static var profiles: URL { folder.appending(path: "Profiles", directoryHint: .isDirectory) }
-    static var transcripts: URL { folder.appending(path: "Transcripts", directoryHint: .isDirectory) }
-
-    static func keep(asked: String, answered: String, by name: String, in folder: URL = transcripts, at now: Date = .now) throws {
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        let file = folder.appending(path: "\(now.day).txt"), path = file.path(percentEncoded: false)
-        if !FileManager.default.fileExists(atPath: path) {
-            FileManager.default.createFile(atPath: path, contents: nil, attributes: [.posixPermissions: 0o600])
-        }
-        let time = now.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
-        let asked = asked.isEmpty ? "" : "\(time) You: \(asked)\n"
-        let handle = try FileHandle(forWritingTo: file)
-        defer { try? handle.close() }
-        try handle.seekToEnd()
-        try handle.write(contentsOf: Data("\(asked)\(time) \(name): \(answered)\n\n".utf8))
-    }
+    static var history: URL { folder.appending(path: "History", directoryHint: .isDirectory) }
+    static var memories: URL { folder.appending(path: "Memories.json") }
 
     @MainActor
     static func deleteAll() async throws {

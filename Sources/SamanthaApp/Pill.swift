@@ -4,7 +4,7 @@ import SamanthaSession
 import SwiftUI
 
 struct Pill: Equatable {
-    enum Button: String { case stop = "Stop", skip = "Skip", carryOn = "Continue", raiseLimit = "Raise limit", connect = "Connect", changeKey = "Change key", aiSettings = "AI Settings", dismiss = "Dismiss", unmute = "Unmute", retry = "Retry", openSettings = "Open Settings", otherShortcut = "Choose another" }
+    enum Button: String { case stop = "Stop", skip = "Skip", carryOn = "Continue", raiseLimit = "Raise limit", connect = "Connect", changeKey = "Change key", addCredit = "Add credit", aiSettings = "AI Settings", dismiss = "Dismiss", unmute = "Unmute", retry = "Retry", openSettings = "Open System Settings", otherShortcut = "Choose another" }
 
     var form: HerLine.Form
     var text = LiveText()
@@ -32,6 +32,7 @@ struct Pill: Equatable {
         case .raiseLimit: .raiseLimit
         case .connect: .connect
         case .changeKey: .changeKey
+        case .addCredit: .addCredit
         case .aiSettings: .aiSettings
         }
         self.init(.problem, notice.text, button: button)
@@ -109,7 +110,7 @@ struct PillView: View {
                 .focused($isFocused)
                 .onSubmit { type(typed) }
                 .onExitCommand { type(nil) }
-                .onAppear { isFocused = true }
+                .onAppear { (typed, isFocused) = ("", true) }
             Button("Send") { type(typed) }.buttonStyle(PillButton()).disabled(typed.allSatisfy(\.isWhitespace))
         }
     }

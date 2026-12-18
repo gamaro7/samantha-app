@@ -14,7 +14,7 @@ final class MenuBarItem: NSObject, NSMenuDelegate {
         menu.autoenablesItems = false
         item.menu = menu
         item.button?.imagePosition = .imageOnly
-        follow { [weak self] in self?.draw(model.status.profile, isMuted: model.status.isMuted, isAwake: model.status.state != .asleep) }
+        follow { [weak self] in self?.draw(model.status.profile, isMuted: model.isMuted, isAwake: model.status.state != .asleep) }
     }
 
     private func draw(_ profile: Profile, isMuted: Bool, isAwake: Bool) {
@@ -56,16 +56,25 @@ final class MenuBarItem: NSObject, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         func add(_ title: String, _ key: String = "", in menu: NSMenu = menu, _ act: (() -> Void)? = nil) -> NSMenuItem {
-            let item = ActionItem(title, key, act)
+            let item = MenuAction(title, key, act)
             menu.addItem(item)
             return item
         }
         let model = model
+        if !SetupWindow.isDone {
+            _ = add("Finish setting up…") { model.openSetup() }
+            menu.addItem(.separator())
+        }
         _ = add(model.doing)
-        _ = add(model.microphone)
+        if model.problem?.stopsHer == true {
+            _ = add("Try again") { model.press(.retry) }
+        } else {
+            _ = add(model.microphone)
+        }
         menu.addItem(.separator())
-        _ = add(model.status.isMuted ? "Unmute" : "Mute", "m") { model.setMuted(!model.status.isMuted) }
-        _ = add("Type a request…", "t") { model.shortcut(.type) }
+        if model.status.state != .asleep { _ = add("Go to sleep") { model.sleep() } }
+        _ = add(model.isMuted ? "Unmute" : "Mute", "m") { model.setMuted(!model.isMuted) }
+        _ = add("Type a request…", "t", model.isReady ? { model.shortcut(.type) } : nil)
         let profiles = NSMenu()
         profiles.autoenablesItems = false
         for profile in model.profiles {
@@ -73,23 +82,25 @@ final class MenuBarItem: NSObject, NSMenuDelegate {
         }
         add("Profile") {}.submenu = profiles
         menu.addItem(.separator())
+        _ = add("History…", "y") { model.openHistory(.conversations) }
         _ = add("Settings…", ",") { model.openSettings(nil) }
+        _ = add("Help") { model.openSettings(.help) }
         if case .newer(let version, let page) = model.updates.state { _ = add("Version \(version) is available…") { NSWorkspace.shared.open(page) } }
         _ = add("Quit", "q") { NSApp.terminate(nil) }
     }
+}
 
-    private final class ActionItem: NSMenuItem {
-        private let act: (() -> Void)?
+final class MenuAction: NSMenuItem {
+    private let act: (() -> Void)?
 
-        init(_ title: String, _ key: String, _ act: (() -> Void)?) {
-            self.act = act
-            super.init(title: title, action: #selector(run), keyEquivalent: key)
-            target = self
-            isEnabled = act != nil
-        }
-
-        required init(coder: NSCoder) { fatalError("Menus are made in code") }
-
-        @objc private func run() { act?() }
+    init(_ title: String, _ key: String, _ act: (() -> Void)?) {
+        self.act = act
+        super.init(title: title, action: #selector(run), keyEquivalent: key)
+        target = self
+        isEnabled = act != nil
     }
+
+    required init(coder: NSCoder) { fatalError("Menus are made in code") }
+
+    @objc private func run() { act?() }
 }

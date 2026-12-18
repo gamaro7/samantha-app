@@ -55,32 +55,43 @@ extension Action {
         }
     }
 
-    public func doing(on screen: Snapshot?) -> String {
+    public func doing(on screen: Snapshot?) -> String { words(on: screen).now }
+
+    public func did(on screen: Snapshot?) -> String { words(on: screen).past }
+
+    private func words(on screen: Snapshot?) -> (now: String, past: String) {
         func name(_ control: Int?) -> String {
             let label = control.flatMap { number in screen?.controls.first { $0.number == number } }.map { $0.label.isEmpty ? "a \($0.role)" : $0.label }
             return label.map { $0.count > 40 ? $0.prefix(39) + "…" : $0 } ?? "a control"
         }
+        func both(_ now: String, _ past: String, _ object: String = "") -> (now: String, past: String) {
+            object.isEmpty ? (now, past) : ("\(now) \(object)", "\(past) \(object)")
+        }
         return switch self {
-        case .press(let control, _): "Pressing \(name(control))"
-        case .click: "Clicking"
-        case .type(let control?, _): "Typing in \(name(control))"
-        case .type: "Typing"
-        case .key(let combo): "Pressing \(combo.text)"
-        case .scroll: "Scrolling"
-        case .drag: "Dragging"
-        case .hover(let control): "Pointing at \(name(control))"
-        case .select(_, let option): "Choosing \(option)"
-        case .read: "Reading"
-        case .look: "Looking"
-        case .copy: "Copying"
-        case .paste: "Pasting"
-        case .open(let name): "Opening \(name)"
-        case .menu(let path): "Choosing \(path.last ?? "")"
-        case .window(let app, _): "Arranging \(app)"
-        case .wait: "Waiting a moment"
-        case .write(let app, _, _): "Writing in \(app)"
-        case .run: "Running a command"
-        case .say, .ask, .done, .point, .circle, .arrow, .clear: "Working on it"
+        case .press(let control, _): both("Pressing", "Pressed", name(control))
+        case .click: both("Clicking", "Clicked")
+        case .type(let control?, _): both("Typing in", "Typed in", name(control))
+        case .type: both("Typing", "Typed")
+        case .key(let combo): both("Pressing", "Pressed", combo.text)
+        case .scroll: both("Scrolling", "Scrolled")
+        case .drag: both("Dragging", "Dragged")
+        case .hover(let control): both("Pointing at", "Pointed at", name(control))
+        case .select(_, let option): both("Choosing", "Chose", option)
+        case .read: both("Reading", "Read the screen")
+        case .look: both("Looking", "Looked at the screen")
+        case .copy: both("Copying", "Copied")
+        case .paste: both("Pasting", "Pasted")
+        case .open(let name): both("Opening", "Opened", name)
+        case .menu(let path): both("Choosing", "Chose", path.last ?? "")
+        case .window(let app, _): both("Arranging", "Arranged", app)
+        case .wait: both("Waiting a moment", "Waited a moment")
+        case .write(let app, _, _): both("Writing in", "Wrote in", app)
+        case .run: both("Running a command", "Ran a command")
+        case .point: both("Pointing", "Pointed")
+        case .circle: both("Circling", "Circled")
+        case .arrow: both("Drawing an arrow", "Drew an arrow")
+        case .clear: both("Clearing the marks", "Cleared the marks")
+        case .say, .ask, .done: both("Working on it", "Worked on it")
         }
     }
 }

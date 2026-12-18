@@ -17,7 +17,6 @@ package enum Pictures {
             Pill(.problem, "No internet. Instant commands still work.", button: .dismiss),
             Pill(.acting, "Downloading my ears and voice", detail: "212 of 920 MB, once only", fraction: 0.23),
             AppModel.Problem.microphoneRefused.pill,
-            AppModel.Problem.oldSamantha.pill,
             Pill(asking: Question("Send this to Priya in Messages?", detail: "Running ten minutes late. Start without me.", yes: "Send", no: "Don’t send")),
             Pill(asking: Question("Delete “Budget 2025.xlsx”?", yes: "Delete", no: "Keep it", needsHand: true)),
             Pill(.acting, "Typing in Search", detail: "Step 3", button: .stop),
@@ -58,18 +57,37 @@ package enum Pictures {
             return ("settings-\(pane.rawValue.lowercased())", draw(SettingsView(model: model, place: place), scheme))
         }
         pictures.append(("settings-ai-busy", draw(AIPane(ai: busy, spent: Spent()).frame(width: 540, height: 620), scheme)))
-        let old = FileManager.default.temporaryDirectory.appending(path: ".samantha")
-        let leftovers = Leftovers(
-            parts: [.init(name: "Speech servers and models", url: old.appending(path: "services")), .init(name: "Transcripts in plain text", url: old.appending(path: "conversation.log")),
-                    .init(name: "Logs", url: old.appending(path: "logs")), .init(name: "Speech recognition service", url: old.appending(path: "com.samantha.whisper.plist"))],
-            bytes: 3_456_000_000, otherPrograms: [.tool(uninstall: "uv tool uninstall samantha"), .claudeCode, .cursor])
-        pictures.append(("settings-general-earlier", draw(GeneralPane(model: model, preferences: model.preferences, leftovers: leftovers).frame(width: 540, height: 620), scheme)))
         pictures.append(("editor", draw(ProfileEditor(model: model, original: store.profiles[0]), scheme)))
         pictures.append(("editor-new", draw(ProfileEditor(model: model, original: store.copy(of: store.profiles[1]), isNew: true, wakePhrase: "Hey Friday"), scheme)))
-        for step in 0..<4 {
+        let today = Calendar.current.startOfDay(for: .now)
+        func at(_ hour: Int, _ minute: Int, daysAgo: Int = 0) -> Date { today.addingTimeInterval(Double(((hour - daysAgo * 24) * 60 + minute) * 60)) }
+        let days = [
+            History.Day(date: today, moments: [
+                Moment(.her, "Done. Ana has it.", detail: "Jarvis", at: at(9, 42)),
+                Moment(.did, "Sent a message in WhatsApp", at: at(9, 42)),
+                Moment(.question, "Send the message to Ana in WhatsApp?", detail: "Yes", at: at(9, 41)),
+                Moment(.did, "Wrote in WhatsApp", at: at(9, 41)),
+                Moment(.you, "Tell Ana I’m running ten minutes late", at: at(9, 41)),
+                Moment(.did, "Opened Safari", at: at(9, 12)),
+            ]),
+            History.Day(date: today.addingTimeInterval(-86_400), moments: [
+                Moment(.her, "The shop is closed until eight, so I couldn’t order it.", detail: "Samantha", at: at(18, 5, daysAgo: 1)),
+                Moment(.failed, "Pressed Order", detail: "The shop is closed until eight.", at: at(18, 5, daysAgo: 1)),
+                Moment(.you, "Order my usual coffee", detail: "Typed", at: at(18, 4, daysAgo: 1)),
+            ]),
+        ]
+        let notes = [
+            MemoryNote(from: at(14, 0, daysAgo: 6), to: at(14, 5, daysAgo: 6), text: "The user’s sister Ana lands at six on Friday. Added a reminder to leave at five."),
+            MemoryNote(from: at(18, 4, daysAgo: 1), to: at(18, 5, daysAgo: 1), text: "The user’s usual coffee is a flat white with oat milk. The order failed because the shop was closed until eight."),
+        ]
+        for tab in HistoryTab.allCases {
+            let place = HistoryWindow.Place()
+            place.tab = tab
+            pictures.append(("history-\(tab.rawValue.lowercased())", draw(HistoryView(model: model, place: place, days: days, notes: notes).frame(width: 640, height: 560), scheme)))
+        }
+        for step in 0..<5 {
             let place = SetupWindow.Place()
             place.step = step
-            if step == 0 { place.news = "I brought over your settings from the earlier version." }
             model.download = step == 2 ? .init(done: 615_000_000, total: 863_000_000, hearing: 483_000_000) : nil
             pictures.append(("setup-\(step + 1)", draw(SetupView(model: model, place: place), scheme)))
         }

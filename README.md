@@ -20,6 +20,7 @@
 - **Instant commands.** “Scroll down”, “open Safari” and other everyday commands happen at once, with no AI and no internet.
 - **Any app.** She reads what is on screen, clicks, types and moves between apps, including writing into Cursor, Claude and terminal programs.
 - **She asks first.** Sending, deleting, paying and anything else that can't be undone waits for your yes. The riskiest need a click, not just your voice.
+- **She remembers.** When a conversation ends she keeps a short note of it, so she can pick up where you left off. History shows each day's conversations and everything she did.
 - **Three characters.** Samantha, Jarvis and Alfred, each with a voice and manner of their own, or one you make yourself.
 - **Your choice of AI.** Claude, DeepSeek or OpenAI, with your own API key.
 - **Speech stays on your Mac.** Listening runs on Parakeet and her voice on Kokoro, both on your Mac.
@@ -43,12 +44,15 @@ It should say `Authority=Samantha Release Signing`. The public half of that cert
 
 ## Getting started
 
-Setup walks you through four steps:
+Setup walks you through five steps:
 
 1. **Her character.** Pick Samantha, Jarvis or Alfred. You can switch at any time by saying “Switch to Jarvis”.
 2. **Permissions.** The microphone, to hear you. Accessibility, to click and type. Screen Recording, to look at the screen when a task needs it.
 3. **Speech.** Her ears and voice download once, then work offline.
 4. **Your AI.** Choose Claude, DeepSeek or OpenAI and paste its API key. You can skip this: instant commands work without one.
+5. **How to talk to her.** A short guide, also in Help in the menu bar.
+
+You can check the permissions again at any time in Settings, Permissions.
 
 Then:
 
@@ -57,10 +61,12 @@ Then:
 | Ask her something | Say “Hey Samantha …”, or press ⌃⌥ Space and speak |
 | Talk while holding the key | Hold ⌃⌥ Space while you speak, and let go when you're done |
 | Type instead | Press ⌃⌥ Space twice |
-| Stop her | Press Esc twice, or click **Stop** |
+| Stop her | Say “Stop”, press Esc twice, or click **Stop** |
 | Take over | Use the mouse or keyboard. She pauses until you click **Continue** |
+| End the conversation | Say “Goodbye Samantha”, or “Thanks, bye Samantha”. She also goes back to sleep after a minute of quiet |
+| See what she did | Choose **History** in the menu bar |
 
-The shortcut, her character, the apps she may not read and more are in Settings.
+The shortcut, her character, the apps she may not read, history and memory are in Settings. She lives in the menu bar, where you can also mute her or type a request.
 
 ## Choosing an AI
 
@@ -77,6 +83,7 @@ Fast suits most requests. If a task fails twice, she moves to Smart on her own. 
 - Your voice is turned into text on your Mac and never leaves it.
 - The AI you choose receives what you say, as text. During a task it also receives the name of the app and window in front, its buttons and text, and a picture of the screen when she needs to look.
 - Password fields, password managers and apps you exclude are never read.
+- History and her notes are kept on your Mac only. Her notes from past conversations go to your AI with each request, so she remembers. You can read and forget them, keep history for a week, a month or a year, or turn either off in Settings, Privacy.
 - API keys are kept in your Keychain.
 - There is no telemetry. Once a day she asks GitHub whether there is a newer version.
 
@@ -95,4 +102,4 @@ make test       # logic tests, with no network, models or permissions
 
 ## Licence
 
-[MIT](LICENSE). Samantha started as a Python project, and [docs/BASELINE.md](docs/BASELINE.md) records what came from it. Other people's work is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+[MIT](LICENSE). Other people's work is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

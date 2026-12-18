@@ -84,10 +84,12 @@ $B pictures --to /tmp       # draws every window, light and dark
 $B icon --to AppIcon.iconset # the app icon at every size. `make art` also redraws the disk image background and the README pictures
 ```
 
-The tests that need a key or a permission must be started with `open`, so macOS asks for the test app and not for the terminal. Each AI test names its AI with `--connection claude`, `deepseek` or `openai`:
+The tests that need a key or a permission must be started with `open`, so macOS asks for the developer tool and not for the terminal. They use the key saved in Samantha's AI settings: the first run asks to use it from the Keychain, and **Always Allow** keeps that answer. Tests that click and type need Accessibility for SamanthaBench, in System Settings, Privacy & Security. Each AI test names its AI with `--connection claude`, `deepseek` or `openai`:
 
 ```sh
-open dist/SamanthaBench.app                                                         # save a key, allow permissions
 open -n dist/SamanthaBench.app --args ai --connection deepseek --log "$PWD/.build/ai.txt"
 open -n dist/SamanthaBench.app --args hostile --connection deepseek --log "$PWD/.build/hostile.txt"
+open -n dist/SamanthaBench.app --args memory --connection deepseek --log "$PWD/.build/memory.txt"
 ```
+
+`memory` feeds her six conversations, has the AI keep a note of each and merge them when they pass the budget, then asks five questions that need those notes. It checks that small talk leaves no note, that no password reaches a note, and how long a summary takes.

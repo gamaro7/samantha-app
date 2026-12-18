@@ -5,7 +5,7 @@ import SamanthaCore
 enum CommandBench {
     static func run(_ options: Options) async throws {
         if options.string("connection", "") != "claude" {
-            let (brain, name) = try Connections.compatible(options)
+            let (brain, name) = try Connections.brain(options)
             return try await run(brain, name: name)
         }
         let modes = options.string("thinking", "both") == "both" ? ["off", "lowEffort"] : [options.string("thinking", "off")]
@@ -56,10 +56,7 @@ enum CommandBench {
                         if word == nil { word = start.millisecondsToNow }
                         take(reader.add(text))
                     case .thinking: break
-                    case .usage(let used):
-                        usage.input += used.input
-                        usage.cachedInput += used.cachedInput
-                        usage.output += used.output
+                    case .usage(let used): usage.add(used)
                     }
                 }
                 take(reader.finish())

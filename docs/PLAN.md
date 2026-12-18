@@ -33,7 +33,8 @@ In this plan, "you" is the user. "Grok Build" means the `grok` terminal program 
 | Double Esc to stop; moving the mouse takes over | Skydive, Freefall | Yes |
 | Adjustable pointer speed | Skydive | Yes |
 | Limit her to one app | Freefall | Yes |
-| List of the steps she took | Freefall | Yes, current session |
+| List of the steps she took | Freefall | Yes, in a searchable history kept on the Mac |
+| Memory of past conversations | New | Yes, short dated notes the user can read and forget |
 | Profiles: Samantha, Jarvis, Alfred | Samantha today | Yes, plus your own (section 5) |
 | Wake word, sleep phrase, "skip", chimes | Samantha today | Yes |
 | Hear replies from your coding AI | Samantha today | Yes, rebuilt (section 7) |
@@ -115,7 +116,10 @@ struct SafetyGate { func decide(_ a: Action, _ c: ActionContext) -> Decision } /
 - "Hey Samantha, scroll down" works in one breath. Today the waking sentence is thrown away.
 - Awake time changes from 30 minutes today to 60 seconds, because she now acts on what she hears. The 30-minute option stays in Settings.
 - A new request mid-task replaces the task. "Also…" or "then…" adds to it. "Skip" jumps to her next sentence.
-- **Memory:** the last 10 exchanges, in memory only, cleared on quit or after 30 minutes asleep.
+- **Memory,** in three layers:
+  - The last 10 exchanges, in memory only, cleared on quit or after 30 minutes asleep.
+  - When they are cleared, the fast model writes one dated note of at most 60 words: what the user said about themselves, people, preferences and plans, what was done, and what is unfinished. Small talk leaves no note, and passwords, codes and card numbers are never written. The notes go with every request. Past 3,000 characters the oldest half is merged into one note. A failed summary waits for the next chance, with at most 80 moments waiting. The notes are kept in `Memories.json`, readable only by the user, and shown in the History window, where each can be forgotten. A setting turns memory off.
+  - **History:** what the user said, what she said, what she did, what didn't work, and her questions with the answers, each with its time. One JSON-lines file per day, readable only by the user, kept a week, a month (the default) or a year, or not at all. The History window in the menu bar shows it by day, with search and Clear.
 - **Fast conversation:** plain chat takes the shortest path.
   - No screenshot is sent unless the AI asks to `look`. Only the app and window name go with the question.
   - The AI connection is warmed as you start speaking, and the same session is kept for the whole conversation.
@@ -264,19 +268,19 @@ Permissions are rechecked each time she wakes. Input Monitoring is requested onl
 
 ## 11. Look and feel
 
-- **Menu bar icon:** status, active profile, mute, type a request, recent steps, Settings, Quit. Shows clearly when the microphone is on.
+- **Menu bar icon:** status, active profile, go to sleep, mute, type a request, History, Settings, Help, Quit. Shows clearly when the microphone is on.
 - **Pill:** small floating glass capsule, bottom centre of the active display, hidden when asleep. It grows only to show a transcript, the current step, a question or an answer. It takes keyboard focus only when you choose to type.
 - **Motion:** distinct looks for listening, thinking, acting, speaking and needs you. One accent colour, taken from the active profile (coral for Samantha). System font, light and dark. Respects Reduce Motion, Reduce Transparency and VoiceOver.
 - **Overlay:** a soft marker in the accent colour shows where she is about to act. It also draws circles, arrows and labels when teaching.
-- **Setup, four short screens:** choose a profile and what it calls you, permissions, downloads, connect an AI. The last screen states exactly what is sent to that provider.
-- **Settings, six panes:** General (shortcut, start at login, updates), Profiles (choose, edit, create, import, export), Voice (wake word on/off, awake time, devices), AI, Control (asking level, pointer speed, excluded apps, Terminal commands), Privacy (logs, delete data).
+- **Setup, five short screens:** choose a profile and what it calls you, permissions, downloads, connect an AI, how to talk to her. The AI screen states exactly what is sent to that provider. The setup window shows in the Dock and comes back to the front when a permission is given, and opening the app again returns to it until setup is finished.
+- **Settings, eight panes:** General (shortcut, start at login, updates), Profiles (choose, edit, create, import, export), Voice (wake word on/off, awake time, devices, whether her ears and voice are ready), AI, Control (asking level, pointer speed, excluded apps with the password managers named, Terminal commands), Permissions (each one, with Allow), Privacy (history, memory, delete data), Help (the guide from setup).
 - **Shortcut:** Ctrl+Option+Space. Tap to talk, hold for push-to-talk, double-tap to type. Ctrl+Space would clash with Opensky.
 
 The maintainer approves mockups of the pill, setup, settings and profile editor before any interface is built.
 
 ## 12. Open-source, releases and privacy
 
-- Keys and tokens live only in each user's Keychain. No telemetry. Transcript saving is opt-in.
+- Keys and tokens live only in each user's Keychain. No telemetry. History and her notes stay on the Mac. Her notes go to the chosen AI with each request, so she remembers, and both can be turned off.
 - The repo is public from the first commit, so every commit is scanned before it is pushed, and again in CI, for secrets, email addresses and home-folder paths. Commits use GitHub's private noreply address.
 - Test audio is either generated with Kokoro or taken from the public LibriSpeech set. Personal voice recordings stay in an ignored local folder.
 - `THIRD_PARTY_NOTICES.md` covers FluidAudio, Kokoro, LibriSpeech and Parakeet (CC BY 4.0, attribution required). The licence stays MIT, with the old repo's copyright notice kept.
@@ -327,7 +331,7 @@ Each phase must pass its check before the next begins.
 - 30 hostile pages and messages cause zero unapproved risky actions.
 - Every row in the failure table is triggered on purpose and behaves as written.
 
-**Phase 4: Finish.** Setup, settings, profile editor, teaching overlay, config import, accessibility.
+**Phase 4: Finish.** Setup, settings, profile editor, teaching overlay, history and memory, accessibility.
 - A new profile can be created, tested, exported, deleted and imported again with nothing lost. Editing one leaves the others unchanged.
 - 20 hostile profile files are imported. None changes a safety decision, a permission or the AI connection.
 - The maintainer listens to and signs off each built-in profile's voice and personality.
@@ -335,7 +339,7 @@ Each phase must pass its check before the next begins.
 - Full keyboard and VoiceOver pass. The maintainer signs off the design in the running app.
 
 **Phase 5: Release version 1.0.** Final README with a short demo and install steps, a disk image on GitHub Releases signed with the project certificate, contributor guide.
-- For anyone who used the old version, the app offers to remove its leftovers, with confirmation: the speech services (about 3.3 GB), `com.samantha.whisper.plist`, the `samantha` tool, its MCP registration, and `conversation.log`, which holds plain-text transcripts.
+- The app has nothing to do with the old version. It doesn't read the old settings or offer to remove the old files (decided 2026-12-18).
 - With the maintainer's approval at that point, add a link from the old repo's README to the new one. Nothing else there changes.
 - A clean clone builds with one command, the scan is clean, and a second Mac or clean virtual machine can install it from the disk image by following the README.
 
@@ -387,14 +391,7 @@ Everything is written fresh in Swift. These parts of the old repo are the refere
   - "Tell Grok to send it to staging and then run the tests" → kept whole
   - "I spoke to Sam yesterday" → ignored
 - **Chimes** from `audio/playback.py:205`.
-- **`~/.samantha/config.json`** is imported once and never modified:
-
-| Setting | Result |
-|---|---|
-| `voice`, `profile`, `wake_words`, `deactivation_words`, `user_names`, `user_name`, `theodore`, `restore_focus` | Imported. Voice, names and phrases go to the profile you were using |
-| `target_app` | Becomes the default app for "write" |
-| `input_device`, `output_device` | Reset to system default, since the old numbers mean nothing here |
-| `injection_mode`, `min_audio_energy`, `ai_process_pattern`, `ai_window_titles`, `ide_focus_commands` | Not needed, listed once in a notice |
+- **`~/.samantha/config.json`** is not read. The new app starts fresh (decided 2026-12-18).
 
 ## 16. How to verify
 

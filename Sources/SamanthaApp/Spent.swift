@@ -35,6 +35,8 @@ final class Spent {
     }
 
     func raiseLimit() { extra += limit ?? 0 }
+
+    var todaysLimit: Int { (limit ?? 0) + extra }
 }
 
 extension Int {

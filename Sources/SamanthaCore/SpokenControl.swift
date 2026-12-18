@@ -10,7 +10,9 @@ public enum SpokenControl: Equatable, Sendable {
         let said = Words.normalized(wake.withoutName(text)).filter { $0 != "please" }
         let whole = Words.normalized(text).joined()
         if active.sleepPhrases.contains(where: { phrase in
-            Words.normalized(phrase).joined() == whole || Words.normalized(wake.withoutName(phrase)) == said
+            let bare = Words.normalized(wake.withoutName(phrase))
+            return Words.normalized(phrase).joined() == whole || said.count >= bare.count && Array(said.suffix(bare.count)) == bare
+                && said.dropLast(bare.count).allSatisfy { courtesies.contains($0) || wake.isName([$0]) }
         }) { return .sleep }
 
         let words = said.joined(separator: " ")
@@ -21,6 +23,10 @@ public enum SpokenControl: Equatable, Sendable {
         }
         return nil
     }
+
+    private static let courtesies: Set<String> = [
+        "ok", "okay", "alright", "all", "right", "thanks", "thank", "you", "great", "cool", "perfect", "nice", "awesome", "yes", "yeah", "so", "well", "then",
+    ]
 
     private static let fixed: [String: SpokenControl] = {
         let groups: [(SpokenControl, [String])] = [
