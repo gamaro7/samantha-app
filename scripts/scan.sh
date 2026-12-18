@@ -42,7 +42,7 @@ fi
 
 email='[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}'
 home='/(Users|home)/[A-Za-z0-9._-]+'
-allowed='@users\.noreply\.github\.com|@example\.(com|org)|/Users/(runner|Shared)\b|/home/runner\b'
+allowed='@users\.noreply\.github\.com|@example\.(com|org)|@[23]x\.(png|jpg|tiff)$|/Users/(runner|Shared)\b|/home/runner\b'
 
 history() { git log --all -p --no-color --format='commit %h%n%B' | sed 's/^[+-]//'; }
 

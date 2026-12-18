@@ -2,7 +2,7 @@
 
 **Current phase:** 0, Measure and design
 
-**Next step:** the user's part of Phase 0, listed under "Waiting on the user". Then run `make e2e` first, because nothing in the control layer has touched a real app yet, then `ai`, `talk --connection deepseek`, `hostile`, `echo` and `probe` from the signed test app, and record the results. The first release needs the project certificate on GitHub (`scripts/release-certificate.sh`) and a dry run of the release workflow. Not built yet: `make bench` for action speed and the last scenarios listed under "To watch".
+**Next step:** the user's part of Phase 0, listed under "Waiting on the user". Then run `make e2e` first, because nothing in the control layer has touched a real app yet, then `ai`, `talk --connection deepseek`, `hostile`, `echo` and `probe` from the signed test app, and record the results. The first release needs the project certificate on GitHub, which waits on the user, and then a dry run of the release workflow. Not built yet: `make bench` for action speed and the last scenarios listed under "To watch".
 
 | Phase | Status | Check result |
 |---|---|---|
@@ -98,6 +98,7 @@ Three change the plan: English only, no default AI with the checks run on DeepSe
 - **The icon and the turning loop follow the film "Her",** asked for by the user. They are an original design in its spirit, not its logo, which belongs to the studio: one white line in an endless loop, nearer parts wider, with a gap where it passes behind itself, on the film's warm coral and with no blue. The icon is one still moment. The loop turns in the pill while she thinks, and on the download screen of setup, lingering when it faces the front. The menu bar shows it small. Both the icon and the disk image's background are drawn from code with `make art`. macOS 26 shows the icon without a frame around it.
 - **The disk image is laid out by `dmgbuild` 2.0.0,** pinned with its two parts by SHA-256 in `Support/dmg-requirements.txt` and installed into `.build`. It writes the window's layout itself instead of driving Finder, so it works the same on GitHub's Macs. Its settings are plain JSON.
 - **No comments in code,** a rule of the repo since 2026-12-18 at the user's request. 1,414 were removed from 151 Swift files, and the rest from the Makefile, scripts, workflows and the entitlements. `RepoRulesTests` fails `make test` when one comes back. The first line of `Package.swift` stays, because Swift reads it.
+- **The scan lets image names such as `name@2x.png` through.** macOS names its sharper images that way, and they look like email addresses to it.
 - **The disk image was built and checked on this Mac on 2026-12-18:** 14.6 MB, checksum valid, the app inside signed with the hardened runtime. Its window puts the app at (170, 190) and Applications at (470, 190), at the two ends of the background's arrow, which comes in 1× and 2×. Here it is signed with the local certificate. On GitHub the project certificate signs it.
 - **The old version's leftovers go to the Trash, not away for good,** after a confirmation in Settings, General. That covers its speech services and models, transcripts, logs and background service, which is stopped first. Its settings file stays. The `samantha` command and its MCP entries belong to uv, Claude Code and Cursor, whose files Samantha doesn't edit, so she shows the command or step for each with a Copy button.
 - **Kokoro v3** is the version to use. The plan left this to Phase 0.
@@ -164,3 +165,4 @@ Three change the plan: English only, no default AI with the checks run on DeepSe
 1. ~~Run `make cert` and approve it.~~ Done on 2026-12-18.
 2. In the test app: enter the DeepSeek API key, and allow the microphone and Accessibility.
 3. Be there for about two minutes of echo testing on each audio device.
+4. Run `scripts/release-certificate.sh` once, from the repo folder. It makes the project certificate, keeps its private key only in two encrypted GitHub secrets, and writes the public part to `Support/release-certificate.pem`, which then gets committed. Creating the secrets from this session was refused on 2026-12-18, so it is the user's step.
