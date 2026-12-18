@@ -24,6 +24,7 @@ let package = Package(
 if !logicOnly {
     package.products += [
         .executable(name: "Samantha", targets: ["Samantha"]),
+        .executable(name: "samantha-voice", targets: ["samantha-voice"]),
         .executable(name: "samantha-bench", targets: ["samantha-bench"]),
         .executable(name: "FixtureApp", targets: ["FixtureApp"]),
     ]
@@ -39,6 +40,7 @@ if !logicOnly {
         .target(name: "SamanthaApp", dependencies: ["SamanthaCore", "SamanthaBrain", "SamanthaControl", "SamanthaSession", "SamanthaSpeech"]),
         .testTarget(name: "SamanthaAppTests", dependencies: ["SamanthaApp"]),
         .executableTarget(name: "Samantha", dependencies: ["SamanthaApp"]),
+        .executableTarget(name: "samantha-voice", dependencies: ["SamanthaSpeech"]),
         .executableTarget(name: "FixtureApp"),
         .executableTarget(
             name: "samantha-bench",

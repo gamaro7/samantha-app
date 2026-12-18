@@ -1,29 +1,59 @@
 <p align="center">
-  <img src="docs/images/icon.png" width="128" height="128" alt="">
+  <img src="docs/images/samantha.gif" width="100%" alt="Samantha's loop turning slowly on a coral background">
 </p>
 
 <h1 align="center">Samantha</h1>
 
-<p align="center">A voice assistant for your Mac. She hears you, talks back and uses your apps for you.</p>
+<p align="center">
+  <strong>A voice assistant for your Mac.</strong><br>
+  She hears you, talks back and uses your apps for you.
+</p>
 
 <p align="center">
-  <a href="../../releases/latest"><strong>Download for Mac</strong></a>
+  <a href="../../releases/latest"><img src="https://img.shields.io/badge/Download_for_Mac-D64038?style=for-the-badge&logo=apple&logoColor=white" alt="Download for Mac"></a>
 </p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/macOS-15%2B-555?logo=apple&logoColor=white" alt="macOS 15 or later">
+  <img src="https://img.shields.io/badge/Apple_silicon-M1_and_later-555" alt="Apple silicon">
+  <img src="https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white" alt="Swift 6">
+  <img src="https://img.shields.io/badge/licence-MIT-555" alt="MIT licence">
+</p>
+
+<br>
 
 <p align="center">
   <img src="docs/images/showcase.png" width="640" alt="Samantha hears “Tell Priya I’m running ten minutes late”, asks before sending the message, then confirms it was sent">
 </p>
 
+Say **“Hey Samantha”** and ask for what you need. She answers out loud, opens apps, fills in forms and writes your messages, and she asks before anything that can't be undone. Listening and speaking happen on your Mac. For thinking, she uses the AI you choose, with your own key.
+
 ## What she does
 
-- **Talk, or type.** Say “Hey Samantha” or press ⌃⌥ Space, and ask. Interrupt her whenever you like, or change what you asked.
-- **Instant commands.** “Scroll down”, “open Safari” and other everyday commands happen at once, with no AI and no internet.
-- **Any app.** She reads what is on screen, clicks, types and moves between apps, including writing into Cursor, Claude and terminal programs.
-- **She asks first.** Sending, deleting, paying and anything else that can't be undone waits for your yes. The riskiest need a click, not just your voice.
-- **She remembers.** When a conversation ends she keeps a short note of it, so she can pick up where you left off. History shows each day's conversations and everything she did.
-- **Three characters.** Samantha, Jarvis and Alfred, each with a voice and manner of their own, or one you make yourself.
-- **Your choice of AI.** Claude, DeepSeek or OpenAI, with your own API key.
-- **Speech stays on your Mac.** Listening runs on Parakeet and her voice on Kokoro, both on your Mac.
+|   |   |
+|---|---|
+| 🎙️ **Talk, or type** | Say “Hey Samantha” or press ⌃⌥ Space. Interrupt her whenever you like, or change what you asked halfway. |
+| ⚡ **Instant commands** | “Scroll down”, “open Safari”, “new tab” and other everyday commands happen at once, with no AI and no internet. |
+| 🖱️ **Any app** | She reads what is on screen, clicks, types and moves between apps, including writing into Cursor, Claude and terminal programs. |
+| 🛡️ **She asks first** | Sending, deleting, paying and anything else that can't be undone waits for your yes. The riskiest need a click, not just your voice. |
+| 🧠 **She remembers** | When a conversation ends she keeps a short note, so she can pick up where you left off. History shows every day's conversations and everything she did. |
+| 🎭 **Three characters** | Samantha, Jarvis and Alfred, each with a voice and manner of their own, or one you make yourself. |
+| 🔑 **Your choice of AI** | Claude, DeepSeek or OpenAI, with your own API key. |
+| 🔒 **Speech stays on your Mac** | Listening runs on Parakeet and her voice on Kokoro, both on your Mac. |
+
+## Things to try
+
+> “Hey Samantha, open Safari and search for trains to Florence.”
+>
+> “Tell Ana I'm running ten minutes late.”
+>
+> “Switch to dark mode.”
+>
+> “Where do I click to share this note? Don't click it.”
+>
+> “Switch to Jarvis.”
+>
+> “Thanks, bye Samantha.”
 
 ## Install
 
@@ -44,17 +74,15 @@ It should say `Authority=Samantha Release Signing`. The public half of that cert
 
 ## Getting started
 
-Setup walks you through five steps:
+Setup takes a few minutes and walks you through five steps:
 
-1. **Her character.** Pick Samantha, Jarvis or Alfred. You can switch at any time by saying “Switch to Jarvis”.
+1. **Her character.** Pick Samantha, Jarvis or Alfred, and tell her your name. You can switch any time by saying “Switch to Jarvis”.
 2. **Permissions.** The microphone, to hear you. Accessibility, to click and type. Screen Recording, to look at the screen when a task needs it.
 3. **Speech.** Her ears and voice download once, then work offline.
 4. **Your AI.** Choose Claude, DeepSeek or OpenAI and paste its API key. You can skip this: instant commands work without one.
-5. **How to talk to her.** A short guide, also in Help in the menu bar.
+5. **How to talk to her.** A short guide, which is also under Help in the menu bar.
 
-You can check the permissions again at any time in Settings, Permissions.
-
-Then:
+She lives in the menu bar. From there you can mute her, type a request, see your history and open Settings.
 
 | To | Do this |
 |---|---|
@@ -66,7 +94,7 @@ Then:
 | End the conversation | Say “Goodbye Samantha”, or “Thanks, bye Samantha”. She also goes back to sleep after a minute of quiet |
 | See what she did | Choose **History** in the menu bar |
 
-The shortcut, her character, the apps she may not read, history and memory are in Settings. She lives in the menu bar, where you can also mute her or type a request.
+The shortcut, her character, the apps she may not read, permissions, history and memory are all in Settings.
 
 ## Choosing an AI
 
@@ -98,8 +126,12 @@ make dmg        # builds dist/Samantha.dmg
 make test       # logic tests, with no network, models or permissions
 ```
 
-[CONTRIBUTING.md](CONTRIBUTING.md) explains how to work on Samantha, and [SECURITY.md](SECURITY.md) how to report a security problem.
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to work on Samantha, [BENCHMARKS.md](BENCHMARKS.md) how she is measured, and [SECURITY.md](SECURITY.md) how to report a security problem.
+
+## Where she started
+
+Samantha began as a [voice add-on for AI coding tools](https://github.com/gamaro7/samantha), which let you talk to Claude Code and similar tools inside an editor. This app is a fresh start in native Swift: she works on her own, in any app, and needs nothing else installed.
 
 ## Licence
 
-[MIT](LICENSE). Other people's work is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+[MIT](LICENSE). Samantha is built on the work of others, listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

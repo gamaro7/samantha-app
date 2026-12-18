@@ -1,4 +1,5 @@
 import AppKit
+import ImageIO
 import SamanthaApp
 import SwiftUI
 
@@ -37,11 +38,48 @@ func drawIcon(to folder: URL) throws {
 @MainActor
 func drawReadmePictures(to folder: URL) throws {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    guard let samantha = try Stage.store().profiles.first(where: { $0.name == "Samantha" }), let showcase = Pictures.showcase(samantha),
-        let icon = AppIconArt.png(pixels: 256)
-    else { throw BenchError("The pictures weren't drawn") }
+    guard let samantha = try Stage.store().profiles.first(where: { $0.name == "Samantha" }), let showcase = Pictures.showcase(samantha) else {
+        throw BenchError("The pictures weren't drawn")
+    }
     try showcase.write(to: folder.appending(path: "showcase.png"))
-    try icon.write(to: folder.appending(path: "icon.png"))
+    try drawBanner(to: folder.appending(path: "samantha.gif"))
+}
+
+private struct Banner: View {
+    static let size = CGSize(width: 1_280, height: 720)
+    let seconds: Double
+
+    var body: some View {
+        Canvas { context, size in
+            let area = CGRect(origin: .zero, size: size)
+            context.fill(Path(area), with: .color(Her.ember))
+            let phase = seconds / Self.period * 2 * .pi
+            let pose = Loop.Pose(turn: phase - 0.35 * sin(2 * phase), tilt: 0.36)
+            let loop = CGRect(x: area.midX - 90, y: area.midY - 34, width: 180, height: 68)
+            Loop.draw(in: context, pose, area: loop, width: 6.5, gap: 3.5, count: 360, colors: (Her.line, Her.fadedLine))
+        }
+        .foregroundStyle(Her.line)
+        .frame(width: Self.size.width, height: Self.size.height)
+    }
+
+    static let period = 2.4
+    static let frames = 48
+}
+
+@MainActor
+private func drawBanner(to file: URL) throws {
+    guard let gif = CGImageDestinationCreateWithURL(file as CFURL, "com.compuserve.gif" as CFString, Banner.frames, nil) else {
+        throw BenchError("The animation wasn't started")
+    }
+    CGImageDestinationSetProperties(gif, [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFLoopCount: 0]] as CFDictionary)
+    let delay = Banner.period / Double(Banner.frames)
+    for frame in 0..<Banner.frames {
+        let renderer = ImageRenderer(content: Banner(seconds: Double(frame) * delay))
+        renderer.scale = 1
+        guard let image = renderer.cgImage else { throw BenchError("A frame wasn't drawn") }
+        CGImageDestinationAddImage(gif, image, [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFDelayTime: delay, kCGImagePropertyGIFUnclampedDelayTime: delay]] as CFDictionary)
+    }
+    guard CGImageDestinationFinalize(gif) else { throw BenchError("The animation wasn't written") }
 }
 
 @MainActor

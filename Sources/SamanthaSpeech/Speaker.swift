@@ -32,7 +32,7 @@ public actor Speaker: Voice {
         (events, send) = AsyncStream.makeStream()
     }
 
-    public init(output: any SpeechOutput, voice: KokoroVoice?) {
+    public init(output: any SpeechOutput, voice: (any Synthesizer)?) {
         self.init(output: output) { sentence, name in
             voice?.speak(sentence, voice: name) ?? SystemVoice.speak(sentence)
         }

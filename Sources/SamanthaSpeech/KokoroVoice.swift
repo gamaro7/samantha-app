@@ -2,7 +2,7 @@ import FluidAudio
 import Foundation
 import SamanthaCore
 
-public actor KokoroVoice {
+public actor KokoroVoice: Synthesizer {
     public static let sampleRate = 24_000.0
     private let manager: KokoroAneManager
     private var ready: Set<String> = []
@@ -23,7 +23,9 @@ public actor KokoroVoice {
         ready.insert(name)
     }
 
-    public nonisolated func speak(_ sentence: String, voice: String, speed: Float = 1) -> AsyncThrowingStream<[Float], Error> {
+    public nonisolated func speak(_ sentence: String, voice: String) -> AsyncThrowingStream<[Float], Error> { speak(sentence, voice: voice, speed: 1) }
+
+    public nonisolated func speak(_ sentence: String, voice: String, speed: Float) -> AsyncThrowingStream<[Float], Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
