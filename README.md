@@ -24,7 +24,7 @@
 <br>
 
 <p align="center">
-  <img src="docs/images/showcase.png" width="640" alt="Samantha hears “Tell Amy I’m running ten minutes late”, asks before sending the message, then confirms it was sent">
+  <img src="docs/images/asks-before-sending.png" width="640" alt="Samantha hears “Tell Amy I’m running ten minutes late”, asks before sending the message, then confirms it was sent">
 </p>
 
 Say **“Hey Samantha”** and ask for what you need. She answers out loud, opens apps, fills in forms and writes your messages, and she asks before anything that can't be undone. Listening and speaking happen on your Mac. For thinking, she uses the AI you choose, with your own key.

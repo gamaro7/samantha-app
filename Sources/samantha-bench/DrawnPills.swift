@@ -50,7 +50,7 @@ func drawReadmePictures(to folder: URL) throws {
     guard let samantha = try Stage.store().profiles.first(where: { $0.name == "Samantha" }), let showcase = Pictures.showcase(samantha) else {
         throw BenchError("The pictures weren't drawn")
     }
-    try showcase.write(to: folder.appending(path: "showcase.png"))
+    try showcase.write(to: folder.appending(path: "asks-before-sending.png"))
     try drawBanner(to: folder.appending(path: "samantha.gif"))
     let shown = ["setup-1": "characters", "settings-learned": "learned"], store = try Stage.store()
     try inEachLook { name, scheme, _ in
