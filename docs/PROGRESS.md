@@ -2,7 +2,7 @@
 
 **Current phase:** 0, Measure and design
 
-**Next step:** release v1.0.0 with the release workflow, as the user approved on 2026-12-19. After it, in this order, the plan's “After version 1.0”: long-job benchmarks, then plan and progress, then one yes for a listed batch, each with its tests written and run before the next is designed. Then the user tests the release on the real apps: WhatsApp and the Jarvis tasks, goodbyes, Esc twice and the shortcut. Still waiting on the user: `echo`, two displays, `write` in Cursor, Grok Build and Claude with `probe`, `talk --connection deepseek`, the sign-off of the voices and the design, and an install on a fresh account. Claude and OpenAI need their keys for a real run. Not built yet: `make bench` for action speed and the scenarios listed under "To watch".
+**Next step:** release v1.0.0 with the release workflow, as the user approved on 2026-12-19. After it, in this order, the plan's “After version 1.0”: long-job benchmarks, then plan and progress, then one yes for a listed batch, then watches and reminders in the background, each with its tests written and run before the next is designed. Then the user tests the release on the real apps: WhatsApp and the Jarvis tasks, goodbyes, Esc twice and the shortcut. Still waiting on the user: `echo`, two displays, `write` in Cursor, Grok Build and Claude with `probe`, `talk --connection deepseek`, the sign-off of the voices and the design, and an install on a fresh account. Claude and OpenAI need their keys for a real run. Not built yet: `make bench` for action speed and the scenarios listed under "To watch".
 
 | Phase | Status | Check result |
 |---|---|---|
