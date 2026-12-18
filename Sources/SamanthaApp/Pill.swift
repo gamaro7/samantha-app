@@ -4,7 +4,7 @@ import SamanthaSession
 import SwiftUI
 
 struct Pill: Equatable {
-    enum Button: String { case stop = "Stop", skip = "Skip", carryOn = "Continue", raiseLimit = "Raise limit", connect = "Connect", signIn = "Sign in again", otherAI = "Other AI", dismiss = "Dismiss", unmute = "Unmute", retry = "Retry", openSettings = "Open Settings", otherShortcut = "Choose another" }
+    enum Button: String { case stop = "Stop", skip = "Skip", carryOn = "Continue", raiseLimit = "Raise limit", connect = "Connect", changeKey = "Change key", aiSettings = "AI Settings", dismiss = "Dismiss", unmute = "Unmute", retry = "Retry", openSettings = "Open Settings", otherShortcut = "Choose another" }
 
     var form: HerLine.Form
     var text = LiveText()
@@ -31,8 +31,8 @@ struct Pill: Equatable {
         case .dismiss: .dismiss
         case .raiseLimit: .raiseLimit
         case .connect: .connect
-        case .signIn: .signIn
-        case .otherAI: .otherAI
+        case .changeKey: .changeKey
+        case .aiSettings: .aiSettings
         }
         self.init(.problem, notice.text, button: button)
     }

@@ -14,25 +14,10 @@ enum Connections {
     }
 
     static func compatible(_ options: Options) throws -> (any Brain, name: String) {
-        let asked = options.string("connection", "deepseek")
-        var connection = Connection(asked == "deepseek" ? .deepSeek : .other)
-        connection.isSmart = options.string("model", "fast") == "smart"
-        if connection.provider == .other, asked == "server" {
-            connection.address = options.string("address", "localhost:11434")
-            (connection.model, connection.smartModel) = (options.string("model", ""), "")
-            connection.isSmart = false
-        }
-        return (try connection.brain(), connection.provider == .deepSeek ? "DeepSeek" : connection.model)
-    }
-
-    static func chatGPT(_ options: Options) async throws -> (ChatGPTBrain, model: String) {
-        let account = ChatGPTAccount()
-        let models = try await ChatGPTBrain.models(for: account)
-        print("Models on this plan: \(models.map(\.id).joined(separator: ", "))")
-        let asked = options.string("model", "")
-        guard let model = asked.isEmpty ? ChatGPTBrain.pick(from: models, isSmart: false) : models.first(where: { $0.id == asked })
-        else { throw BenchError("No such model on this plan") }
-        return (ChatGPTBrain(account: account, model: model.id), model.id)
+        let providers: [String: Connection.Provider] = ["deepseek": .deepSeek, "openai": .openAI]
+        guard let provider = providers[options.string("connection", "")] else { throw BenchError("Use --connection claude, deepseek or openai") }
+        let connection = Connection(provider, isSmart: options.string("model", "fast") == "smart")
+        return (connection.brain(), "\(provider == .deepSeek ? "DeepSeek" : "OpenAI")\(connection.isSmart ? " Smart" : "")")
     }
 }
 

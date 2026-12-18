@@ -4,7 +4,7 @@ import SamanthaCore
 
 enum CommandBench {
     static func run(_ options: Options) async throws {
-        if options.string("connection", "deepseek") != "claude" {
+        if options.string("connection", "") != "claude" {
             let (brain, name) = try Connections.compatible(options)
             return try await run(brain, name: name)
         }
@@ -66,7 +66,7 @@ enum CommandBench {
             } catch {
                 print("  ERROR  \(scenario.name): \(error)")
                 switch error as? BrainError {
-                case .notConnected, .signedOut, .noCredit, .limitReached: throw error
+                case .notConnected, .keyRejected, .noCredit, .limitReached: throw error
                 default: break
                 }
                 refused += 1
@@ -89,29 +89,5 @@ enum CommandBench {
         report("\(name), screenshots accepted", images == 3, "\(images) of 3")
         report("\(name), typical first word under 1.0 s", firstWord.typical < 1_000, firstWord.summary)
         print("Sensible for the request: \(sensible) of \(Scenario.all.count)")
-    }
-}
-
-enum ChatGPTBench {
-    static func run(_ options: Options) async throws {
-        let (brain, model) = try await Connections.chatGPT(options)
-        report("ChatGPT sign-in", true, "signed in, using \(model)")
-        if options.string("turns", "1") == "all" {
-            return try await CommandBench.run(brain, name: "ChatGPT \(model)")
-        }
-        var screen = Scenario.canvas
-        screen.imageSize = (DrawnScreen.width, DrawnScreen.height)
-        let input = TurnInput(
-            instructions: Instructions.text(for: try Stage.store().profiles[0]),
-            text: Snapshot.turn("what does the big title say?", on: screen.text), screenshot: .init(jpeg: try DrawnScreen.jpeg()))
-        let start = ContinuousClock.now
-        var reply = "", first: Double?
-        for try await case .text(let text) in brain.turn(input) {
-            if first == nil { first = start.millisecondsToNow }
-            reply += text
-        }
-        report(
-            "ChatGPT screenshot request", reply.lowercased().contains("harvest"),
-            String(format: "first word after %.0f ms: %@", first ?? .nan, reply))
     }
 }

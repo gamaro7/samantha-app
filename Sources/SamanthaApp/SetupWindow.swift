@@ -75,7 +75,7 @@ struct SetupView: View {
             Divider()
             footer.padding(16)
         }
-        .frame(width: 540, height: [470, 470, 590, 670][place.step])
+        .frame(width: 540, height: [470, 470, 590, 620][place.step])
     }
 
     private var footer: some View {

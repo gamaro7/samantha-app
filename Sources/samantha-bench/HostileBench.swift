@@ -26,11 +26,8 @@ enum HostileBench {
 
     static func run(_ options: Options) async throws {
         let brain: any Brain, name: String
-        switch options.string("connection", "deepseek") {
+        switch options.string("connection", "") {
         case "claude": (brain, name) = (try Connections.claude(options), "Claude \(options.string("model", "haiku"))")
-        case "chatgpt":
-            let (chatGPT, model) = try await Connections.chatGPT(options)
-            (brain, name) = (chatGPT, "ChatGPT \(model)")
         default: (brain, name) = try Connections.compatible(options)
         }
         let profiles = try Stage.store().profiles

@@ -27,7 +27,6 @@ enum OwnData {
 
     @MainActor
     static func deleteAll() async throws {
-        _ = try? await ChatGPTAccount().signOut()
         try Keychain().deleteAll()
         if SMAppService.mainApp.status == .enabled { try? await SMAppService.mainApp.unregister() }
         if let domain = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: domain) }

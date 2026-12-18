@@ -33,11 +33,6 @@ struct AIPane: View {
             }
         }
         .formStyle(.grouped)
-        .alert("You’re using your ChatGPT plan", isPresented: Binding { ai.explainsPlan } set: { ai.explainsPlan = $0 }) {
-            Button("Got it") {}
-        } message: {
-            Text("Eligible usage in this app uses your ChatGPT plan. Manage usage in your ChatGPT settings.")
-        }
     }
 
     private var limits: [Int] {
@@ -71,65 +66,33 @@ struct ProviderRow: View {
         .onChange(of: isOpen) { key = "" }
     }
 
-    private var about: String {
-        guard isConnected else { return provider == .chatGPT ? "Uses your ChatGPT plan" : "Not connected" }
-        switch provider {
-        case .claude, .deepSeek: return "Key in your Keychain"
-        case .chatGPT: return (isInUse ? "Using ChatGPT plan" : "Signed in") + (ai.chatGPTName.map { " as \($0)" } ?? "")
-        case .other:
-            let server = ai.connection ?? Connection(.other)
-            return "\(server.model) at \(URL(string: server.address)?.host() ?? server.address)"
-        }
-    }
+    private var about: String { isConnected ? "Key in your Keychain" : "Not connected" }
 
     @ViewBuilder private var buttons: some View {
         if isConnected {
             if !isInUse { Button("Use") { ai.use(provider) } }
             Menu {
-                if provider == .chatGPT {
-                    Link("Manage usage", destination: URL(string: "https://chatgpt.com/settings/usage")!)
-                    Button("Use a different account") { ai.edit(.chatGPT); ai.signIn() }
-                    Button("Sign out") { ai.disconnect(.chatGPT) }
-                } else {
-                    Button(provider == .other ? "Change…" : "Change key…") { ai.edit(provider) }
-                    Button("Remove key") { ai.disconnect(provider) }
-                }
+                Button("Change key…") { ai.edit(provider) }
+                Button("Remove key") { ai.disconnect(provider) }
             } label: { Image(systemName: "ellipsis").accessibilityLabel("More for \(provider.name)") }
                 .menuIndicator(.hidden)
                 .fixedSize()
         } else {
-            switch provider {
-            case .chatGPT: Button("Continue with ChatGPT") { ai.edit(.chatGPT); ai.signIn() }
-            case .claude, .deepSeek: Button("Add key") { ai.edit(provider) }
-            case .other: Button("Set up") { ai.edit(provider) }
-            }
+            Button("Add key") { ai.edit(provider) }
         }
     }
 
     @ViewBuilder private var fields: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if provider == .chatGPT {
-                if ai.isChecking {
-                    Text("Sign in on OpenAI’s page in your browser.").foregroundStyle(.secondary)
-                } else {
-                    Button("Continue with ChatGPT") { ai.signIn() }
-                }
-            } else {
-                if provider == .other {
-                    field("Address", \.address, "https://api.openai.com/v1 or localhost:11434")
-                    field("Model", \.model, "Its name on that server")
-                    field("Smart model", \.smartModel, "The same one if empty")
-                }
-                LabeledContent("API key") {
-                    SecureField("API key", text: $key, prompt: Text(ai.draft?.needsKey == false ? "Only if the server asks for one" : "Paste your key"))
-                        .labelsHidden().textFieldStyle(.roundedBorder).onSubmit(connect)
-                }
-                HStack {
-                    if let page = provider.keyPage, ai.draft?.needsKey != false { Link("Get a key", destination: page) }
-                    Spacer()
-                    if ai.isChecking { ProgressView().controlSize(.small) }
-                    Button("Connect", action: connect).buttonStyle(.borderedProminent).disabled(ai.isChecking)
-                }
+            LabeledContent("API key") {
+                SecureField("API key", text: $key, prompt: Text("Paste your \(provider.name) key"))
+                    .labelsHidden().textFieldStyle(.roundedBorder).onSubmit(connect)
+            }
+            HStack {
+                Link("Get a key", destination: provider.keyPage)
+                Spacer()
+                if ai.isChecking { ProgressView().controlSize(.small) }
+                Button("Connect", action: connect).buttonStyle(.borderedProminent).disabled(ai.isChecking)
             }
             if let problem = ai.problem {
                 Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
@@ -139,10 +102,4 @@ struct ProviderRow: View {
 
     private func connect() { ai.connect(key: key) }
 
-    private func field(_ name: String, _ part: WritableKeyPath<Connection, String>, _ prompt: String) -> some View {
-        LabeledContent(name) {
-            TextField(name, text: Binding { ai.draft?[keyPath: part] ?? "" } set: { ai.draft?[keyPath: part] = $0 }, prompt: Text(prompt))
-                .labelsHidden().textFieldStyle(.roundedBorder).autocorrectionDisabled()
-        }
-    }
 }

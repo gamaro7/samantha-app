@@ -45,6 +45,7 @@ art:
 	"$$(swift build -c $(CONFIG) --show-bin-path)/samantha-bench" icon --to .build/AppIcon.iconset
 	iconutil -c icns .build/AppIcon.iconset -o Support/AppIcon.icns
 	"$$(swift build -c $(CONFIG) --show-bin-path)/samantha-bench" dmg-background --to Support
+	"$$(swift build -c $(CONFIG) --show-bin-path)/samantha-bench" readme-pictures --to docs/images
 
 dmg: app
 	python3 -m venv .build/dmgbuild

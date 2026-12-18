@@ -421,8 +421,8 @@ private struct Stage {
 
     @Test func problemsAreShown() async {
         let cases: [(BrainError, String, Session.Notice.Remedy)] = [
-            (.offline, "No internet", .dismiss), (.notConnected, "No AI is connected", .connect), (.signedOut, "didn’t accept", .signIn),
-            (.limitReached(retryAfter: 600), "10 min", .otherAI), (.noCredit, "no credit", .otherAI), (.unavailable, "isn’t answering", .dismiss),
+            (.offline, "No internet", .dismiss), (.notConnected, "No AI is connected", .connect), (.keyRejected, "didn’t accept", .changeKey),
+            (.limitReached(retryAfter: 600), "10 min", .aiSettings), (.noCredit, "no credit", .aiSettings), (.unavailable, "isn’t answering", .dismiss),
         ]
         for (error, words, remedy) in cases {
             let stage = Stage(error: error)

@@ -4,7 +4,6 @@ public struct OldSettings: Equatable, Sendable {
     public private(set) var profile: Profile
     public private(set) var writesIn: String?
     public private(set) var goesBack: Bool?
-    public private(set) var notNeeded: [String]
 
     public static var file: URL { URL.homeDirectory.appending(path: ".samantha/config.json") }
 
@@ -14,9 +13,6 @@ public struct OldSettings: Equatable, Sendable {
         guard let found = profiles.first(where: { $0.id == id }) ?? profiles.first(where: { $0.id == ProfileStore.standard }) else { return nil }
         profile = found
 
-        let isSetByUser: (String) -> Bool = { old[$0].map { !($0 is NSNull) } ?? false }
-        notNeeded = ["injection_mode", "min_audio_energy", "ai_process_pattern", "ai_window_titles", "ide_focus_commands", "input_device", "output_device"]
-            .filter(isSetByUser)
         writesIn = Self.lines(old["target_app"]).first.map { String($0.prefix(60)) }
         goesBack = Self.flag(old["restore_focus"])
 

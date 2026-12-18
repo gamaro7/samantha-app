@@ -18,6 +18,7 @@ public struct ClaudeBrain: Brain {
 
     private static let endpoint = URL(string: "https://api.anthropic.com/v1/messages")!
     private static let version = "2026-10-21"
+    private static let fallbackBeta = "server-side-fallback-2026-07-01"
     static let maxReplyTokens = 2_048
 
     private let key: @Sendable () throws -> String
@@ -122,19 +123,21 @@ public struct ClaudeBrain: Brain {
         case (.off, .opus), (.lowEffort, _): break
         }
         body["output_config"] = ["effort": "low"]
+        if model != .haiku { body["fallbacks"] = "default" }
         return body
     }
 
     private func request(_ body: [String: Any]) throws -> URLRequest {
-        try EventStream.post(
-            Self.endpoint, body, headers: ["x-api-key": key(), "anthropic-version": Self.version])
+        var headers = ["x-api-key": try key(), "anthropic-version": Self.version]
+        if body["fallbacks"] != nil { headers["anthropic-beta"] = Self.fallbackBeta }
+        return try EventStream.post(Self.endpoint, body, headers: headers)
     }
 
     static func failure(_ status: Int, _ body: Data, _ response: HTTPURLResponse) -> BrainError {
         let error = (try? JSONSerialization.jsonObject(with: body) as? [String: Any])?["error"] as? [String: Any]
         let message = error?["message"] as? String ?? ""
         switch status {
-        case 401, 403: return .signedOut
+        case 401, 403: return .keyRejected
         case 402: return .noCredit
         case 400 where message.contains("credit balance"): return .noCredit
         case 429: return .limitReached(retryAfter: EventStream.retryAfter(response))
@@ -145,7 +148,7 @@ public struct ClaudeBrain: Brain {
 
     static func streamError(_ error: [String: Any]) -> BrainError {
         switch error["type"] as? String {
-        case "authentication_error", "permission_error": .signedOut
+        case "authentication_error", "permission_error": .keyRejected
         case "billing_error": .noCredit
         case "rate_limit_error": .limitReached(retryAfter: nil)
         case "overloaded_error", "api_error", "timeout_error": .unavailable

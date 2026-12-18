@@ -12,11 +12,8 @@ enum TalkBench {
         switch connection {
         case "fake": (brain, name) = (FakeBrain(delay: .milliseconds(delay)), "fake AI, \(delay) ms")
         case "claude": (brain, name) = (try Connections.claude(options), "Claude \(options.string("model", "haiku"))")
-        case "chatgpt":
-            let (chatGPT, model) = try await Connections.chatGPT(options)
-            (brain, name) = (chatGPT, "ChatGPT \(model)")
-        case "deepseek", "openai", "server": (brain, name) = try Connections.compatible(options)
-        default: throw BenchError("Use --connection fake, claude, chatgpt, deepseek, openai or server")
+        case "deepseek", "openai": (brain, name) = try Connections.compatible(options)
+        default: throw BenchError("Use --connection fake, claude, deepseek or openai")
         }
         let questions = try await Questions.load()
         let watched = WatchedBrain(brain: brain), log = watched.log
@@ -66,7 +63,7 @@ enum TalkBench {
         print(String(format: "Words misheard: %.1f%% of %d", percent(errors, words), words))
         print("One or two sentences: \(short) of \(replies). Screenshots asked for: \(looks)")
         if connection != "fake" {
-            let (typical, slow) = ["chatgpt", "server"].contains(connection) ? (3_000.0, 4_500.0) : (2_000.0, 3_000.0)
+            let (typical, slow) = (2_000.0, 3_000.0)
             report("Reply heard, \(name), typical \(Int(typical)) and slow \(Int(slow)) ms",
                    total.typical <= typical && total.slowCase <= slow, total.summary)
         }

@@ -343,8 +343,7 @@ public final class AppModel {
         use(old.profile.id)
         preferences.values.writesIn = old.writesIn
         if let goesBack = old.goesBack { preferences.values.rules.goesBack = goesBack }
-        let rest = old.notNeeded.isEmpty ? "" : " These aren’t needed any more: \(old.notNeeded.formatted())."
-        return "I brought over the settings of the earlier version.\(rest)"
+        return "I brought over your settings from the earlier version."
     }
 
     func delete(_ id: String) throws {
@@ -417,9 +416,9 @@ public final class AppModel {
         case .raiseLimit:
             spent.raiseLimit()
             Task { await session?.dismiss() }
-        case .connect, .signIn, .otherAI:
+        case .connect, .changeKey, .aiSettings:
             Task { await session?.dismiss() }
-            if button == .signIn, let provider = ai.connection?.provider { ai.edit(provider) }
+            if button == .changeKey, let provider = ai.connection?.provider { ai.edit(provider) }
             openSettings(.ai)
         case .dismiss: if problem != nil { problem = nil } else { Task { await session?.dismiss() } }
         case .unmute: setMuted(false)
