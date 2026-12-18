@@ -16,7 +16,7 @@ struct HowItWorks: View {
                 row("moon.zzz", "Say “\(profile.goodbye)”", "\(she.capitalized) goes back to sleep, and also sleeps after \(minutes == 1 ? "a minute" : "\(minutes) minutes") of quiet.")
             }
             Section("While \(she) works") {
-                row("bolt", "Instant commands", "“Scroll down”, “open Safari” or “new tab” happen at once, even without an AI.")
+                row("bolt", "Instant commands", "Said on their own, “scroll down”, “open Safari” or “new tab” happen at once on this Mac. Anything more goes to your AI.")
                 row("hand.raised", "Say “Stop”, or press Esc twice", "\(she.capitalized) stops whatever \(she) is doing. While \(she) is busy, Esc only goes to \(her).")
                 row("checkmark.shield", "\(she.capitalized) asks first", "Sending, deleting, buying or posting waits for your yes.")
                 row("lightbulb", "Teach \(her)", "Say “Remember that my list is the Shopping note in Notes”. Settings, Learned shows what \(she) knows.")
@@ -32,7 +32,7 @@ struct HowItWorks: View {
                         Link("Open the guide", destination: guide)
                     } label: {
                         Text("More help")
-                        Text("Setup, AI choices and privacy, on GitHub")
+                        Text("Every voice command, setup, AI choices and privacy, on GitHub")
                     }
                 }
             }

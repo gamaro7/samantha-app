@@ -22,7 +22,7 @@ Without permissions:
   pictures  --to FOLDER                                         the pill in every state, as images
   icon      --to FOLDER.iconset                                 the app icon at every size, for iconutil
   dmg-background --to FOLDER                                    the disk image window, at 1x and 2x
-  readme-pictures --to FOLDER                                   the animation and the pills shown in the README
+  readme-pictures --to FOLDER                                   the animation, pills and diagrams shown in the README
   network   --connection claude|deepseek|openai                 the round trip to the AI and the connection's speed. Every test that uses an AI starts with it
 
 From the signed developer tool, `make bench-app`. It reads the key saved in Samantha's settings, and needs its own permissions:

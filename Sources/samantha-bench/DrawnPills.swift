@@ -51,6 +51,9 @@ func drawReadmePictures(to folder: URL) throws {
         throw BenchError("The pictures weren't drawn")
     }
     try showcase.write(to: folder.appending(path: "asks-before-sending.png"))
+    guard let states = Diagrams.states(), let flow = Diagrams.howItWorks() else { throw BenchError("The diagrams weren't drawn") }
+    try states.write(to: folder.appending(path: "states.png"))
+    try flow.write(to: folder.appending(path: "how-it-works.png"))
     try drawBanner(to: folder.appending(path: "samantha.gif"))
     let shown = ["setup-1": "characters", "settings-learned": "learned"], store = try Stage.store()
     try inEachLook { name, scheme, _ in

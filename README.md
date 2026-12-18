@@ -54,7 +54,7 @@ Say **“Hey Samantha”** and ask for what you need. She answers out loud, open
 |   |   |
 |---|---|
 | 🎙️ **Talk, or type** | Say “Hey Samantha” or press ⌃⌥ Space. Interrupt her whenever you like, or add to what you asked halfway. |
-| ⚡ **Instant commands** | “Scroll down”, “open Safari”, “new tab” and other everyday commands happen at once, with no AI and no internet. |
+| ⚡ **Instant commands** | “Scroll down”, “open Safari”, “new tab” and other everyday commands, said on their own, happen at once on your Mac, with no AI and no internet. |
 | 🖱️ **Any app** | At every step she sees a picture of the screen and reads its buttons, fields and tabs, then clicks, types and moves between apps. Where an app has nothing to read, she works from the picture. |
 | ✍️ **Writes to your AI tools** | “Tell Claude Code to fix the failing test” goes into Claude Code, Codex, Grok Build, Gemini CLI, Cursor and other AI apps and terminal programs, and she tells you when they answer. |
 | 🛡️ **She asks first** | Sending, deleting, paying and anything else that can't be undone waits for your yes. The riskiest need a click, not just your voice. |
@@ -120,25 +120,19 @@ You don't need to say her name again until she goes to sleep. With a different c
 
 You don't need headphones. She uses the echo cancellation built into macOS, so she doesn't hear herself through the Mac's speakers, and you can talk over her. If loud speakers still make her stop mid-sentence, turn off **Interrupt by talking** in Settings, **Voice**.
 
-```mermaid
-stateDiagram-v2
-    direction LR
-    state "Asks you" as AsksYou
-    Asleep --> Listening: “Hey Samantha”, or ⌃⌥ Space
-    Listening --> Thinking: you pause
-    Listening --> Listening: an instant command
-    Thinking --> Acting: a task
-    Thinking --> Speaking: an answer
-    Acting --> AsksYou: something risky
-    AsksYou --> Acting: your yes
-    Acting --> Paused: you use the mouse or keys
-    Paused --> Acting: Continue
-    Acting --> Speaking: done
-    Speaking --> Listening
-    Listening --> Asleep: “Goodbye Samantha”, or quiet
-```
+<p align="center">
+  <img src="docs/images/states.png" width="100%" alt="Her states. Asleep turns to Listening when you say “Hey Samantha” or press Control Option Space, and back to Asleep on “Goodbye” or after a quiet spell. In Listening an instant command happens at once. When you pause she is Thinking: an answer goes to Speaking, a task to Acting. While Acting, something risky makes her ask you, and your yes lets her go on. Using the mouse or keys pauses her until you say Continue. When the task is done she speaks, then listens again.">
+</p>
 
 ## Voice commands
+
+What you say becomes text on your Mac. Then it goes one of three ways:
+
+| You say | Where it goes |
+|---|---|
+| “Hey Samantha”, “stop”, “skip”, “continue”, “goodbye”, or “switch to Jarvis” | Handled on your Mac. Nothing is sent |
+| One of the [instant commands](#instant-commands) below, on its own | Done on your Mac at once. Nothing is sent |
+| Anything else | Sent to your AI as text, with the screen when she has to act. [Privacy](#privacy) lists exactly what |
 
 ### While she talks or works
 
@@ -152,7 +146,7 @@ stateDiagram-v2
 
 ### Instant commands
 
-These happen at once, without the AI and without the internet. Each still goes through the same safety checks as everything else. Anything that isn't one of these goes to your AI.
+These happen at once, on your Mac, without the AI and without the internet. A sentence counts only when the whole of it is one command. “Please”, “can you”, “now” and “for me” around it are fine, and small mishearings are forgiven. “Open Safari” is an instant command. “Open Safari and search for trains to Florence” is a task, so the whole sentence goes to your AI. Each command still goes through the same safety checks as everything else.
 
 **Scrolling**
 
@@ -214,8 +208,6 @@ These happen at once, without the AI and without the internet. Each still goes t
 | “Switch to Mail”, “focus on Notes” | Brings the app to the front |
 | “Move Safari to the left”, “put Notes on the right side” | Places the window on half the screen |
 | “Full screen”, “maximise Safari”, “minimise this window” | Fills the screen, or hides the window in the Dock |
-
-Small mishearings are forgiven, and “please”, “can you” and “for me” around a command are fine.
 
 ## What to ask her
 
@@ -346,17 +338,9 @@ Fast suits most requests. If a task fails twice, she moves to Smart on her own. 
 
 ## How it works
 
-```mermaid
-flowchart LR
-    Mic([Microphone]) --> VAD[Voice detector] --> Parakeet[Parakeet<br>speech to text]
-    Parakeet --> Instant{Instant<br>command?}
-    Instant -- yes --> Gate
-    Instant -- no --> AI[Your AI<br>with tools]
-    Screen[Controls and a<br>picture of the screen] --> AI
-    AI --> Gate[Safety gate]
-    Gate --> Apps([Your apps])
-    AI --> Kokoro[Kokoro<br>text to speech] --> Speaker([Speaker])
-```
+<p align="center">
+  <img src="docs/images/how-it-works.png" width="100%" alt="On your Mac, the microphone, a voice detector and Parakeet turn your speech into text, and your voice never leaves it. A whole instant command goes straight to the safety gate and your apps. Anything else goes to your AI as text, with her notes, and during a task the screen goes too: its controls and a picture. Your AI sends back steps to take, which pass the safety gate before they reach your apps, and words to say, which Kokoro speaks.">
+</p>
 
 - **Hearing.** A voice detector (Silero) notices speech, and Parakeet turns it into text, both on your Mac. She reads the screen while you finish your sentence, so she is ready when you stop.
 - **Seeing.** She reads the window in front through macOS Accessibility: every button, field, tab and link, numbered, with its place on the screen. With Screen Recording on, a picture of the screen goes with it at each step, 1,600 pixels on its long side, or 1,920 for Claude, so she can find what has no name.
