@@ -46,7 +46,7 @@ struct GeneralPane: View {
         if Updates.repository == nil { return "This copy was built without a place to look for updates" }
         return switch model.updates.state {
         case .checking: "Checking…"
-        case .newer(let version, _): "Version \(version) is available. When it first uses your AI key, macOS asks for your Mac password once: choose Always Allow"
+        case .newer(let version, _): "Version \(version) is available"
         case .failed: "GitHub couldn’t be reached"
         case .upToDate, .unknown: model.updates.checked.map { "Up to date. Checked \($0.formatted(.relative(presentation: .named)))" } ?? "Not checked yet"
         }
