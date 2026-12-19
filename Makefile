@@ -5,6 +5,7 @@ FIXTURE := $(BENCH)/Contents/Resources/FixtureApp.app
 CERT := Samantha Local Signing
 SIGN_ID ?= $(shell security find-identity -v -p codesigning 2>/dev/null | grep -qF '"$(CERT)"' && echo "$(CERT)" || echo -)
 
+VERSION ?= $(shell git describe --tags --abbrev=0 --match 'v*' 2>/dev/null | sed 's/^v//')
 REPOSITORY := $(shell git remote get-url origin 2>/dev/null | sed -nE 's,.*github\.com[:/]([A-Za-z0-9-]+/[A-Za-z0-9._-]+)$$,\1,p' | sed 's/\.git$$//')
 
 .PHONY: app art bench-app cert dmg e2e test test-models scan clean
@@ -18,6 +19,7 @@ app:
 	cp "$$(swift build -c $(CONFIG) --show-bin-path)/samantha-voice" $(APP)/Contents/MacOS/samantha-voice
 	codesign --force --options runtime --sign "$(SIGN_ID)" $(APP)/Contents/MacOS/samantha-voice
 	cp Support/Info.plist $(APP)/Contents/Info.plist
+	@[ -z "$(VERSION)" ] || plutil -replace CFBundleShortVersionString -string "$(VERSION)" $(APP)/Contents/Info.plist
 	@[ -z "$(REPOSITORY)" ] || plutil -insert SamanthaRepository -string "$(REPOSITORY)" $(APP)/Contents/Info.plist
 	cp Profiles/*.json $(APP)/Contents/Resources/Profiles/
 	cp Support/AppIcon.icns $(APP)/Contents/Resources/AppIcon.icns
