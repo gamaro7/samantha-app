@@ -184,6 +184,7 @@ figure{margin:0}
 .screen .pill{position:relative}
 .wide .desk{margin-top:clamp(32px,4vw,48px)}
 .cmds{margin:0}
+.copy>.cmds{margin:22px 0}
 .cmds dt{font-weight:550}
 .cmds dd{margin:0;color:var(--soft);text-align:right}
 .chars{display:grid;gap:28px}

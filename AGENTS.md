@@ -25,6 +25,7 @@ A standalone, open-source voice agent for the Mac, in native Swift. It listens w
 - **Run tests that need Accessibility or Screen Recording from the signed app,** so those permissions aren't given to the terminal.
 - **Confirm before relying on it.** The items under "Not yet confirmed (check)" at the end of section 13 of the plan came from documentation and haven't been tested.
 - **Profiles change style only.** They can't affect safety, permissions, the AI connection or shortcuts.
+- **A new version only when the app's code changes.** Tests, benchmarks, docs and the website never bump the version or make a release.
 - **Commits and pull requests** have no AI attribution lines.
 
 ## Stop and ask the user for
