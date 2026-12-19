@@ -111,6 +111,11 @@ private let builtIn = BuiltInProfiles.folder
         #expect(model.profiles == others + [new])
     }
 
+    @Test func everyLaunchListensForHerNameAgain() {
+        AppModel(try! ProfileStore(builtIn: builtIn)).setMuted(true)
+        #expect(!AppModel(try! ProfileStore(builtIn: builtIn)).isMuted)
+    }
+
     @Test func aPermissionTurnedOffIsAskedForUntilItIsBack() {
         let model = AppModel(try! ProfileStore(builtIn: builtIn)), all = Set(Permission.allCases)
         model.recheckPermissions(all)

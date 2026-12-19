@@ -64,7 +64,7 @@ Programs: `Samantha` is the app. `samantha-voice` runs Kokoro. `samantha-bench` 
 | `needsYou` | The gate asks | An answer, or 20 s, which counts as no |
 | `paused` | The user took over, or a task reached its limits | "Continue", the Continue button, a new request |
 
-Muted is a flag, not a state: the microphone is off and the shortcut types. Problems are notices (section 10).
+Muted is a flag, not a state: the microphone is off and the shortcut types. It lasts until she quits: every launch listens for the wake phrase again, once all three permissions are allowed (the user, 2026-12-19). Problems are notices (section 10).
 
 **Hearing**
 - Parakeet isn't a streaming model, so the utterance is transcribed again every 250 ms, and words two passes agree on are settled.

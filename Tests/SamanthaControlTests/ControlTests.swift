@@ -1,3 +1,4 @@
+import AppKit
 import CoreGraphics
 import Foundation
 import Testing
@@ -5,7 +6,28 @@ import Testing
 @testable import SamanthaControl
 @testable import SamanthaCore
 
+private final class ReadAloud: NSView {
+    nonisolated(unsafe) static var onMain: [Bool] = []
+    override func isAccessibilityElement() -> Bool { true }
+    override func accessibilityRole() -> NSAccessibility.Role? {
+        Self.onMain.append(Thread.isMainThread)
+        return .group
+    }
+}
+
 @Suite struct ControlTests {
+    @MainActor @Test func herOwnWindowsAreReadOnTheMainThread() async {
+        NSApplication.shared.setActivationPolicy(.accessory)
+        NSApp.finishLaunching()
+        let window = NSWindow(contentRect: CGRect(x: -20_000, y: -20_000, width: 40, height: 40), styleMask: .borderless, backing: .buffered, defer: false)
+        (window.isReleasedWhenClosed, window.animationBehavior, window.contentView) = (false, .none, ReadAloud())
+        window.orderFrontRegardless()
+        defer { window.orderOut(nil) }
+        await Task.detached { _ = AXElement.app(getpid()).descendants(limit: 50, within: .seconds(2)).map(\.role) }.value
+        #expect(!ReadAloud.onMain.isEmpty && ReadAloud.onMain.allSatisfy(\.self))
+    }
+
+
     @Test func theAIDoesNothingInAnAppSheNeverLooksAt() {
         let anywhere: [Action] = [.open("Notes"), .wait(milliseconds: 500), .window(app: "1Password", .left)]
         let nowhere: [Action] = [
