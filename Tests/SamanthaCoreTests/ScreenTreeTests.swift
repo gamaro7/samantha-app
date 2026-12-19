@@ -183,6 +183,26 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
         #expect(page.pressed(plain) == plain)
     }
 
+    @Test func anAppInTheDockIsNamedLikeOpeningIt() {
+        var safari = 0, folder = 0, window = 0, script = 0, trash = 0
+        let dock = tree {
+            let list = $0.add(node("AXList", frame: seen))
+            safari = $0.add(node("AXDockItem", "Safari", subrole: "AXApplicationDockItem"), to: list)
+            folder = $0.add(node("AXDockItem", "Downloads", subrole: "AXFolderDockItem"), to: list)
+            window = $0.add(node("AXDockItem", "Notes", subrole: "AXMinimizedWindowDockItem"), to: list)
+            script = $0.add(node("AXDockItem", "install.command", subrole: "AXDocumentDockItem"), to: list)
+            trash = $0.add(node("AXDockItem", "Trash", subrole: "AXTrashDockItem"), to: list)
+        }
+        func click(_ index: Int) -> Decision {
+            var c = context(dock, "Open Safari", app: "Dock", isBrowser: false)
+            c.target = dock.pressedTarget(dock.pressed(index))
+            return gate.decide(.click(x: 5, y: 5, .left), c)
+        }
+        #expect(dock.pressedTarget(dock.pressed(safari))?.label == "Safari")
+        #expect([safari, folder, window].map(click) == [.allow, .allow, .allow])
+        #expect([script, trash].map(click) == [.ask(.unclear), .ask(.unclear)])
+    }
+
     @Test func aHarmlessTitleCantHideWhatAButtonDoes() {
         var x = 0, help = 0, ok = 0
         let page = tree {

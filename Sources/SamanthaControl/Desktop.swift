@@ -15,10 +15,14 @@ struct App: Sendable, Equatable {
 @MainActor
 enum Desktop {
     private static var known: [pid_t: App] = [:]
-    private static let browsers: Set<String> = {
-        let apps = NSWorkspace.shared.urlsForApplications(toOpen: URL(string: "https://example.com")!)
-        return Set(apps.compactMap { Bundle(url: $0)?.bundleIdentifier })
-    }()
+    private static let browserApps = NSWorkspace.shared.urlsForApplications(toOpen: URL(string: "https://example.com")!)
+    private static let browsers = Set(browserApps.compactMap { Bundle(url: $0)?.bundleIdentifier })
+
+    static func browser(for said: String, front: App) -> URL? {
+        let named = NamedApp.mentioned(in: said, among: browserApps.map { $0.deletingPathExtension().lastPathComponent })
+        if let named { return browserApps.first { $0.deletingPathExtension().lastPathComponent == named } }
+        return front.isBrowser ? NSRunningApplication(processIdentifier: front.pid)?.bundleURL : nil
+    }
 
     static func app(_ running: NSRunningApplication) -> App {
         let pid = running.processIdentifier, bundle = running.bundleIdentifier ?? ""
@@ -66,7 +70,7 @@ enum Desktop {
         return apps
     }
 
-    static func open(_ opening: Opening) async throws(Problem) {
+    static func open(_ opening: Opening, in browser: URL? = nil) async throws(Problem) {
         let how = NSWorkspace.OpenConfiguration()
         how.activates = true
         do {
@@ -74,7 +78,13 @@ enum Desktop {
             case .app(let name):
                 guard let url = installed[name] else { throw Problem("I can't find “\(name)”.") }
                 _ = try await NSWorkspace.shared.openApplication(at: url, configuration: how)
-            case .folder(let url), .document(let url), .website(let url), .program(let url), .link(let url):
+            case .website(let url):
+                if let browser {
+                    _ = try await NSWorkspace.shared.open([url], withApplicationAt: browser, configuration: how)
+                } else {
+                    _ = try await NSWorkspace.shared.open(url, configuration: how)
+                }
+            case .folder(let url), .document(let url), .program(let url), .link(let url):
                 _ = try await NSWorkspace.shared.open(url, configuration: how)
             }
         } catch {

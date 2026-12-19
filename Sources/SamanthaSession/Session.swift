@@ -502,7 +502,7 @@ public actor Session {
         let words = Words.normalized(text)
         guard !words.isEmpty else { return }
         let mayBeHers = !byHand && isOverheard, hers = reply?.spoken ?? ""
-        switch Question.answer(text) {
+        switch status.question.map({ $0.answer(text) }) ?? Question.answer(text) {
         case true?: if byHand || !mayBeHers && status.question?.needsHand == false { answer(true) }
         case false?: answer(false)
         case nil where mayBeHers && (EchoCheck.isEcho(heard: text, of: hers) || Set(words).isSubset(of: Words.normalized(hers))): return

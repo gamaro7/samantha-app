@@ -66,14 +66,17 @@ private struct Stage {
         var lines: [String] = []
         var requests: [UserRequest] = []
         var looks = 0, pictures = 0, prepared = 0, canPhotograph = true, canRead = true
-        var answer: (text: String, after: Duration)?
-        func willAnswer(_ text: String, after time: Duration = .zero) { answer = (text, time) }
+        var answer: String?, isAnswerHeld = false, hasAnswered = false
+        func willAnswer(_ text: String, held: Bool = false) { (answer, isAnswerHeld) = (text, held) }
+        func letAnswerGo() { isAnswerHeld = false }
         func prepare() { prepared += 1 }
         func answer() async -> AssistantAnswer? {
-            guard let answer else { return nil }
-            self.answer = nil
-            guard (try? await Task.sleep(for: answer.after)) != nil else { return nil }
-            return AssistantAnswer(name: "Grok Build", text: answer.text)
+            guard let text = answer else { return nil }
+            answer = nil
+            while isAnswerHeld { guard (try? await Task.sleep(for: .milliseconds(5))) != nil else { return nil } }
+            guard !Task.isCancelled else { return nil }
+            hasAnswered = true
+            return AssistantAnswer(name: "Grok Build", text: text)
         }
         var time = Duration.zero
         var screen = Snapshot(app: "Notes", window: "", controls: [.init(1, "button", "New Note"), .init(2, "text field", "Search")])
@@ -1047,6 +1050,17 @@ private struct Stage {
         #expect(await stage.script.asked[1].text.contains("press #1: done"))
     }
 
+    @Test func aYesThatSaysWhatItAllowsLetsTheWorkGoOn() async {
+        let stage = Stage(["press #1\npress #2", #"done "Done.""#])
+        let unclear = Question("Press something on www.youtube.com? I can’t tell what it does.", yes: "Press it", no: "Don’t")
+        await stage.hands.will([.question(unclear) { .done }])
+        await stage.hear("Hey Samantha, find a puppy video")
+        await stage.until("a question") { await stage.log.questions == [unclear.text] }
+        await stage.hear("Yes, you press it.")
+        await stage.until("the end") { await stage.mouth.sentences == ["Done."] }
+        #expect(await stage.hands.lines == ["press #1", "press #2"])
+    }
+
     private static func sending(_ hands: Stage.Hands, _ outcome: ActionOutcome = .done) -> ActionOutcome {
         .question(Question("Send this to Pedro in WhatsApp?", detail: "Hotel Altstadt", yes: "Send", no: "Don’t send")) {
             await hands.add("sent")
@@ -1301,7 +1315,7 @@ private struct Stage {
 
     @Test func sheTellsWhatAnotherAIAnswered() async {
         let stage = Stage([Self.telling, #"say "Grok fixed it.""#, #"say "Sure.""#])
-        await stage.hands.willAnswer("All 12 tests pass now.", after: .milliseconds(50))
+        await stage.hands.willAnswer("All 12 tests pass now.")
         await stage.hear("Hey Samantha, tell Grok to fix the test and send it")
         await stage.speakAll(1)
         await stage.until("the news") { await stage.mouth.sentences == ["Sent.", "Grok fixed it."] }
@@ -1329,14 +1343,16 @@ private struct Stage {
 
     @Test func newsWaitsForAPauseAndWakesHer() async {
         let stage = Stage([Self.telling, #"say "Grok fixed it.""#])
-        await stage.hands.willAnswer("Done.", after: .milliseconds(60))
+        await stage.hands.willAnswer("Done.", held: true)
         await stage.hear("Hey Samantha, tell Grok to fix the test and send it")
         await stage.speakAll(1)
         await stage.state(.listening)
         await stage.session.setMuted(true)
         await stage.state(.asleep)
         await stage.session.heard(.started)
-        try? await Task.sleep(for: .milliseconds(400))
+        await stage.hands.letAnswerGo()
+        await stage.until("the answer") { await stage.hands.hasAnswered }
+        try? await Task.sleep(for: .milliseconds(300))
         #expect(await stage.script.asked.count == 1, "Someone is speaking")
         await stage.session.heard(.nothing)
         await stage.until("the news") { await stage.mouth.sentences.last == "Grok fixed it." }
@@ -1345,12 +1361,13 @@ private struct Stage {
     @Test func stopAlsoEndsTheWaiting() async {
         for isStop in [true, false] {
             let stage = Stage([Self.telling, #"say "Grok fixed it.""#])
-            await stage.hands.willAnswer("Done.", after: .milliseconds(80))
+            await stage.hands.willAnswer("Done.", held: true)
             await stage.hear("Hey Samantha, tell Grok to fix the test and send it")
             await stage.speakAll(1)
             await stage.state(.listening)
             if isStop { await stage.session.stop() } else { await stage.session.sleep() }
-            try? await Task.sleep(for: .milliseconds(400))
+            await stage.hands.letAnswerGo()
+            try? await Task.sleep(for: .milliseconds(300))
             #expect(await stage.script.asked.count == 1)
         }
     }
