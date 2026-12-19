@@ -29,6 +29,23 @@
 
 Say **“Hey Samantha”** and ask: she answers out loud, works in your apps, and asks before anything risky. She hears and speaks on your Mac, and thinks with Claude, DeepSeek or OpenAI, using your own API key.
 
+## Contents
+
+- [What she does](#what-she-does)
+- [Install](#install)
+- [Setup](#setup)
+- [Talking to her](#talking-to-her)
+- [Instant commands](#instant-commands)
+- [Asking for tasks](#asking-for-tasks)
+- [She asks first](#she-asks-first)
+- [Characters](#characters)
+- [Choosing an AI](#choosing-an-ai)
+- [Privacy and memory](#privacy-and-memory)
+- [Troubleshooting](#troubleshooting)
+- [Build from source](#build-from-source)
+- [Where she started](#where-she-started)
+- [Licence](#licence)
+
 ## What she does
 
 - **Talk or type.** Say “Hey Samantha” or press ⌃⌥ Space, and interrupt her any time.
