@@ -26,9 +26,15 @@ Results and how to run each test: [BENCHMARKS.md](../BENCHMARKS.md). The plan: `
   - The release workflow checks the certificate's SHA-256 fingerprint on the app and the disk image.
   - The local-network permission is gone from `Info.plist`.
 
+- **Watch benchmarks, after 1.0 step 4, written ahead of their turn:** `watch-traces` compares ways to notice that a watched window has finished, over made-up traces, and `watch` reads real dummy-app windows. Results in BENCHMARKS, section 2.
+  - On realistic traces one rule makes no mistake in 3,000 runs: an app has finished when its working sign is gone and it has been quiet 3 s, or quiet 45 s if it never showed a sign. Asking, closing and quitting are told apart from finishing. But the 45 s sits just above the traces' longest pause, 40 s, and the variants built to break it do: a sign that vanishes while the app works, a Stop button that stays, a last line that reads like status, and silences over 45 s. How real apps behave decides the rule, so it needs recordings of real apps first.
+  - For videos, Replay or a new title, outside a labelled ad, made no mistake on any kind. The time reaching the length is fooled by unlabelled ads.
+  - Proposals, not yet benchmarked: "stalled", told when a working sign shows and nothing has changed for 45 s, and "started again", when a finished window changes.
+  - **A locked screen shows no window contents.** Every app's windows hold only their menu bar to Accessibility while the Mac is locked, so a watch can't read anything then. The plan has her read every few seconds and send a notification while the screen is locked. That needs the user's decision: pause watches while locked and catch up on unlock, or something else.
+
 ## 2. Next step
 
-1. The plan's section "After 1.0", in its order: long-job benchmarks, plan and progress, one yes for a listed batch, watches and reminders in the background. Every new system is stress-tested with benchmarks before it is built. The benchmarks for all four are written first, and the runs that need no AI go first. The DeepSeek runs wait for one Keychain approval of the new test app.
+1. The plan's section "After 1.0", in its order. Step 1's benchmarks are written and pass with the stand-in. Its DeepSeek runs wait for one Keychain approval of the test app, and step 2 is designed only after they have run: `longjobs --connection deepseek --runs 3`, then with `--rounds 100 --minutes 30`, with `--plan-first`, and `--cases g,h,i,j,k` for step 3. Step 4's benchmarks are written; `watch` needs an unlocked screen, then recordings of real apps and players working.
 2. The user tests the release on the real apps: WhatsApp and the Jarvis tasks from the first sessions, goodbyes, Esc twice, the shortcut, and the 20 tasks. Findings come back here.
 
 ## 3. Phases

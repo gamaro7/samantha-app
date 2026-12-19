@@ -24,6 +24,8 @@ Without permissions:
   dmg-background --to FOLDER                                    the disk image window, at 1x and 2x
   readme-pictures --to FOLDER                                   the animation, pills and diagrams shown in the README
   network   --connection claude|deepseek|openai                 the round trip to the AI and the connection's speed. Every test that uses an AI starts with it
+  watch-traces [--runs 1000] [--seed 1] [--recorded FILE] [--show all]
+                                                                ways to notice that a watched window has finished, replayed over simulated runs or recorded ones
 
 From the signed developer tool, `make bench-app`. It reads the key saved in Samantha's settings, and needs its own permissions:
   ai        --connection deepseek|openai [--model fast|smart] [--picture FILE]
@@ -44,6 +46,8 @@ From the signed developer tool, `make bench-app`. It reads the key saved in Sama
   seeing    --connection … [--model …] [--times 2] [--save FOLDER] [--show all]
                                                                 the AI works the dummy app from real screenshots
   probe     [--app NAME] [--dump]                               find, fill and check the input of other apps
+  watch     [--minutes 24] [--seed 1] [--save FILE] [--rounds 1,2] [--show reads]
+                                                                watches windows of the dummy app behind, covered, minimised and hidden, only reading them
 
   --connection fake [--delay MS]                                a stand-in AI with no key, to check a test runs
   --log FILE                                                    write the results to a file
@@ -93,6 +97,8 @@ do {
             try await SeeingBench.run(options)
         }
     case "probe": try await AppProbe.run(options)
+    case "watch": EndToEnd.start { try await WatchBench.run(options) }
+    case "watch-traces": try await WatchTraceBench.run(options)
     case "echo":
         CueWindow.open { cue in
             do {
