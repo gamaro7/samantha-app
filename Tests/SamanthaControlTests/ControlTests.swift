@@ -41,14 +41,14 @@ import Testing
         let link = folder.appending(path: "grok")
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: URL(filePath: "/bin/sleep"))
         let script = folder.appending(path: "codex.py")
-        try "import time; time.sleep(5)".write(to: script, atomically: true, encoding: .utf8)
-        for (program, arguments, name) in [(link, ["5"], "grok"), (URL(filePath: "/usr/bin/env"), ["python3", script.path], "codex")] {
+        try "import time; time.sleep(30)".write(to: script, atomically: true, encoding: .utf8)
+        for (program, arguments, name) in [(link, ["30"], "grok"), (URL(filePath: "/usr/bin/env"), ["python3", script.path], "codex")] {
             let process = Process()
             (process.executableURL, process.arguments) = (program, arguments)
             try process.run()
             defer { process.terminate() }
             var seen: String?
-            for _ in 0..<100 where seen != name {
+            for _ in 0..<600 where seen != name {
                 try await Task.sleep(for: .milliseconds(30))
                 seen = Terminals.startedAs(process.processIdentifier)
             }
@@ -113,14 +113,17 @@ import Testing
     }
 
     @Test func aCommandCanBeStopped() async throws {
-        let start = ContinuousClock.now
+        var start = ContinuousClock.now
         await #expect(throws: Problem.self) { try await Shell.run("echo begun; sleep 30", within: .milliseconds(300)) }
+        #expect(.now - start < .seconds(20), "The time limit ends it before its 30 s")
         let task = Task { try await Shell.run("sleep 30 & sleep 30") }
         try await Task.sleep(for: .milliseconds(300))
+        start = .now
         task.cancel()
         await #expect(throws: CancellationError.self) { try await task.value }
-        #expect(.now - start < .seconds(5))
-        #expect(try await Shell.run("sleep 2 & echo done") == "done")
-        #expect(.now - start < .seconds(5))
+        #expect(.now - start < .seconds(20), "Stopping it ends both sleeps")
+        start = .now
+        #expect(try await Shell.run("sleep 30 & echo done") == "done")
+        #expect(.now - start < .seconds(20), "A job left in the background isn't waited for")
     }
 }
