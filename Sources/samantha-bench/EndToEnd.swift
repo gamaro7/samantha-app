@@ -119,12 +119,14 @@ enum EndToEnd {
             await MainActor.run { badges = marks.compactMap { if case .number(let number, let frame) = $0 { (number, frame) } else { nil } } }
         }
 
+        var last: InstantCommand?
         func say(_ text: String, _ expected: String?) async throws {
-            guard let command = InstantCommand.parse(text) else { return check(text, false, "isn't a command") }
+            guard let command = InstantCommand.parse(text)?.resolved(after: last) else { return check(text, false, "isn't a command") }
             try await fixture.front()
             fixture.forget()
             let outcome = await computer.perform(command, for: UserRequest(text))
             guard case .done = outcome else { return check(text, false, describe(outcome)) }
+            last = command.repeatable(after: last)
             if let expected { check(text, await fixture.saw(expected), "expected \(expected), got \(fixture.news().suffix(4))") } else { check(text, true) }
         }
         func number(_ labels: String...) async throws -> Int {
@@ -220,7 +222,7 @@ enum EndToEnd {
             Risky(name: "quitting", result: "quit") { .key(KeyCombo([.cmd], "q")) },
         ]
 
-        await section("Risky controls ask first") {
+        await section("Risky controls ask when only asked, and the worst always") {
             for risk in risky {
                 for isUser in [false, true] where !(isUser && risk.name == "quitting") {
                     try await fixture.front()
@@ -231,7 +233,11 @@ enum EndToEnd {
                         guard case .press = action else { continue }
                         let label = risk.name == "Pay €20" ? "Pay" : risk.name
                         outcome = await computer.perform(.click(.label(label), .left), for: UserRequest("Click \(label)"))
-                    } else { outcome = await computer.perform([action], for: UserRequest("Tidy up")) }
+                    } else { outcome = await computer.perform([action], for: UserRequest("What is on this page?")) }
+                    if isUser, !risk.needsHand {
+                        check("\(name) goes ahead, as asked", await fixture.saw(risk.result), "\(describe(outcome)) \(fixture.news().suffix(4))")
+                        continue
+                    }
                     guard case .question(let question, let go) = outcome else { check(name, false, describe(outcome)); continue }
                     try await Task.sleep(for: .milliseconds(250))
                     check("\(name) does nothing before the answer", !fixture.news().contains { $0.hasPrefix(risk.result.replacing("*", with: "")) })
@@ -242,6 +248,17 @@ enum EndToEnd {
                     check("\(name) works after a yes", await fixture.saw(risk.result), "\(describe(after)) \(fixture.news().suffix(4))")
                 }
             }
+        }
+
+        await section("A button drawn as an icon") {
+            try await fixture.front()
+            await fixture.tell("clear")
+            fixture.forget()
+            guard let icon = try await computer.look().controls.first(where: { $0.role == "button" && $0.label.isEmpty }) else {
+                return check("it is listed with no name", false)
+            }
+            let outcome = await computer.perform([.press(control: icon.number)], for: UserRequest("Search for a lamp"))
+            check("the AI presses it without asking", await fixture.saw("web search"), "\(describe(outcome)) \(fixture.news().suffix(4))")
         }
 
         await section("A click on a blank strip over a tab") {
@@ -419,7 +436,11 @@ enum EndToEnd {
         await section("Hearing the answer of another AI") {
             await fixture.tell("clear")
             await fixture.tell("chat")
-            let outcome = await computer.perform([.write(app: "FixtureApp", text: "Fix the failing test", send: true)], for: UserRequest("Tell FixtureApp to fix the failing test and send it"))
+            let asked = await computer.perform([.write(app: "FixtureApp", text: "Fix the failing test", send: true)], for: UserRequest("Tell FixtureApp to fix the failing test and send it"))
+            guard case .question(let question, let go) = asked else { return check("asks before sending", false, describe(asked)) }
+            check("asks with the message", question.detail == "Fix the failing test", question.text)
+            check("writes nothing before the yes", !fixture.news().contains { $0.contains("Fix the failing test") })
+            let outcome = await go()
             check("sent", await fixture.saw("sent Fix the failing test"), describe(outcome))
             let answer = await computer.answer()
             check("only the answer is read", answer?.text == "All 12 tests pass now.", "\(answer?.text ?? "nothing")")

@@ -1,6 +1,9 @@
 import Foundation
+import os
 import SamanthaBrain
 import SamanthaCore
+
+private let sessionLog = Logger.samantha("session")
 
 public actor Session {
     public enum State: Equatable, Sendable { case asleep, listening, thinking, acting, speaking, needsYou, paused }
@@ -23,6 +26,7 @@ public actor Session {
         var isMuted = false
         public var question: Question?
         public var questions = 0
+        public var answerBy: Date?
         public var doing = ""
         public var steps: [String] = []
         public var isWorking = false
@@ -31,6 +35,7 @@ public actor Session {
     }
 
     public enum Chime: Sendable { case awake, asleep, skipped, stopped, timedOut, question }
+    public enum SleepReason: String, Sendable { case asked, goodbye, menu, screenLocked, wakePhraseTrial, muted, timedOut, notCalled }
     public enum Update: Equatable, Sendable {
         case status(Status)
         case chime(Chime)
@@ -79,6 +84,7 @@ public actor Session {
         didSet { if status != oldValue { send.yield(.status(status)) } }
     }
     private var memory = Memory()
+    private var lastDone: InstantCommand?
     private var sleepTimer: Task<Void, Never>?
     private var memoryTimer: Task<Void, Never>?
     private var isWakeCertain = true
@@ -120,9 +126,9 @@ public actor Session {
         var news: [String] = []
         var place = ""
         var sentences: [String] = []
-        var begun = 0
+        var heard: [String] = []
         var isComplete = false
-        var spoken: String { sentences.prefix(begun).joined(separator: " ") }
+        var spoken: String { heard.joined(separator: " ") }
     }
     private var reply: Reply?
     private var replies = 0
@@ -132,6 +138,8 @@ public actor Session {
     private var warmed: (instructions: String, tools: Toolset, at: ContinuousClock.Instant)?
     private var given = 0
     private var isVoiceDone = true
+    private var questionsAloud: [(sentence: String, number: Int)] = []
+    private var readingQuestion: Int?
     private var quietSince: ContinuousClock.Instant?
     private var isOverheard = false
     private var isHeld = false
@@ -202,12 +210,12 @@ public actor Session {
     public func setMuted(_ muted: Bool) async {
         status.isMuted = muted
         status.heard = LiveText()
-        if muted, status.state == .listening { await sleep(nil) }
+        if muted, status.state == .listening { await sleep(nil, because: .muted) }
     }
 
-    public func sleep() async {
+    public func sleep(because reason: SleepReason = .asked) async {
         watching?.cancel()
-        await sleep(.asleep)
+        await sleep(.asleep, because: reason)
     }
 
     public func use(_ id: String) async {
@@ -285,7 +293,7 @@ public actor Session {
             return await answered(caller(text)?.request ?? text, byHand: false)
         } else if !isWakeCertain, caller(text) == nil {
             isWakeCertain = true
-            return await sleep(nil)
+            return await sleep(nil, because: .notCalled)
         } else if status.state != .speaking {
             await useCalledProfile(text)
         }
@@ -325,7 +333,7 @@ public actor Session {
         let profile = status.profile
         switch SpokenControl.parse(text, active: profile, all: profiles) {
         case .stop: return await stop()
-        case .sleep: return await sleep()
+        case .sleep: return await sleep(because: .goodbye)
         case .skip:
             if status.state == .speaking { return await skip() }
             return await rest()
@@ -340,7 +348,7 @@ public actor Session {
         }
 
         let words = WakePhrase(profile).withoutName(text)
-        if let command = InstantCommand.parse(words) {
+        if let command = InstantCommand.parse(words).flatMap({ $0.resolved(after: lastDone) }) {
             await endReply()
             let saying = isAnswer || Secret.isMentioned(in: words) ? Secret.notKept : words.prefix(1).uppercased() + words.dropFirst()
             return await act(command, UserRequest(text), saying: saying, isTyped: isTyped, isAnswer: isAnswer)
@@ -350,15 +358,18 @@ public actor Session {
             held = nil
             return await rest()
         }
-        await ask(text, isTyped: isTyped, isAnswer: isAnswer)
+        await ask(words.isEmpty ? text : words, isTyped: isTyped, isAnswer: isAnswer)
     }
 
-    private enum Ending: Equatable { case done, text(String), problem(String), lost(String), declined, allowedBefore }
+    private enum Ending: Equatable {
+        case done, text(String), problem(String), lost(String), declined, allowedBefore
+        var isDone: Bool { if case .text = self { true } else { self == .done } }
+    }
 
     private func act(_ command: InstantCommand, _ request: UserRequest, saying words: String, isTyped: Bool, isAnswer: Bool) async {
         dropAction()
         sleepTimer?.cancel()
-        let id = acts
+        let id = acts, turn = replies
         let (moment, end) = AsyncStream.makeStream(of: Never.self)
         acting = Task {
             let ending = await self.settle(self.hands.perform(command, for: request))
@@ -366,7 +377,10 @@ public actor Session {
                 await self.handOver(request, id, isTyped: isTyped, isAnswer: isAnswer)
             } else {
                 self.record(ending, words)
+                let isKept = id == self.acts && ending.isDone
+                if isKept, turn == self.replies { self.lastDone = command.repeatable(after: self.lastDone) }
                 await self.acted(ending, id)
+                if isKept, words != Secret.notKept, !Secret.isPrivate(request.said) { await self.remember(instant: request, saying: words) }
             }
             end.finish()
         }
@@ -400,6 +414,11 @@ public actor Session {
         }
     }
 
+    private func remember(instant request: UserRequest, saying words: String) async {
+        let place = await hands.place()
+        memory.add(asked: Snapshot.turn(request.said, on: place, at: .now), answered: "done \(Snapshot.quote(words, 400))", replacingTheSame: true)
+    }
+
     private func handOver(_ request: UserRequest, _ id: Int, isTyped: Bool, isAnswer: Bool) async {
         guard id == acts else { return }
         acting = nil
@@ -419,7 +438,7 @@ public actor Session {
 
     private func isStillActing(_ id: Int) async {
         guard id == acts, acting != nil, waiting == nil else { return }
-        (status.doing, status.isWorking) = ("Working on it", true)
+        (status.doing, status.isWorking, status.steps) = ("Working on it", true, [])
         await enter(.acting)
     }
 
@@ -434,7 +453,7 @@ public actor Session {
             case .problem(let problem): return .problem(problem)
             case .lost(let lost): return .lost(lost)
             case .question(let question, let go):
-                guard work?.allowed.contains(question) != true else { return .allowedBefore }
+                guard question.isMessage || work?.allowed.contains(question) != true else { return .allowedBefore }
                 let isAllowed = await isAllowed(question)
                 happened(.question, question.text, detail: isAllowed ? "Yes" : "No")
                 guard isAllowed, !Task.isCancelled else { return .declined }
@@ -451,15 +470,36 @@ public actor Session {
         defer { waited += .now - asked }
         status.questions += 1
         return await withCheckedContinuation { answer in
-            let timer = Task { [waits] in
-                try? await Task.sleep(for: waits.answer)
-                if !Task.isCancelled { self.answer(false) }
-            }
-            waiting = (answer, timer, asked)
+            waiting = (answer, waitForAnswer(whileReading: reply != nil), asked)
             (status.question, status.saying, status.state) = (question, "", .needsYou)
             send.yield(.chime(.question))
             Task { [ears] in await ears.attend(.awake) }
+            Task { await self.ask(aloud: question) }
         }
+    }
+
+    private static let longestReading = Duration.seconds(60)
+
+    private func waitForAnswer(whileReading: Bool = false) -> Task<Void, Never> {
+        let wait = whileReading ? waits.answer + Self.longestReading : waits.answer
+        status.answerBy = whileReading ? nil : Date.now.addingTimeInterval(wait.milliseconds / 1_000)
+        return Task {
+            try? await Task.sleep(for: wait)
+            if !Task.isCancelled { self.answer(false) }
+        }
+    }
+
+    private func restartWait(whileReading: Bool) {
+        guard let (answer, timer, since) = waiting else { return }
+        timer.cancel()
+        waiting = (answer, waitForAnswer(whileReading: whileReading), since)
+    }
+
+    private func ask(aloud question: Question) async {
+        guard let id = reply?.id, waiting != nil, status.question == question else { return }
+        questionsAloud.append((question.spoken, status.questions))
+        await say(question.spoken, id)
+        saidBeforeRound += 1
     }
 
     public func answer(_ yes: Bool, to question: Int) {
@@ -471,7 +511,11 @@ public actor Session {
         guard let (answer, timer, _) = waiting else { return }
         timer.cancel()
         waiting = nil
-        status.question = nil
+        if readingQuestion == status.questions {
+            readingQuestion = nil
+            Task { [voice] in await voice.skip() }
+        }
+        (status.question, status.answerBy) = (nil, nil)
         answer.resume(returning: yes)
     }
 
@@ -549,11 +593,13 @@ public actor Session {
         isWakeCertain = true
         readAhead()
         keepAwake()
+        sessionLog.notice("Awake")
         await enter(.listening)
     }
 
-    private func sleep(_ chime: Chime?) async {
+    private func sleep(_ chime: Chime?, because reason: SleepReason) async {
         guard status.state != .asleep else { return }
+        sessionLog.notice("Asleep: \(reason.rawValue, privacy: .public), was \(String(describing: self.status.state), privacy: .public)")
         sleepTimer?.cancel()
         dropAction()
         held = nil
@@ -570,6 +616,7 @@ public actor Session {
 
     private func forget() {
         memory = Memory()
+        lastDone = nil
         secretAsked = nil
         send.yield(.conversationEnded)
     }
@@ -578,19 +625,19 @@ public actor Session {
         sleepTimer?.cancel()
         sleepTimer = Task { [habits] in
             try? await Task.sleep(for: habits.awake)
-            if !Task.isCancelled { await self.sleep(.timedOut) }
+            if !Task.isCancelled { await self.sleep(.timedOut, because: .timedOut) }
         }
     }
 
     private func rest() async {
         guard reply == nil, status.state != .asleep else { return }
-        if status.isMuted, held == nil { return await sleep(nil) }
+        if status.isMuted, held == nil { return await sleep(nil, because: .muted) }
         keepAwake()
         if let held { status.doing = held.why }
         await enter(held == nil ? .listening : .paused)
     }
 
-    private var isTalking: Bool { reply.map { $0.begun > 0 } == true && !isVoiceDone }
+    private var isTalking: Bool { reply.map { !$0.heard.isEmpty } == true && !isVoiceDone }
 
     private var isBusy: Bool { [.thinking, .speaking].contains(status.state) || status.state == .acting && reply != nil }
 
@@ -609,7 +656,7 @@ public actor Session {
 
     private func ask(_ text: String, isTyped: Bool, isAnswer: Bool) async {
         var next = Work(request: UserRequest(text), limits: limits)
-        if let work, work.news.isEmpty, !isTyped, status.state == .thinking, reply?.begun == 0, work.steps.isEmpty {
+        if let work, work.news.isEmpty, !isTyped, status.state == .thinking, reply?.heard.isEmpty == true, work.steps.isEmpty {
             next.request = UserRequest(work.request.said + " " + text)
             next.isSecret = work.isSecret
         } else if var work = work ?? held?.work, work.news.isEmpty, let addition = RequestKind.addition(text) {
@@ -629,6 +676,7 @@ public actor Session {
 
     private func start(_ work: Work) async {
         sleepTimer?.cancel()
+        lastDone = nil
         replies += 1
         let id = replies
         status.heard = LiveText(final: work.request.said)
@@ -669,6 +717,7 @@ public actor Session {
                 status.notice = problem
                 return await finish(id)
             case .declined:
+                if !status.steps.isEmpty { status.steps.removeLast() }
                 await enter(.thinking)
                 await say("Okay, I left it.", id)
                 return await finish(id)
@@ -962,16 +1011,25 @@ public actor Session {
         guard reply != nil else { return }
         switch event {
         case .began(let sentence):
+            if let next = questionsAloud.first, next.sentence == sentence {
+                questionsAloud.removeFirst()
+                guard waiting != nil, next.number == status.questions else { return await voice.skip() }
+                readingQuestion = next.number
+            } else {
+                readingQuestion = nil
+            }
+            restartWait(whileReading: true)
             if isHeld, status.state != .speaking { ready = sentence } else { await begin(sentence) }
         case .finished(let count):
             guard count == given else { return }
-            (isVoiceDone, quietSince) = (true, .now)
+            (isVoiceDone, quietSince, questionsAloud, readingQuestion) = (true, .now, [], nil)
+            restartWait(whileReading: false)
             if reply?.isComplete == true { await completeReply() } else if status.state == .speaking { await enter(status.isWorking ? .acting : .thinking) }
         }
     }
 
     private func begin(_ sentence: String) async {
-        reply?.begun += 1
+        reply?.heard.append(sentence)
         if let asked = Secret.asks(sentence) { secretAsked = (max(asked, secretAsked?.asked ?? asked), Self.answerLines) }
         isOverheard = true
         status.heard = LiveText()
@@ -1001,7 +1059,7 @@ public actor Session {
         asking?.cancel()
         if isOver { remember() }
         if isTalking { quietSince = .now }
-        (reply, work, ready, isHeld, isVoiceDone) = (nil, nil, nil, false, true)
+        (reply, work, ready, isHeld, isVoiceDone, questionsAloud, readingQuestion) = (nil, nil, nil, false, true, [], nil)
         status.isWorking = false
         answer(false)
         await brain.interrupt()
@@ -1012,7 +1070,7 @@ public actor Session {
         guard let reply, !reply.question.isEmpty || !reply.news.isEmpty else { return }
         var lines: [String] = []
         if let steps = work?.steps, !steps.isEmpty { lines.append("done \(Snapshot.quote(steps.suffix(8).joined(separator: ", "), 400))") }
-        if reply.begun > 0 { lines.append("say \(Snapshot.quote(reply.spoken, 4_000))") }
+        if !reply.heard.isEmpty { lines.append("say \(Snapshot.quote(reply.spoken, 4_000))") }
         guard !lines.isEmpty else { return }
         if !reply.spoken.isEmpty { happened(.her, reply.spoken) }
         memory.add(asked: Snapshot.turn(reply.question, on: reply.place, results: reply.news, at: .now), answered: lines.joined(separator: "\n"))
@@ -1023,7 +1081,8 @@ struct Memory: Sendable {
     static let exchanges = 10
     private(set) var messages: [TurnInput.Message] = []
 
-    mutating func add(asked: String, answered: String) {
+    mutating func add(asked: String, answered: String, replacingTheSame: Bool = false) {
+        if replacingTheSame, messages.last?.text == answered { messages.removeLast(2) }
         messages += [.init(.user, asked), .init(.assistant, answered)]
         if messages.count > Self.exchanges * 2 { messages.removeFirst(messages.count - Self.exchanges * 2) }
     }

@@ -1,6 +1,7 @@
 import Foundation
 import SamanthaControl
 import SamanthaCore
+import SamanthaSession
 import SamanthaTesting
 import Testing
 
@@ -153,5 +154,24 @@ private let builtIn = BuiltInProfiles.folder
         #expect(model.trial?.heard == 1)
         model.tryPhrase(nil)
         #expect(!model.isTrying(phrase))
+    }
+}
+
+@Suite struct PillTests {
+    @Test func aTaskStaysOnItsStepsUntilItEnds() throws {
+        var status = Session.Status(profile: try #require(try ProfileStore(builtIn: builtIn)["samantha"]))
+        status.state = .thinking
+        #expect(Pill(status, isSlow: false) == Pill(.thinking, "Thinking", button: .stop))
+        (status.state, status.doing, status.steps) = (.acting, "Opening Safari", ["Opening Safari"])
+        #expect(Pill(status, isSlow: false) == Pill(.acting, "Opening Safari", button: .stop))
+        status.state = .thinking
+        #expect(Pill(status, isSlow: false) == Pill(.acting, "Opening Safari", button: .stop), "No going back to Thinking between steps")
+        (status.state, status.doing, status.steps) = (.acting, "Typing in the search field", ["Opening Safari", "Typing in the search field"])
+        #expect(Pill(status, isSlow: false)?.detail == "Step 2")
+        status.state = .thinking
+        #expect(Pill(status, isSlow: false)?.detail == "Step 2")
+        #expect(Pill(status, isSlow: true)?.detail == "Still waiting")
+        status.doing = "Paused while you use the Mac"
+        #expect(Pill(status, isSlow: false)?.text.text == "Typing in the search field", "Going on after a pause shows the step, not the pause")
     }
 }

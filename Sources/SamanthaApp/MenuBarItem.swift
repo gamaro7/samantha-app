@@ -74,7 +74,7 @@ final class MenuBarItem: NSObject, NSMenuDelegate {
             _ = add(model.microphone)
         }
         menu.addItem(.separator())
-        if model.status.state != .asleep { _ = add("Go to sleep") { model.sleep() } }
+        if model.status.state != .asleep { _ = add("Go to sleep") { model.sleep(because: .menu) } }
         _ = add(model.isMuted ? "Unmute" : "Mute", key: "m") { model.setMuted(!model.isMuted) }
         _ = add("Type a request…", key: "t", model.isReady ? { model.shortcut(.type) } : nil)
         let profiles = NSMenu()

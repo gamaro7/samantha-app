@@ -15,6 +15,13 @@ extension InstantCommand {
         }
     }
 
+    public func repeatable(after last: InstantCommand?) -> InstantCommand? {
+        switch self {
+        case .showNumbers, .hideNumbers: last
+        default: isByNumber ? nil : self
+        }
+    }
+
     public func plan(on screen: Snapshot) -> InstantPlan {
         switch self {
         case .scroll(let direction, let amount): return .act([.scroll(control: nil, direction, pixels: amount.pixels)])

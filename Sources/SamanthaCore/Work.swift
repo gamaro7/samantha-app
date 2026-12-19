@@ -26,6 +26,7 @@ public struct WorkLimits: Sendable {
 public enum RequestKind {
     private static let openings: Set<String> = [
         "please", "can", "could", "would", "will", "you", "now", "just", "okay", "ok", "and", "then", "also", "i", "want", "need", "to", "let's", "lets", "go", "ahead", "help", "me",
+        "so", "um", "uh", "well", "oh", "alright", "right", "hey",
     ]
     private static let verbs: Set<String> = [
         "open", "click", "press", "type", "write", "scroll", "select", "choose", "pick", "send", "reply", "respond", "fill", "search", "find", "play", "pause", "close",
@@ -49,14 +50,54 @@ public enum RequestKind {
         return words.contains(where: places.contains)
     }
 
+    private static let fillers = openings.union(["hi", "hello", "sorry", "hmm", "hm", "like", "yes", "yeah", "sure", "i'd", "quickly"]).subtracting(["go"])
+    private static let acting = verbs.subtracting(["show", "read", "summarize", "summarise", "check", "look", "order"])
+        .union([
+            "go", "visit", "watch", "listen", "join", "follow", "subscribe", "share", "call", "text", "email", "ask", "quit", "exit", "publish", "merge", "push",
+            "deploy", "install", "accept", "approve", "allow", "confirm", "continue", "agree", "invite", "forward", "comment", "block", "mute", "connect",
+            "do", "try", "finish", "keep", "redo", "undo", "restart", "shut", "message", "ping", "answer", "tap", "hit", "launch", "let", "tell",
+        ])
+    private static let unlessAsking: Set<String> = ["tell", "let", "find", "try"]
+    private static let politely: Set<String> = ["can", "could", "would", "will"]
+    private static let doneThings: Set<String> = ["it", "that", "this", "so", "again"]
+    private static let askingNext: Set<String> = [
+        "me", "us", "what", "how", "why", "who", "where", "when", "if", "whether", "about", "out", "to", "you", "i", "we", "they", "these", "those", "not",
+    ]
+
+    public static func onlyAsks(_ request: String) -> Bool {
+        !request.matches(of: /[^!?;\n]+?(?:[!?;\n]|\.(?=\s|$)|$)/).contains { match in
+            let sentence = String(match.output), words = Words.normalized(sentence)
+            guard sentence.hasSuffix("?") else { return words.split { $0 == "and" || $0 == "then" }.contains(where: acts) }
+            let start = words.drop { fillers.contains($0) && !politely.contains($0) }
+            guard let first = start.first, politely.contains(first), start.dropFirst().first == "you" else { return false }
+            return acts(start.dropFirst(2))
+        }
+    }
+
+    private static func acts(_ clause: ArraySlice<String>) -> Bool {
+        let words = clause.drop(while: fillers.contains)
+        guard let first = words.first, acting.contains(first) else { return false }
+        let next = words.dropFirst().first
+        switch first {
+        case "do": return next.map(doneThings.contains) == true
+        case "go": return next.map { !["through", "over"].contains($0) } ?? true
+        default: return !unlessAsking.contains(first) || next.map(askingNext.contains) != true
+        }
+    }
+
     private static let promises: [[String]] = [
         ["i'll"], ["i", "will"], ["let", "me"], ["i'm", "going", "to"], ["on", "it"], ["right", "away"], ["coming", "right", "up"],
         ["one", "moment"], ["just", "a", "moment"], ["give", "me", "a"], ["opening"], ["checking"], ["looking"], ["sending"],
     ]
 
+    private static let leads: Set<String> = ["sure", "okay", "ok", "alright", "right", "so", "now", "yes", "yeah", "i'm", "and", "then", "just", "still"]
+    private static let doingOnScreen: Set<String> = [
+        "scrolling", "clicking", "pressing", "typing", "searching", "switching", "closing", "selecting", "pasting", "copying", "dragging", "tapping", "navigating",
+    ]
+
     public static func promises(_ spoken: String) -> Bool {
         let words = Words.normalized(spoken)
-        return promises.contains { Words.appears($0, in: words) }
+        return promises.contains { Words.appears($0, in: words) } || words.first { !leads.contains($0) }.map(doingOnScreen.contains) == true
     }
 
     private static let small: Set<String> = [

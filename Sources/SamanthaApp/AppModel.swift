@@ -469,7 +469,7 @@ final class AppModel {
         trial = phrase.map { WakeTrial($0) }
         guard wasOn != (trial != nil), let parts else { return }
         Task {
-            if trial != nil { await parts.session.sleep() }
+            if trial != nil { await parts.session.sleep(because: .wakePhraseTrial) }
             if wantsMicrophone != isMicrophoneOn { await updateMicrophone() }
         }
     }
@@ -494,11 +494,11 @@ final class AppModel {
 
     func screenLocked() {
         type(nil)
-        sleep()
+        sleep(because: .screenLocked)
     }
 
-    func sleep() {
-        if let session = parts?.session { Task { await session.sleep() } }
+    func sleep(because reason: Session.SleepReason) {
+        if let session = parts?.session { Task { await session.sleep(because: reason) } }
     }
 
     func press(_ button: Pill.Button) {
@@ -548,7 +548,7 @@ final class AppModel {
 
     var pill: Pill? {
         if isTyping { return .typing }
-        if status.state == .needsYou, let question = status.question { return Pill(asking: question, number: status.questions) }
+        if status.state == .needsYou, let question = status.question { return Pill(asking: question, number: status.questions, answerBy: status.answerBy) }
         let isBusy = [.thinking, .acting, .speaking].contains(status.state)
         if let problem, !isBusy { return problem.pill }
         if let download, !isSettingUp {
@@ -559,14 +559,7 @@ final class AppModel {
         }
         if let notice = status.notice { return Pill(notice) }
         if let brief, !isBusy { return brief }
-        return switch status.state {
-        case .asleep: nil
-        case .listening, .needsYou: Pill(hearing: status.heard)
-        case .thinking: Pill(.thinking, isSlow ? "Still waiting" : "Thinking", button: .stop)
-        case .acting: Pill(.acting, status.doing, detail: status.steps.count > 1 ? "Step \(status.steps.count)" : nil, button: .stop)
-        case .paused: Pill(.paused, status.doing, button: .carryOn)
-        case .speaking: Pill(.speaking, status.saying, button: .skip)
-        }
+        return Pill(status, isSlow: isSlow)
     }
 
     var doing: String {
@@ -577,7 +570,7 @@ final class AppModel {
         return switch status.state {
         case .asleep: "\(name) is asleep"
         case .listening: "\(name) is listening"
-        case .thinking: "\(name) is thinking"
+        case .thinking: status.steps.isEmpty ? "\(name) is thinking" : "\(name) is working"
         case .acting: "\(name) is working"
         case .paused: "\(name) is paused"
         case .speaking: "\(name) is speaking"

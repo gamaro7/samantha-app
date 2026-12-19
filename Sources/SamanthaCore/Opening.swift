@@ -50,10 +50,10 @@ public enum Opening: Equatable, Sendable {
         "ts", "tsx", "zip", "eml", "srt",
     ]
 
-    public init?(file: URL) {
+    public init(file: URL) {
         var file = file.standardizedFileURL.resolvingSymlinksInPath()
         let facts: Set<URLResourceKey> = [.isDirectoryKey, .isPackageKey, .isAliasFileKey]
-        guard var found = try? file.resourceValues(forKeys: facts) else { return nil }
+        guard var found = try? file.resourceValues(forKeys: facts) else { self = .program(file); return }
         if found.isAliasFile == true {
             guard let real = (try? URL(resolvingAliasFileAt: file, options: [.withoutUI, .withoutMounting]))?.standardizedFileURL.resolvingSymlinksInPath(),
                 let values = try? real.resourceValues(forKeys: facts), values.isAliasFile != true

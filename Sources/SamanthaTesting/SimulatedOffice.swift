@@ -590,12 +590,18 @@ extension SimulatedMac.World {
         return move(chosenEmails(all: false), to: found)
     }
 
+    func alreadyWritten(in app: String) -> String? {
+        let isMail = Words.normalized(app) == ["mail"], isFront = Words.normalized(app) == Words.normalized(front)
+        guard let written = isMail ? office.drafts.last?.body : isFront ? draft : nil, !written.isEmpty else { return nil }
+        return "There is already something written in \(isMail ? "Mail" : front), so I left it alone."
+    }
+
     mutating func write(in app: String, _ text: String, send: Bool) -> ActionOutcome? {
         switch Words.normalized(app) {
         case ["mail"]:
             bringForward("Mail")
-            guard !office.drafts.isEmpty else { return .problem("I can't find where to write in Mail.") }
-            office.drafts[office.drafts.count - 1].body = text
+            guard let last = office.drafts.indices.last else { return .problem("I can't find where to write in Mail.") }
+            office.drafts[last].body = text
             return send ? sendLetter() : .done
         case ["textedit"]:
             bringForward("TextEdit")
@@ -665,7 +671,7 @@ extension SimulatedMac.World {
     }
 
     private func finderScreen() -> (window: String, items: [Item]) {
-        var items: [Item] = [("button", "Share", nil, .tool("Share"), office.chosenFile != nil)]
+        var items: [Item] = [("menu button", "Share", nil, .tool("Share"), office.chosenFile != nil)]
         items += SimulatedMac.folders.map { ("row", $0, $0 == office.folder ? "selected" : nil, .place($0), true) }
         items += files(in: office.folder).map { ("row", $0.name, $0.name == office.chosenFile ? "selected" : nil, .file($0.name), true) }
         return (office.folder, items)

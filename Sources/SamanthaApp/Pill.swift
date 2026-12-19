@@ -14,6 +14,7 @@ struct Pill: Equatable {
     var isTyping = false
     var question: Question?
     var number = 0
+    var answerBy: Date?
 
     init(_ form: HerLine.Form, _ text: String, detail: String? = nil, button: Button? = nil, fraction: Double? = nil) {
         (self.form, self.text, self.detail, self.button, self.fraction) = (form, LiveText(final: text), detail, button, fraction)
@@ -21,9 +22,22 @@ struct Pill: Equatable {
 
     init(hearing text: LiveText) { (form, self.text) = (.listening, text) }
 
-    init(asking question: Question, number: Int = 0) {
+    init?(_ status: Session.Status, isSlow: Bool) {
+        let step = status.steps.count > 1 ? "Step \(status.steps.count)" : nil
+        switch status.state {
+        case .asleep: return nil
+        case .listening, .needsYou: self.init(hearing: status.heard)
+        case .thinking where status.steps.isEmpty: self.init(.thinking, isSlow ? "Still waiting" : "Thinking", button: .stop)
+        case .thinking: self.init(.acting, status.steps.last ?? "", detail: isSlow ? "Still waiting" : step, button: .stop)
+        case .acting: self.init(.acting, status.doing, detail: step, button: .stop)
+        case .paused: self.init(.paused, status.doing, button: .carryOn)
+        case .speaking: self.init(.speaking, status.saying, button: .skip)
+        }
+    }
+
+    init(asking question: Question, number: Int = 0, answerBy: Date? = nil) {
         self.init(.needsYou, question.text, detail: question.needsHand ? "A spoken yes isn’t enough for this" : nil)
-        (self.question, self.number) = (question, number)
+        (self.question, self.number, self.answerBy) = (question, number, answerBy)
     }
 
     init(_ notice: Session.Notice) {
@@ -64,7 +78,7 @@ struct PillView: View {
             }
             .padding(.init(top: 8, leading: 14, bottom: 8, trailing: pill.button == nil && !pill.isTyping ? 18 : 10))
             .frame(minHeight: 48)
-            if let question = pill.question { QuestionView(question: question, accent: accent, answer: { answer($0, pill.number) }).id(pill.number) }
+            if let question = pill.question { QuestionView(question: question, answerBy: pill.answerBy, accent: accent, answer: { answer($0, pill.number) }).id(pill.number) }
         }
         .font(.system(size: 15.5))
         .modifier(Glass())
@@ -115,10 +129,11 @@ struct PillView: View {
 
 private struct QuestionView: View {
     let question: Question
+    let answerBy: Date?
     let accent: Color
     let answer: (Bool) -> Void
 
-    @State private var isRunningOut = false
+    private static let answerTime = Session.Waits().answer.milliseconds / 1_000
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -141,11 +156,13 @@ private struct QuestionView: View {
                 button(question.no, false).background(.primary.opacity(0.11), in: .rect(cornerRadius: 11))
                 button(question.yes, true).foregroundStyle(scheme == .dark ? .black : .white).background(accent, in: .rect(cornerRadius: 11))
             }
-            Capsule().fill(.primary.opacity(0.14)).frame(height: 3)
-                .overlay { Capsule().fill(accent).scaleEffect(x: isRunningOut ? 0 : 1, anchor: .leading) }
-                .clipShape(.capsule)
-                .accessibilityHidden(true)
-                .onAppear { withAnimation(.linear(duration: 20)) { isRunningOut = true } }
+            TimelineView(.animation(minimumInterval: 1 / 30, paused: answerBy == nil)) { timeline in
+                let left = answerBy.map { min(1, max(0, $0.timeIntervalSince(timeline.date) / Self.answerTime)) } ?? 1
+                Capsule().fill(.primary.opacity(0.14)).frame(height: 3)
+                    .overlay { Capsule().fill(accent).scaleEffect(x: left, anchor: .leading) }
+                    .clipShape(.capsule)
+            }
+            .accessibilityHidden(true)
         }
         .padding(.init(top: 2, leading: 14, bottom: 14, trailing: 14))
     }

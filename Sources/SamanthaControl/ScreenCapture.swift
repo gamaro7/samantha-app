@@ -33,7 +33,7 @@ public enum ScreenCapture {
         let map = ScreenMap(area: display.frame, scale: display.scale, longEdge: longEdge)
         let how = SCStreamConfiguration()
         (how.width, how.height, how.showsCursor, how.captureResolution) = (map.width, map.height, false, .best)
-        let image = try await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(display: source, excludingApplications: left, exceptingWindows: []), configuration: how)
+        let image = try await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(display: source, excludingApplications: left, exceptingWindows: content.windows.filter { $0.owningApplication?.processID == getpid() && $0.windowLayer == 0 }), configuration: how)
         let data = NSMutableData()
         guard let file = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else { throw Problem("The picture couldn't be made.") }
         CGImageDestinationAddImage(file, image, [kCGImageDestinationLossyCompressionQuality: 0.7] as CFDictionary)

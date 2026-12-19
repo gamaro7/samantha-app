@@ -23,9 +23,9 @@ extension Computer {
         var context = context(target, reading, request)
         context.target = reading.tree.target(index)
         context.focus = context.target
-        context.recipients = people(reading, in: target)
         context.defaultButton = reading.tree.defaultButton(from: index).map(reading.tree.target)
         context.terminalProgram = terminalProgram(target, context.target, reading.window)
+        context.recipients = context.terminalProgram.map { [Assistant.name(of: $0)] } ?? people(reading, in: target)
         let action = Action.write(app: target.name, text: text, send: send)
         if send, let old = field.text, !Self.isEmpty(old, reading.tree.nodes[index]) {
             throw Problem("There is already something written in \(target.name), so I left it alone.")
@@ -125,7 +125,7 @@ extension Computer {
     }
 
     private func goBack(to app: App?) async {
-        if gate.rules.goesBack, let app, !app.isSamantha, await Desktop.front != app { _ = await Desktop.bringForward(app) }
+        if gate.rules.goesBack, let app, await Desktop.front != app { _ = await Desktop.bringForward(app) }
     }
 
     private static func arrived(_ text: String, in field: AXElement, _ isTerminal: Bool, since old: String) -> Bool {

@@ -94,7 +94,7 @@ extension Action {
         case .type(let control?, _): both("Typing in", "Typed in", name(control))
         case .type: both("Typing", "Typed")
         case .key(let combo): both("Pressing", "Pressed", combo.text)
-        case .scroll: both("Scrolling", "Scrolled")
+        case .scroll(_, let direction, _): both("Scrolling", "Scrolled", direction.rawValue)
         case .drag: both("Dragging", "Dragged")
         case .hover(let control): both("Pointing at", "Pointed at", name(control))
         case .select(_, let option): both("Choosing", "Chose", option)

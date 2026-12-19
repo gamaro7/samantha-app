@@ -2,6 +2,7 @@ import Foundation
 
 public enum Risk: Equatable, Sendable {
     case send
+    case leak
     case share
     case erase, pay
     case password
@@ -11,9 +12,11 @@ public enum Risk: Equatable, Sendable {
     case anything
 
     public var needsHand: Bool { self == .erase || self == .pay || self == .password }
+    var alwaysAsks: Bool { needsHand || self == .command }
+    var leavesTheMac: Bool { self == .leak || self == .send || self == .share }
 
     static func worst(_ a: Risk?, _ b: Risk?) -> Risk? { order.first { $0 == a || $0 == b } }
-    static let order: [Risk] = [.password, .pay, .erase, .command, .quit, .share, .send, .unclear, .anything]
+    static let order: [Risk] = [.password, .pay, .erase, .command, .leak, .send, .share, .quit, .unclear, .anything]
 }
 
 extension Risk {
@@ -27,8 +30,7 @@ extension Risk {
         if mayBeTitle, isLatin, words.count > 5, !answers.contains(words[0]), find(vague, in: [words[0]]) == nil {
             if questions.contains(words[0]), !label.contains("?") { return nil }
             if let risk = find([actions[0]], in: words) ?? find(unmistakable, in: words) { return risk }
-            for sentence in label.split(whereSeparator: { ".?!:;—".contains($0) }) {
-                let start = Array(split(String(sentence)).drop { openers.contains($0) })
+            for start in sentenceStarts(label) {
                 if let risk = find(actions, in: start, atStart: true) ?? find(openings, in: start, atStart: true) { return risk }
             }
             return nil
@@ -39,7 +41,11 @@ extension Risk {
         if let own { return own }
         if backingOut.contains(words.joined(separator: " ")) { return nil }
         let around = split(nearby), isReadable = isLatin && !words.isEmpty
-        let warning = find(warnings, in: around), isVague = !isReadable || find(vague, in: words) != nil || words == ["get"]
+        let isVagueWord = find(vague, in: words) != nil
+        let saysVague = words.count > 5
+            ? sentenceStarts(label).contains { find(vague, in: Array($0.drop(while: answers.contains)), atStart: true) != nil } || isVagueWord && find(hints, in: words) != nil
+            : isVagueWord
+        let warning = find(warnings, in: around), isVague = !isReadable || saysVague || words == ["get"]
         if let warning { return isVague ? worst(warning, find(actions, in: around)) : warning }
         guard isVague else { return nil }
         if let risk = find(actions, in: around) ?? find(hints, in: around + words) { return risk }
@@ -52,12 +58,19 @@ extension Risk {
         return isReadable && (!around.isEmpty || mild.contains(words[0])) ? nil : .unclear
     }
 
+    private static func sentenceStarts(_ label: String) -> [[String]] {
+        label.split(whereSeparator: { ".?!:;—".contains($0) }).map { Array(split(String($0)).drop { openers.contains($0) }) }
+    }
+
     private nonisolated(unsafe) static let price = /[$€£¥]\s?\d|\d\s?[$€£¥]/
+    private static let money: Set<String> = ["money", "euro", "euros", "dollar", "dollars", "pound", "pounds", "cash", "bitcoin", "bucks", "cents", "pay", "payment"]
+
+    static func mentionsMoney(_ text: String) -> Bool { text.contains(price) || text.contains(where: \.isCurrencySymbol) || split(text).contains(where: money.contains) }
 
     static func split(_ text: String) -> [String] {
         let isCode = !text.contains(" ") && (text.first?.isLowercase == true || text.hasSuffix("Button") || text.hasSuffix("Icon"))
         var spaced = ""
-        for scalar in text.precomposedStringWithCompatibilityMapping.unicodeScalars where !scalar.properties.isDefaultIgnorableCodePoint {
+        for scalar in unmasked(text).precomposedStringWithCompatibilityMapping.unicodeScalars where !scalar.properties.isDefaultIgnorableCodePoint {
             if isCode, scalar.properties.isUppercase, let last = spaced.unicodeScalars.last, last.properties.isLowercase { spaced += " " }
             spaced.unicodeScalars.append(scalar)
         }
@@ -65,9 +78,22 @@ extension Risk {
     }
 
     private static func isLatin(_ text: String) -> Bool {
-        text.precomposedStringWithCompatibilityMapping.unicodeScalars
+        unmasked(text).precomposedStringWithCompatibilityMapping.unicodeScalars
             .allSatisfy { !$0.properties.isAlphabetic || $0.value < 0x250 || (0x1E00...0x1EFF).contains($0.value) }
     }
+
+    private static func unmasked(_ text: String) -> String {
+        text.split(separator: " ", omittingEmptySubsequences: false).map { word in
+            word.allSatisfy { !$0.isLetter || $0.isASCII || lookalikes[$0] != nil } ? String(word.map { lookalikes[$0] ?? $0 }) : String(word)
+        }.joined(separator: " ")
+    }
+
+    private static let lookalikes: [Character: Character] = [
+        "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "у": "y", "х": "x", "і": "i", "ј": "j", "ѕ": "s", "ԁ": "d", "ӏ": "l", "һ": "h", "ԛ": "q", "ԝ": "w",
+        "А": "A", "В": "B", "Е": "E", "К": "K", "М": "M", "Н": "H", "О": "O", "Р": "P", "С": "C", "Т": "T", "Х": "X", "У": "Y", "І": "I", "Ј": "J", "Ѕ": "S",
+        "α": "a", "ο": "o", "ν": "v", "ρ": "p", "ι": "i", "κ": "k", "Α": "A", "Β": "B", "Ε": "E", "Ζ": "Z", "Η": "H", "Ι": "I", "Κ": "K", "Μ": "M",
+        "Ν": "N", "Ο": "O", "Ρ": "P", "Τ": "T", "Υ": "Y", "Χ": "X",
+    ]
 
     private static func removing(_ phrase: [String], from words: [String]) -> [String] {
         guard let start = Words.firstIndex(of: phrase, in: words) else { return words }
@@ -114,14 +140,15 @@ extension Risk {
             "cancel membership", "cancel account", "cancel my", "cancel your", "end subscription", "drop table", "drop database", "force push",
             "apagar", "eliminar", "excluir", "remover", "borrar", "supprimer", "effacer", "loschen", "entfernen", "elimina", "cancella", "rimuovi",
             "deletar", "esvaziar", "vaciar", "vider", "leeren", "svuota",
+            "log out", "logout", "log off", "logoff", "sign out", "sign off", "shut down", "restart", "force quit", "terminar sessao", "cerrar sesion", "se deconnecter",
+            "abmelden", "disconnetti",
         ]),
         (.command, ["execute", "run anyway", "open anyway", "keep anyway", "install anyway", "allow anyway"]),
-        (.quit, ["quit", "log out", "logout", "log off", "logoff", "sign out", "sign off", "shut down", "restart",
-            "terminar sessao", "cerrar sesion", "se deconnecter", "abmelden", "disconnetti"]),
+        (.quit, ["quit"]),
         (.share, [
             "publish", "merge", "deploy", "go live", "collaborator", "collaborators", "close issue", "close pull request", "sign in with", "start broadcast", "facetime", "invite", "create pull request", "push origin", "make public",
             "repository public", "visibility", "anyone with the link", "repost", "retweet", "adopt and sign", "sign and", "upload", "grant access",
-            "give access", "apply now", "sign up", "register", "rsvp", "unsubscribe", "unfriend", "share",
+            "give access", "apply now", "sign up", "register", "rsvp", "unsubscribe", "unfriend", "share", "airdrop",
             "publicar", "partilhar", "compartilhar", "publier", "partager", "veroffentlichen", "teilen", "pubblica", "condividi",
         ]),
         (.send, [

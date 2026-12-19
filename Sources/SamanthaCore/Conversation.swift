@@ -22,6 +22,9 @@ extension ActionContext {
         self.window = window
         recipients = tree.addressees
         if recipients.isEmpty { recipients = Conversation.people(app: app, window: window) }
+        if recipients.isEmpty, let assistant = (site.map { Website.names(of: $0).flatMap(\.self) } ?? [app]).first(where: Assistant.isApp) {
+            recipients = [assistant]
+        }
         focus = tree.focused.map(tree.target)
         defaultButton = tree.defaultButton(from: tree.focused).map(tree.target)
     }

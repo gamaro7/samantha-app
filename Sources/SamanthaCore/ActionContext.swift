@@ -27,6 +27,7 @@ public struct ActionContext: Equatable, Sendable {
     public var window = ""
     var site: String?
     public var recipients: [String] = []
+    public var isOwn = false
     public var target: Target?
     public var focus: Target?
     public var destination: Target?
@@ -35,7 +36,6 @@ public struct ActionContext: Equatable, Sendable {
     public var opening: Opening?
     public var terminalProgram: String?
     public var hasUnsavedWork: Bool?
-    public var hasSent = false
 
     public struct Selection: Equatable, Sendable {
         public let name: String

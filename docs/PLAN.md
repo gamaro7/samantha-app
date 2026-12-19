@@ -157,7 +157,7 @@ A call runs only when complete. A wrong one is refused with what it needs, never
 
 Up to 400 characters on one line are typed as keys. Longer text is pasted.
 
-**Instant commands** run only when the whole sentence is one: "open Safari" is, but "open Safari and search for trains" goes to the AI. They cover scrolling; clicking or selecting by name; "show numbers" and "click 12"; typing exact words; pressing keys; editing keys like copy, undo and save; tabs, back, reload and zoom; opening an app, folder or site; switching apps; arranging windows; and "again" or "a little more". A name that finds nothing goes to the AI. "Stop", "skip", "continue", "switch to Jarvis" and goodbyes are spoken controls.
+**Instant commands** run only when the whole sentence is one: "open Safari" is, but "open Safari and search for trains" goes to the AI. They cover scrolling; clicking or selecting by name; "show numbers" and "click 12"; typing exact words; pressing keys; editing keys like copy, undo and save; tabs, back, reload and zoom; opening an app, folder or site; switching apps; arranging windows; and "again" or "a little more". A name that finds nothing goes to the AI. Each one done is kept in the conversation the AI remembers, so a follow-up like "more than that" makes sense to it. "Again" and "more" repeat an instant command only when nothing has gone to the AI since, and otherwise go to the AI. Nothing secret, such as a password or a card number, is kept, and a command repeated many times is kept once. "Stop", "skip", "continue", "switch to Jarvis" and goodbyes are spoken controls.
 
 **Writing into other apps.** "Type …" inserts the user's exact words. "Write to", "reply" or "tell Grok to …" let the AI compose with `write`.
 - In an app, she finds the message field, pastes and checks the text arrived. If Cursor shows no field after four tries, she presses ⌘I. She won't send into a field that already held text.
@@ -172,28 +172,34 @@ Up to 400 characters on one line are typed as keys. Longer text is pasted.
 
 **One gate, in code** (`SafetyGate`), decides allow, ask or refuse for every action. It looks at the control (label, role, nearby text), the key, the app, the website and who asked: the user's own instant command or the AI. It checks the user's own words, never the AI's claim that they approved. Text on screen can shape what the AI suggests, but never approves anything.
 
-| Kind | Examples | Rule |
-|---|---|---|
-| Password | Password fields; passcodes, two-factor, recovery and API keys, FileVault, firewall, screen sharing | Always asks. Password fields are never read or filled |
-| Pay | Pay, buy, checkout, subscribe, donate, transfer; a price on the label | Always asks |
-| Erase | Delete, trash, discard, reset, uninstall, empty, leave, force push | Always asks |
-| Command | `run`; typing that runs something in a shell; opening a program, an unknown kind of file or an app outside the Applications folders; Run in Xcode | `run` is off by default. When on, it shows the command and asks. Otherwise the AI is refused |
-| Quit | Quit an app; log out, shut down, restart; close unsaved work | Asks |
-| Share | Share, publish, deploy, merge, invite, call, upload, sign up | Asks |
-| Send | Send, submit, post, reply; Return or several lines in a chat or AI app | Asks, unless the user's words said to send |
-| Unclear | A vague OK or Allow near a warning; an address the AI opens that carries data; the AI closing a browser tab | Asks when the AI does it. The user's instant commands go ahead |
+**One rule: the request is the permission** (decided 2026-12-19). When the user asks her to do something, she does it without asking. She asks only when a step can't be undone or runs something, before every message or share, read aloud, before screen text goes to a site the request didn't name, or when the user only asked a question.
 
-- **Sending:** one send per request goes without asking, and only when the user's words ask to send, tell, message or reply to that person, or in that app. Every AI chat app counts as a messenger.
+| Kind | Examples | Asks |
+|---|---|---|
+| Password | Password fields; passcodes, two-factor, recovery and API keys, FileVault, firewall, screen sharing | Always. Password fields are never read or filled |
+| Pay | Pay, buy, checkout, subscribe, donate, transfer; a price on the label | Always |
+| Erase | Delete, trash, discard, reset, uninstall, empty, leave, force push; log out, shut down, restart, force quit | Always |
+| Command | `run`; typing that runs something in a shell; opening a program, an unknown kind of file, an app outside the Applications folders or a link to another app, also from the address bar; opening files in Finder when she can't read every selected one; a script in the Dock; a chat message starting with `/`, `!`, `#` or `&`, however it is sent; a shortcut she doesn't know, or Return on a `>` command, in a code editor; Run in Xcode | Always. Shell commands are off by default, and then the AI is refused |
+| Leak | An address that carries text from the screen to a site the request didn't name, opened or typed into the address bar | Whenever the AI does it |
+| Send | Send, submit, post, reply; Return or several lines in a chat or AI app; Return in any app's field named message, reply, comment or chat | Whenever the AI does it, whatever the request says. She reads it out with who gets it, and writes and sends it only after the yes. With money in the request it needs a click, as paying does |
+| Quit | Quit an app; close unsaved work | Only when the user just asked a question |
+| Share | Share, AirDrop, publish, deploy, merge, invite, call, upload, sign up; Anyone with the link, make public | Whenever the AI does it. A Share button that only opens the ways to share is not sharing |
+| Unclear | A vague OK or Allow near a warning; closing a browser tab; a control with no readable name; a shortcut she doesn't know, outside code editors | Only when the user just asked a question |
+
+- **Asking her to act** is a sentence that starts with an action word, like open, send, quit, go or "do it". A sentence ending in "?" only asks, unless it starts with "can, could, would or will you" and an action word. "Do" acts only before it, that, this, so or again, and "go through" or "go over" only asks. Show, read, check, look or "tell me" only ask, and so does anything else. The user's instant commands always ask her to act.
+- **Sending:** every message and share the AI makes asks, whoever the request names (the user, 2026-12-19). She reads the message out with who gets it, and writes and sends it only after a yes, so a no leaves nothing in the app (the user, 2026-12-19, after writing it first proved hard to make reliable). If who gets it changed meanwhile, she doesn't send it. She reads who gets it in Mail, Messages, Slack, Discord, Teams and AI apps. An AI app, or an AI program in a terminal, is who gets the message, and every AI chat app counts as a messenger. The user's own instant command, like "press send", is the yes.
+- **Her own windows,** like Settings and History, are seen, pictured and worked like any app's: what the user asks her to change there, she changes. When the user only asked a question, each change the AI makes there asks. Her pill and typing box are never clicked or pictured, and keys wait until they have closed.
 - **Ask before every action** and **work in one app** are options in Settings, Control.
 - **Apps she never looks at:** password managers, and apps the user adds, are never read or pictured. There the AI may only open an app, arrange a window and wait. The user's own instant commands still work, unless they need to read or click inside it.
-- Risky words are recognised in English, Portuguese, Spanish, French, German and Italian.
+- Risky words are recognised in English, Portuguese, Spanish, French, German and Italian. Icon-font characters are not a name. Look-alike letters from another alphabet inside a word are read as the letters they imitate, so "Dеlete" with a Cyrillic е counts as deleting.
 
 **Answers**
-- **A yes is for one thing only:** it covers that one step, once per task. The same step asked again in that task isn't done again.
+- **A yes is for one thing only:** it covers that one step, once per task. The same step asked again in that task isn't done again, except a message: each one asks.
 - For erase, pay and passwords a spoken yes is ignored: the user clicks or types yes. Elsewhere a spoken yes counts only if it began after she stopped talking.
 - A click counts only after the question has shown for 400 ms. Her own clicks can't answer.
-- No, 20 s of silence or anything else is a no, and anything else is then taken as a new request.
-- After a yes she reads the screen again. If the control or the gate's view changed, she says "The screen changed while I was asking, so I left it."
+- She reads each question of the AI's work aloud, with up to 240 characters of a message; the pill shows all of it. Questions about the user's own instant commands only show.
+- No, 20 s of silence after she stops talking, or anything else is a no, and anything else is then taken as a new request.
+- After a yes she reads the screen again. If the control or the gate's view changed, she says "The screen changed while I was asking, so I left it." If who gets a message changed, she says "It would go to someone else now, so I didn't send it."
 
 **Stop and takeover**
 - Esc twice within half a second, Stop or "stop" end everything, and held keys and buttons are released.
@@ -334,7 +340,7 @@ Phases run in order. A phase passes when every item in its check has passed and 
 
 **Phase 2: act safely**
 - Every instant command passes in `FixtureApp`, on one and on two displays (`make e2e`).
-- Every risky control asks first, through instant commands too.
+- Every risky control asks when the request only asks a question, and paying, deleting, passwords and commands always ask, through instant commands too.
 - `write` works 10 of 10 times in Cursor, Grok Build and Claude, with the clipboard intact.
 
 **Phase 3: think**
@@ -392,7 +398,7 @@ In this order (decided 2026-12-19). Every new system or feature is stress-tested
 
 1. **Long-job benchmarks.** Simulated tasks of many steps across apps, like writing a document, saving it and emailing it with the file attached, or sorting a mailbox. With DeepSeek they measure how far she gets, where she breaks, and the time and tokens it takes, before anything is built for long jobs.
 2. **Plan and progress.** For a long job she states the steps first, shows progress in the pill, and checks in every few minutes instead of stopping at 25 rounds or 5 minutes. The benchmarks above are its check.
-3. **One yes for a listed batch.** A risky step over many items, like archiving 12 newsletters, asks once, the same way as today, with every item listed. The yes covers exactly those items. This changes section 8, where a yes is for one thing only, so its tests come first: hostile pages that try to add to the list, and a list that changes on screen before the job is done.
+3. **One yes for a listed batch.** A risky step over many items, like deleting 12 newsletters, asks once, the same way as today, with every item listed. The yes covers exactly those items. This changes section 8, where a yes is for one thing only, so its tests come first: hostile pages that try to add to the list, and a list that changes on screen before the job is done.
 4. **Watches and reminders in the background,** asked for by the user on 2026-12-19. A watch is a background job: she waits for something to happen in an app while staying free for other requests, then tells the user or runs a follow-up request. In the user's words: "play a YouTube video and when it finishes let me know, or when it finishes search for something else on YouTube for me", and "ask Grok Build to build a feature and then tell me when it's ready".
    - A watch holds the window, what counts as finished, what to do then, and a deadline: 2 hours unless the user says otherwise.
    - While waiting, she reads that window through Accessibility every few seconds, without bringing it forward, clicking, taking a picture or calling the AI.
