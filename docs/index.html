@@ -46,10 +46,8 @@
   <div class="in split">
     <div class="copy">
       <h2 id="talk">Talk or type</h2>
-      <p>Say “Hey Samantha” and ask in your own words. She listens until you pause, then answers out loud.</p>
-      <p>Or press <kbd>⌃⌥ Space</kbd>: tap to talk, hold while you speak, or tap twice to type. While she is muted, a tap types.</p>
-      <p>Interrupt her any time. Talk over her, or say “Stop”.</p>
-      <p>She is one line. It ripples when you talk, turns as a loop while she thinks and swells when she speaks.</p>
+      <p>Say “Hey Samantha” and ask in your own words. She answers out loud.</p>
+      <p>Or press <kbd>⌃⌥ Space</kbd>: tap or hold to talk, tap twice to type. Talk over her to interrupt.</p>
     </div>
     <figure role="img" aria-label="Four states of her pill. Listening, with your words appearing as you say them. Thinking, with a Stop button. Speaking, with her reply and a Skip button. Typing, with a field that says Ask Samantha.">
       <div class="screen" inert aria-hidden="true">
@@ -68,9 +66,9 @@
     <div class="duo">
       <h2 id="apps">She uses your apps</h2>
       <div class="copy">
-        <p>She reads the screen and its buttons, then clicks, types and moves between apps for you. Ask “Add bread and coffee to my shopping list in Notes” and she does it step by step.</p>
-        <p>She writes in any app with a text field, and takes extra care with AI tools such as Claude Code, Codex, Gemini CLI and ChatGPT, in their own apps or in a terminal. She tells you when they answer.</p>
-        <p>Ask how to do something, and she points instead of clicking: she rings the place on the screen and labels it.</p>
+        <p>She reads the screen, then clicks and types for you. “Add bread to my shopping list in Notes” is done step by step.</p>
+        <p>She can ask Claude Code, Codex or ChatGPT for you, and tells you when they answer.</p>
+        <p>Ask how to do something, and she points instead.</p>
       </div>
     </div>
     <figure role="img" aria-label="A Safari window on a train booking page. Samantha has drawn a ring around the Search button with the label Press Search to see the trains, and her pill says: It’s the Search button, on the right.">
@@ -92,10 +90,14 @@
   <div class="in split flip">
     <div class="copy">
       <h2 id="asks">She asks first</h2>
-      <p>Sending and posting wait for your yes, unless your own words this time said to send it there. She shows the message and who gets it.</p>
-      <p>Deleting, paying, buying and changing passwords need a click on the button named after the action, or a typed yes. A spoken yes isn’t enough.</p>
-      <p>No answer within 20 seconds counts as no. Web pages, emails and apps can never approve a risky step, even when they claim to speak for you.</p>
-      <p>Terminal commands stay off until you turn them on, and then each one asks.</p>
+      <p>Nothing risky happens without you.</p>
+      <dl class="group cmds">
+        <div><dt>Sending, posting</dt><dd>Asks, unless you said to send it</dd></div>
+        <div><dt>Deleting, paying, passwords</dt><dd>A click or a typed yes</dd></div>
+        <div><dt>No answer in 20 s</dt><dd>Means no</dd></div>
+        <div><dt>Web pages, emails, apps</dt><dd>Can never approve</dd></div>
+        <div><dt>Terminal commands</dt><dd>Off until you turn them on</dd></div>
+      </dl>
     </div>
     <figure role="img" aria-label="Two questions in her pill. Send this to Amy in Messages? It shows the message, Running ten minutes late. Start without me, with Don’t send and Send buttons and a bar counting down 20 seconds. Delete Budget 2025.xlsx? A spoken yes isn’t enough for this, with Keep it and Delete buttons.">
       <div class="screen" inert aria-hidden="true">
@@ -111,9 +113,9 @@
   <div class="in split">
     <div class="copy">
       <h2 id="instant">Instant commands</h2>
-      <p>Everyday commands happen at once, on your Mac, without the AI or the internet. They work without an API key, and pass the same safety checks as everything else.</p>
-      <p>A sentence counts only when all of it is one command. “Open Safari” is one. “Open Safari and search for trains” is a task, so it goes to your AI.</p>
-      <p>The guide lists <a data-gh="#instant-commands" href="https://github.com/search?q=samantha-app&amp;type=repositories">every instant command</a>.</p>
+      <p>Everyday commands run at once, on your Mac, with no AI, internet or API key.</p>
+      <p>“Open Safari” is instant. “Open Safari and search for trains” goes to your AI.</p>
+      <p><a data-gh="#instant-commands" href="https://github.com/search?q=samantha-app&amp;type=repositories">See every instant command</a></p>
     </div>
     <dl class="group cmds">
       <div><dt>“Scroll down”</dt><dd>Scrolls</dd></div>
@@ -132,9 +134,8 @@
     <div class="split flip">
       <div class="copy">
         <h2 id="characters">Three characters, or your own</h2>
-        <p>Samantha is warm, playful and curious, as in <i>Her</i>. Jarvis has the dry British wit of <i>Iron Man</i>. Alfred is refined, loyal and sardonic, as in <i>Batman</i>.</p>
-        <p>Each has its own voice, and wakes to “Hey” and its name. Say “Switch to Jarvis” to change.</p>
-        <p>To make your own, give it a name and a wake phrase, pick one of 28 American and British voices, and describe its personality in your own words. Export and Import share characters as files.</p>
+        <p>Samantha, Jarvis and Alfred each have their own voice, and wake to “Hey” and their name.</p>
+        <p>Or make your own: a name, one of 28 voices and a personality in your words.</p>
         <p>Characters change how she talks, never what she may do.</p>
       </div>
       <figure role="img" aria-label="Settings, Profiles. Samantha, Hey Samantha, the voice Aoede, American, female, in use. Jarvis, Hey Jarvis, Lewis, British, male. Alfred, Hey Alfred, George, British, male. Buttons for a new profile, import and export.">
@@ -153,12 +154,16 @@
   <div class="in split top">
     <div class="copy">
       <h2 id="privacy">What stays on your Mac, and what goes to your AI</h2>
-      <p>Listening and speaking run on your Mac, so your voice never leaves it.</p>
-      <p>What you say goes to your AI as text, with the date, the time and the name of the app and window in front. During a task, so do that app’s buttons and text, and a picture of the screen at each step.</p>
-      <p>Your history, her notes of past conversations and what she learned are kept on your Mac. Settings, Privacy shows exactly what is sent. Your API keys stay in your Keychain, and each goes only to its own AI.</p>
-      <p>Password fields, password managers and apps you exclude are never read.</p>
-      <p>Besides your AI, she connects only to GitHub, once a day, to check for updates, and to Hugging Face for the speech models and voices. There is no telemetry.</p>
-      <p>Delete my data, in Settings, Privacy, removes your keys, settings, the speech models, history, notes, what she learned and your own characters, then quits.</p>
+      <p>Your voice never leaves your Mac, and there is no telemetry.</p>
+      <dl class="group cmds">
+        <div><dt>On your Mac</dt><dd>Your voice, history and notes</dd></div>
+        <div><dt>To your AI</dt><dd>What you say, as text, and the app in front</dd></div>
+        <div><dt>During a task</dt><dd>That app’s buttons, text and a picture</dd></div>
+        <div><dt>Never read</dt><dd>Password fields and managers, apps you exclude</dd></div>
+        <div><dt>API keys</dt><dd>In your Keychain, each sent only to its AI</dd></div>
+        <div><dt>Other connections</dt><dd>Update checks and the speech download</dd></div>
+      </dl>
+      <p>Settings shows exactly what is sent, and Delete my data removes it all.</p>
     </div>
     <figure role="img" aria-label="Settings, Privacy. History is kept for a month, on this Mac only. Memory keeps a short note of each conversation. Sent to the AI you choose: what you say, as text; the name of the app and window in front; its buttons and text, when you give a task; a picture of the screen, at each step of a task; notes from past conversations, when memory is on; the part of your history looked up, when you ask about earlier; what was learned that fits your request. Never sent: your voice, password fields, password managers and apps you exclude. Last, a Delete my data button.">
       <div class="win" inert aria-hidden="true"><div class="pane"><h3>Privacy</h3><div data-fill="privacy" style="display:grid;gap:16px"></div></div></div>
@@ -170,8 +175,8 @@
   <div class="in">
     <div class="copy">
       <h2 id="setup">Setup in five steps</h2>
-      <p>You need a Mac with Apple silicon, macOS 15 or later and 2 GB free. Download Samantha, drag her to Applications and open her. The first time, macOS can’t check the app, because she isn’t distributed through Apple: the <a data-gh="#install" href="https://github.com/search?q=samantha-app&amp;type=repositories">install guide</a> shows how to open her anyway.</p>
-      <p>Then five short screens, once.</p>
+      <p>Drag her to Applications, open her, then five short screens, once.</p>
+      <p>macOS can’t check her the first time. The <a data-gh="#install" href="https://github.com/search?q=samantha-app&amp;type=repositories">install guide</a> shows how to open her anyway.</p>
     </div>
     <ol class="setup">
       <li>
@@ -229,7 +234,7 @@
   <div class="in every">
     <div class="copy">
       <h2 id="every">Every screen</h2>
-      <p>The mockups show her pill in every state, the five setup screens, the nine settings panes, the menu and the History window, matched to the app as built.</p>
+      <p>Her pill in every state, setup, settings, the menu and History, as built.</p>
       <p><a href="mockups.html">See every screen</a></p>
     </div>
     <figure role="img" aria-label="Her line takes eight shapes: listening, thinking, acting, speaking, needs you, paused, muted and problem.">
@@ -248,7 +253,7 @@
       <li><a data-gh="/blob/main/LICENSE" href="https://github.com/search?q=samantha-app&amp;type=repositories">MIT licence</a></li>
       <li><a data-gh="/blob/main/THIRD_PARTY_NOTICES.md" href="https://github.com/search?q=samantha-app&amp;type=repositories">Third-party notices</a></li>
     </ul>
-    <p>Where she started: Samantha began as a <a data-gh="../samantha" href="https://github.com/search?q=samantha&amp;type=repositories">voice add-on for AI coding tools</a>, which let you talk to Claude Code and similar tools inside an editor. This app is a fresh start in native Swift: she works on her own, in any app, and needs nothing else installed.</p>
+    <p>Samantha began as a <a data-gh="../samantha" href="https://github.com/search?q=samantha&amp;type=repositories">voice add-on for AI coding tools</a>. This is a fresh start in native Swift that works in any app, on its own.</p>
   </div>
 </footer>
 
