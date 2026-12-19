@@ -67,7 +67,7 @@ final class AppModel {
     @ObservationIgnored private var isMicrophoneStale = false
     @ObservationIgnored private var isUpdatingMicrophone = false
     private(set) var isMicrophoneOn = false
-    private(set) var isMuted = UserDefaults.standard.bool(forKey: "muted")
+    private(set) var isMuted = false
     @ObservationIgnored private var isCalled = false
     @ObservationIgnored private var briefTimer: Task<Void, Never>?
     @ObservationIgnored private var slowTimer: Task<Void, Never>?
@@ -333,7 +333,6 @@ final class AppModel {
 
     func setMuted(_ muted: Bool) {
         isMuted = muted
-        UserDefaults.standard.set(muted, forKey: "muted")
         Task {
             await updateMicrophone()
             if muted { show(Pill(.muted, "Microphone off", button: .unmute), for: .seconds(3)) } else { hideBrief() }

@@ -22,17 +22,28 @@ public struct AXElement: @unchecked Sendable, Hashable {
         return AXUIElementGetPid(raw, &pid) == .success ? pid : nil
     }
 
+    private var mayBeHers: Bool { pid.map { $0 == getpid() } ?? true }
+
+    private func answer<T>(_ ask: () -> T) -> T {
+        guard !Thread.isMainThread, mayBeHers else { return ask() }
+        return DispatchQueue.main.sync(execute: ask)
+    }
+
     public static func == (a: AXElement, b: AXElement) -> Bool { CFEqual(a.raw, b.raw) }
     public func hash(into hasher: inout Hasher) { hasher.combine(CFHash(raw)) }
 
     public func value(_ attribute: String) -> CFTypeRef? {
-        var result: CFTypeRef?
-        return AXUIElementCopyAttributeValue(raw, attribute as CFString, &result) == .success ? result : nil
+        answer {
+            var result: CFTypeRef?
+            return AXUIElementCopyAttributeValue(raw, attribute as CFString, &result) == .success ? result : nil
+        }
     }
 
     var answers: Bool {
-        var result: CFTypeRef?
-        return AXUIElementCopyAttributeValue(raw, kAXRoleAttribute as CFString, &result) != .cannotComplete
+        answer {
+            var result: CFTypeRef?
+            return AXUIElementCopyAttributeValue(raw, kAXRoleAttribute as CFString, &result) != .cannotComplete
+        }
     }
 
     func string(_ attribute: String) -> String? { value(attribute) as? String }
@@ -49,7 +60,7 @@ public struct AXElement: @unchecked Sendable, Hashable {
 
     public func values(_ attributes: [String]) -> [String: CFTypeRef] {
         var result: CFArray?
-        guard AXUIElementCopyMultipleAttributeValues(raw, attributes as CFArray, [], &result) == .success, let list = result as? [CFTypeRef],
+        guard answer({ AXUIElementCopyMultipleAttributeValues(raw, attributes as CFArray, [], &result) }) == .success, let list = result as? [CFTypeRef],
             list.count == attributes.count
         else { return [:] }
         return Dictionary(uniqueKeysWithValues: zip(attributes, list).filter { _, value in
@@ -59,7 +70,7 @@ public struct AXElement: @unchecked Sendable, Hashable {
 
     public func element(at point: CGPoint) -> AXElement? {
         var found: AXUIElement?
-        return AXUIElementCopyElementAtPosition(raw, Float(point.x), Float(point.y), &found) == .success ? found.map(AXElement.init) : nil
+        return answer { AXUIElementCopyElementAtPosition(raw, Float(point.x), Float(point.y), &found) } == .success ? found.map(AXElement.init) : nil
     }
 
     var parent: AXElement? { element(kAXParentAttribute) }
@@ -72,7 +83,7 @@ public struct AXElement: @unchecked Sendable, Hashable {
     var visibleText: String? {
         var text: CFTypeRef?
         guard let range = value(kAXVisibleCharacterRangeAttribute),
-            AXUIElementCopyParameterizedAttributeValue(raw, kAXStringForRangeParameterizedAttribute as CFString, range, &text) == .success
+            answer({ AXUIElementCopyParameterizedAttributeValue(raw, kAXStringForRangeParameterizedAttribute as CFString, range, &text) }) == .success
         else { return self.text.map { String($0.suffix(10_000)) } }
         return text as? String
     }
@@ -103,20 +114,20 @@ public struct AXElement: @unchecked Sendable, Hashable {
 
     public func canSet(_ attribute: String) -> Bool {
         var settable = DarwinBoolean(false)
-        return AXUIElementIsAttributeSettable(raw, attribute as CFString, &settable) == .success && settable.boolValue
+        return answer { AXUIElementIsAttributeSettable(raw, attribute as CFString, &settable) } == .success && settable.boolValue
     }
 
     @discardableResult
     public func set(_ attribute: String, _ value: CFTypeRef) -> AXError {
-        AXUIElementSetAttributeValue(raw, attribute as CFString, value)
+        answer { AXUIElementSetAttributeValue(raw, attribute as CFString, value) }
     }
 
     @discardableResult
-    func perform(_ action: String) -> AXError { AXUIElementPerformAction(raw, action as CFString) }
+    func perform(_ action: String) -> AXError { answer { AXUIElementPerformAction(raw, action as CFString) } }
 
     func can(_ action: String) -> Bool {
         var names: CFArray?
-        return AXUIElementCopyActionNames(raw, &names) == .success && (names as? [String])?.contains(action) == true
+        return answer { AXUIElementCopyActionNames(raw, &names) } == .success && (names as? [String])?.contains(action) == true
     }
 
     public func descendants(limit: Int = 5_000, within: Duration = .seconds(3)) -> [AXElement] {

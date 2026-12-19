@@ -259,7 +259,7 @@ Settings, **Privacy** keeps history for a week, a month or a year, or turns hist
 |---|---|
 | macOS can't check the app | **Open Anyway** in System Settings, **Privacy & Security**, as in [Install](#install) |
 | A password prompt after an update | It's the Keychain. Choose **Always Allow** |
-| She doesn't hear you | A line through her menu bar icon means she is muted: choose **Unmute**. With the wake phrase off in Settings, **Voice**, press ⌃⌥ Space. Choose the microphone in System Settings, **Sound** |
+| She doesn't hear you | A line through her menu bar icon means she is muted: choose **Unmute**. Quitting and opening her again also unmutes her. With the wake phrase off in Settings, **Voice**, press ⌃⌥ Space. Choose the microphone in System Settings, **Sound** |
 | She says “I need … to work.” | Click **Allow**, or use the menu bar or Settings, **Permissions**. She needs all three permissions. Screen Recording may need her reopened |
 | The shortcut does nothing | Another app or macOS uses it, and she says so. Choose other keys in Settings, **General** |
 | The download stopped | Click **Try again** to resume. She needs 2 GB free |
