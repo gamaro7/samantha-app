@@ -8,7 +8,6 @@ public actor Computer: Hands {
         let words: UserRequest
         var said: String { words.said }
     }
-    private var sent: Set<UUID> = []
 
     struct Shown: Sendable {
         let app: App
@@ -55,7 +54,6 @@ public actor Computer: Hands {
     let fingers = Fingers()
     private var shown: Shown?
     private var picture: ScreenMap?
-    private var last: InstantCommand?
     private var early: (app: App, at: ContinuousClock.Instant, reading: Task<Shown?, Never>)?
     private var isShownEarly = false
     var watch: AnswerWatch?
@@ -77,14 +75,14 @@ public actor Computer: Hands {
     public static func askForPermission() { _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary) }
 
     public func place() async -> String {
-        guard let app = await Desktop.front, !app.isSamantha else { return Snapshot(app: "", window: "").place }
+        guard let app = await Desktop.front else { return Snapshot(app: "", window: "").place }
         return Snapshot(app: app.name, window: Self.isAllowed && !isNeverSeen(app) ? window(of: app)?.label ?? "" : "").place
     }
 
     public func perform(_ command: InstantCommand, for request: UserRequest) async -> ActionOutcome {
         guard Self.isAllowed else { return .problem("I need Accessibility in System Settings before I can press or type.") }
         await endLesson()
-        guard var command = command.resolved(after: last) else { return .problem("There is nothing to repeat yet.") }
+        var command = command
         if case .click(.number(let number), let kind) = command, !hasNumbers { command = .click(.label("\(number)"), kind) }
         do {
             if command.needsControls, !command.isByNumber {
@@ -96,7 +94,6 @@ public actor Computer: Hands {
             case .problem(let problem): return .problem(problem)
             case .numbers(let isOn): return await showNumbers(isOn)
             case .act(let actions):
-                last = command.isByNumber ? nil : command
                 let outcome = await run(actions[...], Request(origin: .user, words: request))
                 if hasNumbers { await showNumbers(false) }
                 return outcome
@@ -178,7 +175,7 @@ public actor Computer: Hands {
     public func lookAhead() async throws -> Snapshot { try await look(within: .milliseconds(1_200)) }
 
     public func prepare() async {
-        guard Self.isAllowed, let app = await Desktop.front, !app.isSamantha, !isNeverSeen(app), !hasNumbers else { return }
+        guard Self.isAllowed, let app = await Desktop.front, !isNeverSeen(app), !hasNumbers else { return }
         if let early, early.app == app, .now - early.at < .milliseconds(300) { return }
         early?.reading.cancel()
         early = (app, .now, Task.detached { try? await Self.read(app) })
@@ -265,18 +262,19 @@ public actor Computer: Hands {
 
     private func frontApp() async throws -> App {
         guard let app = await Desktop.front else { throw Problem("No app is in front.") }
-        guard !app.isSamantha else { throw Problem("I don't control my own windows.") }
         return app
     }
 
     private func keyboardApp() async throws -> App {
         for _ in 0..<20 {
-            if let pid = AXElement.system.element(kAXFocusedApplicationAttribute)?.pid {
-                if pid != getpid(), let app = await Desktop.app(pid) { return app }
-            } else if let app = await Desktop.front, !app.isSamantha { return app }
+            let focused = AXElement.system.element(kAXFocusedApplicationAttribute)
+            if let pid = focused?.pid {
+                let isHerWindow = focused?.element(kAXFocusedWindowAttribute)?.subrole == kAXStandardWindowSubrole as String
+                if pid != getpid() || isHerWindow, let app = await Desktop.app(pid) { return app }
+            } else if let app = await Desktop.front { return app }
             try await Task.sleep(for: .milliseconds(25))
         }
-        throw Problem("I don't control my own windows.")
+        throw Problem("My own panel is in the way.")
     }
 
     static func describe(_ error: any Error) -> String { (error as? Problem)?.text ?? "That didn't work." }
@@ -287,7 +285,7 @@ public actor Computer: Hands {
             do {
                 try Task.checkCancellation()
                 var aim = try await aim(action, request)
-                switch decide(&aim, request) {
+                switch decide(&aim) {
                 case .allow:
                     if let text = try await carryOut(aim, request) { return .text(text) }
                 case .refuse(let why): return .problem("I can't do that: \(why).")
@@ -328,15 +326,15 @@ public actor Computer: Hands {
             guard aim.isSame(as: asked), [.allow, .ask(risk)].contains(gate.decide(aim.action, aim.context)) else {
                 return .problem("The screen changed while I was asking, so I left it.")
             }
-            if risk == .send { sent.insert(request.words.id) }
             if let text = try await carryOut(aim, request) { return .text(text) }
         } catch is CancellationError { return .done } catch { return await failed(error, asked.action) }
         return await run(rest, request)
     }
 
-    private func decide(_ aim: inout Aim, _ request: Request) -> Decision {
-        let found = aim
-        return gate.decide(aim.action, &aim.context, sent: &sent, by: request.words.id) { self.recipients(found) }
+    private func decide(_ aim: inout Aim) -> Decision {
+        let hasRecipients = if case .write = aim.action { true } else { false }
+        if !hasRecipients, aim.context.terminalProgram == nil, gate.sends(aim.action, aim.context) { aim.context.recipients = recipients(aim) }
+        return gate.decide(aim.action, aim.context)
     }
 
     func recipients(_ aim: Aim) -> [String] {
@@ -433,7 +431,7 @@ public actor Computer: Hands {
             guard let opening = Opening(name, apps: Array(await Desktop.installed.keys), home: .homeDirectory) else { throw Problem("I can't find “\(name)”.") }
             let app = await Desktop.front ?? App(pid: 0, name: "", bundle: "", isBrowser: false, isChromium: false, isElectron: false)
             var aim = Aim(action: action, app: app, context: plain(app, request))
-            aim.context.opening = opening
+            (aim.context.opening, aim.context.isOwn) = (opening, false)
             return aim
         case .menu(let path):
             let app = try await frontApp(), (item, titles) = try menuItem(path, in: app)
@@ -458,6 +456,7 @@ public actor Computer: Hands {
             var aim = try aimed(action, at: element, in: app, request, point: start)
             let drop = try aimed(action, at: goal, in: other, request)
             aim.context.destination = drop.context.target
+            aim.context.isOwn = aim.context.isOwn || drop.context.isOwn
             aim.context.terminalProgram = terminalProgram(other, drop.context.target, drop.window)
             aim.end = end
             return aim
@@ -473,7 +472,7 @@ public actor Computer: Hands {
 
     private func plain(_ app: App, _ request: Request) -> ActionContext {
         var context = ActionContext(request.origin, said: request.said, app: app.name)
-        context.hasSent = sent.contains(request.words.id)
+        context.isOwn = app.isSamantha
         return context
     }
 
@@ -488,8 +487,8 @@ public actor Computer: Hands {
     }
 
     private func under(_ point: CGPoint) async throws -> (App, AXElement) {
-        guard let pid = await Desktop.owner(at: point), let app = await Desktop.app(pid) else { throw Problem("There is nothing there.") }
-        guard !app.isSamantha else { throw Problem("I don't control my own windows.") }
+        guard let owner = await Desktop.owner(at: point), let app = await Desktop.app(owner.pid) else { throw Problem("There is nothing there.") }
+        if app.isSamantha, owner.layer != 0 { throw Problem("My own panel is in the way there.") }
         guard !isNeverSeen(app) else { throw Self.neverLooked(app) }
         guard let element = app.element.element(at: point) else { throw Problem("\(app.name) isn't responding.") }
         return (app, named(at: point, under: element, in: app) ?? element)
@@ -514,7 +513,7 @@ public actor Computer: Hands {
             let chain = Reading.chain(focus)
             return chain.index(of: focus).map(chain.tree.target)
         }
-        if isDouble, let file = around.tree.file(index) { context.opening = Opening(file: file) }
+        if isDouble || around.tree.role(pressed) == "dock item", let file = around.tree.file(index) { context.opening = Opening(file: file) }
         return Aim(action: action, app: app, window: around.window, context: context, element: around.elements[pressed], point: point)
     }
 
@@ -550,9 +549,14 @@ public actor Computer: Hands {
 
     private func noteSelection(around focus: AXElement, in aim: inout Aim) {
         aim.selection = selected(focus)
-        let first = aim.selection.first.map { Reading.window($0, focus: nil, limit: 40, within: .milliseconds(100)).tree }
-        aim.context.selection = first.map { .init($0.label(0), count: aim.selection.count) }
-        if aim.app.name == "Finder", aim.selection.count == 1 { aim.context.opening = first?.file(0).flatMap { Opening(file: $0) } }
+        let isFinder = aim.app.name == "Finder"
+        let trees = aim.selection.prefix(isFinder ? 10 : 1).map { Reading.window($0, focus: nil, limit: 40, within: .milliseconds(100)).tree }
+        aim.context.selection = trees.first.map { .init($0.label(0), count: aim.selection.count) }
+        guard isFinder else { return }
+        let files = trees.map { $0.file(0).map(Opening.init(file:)) }
+        let program = files.first { if case .program? = $0 { true } else { false } }
+        let isComplete = files.count == aim.selection.count && !files.contains(nil)
+        aim.context.opening = program ?? (isComplete ? files.first ?? nil : nil)
     }
 
     private func noteSelection(pressing aim: inout Aim) {
@@ -567,7 +571,7 @@ public actor Computer: Hands {
         let window = reading.window ?? window(of: app), title = window?.label ?? ""
         let page = app.isBrowser && !reading.tree.hasPage ? window?.firstPage : nil
         var context = ActionContext(request.origin, said: request.said, app: app.name, isBrowser: app.isBrowser, window: title, page: page, tree: reading.tree)
-        context.hasSent = sent.contains(request.words.id)
+        context.isOwn = app.isSamantha
         if !app.isBrowser {
             let isEdited = window?.element(kAXCloseButtonAttribute)?.bool(kAXEditedAttribute) ?? window?.bool(kAXEditedAttribute)
             context.hasUnsavedWork = title.hasPrefix("●") ? true : isEdited
@@ -725,7 +729,7 @@ public actor Computer: Hands {
         for attempt in 0..<3 {
             let places = aim.point.map { [$0] } ?? element.frame.map { frame in [0.5, 0.25, 0.75, 0.1].map { CGPoint(x: frame.minX + frame.width * $0, y: frame.midY) } } ?? []
             for point in places {
-                guard await Desktop.owner(at: point) == aim.app.pid, let there = aim.app.element.element(at: point),
+                guard await Desktop.owner(at: point)?.pid == aim.app.pid, let there = aim.app.element.element(at: point),
                     isPart(there, of: element) || aim.point != nil && named(at: point, under: there, in: aim.app) == element
                 else { continue }
                 return await fingers.click(point, kind)

@@ -183,6 +183,20 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
         #expect(page.pressed(plain) == plain)
     }
 
+    @Test func anIconDrawnByAFontHasNoName() {
+        var icon = 0
+        let page = tree {
+            let top = $0.add(node("AXWebArea", frame: window))
+            $0.add(node("AXTextField", "Search videos"), to: top)
+            icon = $0.add(node("AXButton", "\u{E938}"), to: top)
+        }
+        #expect(page.label(icon) == "")
+        #expect(page.snapshot(app: "Safari", window: "", area: window).snapshot.controls.contains { $0.role == "button" && $0.label.isEmpty })
+        var c = context(page, "Search for videos")
+        c.target = page.pressedTarget(page.pressed(icon))
+        #expect(gate.decide(.press(control: 1), c) == .allow)
+    }
+
     @Test func anAppInTheDockIsNamedLikeOpeningIt() {
         var safari = 0, folder = 0, window = 0, script = 0, trash = 0
         let dock = tree {
@@ -200,7 +214,7 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
         }
         #expect(dock.pressedTarget(dock.pressed(safari))?.label == "Safari")
         #expect([safari, folder, window].map(click) == [.allow, .allow, .allow])
-        #expect([script, trash].map(click) == [.ask(.unclear), .ask(.unclear)])
+        #expect([script, trash].map(click) == [.ask(.command), .allow])
     }
 
     @Test func aHarmlessTitleCantHideWhatAButtonDoes() {
@@ -275,21 +289,6 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
         #expect(people("Discord", "(3) @Ana - Discord") == ["Ana"])
         #expect(people("Microsoft Teams", "Chat | Ana Silva | Microsoft Teams") == ["Ana Silva"])
         #expect(people("Notes", "Ana Silva") == [])
-    }
-
-    @Test func permissionForOnePersonDoesNotCoverAnother() {
-        func decide(_ said: String, _ person: String) -> Decision {
-            var screen = tree {
-                let top = $0.add(node("AXWindow", frame: window))
-                $0.focused = $0.add(node("AXTextField", "Message"), to: top)
-            }
-            screen.defaultButton = nil
-            var c = context(screen, said, app: "Messages", isBrowser: false, window: person)
-            c.target = c.focus
-            return gate.decide(.write(app: "Messages", text: "I'm late", send: true), c)
-        }
-        #expect(decide("Tell Ana I'm late and send it", "Ana") == .allow)
-        #expect(decide("Tell Ana I'm late and send it", "Bruno") == .ask(.send))
     }
 
     @Test func knowsTheFileBehindAnIcon() {

@@ -108,10 +108,12 @@ enum Desktop {
 
     static var pointer: CGPoint { CGEvent(source: nil)?.location ?? .zero }
 
-    static func owner(at point: CGPoint) -> pid_t? {
+    static func owner(at point: CGPoint) -> (pid: pid_t, layer: Int)? {
         let number = NSWindow.windowNumber(at: CGPoint(x: point.x, y: mainHeight - point.y), belowWindowWithWindowNumber: 0)
-        guard number > 0, let list = CGWindowListCopyWindowInfo(.optionIncludingWindow, CGWindowID(number)) as? [[String: Any]] else { return nil }
-        return list.first?[kCGWindowOwnerPID as String] as? pid_t
+        guard number > 0, let window = (CGWindowListCopyWindowInfo(.optionIncludingWindow, CGWindowID(number)) as? [[String: Any]])?.first,
+            let pid = window[kCGWindowOwnerPID as String] as? pid_t
+        else { return nil }
+        return (pid, window[kCGWindowLayer as String] as? Int ?? 0)
     }
 
     struct Display: Sendable { let id: CGDirectDisplayID, frame: CGRect, usable: CGRect, scale: CGFloat }

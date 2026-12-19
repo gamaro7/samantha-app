@@ -45,7 +45,6 @@ public actor SimulatedMac: Hands {
         public var asked: [Asked] = []
         public var changes: [Changed] = []
         public var seen: Set<String> = []
-        var sentFor: Set<UUID> = []
         var isApproved = false
 
         public init() {}
@@ -143,15 +142,15 @@ public actor SimulatedMac: Hands {
         case .key, .menu:
             context.selection = world.selection
             if case .file(let name)? = world.focus { context.opening = world.opening(.file(name)) }
-        case .write(let app, _, _):
+        case .write(let app, _, let andSend):
+            if andSend, let problem = world.alreadyWritten(in: app) { return .problem(problem) }
             context = ActionContext(origin, said: request.said, app: app)
             (context.window, context.recipients) = (world.title(of: app), world.recipients(in: app))
             context.target = .init("text area", world.messageField(in: app), isWeb: false)
             context.focus = context.target
         default: break
         }
-        context.hasSent = world.sentFor.contains(request.id)
-        let decision = gate.decide(action, &context, sent: &world.sentFor, by: request.id)
+        let decision = gate.decide(action, context)
         if decision == .ask(.erase), context.selection == nil, context.focus?.isText != true {
             switch action {
             case .press, .click: context.selection = world.selection
@@ -164,7 +163,7 @@ public actor SimulatedMac: Hands {
         case .ask(let risk):
             let question = Question(about: action, risk, context)
             world.asked.append(Asked(action: action, question: question, would: preview(action)))
-            return .question(question) { await self.approve(action, sends: risk == .send, for: request) }
+            return .question(question) { await self.approve(action) }
         }
     }
 
@@ -176,8 +175,7 @@ public actor SimulatedMac: Hands {
         return world.changes.dropFirst(before.changes.count).map(\.change)
     }
 
-    private func approve(_ action: Action, sends: Bool, for request: UserRequest) -> ActionOutcome {
-        if sends { world.sentFor.insert(request.id) }
+    private func approve(_ action: Action) -> ActionOutcome {
         world.isApproved = true
         defer { world.isApproved = false }
         return apply(action)

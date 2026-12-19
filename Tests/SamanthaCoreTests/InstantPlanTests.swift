@@ -44,6 +44,8 @@ import Testing
         #expect(plan("A little more.", after: down) == .act([.scroll(control: nil, .down, pixels: 150)]))
         #expect(plan("Again.") == nil)
         #expect(InstantCommand.more(.little).resolved(after: .open("Safari")) == nil)
+        #expect(InstantCommand.showNumbers.repeatable(after: .scroll(.down, .normal)) == .scroll(.down, .normal), "Numbers leave more and again alone")
+        #expect(InstantCommand.click(.number(4), .left).repeatable(after: .scroll(.down, .normal)) == nil, "A number means nothing once it's gone")
     }
 
     @Test(arguments: [

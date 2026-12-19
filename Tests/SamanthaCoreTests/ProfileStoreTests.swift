@@ -170,7 +170,7 @@ private func folder() -> URL { FileManager.default.temporaryDirectory.appending(
     private static func understood(_ sentence: String, _ profile: Profile) -> [Bool?] {
         let phrase = WakePhrase(profile)
         return [sentence, phrase.request(in: sentence) ?? sentence, phrase.withoutName(sentence)].flatMap { said in
-            [Question.answer(said), SendPermission.isGiven(by: said, places: [["messages"]], recipients: ["Ana"])]
+            [Question.answer(said), RequestKind.onlyAsks(said)]
         }
     }
 }

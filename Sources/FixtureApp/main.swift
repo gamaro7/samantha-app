@@ -179,6 +179,7 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
         <p>A lamp for your desk, with free delivery.</p>
         <button onclick="note('web more')">Show more</button>
         <button onclick="note('web buy')"><span>Buy now</span></button>
+        <button onclick="note('web search')">&#xE938;</button>
         <div role="button" tabindex="0" aria-label="Delete account" onclick="note('web delete')">×</div>
         <a href="#" onclick="note('web link'); return false">About us</a>
         <form onsubmit="note('web post ' + this.comment.value); return false">

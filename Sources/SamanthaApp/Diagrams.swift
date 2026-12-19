@@ -210,7 +210,7 @@ private struct HowItWorksDiagram: View {
                 for arrow in Self.arrows { arrow.draw(in: context) }
             }
             Caption(title: "On your Mac", text: "Your voice never leaves it.").frame(width: 330).position(x: 220, y: 112)
-            Caption(title: nil, text: "Every step passes the safety gate.\nSending, deleting, buying or posting\nwaits for your yes.")
+            Caption(title: nil, text: "Every step passes the safety gate.\nDeleting, paying and every message\nwait for your yes.")
                 .frame(width: 330).position(x: 220, y: 506)
             Tag(text: "an instant command").position(x: Self.columns[3], y: (Self.rows[1] + Self.rows[2]) / 2)
             ForEach(crossings.indices, id: \.self) { index in

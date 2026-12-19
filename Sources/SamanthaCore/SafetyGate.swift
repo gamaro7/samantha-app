@@ -11,22 +11,10 @@ public struct SafetyGate: Sendable {
 
     public init(_ rules: ControlRules = ControlRules()) { self.rules = rules }
 
-    public func decide(_ action: Action, _ c: inout ActionContext, sent: inout Set<UUID>, by request: UUID, recipients: (() -> [String])? = nil) -> Decision {
-        var strict = c
-        strict.hasSent = true
-        let decision = decide(action, strict)
-        guard decision == .ask(.send), !sent.contains(request) else { return decision }
-        c.hasSent = false
-        if let recipients { c.recipients = recipients() }
-        let relaxed = decide(action, c)
-        if relaxed == .allow { sent.insert(request) }
-        return relaxed
-    }
-
     public func decide(_ action: Action, _ c: ActionContext) -> Decision {
         if let only = rules.onlyApp, action.acts, !isIn(only, action, c) { return .refuse("Settings only let me work in \(only)") }
         let decision = judge(action, c)
-        guard decision == .allow, rules.asksEveryTime, c.origin == .ai, action.changes else { return decision }
+        guard decision == .allow, rules.asksEveryTime || c.isOwn && RequestKind.onlyAsks(c.said), c.origin == .ai, action.changes else { return decision }
         if case .write(_, _, send: true) = action { return .ask(.send) }
         return .ask(.anything)
     }
@@ -65,19 +53,19 @@ public struct SafetyGate: Sendable {
     private static let noPasswords = Decision.refuse("password fields are never read or filled")
     private static let noCommands = Decision.refuse("running commands is switched off in Settings")
 
-    private func settle(_ risk: Risk?, _ c: ActionContext) -> Decision {
-        switch risk {
-        case nil: .allow
-        case .unclear where c.origin == .user: .allow
-        case .send where maySend(c): .allow
-        case let risk?: .ask(risk)
-        }
+    public func sends(_ action: Action, _ c: ActionContext) -> Bool {
+        var probe = c
+        (probe.origin, probe.said) = (.ai, "Do it")
+        return decide(action, probe) == .ask(.send)
     }
 
-    private func maySend(_ c: ActionContext) -> Bool {
-        if isMail(c), c.recipients.isEmpty { return false }
-        let places = c.site.map(Website.names) ?? [c.app, c.terminalProgram ?? ""].map(Words.normalized)
-        return !c.hasSent && SendPermission.isGiven(by: c.said, places: places, recipients: c.recipients)
+    private func settle(_ risk: Risk?, _ c: ActionContext) -> Decision {
+        guard let risk else { return .allow }
+        return risk.alwaysAsks || c.origin == .ai && (risk.leavesTheMac || RequestKind.onlyAsks(c.said)) ? .ask(risk) : .allow
+    }
+
+    private func message(_ text: String?) -> Risk {
+        text?.first(where: { !$0.isWhitespace }).map { "!/#&".contains($0) } == true ? .command : .send
     }
 
     private func fill(_ target: ActionContext.Target?, with text: String, _ c: ActionContext, risk: Risk?) -> Decision {
@@ -87,7 +75,7 @@ public struct SafetyGate: Sendable {
         }
         if text.contains(where: { $0.isNewline || $0 == "\t" }) {
             if c.terminalProgram != nil { return terminal(c) }
-            if isMessenger(c) { return .ask(.send) }
+            if isMessenger(c) { return settle(message(text), c) }
         }
         return settle(risk ?? (target == nil ? .unclear : nil), c)
     }
@@ -107,8 +95,8 @@ public struct SafetyGate: Sendable {
             return send || text.contains(where: \.isNewline) || !Self.shells.contains(program) ? terminal(c) : .allow
         }
         guard send else { return .allow }
-        if let first = text.first(where: { !$0.isWhitespace }), "!/#&".contains(first) { return isAssistant ? terminal(c) : .ask(.send) }
-        return settle(Risk.worst(.send, c.defaultButton.flatMap { risk(pressing: $0, c) }), c)
+        if isAssistant, message(text) == .command { return terminal(c) }
+        return settle(Risk.worst(message(text), c.defaultButton.flatMap { risk(pressing: $0, c) }), c)
     }
 
     private static let secrets = Secret.words + ["pin"]
@@ -131,11 +119,13 @@ public struct SafetyGate: Sendable {
         guard let target = c.target else { return settle(.unclear, c) }
         if let special = clipboard(target.label, c) { return special }
         var opened: Risk?
-        if isDouble, !target.isText {
+        if isDouble || target.role == "dock item", !target.isText {
             if c.opening != nil || isFinder(c) { opened = risk(opening: c.opening, c) }
             if Self.runnable.contains((target.label as NSString).pathExtension.lowercased()) { opened = .command }
         }
-        return settle(Risk.worst(risk(pressing: target, c), opened), c)
+        let pressing = risk(pressing: target, c)
+        let typed = pressing == .send && isMessenger(c) ? message(c.focus?.value) : nil
+        return settle(Risk.worst(pressing, Risk.worst(opened, typed)), c)
     }
 
     private static let runnable: Set<String> = ["command", "sh", "zsh", "tool", "terminal", "pkg", "dmg", "scpt", "workflow", "jar", "py", "exe"]
@@ -146,7 +136,8 @@ public struct SafetyGate: Sendable {
         if target.isText || target.role == "scroll bar" { return nil }
         let isTitle = Self.titleRoles.contains(target.role)
         if isTitle, !target.isWeb, target.role != "link" { return nil }
-        return label(target, c, mayBeTitle: isTitle)
+        let risk = label(target, c, mayBeTitle: isTitle)
+        return risk == .share && target.role == "menu button" ? nil : risk
     }
 
     private func risk(dragging target: ActionContext.Target?) -> Risk? {
@@ -206,11 +197,11 @@ public struct SafetyGate: Sendable {
 
     private func risk(opening: Opening?, _ c: ActionContext) -> Risk? {
         switch opening {
-        case nil: .unclear
+        case nil: isFinder(c) ? .command : .unclear
         case .app, .folder, .document: nil
         case .program: .command
-        case .link(let url): ["mailto", "x-apple.systempreferences"].contains(url.scheme?.lowercased()) ? nil : .unclear
-        case .website(let url): c.origin == .user || isPlain(url, c) ? nil : .unclear
+        case .link(let url): ["mailto", "x-apple.systempreferences"].contains(url.scheme?.lowercased()) ? nil : .command
+        case .website(let url): isPlain(url, c) ? nil : .leak
         }
     }
 
@@ -237,6 +228,7 @@ public struct SafetyGate: Sendable {
         "messages", "whatsapp", "slack", "telegram", "discord", "teams", "signal", "messenger", "wechat", "skype", "zoom", "instagram", "x", "linkedin",
         "facebook",
     ]
+    private static let sendingFields = ScreenTree.messageWords.subtracting(["body"])
     private func isMessenger(_ c: ActionContext) -> Bool { isChat(c) || Assistant.isApp(c.app) || names(c).contains(where: Assistant.isApp) }
     private func isChat(_ c: ActionContext) -> Bool { names(c).contains(where: Self.messengers.contains) }
     private func names(_ c: ActionContext) -> [String] { c.site.map { Website.names(of: $0).flatMap(\.self) } ?? Words.normalized(c.app) }
@@ -250,6 +242,7 @@ public struct SafetyGate: Sendable {
     }
 
     private static let runners: Set<String> = ["Script Editor", "Automator", "Shortcuts", "Xcode"]
+    private static let coders = runners.union(["Code", "Visual Studio Code", "Cursor", "Windsurf", "Zed", "Nova", "Sublime Text", "BBEdit"])
 
     private static let movement: Set<String> = ["tab", "esc", "up", "down", "left", "right", "home", "end", "pageup", "pagedown"]
     private static let familiar: Set<String> = [
@@ -258,10 +251,10 @@ public struct SafetyGate: Sendable {
     ]
 
     private func key(_ combo: KeyCombo, _ c: ActionContext) -> Decision {
-        let held = combo.modifiers, isPlain = held.isSubset(of: [.shift]), inText = c.focus?.isText ?? false
+        let held = combo.modifiers, isPlain = held.isSubset(of: [.shift]), inText = c.focus?.isText ?? false, unknown: Risk = Self.coders.contains(c.app) ? .command : .unclear
         switch combo.key {
         case "return", "enter": return returnKey(held, c)
-        case "q" where held.contains(.cmd): return settle(.quit, c)
+        case "q" where held.contains(.cmd): return settle(held.contains(.shift) ? .erase : .quit, c)
         case "w" where held.contains(.cmd): return settle(closing(c), c)
         case "v" where held.contains(.cmd): return judge(.paste, c)
         case "c" where held == [.cmd]: return judge(.copy, c)
@@ -270,7 +263,7 @@ public struct SafetyGate: Sendable {
             return inText || c.terminalProgram != nil ? fill(c.focus, with: "", c, risk: nil) : settle(.erase, c)
         case "o" where held == [.cmd], "down" where held == [.cmd]:
             return isFinder(c) && !inText ? settle(risk(opening: c.opening, c), c) : .allow
-        case "d" where held == [.cmd, .shift]: return .ask(.send)
+        case "d" where held == [.cmd, .shift]: return settle(.send, c)
         case let key where Self.movement.contains(key):
             if c.terminalProgram != nil, key == "tab", held.isEmpty || held == [.shift] { return terminal(c) }
             return held.isSubset(of: [.shift, .opt, .ctrl]) || held == [.cmd] || held == [.cmd, .shift] ? .allow : settle(.unclear, c)
@@ -279,9 +272,9 @@ public struct SafetyGate: Sendable {
             if inText { return fill(c.focus, with: "", c, risk: nil) }
             return key == "space" ? pressFocus(c) : settle(.unclear, c)
         case let key:
-            guard held.contains(.cmd), held.isSubset(of: [.cmd, .shift]) else { return settle(.unclear, c) }
+            guard held.contains(.cmd), held.isSubset(of: [.cmd, .shift]) else { return settle(unknown, c) }
             if Self.runners.contains(c.app), ["r", "u", "b", "i"].contains(key) { return settle(.command, c) }
-            return settle(Self.familiar.contains((held.contains(.shift) ? "shift+" : "") + key) ? nil : .unclear, c)
+            return settle(Self.familiar.contains((held.contains(.shift) ? "shift+" : "") + key) ? nil : unknown, c)
         }
     }
 
@@ -289,8 +282,10 @@ public struct SafetyGate: Sendable {
 
     private func risk(visiting text: String?, _ c: ActionContext) -> Risk? {
         guard let text else { return .unclear }
-        if case .website? = Opening(text) { return risk(opening: Opening(text), c) }
-        return text.contains(/^\s*\S+:|^\s*[\/~]/) ? .unclear : nil
+        switch Opening(text) {
+        case .app?, nil: return text.contains(/^\s*\S+:|^\s*[\/~]/) ? .unclear : nil
+        case let opening: return risk(opening: opening, c)
+        }
     }
 
     private func pressFocus(_ c: ActionContext) -> Decision {
@@ -308,14 +303,18 @@ public struct SafetyGate: Sendable {
             return settle(c.defaultButton != nil ? button : isEditor(c) ? nil : .unclear, c)
         }
         if focus.role == "text area", held == [.shift] || held == [.opt] { return isChat(c) || isEditor(c) ? .allow : settle(.unclear, c) }
-        guard held.isSubset(of: [.shift, .opt]) else { return .ask(.send) }
+        if isMessenger(c), message(focus.value) == .command { return settle(.command, c) }
+        if Self.coders.contains(c.app), focus.value?.hasPrefix(">") == true { return settle(.command, c) }
+        guard held.isSubset(of: [.shift, .opt]) else { return settle(.send, c) }
         let label = Risk.split(focus.label)
+        let isSearch = ["search", "find", "filter"].contains(label.first)
+        let sends = isMessenger(c) || !isSearch && !isEditor(c) && label.contains(where: Self.sendingFields.contains)
         if !focus.isWeb, label.starts(with: ["address", "and", "search"]) || label.starts(with: ["smart", "search"]) { return settle(risk(visiting: focus.value, c), c) }
-        if let button { return settle(button, c) }
+        if let button { return settle(Risk.worst(button, sends ? .send : nil), c) }
         if Self.launchers.contains(c.app) { return settle(.unclear, c) }
         if focus.role == "search field" { return .allow }
-        if isMessenger(c) { return .ask(.send) }
-        if ["search", "find", "filter"].contains(label.first) { return .allow }
+        if sends { return settle(.send, c) }
+        if isSearch { return .allow }
         if isEditor(c) { return .allow }
         return settle(c.defaultButton == nil ? Risk.worst(.unclear, Risk.of(label: "ok", nearby: focus.nearby, further: focus.further)) : nil, c)
     }

@@ -61,7 +61,7 @@ public struct ScreenTree: Sendable {
     ]
     private static let subroles = [
         "AXSearchField": "search field", "AXSwitch": "switch", "AXToggle": "switch", "AXTabButton": "tab", "AXCloseButton": "button",
-        "AXApplicationDockItem": "button", "AXFolderDockItem": "button", "AXMinimizedWindowDockItem": "button",
+        "AXApplicationDockItem": "button", "AXFolderDockItem": "button", "AXMinimizedWindowDockItem": "button", "AXDocumentDockItem": "dock item",
     ]
 
     public func role(_ index: Int) -> String {
@@ -97,7 +97,11 @@ public struct ScreenTree: Sendable {
         if let special = ["AXCloseButton": "Close", "AXMinimizeButton": "Minimize", "AXZoomButton": "Zoom", "AXFullScreenButton": "Full screen"][node.subrole] {
             names.insert(special, at: 0)
         }
-        return names.map { $0.split(whereSeparator: \.isWhitespace).joined(separator: " ") }.filter { !$0.isEmpty }
+        return names.map { Self.withoutIcons($0).split(whereSeparator: \.isWhitespace).joined(separator: " ") }.filter { !$0.isEmpty }
+    }
+
+    private static func withoutIcons(_ name: String) -> String {
+        String(String.UnicodeScalarView(name.unicodeScalars.filter { $0.properties.generalCategory != .privateUse }))
     }
 
     public func label(_ index: Int) -> String { names(index).first ?? "" }
@@ -232,7 +236,9 @@ public struct ScreenTree: Sendable {
         }
     }
 
-    private static let messageWords: Set<String> = ["message", "reply", "prompt", "ask", "chat", "compose", "comment", "body", "anything", "follow", "composer", "answer"]
+    static let messageWords: Set<String> = [
+        "message", "mensagem", "mensaje", "nachricht", "messaggio", "reply", "prompt", "ask", "chat", "compose", "comment", "body", "anything", "follow", "composer", "answer",
+    ]
     private static let otherWords: Set<String> = [
         "search", "find", "filter", "address", "url", "subject", "to", "cc", "bcc", "title", "name", "editor", "terminal", "replace", "rename", "command",
     ]

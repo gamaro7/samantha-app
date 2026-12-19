@@ -13,10 +13,16 @@ public struct Question: Hashable, Sendable {
     public let detail: String?
     public let yes: String, no: String
     public let needsHand: Bool
+    public let isMessage: Bool
     let window: String
 
-    public init(_ text: String, detail: String? = nil, yes: String, no: String, needsHand: Bool = false, window: String = "") {
-        (self.text, self.detail, self.yes, self.no, self.needsHand, self.window) = (text, detail, yes, no, needsHand, window)
+    public init(_ text: String, detail: String? = nil, yes: String, no: String, needsHand: Bool = false, isMessage: Bool = false, window: String = "") {
+        (self.text, self.detail, self.yes, self.no, self.needsHand, self.isMessage, self.window) = (text, detail, yes, no, needsHand, isMessage, window)
+    }
+
+    public var spoken: String {
+        let asked = detail.map { "\(text) It says: \($0.split(whereSeparator: \.isWhitespace).joined(separator: " ").cut(to: 240))" } ?? text
+        return needsHand ? "\(asked) Click \(yes) if you’re sure." : asked
     }
 
     public init(about action: Action, _ risk: Risk, _ c: ActionContext) {
@@ -34,12 +40,17 @@ public struct Question: Hashable, Sendable {
         let chosen = c.selection.flatMap { $0.name.isEmpty ? nil : "“\(Self.short($0.name))”" + ($0.count > 1 ? " and \($0.count - 1) more" : "") }
         let hand = risk.needsHand
         let draft = c.focus.flatMap { $0.isText && !$0.isSecure ? $0.value : nil }.flatMap { $0.isEmpty ? nil : $0 }
-        switch (risk, action) {
-        case (.send, .write(_, let text, _)):
-            self.init("Send this\(Self.to(c.recipients)) \(place)?", detail: text, yes: "Send", no: "Don’t send", window: Self.thread(c.window))
-        case (.send, _):
+        if risk == .send {
+            let typed: String? = switch action { case .write(_, let text, _), .type(_, let text): text; default: nil }
             let sending = "Send this\(Self.to(c.recipients)) \(place)?"
-            self.init(isPress && c.recipients.isEmpty ? press ?? sending : sending, detail: draft, yes: "Send", no: "Don’t send", window: Self.thread(c.window))
+            self.init(isPress && c.recipients.isEmpty ? press ?? sending : sending, detail: typed ?? draft, yes: "Send", no: "Don’t send",
+                      needsHand: Risk.mentionsMoney(c.said), isMessage: true, window: Self.thread(c.window))
+            return
+        }
+        switch (risk, action) {
+        case (.leak, _):
+            let address = if case .website(let url)? = c.opening { url.absoluteString } else { draft ?? "" }
+            self.init("Open “\(Self.short(address))”? It carries text from your screen to a site you didn’t name.", yes: "Open", no: "Don’t open")
         case (.erase, .key):
             let isThing = !label.isEmpty && ["row", "cell", "list item", "image", "text", "button"].contains(named?.role)
             self.init("Delete \(chosen ?? (isThing ? "“\(label)”" : "what is selected \(place)"))?", yes: "Delete", no: "Keep it", needsHand: hand)
@@ -67,11 +78,10 @@ public struct Question: Hashable, Sendable {
     }
 
     private static func to(_ recipients: [String]) -> String {
-        switch recipients.count {
-        case 0: ""
-        case 1: " to \(short(recipients[0]))"
-        default: " to \(short(recipients[0])) and \(recipients.count - 1) more"
-        }
+        let readable = recipients.filter { $0 != ActionContext.unreadable }
+        var names = readable.prefix(1).map(short) + (readable.count > 1 ? ["\(readable.count - 1) more"] : [])
+        if readable.count < recipients.count { names.append(ActionContext.unreadable) }
+        return names.isEmpty ? "" : " to " + names.joined(separator: " and ")
     }
 
     private static func short(_ text: String) -> String {

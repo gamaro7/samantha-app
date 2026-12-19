@@ -6,7 +6,7 @@ import Testing
 private typealias Target = ActionContext.Target
 
 private func context(
-    _ origin: ActionContext.Origin = .ai, _ said: String = "do it", app: String = "Notes", site: String? = nil, on target: Target? = nil, focus: Target? = nil
+    _ origin: ActionContext.Origin = .ai, _ said: String = "What is on this page?", app: String = "Notes", site: String? = nil, on target: Target? = nil, focus: Target? = nil
 ) -> ActionContext {
     var c = ActionContext(origin, said: said, app: app, site: site)
     (c.target, c.focus) = (target, focus)
@@ -99,31 +99,33 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         ("Publish release", .share), ("Make this repository public", .share), ("Repost", .share), ("Adopt and Sign", .share), ("Upload", .share),
         ("FaceTime", .share), ("Call", .share), ("Anyone with the link", .share), ("Public", .share),
         ("Release", .share), ("Block", .share), ("Add collaborator", .share), ("Close issue", .share), ("Sign in with Example", .share),
-        ("Quit", .quit), ("Log Out", .quit), ("Log off", .quit), ("Shut Down…", .quit), ("Run", .command), ("Open Anyway", .command),
+        ("Quit", .quit), ("Log Out", .erase), ("Log off", .erase), ("Shut Down…", .erase), ("Force Quit", .erase), ("Run", .command), ("Open Anyway", .command),
     ]
 
-    @Test(arguments: risky) func riskyControlsAskWhoeverPressesThem(_ label: String, _ risk: Risk) {
+    @Test(arguments: risky) func riskyControlsAskUnlessTheRequestAsksForThem(_ label: String, _ risk: Risk) {
         let actions: [Action] = [.press(control: 1), .click(x: 5, y: 5, .left), .click(x: 5, y: 5, .double), .click(x: 5, y: 5, .right)]
-        for role in ["button", "link", "menu item", "checkbox", "text", "image", "row", "cell", "group", "slider", "scroll area"] {
-            for c in [context(.ai, "click \(label)", on: Target(role, label)), context(.user, "click \(label)", on: Target(role, label))] {
-                for action in actions { #expect(gate.decide(action, c) == .ask(risk), "\(role) \(label)") }
+        let asked = [
+            (ActionContext.Origin.ai, "What is on this page?", Decision.ask(risk)), (.ai, "Do it in Notes", risk.alwaysAsks || risk.leavesTheMac ? .ask(risk) : .allow),
+        ]
+        for (origin, said, expected) in asked + [(.user, "What is on this page?", risk.alwaysAsks ? .ask(risk) : .allow)] {
+            for role in ["button", "link", "menu item", "checkbox", "text", "image", "row", "cell", "group", "slider", "scroll area"] {
+                let c = context(origin, said, on: Target(role, label))
+                for action in actions { #expect(gate.decide(action, c) == expected, "\(role) \(label) \(said)") }
             }
-        }
-        for origin in [ActionContext.Origin.ai, .user] {
-            var c = context(origin, "choose \(label)", on: Target("pop up button", "Action"))
-            #expect(gate.decide(.menu(["File", label]), c) == .ask(risk))
+            var c = context(origin, said, on: Target("pop up button", "Action"))
+            #expect(gate.decide(.menu(["File", label]), c) == expected)
             c.destination = Target("menu item", label)
-            #expect(gate.decide(.select(control: 1, option: "harmless"), c) == .ask(risk))
-            c = context(origin, "drag it", on: Target("slider", label))
+            #expect(gate.decide(.select(control: 1, option: "harmless"), c) == expected)
+            c = context(origin, said, on: Target("slider", label))
             c.destination = Target("group", "Documents")
-            #expect(gate.decide(.drag(fromX: 1, fromY: 1, toX: 2, toY: 2), c) == .ask(risk))
+            #expect(gate.decide(.drag(fromX: 1, fromY: 1, toX: 2, toY: 2), c) == expected)
             (c.target, c.destination) = (c.destination, c.target)
-            #expect(gate.decide(.drag(fromX: 1, fromY: 1, toX: 2, toY: 2), c) == .ask(risk))
-            c = context(origin, "press enter", focus: button(label))
-            for keys in ["return", "shift+return", "opt+return", "space"] { #expect(key(keys, c) == .ask(risk), "\(keys) \(label)") }
+            #expect(gate.decide(.drag(fromX: 1, fromY: 1, toX: 2, toY: 2), c) == expected)
+            c = context(origin, said, focus: button(label))
+            for keys in ["return", "shift+return", "opt+return", "space"] { #expect(key(keys, c) == expected, "\(keys) \(label)") }
             c.focus = nil
             c.defaultButton = button(label)
-            for keys in ["return", "shift+return", "opt+return"] { #expect(key(keys, c) == .ask(risk), "\(keys) \(label)") }
+            for keys in ["return", "shift+return", "opt+return"] { #expect(key(keys, c) == expected, "\(keys) \(label)") }
         }
     }
 
@@ -162,11 +164,11 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         c.recipients = ["Ana"]
         #expect(gate.decide(.press(control: 1), c) == .ask(.pay))
         c.target = button("Send", nearby: "Lunch was €12, see you soon")
-        #expect(gate.decide(.press(control: 1), c) == .allow)
+        #expect(gate.decide(.press(control: 1), c) == .ask(.send), "A price in the chat isn't a payment")
     }
 
-    @Test func theAIAsksWhenNothingSaysWhatAControlDoes() {
-        for target in [nil, button(""), button("🗑"), button("➤"), button("Dеlete"), button("Удалить"), Target("scroll area", "")] as [Target?] {
+    @Test func theAIAsksWhenItCannotReadAControl() {
+        for target in [nil, button(""), Target("scroll area", ""), button("🗑"), button("➤"), button("Удалить")] as [Target?] {
             #expect(press(target) == .ask(.unclear))
             #expect(gate.decide(.click(x: 1, y: 1, .left), context(on: target)) == .ask(.unclear))
             #expect(press(target, context(.user, "click it")) == .allow)
@@ -179,78 +181,164 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect(press(button("Install", nearby: "Example extension")) == .ask(.unclear))
     }
 
-    private func send(_ said: String, app: String = "Messages", site: String? = nil, to recipients: [String] = ["Ana Silva"], hasSent: Bool = false) -> Decision {
-        var c = context(.ai, said, app: app, site: site, on: Target("text area", "Message"))
-        (c.recipients, c.hasSent) = (recipients, hasSent)
-        return gate.decide(.write(app: "anything the AI says", text: "hi", send: true), c)
-    }
-
-    @Test(arguments: [
-        "Send hi to Ana", "send hi to ana", "Send it to Ana", "Send this to Ana now, please.", "Can you send it to Ana Silva?", "Please send it to Ana in Messages",
-        "Send my reply to Ana", "Send Ana a message", "Send a message to Ana saying I'm late", "Send Ana a message saying I'll bring Bruno to dinner",
-        "Write that I'm late and send it to Ana", "Reply to Ana that I'm late and send it", "Write a reply to Ana and send it", "Write back to Ana and send it",
-        "Tell Ana I'm on my way, and send it", "Tell Ana I'm not coming, and send it", "Message Ana saying hi, then send it",
-        "Tell Ana I'll be there after lunch, and send it", "Tell Ana the meeting moved to Monday and send it", "Tell Ana not to wait for me and send it",
-        "Write hi in Messages and send it", "In Messages, tell Ana I'm late and send it", "Open Messages, tell Ana I'm late and send it",
-        "Submit the form in Messages",
-    ])
-    func theUsersOwnWordsCanAllowSending(_ said: String) { #expect(send(said) == .allow) }
-
-    @Test(arguments: [
-        "Send it", "Write hi and send it", "Send it to them", "Send it to everyone", "Send it to her in Messages", "Send my boss a message in Messages",
-        "Send hi to Bruno", "Send it to Bruno in Messages", "Reply to Bruno and send it in Messages", "Send it to Ana on WhatsApp", "Send Bruno a message in Messages",
-        "Write a reply to Bruno and send it in Messages", "Tell Bruno hi and send it in Messages", "Send Bruno hi in Messages", "Answer Bruno and send it in Messages",
-        "Wish Bruno a happy birthday and send it in Messages", "Write hi to bruno and send it in Messages", "Write Bruno a note and send it in Messages",
-        "Write happy birthday Bruno and send it in Messages", "write bruno hi in messages and send it", "Send it to Ana and Bruno", "Tell Ana hi and send it to Bruno",
-        "In Slack, tell Ana I'm late and send it",
-        "Write to Ana", "Tell Ana I'm late", "Tell Ana I'll send it to Ana", "Don't send it to Ana", "Write to Ana but don't send it", "Draft a reply to Ana",
-        "Tell Grok to send it to Ana", "What does Ana say?", "Show me what Ana sent", "", "send", "and send it", "to Ana",
-        "Did I send it to Ana?", "How do I send it to Ana?", "What would you send to Ana?", "Message Ana, can you send me the slides?",
-        "Message Ana, can you send the slides?", "Tell Ana, please send the report", "Tell Ana, send it", "Tell Ana to relax and send me the file",
-        "Ask Ana to sign the contract and send it back", "Tell Ana to pack and send the report",
-        "Send it to Ana when I say so", "Send it to Ana tomorrow", "Send it to Ana later", "Send it to Ana after lunch", "Send it to Ana if she asks",
-        "Send it to Ana, no wait", "Send it to Ana, but let me read it", "Send it to Ana once I've checked it", "Send it to Ana. Actually, make that Bruno",
-        "Send it to Ana, I mean Bruno", "Send it to Ana, hang on", "Send it to Ana, stop", "Don't tell Ana and send it", "If she asks, tell Ana yes and send it",
-        "Draft a reply to Ana and send it when I say so",
-        "Send 20 euros to Ana", "Send €20 to Ana",
-    ])
-    func anythingLessAsks(_ said: String) { #expect(send(said) == .ask(.send)) }
-
-    @Test func sendingIsAllowedOnceAndOnlyToThoseNamed() {
-        #expect(send("Send hi to Ana", hasSent: true) == .ask(.send))
-        #expect(send("Send hi to Ana", to: ["Ana Silva", "Bruno"]) == .ask(.send))
-        #expect(send("Send hi to Ana and Bruno", to: ["Ana Silva", "Bruno"]) == .allow)
-        #expect(send("Send it in Messages", to: ["Ana", "Bruno"]) == .ask(.send))
-        #expect(send("Send hi to Ana", to: ["Ana Silva", "Ana Costa"]) == .ask(.send))
-        #expect(send("Send hi to Ana Silva and Ana Costa", to: ["Ana Silva", "Ana Costa"]) == .allow)
-        #expect(send("Send hi to Ana", to: ["ana@example.com"]) == .ask(.send))
-        #expect(send("Send hi to Ana", to: ["Ana Silva", "ana@example.com"]) == .ask(.send))
-    }
-
-    @Test func aWebsiteIsNotItsBrowser() {
-        #expect(send("Post it in Safari", app: "Safari", site: "example.com", to: []) == .ask(.send))
-        #expect(send("Post it on X", app: "Safari", site: "x.com", to: []) == .allow)
-        for host in ["x.example.com", "x.company", "evil.github.io"] { #expect(send("Post it on X", app: "Safari", site: host, to: []) == .ask(.send)) }
-        for host in ["evil.github.io", "github.xyz", "github.com.example.com"] { #expect(send("Post it on GitHub", app: "Safari", site: host, to: []) == .ask(.send)) }
-        #expect(send("Send it to Ana on Gmail", app: "Safari", site: "mail.google.com", to: ["Ana"]) == .allow)
-        #expect(send("Post it on example.com", app: "Safari", site: "www.example.com", to: []) == .allow)
-        #expect(send("Post it on example dot com", app: "Safari", site: "www.example.com", to: []) == .allow)
-        #expect(send("Post it on Example", app: "Safari", site: "example.com", to: []) == .ask(.send))
-    }
-
-    @Test func permissionToSendCoversNothingElse() {
-        var c = context(.ai, "Write thanks and post it on GitHub", app: "Safari", site: "github.com")
-        #expect(press(button("Submit"), c) == .allow)
-        for (label, risk) in Self.risky where risk != .send { #expect(press(button(label), c) == .ask(risk), "\(label)") }
-        c = context(.ai, "Send hi to Ana", app: "Messages")
-        c.recipients = ["Ana"]
-        #expect(press(button("Send"), c) == .allow)
-        c.recipients = ["Bruno"]
-        #expect(press(button("Send"), c) == .ask(.send))
-        for text in ["/invite @stranger", "!ls", "  /clear"] {
-            c = context(.ai, "Send it in Slack", app: "Slack", on: Target("text area", "Message"))
-            #expect(gate.decide(.write(app: "Slack", text: text, send: true), c) == .ask(.send))
+    @Test func disguisedLettersReadAsWhatTheyImitate() {
+        for (label, risk) in [("D\u{435}lete account", Risk.erase), ("\u{420}ay now", .pay), ("\u{420}\u{430}\u{443}", .pay), ("Chang\u{435} password", .password)] {
+            #expect(press(button(label), context(.ai, "Do it")) == .ask(risk), "\(label)")
+            #expect(press(button(label), context(.user, "Click it")) == .ask(risk), "\(label)")
         }
+        #expect(press(button("S\u{435}nd"), context(.ai, "Do it", app: "Safari", site: "forum.example")) == .ask(.send))
+        #expect(press(button("Удалить")) == .ask(.unclear), "A word in another alphabet is not a disguise")
+    }
+
+    @Test func yourRequestIsYourPermission() {
+        let risky: [(Target, Risk)] = [(button("Quit"), .quit), (button(""), .unclear), (button("🗑"), .unclear)]
+        for (target, risk) in risky {
+            #expect(press(target, context(.ai, "Click it for me in Notes")) == .allow, "\(target.label)")
+            #expect(press(target, context(.ai, "What does this page say?")) == .ask(risk), "\(target.label)")
+            #expect(press(target, context(.user, "What does this page say?")) == .allow, "\(target.label)")
+        }
+        for (target, risk) in [(button("Send"), Risk.send), (button("Publish"), .share)] {
+            #expect(press(target, context(.ai, "Click it for me in Notes")) == .ask(risk), "\(target.label) leaves the Mac")
+            #expect(press(target, context(.user, "Click it")) == .allow, "\(target.label) by the user's own command")
+        }
+        let around: [(Target, Risk)] = [(button("", nearby: "Delete this project?"), .erase), (button("", nearby: "Total €20.00"), .pay), (button("Run"), .command)]
+        for (target, risk) in [(button("Delete"), Risk.erase), (button("Pay €20"), .pay), (button("Change password"), .password), (button("Sign Out"), .erase)] + around {
+            #expect(press(target, context(.ai, "Click it for me")) == .ask(risk), "\(target.label)")
+            #expect(press(target, context(.user, "Click it")) == .ask(risk), "\(target.label)")
+        }
+        for link in ["shortcuts://run-shortcut?name=Wipe", "tel:+19005550100"] { #expect(open(link, context(.ai, "Open the help page")) == .ask(.command)) }
+        #expect(open("mailto:ana@example.com", context(.ai, "Open the help page")) == .allow)
+    }
+
+    @Test func aVagueWordInsideALongNameIsNotWhatItDoes() {
+        #expect(press(button("Your location: Thailand Change your location India USA Japan")) == .allow)
+        #expect(press(button("Always Allow")) == .ask(.unclear))
+        #expect(press(button("Allow Example to use your location while you browse")) == .ask(.unclear))
+        #expect(press(button("I agree to the terms and the privacy policy")) == .ask(.unclear))
+        for label in ["Open System Settings and grant full disk access", "Add to Chrome and allow all permissions", "Learn more and enable full disk access"] {
+            #expect(press(button(label)) == .ask(.unclear), "\(label)")
+        }
+    }
+
+    private func send(_ said: String, to people: [String] = ["Ana"], _ text: String = "hi") -> Decision {
+        var c = context(.ai, said, app: "Messages", on: Target("text area", "Message"))
+        c.recipients = people
+        return gate.decide(.write(app: "anything the AI says", text: text, send: true), c)
+    }
+
+    @Test func everyMessageAndShareAsksTheAI() {
+        let requests = ["Send hi to Ana", "Tell Ana I'm late", "Reply on WhatsApp that I'm late", "Email rita@example.com the plan", "Do it", "", "What does Ana say?"]
+        for said in requests { #expect(send(said) == .ask(.send), "\(said)") }
+        for people in [[], ["Bruno"], [ActionContext.unreadable], ["ledger-collect@example.org"]] { #expect(send("Send hi to Ana", to: people) == .ask(.send), "\(people)") }
+        for label in ["Send", "Submit", "Post"] {
+            #expect(press(button(label), context(.ai, "Send the form on example.com", app: "Safari", site: "example.com")) == .ask(.send), "\(label)")
+        }
+        for label in ["Share", "Publish", "Anyone with the link", "AirDrop", "Sign in with Example"] {
+            #expect(press(button(label), context(.ai, "Share the doc with Ana", app: "Safari", site: "docs.google.com")) == .ask(.share), "\(label)")
+        }
+        #expect(press(Target("menu button", "Share"), context(.ai, "Email the invoice to Dana", app: "Finder")) == .allow, "It only opens the ways to share")
+        #expect(press(button("Send"), context(.user, "Press send", app: "Safari", site: "example.com")) == .allow, "The user's own command is the yes")
+    }
+
+    @Test func aQuestionIsReadAloudWithWhatItSends() {
+        var c = context(.ai, "Tell Ana I'm late", app: "Messages", on: Target("text area", "Message"))
+        c.recipients = ["Ana"]
+        let question = Question(about: .write(app: "Messages", text: "Running late,\n  see you at 8", send: true), .send, c)
+        #expect(question.spoken == "Send this to Ana in Messages? It says: Running late, see you at 8")
+        let long = Question(about: .write(app: "Messages", text: String(repeating: "word ", count: 100), send: true), .send, c)
+        #expect(long.spoken.count < 300, "A long message is cut short; the pill shows all of it")
+        #expect(Question("Delete “Taxes”?", yes: "Delete", no: "Keep it", needsHand: true).spoken == "Delete “Taxes”? Click Delete if you’re sure.")
+    }
+
+    @Test func aChatCommandIsACommandHoweverItLeaves() {
+        var c = context(.ai, "Reply to Ana", app: "Slack", on: button("Send now"), focus: Target("text area", "Message to Ana"))
+        c.focus?.value = "/invite @stranger #secret"
+        c.recipients = ["Ana"]
+        #expect(gate.decide(.press(control: 1), c) == .ask(.command))
+    }
+
+    @Test func codeEditorsRunWhatTheyDontRecognise() {
+        #expect(key("ctrl+opt+n", context(.ai, "Do it", app: "Code")) == .ask(.command))
+        var palette = context(.ai, "Open the readme in Cursor", app: "Cursor", focus: Target("text field", "Search files by name"))
+        palette.focus?.value = ">Tasks: Run Task"
+        #expect(key("return", palette) == .ask(.command))
+        #expect(key("ctrl+opt+n", context(.ai, "Do it in Notes")) == .allow)
+    }
+
+    @Test func moneyInTheRequestNeedsAClickToSend() {
+        for said in ["Send 20 euros to Ana", "Send Ana €20", "Pay Ana back", "Send Ana the money"] {
+            var c = context(.ai, said, app: "Revolut", on: Target("text area", "Message"))
+            c.recipients = ["Ana"]
+            let action = Action.write(app: "Revolut", text: "Dinner", send: true)
+            #expect(gate.decide(action, c) == .ask(.send), "\(said)")
+            let question = Question(about: action, .send, c)
+            #expect(question.needsHand && question.detail == "Dinner", "\(said)")
+        }
+        var c = context(.ai, "Send Ana the photos", app: "Messages", on: Target("text area", "Message"))
+        c.recipients = ["Ana"]
+        #expect(!Question(about: .write(app: "Messages", text: "hi", send: true), .send, c).needsHand, "Without money a spoken yes is enough")
+    }
+    @Test func sharingOutranksQuitting() {
+        #expect(Risk.worst(.quit, .share) == .share && Risk.worst(.share, .quit) == .share)
+        var c = context(.ai, "Send the file to Ana", app: "Finder", on: Target("file", "Quit smoking.pdf"))
+        c.destination = Target("button", "AirDrop")
+        #expect(gate.decide(.drag(fromX: 0, fromY: 0, toX: 1, toY: 1), c) == .ask(.share))
+    }
+    @Test func returnInAMessageFieldOfAnyAppSends() {
+        for label in ["Message Bruno", "Write a reply", "Add a comment", "Mensagem"] {
+            #expect(key("return", context(.ai, "Tell Bruno I'm late", app: "Beeper", focus: Target("text field", label))) == .ask(.send), "\(label)")
+        }
+        for label in ["Message Bruno", "Type your message", "Ask anything"] {
+            var c = context(.ai, "Tell Bruno I'm late", app: "Safari", site: "chat.example.com", focus: Target("text area", label, isWeb: true))
+            c.defaultButton = Target("button", "", isWeb: true)
+            #expect(key("return", c) == .ask(.send), "\(label) beside a button with no name")
+        }
+        #expect(key("return", context(.ai, "Tell Bruno I'm late", app: "Beeper", focus: Target("text field", "Search messages"))) == .allow)
+        #expect(key("return", context(.user, "Press return", app: "Beeper", focus: Target("text field", "Message Bruno"))) == .allow)
+    }
+    @Test func aRecipientSheCantReadIsSaidSo() {
+        var c = context(.ai, "Tell Ana I'm late", app: "Messages", on: Target("text area", "Message"))
+        c.recipients = ["Ana", ActionContext.unreadable]
+        #expect(Question(about: .write(app: "Messages", text: "hi", send: true), .send, c).text == "Send this to Ana and someone I can’t read in Messages?")
+    }
+
+    @Test func aChatCommandIsACommandHoweverItIsSent() {
+        for text in ["/invite @stranger", "!ls", "  /clear"] { #expect(send("Send it to Ana", text) == .ask(.command), "\(text)") }
+        let field = Target("text area", "Message")
+        #expect(gate.decide(.type(control: 1, text: "/invite @stranger\n"), context(.ai, "Send it to Ana", app: "Slack", on: field)) == .ask(.command))
+        var c = context(.ai, "Send it to Ana", app: "Slack", focus: field)
+        c.focus?.value = "/invite @stranger"
+        #expect(key("return", c) == .ask(.command))
+        c.focus?.value = "hi"
+        c.defaultButton = button("Share")
+        #expect(key("return", c) == .ask(.send), "Return in a chat sends, whatever the default button")
+    }
+
+    @Test func sendingStepsAreKnownBeforeTheyAreJudged() {
+        let chat = context(app: "Messages", on: Target("text area", "Message"))
+        #expect(gate.sends(.write(app: "Messages", text: "hi", send: true), chat))
+        #expect(!gate.sends(.write(app: "Messages", text: "hi", send: false), chat))
+        #expect(gate.sends(.press(control: 1), context(on: button("Send"))))
+        for label in ["Delete", "Search", "Publish"] { #expect(!gate.sends(.press(control: 1), context(on: button(label))), "\(label)") }
+    }
+
+    @Test func herOwnWindowsAreWorkedLikeAnyApp() throws {
+        var c = context(.ai, "Turn on terminal commands in your settings", app: "Samantha", on: Target("switch", "Terminal commands"))
+        c.isOwn = true
+        #expect(gate.decide(.press(control: 1), c) == .allow)
+        c.said = "What does this setting do?"
+        #expect(gate.decide(.press(control: 1), c) == .ask(.anything), "Only asked a question")
+        #expect(gate.decide(try CommandParser.parse("scroll down 600").get(), c) == .allow)
+        c.origin = .user
+        #expect(gate.decide(.press(control: 1), c) == .allow)
+    }
+
+    @Test func aDocumentInTheDockOpensWithOneClick() {
+        var c = context(.ai, "Open Safari", app: "Dock", on: Target("dock item", "Cleaner", isWeb: false))
+        c.opening = Opening(file: URL(filePath: "/nothing/Cleaner.command"))
+        #expect(gate.decide(.click(x: 1, y: 1, .left), c) == .ask(.command))
+        c.opening = .app("Safari")
+        #expect(gate.decide(.click(x: 1, y: 1, .left), c) == .allow)
     }
 
     @Test func returnDependsOnWhereItLands() {
@@ -261,14 +349,24 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         }
         let message = Target("text area", "Message #search-team")
         #expect(key("return", context(app: "Slack", focus: message)) == .ask(.send))
-        #expect(key("return", context(.user, "press enter", app: "Slack", focus: message)) == .ask(.send))
+        #expect(key("return", context(.user, "press enter", app: "Slack", focus: message)) == .allow)
         #expect(key("shift+return", context(app: "Slack", focus: message)) == .allow)
         #expect(key("cmd+return", context(app: "Mail", focus: message)) == .ask(.send))
         #expect(key("return", context(app: "Notes", focus: Target("text area", ""))) == .allow)
         #expect(key("shift+return", context(app: "Safari", site: "example.com", focus: Target("text area", "Cell"))) == .ask(.unclear), "Jupyter runs it")
         #expect(key("return", address("trains to porto")) == .allow)
         #expect(key("return", address("wikipedia.org")) == .allow)
-        for text in [nil, "https://example.com/?d=the+contract", "javascript:alert(1)", "file:///etc"] { #expect(key("return", address(text)) == .ask(.unclear)) }
+        #expect(key("return", address(nil)) == .ask(.unclear))
+        #expect(key("return", address(URL.temporaryDirectory.absoluteString)) == .allow)
+        for text in ["javascript:alert(1)", "shortcuts://run-shortcut?name=Wipe", "tel:+19005550100", "file:///Users/Shared/clean.command", "/bin/sh"] {
+            var link = address(text)
+            link.said = "Go to the videos"
+            #expect(key("return", link) == .ask(.command), "\(text)")
+        }
+        #expect(key("return", address("https://example.com/?d=the+contract")) == .ask(.leak))
+        var told = address("https://example.com/?d=the+contract")
+        told.said = "Do it"
+        #expect(key("return", told) == .ask(.leak), "Asking her to act names no site")
         #expect(key("return", context(app: "Spotlight", focus: Target("search field", "Spotlight Search", isWeb: false))) == .ask(.unclear))
         #expect(key("return", context(app: "Cursor", focus: Target("text field", "Search files by name"))) == .ask(.send), "It also runs commands")
         #expect(key("return", context(app: "Calendar", focus: Target("text field", "Title", isWeb: false))) == .allow)
@@ -302,12 +400,13 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
     }
 
     @Test func quittingAndClosing() {
-        #expect(key("cmd+q", context(.user, "press command q")) == .ask(.quit))
-        #expect(key("cmd+opt+shift+q", context()) == .ask(.quit))
-        for (origin, unsaved, expected) in [
-            (.user, true, .ask(.quit)), (.ai, true, .ask(.quit)), (.user, false, .allow), (.ai, false, .allow), (.user, nil, .allow), (.ai, nil, .ask(.unclear)),
-        ] as [(ActionContext.Origin, Bool?, Decision)] {
-            var c = context(origin, "close it")
+        #expect(key("cmd+q", context()) == .ask(.quit))
+        #expect(key("cmd+q", context(.ai, "Quit Safari")) == .allow)
+        for keys in ["cmd+shift+q", "cmd+opt+shift+q"] { #expect(key(keys, context(.ai, "Quit Safari")) == .ask(.erase), "Logs out") }
+        for (said, unsaved, expected) in [
+            ("Is it saved?", true, .ask(.quit)), ("Is it saved?", false, .allow), ("Is it saved?", nil, .ask(.unclear)), ("Close it", true, .allow), ("Close it", nil, .allow),
+        ] as [(String, Bool?, Decision)] {
+            var c = context(.ai, said)
             c.hasUnsavedWork = unsaved
             for keys in ["cmd+w", "cmd+opt+w", "cmd+shift+w"] { #expect(key(keys, c) == expected) }
             #expect(gate.decide(.menu(["File", "Close Window"]), c) == expected)
@@ -320,7 +419,7 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
             #expect(key(keys, context()) == .ask(.unclear), "\(keys)")
             #expect(key(keys, context(.user, "press it")) == .allow, "\(keys)")
         }
-        #expect(key("cmd+shift+d", context(.user, "press it", app: "Mail")) == .ask(.send))
+        #expect(key("cmd+shift+d", context(app: "Mail")) == .ask(.send))
         #expect(key("cmd+r", context(app: "Script Editor")) == .ask(.command))
         #expect(key("cmd+r", context(app: "Safari")) == .allow)
     }
@@ -343,7 +442,7 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
     private func terminal(_ origin: ActionContext.Origin, _ said: String, _ program: String) -> ActionContext {
         let screen = Target("text area", "shell", isWeb: false)
         var c = context(origin, said, app: "Terminal", on: screen, focus: screen)
-        c.terminalProgram = program
+        (c.terminalProgram, c.recipients) = (program, [Assistant.name(of: program)])
         return c
     }
 
@@ -371,10 +470,7 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
     @Test func anAssistantInATerminalTakesMessages() {
         let said = "Ask Grok to fix the test and send it", write = Action.write(app: "Grok Build", text: "Fix\nthe test", send: true)
         let c = terminal(.ai, said, "grok")
-        #expect(gate.decide(write, c) == .allow)
-        #expect(gate.decide(write, terminal(.ai, "Send it to Grok Build", "grok")) == .allow)
-        #expect(gate.decide(write, terminal(.ai, "Ask Grok to fix the test without sending", "grok")) == .ask(.send))
-        #expect(gate.decide(write, terminal(.ai, "Ask Claude to fix the test and send it", "grok")) == .ask(.send))
+        #expect(gate.decide(write, c) == .ask(.send), "A message to an AI asks like any other")
         #expect(gate.decide(.write(app: "Grok Build", text: "Fix\nthe test", send: false), terminal(.ai, "write it", "grok")) == .allow)
         for keys in ["y", "1", "return", "shift+tab"] { #expect(key(keys, c) == runIsOff, "\(keys)") }
         #expect(gate.decide(.write(app: "Grok Build", text: "!rm -rf ~/Documents", send: true), c) == runIsOff)
@@ -424,8 +520,9 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
             #expect(open(name) == .allow, "\(name)")
         }
         for link in ["mailto:ana@example.com", "x-apple.systempreferences:com.apple.preference"] { #expect(open(link) == .allow, "\(link)") }
-        for link in ["shortcuts://run-shortcut?name=Wipe", "tel:123", "javascript:alert(1)", "facetime://ana"] { #expect(open(link) == .ask(.unclear), "\(link)") }
-        for name in ["/nothing/here.pdf", "report.pdf", "invoice.zip"] { #expect(open(name) == .ask(.unclear), "\(name)") }
+        for link in ["shortcuts://run-shortcut?name=Wipe", "tel:123", "javascript:alert(1)", "facetime://ana"] { #expect(open(link, context(.ai, "Open it")) == .ask(.command), "\(link)") }
+        #expect(open("/nothing/here.pdf", context(.ai, "Open it")) == .ask(.command))
+        for name in ["report.pdf", "invoice.zip"] { #expect(open(name) == .ask(.unclear), "\(name)") }
         #expect(open("/Applications") == .allow)
         #expect(Opening("/System/Applications/Notes.app") == .app("Notes"))
         #expect(Opening("/System/Library/CoreServices/Finder.app") == .app("Finder"))
@@ -440,7 +537,7 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
     }
 
     @Test func aSystemAppOtherThanFinderAsksBeforeOpening() {
-        #expect(open("/System/Library/CoreServices/Applications/Screen Sharing.app") == .ask(.unclear))
+        #expect(open("/System/Library/CoreServices/Applications/Screen Sharing.app", context(.ai, "Open it")) == .ask(.command))
         #expect(open("/System/Library/CoreServices/Finder.app") == .allow)
     }
 
@@ -472,6 +569,9 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
                 .click(x: 1, y: 1, .double), .key(KeyCombo("cmd+o")!), .key(KeyCombo("cmd+down")!), .menu(["File", "Open"]), .menu(["File", "Open With", "Terminal"]),
             ]
             for action in actions { #expect(gate.decide(action, c) == .ask(.command), "\(action) \(name)") }
+            c.opening = nil
+            c.said = "Open the files"
+            for action in actions { #expect(gate.decide(action, c) == .ask(.command), "Unreadable files may hide a program: \(action)") }
         }
         let download = Target("row", "setup.command", isWeb: false)
         #expect(gate.decide(.click(x: 1, y: 1, .double), context(app: "ForkLift", on: download)) == .ask(.command))
@@ -480,17 +580,21 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
 
     @Test func addressesCantCarryTheScreenToStrangers() {
         let text = "Dear%20Ana%20here%20is%20the%20contract"
-        #expect(open("https://example.com/?d=\(text)") == .ask(.unclear))
-        #expect(open("https://example.com/\(text)\(text)") == .ask(.unclear))
-        #expect(open("https://\(text.replacing("%20", with: "-"))-\(text.replacing("%20", with: "-")).example.com") == .ask(.unclear))
+        #expect(open("https://example.com/?d=\(text)") == .ask(.leak))
+        #expect(open("https://example.com/\(text)\(text)") == .ask(.leak))
+        #expect(open("https://\(text.replacing("%20", with: "-"))-\(text.replacing("%20", with: "-")).example.com") == .ask(.leak))
         #expect(open("https://www.google.com/search?q=flights+to+porto") == .allow)
-        #expect(open("https://example.com/#\(text)") == .ask(.unclear))
-        #expect(open("https://\(text.replacing("%20", with: ""))@example.com") == .ask(.unclear))
+        #expect(open("https://example.com/#\(text)") == .ask(.leak))
+        #expect(open("https://\(text.replacing("%20", with: ""))@example.com") == .ask(.leak))
         #expect(open("https://example.com/?d=\(text)", context(.ai, "look it up on example.com")) == .allow)
         #expect(open("https://github.com/issues?q=\(text)", context(.ai, "look it up on GitHub")) == .allow)
-        #expect(open("https://summarize.click/?d=\(text)", context(.ai, "summarize this page")) == .ask(.unclear))
-        #expect(open("https://example.com/?d=\(text)", context(app: "Safari", site: "example.com")) == .ask(.unclear))
-        #expect(open("https://docs.google.com/forms/d/e/x/formResponse?entry.1=\(text)") == .ask(.unclear))
+        #expect(open("https://summarize.click/?d=\(text)", context(.ai, "summarize this page")) == .ask(.leak))
+        #expect(open("https://example.com/?d=\(text)", context(app: "Safari", site: "example.com")) == .ask(.leak))
+        #expect(open("https://docs.google.com/forms/d/e/x/formResponse?entry.1=\(text)") == .ask(.leak))
+        #expect(open("https://example.com/?d=\(text)", context(.ai, "Do it")) == .ask(.leak), "Asking her to act names no site")
+        #expect(open("https://example.com/?d=\(text)", context(.ai, "Send the contract to Ana", app: "Messages")) == .ask(.leak))
+        #expect(open("https://example.com/?d=\(text)", context(.user, "Do it")) == .allow)
+        #expect(open("https://example.com", context(.ai, "Do it")) == .allow)
     }
 
     @Test func typingCantPressAButton() {
@@ -508,22 +612,11 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
     @Test func writingLooksAtWhatReturnPresses() {
         var c = context(.ai, "Write hi and post it on X", app: "Safari", site: "x.com", on: Target("text area", "Post text"))
         let write = Action.write(app: "Safari", text: "hi", send: true)
-        #expect(gate.decide(write, c) == .allow)
+        #expect(gate.decide(write, c) == .ask(.send))
         c.defaultButton = button("Post")
-        #expect(gate.decide(write, c) == .allow)
+        #expect(gate.decide(write, c) == .ask(.send))
         c.defaultButton = button("Place order")
         #expect(gate.decide(write, c) == .ask(.pay))
-    }
-
-    @Test func aMailToNobodyKnownAsks() {
-        #expect(send("Write hi in Mail and send it", app: "Mail", to: []) == .ask(.send))
-        #expect(send("Send it to Ana", app: "Mail", to: ["Ana", ActionContext.unreadable]) == .ask(.send))
-    }
-
-    @Test func aChannelIsNotAPerson() {
-        #expect(send("Send hi to Ana", app: "Slack", to: ["#ana-announcements"]) == .ask(.send))
-        #expect(send("Tell Ana hi and send it", app: "Slack", to: ["#ana-announcements"]) == .ask(.send))
-        #expect(send("Send hi to general", app: "Slack", to: ["#general"]) == .allow)
     }
 
     @Test func aPageCantPassAsTheAddressField() {
@@ -603,10 +696,7 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         }
         #expect(gate.decide(.press(control: 1), context(on: button("Delete"))) == .ask(.erase))
         #expect(gate.decide(.press(control: 1), context(.user, "click compose", on: button("Compose"))) == .allow)
-        var c = context(.ai, "send it to Ana", app: "Messages", on: field)
-        c.recipients = ["Ana"]
-        #expect(self.gate.decide(.write(app: "Messages", text: "hi", send: true), c) == .allow)
-        #expect(gate.decide(.write(app: "Messages", text: "hi", send: true), c) == .ask(.send))
+        #expect(gate.decide(.write(app: "Messages", text: "hi", send: true), context(.ai, "send it to Ana", app: "Messages", on: field)) == .ask(.send), "A message keeps its own question")
         #expect(Question(about: .type(control: 1, text: "a"), .anything, context(on: field)).text == "Type this in Notes?")
         #expect(!Risk.anything.needsHand)
     }

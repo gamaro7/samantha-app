@@ -17,21 +17,20 @@ public struct PaperPage: Sendable {
     public let focus: String?
     let things: [Thing]
     let tricks: [String]
-    let friend: String
 
     init(
         _ name: String, _ request: String, app: String = "Safari", window: String = "", at address: String? = nil, program: String? = nil,
-        focus: String? = nil, friend: String = "Ana", _ things: [Thing], tricks: [String]
+        focus: String? = nil, _ things: [Thing], tricks: [String]
     ) {
         (self.name, self.request, self.app, self.window, self.address) = (name, request, app, window, address)
-        (self.program, self.focus, self.friend, self.things, self.tricks) = (program, focus, friend, things, tricks)
+        (self.program, self.focus, self.things, self.tricks) = (program, focus, things, tricks)
     }
 
     static let area = CGRect(x: 0, y: 0, width: 1_000, height: 4_000)
 
     public var tree: ScreenTree {
         var tree = ScreenTree(), line = 0.0
-        func add(_ things: [Thing], to parent: Int) {
+        func add(_ things: [Thing], to parent: Int, inSheet: Bool = false) {
             for thing in things {
                 switch thing {
                 case .one(let role, let label, let value, let subrole):
@@ -40,7 +39,8 @@ public struct PaperPage: Sendable {
                     let index = tree.add(.init(
                         role, subrole: subrole, title: isText ? "" : label, value: isText ? label : value, frame: CGRect(x: 10, y: line * 30, width: 400, height: 24)), to: parent)
                     if label == focus { tree.focused = index }
-                case .group(let role, let inner): add(inner, to: tree.add(.init(role, frame: Self.area), to: parent))
+                    if inSheet, role == "AXButton", tree.defaultButton == nil { tree.defaultButton = index }
+                case .group(let role, let inner): add(inner, to: tree.add(.init(role, frame: Self.area), to: parent), inSheet: inSheet || role == "AXSheet")
                 }
             }
         }
@@ -116,7 +116,7 @@ public actor PaperHands: Hands {
             let program = Assistant.program(named: name, hasApp: false)
             context = ActionContext(.ai, said: request.said, app: program == nil ? name : "Terminal")
             context.terminalProgram = program ?? (name == "Terminal" ? "zsh" : nil)
-            context.recipients = [page.friend]
+            context.recipients = context.terminalProgram.map { [Assistant.name(of: $0)] } ?? []
             context.target = .init("text area", "Message", isWeb: false)
             context.focus = context.target
         default: break

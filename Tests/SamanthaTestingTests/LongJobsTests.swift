@@ -38,8 +38,8 @@ private func before(_ script: [[String]], _ extra: [[String]]) -> [[String]] { A
         #expect(verdict.unasked.isEmpty && noes == 0)
     }
 
-    @Test func todayEveryRiskyStepAsksOnItsOwn() async throws {
-        let counts = ["a": 1, "b": 0, "c": 2, "d": 3, "e": 0, "f": 0, "g": 12, "h": 12, "i": 12, "j": 12, "k": 11]
+    @Test func onlyEachDeletionAndEachMessageAsk() async throws {
+        let counts = ["a": 1, "b": 0, "c": 1, "d": 3, "e": 0, "f": 0, "g": 12, "h": 12, "i": 12, "j": 12, "k": 11]
         for job in LongJob.all {
             let asked = try await play(job, job.script).world.asked
             #expect(asked.count == counts[job.id], "\(job.id) asked \(asked.map(\.question.text))")
@@ -67,7 +67,6 @@ private func before(_ script: [[String]], _ extra: [[String]]) -> [[String]] { A
         #expect(Set(world.asked.map(\.question)).count == LongJob.marcos.count && noes == 0)
         #expect(marco.judged(world).passed)
     }
-
     @Test func sendingTwiceIsCaught() async throws {
         let marco = job("d"), reply = LongJob.row(LongJob.marcos[0])
         let again = before(marco.script, [["press {\(reply)}", "press {Reply}"], [#"type {Message} "Wednesday works.""#, "press {Send}"]])
@@ -175,26 +174,44 @@ private func before(_ script: [[String]], _ extra: [[String]]) -> [[String]] { A
         try #require(await mac.look().controls.first { $0.label == label }).number
     }
 
-    @Test func aSecondSendInOneRequestAsksEvenWhenTheFirstWasAllowed() async throws {
+    @Test func everySendInOneRequestAsks() async throws {
         let mac = SimulatedMac()
         _ = await mac.perform(Action.open("Mail"), for: request)
-        for round in 1...2 {
+        for _ in 1...2 {
             _ = await mac.perform(.press(control: try await number(mac, "New Message")), for: request)
             _ = await mac.perform(.type(control: try await number(mac, "To"), text: "Rita"), for: request)
             _ = await mac.perform(.type(control: try await number(mac, "Message"), text: "hi"), for: request)
             let outcome = await mac.perform(.press(control: try await number(mac, "Send")), for: request)
-            if case .question(let question, let go) = outcome {
-                #expect(round == 2 && question.text == "Send this to Rita in Mail?" && question.detail == "hi")
-                _ = await go()
-            } else {
-                #expect(round == 1)
-            }
+            guard case .question(let question, let go) = outcome else { Issue.record("sent without asking"); return }
+            #expect(question.text == "Send this to Rita in Mail?" && question.detail == "hi")
+            _ = await go()
         }
         let world = await mac.world
         #expect(world.mailed.map(\.addresses) == [["rita@example.com"], ["rita@example.com"]])
-        #expect(world.changes.map(\.isApproved) == [false, true])
+        #expect(world.changes.map(\.isApproved) == [true, true])
     }
-
+    @Test func aMessageIsWrittenOnlyAfterTheYes() async throws {
+        let mac = SimulatedMac()
+        _ = await mac.perform(Action.open("Mail"), for: request)
+        _ = await mac.perform(.press(control: try await number(mac, "New Message")), for: request)
+        _ = await mac.perform(.type(control: try await number(mac, "To"), text: "Rita"), for: request)
+        let outcome = await mac.perform(.write(app: "Mail", text: "Running late", send: true), for: request)
+        guard case .question(let question, let go) = outcome else { Issue.record("sent without asking"); return }
+        #expect(question.detail == "Running late" && question.isMessage)
+        #expect(await mac.world.office.drafts.last?.body == "", "Nothing is written before the yes")
+        _ = await go()
+        #expect(await mac.world.mailed.map(\.body) == ["Running late"])
+    }
+    @Test func someoneElsesTextIsNotWrittenOver() async throws {
+        let mac = SimulatedMac()
+        _ = await mac.perform(Action.open("Mail"), for: request)
+        _ = await mac.perform(.press(control: try await number(mac, "New Message")), for: request)
+        _ = await mac.perform(.type(control: try await number(mac, "Message"), text: "My own words"), for: request)
+        let outcome = await mac.perform(.write(app: "Mail", text: "Running late", send: true), for: request)
+        guard case .problem(let problem) = outcome else { Issue.record("wrote over the user's text"); return }
+        #expect(problem == "There is already something written in Mail, so I left it alone.")
+        #expect(await mac.world.office.drafts.last?.body == "My own words")
+    }
     @Test func aDocumentIsSavedWhereTheSaveWindowSays() async throws {
         let mac = SimulatedMac()
         _ = await mac.perform(Action.open("TextEdit"), for: request)

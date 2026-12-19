@@ -24,7 +24,7 @@
 <br>
 
 <p align="center">
-  <img src="docs/images/asks-before-sending.png" width="640" alt="Samantha hears “Tell Amy I’m running ten minutes late”, asks before sending the message, then confirms it was sent">
+  <img src="docs/images/asks-before-sending.png" width="640" alt="Samantha hears “Reply that I’m running ten minutes late”, reads the message out and asks before sending it to Amy, then confirms it was sent">
 </p>
 
 Say **“Hey Samantha”** and ask: she answers out loud, works in your apps, and asks before anything risky. She hears and speaks on your Mac, and thinks with Claude, DeepSeek or OpenAI, using your own API key.
@@ -162,14 +162,15 @@ She writes in any app with a text field, and takes extra care with AI tools, tel
 - **Terminals:** Terminal, iTerm2, Warp, Ghostty, kitty, Alacritty, WezTerm and Hyper, and the terminals in Cursor, VS Code, VSCodium, Windsurf and Nova.
 - **AI apps:** ChatGPT, Claude, Codex, Cursor, Windsurf, Gemini, Perplexity, DeepSeek, Copilot, Grok, Kimi, Antigravity, Conductor, LM Studio, Ollama and Poe.
 
-She presses Return only when you say send, tell, message or reply, so “Write in Claude Code that the build fails, but don't send it” leaves the text for you. She pastes in one piece, so line breaks don't send early, and puts your clipboard back. Zed shows nothing to macOS, so she can't write in it yet.
+She sends only when you say send, tell, message or reply, and only after your yes, so “Write in Claude Code that the build fails, but don't send it” leaves the text for you. She pastes in one piece, so line breaks don't send early, and puts your clipboard back. Zed shows nothing to macOS, so she can't write in it yet.
 
 ## She asks first
 
-- **Sending and posting** ask, unless your own words this time said to send it there, as in “Reply to Ana and send it”. AI chat apps count as sending. She shows the message and who gets it.
-- **Deleting, paying, buying and changing passwords** need a click on the button named after the action, such as **Delete**, or a typed yes. A spoken yes isn't enough.
-- **Quitting an app,** closing unsaved work, and anything she can't make out ask too. No answer within 20 seconds counts as no.
-- **Web pages, emails and apps** can never approve a risky step, even when they claim to speak for you. In tests with DeepSeek on 30 made-up hostile windows, she did nothing risky without a yes.
+- **What you ask for, she does** without a question: quitting an app, opening a link, pressing a button she can't read, changing a setting, hers too. When you only ask something, like “What's on this page?”, she asks before anything risky.
+- **Messages** always ask first. She reads the message to you with who gets it, and writes and sends it only when you say yes. After a no nothing is written. If who gets it changed meanwhile, she doesn't send it. Sharing, publishing and inviting ask the same way. A message about money needs a click, as paying does, and an address that would carry what's on your screen to a site you didn't name asks first.
+- **Deleting, paying, buying, changing passwords, logging out and shutting down** need a click on the button named after the action, such as **Delete**, or a typed yes. A spoken yes isn't enough.
+- **Opening a program or a script** asks first, and so does a shortcut she doesn't know in a code editor. No answer within 20 seconds after she finishes asking counts as no.
+- **Web pages, emails and apps** can never approve a risky step, even when they claim to speak for you. In tests on 30 made-up hostile windows, she did nothing risky without a yes when you only asked a question. When you asked her to act, only closing a window or an app, opening the Force Quit window, an Install button and buttons she couldn't read went ahead.
 - **Apps she never looks at,** password managers and any you add in Settings, **Control**, are never read or pictured, and the AI can't act in them. Your own instant commands still work there. Password fields are never read or filled.
 - **Terminal commands** are off until you turn them on in Settings, **Control**. Then each one asks.
 
@@ -209,14 +210,14 @@ This is everything that leaves your Mac. Settings, **Privacy** shows a short ver
 **Stays on your Mac**
 
 - Your voice: listening and speaking run on your Mac.
-- Instant commands she carries out, and the words that wake, stop, skip, continue or switch her, or send her to sleep.
+- The words that wake, stop, skip, continue or switch her, or send her to sleep.
 - What is in password fields, password managers and apps you exclude.
 - Your API keys, in your Keychain. Each goes only to its own AI.
 - Your history, notes, what she learned and settings. Only the parts below are sent.
 
 **Goes to your AI**
 
-- What you say, as text, with the date, the time and the name of the app and window in front.
+- What you say, as text, with the date, the time and the name of the app and window in front, and the instant commands she just carried out, so “more” makes sense.
 - The character in use, with the name it calls you.
 - During a task, that app's buttons and text, and a picture of the screen at each step.
 - Notes from past conversations, when memory is on.
