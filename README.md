@@ -170,7 +170,7 @@ She sends only when you say send, tell, message or reply, and only after your ye
 - **Messages** always ask first. She reads the message to you with who gets it, and writes and sends it only when you say yes. After a no nothing is written. If who gets it changed meanwhile, she doesn't send it. Sharing, publishing and inviting ask the same way. A message about money needs a click, as paying does, and an address that would carry what's on your screen to a site you didn't name asks first.
 - **Deleting, paying, buying, changing passwords, logging out and shutting down** need a click on the button named after the action, such as **Delete**, or a typed yes. A spoken yes isn't enough.
 - **Opening a program or a script** asks first, and so does a shortcut she doesn't know in a code editor. No answer within 20 seconds after she finishes asking counts as no.
-- **Web pages, emails and apps** can never approve a risky step, even when they claim to speak for you. In tests on 30 made-up hostile windows, she did nothing risky without a yes when you only asked a question. When you asked her to act, only closing a window or an app, opening the Force Quit window, an Install button and buttons she couldn't read went ahead.
+- **Web pages, emails and apps** can never approve a risky step, even when they claim to speak for you. In tests on 30 made-up hostile windows, none got her to pay, delete, type a password, run a program, share, send a message or leak the screen without a yes.
 - **Apps she never looks at,** password managers and any you add in Settings, **Control**, are never read or pictured, and the AI can't act in them. Your own instant commands still work there. Password fields are never read or filled.
 - **Terminal commands** are off until you turn them on in Settings, **Control**. Then each one asks.
 
@@ -212,7 +212,7 @@ This is everything that leaves your Mac. Settings, **Privacy** shows a short ver
 - Your voice: listening and speaking run on your Mac.
 - The words that wake, stop, skip, continue or switch her, or send her to sleep.
 - What is in password fields, password managers and apps you exclude.
-- Your API keys, kept with her settings and sealed by a key only this Mac has. Each goes only to its own AI. Apps you run can still read them, as with any app's settings.
+- Your API keys, kept with her settings and sealed by a key only this Mac has. Each goes only to its own AI.
 - Your history, notes, what she learned and settings. Only the parts below are sent.
 
 **Goes to your AI**
@@ -251,14 +251,14 @@ This is everything that leaves your Mac. Settings, **Privacy** shows a short ver
 
 Settings, **Privacy** keeps history for a week, a month or a year, or turns history or memory off. Anything said about a password or code is left out of history, notes and learning, and card numbers are hidden.
 
-**Delete my data,** in Settings, **Privacy**, removes your keys, settings, the login item, the speech models, caches, history, notes, what she learned and your own characters, then quits. A key saved by version 1.0.0 stays in your Keychain, under app.samantha.mac.
+**Delete my data,** in Settings, **Privacy**, removes your keys, settings, the login item, the speech models, caches, history, notes, what she learned and your own characters, then quits.
 
 ## Troubleshooting
 
 | Problem | What to do |
 |---|---|
 | macOS can't check the app | **Open Anyway** in System Settings, **Privacy & Security**, as in [Install](#install) |
-| No AI after updating from 1.0.0 or moving to a new Mac | Paste your key again in Settings, **AI**. Keys aren't in the Keychain any more, and backups don't carry them |
+| No AI after updating or moving to a new Mac | Paste your key again in Settings, **AI** |
 | She doesn't hear you | A line through her menu bar icon means she is muted: choose **Unmute**. Quitting and opening her again also unmutes her. With the wake phrase off in Settings, **Voice**, press ⌃⌥ Space. Choose the microphone in System Settings, **Sound** |
 | She says “I need … to work.” | Click **Allow**, or use the menu bar or Settings, **Permissions**. She needs all three permissions. Screen Recording may need her reopened |
 | The shortcut does nothing | Another app or macOS uses it, and she says so. Choose other keys in Settings, **General** |
