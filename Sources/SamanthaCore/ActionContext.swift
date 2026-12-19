@@ -24,6 +24,7 @@ public struct ActionContext: Equatable, Sendable {
     var origin: Origin
     public var said: String
     public var app: String
+    public var window = ""
     var site: String?
     public var recipients: [String] = []
     public var target: Target?

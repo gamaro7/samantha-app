@@ -31,7 +31,7 @@ public struct Snapshot: Equatable, Sendable {
     static let maxValue = 200
 
     public var app: String
-    var window: String
+    public var window: String
     public var focused: Int?
     public var controls: [Control]
     var unlisted = 0
