@@ -36,7 +36,7 @@ final class FakeServer: URLProtocol, @unchecked Sendable {
 }
 
 private func brain(_ reply: FakeServer.Reply, model: ClaudeBrain.Model = .haiku, _ thinking: ClaudeBrain.Thinking = .off) -> ClaudeBrain {
-    ClaudeBrain(model: model, thinking: thinking, events: EventStream(session: FakeServer.session(reply)), key: { "test" })
+    ClaudeBrain(model: model, thinking: thinking, events: EventStream(session: FakeServer.session(reply)), key: "test")
 }
 
 private func event(_ json: String) -> String { "event: x\ndata: \(json)\n\n" }

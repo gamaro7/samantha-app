@@ -12,26 +12,28 @@ final class AISettings {
 
     @ObservationIgnored let brain: CurrentBrain
     @ObservationIgnored var changed: () -> Void = {}
-    @ObservationIgnored private let keychain: Keychain
     @ObservationIgnored private let settings: UserDefaults
+    @ObservationIgnored private let keys: SavedKeys
     @ObservationIgnored private var work: Task<Void, Never>?
 
     init(picture connection: Connection?, connected: Set<Connection.Provider>, draft: Connection?, problem: String?) {
-        (keychain, settings) = (Keychain(service: "app.samantha.pictures"), UserDefaults())
+        settings = UserDefaults()
+        keys = SavedKeys(settings: settings)
         (self.connection, self.connected, self.draft, self.problem, brain) = (connection, connected, draft, problem, CurrentBrain(NoAI()))
     }
 
-    init(keychain: Keychain = Keychain(), settings: UserDefaults = .standard) {
-        (self.keychain, self.settings) = (keychain, settings)
+    init(settings: UserDefaults = .standard) {
+        let keys = SavedKeys(settings: settings)
+        (self.settings, self.keys) = (settings, keys)
         let saved = settings.data(forKey: "connection").flatMap { try? JSONDecoder().decode(Connection.self, from: $0) }
         connection = saved
-        brain = CurrentBrain(saved.map { $0.brain(keychain: keychain) } ?? NoAI())
+        brain = CurrentBrain(saved.map { keys.brain(for: $0) } ?? NoAI())
     }
 
-    var quickBrain: (any Brain)? { connection.map { Connection($0.provider).brain(keychain: keychain) } }
+    var quickBrain: (any Brain)? { connection.map { keys.brain(for: Connection($0.provider)) } }
 
-    func refresh() async {
-        connected = Set(Connection.Provider.allCases.filter { (try? keychain.key(with($0).keyAccount)) != nil })
+    func refresh() {
+        connected = Set(Connection.Provider.allCases.filter { keys.key(for: with($0)) != nil })
     }
 
     private func with(_ provider: Connection.Provider) -> Connection {
@@ -64,15 +66,15 @@ final class AISettings {
         let key = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !key.isEmpty else { return problem = Self.describe(BrainError.notConnected) }
         start { [self] in
-            try await draft.brain(key: key, keychain: keychain).check()
-            try keychain.save(Data(key.utf8), draft.keyAccount)
+            try await draft.brain(key: key).check()
+            try keys.save(key, for: draft)
             take(draft)
         }
     }
 
     func disconnect(_ provider: Connection.Provider) {
         cancel()
-        try? keychain.delete(with(provider).keyAccount)
+        keys.forget(with(provider))
         connected.remove(provider)
         if connection?.provider == provider, let other = Connection.Provider.allCases.first(where: connected.contains) {
             take(with(other))
@@ -82,7 +84,7 @@ final class AISettings {
             brain.use(NoAI())
             changed()
         }
-        Task { await refresh() }
+        refresh()
     }
 
     private func start(_ what: @escaping @MainActor () async throws -> Void) {
@@ -97,16 +99,16 @@ final class AISettings {
                 guard !Task.isCancelled else { return }
                 (problem, isChecking) = (Self.describe(error), false)
             }
-            await refresh()
+            refresh()
         }
     }
 
     private func take(_ new: Connection) {
         connection = new
         settings.set(try? JSONEncoder().encode(new), forKey: "connection")
-        brain.use(new.brain(keychain: keychain))
+        brain.use(keys.brain(for: new))
         changed()
-        Task { await refresh() }
+        refresh()
     }
 
     static func describe(_ error: any Error) -> String {
@@ -119,7 +121,7 @@ final class AISettings {
         case BrainError.failed(let status, let message):
             message.isEmpty ? "It answered with error \(status)." : "It answered: \(message.prefix(160))"
         case is BrainError: "It isn’t answering right now. Try again in a moment."
-        default: "The key couldn’t be saved in your Keychain."
+        default: "The key couldn’t be saved."
         }
     }
 }

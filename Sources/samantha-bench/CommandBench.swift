@@ -12,7 +12,7 @@ enum CommandBench {
             return try await run(brain, name: name, picture: picture)
         }
         let modes = options.string("thinking", "both") == "both" ? ["off", "lowEffort"] : [options.string("thinking", "off")]
-        let key = try Connections.savedKey(ClaudeBrain.keyAccount)
+        let key = try Connections.savedKey(.claude)
         for mode in modes {
             let brain = try Connections.claude(options.with("thinking", mode), key: key)
             try await run(brain, name: "Claude \(options.string("model", "haiku")), thinking \(mode)", picture: picture)

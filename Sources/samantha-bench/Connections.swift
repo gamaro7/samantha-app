@@ -11,11 +11,13 @@ enum Connections {
         guard let thinking = ClaudeBrain.Thinking(rawValue: options.string("thinking", "off")) else {
             throw BenchError("Use --thinking off or lowEffort")
         }
-        return ClaudeBrain(model: model, thinking: thinking) { key }
+        return ClaudeBrain(model: model, thinking: thinking, key: key)
     }
 
-    static func savedKey(_ account: String) throws -> String {
-        guard let key = try Keychain().key(account) else { throw BenchError("No key yet. Enter it in Samantha's AI settings") }
+    static func savedKey(_ provider: Connection.Provider) throws -> String {
+        guard let settings = UserDefaults(suiteName: Samantha.identifier), let key = SavedKeys(settings: settings).key(for: Connection(provider)) else {
+            throw BenchError("No key yet. Enter it in Samantha's AI settings")
+        }
         return key
     }
 
@@ -25,7 +27,7 @@ enum Connections {
 
     static func brain(_ options: Options) throws -> (any Brain, name: String) {
         switch options.string("connection", "") {
-        case "claude": return (try claude(options, key: try savedKey(ClaudeBrain.keyAccount)), "Claude \(options.string("model", "haiku"))")
+        case "claude": return (try claude(options, key: try savedKey(.claude)), "Claude \(options.string("model", "haiku"))")
         case "fake":
             let delay = options.int("delay", 600)
             return (FakeBrain(delay: .milliseconds(delay)), "fake AI, \(delay) ms")
@@ -33,7 +35,7 @@ enum Connections {
         }
         guard let provider = providers[options.string("connection", "")] else { throw BenchError("Use --connection claude, deepseek, openai or fake") }
         let connection = Connection(provider, isSmart: options.string("model", "fast") == "smart")
-        return (connection.brain(key: try savedKey(connection.keyAccount)), "\(provider.name)\(connection.isSmart ? " Smart" : "")")
+        return (connection.brain(key: try savedKey(provider)), "\(provider.name)\(connection.isSmart ? " Smart" : "")")
     }
 }
 

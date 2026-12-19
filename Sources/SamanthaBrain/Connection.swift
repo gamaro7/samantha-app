@@ -12,7 +12,7 @@ public struct Connection: Codable, Equatable, Sendable {
 
     public var keyAccount: String {
         switch provider {
-        case .claude: ClaudeBrain.keyAccount
+        case .claude: "claude-api-key"
         case .deepSeek: "deepseek-api-key"
         case .openAI: "openai-api-key"
         }
@@ -26,13 +26,8 @@ public struct Connection: Codable, Equatable, Sendable {
         }
     }
 
-    public func brain(key typed: String? = nil, keychain: Keychain = Keychain()) -> any Brain {
-        let account = keyAccount
-        let key: @Sendable () throws -> String = {
-            guard let key = try typed ?? keychain.key(account) else { throw BrainError.notConnected }
-            return key
-        }
-        return switch provider {
+    public func brain(key: String?) -> any Brain {
+        switch provider {
         case .claude: ClaudeBrain(model: isSmart ? .sonnet : .haiku, key: key)
         case .deepSeek: CompatibleBrain(.deepSeek, isSmart: isSmart, key: key)
         case .openAI: CompatibleBrain(.openAI, isSmart: isSmart, key: key)

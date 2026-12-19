@@ -37,7 +37,7 @@ Every action passes the same gate, instant commands included. The code is a Swif
 | Target | Main types |
 |---|---|
 | `SamanthaCore`: pure logic, with no audio or windows | `Action`, `InstantCommand`, `SafetyGate`, `Risk`, `WakePhrase`, `EndOfSpeech`, `Profile`, `Snapshot`, `ScreenMap`, `Secret`; the `Hands`, `Ears` and `Voice` protocols |
-| `SamanthaBrain`: AI connections and her instructions | `Brain`, `ClaudeBrain`, `CompatibleBrain`, `Tools`, `Instructions`, `Keychain` |
+| `SamanthaBrain`: AI connections and her instructions | `Brain`, `ClaudeBrain`, `CompatibleBrain`, `Tools`, `Instructions` |
 | `SamanthaSession`: the conversation and the task loop | `Session`, `History`, `Recall`, `Lessons` |
 | `SamanthaControl`: reading and operating apps | `Computer`, `AXElement`, `ScreenCapture`, `InputMonitor`, `Terminals`, `AnswerWatch` |
 | `SamanthaSpeech`: hearing and speaking | `Listener`, `VoiceDetector`, `Transcriber`, `KokoroVoice`, `VoiceHelper`, `ModelStore` |
@@ -93,7 +93,7 @@ Muted is a flag, not a state: the microphone is off and the shortcut types. It l
 | History, one JSON-lines file a day | `History/` | A week, a month (default), a year, or off | Only what `history` looks up |
 | What she learned | `Lessons.json` | Taught: until forgotten. From tasks: the newest 100 | The three that fit the request best |
 
-The files are in `~/Library/Application Support/Samantha/`, and only the user can read them. Keys are in the Keychain (section 9).
+The files are in `~/Library/Application Support/Samantha/`, and only the user can read them. Keys are saved with her settings (section 9).
 
 **Memory notes.** When a conversation ends after 30 minutes asleep, and at launch, the AI's fast model turns the waiting moments into one note of at most 60 words: what the user said about themselves, people and plans, what was done and what is unfinished. Past 3,000 characters, the oldest half merges into one note. The summary uses its own connection, so it never cancels her work, and its tokens count towards the daily limit.
 
@@ -215,7 +215,7 @@ Up to 400 characters on one line are typed as keys. Longer text is pasted.
 | OpenAI, Chat Completions | `gpt-6-luna`, reasoning off | `gpt-6.1-terra`, low reasoning |
 
 - All three stream over plain HTTPS, as there is no official Swift SDK.
-- **Keys:** a pasted key is checked with one small request, saved in the Keychain, and sent only to its own provider.
+- **Keys:** a pasted key is checked with one small request, saved with her settings under its provider's name, and sent only to its own provider. Not in the Keychain: with no Apple team, macOS asked for the Mac password after every new build (the user, 2026-12-19). It is sealed by a random key made on this Mac and kept as raw bytes in her folder, which backups skip. So the settings file never shows the key, and what it shows is useless without that file, even to someone who has read the code. That isn't protection from programs the user runs, which can read both.
 - She moves to Smart after two failed rounds, but never to another AI by herself.
 - She warms the connection as the user starts speaking. The fixed instructions come first, so they cache. Only the latest round carries a picture.
 - A request that fails before its first word is made once more after a second. Once part of an answer has arrived, it isn't repeated.
@@ -311,7 +311,7 @@ Planned, not built: `make bench` for the action speed targets, and `make bench-t
 
 **Updates.** Once a day she asks GitHub for the newest published release of the repository the app was built from. Nothing about the user is sent, and nothing installs by itself.
 
-**Privacy.** Keys stay in the Keychain, and history, notes and lessons on the Mac. She writes no log files. **Delete my data** removes the keys, the login item, settings, models, history, memory notes, lessons, the user's own profiles and the speech caches, then quits.
+**Privacy.** Keys, history, notes and lessons stay on the Mac. She writes no log files. **Delete my data** removes the keys, the login item, settings, models, history, memory notes, lessons, the user's own profiles and the speech caches, then quits.
 
 **Repo.** Public, with nothing personal or secret in it. `make scan` runs gitleaks over the files and history, and looks for email addresses, home-folder paths and the terms in the ignored `scan-terms.local.txt`. It runs by hand before every push, and in CI, with no git hook. CI runs the scan, `make test` and `make app` for every push to `main` and every pull request. Test audio is generated at run time. `THIRD_PARTY_NOTICES.md` covers FluidAudio, text-processing-rs, Parakeet, Kokoro, kokoro-coreml, Silero VAD and LibriSpeech.
 

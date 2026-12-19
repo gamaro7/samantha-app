@@ -40,7 +40,7 @@ final class SettingsWindow {
     }
 
     func show(_ pane: SettingsPane?) {
-        Task { await model.ai.refresh() }
+        model.ai.refresh()
         model.updates.checkDaily()
         if let pane { place.pane = pane }
         window.show()

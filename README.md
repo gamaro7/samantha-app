@@ -67,7 +67,7 @@ You need a Mac with Apple silicon, macOS 15 or later and 2 GB free. She understa
 
 macOS asks because Samantha isn't distributed through Apple. Every release is signed with the project's own certificate, so your permissions carry over to updates.
 
-**To update,** download the new **Samantha.dmg** and drag Samantha to Applications, replacing the old one. If macOS says it can't check it, repeat step 4. When the new version first uses your AI key, macOS asks for your Mac password: choose **Always Allow**. She checks GitHub once a day, and the menu bar shows when a new version is out.
+**To update,** download the new **Samantha.dmg** and drag Samantha to Applications, replacing the old one. If macOS says it can't check it, repeat step 4. She checks GitHub once a day, and the menu bar shows when a new version is out.
 
 **To check that your copy came from this project:**
 
@@ -212,7 +212,7 @@ This is everything that leaves your Mac. Settings, **Privacy** shows a short ver
 - Your voice: listening and speaking run on your Mac.
 - The words that wake, stop, skip, continue or switch her, or send her to sleep.
 - What is in password fields, password managers and apps you exclude.
-- Your API keys, in your Keychain. Each goes only to its own AI.
+- Your API keys, kept with her settings and sealed by a key only this Mac has. Each goes only to its own AI. Apps you run can still read them, as with any app's settings.
 - Your history, notes, what she learned and settings. Only the parts below are sent.
 
 **Goes to your AI**
@@ -251,14 +251,14 @@ This is everything that leaves your Mac. Settings, **Privacy** shows a short ver
 
 Settings, **Privacy** keeps history for a week, a month or a year, or turns history or memory off. Anything said about a password or code is left out of history, notes and learning, and card numbers are hidden.
 
-**Delete my data,** in Settings, **Privacy**, removes your keys, settings, the login item, the speech models, caches, history, notes, what she learned and your own characters, then quits.
+**Delete my data,** in Settings, **Privacy**, removes your keys, settings, the login item, the speech models, caches, history, notes, what she learned and your own characters, then quits. A key saved by version 1.0.0 stays in your Keychain, under app.samantha.mac.
 
 ## Troubleshooting
 
 | Problem | What to do |
 |---|---|
 | macOS can't check the app | **Open Anyway** in System Settings, **Privacy & Security**, as in [Install](#install) |
-| A password prompt after an update | It's the Keychain. Choose **Always Allow** |
+| No AI after updating from 1.0.0 or moving to a new Mac | Paste your key again in Settings, **AI**. Keys aren't in the Keychain any more, and backups don't carry them |
 | She doesn't hear you | A line through her menu bar icon means she is muted: choose **Unmute**. Quitting and opening her again also unmutes her. With the wake phrase off in Settings, **Voice**, press ⌃⌥ Space. Choose the microphone in System Settings, **Sound** |
 | She says “I need … to work.” | Click **Allow**, or use the menu bar or Settings, **Permissions**. She needs all three permissions. Screen Recording may need her reopened |
 | The shortcut does nothing | Another app or macOS uses it, and she says so. Choose other keys in Settings, **General** |
