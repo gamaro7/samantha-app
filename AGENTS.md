@@ -31,7 +31,7 @@ A standalone, open-source voice agent for the Mac, in native Swift. It listens w
 ## Stop and ask the user for
 
 - Approval of the mockups in `docs/mockups.html`, before building any new interface
-- The DeepSeek API key, or any other AI key. The user enters it into the Keychain themselves. Never ask for it in chat.
+- The DeepSeek API key, or any other AI key. The user pastes it into Samantha's AI settings themselves. Never ask for it in chat.
 - The Keychain approval for the signing certificate, and macOS permissions
 - Any target that is missed or needs to change
 - Sign-off of the profiles and the design (Phase 4)

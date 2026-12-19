@@ -17,14 +17,14 @@ struct CompatibleBrain: Brain {
     private let server: Server
     private let isSmart: Bool
     private let events: EventStream
-    private let key: @Sendable () throws -> String
+    private let key: String?
     private let runner = TurnRunner()
 
-    init(_ server: Server, isSmart: Bool = false, key: @escaping @Sendable () throws -> String) {
+    init(_ server: Server, isSmart: Bool = false, key: String?) {
         self.init(server, isSmart: isSmart, events: EventStream(), key: key)
     }
 
-    init(_ server: Server, isSmart: Bool = false, events: EventStream, key: @escaping @Sendable () throws -> String) {
+    init(_ server: Server, isSmart: Bool = false, events: EventStream, key: String?) {
         (self.server, self.isSmart, self.events, self.key) = (server, isSmart, events, key)
     }
 
@@ -124,7 +124,8 @@ struct CompatibleBrain: Brain {
     }
 
     private func request(_ path: String, _ body: [String: Any]? = nil) throws -> URLRequest {
-        let url = server.base.appending(path: path), headers = ["Authorization": "Bearer \(try key())"]
+        guard let key else { throw BrainError.notConnected }
+        let url = server.base.appending(path: path), headers = ["Authorization": "Bearer \(key)"]
         if let body { return try EventStream.post(url, body, headers: headers) }
         var request = URLRequest(url: url)
         for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }

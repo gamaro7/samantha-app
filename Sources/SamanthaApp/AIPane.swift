@@ -11,7 +11,7 @@ struct AIPane: View {
             Section {
                 ForEach(Connection.Provider.allCases, id: \.self) { ProviderRow(provider: $0, ai: ai) }
             } footer: {
-                Note("Keys are kept in your Keychain. What you say goes to the AI in use as text. During a task, so does what is on screen.")
+                Note("Keys stay on this Mac, with Samantha’s settings. What you say goes to the AI in use as text. During a task, so does what is on screen.")
             }
             Section {
                 Picker(selection: Binding { ai.connection?.isSmart ?? false } set: { ai.setSmart($0) }) {
@@ -73,14 +73,14 @@ struct ProviderRow: View {
     }
 
     private var afterRemoval: String {
-        guard isInUse else { return "It is deleted from your Keychain." }
+        guard isInUse else { return "It is deleted from this Mac." }
         if let other = Connection.Provider.allCases.first(where: { $0 != provider && ai.connected.contains($0) }) {
-            return "It is deleted from your Keychain, and Samantha switches to \(other.name)."
+            return "It is deleted from this Mac, and Samantha switches to \(other.name)."
         }
-        return "It is deleted from your Keychain. Until you add a key, only instant commands work."
+        return "It is deleted from this Mac. Until you add a key, only instant commands work."
     }
 
-    private var about: String { isConnected ? "Key in your Keychain" : "Not connected" }
+    private var about: String { isConnected ? "Key saved on this Mac" : "Not connected" }
 
     @ViewBuilder private var buttons: some View {
         if isConnected {

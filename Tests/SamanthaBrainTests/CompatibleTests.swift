@@ -6,7 +6,7 @@ import Testing
 private typealias Server = CompatibleBrain.Server
 
 private func brain(_ reply: FakeServer.Reply = .init(), _ server: Server = .deepSeek, isSmart: Bool = false) -> CompatibleBrain {
-    CompatibleBrain(server, isSmart: isSmart, events: EventStream(session: FakeServer.session(reply)), key: { "test" })
+    CompatibleBrain(server, isSmart: isSmart, events: EventStream(session: FakeServer.session(reply)), key: "test")
 }
 
 private func chunk(_ delta: String, _ ending: String = "null", usage: String = "null") -> String {
@@ -135,10 +135,9 @@ private let done = "data: [DONE]\n\n"
         #expect(Set(accounts).count == accounts.count)
     }
 
-    @Test func withoutAKeyNothingIsSent() async throws {
-        let keychain = Keychain(service: "app.samantha.tests.\(UUID().uuidString)")
+    @Test func withoutAKeyNothingIsSent() async {
         for provider in Connection.Provider.allCases {
-            #expect(await collect(CurrentBrain(Connection(provider).brain(keychain: keychain))).error == .notConnected)
+            #expect(await collect(CurrentBrain(Connection(provider).brain(key: nil))).error == .notConnected)
         }
     }
 

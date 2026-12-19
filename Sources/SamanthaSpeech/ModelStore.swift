@@ -1,6 +1,7 @@
 import CoreML
 import FluidAudio
 import Foundation
+import SamanthaCore
 
 public enum ModelStore {
     public enum Failure: Error, Equatable {
@@ -17,7 +18,7 @@ public enum ModelStore {
     }
 
     static var root: URL {
-        URL.applicationSupportDirectory.appending(path: "Samantha/Models", directoryHint: .isDirectory)
+        Samantha.folder.appending(path: "Models", directoryHint: .isDirectory)
     }
 
     package static let folders = [VoiceDetector.model, ModelFolder.parakeet, .pronunciation, .kokoro, .kokoroBase, .kokoroVocoder]

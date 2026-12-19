@@ -14,25 +14,23 @@ public struct ClaudeBrain: Brain {
         case lowEffort
     }
 
-    public static let keyAccount = "claude-api-key"
-
     static let endpoint = URL(string: "https://api.anthropic.com/v1/messages")!
     private static let version = "2026-10-21"
     private static let fallbackBeta = "server-side-fallback-2026-07-01"
     static let maxReplyTokens = 2_048
     public let pictureEdge = 1_920
 
-    private let key: @Sendable () throws -> String
+    private let key: String?
     private let model: Model
     private let thinking: Thinking
     private let events: EventStream
     private let runner = TurnRunner()
 
-    public init(model: Model = .haiku, thinking: Thinking = .off, key: @escaping @Sendable () throws -> String) {
+    public init(model: Model = .haiku, thinking: Thinking = .off, key: String?) {
         self.init(model: model, thinking: thinking, events: EventStream(), key: key)
     }
 
-    init(model: Model, thinking: Thinking, events: EventStream, key: @escaping @Sendable () throws -> String) {
+    init(model: Model, thinking: Thinking, events: EventStream, key: String?) {
         self.model = model
         self.thinking = thinking
         self.events = events
@@ -141,7 +139,8 @@ public struct ClaudeBrain: Brain {
     }
 
     private func request(_ body: [String: Any]) throws -> URLRequest {
-        var headers = ["x-api-key": try key(), "anthropic-version": Self.version]
+        guard let key else { throw BrainError.notConnected }
+        var headers = ["x-api-key": key, "anthropic-version": Self.version]
         if body["fallbacks"] != nil { headers["anthropic-beta"] = Self.fallbackBeta }
         return try EventStream.post(Self.endpoint, body, headers: headers)
     }

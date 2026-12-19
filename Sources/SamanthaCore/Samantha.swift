@@ -1,7 +1,9 @@
+import Foundation
 import os
 
 public enum Samantha {
     public static let identifier = "app.samantha.mac"
+    public static var folder: URL { URL.applicationSupportDirectory.appending(path: "Samantha", directoryHint: .isDirectory) }
 }
 
 extension Logger {

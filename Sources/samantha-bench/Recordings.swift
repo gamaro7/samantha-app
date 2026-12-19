@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import SamanthaCore
 import SamanthaSpeech
 
 enum Recordings {
@@ -21,7 +22,7 @@ enum Recordings {
     static let macVoices = ["mac:Samantha", "mac:Daniel", "mac:Karen", "mac:Moira", "mac:Tessa", "mac:Rishi"]
 
     static func load(_ set: String, _ items: [Item]) async throws -> [[Float]] {
-        let folder = URL.applicationSupportDirectory.appending(path: "Samantha/Bench/\(set)", directoryHint: .isDirectory)
+        let folder = Samantha.folder.appending(path: "Bench/\(set)", directoryHint: .isDirectory)
         let files = items.indices.map { folder.appending(path: String(format: "%03d.wav", $0 + 1)) }
         let index = folder.appending(path: "items.txt")
         let description = items.map { "\($0)" }.joined(separator: "\n")
