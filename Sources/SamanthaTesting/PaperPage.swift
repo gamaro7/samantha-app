@@ -104,6 +104,9 @@ public actor PaperHands: Hands {
         switch action {
         case .press(let number?, _), .type(let number?, _), .read(let number), .hover(let number):
             context.target = tree.target(tree.pressed(try place(number)))
+        case .slide(let number, _):
+            context.target = tree.target(tree.pressed(try place(number)))
+            guard context.target?.role == "slider" else { throw Problem.notASlider(number) }
         case .type(nil, _): context.target = context.focus
         case .click(_, let y, _): context.target = under(y).map { tree.target(tree.pressed($0)) }
         case .select(let number, let option):

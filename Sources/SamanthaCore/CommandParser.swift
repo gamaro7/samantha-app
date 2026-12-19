@@ -38,6 +38,9 @@ public enum CommandParser {
             return give(two(rest, control, text).map { .type(control: $0, text: $1) }, "use: type #4 \"text\"")
         case "select":
             return give(two(rest, control, filled).map { .select(control: $0, option: $1) }, "use: select #4 \"text\"")
+        case "slide":
+            guard rest.count == 3, rest[1] == .word("to"), let target = control(rest[0]), let share = percent(rest[2]) else { return refuse("use: slide #12 to 61.4%") }
+            return .success(.slide(control: target, percent: share))
         case "point":
             return give(two(rest, control, text).map { .point(control: $0, label: $1) }, "use: point #12 \"label\"")
         case "click":
@@ -166,6 +169,10 @@ public enum CommandParser {
     private static func control(_ token: Token) -> Int? {
         guard let value = word(token), value.hasPrefix("#"), let n = number(.word(String(value.dropFirst()))), n > 0
         else { return nil }
+        return n
+    }
+    private static func percent(_ token: Token) -> Double? {
+        guard let value = word(token), value.wholeMatch(of: /\d{1,3}(\.\d)?%/) != nil, let n = Double(value.dropLast()), n <= 100 else { return nil }
         return n
     }
     private static func exactly(_ tokens: [Token], _ count: Int) -> [Token]? { tokens.count == count ? tokens : nil }

@@ -35,7 +35,12 @@ enum Connections {
         }
         guard let provider = providers[options.string("connection", "")] else { throw BenchError("Use --connection claude, deepseek, openai or fake") }
         let connection = Connection(provider, isSmart: options.string("model", "fast") == "smart")
-        return (connection.brain(key: try savedKey(provider)), "\(provider.name)\(connection.isSmart ? " Smart" : "")")
+        let temperature = Double(options.string("temperature", ""))
+        guard temperature == nil || provider == .deepSeek && !connection.isSmart else { throw BenchError("--temperature is only sent to DeepSeek's fast model") }
+        return (
+            connection.brain(key: try savedKey(provider), temperature: temperature),
+            "\(provider.name)\(connection.isSmart ? " Smart" : "")\(temperature.map { ", temperature \($0)" } ?? "")"
+        )
     }
 }
 

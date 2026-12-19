@@ -25,6 +25,8 @@ public actor Computer: Hands {
         var end: CGPoint?
         var selection: [AXElement] = []
 
+        func name(or fallback: String) -> String { context.target.flatMap { $0.label.isEmpty ? nil : "“\($0.label)”" } ?? fallback }
+
         func isSame(as other: Aim) -> Bool {
             func close(_ context: ActionContext) -> ActionContext {
                 var context = context
@@ -32,6 +34,7 @@ public actor Computer: Hands {
                     guard var target = context[keyPath: part] else { continue }
                     (target.nearby, target.further, target.isCut) = ("", "", false)
                     if target.role == Snapshot.page { target.label = "" }
+                    if target.role == "slider" { target.value = nil }
                     context[keyPath: part] = target
                 }
                 context.window = ""
@@ -61,6 +64,7 @@ public actor Computer: Hands {
     private let draw: @Sendable ([Mark]) async -> Void
     private var numbers: [Mark] = [], lesson: [Mark] = [], target: Mark?
     private var hasNumbers = false
+    private var slidingWays: [SlideWay]?
     private var lessonID: UUID?
     private var lessonTimer: Task<Void, Never>?, targetTimer: Task<Void, Never>?
 
@@ -69,6 +73,8 @@ public actor Computer: Hands {
     }
 
     public func use(_ rules: ControlRules) { gate.rules = rules }
+
+    package func slide(by ways: [SlideWay]?) { slidingWays = ways }
 
     public static var isAllowed: Bool { AXIsProcessTrusted() }
 
@@ -394,6 +400,11 @@ public actor Computer: Hands {
         case .read(let number):
             let (app, element, around) = try control(number)
             return try aimed(action, at: element, in: app, request, around: around)
+        case .slide(let number, _):
+            let (app, element, around) = try control(number)
+            let aim = try aimed(action, at: element, in: app, request, around: around)
+            guard aim.context.target?.role == "slider" else { throw Problem.notASlider(number) }
+            return aim
         case .type(nil, _):
             var aim = try await focused(action, request)
             aim.context.target = aim.context.focus
@@ -634,7 +645,7 @@ public actor Computer: Hands {
     private func carryOut(_ aim: Aim, _ request: Request) async throws -> String? {
         try Task.checkCancellation()
         switch aim.action {
-        case .press, .click, .select, .drag, .type(control: _?, _): try await show(aim)
+        case .press, .click, .select, .slide, .drag, .type(control: _?, _): try await show(aim)
         default: break
         }
         defer { early = nil }
@@ -664,6 +675,9 @@ public actor Computer: Hands {
             guard let element = aim.element else { break }
             guard let item = try await openMenu(of: element).first(where: { $0.label == option }) else { throw Problem("“\(option)” isn't there any more.") }
             item.perform(kAXPressAction)
+        case .slide(_, let percent):
+            guard let element = aim.element else { break }
+            return try await slide(element, to: percent / 100, aim)
         case .scroll(_, let direction, let pixels):
             guard let point = aim.point else { break }
             if await Desktop.pointer != point { await fingers.move(to: point) }
@@ -725,20 +739,66 @@ public actor Computer: Hands {
     }
 
     private func click(_ element: AXElement, _ kind: Action.Click, _ aim: Aim) async throws {
-        let name = aim.context.target.map { "“\($0.label)”" } ?? "That"
+        let point = try await reachable(element, aim) {
+            element.frame.map { frame in [0.5, 0.25, 0.75, 0.1].map { CGPoint(x: frame.minX + frame.width * $0, y: frame.midY) } } ?? []
+        }
+        await fingers.click(point, kind)
+    }
+
+    private func reachable(_ element: AXElement, _ aim: Aim, among spots: () -> [CGPoint]) async throws -> CGPoint {
         for attempt in 0..<3 {
-            let places = aim.point.map { [$0] } ?? element.frame.map { frame in [0.5, 0.25, 0.75, 0.1].map { CGPoint(x: frame.minX + frame.width * $0, y: frame.midY) } } ?? []
-            for point in places {
+            for point in aim.point.map({ [$0] }) ?? spots() {
                 guard await Desktop.owner(at: point)?.pid == aim.app.pid, let there = aim.app.element.element(at: point),
                     isPart(there, of: element) || aim.point != nil && named(at: point, under: there, in: aim.app) == element
                 else { continue }
-                return await fingers.click(point, kind)
+                return point
             }
             guard aim.point == nil else { break }
             if attempt == 0 { _ = await Desktop.bringForward(aim.app); window(of: aim.app)?.perform(kAXRaiseAction) } else { element.perform("AXScrollToVisible") }
             try await Task.sleep(for: .milliseconds(150))
         }
-        throw Problem("\(name) is covered or out of view.")
+        throw Problem("\(aim.name(or: "That")) is covered or out of view.")
+    }
+
+    private func slide(_ element: AXElement, to wanted: Double, _ aim: Aim) async throws -> String {
+        let ways = slidingWays ?? SlideWay.chosen(onPage: Reading.chain(element).tree.hasPage)
+        let landing = try await Slider.slide(
+            to: wanted, by: ways, read: { Slider(element) }, move: { try await move(element, by: $0, to: $1, aim) }, pause: { try await Task.sleep(for: $0) })
+        switch landing {
+        case .moved(let slider): return slider.landed
+        case .stayed(let slider?): throw Problem("\(aim.name(or: "That slider")) stayed at \(slider.at ?? "the same place").")
+        case .stayed(nil): throw Problem("\(aim.name(or: "That slider")) isn't there any more.")
+        }
+    }
+
+    private func move(_ element: AXElement, by way: SlideWay, to share: Double, _ aim: Aim) async throws -> Bool {
+        func goal() -> [CGPoint] { Slider(element).map { [$0.point(at: share)] } ?? [] }
+        switch way {
+        case .value: return Slider.set(element, to: share)
+        case .click:
+            try await approach(element, aim)
+            let point = try await reachable(element, aim, among: goal)
+            try Task.checkCancellation()
+            await fingers.click(point, .left)
+        case .drag:
+            try await approach(element, aim)
+            guard Slider(element)?.knobPoint != nil else { return false }
+            let end = try await reachable(element, aim, among: goal)
+            let start = try await reachable(element, aim) { Slider(element)?.knobPoint.map { [$0] } ?? [] }
+            try Task.checkCancellation()
+            await fingers.drag(from: start, to: end)
+        }
+        return true
+    }
+
+    private func approach(_ element: AXElement, _ aim: Aim) async throws {
+        _ = await Desktop.bringForward(aim.app)
+        guard let frame = element.frame else { return }
+        for point in Slider.approaches(to: frame) {
+            await fingers.move(to: point)
+            try await Task.sleep(for: .milliseconds(300))
+            if let now = element.frame, min(now.width, now.height) >= 4 { return }
+        }
     }
 
     private func isPart(_ there: AXElement, of element: AXElement) -> Bool {

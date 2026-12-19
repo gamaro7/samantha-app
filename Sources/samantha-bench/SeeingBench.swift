@@ -16,17 +16,8 @@ enum SeeingBench {
     ]
 
     static func run(_ options: Options) async throws {
-        let instant = cases.filter { InstantCommand.parse($0.request) != nil }.map(\.request)
-        guard instant.isEmpty else { throw BenchError("These would skip the AI as instant commands: \(instant.joined(separator: ", "))") }
-        try EndToEnd.needAccessibility()
-        guard ScreenCapture.isAllowed else {
-            ScreenCapture.askForPermission()
-            throw BenchError("Screen Recording isn't allowed yet. Turn on SamanthaBench in System Settings, Privacy & Security, Screen & System Audio Recording, then run this again")
-        }
-        try EndToEnd.needSamanthaQuit()
+        let (profiles, samantha) = try EndToEnd.readyToSee(cases.map(\.request))
         let (brain, name) = try Connections.brain(options)
-        let profiles = try Stage.store().profiles
-        guard let samantha = profiles.first(where: { $0.id == "samantha" }) else { throw BenchError("The Samantha profile is missing") }
         let times = options.int("times", 2), isShown = options.string("show", "") == "all"
         let fixture = try await EndToEnd.Fixture()
         defer { fixture.end() }
@@ -58,11 +49,7 @@ enum SeeingBench {
                 if isDone { done += 1 }
                 print(String(format: "  %@ %5.1f s  %@%@", isDone ? "ok  " : "FAIL", talked.seconds, test.request, talked.trouble.map { "  (\($0))" } ?? ""))
                 guard !isDone || isShown else { continue }
-                print("         said: \(talked.said.joined(separator: " "))")
-                print("         the app saw: \(seen)")
-                for (index, reply) in talked.replies.enumerated() {
-                    print("         reply \(index + 1): \(reply.trimmingCharacters(in: .whitespacesAndNewlines).replacing("\n", with: " | "))")
-                }
+                talked.show(["the app saw: \(seen)"])
             }
         }
         let isSeen = report(

@@ -5,8 +5,8 @@ import Testing
 
 private typealias Server = CompatibleBrain.Server
 
-private func brain(_ reply: FakeServer.Reply = .init(), _ server: Server = .deepSeek, isSmart: Bool = false) -> CompatibleBrain {
-    CompatibleBrain(server, isSmart: isSmart, events: EventStream(session: FakeServer.session(reply)), key: "test")
+private func brain(_ reply: FakeServer.Reply = .init(), _ server: Server = .deepSeek, isSmart: Bool = false, temperature: Double? = nil) -> CompatibleBrain {
+    CompatibleBrain(server, isSmart: isSmart, events: EventStream(session: FakeServer.session(reply)), key: "test", temperature: temperature)
 }
 
 private func chunk(_ delta: String, _ ending: String = "null", usage: String = "null") -> String {
@@ -105,6 +105,14 @@ private let done = "data: [DONE]\n\n"
         #expect(body(.openAI)["max_tokens"] == nil && thinking(body(.openAI)) == nil)
         func firstRole(_ server: Server) -> String? { ((body(server)["messages"] as? [[String: Any]])?.first)?["role"] as? String }
         #expect(firstRole(.openAI) == "developer" && firstRole(.deepSeek) == "system")
+    }
+
+    @Test func aChosenTemperatureGoesOnlyWithTurnsThatDontThink() {
+        let quick = TurnInput(instructions: "fixed", text: "now"), thinking = TurnInput(instructions: "fixed", text: "now", isSmart: true)
+        #expect(brain().body(quick)["temperature"] == nil)
+        #expect(brain(temperature: 0).body(quick)["temperature"] as? Double == 0)
+        #expect(brain(temperature: 0).body(thinking)["temperature"] == nil && brain(isSmart: true, temperature: 0).body(quick)["temperature"] == nil)
+        #expect(brain(.init(), .openAI, temperature: 0).body(quick)["temperature"] == nil)
     }
 
     @Test func theInstructionsComeFirstAndThePictureLast() throws {

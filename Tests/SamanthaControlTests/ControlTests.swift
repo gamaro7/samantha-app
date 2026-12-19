@@ -15,6 +15,45 @@ private final class ReadAloud: NSView {
     }
 }
 
+private final class Heard: NSObject {
+    nonisolated(unsafe) var values: [Double] = []
+    @objc func slid(_ slider: NSSlider) { values.append(slider.doubleValue) }
+}
+
+private final class Stand {
+    let frame: CGRect, inset: Double, heeds: Set<SlideWay>, creep: Double, step: Double
+    var value: Double?, moves: [(way: SlideWay, aim: Double)] = [], vanishes = false, stopsAfter: Int?
+
+    init(at value: Double?, inset: Double = 0, heeds: Set<SlideWay>, creep: Double = 0, step: Double = 0, frame: CGRect = CGRect(x: 0, y: 0, width: 200, height: 10)) {
+        (self.value, self.inset, self.heeds, self.creep, self.step, self.frame) = (value, inset, heeds, creep, step, frame)
+    }
+
+    func read() -> Slider? {
+        guard !vanishes || moves.isEmpty else { return nil }
+        value = value.map { min($0 + creep, 100) }
+        return Slider(frame: frame, value: value, range: value.map { _ in 0...100 })
+    }
+
+    func move(_ way: SlideWay, to aim: Double) -> Bool {
+        moves.append((way, aim))
+        if moves.count == stopsAfter { withUnsafeCurrentTask { $0?.cancel() } }
+        guard heeds.contains(way) else { return way != .value }
+        let raw = way == .value ? aim * 100 : min(max((aim - inset) / (1 - 2 * inset), 0), 1) * 100
+        value = step > 0 ? (raw / step).rounded() * step : raw
+        return true
+    }
+
+    func slide(to wanted: Double, by ways: [SlideWay] = SlideWay.allCases) async throws -> Slider.Landing {
+        if stopsAfter == 0 { withUnsafeCurrentTask { $0?.cancel() } }
+        return try await Slider.slide(to: wanted, by: ways, read: read, move: move, pause: { _ in try Task.checkCancellation() })
+    }
+}
+
+extension Slider.Landing {
+    fileprivate var share: Double? { if case .moved(let slider) = self { slider.share } else { nil } }
+    fileprivate func isAt(_ wanted: Double) -> Bool { if case .moved(let slider) = self { slider.isAt(wanted) } else { false } }
+}
+
 @Suite struct ControlTests {
     @MainActor @Test func herOwnWindowsAreReadOnTheMainThread() async {
         NSApplication.shared.setActivationPolicy(.accessory)
@@ -28,12 +67,203 @@ private final class ReadAloud: NSView {
     }
 
 
+    @MainActor @Test func missionControlIsKnownByTheDocksWindowsOverAWholeDisplay() {
+        let dock: pid_t = 500, main = CGRect(x: 0, y: 0, width: 1512, height: 982), side = CGRect(x: 1512, y: 0, width: 1920, height: 1080)
+        func window(_ owner: pid_t, _ layer: Int, _ frame: CGRect) -> [String: Any] {
+            [kCGWindowOwnerPID as String: owner, kCGWindowLayer as String: layer, kCGWindowBounds as String: frame.dictionaryRepresentation]
+        }
+        let desktop = [window(dock, 20, main), window(dock, Int(CGWindowLevelForKey(.desktopWindow)), main), window(900, 0, main), window(901, 18, main)]
+        let overlay = [window(dock, 18, main), window(dock, 0, main)]
+        #expect(!Desktop.showsMissionControl(desktop, dock: dock, displays: [main, side]))
+        #expect(Desktop.showsMissionControl(desktop + overlay, dock: dock, displays: [main, side]))
+        #expect(Desktop.showsMissionControl(desktop + [window(dock, 18, side), window(dock, 0, side)], dock: dock, displays: [main, side]))
+        #expect(!Desktop.showsMissionControl(desktop + [window(dock, 0, main)], dock: dock, displays: [main]), "One layer alone")
+        #expect(!Desktop.showsMissionControl(desktop + [window(dock, 18, main)], dock: dock, displays: [main]), "One layer alone")
+        let stack = CGRect(x: 1200, y: 400, width: 300, height: 500)
+        #expect(!Desktop.showsMissionControl(desktop + [window(dock, 18, stack), window(dock, 0, stack)], dock: dock, displays: [main]), "Not over a whole display")
+        #expect(!Desktop.showsMissionControl(desktop + overlay, dock: nil, displays: [main]))
+    }
+
+    @MainActor @Test func openingMissionControlItselfDoesNotCloseItFirst() {
+        let apps = ["Mission Control": URL(filePath: "/System/Applications/Mission Control.app"), "Safari": URL(filePath: "/Applications/Safari.app")]
+        #expect(Desktop.isMissionControl(.app("Mission Control"), among: apps))
+        #expect(Desktop.isMissionControl(.app("Mission Control"), among: Desktop.installed), "As this Mac lists it")
+        #expect(Desktop.isMissionControl(.app("Folder"), among: ["Folder": URL(filePath: "/System/Applications/Mission Control.app", directoryHint: .isDirectory)]))
+        #expect(Desktop.isMissionControl(.app("Control"), among: ["Control": URL(filePath: "/System/Applications/../Applications/Mission Control.app")]))
+        #expect(!Desktop.isMissionControl(.app("Safari"), among: apps))
+        #expect(!Desktop.isMissionControl(.folder(URL(filePath: "/System/Applications")), among: apps))
+    }
+
+    @MainActor @Test func anAppKitSliderIsSetByItsValueAndTheAppHearsIt() async {
+        NSApplication.shared.setActivationPolicy(.accessory)
+        NSApp.finishLaunching()
+        let heard = Heard()
+        let window = NSWindow(contentRect: CGRect(x: -20_000, y: -20_000, width: 300, height: 200), styleMask: .borderless, backing: .buffered, defer: false)
+        let view = NSView(frame: CGRect(x: 0, y: 0, width: 300, height: 200))
+        for (frame, isVertical) in [(CGRect(x: 20, y: 20, width: 240, height: 20), false), (CGRect(x: 270, y: 20, width: 20, height: 150), true)] {
+            let slider = NSSlider(value: 50, minValue: 0, maxValue: 100, target: heard, action: #selector(Heard.slid))
+            (slider.frame, slider.isVertical) = (frame, isVertical)
+            view.addSubview(slider)
+        }
+        (window.isReleasedWhenClosed, window.animationBehavior, window.contentView) = (false, .none, view)
+        window.orderFrontRegardless()
+        defer { window.orderOut(nil) }
+        let misses = await Task.detached { () -> [String] in
+            let sliders = AXElement.app(getpid()).descendants(limit: 200, within: .seconds(2)).filter { $0.role == kAXSliderRole }
+            var misses = Set(sliders.compactMap { Slider($0)?.isVertical }) == [true, false] ? [] : ["found \(sliders.count) sliders"]
+            for element in sliders {
+                for share in [0, 1, 0.23] {
+                    guard Slider.set(element, to: share), let now = Slider(element), now.knob != nil, let knob = now.knobPoint else {
+                        misses.append("\(share) wasn't set")
+                        continue
+                    }
+                    let aimed = now.point(at: share), off = hypot(knob.x - aimed.x, knob.y - aimed.y)
+                    if !now.isAt(share) || off > 1.5 { misses.append("\(share): \(now.value ?? -1), the knob \(off) px from where it was aimed") }
+                }
+                let listed = Reading.node(element).value
+                if listed != "23%" { misses.append("listed as \(listed ?? "nothing")") }
+            }
+            return misses
+        }.value
+        #expect(misses.isEmpty, "\(misses)")
+        #expect(heard.values == [0, 100, 23, 0, 100, 23], "The app hears every value she sets")
+    }
+
+    @Test func aSliderIsAimedFromItsOwnFrame() {
+        let bare = Slider(frame: CGRect(x: 100, y: 50, width: 200, height: 10))
+        #expect(bare.point(at: 0.41) == CGPoint(x: 182, y: 55), "Without a knob, the frame's ends")
+        #expect(bare.point(at: 0) == CGPoint(x: 100, y: 55) && bare.point(at: 1) == CGPoint(x: 299, y: 55), "Inside its far edge, where a click still finds it")
+        #expect(bare.point(at: 1.4) == bare.point(at: 1) && bare.point(at: -1) == bare.point(at: 0), "Never past its ends")
+        let knobbed = Slider(frame: CGRect(x: 100, y: 50, width: 220, height: 20), knob: CGRect(x: 150, y: 52, width: 20, height: 16))
+        #expect(knobbed.point(at: 0) == CGPoint(x: 110, y: 60) && knobbed.point(at: 0.5) == CGPoint(x: 210, y: 60) && knobbed.point(at: 1) == CGPoint(x: 310, y: 60))
+        #expect(knobbed.knobPoint == CGPoint(x: 160, y: 60))
+        let upright = Slider(frame: CGRect(x: 10, y: 100, width: 20, height: 120), knob: CGRect(x: 12, y: 150, width: 16, height: 20), isVertical: true)
+        #expect(upright.point(at: 0) == CGPoint(x: 20, y: 210) && upright.point(at: 1) == CGPoint(x: 20, y: 110), "Up is more")
+        #expect(Slider(frame: CGRect(x: 0, y: 0, width: 100, height: 10), value: 25, range: 0...100).knobPoint == CGPoint(x: 25, y: 5), "A knob it can't see is where its value puts it")
+        #expect(Slider(frame: CGRect(x: 0, y: 0, width: 100, height: 10)).knobPoint == nil)
+        #expect(SlideWay.chosen(onPage: false) == [.value, .click, .drag] && SlideWay.chosen(onPage: true) == [.click, .drag])
+        let shut = Slider.approaches(to: CGRect(x: 100, y: 50, width: 0, height: 14))
+        #expect(shut == [CGPoint(x: 100, y: 57), CGPoint(x: 96, y: 57), CGPoint(x: 104, y: 57), CGPoint(x: 100, y: 46), CGPoint(x: 100, y: 68)], "A slider that opens on hover is approached from its middle, then each side")
+    }
+
+    @Test func aSliderSaysWhereItLanded() {
+        let seek = Slider(frame: .zero, value: 90, range: 0...220, shown: "1:30 of 3:40")
+        #expect(seek.at == "40.9%, 1:30 of 3:40" && seek.value(at: 0.5) == 110)
+        #expect(seek.landed == "now at 40.9%, 1:30 of 3:40")
+        #expect(Slider(frame: .zero, value: 0.25, range: 0...1, shown: "25%").at == "25%")
+        #expect(Slider(frame: .zero, value: 61, range: 0...100, shown: "61").at == "61%")
+        #expect(Slider(frame: .zero, value: 7.5).at == "7.5" && Slider(frame: .zero).at == nil)
+        #expect(Slider(frame: .zero, shown: "Loud").at == "Loud", "Words alone still say where it is")
+        #expect(Slider(frame: .zero).landed == "done, but where it landed can't be read")
+        #expect(Slider(frame: .zero, value: 7.5).landed == "done, but where it landed can't be read", "A value with no range doesn't say where it is on the slider")
+        #expect(Slider(frame: .zero, value: 61.3, range: 0...100).isAt(0.61) && !Slider(frame: .zero, value: 50, range: 0...100).isAt(0.61))
+    }
+
+    @Test func aSliderLandsOnlyWhenItCoversMostOfTheWay() {
+        let before = Slider(frame: .zero, value: 50, range: 0...100)
+        func landed(_ value: Double) -> Bool? { Slider(frame: .zero, value: value, range: 0...100).hasLanded(from: before, toward: 0.61) }
+        #expect(landed(61) == true && landed(58) == true && landed(63) == true)
+        #expect(landed(55) == false, "Closer isn't enough: a playing video creeps closer on its own")
+        #expect(landed(50.2) == false && landed(40) == false, "Too little, or away from it")
+        #expect(landed(72) == true, "Past it is still a move, aimed again from there")
+        #expect(Slider(frame: .zero, value: 8).hasLanded(from: Slider(frame: .zero, value: 7), toward: 0.61) == nil, "With no range a creep looks like a landing")
+        #expect(Slider(frame: .zero).hasLanded(from: Slider(frame: .zero), toward: 0.61) == nil, "Nothing to read, nothing to tell")
+    }
+
+    @Test func aMissIsAimedAgainFromWhereItLanded() throws {
+        func again(_ value: Double, toward wanted: Double, on frame: CGRect = CGRect(x: 0, y: 0, width: 200, height: 10)) throws -> Double {
+            try #require(Slider(frame: frame, value: value, range: 0...100).reaim(wanted, toward: wanted))
+        }
+        #expect(abs(try again(25, toward: 0.3) - 0.34) < 0.0001, "Short at 25%: the track starts a tenth in from each end")
+        #expect(abs(try again(76.25, toward: 0.71) - 0.668) < 0.0001)
+        #expect(abs(try again(47, toward: 0.5) - 0.53) < 0.0001, "Near the middle the ends tell nothing, so it shifts by the miss")
+        let volume = CGRect(x: 0, y: 0, width: 64, height: 14)
+        #expect(abs(try again(0, toward: 0.04, on: volume) - 0.132) < 0.0001, "Stuck at an end, the track is taken to start half the slider's thickness in")
+        #expect(abs(try again(100, toward: 0.97, on: volume) - 0.876) < 0.0001)
+        #expect(try again(95, toward: 1) == 1, "Never past its ends")
+        let upright = Slider(frame: CGRect(x: 0, y: 0, width: 22, height: 74), knob: CGRect(x: 3, y: 70, width: 16, height: 8), isVertical: true, value: 0, range: 0...100)
+        #expect(abs(try #require(upright.reaim(0.04, toward: 0.04)) - 0.132) < 0.0001, "A knob the Mac shows too small leaves the track's real start unknown, so the same step in")
+        #expect(Slider(frame: volume).reaim(0.5, toward: 0.5) == nil)
+        let stepped = try #require(Slider(frame: CGRect(x: 0, y: 0, width: 74, height: 22), value: 7.9, range: 0...100).reaim(0.132, toward: 0.04))
+        #expect(abs(stepped - 0.0979) < 0.0005, "After a step in from an end, the miss is measured from that step's own aim")
+    }
+
+    @Test func aSlideTriesTheNextWayOnlyWhileTheSliderStays() async throws {
+        let dragged = Stand(at: 50, heeds: [.drag])
+        #expect(try await dragged.slide(to: 0.61).isAt(0.61) && dragged.moves.map(\.way) == [.value, .click, .drag])
+        let set = Stand(at: 50, heeds: [.value, .click, .drag])
+        #expect(try await set.slide(to: 0.614).isAt(0.614) && set.moves.map(\.way) == [.value], "The first way that lands is the last")
+        let there = Stand(at: 61, heeds: [.value])
+        #expect(try await there.slide(to: 0.61).isAt(0.61) && there.moves.isEmpty)
+        let stuck = Stand(at: 50, heeds: [])
+        #expect(try await stuck.slide(to: 0.61) == .stayed(Slider(frame: stuck.frame, value: 50, range: 0...100)) && stuck.moves.map(\.way) == [.value, .click, .drag])
+        let blind = Stand(at: nil, heeds: [])
+        #expect(try await blind.slide(to: 0.61) == .moved(Slider(frame: blind.frame)) && blind.moves.map(\.way) == [.value, .click], "Nothing to read: the first move by hand is all she can do")
+        let gone = Stand(at: 50, heeds: [.click])
+        gone.vanishes = true
+        #expect(try await gone.slide(to: 0.61, by: [.click, .drag]) == .stayed(nil) && gone.moves.count == 1)
+    }
+
+    @Test func aCreepingSeekBarIsntALanding() async throws {
+        let playing = Stand(at: 0, heeds: [], creep: 0.25)
+        let landing = try await playing.slide(to: 0.61, by: [.click, .drag])
+        #expect(playing.moves.map(\.way) == [.click, .drag], "Each way is tried once, and a creep is never aimed again")
+        guard case .stayed(let now?) = landing else {
+            Issue.record("\(landing)")
+            return
+        }
+        #expect((now.value ?? 0) > 10, "The failure says where it is now, not where it started")
+        let seeking = Stand(at: 0, heeds: [.click], creep: 0.25)
+        #expect(try await seeking.slide(to: 0.61, by: [.click, .drag]).share.map { abs($0 - 0.61) < 0.01 } == true && seeking.moves.allSatisfy { $0.way == .click })
+    }
+
+    @Test func aMissByHandIsAimedAgainAtMostTwice() async throws {
+        let inset = Stand(at: 50, inset: 0.1, heeds: [.click])
+        #expect(try await inset.slide(to: 0.3, by: [.click, .drag]).isAt(0.3) && inset.moves.count == 2 && abs((inset.moves.last?.aim ?? 0) - 0.34) < 0.0001)
+        let pinned = Stand(at: 50, inset: 6 / 64, heeds: [.drag], frame: CGRect(x: 0, y: 0, width: 64, height: 14))
+        let low = try await pinned.slide(to: 0.04, by: [.click, .drag])
+        #expect(low.share.map { abs($0 - 0.04) < 0.005 } == true && pinned.moves.map(\.way) == [.click, .drag, .drag, .drag], "\(low)")
+        let small = Stand(at: 50, inset: 0.063, heeds: [.drag], frame: CGRect(x: 0, y: 0, width: 74, height: 22))
+        let bottom = try await small.slide(to: 0.04, by: [.drag])
+        #expect(bottom.share.map { abs($0 - 0.04) < 0.005 } == true && small.moves.count == 3, "Stuck at the end, stepped in past it, then aimed from there: \(bottom)")
+        let stepped = Stand(at: 50, inset: 0.1, heeds: [.click], step: 10)
+        #expect(try await stepped.slide(to: 0.43, by: [.click]).share == 0.4 && stepped.moves.count == 2, "Not again once a move changes nothing")
+        let set = Stand(at: 50, heeds: [.value], step: 10)
+        #expect(try await set.slide(to: 0.43).share == 0.4 && set.moves.count == 1, "A value set is never aimed again")
+    }
+
+    @Test func stopStopsASlideBeforeItsNextMove() async {
+        for stopsAfter in 0...2 {
+            let (ways, stopped) = await Task { () -> ([SlideWay], Bool) in
+                let stand = Stand(at: 50, inset: 0.1, heeds: [.click, .drag])
+                stand.stopsAfter = stopsAfter
+                do {
+                    _ = try await stand.slide(to: 0.3, by: [.click, .drag])
+                    return (stand.moves.map(\.way), false)
+                } catch { return (stand.moves.map(\.way), error is CancellationError) }
+            }.value
+            #expect(stopped && ways == Array(repeating: .click, count: stopsAfter), "Stopped after \(stopsAfter): \(ways)")
+        }
+    }
+
+    @Test func aYesStandsWhileASliderMovesOnItsOwn() {
+        let app = App(pid: 1, name: "Safari", bundle: "com.apple.Safari", isBrowser: true, isChromium: false, isElectron: false)
+        func aim(_ role: String, _ value: String) -> Computer.Aim {
+            var context = ActionContext(.ai, said: "skip to 1:30", app: app.name, site: "www.youtube.com")
+            context.target = .init(role, "Seek slider")
+            context.target?.value = value
+            return Computer.Aim(action: .slide(control: 4, percent: 40.9), app: app, context: context)
+        }
+        #expect(aim("slider", "40.9%, 1:30 of 3:40").isSame(as: aim("slider", "41.4%, 1:31 of 3:40")))
+        #expect(!aim("pop-up button", "Small").isSame(as: aim("pop-up button", "Large")), "Other values still count")
+    }
+
     @Test func theAIDoesNothingInAnAppSheNeverLooksAt() {
         let anywhere: [Action] = [.open("Notes"), .wait(milliseconds: 500), .window(app: "1Password", .left)]
         let nowhere: [Action] = [
             .key(KeyCombo([.cmd], "c")), .copy, .paste, .menu(["Edit", "Copy"]), .type(control: nil, text: "x"), .write(app: "1Password", text: "x", send: false),
             .press(control: 1), .click(x: 1, y: 1, .left), .scroll(control: nil, .down, pixels: 100), .drag(fromX: 1, fromY: 1, toX: 2, toY: 2), .hover(control: 1),
-            .select(control: 1, option: "x"), .read(control: 1), .run("ls"),
+            .select(control: 1, option: "x"), .read(control: 1), .run("ls"), .slide(control: 1, percent: 50),
         ]
         for action in anywhere + nowhere {
             #expect(Computer.mayAct(action, from: .ai, inHiddenApp: true) == anywhere.contains(action))

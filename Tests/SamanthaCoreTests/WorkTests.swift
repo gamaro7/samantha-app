@@ -5,7 +5,7 @@ import Testing
 @Suite struct WorkTests {
     @Test(arguments: [
         "press #7", "click 300 200", "click 300 200 right", "click 300 200 double", #"type #4 "Hello, \"you\" > a/b""#, "key cmd+shift+t", "scroll down 400", "scroll #3 up 200",
-        "drag 1 2 3 4", "hover #9", #"select #2 "Two""#, "read #5", "copy", "paste", #"open "Safari""#, #"menu "File > Export as PDF…""#, "wait 300",
+        "drag 1 2 3 4", "hover #9", #"select #2 "Two""#, "slide #4 to 61%", "slide #4 to 61.4%", "read #5", "copy", "paste", #"open "Safari""#, #"menu "File > Export as PDF…""#, "wait 300",
         #"write "Cursor" "Fix it" send"#, #"write "Notes" "Milk""#, "look", #"say "Hi.""#, #"ask "Which one?""#, #"done "Done.""#, #"point #3 "Here""#, "circle 1 2 3", "arrow 1 2 3 4", "clear",
         #"run "ls""#,
     ])
@@ -30,6 +30,11 @@ import Testing
         #expect(Action.open("Safari").did(on: screen) == "Opened Safari")
         #expect(Action.scroll(control: nil, .down, pixels: 500).doing(on: screen) == "Scrolling down")
         #expect(Action.scroll(control: nil, .up, pixels: 500).did(on: screen) == "Scrolled up in Notes")
+        let player = Snapshot(app: "Music", window: "", controls: [.init(1, "slider", "Volume"), .init(2, "slider", "")])
+        #expect(Action.slide(control: 1, percent: 61).doing(on: player) == "Setting Volume to 61%")
+        #expect(Action.slide(control: 2, percent: 5).did(on: player) == "Set a slider to 5% in Music")
+        #expect(Action.slide(control: 1, percent: 40.9).doing(on: player) == "Setting Volume to 40.9%")
+        #expect([61, 61.44, 61.46, 0.5, 100].map(Action.percent) == ["61%", "61.4%", "61.5%", "0.5%", "100%"], "One decimal at most, the same everywhere")
     }
 
     @Test(arguments: [
@@ -44,6 +49,9 @@ import Testing
         ("Click send", true), ("Could you open the second email?", true), ("Please reply to Ana", true), ("What does this page say?", true), ("Tell Ana I'm late", true),
         ("What's on my screen?", true), ("What did Mum say on WhatsApp?", true), ("Anything new in Slack?", true), ("What's the capital of Australia?", false), ("Tell me a joke", false), ("How are you?", false), ("What does entropy mean?", false),
         ("So scroll down slowly from top to bottom.", true), ("Um, open Safari", true), ("Right, what's the capital of Australia?", false),
+        ("Could you bring the sound up?", true), ("Mute the video", true), ("Lower the brightness", true),
+        ("Samantha, turn the volume up", true), ("On YouTube, skip to 7:30", true), ("Ana, how are you?", false),
+        ("Seek to 1:30", true), ("Slide the volume to half", true), ("Rewind it a bit", true),
     ])
     func onlySomeRequestsNeedTheScreen(_ request: String, _ needs: Bool) { #expect(RequestKind.needsScreen(request) == needs) }
 
@@ -64,6 +72,26 @@ import Testing
         ("Do all these prices include VAT?", true), ("do the numbers add up", true), ("Book recommendations on this page?", true), ("Search results for my name?", true),
         ("Close enough?", true), ("Go through this page and tell me what it says", true), ("Can you tell me what's on this page?", true),
         ("Could you send it to Ana?", false), ("Will you please quit Safari?", false), ("Is it done? Then publish it.", false),
+        ("Can you bring the volume up a bit?", false), ("Could you lower the music?", false), ("Can you mute the video?", false), ("Raise the volume", false),
+        ("Could you increase the brightness?", false), ("Can you decrease it a little?", false), ("Unmute it", false), ("Can you reduce the noise?", false),
+        ("In Tunes, play Blue Coast from my Road Trip playlist", false), ("In Spotify, play some jazz", false), ("On YouTube, skip to 7:30", false),
+        ("Okay, open Safari", false), ("Samantha, turn the volume up", false), ("Ana, could you send it?", false), ("In Mail, archive it and then reply", false),
+        ("In Spotify, what's playing?", true), ("Ana, are you there?", true), ("Samantha, what time is it?", true), ("On YouTube, is it paused", true),
+        ("Tell me, what does it say", true), ("Should I, um, close it", true), ("Is it okay if I, you know, quit Safari", true), ("Do I, uh, close this window", true),
+        ("how do I, um, set an alarm", true), ("What does it mean, set as default", true), ("Which one is it, play or pause", true),
+        ("Can I, uh, delete it", true), ("So, how do I, um, quit it", true), ("Do it, then close Safari", false), ("Okay, so, close Safari", false),
+        ("Shouldn't I, uh, quit Safari first", true), ("Can't I, uh, close it later", true), ("What's the difference, archive or delete", true),
+        ("What's this, close it", true), ("Who's that, block them", true), ("Doesn't it, like, quit the app", true), ("Quick question, quit Safari or keep it", true),
+        ("I wonder, close it or keep it", true), ("Not sure, close it or not", true), ("Any idea, um, close it or not", true),
+        ("Honestly, no idea, close it or not", true), ("If I, uh, quit Safari, what happens", true), ("If I, uh, close it, will I lose my work", true),
+        ("If it's spam, delete it", true), ("What, close it", true), ("Wait, what, close it", true), ("Hmm, why, quit Safari", true), ("Why, close it or not", true),
+        ("In your opinion, quit Safari or keep it", true), ("In your view, close it or not", true), ("In general, close it or keep it", true),
+        ("At this point, close it or not", true), ("In theory, delete it or archive it", true), ("On balance, quit or restart", true),
+        ("Seek to 1:30", false), ("Slide the volume to half", false), ("Jump to 2:00", false), ("Rewind to the start", false), ("Scrub to the middle", false),
+        ("Can you, um, turn the volume up?", false), ("Could you, please, open Safari?", false), ("If it's spam, can you delete it?", true),
+        ("Samantha, can you turn the volume up?", false), ("In Spotify, can you play some jazz?", false), ("Hypothetically, would you quit Safari?", true),
+        ("If I asked, would you close this window?", true), ("In theory, could you quit Safari?", true), ("What do you think, would you close it?", true),
+        ("Hypothetically, quit Safari", true),
     ])
     func onlyAskingGivesNoPermissionToAct(_ request: String, _ only: Bool) { #expect(RequestKind.onlyAsks(request) == only) }
 

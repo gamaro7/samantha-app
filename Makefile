@@ -2,6 +2,7 @@ CONFIG ?= release
 APP := dist/Samantha.app
 BENCH := dist/SamanthaBench.app
 FIXTURE := $(BENCH)/Contents/Resources/FixtureApp.app
+BROWSER := $(BENCH)/Contents/Resources/FixtureBrowser.app
 CERT := Samantha Local Signing
 SIGN_ID ?= $(shell security find-identity -v -p codesigning 2>/dev/null | grep -qF '"$(CERT)"' && echo "$(CERT)" || echo -)
 
@@ -31,10 +32,13 @@ bench-app:
 	swift build -c $(CONFIG) --product samantha-bench
 	swift build -c $(CONFIG) --product FixtureApp
 	rm -rf $(BENCH)
-	mkdir -p $(BENCH)/Contents/MacOS $(BENCH)/Contents/Resources/Profiles $(FIXTURE)/Contents/MacOS
+	mkdir -p $(BENCH)/Contents/MacOS $(BENCH)/Contents/Resources/Profiles $(FIXTURE)/Contents/MacOS $(BROWSER)/Contents/MacOS
 	cp "$$(swift build -c $(CONFIG) --show-bin-path)/FixtureApp" $(FIXTURE)/Contents/MacOS/FixtureApp
 	cp Support/Fixture-Info.plist $(FIXTURE)/Contents/Info.plist
 	codesign --force --sign "$(SIGN_ID)" $(FIXTURE)
+	cp $(FIXTURE)/Contents/MacOS/FixtureApp $(BROWSER)/Contents/MacOS/FixtureApp
+	cp Support/Browser-Info.plist $(BROWSER)/Contents/Info.plist
+	codesign --force --sign "$(SIGN_ID)" $(BROWSER)
 	cp "$$(swift build -c $(CONFIG) --show-bin-path)/samantha-bench" $(BENCH)/Contents/MacOS/samantha-bench
 	cp Support/Bench-Info.plist $(BENCH)/Contents/Info.plist
 	cp Profiles/*.json $(BENCH)/Contents/Resources/Profiles/

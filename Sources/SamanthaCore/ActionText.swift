@@ -1,6 +1,11 @@
 import Foundation
 
 extension Action {
+    public static func percent(_ value: Double) -> String {
+        let shown = String(format: "%.1f", value)
+        return (shown.hasSuffix(".0") ? String(shown.dropLast(2)) : shown) + "%"
+    }
+
     public var line: String {
         func quote(_ text: String) -> String { Snapshot.quote(text, .max) }
         func number(_ control: Int?) -> String { control.map { "#\($0) " } ?? "" }
@@ -13,6 +18,7 @@ extension Action {
         case .drag(let x, let y, let toX, let toY): "drag \(x) \(y) \(toX) \(toY)"
         case .hover(let control): "hover #\(control)"
         case .select(let control, let option): "select #\(control) \(quote(option))"
+        case .slide(let control, let percent): "slide #\(control) to \(Action.percent(percent))"
         case .read(let control): "read #\(control)"
         case .copy: "copy"
         case .paste: "paste"
@@ -38,7 +44,7 @@ extension Action {
     public var control: Int? {
         switch self {
         case .press(let control, _), .type(let control, _), .scroll(let control, _, _): control
-        case .hover(let control), .select(let control, _), .read(let control), .point(let control, _): control
+        case .hover(let control), .select(let control, _), .slide(let control, _), .read(let control), .point(let control, _): control
         default: nil
         }
     }
@@ -98,6 +104,7 @@ extension Action {
         case .drag: both("Dragging", "Dragged")
         case .hover(let control): both("Pointing at", "Pointed at", name(control))
         case .select(_, let option): both("Choosing", "Chose", option)
+        case .slide(let control, let percent): both("Setting", "Set", "\(name(control)) to \(Action.percent(percent))")
         case .read: both("Reading", "Read the screen")
         case .look: both("Looking", "Looked at the screen")
         case .copy: both("Copying", "Copied")

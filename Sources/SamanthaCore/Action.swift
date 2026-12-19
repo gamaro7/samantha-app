@@ -11,6 +11,7 @@ public enum Action: Equatable, Sendable {
     case drag(fromX: Int, fromY: Int, toX: Int, toY: Int)
     case hover(control: Int)
     case select(control: Int, option: String)
+    case slide(control: Int, percent: Double)
     case read(control: Int)
     case copy
     case paste

@@ -41,6 +41,7 @@ public struct SafetyGate: Sendable {
         case .write(_, let text, let send): return write(text, send: send, c)
         case .select: return settle(c.destination.map { label($0.label, nearby: c.target?.label ?? "") } ?? .unclear, c)
         case .press(_, let kind), .click(_, _, let kind): return press(c, isDouble: kind == .double)
+        case .slide: return press(c, isDouble: false)
         case .drag:
             if c.terminalProgram != nil { return terminal(c) }
             return settle(Risk.worst(risk(dragging: c.target), risk(dragging: c.destination)), c)

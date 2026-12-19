@@ -26,10 +26,10 @@ public struct Connection: Codable, Equatable, Sendable {
         }
     }
 
-    public func brain(key: String?) -> any Brain {
+    public func brain(key: String?, temperature: Double? = nil) -> any Brain {
         switch provider {
         case .claude: ClaudeBrain(model: isSmart ? .sonnet : .haiku, key: key)
-        case .deepSeek: CompatibleBrain(.deepSeek, isSmart: isSmart, key: key)
+        case .deepSeek: CompatibleBrain(.deepSeek, isSmart: isSmart, key: key, temperature: temperature)
         case .openAI: CompatibleBrain(.openAI, isSmart: isSmart, key: key)
         }
     }

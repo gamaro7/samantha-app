@@ -20,7 +20,7 @@ enum Tools {
     }
 
     private enum Kind {
-        case number, text, flag
+        case number, decimal, text, flag
         case choice([String])
     }
 
@@ -46,6 +46,9 @@ enum Tools {
         Tool(name: "press", about: "Press a control.", fields: [control]),
         Tool(name: "type", about: "Write in a field. A one-line field is replaced. In a text area the text goes in at the cursor and what is there stays, so write only what is new. To add a line at the end, call key with cmd+down first and begin the text with a new line.", fields: [control, Field(name: "text", kind: .text, about: "What to write")]),
         Tool(name: "select", about: "Choose from a menu or list.", fields: [control, Field(name: "option", kind: .text, about: "The option to choose")]),
+        Tool(name: "slide", about: "Set a slider to a share of its length, then end your reply. For a time, work out the share from the length shown: 1:30 of 3:40 is 40.9.", fields: [
+            control, Field(name: "percent", kind: .decimal, about: "0 to 100, up to one decimal, like 61.4"),
+        ]),
         Tool(name: "read", about: "Get the full text of a control or page, then end your reply.", fields: [control]),
         Tool(name: "hover", about: "Move the pointer over a control.", fields: [control]),
         Tool(name: "key", about: "Press keys.", fields: [Field(name: "keys", kind: .text, about: "Like cmd+t, return, esc, tab, space, up or f5. Modifiers: cmd, shift, opt, ctrl")]),
@@ -95,6 +98,7 @@ enum Tools {
             var property: [String: Any] = ["description": field.about]
             switch field.kind {
             case .number: property["type"] = "integer"
+            case .decimal: property["type"] = "number"
             case .text: property["type"] = "string"
             case .flag: property["type"] = "boolean"
             case .choice(let options): (property["type"], property["enum"]) = ("string", options)
@@ -130,6 +134,7 @@ enum Tools {
 
     private static func built(_ name: String, _ given: [String: Any]) -> Action? {
         func number(_ name: String) -> Int? { (given[name] as? NSNumber).map(\.intValue) ?? (given[name] as? String).flatMap { Int($0) } }
+        func decimal(_ name: String) -> Double? { (given[name] as? NSNumber).map(\.doubleValue) ?? (given[name] as? String).flatMap { Double($0) } }
         func text(_ name: String) -> String? { given[name] as? String }
         return switch name {
         case "ask": text("question").map(Action.ask)
@@ -141,6 +146,7 @@ enum Tools {
         case "press": number("control").map { .press(control: $0) }
         case "type": number("control").flatMap { control in text("text").map { .type(control: control, text: $0) } }
         case "select": number("control").flatMap { control in text("option").map { .select(control: control, option: $0) } }
+        case "slide": number("control").flatMap { control in decimal("percent").map { .slide(control: control, percent: $0) } }
         case "read": number("control").map(Action.read)
         case "hover": number("control").map(Action.hover)
         case "key": text("keys").flatMap { KeyCombo($0) }.map(Action.key)
@@ -179,6 +185,7 @@ enum Tools {
         case .press(let control, _): ("press", ["control": control ?? 0])
         case .type(let control, let text): ("type", ["control": control ?? 0, "text": text])
         case .select(let control, let option): ("select", ["control": control, "option": option])
+        case .slide(let control, let percent): ("slide", ["control": control, "percent": percent])
         case .read(let control): ("read", ["control": control])
         case .hover(let control): ("hover", ["control": control])
         case .key(let combo): ("key", ["keys": combo.text])

@@ -633,7 +633,7 @@ private struct Stage {
         defer { try? FileManager.default.removeItem(at: folder) }
         let lessons = Lessons(file: folder.appending(path: "Lessons.json"))
         let replies = [
-            "learn \"wifi\" \"the password is tulip-forty-two\"\npress #1", "press #1\ndone \"Logged in.\"",
+            "learn \"wifi\" \"the password is tulip-forty-two\"\npress #1", "done \"Logged in.\"",
             #"ask "What's the password for the router?""#, #"say "Thanks.""#,
         ]
         let stage = Stage(replies, lessons: lessons)
@@ -1252,6 +1252,21 @@ private struct Stage {
         await stage.answer(true)
         await stage.until("the second end") { await stage.mouth.sentences == ["Quit Pages?", "Quit.", "Quit Pages?", "Quit again."] }
         #expect(await stage.hands.done == ["quit", "quit"], "A new request may do it again")
+    }
+
+    @Test func aYesForOneUnnamedControlIsNotAYesForTheNext() async {
+        let stage = Stage(["click 100 100", "drag 100 100 300 100", #"done "Louder.""#])
+        let unnamed = ActionContext(.ai, said: "", app: "Music Player")
+        let steps: [Action] = [.click(x: 100, y: 100, .left), .drag(fromX: 100, fromY: 100, toX: 300, toY: 100)]
+        await stage.hands.will(steps.map { Self.asking(Question(about: $0, .unclear, unnamed), stage.hands) })
+        await stage.hear("Hey Samantha, there's a volume slider on this page, turn it up")
+        await stage.until("a question") { await stage.log.questions.count == 1 }
+        await stage.hear("Yes.")
+        await stage.until("the second question") { await stage.log.questions.count == 2 }
+        await stage.hear("Yes.")
+        await stage.until("the end") { await stage.mouth.sentences.last == "Louder." }
+        #expect(await stage.hands.done == ["press it", "press it"], "The drag is done, not taken for the click the user allowed")
+        #expect(await !stage.script.asked.contains { $0.text.contains(Session.allowedBefore) })
     }
 
     @Test func aMessageIsAskedAboutEveryTimeInTheSameTask() async {

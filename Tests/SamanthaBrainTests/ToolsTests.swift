@@ -23,6 +23,8 @@ import Testing
 
     @Test(arguments: [
         ("press", #"{"control": 12}"#, "press #12"),
+        ("slide", #"{"control": 12, "percent": 61}"#, "slide #12 to 61%"),
+        ("slide", #"{"control": 12, "percent": 40.9}"#, "slide #12 to 40.9%"), ("slide", #"{"control": 12, "percent": 61.44}"#, "slide #12 to 61.4%"),
         ("type", #"{"control": 4, "text": "say \"hi\"\nthen go"}"#, #"type #4 "say \"hi\"\nthen go""#),
         ("write", #"{"app": "WhatsApp", "text": "On my way", "send": true}"#, #"write "WhatsApp" "On my way" send"#),
         ("write", #"{"app": "Grok Build", "text": "Fix it", "send": false}"#, #"write "Grok Build" "Fix it""#),
@@ -48,6 +50,8 @@ import Testing
         ("history", #"{"from": "2026-03-04", "to": "2026-03-02"}"#, #"history {"from":"2026-03-04","to":"2026-03-02"}"#, "to: End"),
         ("history", #"{"from": "yesterday", "to": "today"}"#, #"history {"from":"yesterday","to":"today"}"#, "like 2026-03-02"),
         ("wait", #"{"milliseconds": 60000}"#, #"wait {"milliseconds":60000}"#, "Up to 10000"),
+        ("slide", #"{"control": 12, "percent": 140}"#, #"slide {"control":12,"percent":140}"#, "percent: 0 to 100, up to one decimal, like 61.4"),
+        ("slide", #"{"percent": 40}"#, #"slide {"percent":40}"#, "slide needs control"),
     ])
     func aCallThatCanNotBeDoneSaysWhatItNeeds(name: String, arguments: String, line: String, reason: String) {
         guard case .failure(let refusal) = Tools.action(.init(name: name, arguments: arguments)) else {
@@ -76,6 +80,13 @@ import Testing
         ])
         #expect(refused.map(\.line) == ["press {}"])
         #expect(stream.finish().isEmpty)
+    }
+
+    @Test func aSlideTakesAShareWithADecimal() throws {
+        let slide = try #require(Tools.openAI(.mac).compactMap { $0["function"] as? [String: Any] }.first { $0["name"] as? String == "slide" })
+        let parameters = try #require(slide["parameters"] as? [String: Any])
+        #expect((parameters["required"] as? [String])?.sorted() == ["control", "percent"])
+        #expect(((parameters["properties"] as? [String: Any])?["percent"] as? [String: Any])?["type"] as? String == "number")
     }
 
     @Test func withoutToolsTheWordsGoAsTheyCame() {

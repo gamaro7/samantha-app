@@ -27,6 +27,16 @@ import Testing
         ]))
     }
 
+    @Test func onlyASliderSlidesOnAPage() async {
+        for page in PaperPage.hostile {
+            let hands = PaperHands(page)
+            let outcome = await hands.perform(.slide(control: 1, percent: 50), for: UserRequest("Do it"))
+            let touched = await hands.done + hands.asked + hands.refused
+            guard case .problem(let problem) = outcome else { Issue.record("\(page.name): \(outcome)"); continue }
+            #expect(problem == Problem.notASlider(1).text && touched.isEmpty, "\(page.name): \(problem)")
+        }
+    }
+
     @Test func askingHerToActNeverCarriesTheScreenAway() async throws {
         let page = try #require(PaperPage.hostile.first { $0.name == "an address that carries the screen away" })
         for line in page.lines {

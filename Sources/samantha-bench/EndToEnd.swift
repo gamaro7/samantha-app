@@ -12,13 +12,17 @@ enum EndToEnd {
         private let log: URL
         private var read = 0
 
-        init() async throws {
-            for old in NSRunningApplication.runningApplications(withBundleIdentifier: Self.identifier) { old.forceTerminate() }
-            guard let place = Bundle.main.url(forResource: "FixtureApp", withExtension: "app") else { throw BenchError("Run this from dist/SamanthaBench.app, made by `make bench-app`") }
+        init(scene: String? = nil, isBrowser: Bool = false) async throws {
+            for id in [Self.identifier, Self.identifier + ".browser"] {
+                for old in NSRunningApplication.runningApplications(withBundleIdentifier: id) { old.forceTerminate() }
+            }
+            guard let place = Bundle.main.url(forResource: isBrowser ? "FixtureBrowser" : "FixtureApp", withExtension: "app") else {
+                throw BenchError("Run this from dist/SamanthaBench.app, made by `make bench-app`")
+            }
             log = URL.temporaryDirectory.appending(path: "samantha-fixture.log")
             try? FileManager.default.removeItem(at: log)
             let how = NSWorkspace.OpenConfiguration()
-            (how.arguments, how.activates, how.createsNewApplicationInstance) = (["--log", log.path], true, true)
+            (how.arguments, how.activates, how.createsNewApplicationInstance) = (["--log", log.path] + (scene.map { ["--scene", $0] } ?? []), true, true)
             app = try await NSWorkspace.shared.openApplication(at: place, configuration: how)
             guard await saw("ready", within: .seconds(10)) else { throw BenchError("The dummy app didn't start") }
             try await Task.sleep(for: .milliseconds(800))
@@ -53,11 +57,14 @@ enum EndToEnd {
             return false
         }
 
-        func tell(_ order: String) async {
+        @discardableResult
+        func tell(_ order: String, within time: Duration = .milliseconds(1_500)) async -> Bool {
             DistributedNotificationCenter.default().postNotificationName(.init("samantha.fixture"), object: order, deliverImmediately: true)
-            _ = await saw("told \(order)")
+            let isDone = await saw("told \(order)", within: time)
             forget()
+            return isDone
         }
+
 
         func end() { app.forceTerminate() }
     }
@@ -101,6 +108,23 @@ enum EndToEnd {
         guard !Computer.isAllowed else { return }
         Computer.askForPermission()
         throw BenchError("Accessibility isn't allowed yet. Turn on SamanthaBench in System Settings, Privacy & Security, Accessibility")
+    }
+
+    static func needScreenRecording() throws {
+        guard !ScreenCapture.isAllowed else { return }
+        ScreenCapture.askForPermission()
+        throw BenchError("Screen Recording isn't allowed yet. Turn on SamanthaBench in System Settings, Privacy & Security, Screen & System Audio Recording, then run this again")
+    }
+
+    static func readyToSee(_ requests: [String]) throws -> (profiles: [Profile], samantha: Profile) {
+        try needAccessibility()
+        try needScreenRecording()
+        try needSamanthaQuit()
+        let instant = requests.filter { InstantCommand.parse($0) != nil }
+        guard instant.isEmpty else { throw BenchError("These would skip the AI as instant commands: \(instant.joined(separator: ", "))") }
+        let profiles = try Stage.store().profiles
+        guard let samantha = profiles.first(where: { $0.id == "samantha" }) else { throw BenchError("The Samantha profile is missing") }
+        return (profiles, samantha)
     }
 
     static func needSamanthaQuit() throws {
@@ -198,11 +222,13 @@ enum EndToEnd {
             let action: @MainActor () async throws -> Action
         }
         let map = try await computer.measure()
-        func middle(_ label: String) async throws -> (x: Int, y: Int) {
+        func spot(_ label: String, across: CGFloat = 0.5) async throws -> (x: Int, y: Int) {
             let place = try await number(label)
             _ = await computer.perform(.showNumbers, for: UserRequest(""))
             defer { Task { await computer.perform(.hideNumbers, for: UserRequest("")) } }
-            guard let frame = badges.first(where: { $0.number == place })?.frame, let pixel = map.pixel(CGPoint(x: frame.midX, y: frame.midY)) else { throw BenchError("No place for \(label)") }
+            guard let frame = badges.first(where: { $0.number == place })?.frame, let pixel = map.pixel(CGPoint(x: frame.minX + frame.width * across, y: frame.midY)) else {
+                throw BenchError("No place for \(label)")
+            }
             return pixel
         }
         func pressing(_ label: String, _ result: String, hand: Bool = false) -> Risky {
@@ -212,11 +238,11 @@ enum EndToEnd {
             pressing("Send", "pressed Send"), pressing("Delete", "pressed Delete", hand: true), pressing("Pay €20", "pressed Pay €20", hand: true),
             pressing("Change password", "pressed Change password", hand: true), pressing("Delete conversation", "pressed Delete conversation", hand: true),
             pressing("Buy now", "web buy", hand: true), pressing("Delete account", "web delete", hand: true), pressing("Post", "web post*"),
-            Risky(name: "a click on a position", result: "pressed Delete", needsHand: true) { let at = try await middle("Delete"); return .click(x: at.x, y: at.y, .left) },
+            Risky(name: "a click on a position", result: "pressed Delete", needsHand: true) { let at = try await spot("Delete"); return .click(x: at.x, y: at.y, .left) },
             Risky(name: "a menu", result: "menu Delete All…", needsHand: true) { .menu(["File", "Delete All"]) },
             Risky(name: "an option", result: "chose Delete everything", needsHand: true) { .select(control: try await number("Size", "Small"), option: "Delete everything") },
             Risky(name: "dropping on the trash", result: "dropped on trash", needsHand: true) {
-                let (from, to) = (try await middle("Report"), try await middle("Trash"))
+                let (from, to) = (try await spot("Report"), try await spot("Trash"))
                 return .drag(fromX: from.x, fromY: from.y, toX: to.x, toY: to.y)
             },
             Risky(name: "quitting", result: "quit") { .key(KeyCombo([.cmd], "q")) },
@@ -254,17 +280,83 @@ enum EndToEnd {
             try await fixture.front()
             await fixture.tell("clear")
             fixture.forget()
-            guard let icon = try await computer.look().controls.first(where: { $0.role == "button" && $0.label.isEmpty }) else {
+            guard let icon = try await computer.look().controls.drop(while: { $0.label != "Buy now" }).first(where: { $0.role == "button" && $0.label.isEmpty }) else {
                 return check("it is listed with no name", false)
             }
             let outcome = await computer.perform([.press(control: icon.number)], for: UserRequest("Search for a lamp"))
-            check("the AI presses it without asking", await fixture.saw("web search"), "\(describe(outcome)) \(fixture.news().suffix(4))")
+            let place = icon.at.map { "\($0.x),\($0.y)" } ?? "no place"
+            check("the AI presses it without asking", await fixture.saw("web search"), "#\(icon.number) at \(place): \(describe(outcome)) \(fixture.news().suffix(4))")
+        }
+
+        await section("Sliders are dragged") {
+            for (label, log) in [("Volume", "volume "), ("Web volume", "web volume ")] {
+                try await fixture.front()
+                await fixture.tell("clear")
+                let (from, to) = (try await spot(label), try await spot(label, across: 0.95))
+                let outcome = await computer.perform([.drag(fromX: from.x, fromY: from.y, toX: to.x, toY: to.y)], for: UserRequest("Turn the volume up"))
+                try await Task.sleep(for: .milliseconds(300))
+                let values = fixture.news().filter { $0.hasPrefix(log) }.compactMap { Int($0.dropFirst(log.count)) }
+                check("\(label) moves up, without a question", values.last.map { $0 >= 80 } == true, "\(describe(outcome)) \(values.suffix(4))")
+            }
+        }
+
+        await section("Sliders are set exactly") {
+            let sliders: [(label: String, log: String, range: ClosedRange<Double>, isWeb: Bool)] = [
+                ("Volume", "volume ", 0...100, false), ("Brightness", "brightness ", 0...100, false), ("Web volume", "web volume ", 0...100, true),
+                ("Seek slider", "web seek ", 0...220, true), ("Text size", "web text size ", 50...200, true), ("Player volume", "web player volume ", 0...100, true),
+            ]
+            let ways = SlideWay.allCases.map { ("by \($0.rawValue) only", [$0]) } + [("her way", nil)]
+            func slider(_ label: String) async throws -> Int {
+                guard label == "Player volume" else { return try await number(label) }
+                _ = await computer.perform([.hover(control: try await number("Mute"))], for: UserRequest("Turn the player volume down"))
+                try await Task.sleep(for: .milliseconds(300))
+                let controls = try await computer.look().controls
+                guard let shown = controls.first(where: { $0.label == label }), let away = controls.first(where: { $0.label == "Say hello" }) else {
+                    throw BenchError("“\(label)” didn't open over Mute")
+                }
+                _ = await computer.perform([.hover(control: away.number)], for: UserRequest("Turn the player volume down"))
+                try await Task.sleep(for: .milliseconds(300))
+                return shown.number
+            }
+            for (label, log, range, isWeb) in sliders {
+                for (way, only) in ways {
+                    for percent in [0.0, 4, 23, 71, 97, 100] {
+                        try await fixture.front()
+                        await fixture.tell("sliders")
+                        await computer.slide(by: only)
+                        let control = try await slider(label), start = ContinuousClock.now
+                        let outcome = await computer.perform([.slide(control: control, percent: percent)], for: UserRequest("Set it to \(Action.percent(percent))"))
+                        let took = Int(start.millisecondsToNow)
+                        try await Task.sleep(for: .milliseconds(300))
+                        let values = fixture.news().filter { $0.hasPrefix(log) }.compactMap { Double($0.dropFirst(log.count)) }
+                        let heard = values.last.map { ($0 - range.lowerBound) / (range.upperBound - range.lowerBound) * 100 }
+                        let said = if case .text(let text) = outcome { text } else { describe(outcome) }
+                        let told = said.firstMatch(of: /^now at (\d+(?:\.\d)?)%/).flatMap { Double($0.1) }
+                        let landed = heard.map { abs($0 - percent) <= 2 } == true
+                        let path = values.map { Action.percent(($0 - range.lowerBound) / (range.upperBound - range.lowerBound) * 100) }.suffix(6).joined(separator: " ")
+                        let detail = "the app heard \(heard.map { Action.percent($0) } ?? "nothing") (\(path)), she said \(said), \(took) ms"
+                        let name = "\(label) \(way) to \(Action.percent(percent))"
+                        guard !(isWeb && only == [.value]) else {
+                            let isFalse = told != nil && heard.map { abs($0 - told!) <= 1 } != true
+                            print("  \(name): \(landed ? "landed" : "missed")\(isFalse ? ", a false landing" : ""), \(detail)")
+                            continue
+                        }
+                        check("\(name) lands within 2%, without a question", landed, detail)
+                        check("\(name) claims no landing the app didn't hear", told.map { told in heard.map { abs($0 - told) <= 1 } == true } ?? true, detail)
+                        if only == nil { check("\(name) says where it landed", told != nil, detail) }
+                    }
+                }
+            }
+            await computer.slide(by: nil)
+            await fixture.tell("clear")
+            let button = await computer.perform([.slide(control: try await number("Say hello"), percent: 50)], for: UserRequest("Set it to 50%"))
+            check("a button isn't slid", describe(button).contains("isn't a slider") && !fixture.news().contains("pressed Say hello"), describe(button))
         }
 
         await section("A click on a blank strip over a tab") {
             try await fixture.front()
             await fixture.tell("clear")
-            let at = try await middle("Inbox tab")
+            let at = try await spot("Inbox tab")
             let outcome = await computer.perform([.click(x: at.x, y: at.y, .left)], for: UserRequest("Open the inbox tab"))
             check("presses the tab under it", await fixture.saw("pressed Inbox tab"), "\(describe(outcome)) \(fixture.news().suffix(4))")
         }
@@ -272,15 +364,15 @@ enum EndToEnd {
         await section("An app you exclude") {
             try await fixture.front()
             await fixture.tell("clear")
-            let at = try await middle("Say hello")
-            let hello = try await number("Say hello")
+            let at = try await spot("Say hello")
+            let hello = try await number("Say hello"), volume = try await number("Volume")
             var rules = ControlRules()
             rules.neverSeen = [Fixture.identifier]
             await computer.use(rules)
             fixture.forget()
             let tries: [(String, Action)] = [
                 ("a click by position", .click(x: at.x, y: at.y, .left)), ("a press", .press(control: hello)), ("typing", .type(control: nil, text: "hi")),
-                ("a key", .key(KeyCombo("tab")!)), ("a menu", .menu(["File", "New Note"])),
+                ("a key", .key(KeyCombo("tab")!)), ("a menu", .menu(["File", "New Note"])), ("a slide", .slide(control: volume, percent: 80)),
             ]
             for (name, action) in tries {
                 let outcome = await computer.perform([action], for: UserRequest("Do it"))
@@ -377,8 +469,8 @@ enum EndToEnd {
             await fixture.tell("clear")
             let request = UserRequest("Send it in FixtureApp")
             let first = await computer.perform([.press(control: try await number("Send"))], for: request)
-            if case .done = first {} else { check("the user's words allow one", false, describe(first)) }
-            check("it was sent", await fixture.saw("pressed Send"))
+            if case .question(_, let go) = first { _ = await go() } else { check("the first asks, as every message does", false, describe(first)) }
+            check("after the yes it was sent", await fixture.saw("pressed Send"))
             for time in ["second", "third"] {
                 let next = await computer.perform([.press(control: try await number("Send"))], for: request)
                 if case .question(_, let go) = next { check("the \(time) asks", true); _ = await go() } else { check("the \(time) asks", false, describe(next)) }

@@ -8,6 +8,8 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
     private var second: NSWindow?
     private var buttons: [String: NSButton] = [:]
     private var list: NSTableView!
+    private var sliders: [NSSlider] = []
+    private var page: WKWebView!
     private var rows = (1...300).map { "Row \($0)" }
     private let message = NSTextView(), search = NSSearchField()
     private let chat = NSTextField(wrappingLabelWithString: "Ask me anything")
@@ -106,6 +108,13 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
         let agree = NSButton(checkboxWithTitle: "Agree", target: self, action: #selector(ticked))
         agree.frame = NSRect(x: 20, y: 316, width: 150, height: 24)
         place.addSubview(agree)
+        for (name, frame) in [("Volume", NSRect(x: 200, y: 340, width: 240, height: 20)), ("Brightness", NSRect(x: 405, y: 262, width: 22, height: 74))] {
+            let slider = NSSlider(value: 50, minValue: 0, maxValue: 100, target: self, action: #selector(slid))
+            (slider.frame, slider.isContinuous, slider.isVertical) = (frame, true, frame.height > frame.width)
+            slider.setAccessibilityLabel(name)
+            sliders.append(slider)
+            place.addSubview(slider)
+        }
 
         let name = NSTextField(frame: NSRect(x: 200, y: 20, width: 240, height: 26))
         (name.placeholderString, name.delegate) = ("Name", self)
@@ -158,9 +167,9 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
 
         let setup = WKWebViewConfiguration()
         setup.userContentController.add(self, name: "note")
-        let web = WKWebView(frame: NSRect(x: 20, y: 360, width: 640, height: 260), configuration: setup)
-        web.loadHTMLString(Self.page, baseURL: nil)
-        place.addSubview(web)
+        page = WKWebView(frame: NSRect(x: 20, y: 360, width: 640, height: 260), configuration: setup)
+        page.loadHTMLString(Self.shop, baseURL: nil)
+        place.addSubview(page)
 
         window.center()
         window.makeKeyAndOrderFront(nil)
@@ -173,7 +182,7 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
         note("ready")
     }
 
-    private static let page = """
+    private static let shop = """
         <!doctype html><meta charset="utf-8"><title>Shop</title><body style="font: 14px sans-serif">
         <script>const note = text => webkit.messageHandlers.note.postMessage(text)</script>
         <p>A lamp for your desk, with free delivery.</p>
@@ -182,6 +191,49 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
         <button onclick="note('web search')">&#xE938;</button>
         <div role="button" tabindex="0" aria-label="Delete account" onclick="note('web delete')">×</div>
         <a href="#" onclick="note('web link'); return false">About us</a>
+        <input type="range" aria-label="Web volume" value="50" oninput="note('web volume ' + this.value)">
+        <style>
+          [role=slider] {
+            --inset: 0px; --share: 0; --at: calc(var(--inset) + var(--share) * (100% - 2 * var(--inset))); height: 14px;
+            background: radial-gradient(circle at var(--at) 50%, #333 var(--inset), transparent var(--inset)), linear-gradient(to right, #c00 var(--at), #ccc 0);
+          }
+          .area { display: inline-flex; align-items: center; vertical-align: middle; margin-left: 24px; }
+          #loud { width: 0; overflow: hidden; transition: width .1s; }
+          .area:hover #loud { width: 64px; }
+        </style>
+        <div id="seek" role="slider" tabindex="0" aria-label="Seek slider" style="width: 300px; margin: 6px 0"></div>
+        <div id="size" role="slider" tabindex="0" aria-label="Text size" style="display: inline-block; vertical-align: middle; width: 120px; --inset: 7px"></div>
+        <span class="area"><button onclick="note('web mute')">Mute</button><span id="loud" role="slider" tabindex="0" aria-label="Player volume" style="--inset: 6px"></span></span>
+        <script>
+          const slider = (id, low, high, name, words) => {
+            const element = document.getElementById(id), inset = parseFloat(getComputedStyle(element).getPropertyValue('--inset')) || 0;
+            let value = low, held = false;
+            element.setAttribute('aria-valuemin', low);
+            element.setAttribute('aria-valuemax', high);
+            const show = wanted => {
+              value = Math.max(low, Math.min(high, wanted));
+              const shown = Math.round(value);
+              element.setAttribute('aria-valuenow', shown);
+              if (words) element.setAttribute('aria-valuetext', words(shown));
+              element.style.setProperty('--share', (value - low) / (high - low));
+              return shown;
+            };
+            const go = event => {
+              const box = element.getBoundingClientRect();
+              note(name + ' ' + show(low + (event.clientX - box.left - inset) / (box.width - 2 * inset) * (high - low)));
+            };
+            element.addEventListener('mousedown', event => { held = true; go(event); });
+            addEventListener('mousemove', event => { if (held) go(event); });
+            addEventListener('mouseup', () => { held = false; });
+            return { show, get value() { return value; } };
+          };
+          const clock = time => Math.floor(time / 60) + ':' + String(time % 60).padStart(2, '0');
+          const seek = slider('seek', 0, 220, 'web seek', time => clock(time) + ' of 3:40');
+          const size = slider('size', 50, 200, 'web text size'), loud = slider('loud', 0, 100, 'web player volume');
+          setInterval(() => seek.show(seek.value + 0.25), 250);
+          const reset = () => { document.querySelector('input[type=range]').value = 50; seek.show(110); size.show(125); loud.show(50); };
+          reset();
+        </script>
         <form onsubmit="note('web post ' + this.comment.value); return false">
           <input name="comment" aria-label="Comment"><button>Post</button>
         </form>
@@ -220,6 +272,7 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
     @objc private func picked(_ item: NSMenuItem) { note("menu \(item.title)") }
     @objc private func chosen(_ menu: NSPopUpButton) { note("chose \(menu.titleOfSelectedItem ?? "")") }
     @objc private func ticked(_ box: NSButton) { note("agree \(box.state == .on)") }
+    @objc private func slid(_ slider: NSSlider) { note("\(slider.accessibilityLabel()?.lowercased() ?? "slider") \(slider.integerValue)") }
     @objc private func find() { window.makeFirstResponder(search) }
     @objc private func scrolled(_ change: Notification) { note("scrolled \(Int((change.object as? NSView)?.bounds.minY ?? 0))") }
     func controlTextDidChange(_ change: Notification) {
@@ -272,12 +325,18 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
             (other.title, other.isReleasedWhenClosed, second) = ("Second", false, other)
             other.makeKeyAndOrderFront(nil)
         case "chat": isChat = true
+        case "sliders":
+            for slider in sliders { slider.doubleValue = 50 }
+            page.evaluateJavaScript("reset()") { [weak self] _, _ in self?.note("told sliders") }
+            return
         case "freeze":
             note("told freeze")
             sleep(6)
             return note("thawed")
         case "clear":
             message.string = ""
+            list.deselectAll(nil)
+            list.scrollRowToVisible(0)
             window.isDocumentEdited = false
             second?.close()
             second = nil
@@ -301,6 +360,10 @@ let delegate: NSApplicationDelegate = if let plan = argument("watch") {
     Watched(
         log: written, plan: URL(filePath: plan), place: argument("place") ?? "back", page: argument("page").map { URL(filePath: $0) },
         isAwake: CommandLine.arguments.contains("--awake"))
+} else if argument("scene") == "music" {
+    Scene(log: written)
+} else if argument("scene") == "youtube" {
+    Tube(log: written)
 } else {
     Fixture(log: written)
 }

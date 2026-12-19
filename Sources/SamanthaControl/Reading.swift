@@ -108,7 +108,9 @@ public struct Reading: Sendable {
             url: values[kAXURLAttribute] as? URL)
         if let position = values[kAXPositionAttribute], let size = values[kAXSizeAttribute] { node.frame = AXElement.frame(position, size) ?? .zero }
         guard valued.contains(node.role) else { return node }
-        if node.subrole != kAXSecureTextFieldSubrole, node.role != kAXTextAreaRole || (element.value(kAXNumberOfCharactersAttribute) as? Int ?? .max) <= 4_000 {
+        if node.role == kAXSliderRole {
+            node.value = Slider(frame: node.frame, values: element.values(Slider.attributes)).at
+        } else if node.subrole != kAXSecureTextFieldSubrole, node.role != kAXTextAreaRole || (element.value(kAXNumberOfCharactersAttribute) as? Int ?? .max) <= 4_000 {
             let value = element.value(kAXValueAttribute)
             node.value = value as? String ?? (value as? NSNumber)?.stringValue
         }

@@ -18,14 +18,15 @@ struct CompatibleBrain: Brain {
     private let isSmart: Bool
     private let events: EventStream
     private let key: String?
+    private let temperature: Double?
     private let runner = TurnRunner()
 
-    init(_ server: Server, isSmart: Bool = false, key: String?) {
-        self.init(server, isSmart: isSmart, events: EventStream(), key: key)
+    init(_ server: Server, isSmart: Bool = false, key: String?, temperature: Double? = nil) {
+        self.init(server, isSmart: isSmart, events: EventStream(), key: key, temperature: temperature)
     }
 
-    init(_ server: Server, isSmart: Bool = false, events: EventStream, key: String?) {
-        (self.server, self.isSmart, self.events, self.key) = (server, isSmart, events, key)
+    init(_ server: Server, isSmart: Bool = false, events: EventStream, key: String?, temperature: Double? = nil) {
+        (self.server, self.isSmart, self.events, self.key, self.temperature) = (server, isSmart, events, key, temperature)
     }
 
     func prepare(instructions: String, tools: Toolset?) async throws {
@@ -115,7 +116,7 @@ struct CompatibleBrain: Brain {
         case .deepSeek:
             body["max_tokens"] = longest
             body["thinking"] = ["type": isSmart ? "enabled" : "disabled"]
-            if isSmart { body["reasoning_effort"] = "low" }
+            if isSmart { body["reasoning_effort"] = "low" } else if let temperature { body["temperature"] = temperature }
         case .openAI:
             body["max_completion_tokens"] = longest
             body["reasoning_effort"] = isSmart ? "low" : "none"

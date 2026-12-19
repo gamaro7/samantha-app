@@ -129,9 +129,10 @@ public actor SimulatedMac: Hands {
         context.focus = focus
         if world.front == "TextEdit" { context.hasUnsavedWork = world.office.documents.last?.isEdited }
         switch action {
-        case .press(let number?, _), .type(let number?, _), .read(let number), .hover(let number), .select(let number, _):
+        case .press(let number?, _), .type(let number?, _), .read(let number), .hover(let number), .select(let number, _), .slide(let number, _):
             guard let found = target(number) else { return .problem("I don't see number \(number).") }
             context.target = found
+            if case .slide = action, found.role != "slider" { return .problem(Problem.notASlider(number).text) }
             if case .press(_, .double) = action { context.opening = world.opening(parts[number - 1]) }
             if case .select(_, let option) = action {
                 guard found.role == "pop-up button" else { return .problem("#\(number) isn't a list I can choose from. Press it instead.") }

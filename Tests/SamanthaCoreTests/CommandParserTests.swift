@@ -18,6 +18,8 @@ import Testing
         ("drag 1 2 3 4", .drag(fromX: 1, fromY: 2, toX: 3, toY: 4)),
         ("hover #7", .hover(control: 7)),
         (#"select #4 "Blue""#, .select(control: 4, option: "Blue")),
+        ("slide #12 to 61%", .slide(control: 12, percent: 61)), ("slide #3 to 0%", .slide(control: 3, percent: 0)), ("slide #3 to 100%", .slide(control: 3, percent: 100)),
+        ("slide #12 to 61.4%", .slide(control: 12, percent: 61.4)), ("slide #12 to 0.5%", .slide(control: 12, percent: 0.5)),
         ("read #9", .read(control: 9)),
         ("copy", .copy), ("paste", .paste), ("look", .look), ("clear", .clear),
         (#"open "Safari""#, .open("Safari")),
@@ -51,6 +53,9 @@ import Testing
         "circle 5 6 0", "```", "# heading", #"say "a" say "b""#, "rm -rf /", #"run """#,
         "history", "history 2026-03-02", "history yesterday today", "history 2026-03-03 2026-03-02", "history 2026-02-30 2026-03-02",
         "history 2026-03-02T24:00 2026-03-03", #"history "2026-03-02" "2026-03-02""#, "history 2026-03-02 2026-03-02 Ana",
+        "slide #12 to 101%", "slide #12 to 61", "slide #12 61%", "slide 12 to 61%", "slide #12 to -5%", "slide #12 to 61.45%", "slide #12 to 100.1%", "slide #12 to .5%",
+        "slide #12 to 61.%", "slide #12 to 1000%", "slide #12 to 61% now",
+        #"slide "the volume slider" to 41%"#, "slide to 61%",
     ])
     func refuses(line: String) {
         guard case .failure(let refusal) = CommandParser.parse(line) else {

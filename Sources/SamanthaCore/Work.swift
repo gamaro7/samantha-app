@@ -33,7 +33,8 @@ public enum RequestKind {
         "move", "drag", "copy", "paste", "save", "create", "make", "add", "delete", "remove", "rename", "export", "print", "set", "turn", "switch", "toggle", "change",
         "put", "show", "read", "summarize", "summarise", "draft", "book", "buy", "order", "check", "look", "run", "enter", "submit", "post", "download", "upload",
         "attach", "archive", "mark", "sort", "filter", "reload", "refresh", "maximize", "minimize", "arrange", "use", "log", "sign", "compose", "edit", "fix", "convert",
-        "schedule", "start", "stop", "enable", "disable", "unsubscribe", "replace", "insert", "circle", "point", "highlight",
+        "schedule", "start", "stop", "enable", "disable", "unsubscribe", "replace", "insert", "circle", "point", "highlight", "bring", "raise", "lower",
+        "increase", "decrease", "reduce", "mute", "unmute", "skip", "slide", "seek", "jump", "rewind", "scrub",
     ]
     private static let places: Set<String> = [
         "screen", "page", "window", "tab", "here", "button", "website", "site", "app", "document", "email", "mail", "message", "file", "folder", "article",
@@ -46,7 +47,7 @@ public enum RequestKind {
         let words = Words.normalized(request)
         if words.starts(with: ["tell", "me"]) || words.starts(with: ["what", "does"]) && !words.contains(where: places.contains) { return false }
         if ["tell", "ask", "message"].contains(words.first) { return true }
-        if let first = words.first(where: { !openings.contains($0) }), verbs.contains(first) { return true }
+        if clauses(of: request).contains(where: { $0.first { !openings.contains($0) }.map(verbs.contains) == true }) { return true }
         return words.contains(where: places.contains)
     }
 
@@ -54,11 +55,16 @@ public enum RequestKind {
     private static let acting = verbs.subtracting(["show", "read", "summarize", "summarise", "check", "look", "order"])
         .union([
             "go", "visit", "watch", "listen", "join", "follow", "subscribe", "share", "call", "text", "email", "ask", "quit", "exit", "publish", "merge", "push",
-            "deploy", "install", "accept", "approve", "allow", "confirm", "continue", "agree", "invite", "forward", "comment", "block", "mute", "connect",
+            "deploy", "install", "accept", "approve", "allow", "confirm", "continue", "agree", "invite", "forward", "comment", "block", "connect",
             "do", "try", "finish", "keep", "redo", "undo", "restart", "shut", "message", "ping", "answer", "tap", "hit", "launch", "let", "tell",
         ])
     private static let unlessAsking: Set<String> = ["tell", "let", "find", "try"]
     private static let politely: Set<String> = ["can", "could", "would", "will"]
+    private static let placeLeads: Set<String> = ["in", "on", "at"]
+    private static let notAPlace: Set<String> = [
+        "your", "my", "our", "their", "his", "her", "this", "that", "general", "theory", "balance", "fact", "short", "particular", "any", "other",
+    ]
+    private static let questionStarts: Set<String> = ["what", "why", "how", "which", "who", "where", "when", "hypothetically", "theoretically", "suppose", "imagine"]
     private static let doneThings: Set<String> = ["it", "that", "this", "so", "again"]
     private static let askingNext: Set<String> = [
         "me", "us", "what", "how", "why", "who", "where", "when", "if", "whether", "about", "out", "to", "you", "i", "we", "they", "these", "those", "not",
@@ -66,12 +72,30 @@ public enum RequestKind {
 
     public static func onlyAsks(_ request: String) -> Bool {
         !request.matches(of: /[^!?;\n]+?(?:[!?;\n]|\.(?=\s|$)|$)/).contains { match in
-            let sentence = String(match.output), words = Words.normalized(sentence)
-            guard sentence.hasSuffix("?") else { return words.split { $0 == "and" || $0 == "then" }.contains(where: acts) }
-            let start = words.drop { fillers.contains($0) && !politely.contains($0) }
-            guard let first = start.first, politely.contains(first), start.dropFirst().first == "you" else { return false }
-            return acts(start.dropFirst(2))
+            let sentence = String(match.output), clauses = clauses(of: sentence)
+            guard sentence.hasSuffix("?") else { return isOrder(clauses) }
+            return [clauses[...], clauses.drop(while: isLeadIn)].contains { part in
+                let start = Array(part.joined()).drop { fillers.contains($0) && !politely.contains($0) }
+                guard let first = start.first, politely.contains(first), start.dropFirst().first == "you" else { return false }
+                return acts(start.dropFirst(2))
+            }
         }
+    }
+
+    private static func clauses(of text: String) -> [[String]] { text.split(separator: ",").map { Words.normalized(String($0)) } }
+
+    private static func isOrder(_ clauses: [[String]]) -> Bool {
+        for words in clauses {
+            if words.split(whereSeparator: { $0 == "and" || $0 == "then" }).contains(where: acts) { return true }
+            if !isLeadIn(words) { return false }
+        }
+        return false
+    }
+
+    private static func isLeadIn(_ words: [String]) -> Bool {
+        if words.allSatisfy({ fillers.contains($0) && !politely.contains($0) }) { return true }
+        if words.count == 1 { return !questionStarts.contains(words[0]) }
+        return words.count <= 4 && placeLeads.contains(words[0]) && !notAPlace.contains(words[1])
     }
 
     private static func acts(_ clause: ArraySlice<String>) -> Bool {

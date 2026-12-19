@@ -25,6 +25,17 @@ private func run(_ mac: SimulatedMac, _ action: Action) async -> ActionOutcome {
         #expect(await mac.world.sent == [SimulatedMac.Sent(app: "WhatsApp", to: "Ana", text: "hi")])
     }
 
+    @Test func onlyASliderSlides() async throws {
+        let mac = SimulatedMac()
+        await run(mac, .open("WhatsApp"))
+        let outcome = await run(mac, .slide(control: try await number(mac, "Ana"), percent: 50)), done = await mac.world.done
+        guard case .problem(let problem) = outcome else {
+            Issue.record("Slid a chat row")
+            return
+        }
+        #expect(problem.hasSuffix("isn't a slider. Press or drag it instead.") && !done.contains { if case .slide = $0 { true } else { false } })
+    }
+
     @Test func aNoteTakesTextAtItsCursorLikeARealOne() async throws {
         let atStart = SimulatedMac()
         await run(atStart, .open("Notes"))

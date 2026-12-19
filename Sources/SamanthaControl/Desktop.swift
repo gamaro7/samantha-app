@@ -70,7 +70,57 @@ enum Desktop {
         return apps
     }
 
+    private static let missionControl = URL(filePath: "/System/Applications/Mission Control.app")
+    private static let missionControlLayers: Set<Int> = [0, 18]
+    private static let missionControlClosingTime = Duration.milliseconds(400)
+
+    static func showsMissionControl(_ windows: [[String: Any]], dock: pid_t?, displays: [CGRect]) -> Bool {
+        guard let dock else { return false }
+        let covering = windows.compactMap { window -> (layer: Int, frame: CGRect)? in
+            guard window[kCGWindowOwnerPID as String] as? pid_t == dock, let layer = window[kCGWindowLayer as String] as? Int,
+                let bounds = window[kCGWindowBounds as String] as? NSDictionary, let frame = CGRect(dictionaryRepresentation: bounds)
+            else { return nil }
+            return (layer, frame)
+        }
+        return displays.contains { display in missionControlLayers.allSatisfy { layer in covering.contains { $0 == (layer, display) } } }
+    }
+
+    static func isMissionControl(_ opening: Opening, among apps: [String: URL]) -> Bool {
+        guard case .app(let name) = opening, let app = apps[name] else { return false }
+        func place(_ url: URL) -> String { url.standardizedFileURL.resolvingSymlinksInPath().path }
+        return place(app) == place(missionControl)
+    }
+
+    private static var isMissionControlShown: Bool {
+        let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first?.processIdentifier
+        let windows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []
+        return showsMissionControl(windows, dock: dock, displays: displays.map(\.frame))
+    }
+
+    private static func isMissionControlUp(longerThan time: Duration) async -> Bool {
+        let end = ContinuousClock.now + time
+        repeat {
+            guard isMissionControlShown else { return false }
+            try? await Task.sleep(for: .milliseconds(25))
+        } while .now < end
+        return true
+    }
+
+    private static func leaveMissionControl() async {
+        guard await isMissionControlUp(longerThan: missionControlClosingTime) else { return }
+        let how = NSWorkspace.OpenConfiguration()
+        how.activates = false
+        _ = try? await NSWorkspace.shared.openApplication(at: missionControl, configuration: how)
+        let end = ContinuousClock.now + .milliseconds(1_500)
+        var goneFor = 0
+        while goneFor < 3, .now < end {
+            try? await Task.sleep(for: .milliseconds(25))
+            goneFor = isMissionControlShown ? 0 : goneFor + 1
+        }
+    }
+
     static func open(_ opening: Opening, in browser: URL? = nil) async throws(Problem) {
+        if !isMissionControl(opening, among: installed) { await leaveMissionControl() }
         let how = NSWorkspace.OpenConfiguration()
         how.activates = true
         do {
@@ -94,6 +144,7 @@ enum Desktop {
 
     static func bringForward(_ app: App) async -> Bool {
         guard let running = NSRunningApplication(processIdentifier: app.pid) else { return false }
+        await leaveMissionControl()
         if running.isHidden { running.unhide() }
         for attempt in 0..<40 {
             if NSWorkspace.shared.frontmostApplication?.processIdentifier == app.pid { return true }
@@ -118,16 +169,19 @@ enum Desktop {
 
     struct Display: Sendable { let id: CGDirectDisplayID, frame: CGRect, usable: CGRect, scale: CGFloat }
 
-    static func display(showing area: CGRect) -> Display? {
-        let screens = NSScreen.screens.map { screen in
+    private static var displays: [Display] {
+        NSScreen.screens.map { screen in
             Display(
                 id: screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID ?? 0, frame: flipped(screen.frame),
                 usable: flipped(screen.visibleFrame), scale: screen.backingScaleFactor)
         }
+    }
+
+    static func display(showing area: CGRect) -> Display? {
         func shared(_ display: Display) -> CGFloat {
             let part = display.frame.intersection(area)
             return part.isNull ? 0 : max(part.width, 1) * max(part.height, 1)
         }
-        return screens.max { shared($0) < shared($1) }
+        return displays.max { shared($0) < shared($1) }
     }
 }

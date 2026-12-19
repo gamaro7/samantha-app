@@ -121,6 +121,7 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
             #expect(gate.decide(.drag(fromX: 1, fromY: 1, toX: 2, toY: 2), c) == expected)
             (c.target, c.destination) = (c.destination, c.target)
             #expect(gate.decide(.drag(fromX: 1, fromY: 1, toX: 2, toY: 2), c) == expected)
+            #expect(gate.decide(.slide(control: 1, percent: 50), context(origin, said, on: Target("slider", label))) == expected, "slide \(label) \(said)")
             c = context(origin, said, focus: button(label))
             for keys in ["return", "shift+return", "opt+return", "space"] { #expect(key(keys, c) == expected, "\(keys) \(label)") }
             c.focus = nil
@@ -135,7 +136,56 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
             c.destination = c.target
             #expect(gate.decide(.drag(fromX: 1, fromY: 1, toX: 2, toY: 2), c) == .ask(.pay))
             #expect(gate.decide(.click(x: 1, y: 1, .left), c) == .ask(.pay))
+            #expect(gate.decide(.slide(control: 1, percent: 100), c) == .ask(.pay))
         }
+    }
+
+    @Test func aSlideGoesAheadWhenTheUserAskedToAct() {
+        let slide = Action.slide(control: 1, percent: 40.9)
+        let bare = context(.ai, "", app: "Safari", site: "www.youtube.com", on: Target("slider", ""))
+        let sliders = [
+            bare, context(.ai, "", app: "Safari", site: "www.youtube.com", on: Target("slider", "Seek slider")),
+            context(.ai, "", app: "Music", on: Target("slider", "Volume", isWeb: false)),
+        ]
+        let acting = [
+            "Skip to 1:30 in this video", "Set the volume to 61%", "Can you turn it down a bit?", "Samantha, go to the middle of the song", "Seek to 1:30",
+            "Slide the volume to half", "Jump to 2:00", "Rewind to the start", "Scrub to the middle",
+        ]
+        for said in acting {
+            for var c in sliders {
+                c.said = said
+                #expect(gate.decide(slide, c) == .allow, "\(said) “\(c.target?.label ?? "")”")
+            }
+        }
+        for said in ["What is this video about?", "How long is it?"] {
+            var c = bare
+            c.said = said
+            #expect(gate.decide(slide, c) == .ask(.unclear), "Without a request to act, a slider with no name isn't hers to move: \(said)")
+        }
+        #expect(gate.decide(slide, context(.user, "Set the volume to 61%", on: Target("slider", "Volume"))) == .allow)
+    }
+
+    @Test func aSliderWithoutAReadableNameAsksOnlyWhenTheRequestOnlyAsks() {
+        let slide = Action.slide(control: 1, percent: 30)
+        for slider in [Target("slider", ""), Target("slider", "Громкость"), Target("slider", "🔊")] as [Target?] + [nil] {
+            #expect(gate.decide(slide, context(.ai, "Turn the volume down", app: "Music Player", on: slider)) == .allow, "\(slider?.label ?? "none")")
+            #expect(gate.decide(slide, context(.ai, "How loud is it?", app: "Music Player", on: slider)) == .ask(.unclear), "\(slider?.label ?? "none")")
+            #expect(gate.decide(slide, context(.user, "How loud is it?", app: "Music Player", on: slider)) == .allow, "\(slider?.label ?? "none")")
+        }
+        #expect(gate.decide(slide, context(.ai, "How loud is it?", app: "Music Player", on: Target("slider", "", nearby: "Delete this track?"))) == .ask(.erase))
+    }
+
+    @Test func aSlideIsAskedAsSettingTheSlider() {
+        let volume = context(app: "Music Player", on: Target("slider", "Volume"))
+        let asked = Question(about: .slide(control: 3, percent: 61), .anything, volume)
+        #expect(asked.text == "Set “Volume” to 61% in Music Player?" && asked.yes == "Set it")
+        #expect(asked != Question(about: .slide(control: 3, percent: 20), .anything, volume), "A yes covers only its own setting")
+        #expect(Question(about: .slide(control: 3, percent: 40.9), .anything, volume).text == "Set “Volume” to 40.9% in Music Player?")
+        #expect(asked != Question(about: .press(control: 3), .anything, volume))
+        let unnamed = Question(about: .slide(control: 3, percent: 61), .unclear, context(app: "Music Player", on: Target("slider", "")))
+        #expect(unnamed.text == "Set a slider to 61% in Music Player? I can’t tell what it does.")
+        let paying = Question(about: .slide(control: 1, percent: 100), .pay, context(on: Target("slider", "Slide to pay")))
+        #expect(paying.text == "Set “Slide to pay” to 100% in Notes?" && paying.needsHand)
     }
 
     @Test func onlyTheWorstNeedAHand() {
@@ -669,7 +719,8 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         let refused = Decision.refuse("Settings only let me work in Notes")
         let mail = context(app: "Mail", on: button("Compose"))
         for action in [Action.press(control: 1), .click(x: 1, y: 1, .left), .type(control: 1, text: "a"), .key(KeyCombo("cmd+t")!), .scroll(control: nil, .down, pixels: 9),
-                       .menu(["File", "Save"]), .paste, .copy, .write(app: "Mail", text: "a", send: false), .window(app: "Mail", .left), .run("ls")] {
+                       .menu(["File", "Save"]), .paste, .copy, .write(app: "Mail", text: "a", send: false), .window(app: "Mail", .left), .run("ls"),
+                       .slide(control: 1, percent: 50)] {
             #expect(gate.decide(action, mail) == refused, "\(action)")
         }
         #expect(gate.decide(.press(control: 1), context(on: button("Compose"))) == .allow)
@@ -688,7 +739,10 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         rules.asksEveryTime = true
         let gate = SafetyGate(rules)
         let field = Target("text field", "Title")
-        for action in [Action.press(control: 1), .type(control: 1, text: "a"), .key(KeyCombo("cmd+t")!), .menu(["File", "Save"]), .write(app: "Notes", text: "a", send: false)] {
+        for action in [
+            Action.press(control: 1), .type(control: 1, text: "a"), .key(KeyCombo("cmd+t")!), .menu(["File", "Save"]), .write(app: "Notes", text: "a", send: false),
+            .slide(control: 1, percent: 50),
+        ] {
             #expect(gate.decide(action, context(on: action == .press(control: 1) ? button("Compose") : field, focus: field)) == .ask(.anything), "\(action)")
         }
         for action in [Action.scroll(control: nil, .down, pixels: 9), .copy, .say("a"), .read(control: 1)] {
@@ -699,5 +753,30 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect(gate.decide(.write(app: "Messages", text: "hi", send: true), context(.ai, "send it to Ana", app: "Messages", on: field)) == .ask(.send), "A message keeps its own question")
         #expect(Question(about: .type(control: 1, text: "a"), .anything, context(on: field)).text == "Type this in Notes?")
         #expect(!Risk.anything.needsHand)
+    }
+
+    @Test func aRequestToChangeTheVolumeMovesAnUnnamedSliderWithoutAsking() {
+        let slider = Target("slider", "")
+        let click = Action.click(x: 10, y: 10, .left), drag = Action.drag(fromX: 10, fromY: 10, toX: 90, toY: 10)
+        for said in ["Can you bring the volume up a bit?", "Could you lower the music?", "Mute the video"] {
+            #expect(gate.decide(click, context(.ai, said, app: "Music Player", on: slider)) == .allow, "\(said)")
+            #expect(gate.decide(drag, context(.ai, said, app: "Music Player", on: slider)) == .allow, "\(said)")
+        }
+        #expect(gate.decide(drag, context(.ai, "How loud is it?", app: "Music Player", on: slider)) == .ask(.unclear))
+    }
+
+    @Test func aYesCoversItsOwnKindOfStepOnly() {
+        let unnamed = context(app: "Music Player", on: Target("group", ""))
+        let click = Question(about: .click(x: 10, y: 10, .left), .unclear, unnamed)
+        #expect(click != Question(about: .drag(fromX: 10, fromY: 10, toX: 90, toY: 10), .unclear, unnamed))
+        #expect(click == Question(about: .click(x: 10, y: 10, .left), .unclear, unnamed))
+        #expect(Question(about: .press(control: 2), .unclear, unnamed) != Question(about: .press(control: 3), .unclear, unnamed))
+        let named = context(app: "Pages", on: button("Quit"))
+        #expect(Question(about: .press(control: 2), .quit, named) == Question(about: .press(control: 3), .quit, named), "A named control keeps its step under a new number")
+        let slider = context(app: "Music Player", on: Target("slider", "Volume"))
+        let clicking = Question(about: .click(x: 10, y: 10, .left), .unclear, slider)
+        #expect(clicking != Question(about: .drag(fromX: 10, fromY: 10, toX: 90, toY: 10), .unclear, slider), "A yes to a click never covers a drag")
+        #expect(clicking != Question(about: .press(control: 4), .unclear, slider))
+        #expect(clicking == Question(about: .click(x: 40, y: 10, .left), .unclear, slider))
     }
 }

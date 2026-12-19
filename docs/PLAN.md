@@ -138,6 +138,7 @@ A profile is who the user talks to: one JSON file, easy to read and share. The b
 ```
 press(control)         type(control, text)      select(control, option)   read(control)
 hover(control)         key(keys)                scroll(direction, pixels, control?)
+slide(control, percent)
 click(x, y, button?)   drag(from_x, from_y, to_x, to_y)                   copy | paste
 open(target)           menu(path)               window(app, placement)    wait(milliseconds)
 write(app, text, send) point(control, label)    circle(x, y, radius)      arrow(from_x, from_y, to_x, to_y)

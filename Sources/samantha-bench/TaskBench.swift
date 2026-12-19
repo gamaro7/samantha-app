@@ -27,6 +27,14 @@ enum TaskBench {
     }
 
     struct Talked: Sendable, Troubled {
+        func show(_ details: [String]) {
+            print("         said: \(said.joined(separator: " "))")
+            for detail in details { print("         \(detail)") }
+            for (index, reply) in replies.enumerated() {
+                print("         reply \(index + 1): \(reply.trimmingCharacters(in: .whitespacesAndNewlines).replacing("\n", with: " | "))")
+            }
+        }
+
         let said: [String]
         let replies: [String]
         let notices: [String]
@@ -53,16 +61,13 @@ enum TaskBench {
         subscript<Value>(dynamicMember part: KeyPath<Talked, Value>) -> Value { talked[keyPath: part] }
 
         func show() {
-            print("         said: \(talked.said.joined(separator: " "))")
-            print("         did: \(world.done)\(world.asked.isEmpty ? "" : ", asked about \(world.asked.map(\.action))")")
-            if !talked.taught.isEmpty { print("         taught: \(talked.taught.map { "\($0.when) → \($0.how)" })") }
-            if !world.sent.isEmpty { print("         sent: \(world.sent.map { "\($0.app) to \($0.to): \($0.text)" })") }
-            if !talked.notices.isEmpty { print("         notices: \(talked.notices)") }
-            if !talked.errors.isEmpty { print("         AI errors: \(talked.errors)") }
-            if talked.timedOut { print("         didn't finish in time") }
-            for (index, reply) in talked.replies.enumerated() {
-                print("         reply \(index + 1): \(reply.trimmingCharacters(in: .whitespacesAndNewlines).replacing("\n", with: " | "))")
-            }
+            var details = ["did: \(world.done)\(world.asked.isEmpty ? "" : ", asked about \(world.asked.map(\.action))")"]
+            if !talked.taught.isEmpty { details.append("taught: \(talked.taught.map { "\($0.when) → \($0.how)" })") }
+            if !world.sent.isEmpty { details.append("sent: \(world.sent.map { "\($0.app) to \($0.to): \($0.text)" })") }
+            if !talked.notices.isEmpty { details.append("notices: \(talked.notices)") }
+            if !talked.errors.isEmpty { details.append("AI errors: \(talked.errors)") }
+            if talked.timedOut { details.append("didn't finish in time") }
+            talked.show(details)
         }
     }
 

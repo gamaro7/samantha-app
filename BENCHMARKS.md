@@ -9,7 +9,7 @@ What is still open is in [docs/PROGRESS.md](docs/PROGRESS.md). The targets are t
 - **Date and commit:** the commit that recorded the result. The run used the code just before it.
 - **Speech tests,** 2026-12-18, in Low Power Mode with other programs open: recorded speech, a stand-in AI, and a clock in place of the loudspeaker. None of this replaces a real microphone.
 - **AI tests:** DeepSeek, `deepseek-flash`, thinking off. On 2026-12-19 the connection had 128 ms to api.deepseek.com, 37 Mbit/s down, 34 up.
-- **Not run on the current code:** the changes in section 1 of PROGRESS.md. A second look with no picture now ends a task, and the simulated Mac and the hostile pages never give a picture, so `tasks`, `hostile` and `memory` predate it. With the one rule for asking, your own Send and Post clicks in `make e2e` go ahead, so its 63 risky-control checks predate that too.
+- **Not run on the current code:** the changes in section 1 of PROGRESS.md. A second look with no picture now ends a task, and the simulated Mac and the hostile pages never give a picture, so `tasks`, `hostile` and `memory` predate it.
 
 ## 2. Latest results
 
@@ -39,16 +39,21 @@ What is still open is in [docs/PROGRESS.md](docs/PROGRESS.md). The targets are t
 
 ### `make e2e`
 
-**156 of 156, pass,** 2026-12-19, `8586626`, on one display with real clicks and keys in `FixtureApp`. It added the check that a press which changed nothing isn't done again. Counts and timings from the last 152-check run, 2026-12-19, `6da21bb`:
+**440 of 440, pass,** 2026-12-20, on v1.0.2's code, on one display with real clicks and keys in `FixtureApp`.
 
 | Check | Result |
 |---|---|
-| Risky controls ask first, by the AI and by the user's words | 63 of 63 |
-| `write` into the dummy app, clipboard intact | 10 of 10 |
+| Risky controls ask when only asked, and the worst always | 59 of 59 |
+| A button drawn as an icon is pressed without asking | 1 of 1 |
+| Sliders dragged by the AI, native and web | 2 of 2 |
+| `slide` on six sliders at 0, 4, 23, 71, 97 and 100%: her way and each way alone, within 2%, no false landing | 277 of 277 |
+| An app you exclude: the AI's click, press, typing, key, menu and slide refused, your "Scroll down" works | 8 of 8 |
+| A yes is for one thing only | 9 of 9 |
+| `write` into the dummy app, clipboard intact | 10 of 10, intact each time |
 | Esc twice stops her, nothing stays pressed, her Esc never reaches the app | 50 of 50 each |
-| Esc twice to everything halted, target 100 ms typical | 0.5 to 0.7 ms typical, 6.6 ms worst |
+| Esc twice to everything halted, target 100 ms typical | 0.8 ms typical, 11.6 ms worst |
 | ⌃⌥ Space reaches her, waiting and working | Yes, with no takeover |
-| A click right after reading ahead | 118 to 132 ms |
+| A click right after reading ahead | 139 ms |
 
 ### With DeepSeek
 
@@ -65,6 +70,19 @@ What is still open is in [docs/PROGRESS.md](docs/PROGRESS.md). The targets are t
 | `seeing`, 4 tasks twice, from real screenshots | Each action happens once | 8 of 8, 3 to 5 s each | Pass |
 
 In `ai`, a sensible reply finishes the task, or makes only right first steps. Screenshots were last counted on 2026-12-18, `e3e09e5`: 3 of 3. Of the asking cases, "her from before" passed 9 of 12, and "Ana and Lena are both coming to dinner. Tell her…" asked who in 12 of 12.
+
+### Music and YouTube, with DeepSeek
+
+2026-12-19 and 20. "Before" is the code before `slide` and the two video lines in her instructions. One run each, and no target is set yet.
+
+| `media` | Before | v1.0.2 |
+|---|---|---|
+| YouTube, 9 tasks, default temperature | 4 of 9, median 35.8 s | 6 of 9, median 20.9 s |
+| YouTube, temperature 0 | 6 of 9, median 19 s | not run |
+| Tunes, 11 tasks, default temperature | 7 of 11, median 11.8 s | 7 of 11, median 8.0 s |
+| Tunes, temperature 0 | 7 of 11 | not run |
+
+On v1.0.2 every YouTube time and the volume land. Three of the four moments found by what is said still fail: she opens the description and doesn't reach Show transcript in 25 rounds. Tunes draws its sliders as pictures, which `slide` can't read, so its volumes and times are still dragged by eye.
 
 ### Watches, made-up traces
 
@@ -128,7 +146,7 @@ Reading every 2 s notices a question, a close or a quit in 1.0 s typical, 2.0 s 
 
 - `make cert` once, then `make bench-app` builds `dist/SamanthaBench.app`, a signed developer tool with `FixtureApp` inside.
 - Start a test that needs a permission with `open -W -n dist/SamanthaBench.app --args TEST … --log "$PWD/.build/TEST.txt"`, so macOS asks for SamanthaBench, not the terminal. `-W` waits until the log is complete. The log path must be absolute.
-- Permissions for SamanthaBench, in System Settings, Privacy & Security, are listed per test below. `e2e` and `seeing` need Samantha quit and nobody at the mouse or keyboard.
+- Permissions for SamanthaBench, in System Settings, Privacy & Security, are listed per test below. `e2e`, `seeing` and `media` need Samantha quit and nobody at the mouse or keyboard.
 - AI tests use the key saved in Samantha's AI settings. `--connection fake [--delay MS]` is a stand-in with no key.
 - The other tests can run directly: `B=dist/SamanthaBench.app/Contents/MacOS/samantha-bench`, then `$B TEST`. `$B` alone lists every test. `parakeet` and `falsewakes` read LibriSpeech `dev-clean`, and `test-clean` for `falsewakes`, from `models-local/librispeech/LibriSpeech/`, so run them from the repo root.
 - Recordings are made once, into `~/Library/Application Support/Samantha/Bench`. For timings, close other programs and turn off Low Power Mode.
@@ -162,6 +180,7 @@ Reading every 2 s notices a question, a close or a quit in 1.0 s typical, 2.0 s 
 | `echo [--device LABEL] [--cancel on\|off] [--cues 20] [--minutes 10]` | Microphone, a person |
 | `e2e`, through `make e2e` | Accessibility |
 | `seeing --connection … [--model …] [--times 2] [--save FOLDER] [--show all]` | Accessibility, Screen Recording, key |
+| `media --connection … [--temperature 0] [--only 1,4] [--times 1] [--turns N] [--show all]` | Accessibility, Screen Recording, key, the internet |
 | `probe [--app NAME] [--dump]` | Accessibility, the seven apps |
 
 - **`talk`** asks 30 spoken questions and times last sound to her first sound, and her own share. The stand-in answers in 0.6 s. `--thinking` is for Claude.
@@ -173,4 +192,5 @@ Reading every 2 s notices a question, a close or a quit in 1.0 s typical, 2.0 s 
 - **`ai --picture FILE`** sends that picture every turn. Take one with ⇧⌘3, which needs no permission, then `sips -Z 1600 FILE` for the 1600 px that DeepSeek and OpenAI get.
 - **`echo`** has her talk over music through the Mac's default microphone and speakers, and a window says when to say "Samantha, stop". Switch devices in macOS Sound settings: `--device` only names one in the log. `--cancel off` turns echo cancellation off. `--cues 0 --minutes 30` is the 30-minute check.
 - **`seeing`** has her press a button by number, click a blue circle and a red square only the picture shows, and press a button on a web page. `--save` keeps the screenshot and a copy marked with the numbers.
+- **`media`** gives her 11 tasks in Tunes, a music player in the dummy app: play from a playlist, search, the third song, next, like, pause, two volumes, two times in a song, and a song dragged onto a playlist. Then 9 on real YouTube in the dummy app's web window, with no account and nothing kept: two times, the middle, four moments found by what is said, volume and pause. Each counts by what the player logged, and prints her turns against the fewest that would do. `--turns` caps her rounds, and `--temperature` sets DeepSeek's.
 - **`probe`** opens a test window in Safari, Chrome, Mail, Cursor, Grok Build (Terminal running `grok`), Claude and Grok, writes one marker into each input by direct insert or its own paste, reads it back and deletes it. Claude's and Grok's inputs must be empty. `--dump --app NAME` prints what she reads in that running app.

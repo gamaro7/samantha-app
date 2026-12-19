@@ -40,4 +40,6 @@ public struct AppLost: Error, Equatable, Sendable {
 public struct Problem: Error, Equatable, Sendable {
     public let text: String
     public init(_ text: String) { self.text = text }
+
+    public static func notASlider(_ number: Int) -> Problem { Problem("#\(number) isn't a slider. Press or drag it instead.") }
 }

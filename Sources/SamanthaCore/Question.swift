@@ -15,6 +15,7 @@ public struct Question: Hashable, Sendable {
     public let needsHand: Bool
     public let isMessage: Bool
     let window: String
+    private(set) var step = ""
 
     public init(_ text: String, detail: String? = nil, yes: String, no: String, needsHand: Bool = false, isMessage: Bool = false, window: String = "") {
         (self.text, self.detail, self.yes, self.no, self.needsHand, self.isMessage, self.window) = (text, detail, yes, no, needsHand, isMessage, window)
@@ -68,9 +69,13 @@ public struct Question: Hashable, Sendable {
         case (.anything, .key(let combo)): self.init("Press \(combo.text) \(place)?", yes: "Press it", no: "Don’t")
         case (.anything, .paste): self.init("Paste \(place)?", yes: "Paste", no: "Don’t")
         case (_, .open(let name)): self.init("Open “\(Self.short(name))”?", yes: "Open", no: "Don’t open", needsHand: hand)
+        case (_, .slide(_, let percent)):
+            let setting = "Set \(thing.map { "“\($0)”" } ?? "a slider") to \(Action.percent(percent)) \(place)?"
+            self.init(risk == .unclear ? setting + " I can’t tell what it does." : setting, yes: "Set it", no: "Don’t", needsHand: hand)
         case (.unclear, _): self.init(thing.map { "Press “\($0)” \(place)? I can’t tell what it does." } ?? "Press something \(place)? I can’t tell what it does.", yes: "Press it", no: "Don’t")
         default: self.init(press ?? "Go on \(place)?", yes: thing.flatMap { $0.count <= 18 ? $0 : nil } ?? "Press it", no: "Don’t", needsHand: hand)
         }
+        step = thing == nil ? action.line : String(action.line.prefix { $0 != " " })
     }
 
     private static func thread(_ title: String) -> String {
