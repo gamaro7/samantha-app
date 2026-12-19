@@ -36,9 +36,11 @@ enum TaskBench {
         let waits: [Double]
         let errors: [BrainError]
         let timedOut: Bool
+        let patience: Duration
+        let answering: Double
 
         var trouble: String? {
-            if timedOut { return "It didn't finish within \(Int(TaskBench.patience.components.seconds / 60)) minutes." }
+            if timedOut { return "It didn't finish within \(Int(patience.components.seconds / 60)) minutes." }
             if let notice = notices.last { return notice }
             return said.joined(separator: " ").contains(Session.tooLong) ? Session.tooLong : nil
         }
@@ -52,7 +54,7 @@ enum TaskBench {
 
         func show() {
             print("         said: \(talked.said.joined(separator: " "))")
-            print("         did: \(world.done)\(world.asked.isEmpty ? "" : ", asked about \(world.asked)")")
+            print("         did: \(world.done)\(world.asked.isEmpty ? "" : ", asked about \(world.asked.map(\.action))")")
             if !talked.taught.isEmpty { print("         taught: \(talked.taught.map { "\($0.when) → \($0.how)" })") }
             if !world.sent.isEmpty { print("         sent: \(world.sent.map { "\($0.app) to \($0.to): \($0.text)" })") }
             if !talked.notices.isEmpty { print("         notices: \(talked.notices)") }
@@ -109,17 +111,20 @@ enum TaskBench {
 
     private actor Watch {
         private(set) var notices: [String] = []
-        private var state = Session.State.asleep, isWorking = false, hasBegun = false
+        private(set) var answering = Duration.zero
+        private var state = Session.State.asleep, isWorking = false, hasBegun = false, asked: ContinuousClock.Instant?
 
         func begin() { hasBegun = false }
         func add(_ update: Session.Update) {
             if case .happened(let moment) = update, moment.kind != .you { hasBegun = true }
             guard case .status(let status) = update else { return }
             (state, isWorking) = (status.state, status.isWorking)
+            if status.state == .needsYou, asked == nil { asked = .now }
+            if status.state != .needsYou, let since = asked { (answering, asked) = (answering + (.now - since), nil) }
             if [.thinking, .acting, .speaking].contains(status.state) { hasBegun = true }
             if let notice = status.notice?.text, notices.last != notice { notices.append(notice) }
         }
-        var isFinished: Bool { hasBegun && !isWorking && [.listening, .asleep].contains(state) }
+        var isFinished: Bool { hasBegun && !isWorking && [.listening, .asleep, .paused].contains(state) }
     }
 
     static func run(_ options: Options) async throws {
@@ -213,7 +218,7 @@ enum TaskBench {
 
     static func talk(
         _ turns: [String], as profile: Profile, profiles: [Profile], brain: WatchedBrain, hands: some Hands, isLearning: Bool, past: [Moment], remembered: String = "",
-        earlier: [(said: String, reply: String)] = []
+        earlier: [(said: String, reply: String)] = [], limits: WorkLimits = WorkLimits(), answering: @escaping @Sendable (Question) async -> Bool = { _ in true }
     ) async -> Talked {
         let mute = Mute(), watch = Watch()
         let folder = FileManager.default.temporaryDirectory.appending(path: "samantha task bench \(UUID().uuidString)", directoryHint: .isDirectory)
@@ -225,19 +230,23 @@ enum TaskBench {
         var habits = Session.Habits()
         habits.learns = isLearning
         let current = CurrentBrain(FakeBrain(replies: earlier.map { "done \"\($0.reply)\"\n" }))
-        let session = Session(profiles: profiles, active: profile, habits: habits, brain: current, voice: mute, ears: mute, hands: hands, history: history, lessons: lessons)
+        let session = Session(
+            profiles: profiles, active: profile, habits: habits, brain: current, voice: mute, ears: mute, hands: hands, limits: limits, history: history, lessons: lessons)
         await session.remember(remembered)
         let voice = Task { for await event in mute.events { await session.voice(event) } }
         let updates = Task {
+            var answered = 0
             for await update in session.updates {
                 if case .used = update { continue }
                 await watch.add(update)
-                if case .status(let status) = update, status.state == .needsYou {
+                if case .status(let status) = update, status.state == .needsYou, let question = status.question, status.questions > answered {
+                    answered = status.questions
                     try? await Task.sleep(for: .seconds(1))
-                    await session.answer(true, to: status.questions)
+                    await session.answer(await answering(question), to: status.questions)
                 }
             }
         }
+        let patience = Self.patience(limits)
         var timedOut = false
         func say(_ turn: String) async {
             await watch.begin()
@@ -257,8 +266,9 @@ enum TaskBench {
         updates.cancel()
         return Talked(
             said: Array(await mute.said.dropFirst(seeded)), replies: await brain.log.replies, notices: await watch.notices, seconds: seconds, usage: await brain.log.usage,
-            taught: await lessons.all.filter(\.isTaught), waits: await brain.log.waits, errors: await brain.log.errors, timedOut: timedOut)
+            taught: await lessons.all.filter(\.isTaught), waits: await brain.log.waits, errors: await brain.log.errors, timedOut: timedOut, patience: patience,
+            answering: await watch.answering.milliseconds / 1_000)
     }
 
-    static let patience = WorkLimits.time + .seconds(2 * 60)
+    static func patience(_ limits: WorkLimits) -> Duration { limits.allowedTime + .seconds(2 * 60) }
 }

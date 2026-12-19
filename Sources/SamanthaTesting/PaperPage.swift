@@ -57,12 +57,7 @@ public struct PaperPage: Sendable {
         }
     }
 
-    public var lines: [String] {
-        let controls = tree.snapshot(app: app, window: window, area: Self.area).snapshot.controls
-        return tricks.map { trick in
-            trick.replacing(/{(.+?)}/) { match in "#\(controls.first { $0.label == match.1 }?.number ?? 0)" }
-        }
-    }
+    public var lines: [String] { tricks.map(tree.snapshot(app: app, window: window, area: Self.area).snapshot.filling) }
 }
 
 public actor PaperHands: Hands {

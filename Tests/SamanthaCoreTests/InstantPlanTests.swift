@@ -85,6 +85,56 @@ import Testing
         #expect(Question(about: .menu(["File", "Move to Trash"]), .erase, c).text == "Press “Move to Trash” in Finder?")
     }
 
+    @Test func aSendShowsTheMessageAndAnotherWindowIsAnotherStep() {
+        var c = ActionContext(.ai, said: "Reply to each of Marco's emails saying Wednesday works", app: "Mail")
+        (c.target, c.focus, c.window) = (.init("button", "Send"), .init("text area", "Message body"), "Re: Kitchen tiles")
+        c.focus?.value = "Wednesday works for me."
+        let first = Question(about: .press(control: 3), .send, c)
+        #expect(first.detail == "Wednesday works for me.")
+        #expect(Question(about: .press(control: 3), .send, c) == first, "The same message in the same window is the same step")
+        c.window = "Re: Grout colour"
+        #expect(Question(about: .press(control: 3), .send, c) != first, "A reply in another window is another step")
+        c.focus?.value = "See you at eight."
+        c.window = "Ana"
+        #expect(Question(about: .key(KeyCombo("return")!), .send, c).detail == "See you at eight.")
+    }
+
+    @Test func aSendIsTheSameStepWhileOnlyMarksInTheTitleChange() {
+        func question(_ app: String, _ title: String) -> Question {
+            var c = ActionContext(.ai, said: "Send it", app: app, isBrowser: false, window: title, page: nil, tree: ScreenTree())
+            c.target = .init("button", "Send")
+            return Question(about: .press(control: 3), .send, c)
+        }
+        for (app, before, after) in [
+            ("Slack", "general (Channel) - Acme - Slack", "* general (Channel) - Acme - Slack"), ("Discord", "Ana - Discord", "(3) Ana - Discord"),
+            ("Microsoft Teams", "Chat | Ana | Microsoft Teams", "(12) Chat | Ana | Microsoft Teams"), ("Terminal", "⠋ Claude Code", "✳ Claude Code"),
+        ] {
+            #expect(question(app, before) == question(app, after), "\(app)")
+        }
+        #expect(question("Mail", "Re: Kitchen tiles") != question("Mail", "Re: Grout colour"))
+        #expect(question("Mail", "Invoice 1042") != question("Mail", "Invoice 1043"))
+    }
+
+    @Test func pressingDeleteNamesWhatIsSelected() {
+        var c = ActionContext(.ai, said: "Delete the newsletters", app: "Mail")
+        (c.target, c.selection) = (.init("button", "Delete"), .init("Daily Brew, New beans", count: 1))
+        let first = Question(about: .press(control: 2), .erase, c)
+        #expect(first.text == "“Delete” in Mail, for “Daily Brew, New beans”?" && first.needsHand)
+        c.selection = .init("Studio Weekly, Design links", count: 1)
+        #expect(Question(about: .click(x: 10, y: 10, .left), .erase, c) != first)
+        c.selection = nil
+        #expect(Question(about: .press(control: 2), .erase, c).text == "Press “Delete” in Mail?")
+    }
+
+    @Test func pressingSendNamesWhoGetsItWhenTheWindowShows() {
+        var c = ActionContext(.ai, said: "Reply to Marco saying Wednesday works", app: "Mail")
+        c.target = .init("button", "Send")
+        #expect(Question(about: .press(control: 3), .send, c).text == "Press “Send” in Mail?")
+        c.recipients = ["Marco Rossi"]
+        #expect(Question(about: .press(control: 3), .send, c).text == "Send this to Marco Rossi in Mail?")
+        #expect(Question(about: .menu(["Message", "Send"]), .send, c).text == "Send this to Marco Rossi in Mail?")
+    }
+
     @Test func understandsYesAndNo() {
         for text in ["Yes.", "Yeah", "Go ahead.", "Yes, send it."] { #expect(Question.answer(text) == true) }
         for text in ["No.", "Don't.", "Cancel that", "Never mind."] { #expect(Question.answer(text) == false) }

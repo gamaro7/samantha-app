@@ -74,4 +74,16 @@ import Testing
         work.ended("a", took: .zero)
         #expect(work.isReached)
     }
+
+    @Test func aBenchMayLiftTheLimitsWithoutChangingTheDefaults() {
+        #expect(WorkLimits().allowedRounds == 25 && WorkLimits().allowedTime == .seconds(300))
+        var lifted = WorkLimits(rounds: 60, time: .seconds(1_200))
+        for _ in 1..<60 { lifted.ended(nil, took: .seconds(10)) }
+        #expect(!lifted.isReached)
+        lifted.ended(nil, took: .seconds(10))
+        #expect(lifted.isReached)
+        var failing = WorkLimits(rounds: 60)
+        for _ in 0..<WorkLimits.sameFailure { failing.ended("a", took: .zero) }
+        #expect(failing.isReached, "The same failure still ends it")
+    }
 }

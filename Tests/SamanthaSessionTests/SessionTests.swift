@@ -149,7 +149,7 @@ private struct Stage {
         func add(_ command: InstantCommand) { commands.append(command) }
     }
 
-    init(_ replies: [String] = [], error: BrainError? = nil, habits: Session.Habits = .init(), delay: Duration = .zero, waits: Session.Waits = .init(), placeDelay: Duration = .zero, isCareful: Bool = false, history: History? = nil, lessons: Lessons? = nil, mayAsk: Bool = true) {
+    init(_ replies: [String] = [], error: BrainError? = nil, habits: Session.Habits = .init(), delay: Duration = .zero, waits: Session.Waits = .init(), limits: WorkLimits = WorkLimits(), placeDelay: Duration = .zero, isCareful: Bool = false, history: History? = nil, lessons: Lessons? = nil, mayAsk: Bool = true) {
         script = Script(replies, error: error)
         log = Log()
         hands = Hands(log, placeDelay: placeDelay)
@@ -157,7 +157,7 @@ private struct Stage {
         if !isCareful { waits.glance = .zero }
         session = Session(
             profiles: store.profiles, active: store["samantha"]!, habits: habits,
-            brain: ScriptedBrain(script: script, delay: delay), voice: mouth, ears: mouth, hands: hands, waits: waits, history: history, lessons: lessons, mayAsk: { mayAsk })
+            brain: ScriptedBrain(script: script, delay: delay), voice: mouth, ears: mouth, hands: hands, waits: waits, limits: limits, history: history, lessons: lessons, mayAsk: { mayAsk })
         Task { [session, log] in for await update in session.updates { await log.add(update) } }
     }
 
@@ -1054,6 +1054,24 @@ private struct Stage {
         }
     }
 
+    @Test func aReplyInEachWindowIsAskedAboutOnItsOwn() async {
+        let stage = Stage(["press #1", "press #2", "press #3", #"done "Sent all three.""#])
+        let replies = ["Re: Kitchen tiles", "Re: Grout colour", "Re: Tile delivery"].map { window in
+            ActionOutcome.question(Question("Press “Send” in Mail?", detail: "Wednesday works for me.", yes: "Send", no: "Don’t send", window: window)) {
+                await stage.hands.add("sent")
+                return .done
+            }
+        }
+        await stage.hands.will(replies)
+        await stage.hear("Hey Samantha, reply to each of Marco's emails saying Wednesday works")
+        for count in 1...3 {
+            await stage.until("question \(count)") { await stage.log.questions.count == count }
+            await stage.hear("Yes.")
+        }
+        await stage.until("the end") { await stage.mouth.sentences == ["Sent all three."] }
+        #expect(await stage.hands.done == ["sent", "sent", "sent"])
+    }
+
     @Test func whatTheUserAllowedIsNotDoneAgainInTheSameTask() async {
         let stage = Stage(["press #2", "press #3", #"done "Sent.""#, "press #2", #"done "Sent again.""#])
         await stage.hands.will([Self.sending(stage.hands), Self.sending(stage.hands), Self.sending(stage.hands)])
@@ -1174,6 +1192,15 @@ private struct Stage {
         await stage.hear("No.")
         await stage.state(.listening)
         #expect(await stage.script.asked.count == WorkLimits.rounds)
+    }
+
+    @Test func aLiftedLimitLetsHerWorkPastTheUsualRounds() async {
+        let stage = Stage(Array(repeating: "press #1", count: 30) + [#"done "Done.""#], limits: WorkLimits(rounds: 40))
+        await stage.hands.changeScreenEachStep()
+        await stage.hear("Hey Samantha, make a new note")
+        await stage.until("she finishes") { await stage.mouth.sentences == ["Done."] }
+        #expect(await stage.script.asked.count == 31)
+        #expect(await stage.hands.lines.count == 30)
     }
 
     @Test func whatSheDidIsRemembered() async {

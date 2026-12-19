@@ -13,9 +13,10 @@ public struct Question: Hashable, Sendable {
     public let detail: String?
     public let yes: String, no: String
     public let needsHand: Bool
+    let window: String
 
-    public init(_ text: String, detail: String? = nil, yes: String, no: String, needsHand: Bool = false) {
-        (self.text, self.detail, self.yes, self.no, self.needsHand) = (text, detail, yes, no, needsHand)
+    public init(_ text: String, detail: String? = nil, yes: String, no: String, needsHand: Bool = false, window: String = "") {
+        (self.text, self.detail, self.yes, self.no, self.needsHand, self.window) = (text, detail, yes, no, needsHand, window)
     }
 
     public init(about action: Action, _ risk: Risk, _ c: ActionContext) {
@@ -29,17 +30,20 @@ public struct Question: Hashable, Sendable {
         let menu: String? = if case .menu(let path) = action { path.last.map(Self.short) } else { nil }
         let thing = menu ?? (label.isEmpty ? nil : label)
         let press = thing.map { "Press “\($0)” \(place)?" }
+        let isPress = switch action { case .press, .click, .menu: true; default: false }
         let chosen = c.selection.flatMap { $0.name.isEmpty ? nil : "“\(Self.short($0.name))”" + ($0.count > 1 ? " and \($0.count - 1) more" : "") }
         let hand = risk.needsHand
+        let draft = c.focus.flatMap { $0.isText && !$0.isSecure ? $0.value : nil }.flatMap { $0.isEmpty ? nil : $0 }
         switch (risk, action) {
         case (.send, .write(_, let text, _)):
-            self.init("Send this\(Self.to(c.recipients)) \(place)?", detail: text, yes: "Send", no: "Don’t send")
-        case (.send, .press), (.send, .click), (.send, .menu): self.init(press ?? "Send this \(place)?", yes: "Send", no: "Don’t send")
-        case (.send, _): self.init("Send this\(Self.to(c.recipients)) \(place)?", yes: "Send", no: "Don’t send")
+            self.init("Send this\(Self.to(c.recipients)) \(place)?", detail: text, yes: "Send", no: "Don’t send", window: Self.thread(c.window))
+        case (.send, _):
+            let sending = "Send this\(Self.to(c.recipients)) \(place)?"
+            self.init(isPress && c.recipients.isEmpty ? press ?? sending : sending, detail: draft, yes: "Send", no: "Don’t send", window: Self.thread(c.window))
         case (.erase, .key):
             let isThing = !label.isEmpty && ["row", "cell", "list item", "image", "text", "button"].contains(named?.role)
             self.init("Delete \(chosen ?? (isThing ? "“\(label)”" : "what is selected \(place)"))?", yes: "Delete", no: "Keep it", needsHand: hand)
-        case (.erase, .menu) where chosen != nil: self.init("“\(thing ?? "")” \(place), for \(chosen!)?", yes: "Go ahead", no: "Keep it", needsHand: hand)
+        case (.erase, _) where isPress && chosen != nil: self.init("“\(thing ?? "")” \(place), for \(chosen!)?", yes: "Go ahead", no: "Keep it", needsHand: hand)
         case (.erase, .drag): self.init("Drop this on “\(label)”?", yes: "Drop it", no: "Keep it", needsHand: hand)
         case (.quit, .key(let combo)) where combo.key == "q": self.init("Quit \(c.app)?", yes: "Quit", no: "Keep it open")
         case (.quit, _) where c.hasUnsavedWork == true: self.init("Close this \(place)? It has unsaved work.", yes: "Close", no: "Keep it open")
@@ -56,6 +60,10 @@ public struct Question: Hashable, Sendable {
         case (.unclear, _): self.init(thing.map { "Press “\($0)” \(place)? I can’t tell what it does." } ?? "Press something \(place)? I can’t tell what it does.", yes: "Press it", no: "Don’t")
         default: self.init(press ?? "Go on \(place)?", yes: thing.flatMap { $0.count <= 18 ? $0 : nil } ?? "Press it", no: "Don’t", needsHand: hand)
         }
+    }
+
+    private static func thread(_ title: String) -> String {
+        title.replacing(/\(\d+\)/, with: "").filter { $0.isLetter || $0.isNumber }.lowercased()
     }
 
     private static func to(_ recipients: [String]) -> String {

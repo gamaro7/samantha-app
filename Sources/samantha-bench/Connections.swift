@@ -39,12 +39,16 @@ enum Connections {
 
 struct FakeBrain: Brain {
     let delay: Duration
-    private let script: Script
+    private let next: @Sendable () async -> String
 
     init(delay: Duration, answer: String = "That's a lovely question, let me think about it. I'd go with the second one.") {
         self.init(delay: delay, replies: ["say \"\(answer)\"\n"])
     }
-    init(delay: Duration = .zero, replies: [String]) { (self.delay, script) = (delay, Script(replies)) }
+    init(delay: Duration = .zero, replies: [String]) {
+        let script = Script(replies)
+        self.init(delay: delay) { await script.take() }
+    }
+    init(delay: Duration = .zero, next: @escaping @Sendable () async -> String) { (self.delay, self.next) = (delay, next) }
 
     private actor Script {
         private let replies: [String]
@@ -61,7 +65,7 @@ struct FakeBrain: Brain {
         AsyncThrowingStream { continuation in
             Task {
                 try? await Task.sleep(for: delay)
-                continuation.yield(.text(await script.take()))
+                continuation.yield(.text(await next()))
                 continuation.finish()
             }
         }

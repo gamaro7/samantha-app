@@ -27,8 +27,10 @@ extension Assistant {
 
     public static let stopButtons: Set<String> = ["stop", "stop generating", "stop generation", "stop response", "stop streaming", "cancel generation", "cancel generating"]
 
+    private nonisolated(unsafe) static let interrupting = /(esc|escape|ctrl\+c|ctrl-c) to (interrupt|cancel|stop)/
+
     public static func isWorking(_ lines: [String]) -> Bool {
-        lines.suffix(15).contains { $0.lowercased().contains(/(esc|escape|ctrl\+c|ctrl-c) to (interrupt|cancel|stop)/) }
+        lines.suffix(15).contains { $0.lowercased().contains(interrupting) }
     }
 
     public static func answer(in lines: [String], since before: [String], to message: String) -> String {

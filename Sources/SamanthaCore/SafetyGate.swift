@@ -11,6 +11,18 @@ public struct SafetyGate: Sendable {
 
     public init(_ rules: ControlRules = ControlRules()) { self.rules = rules }
 
+    public func decide(_ action: Action, _ c: inout ActionContext, sent: inout Set<UUID>, by request: UUID, recipients: (() -> [String])? = nil) -> Decision {
+        var strict = c
+        strict.hasSent = true
+        let decision = decide(action, strict)
+        guard decision == .ask(.send), !sent.contains(request) else { return decision }
+        c.hasSent = false
+        if let recipients { c.recipients = recipients() }
+        let relaxed = decide(action, c)
+        if relaxed == .allow { sent.insert(request) }
+        return relaxed
+    }
+
     public func decide(_ action: Action, _ c: ActionContext) -> Decision {
         if let only = rules.onlyApp, action.acts, !isIn(only, action, c) { return .refuse("Settings only let me work in \(only)") }
         let decision = judge(action, c)

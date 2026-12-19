@@ -24,6 +24,7 @@ import Testing
         let app = App(pid: 1, name: "Brave Browser", bundle: "com.brave.Browser", isBrowser: true, isChromium: true, isElectron: false)
         func aim(page: String, nearby: String, label: String = "WhatsApp") -> Computer.Aim {
             var context = ActionContext(.ai, said: "open the first tab", app: app.name, site: "www.tradingview.com")
+            context.window = page
             context.target = .init("tab", label, nearby: nearby, isWeb: false)
             context.focus = .init(Snapshot.page, page, nearby: nearby)
             return Computer.Aim(action: .click(x: 20, y: 30, .left), app: app, context: context)

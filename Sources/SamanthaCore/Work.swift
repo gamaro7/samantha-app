@@ -3,10 +3,11 @@ import Foundation
 public struct WorkLimits: Sendable {
     public static let rounds = 25, time = Duration.seconds(5 * 60), sameFailure = 3, failuresBeforeSmart = 2
 
+    public let allowedRounds: Int, allowedTime: Duration
     private var rounds = 0, failedRounds = 0, time = Duration.zero
     private var failures: [String: Int] = [:]
 
-    public init() {}
+    public init(rounds: Int = Self.rounds, time: Duration = Self.time) { (allowedRounds, allowedTime) = (rounds, time) }
 
     public mutating func ended(_ failure: String?, took: Duration) {
         rounds += 1
@@ -17,7 +18,7 @@ public struct WorkLimits: Sendable {
         }
     }
 
-    public var isReached: Bool { rounds >= Self.rounds || time >= Self.time || failures.values.contains { $0 >= Self.sameFailure } }
+    public var isReached: Bool { rounds >= allowedRounds || time >= allowedTime || failures.values.contains { $0 >= Self.sameFailure } }
 
     public var needsSmart: Bool { failedRounds >= Self.failuresBeforeSmart }
 }

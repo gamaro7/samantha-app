@@ -2,9 +2,14 @@ import Foundation
 import SamanthaCore
 
 public actor SimulatedMac: Hands {
-    public enum Part: Equatable, Sendable { case search, chat(String), message, send, address, pane(String), mode(String), noteRow(String), note, plain }
+    public enum Part: Equatable, Sendable {
+        case search, chat(String), message, send, address, pane(String), mode(String), noteRow(String), note, plain
+        case mailbox(String), email(Int), tool(String), field(String), picker(String), place(String), file(String)
+    }
 
     public struct Sent: Equatable, Sendable { public let app: String, to: String, text: String }
+
+    typealias Item = (role: String, label: String, value: String?, part: Part, isEnabled: Bool)
 
     public struct World: Sendable {
         var front = "Finder"
@@ -29,12 +34,21 @@ public actor SimulatedMac: Hands {
             "Ideas": "Ideas\nPaint the hallway green\nA birthday picnic for Rita",
             "Trip": "Trip\nVienna in June\nOpera with Rita\nStanding tickets go on sale before each show",
         ]
+        var noteOrder = ["Shopping", "Ideas", "Trip"]
         var openNote = "Shopping"
         var cursor = 0
         public var focus: Part?
         var selectsAll = false
+        var clipboard = ""
+        public var office = Office()
         public var done: [Action] = []
-        public var asked: [Action] = []
+        public var asked: [Asked] = []
+        public var changes: [Changed] = []
+        public var seen: Set<String> = []
+        var sentFor: Set<UUID> = []
+        var isApproved = false
+
+        public init() {}
 
         var note: String {
             get { notes[openNote, default: ""] }
@@ -54,11 +68,24 @@ public actor SimulatedMac: Hands {
             note.insert(contentsOf: text, at: at)
             cursor = min(cursor, note.count) + text.count
         }
+
+        mutating func type(_ text: String, into field: Part?, replacing: Bool) -> ActionOutcome {
+            focus = field
+            switch field {
+            case .search?: search = text
+            case .message?: draft = replacing ? text : draft + text
+            case .address?: address = text
+            case .note?: write(text, replacing: replacing)
+            case .field(let name)?: return fill(name, with: text, replacing: replacing)
+            default: return .problem("That control can't be typed in.")
+            }
+            return .done
+        }
     }
 
-    public private(set) var world = World()
+    public private(set) var world: World
 
-    public init() {}
+    public init(_ world: World = World()) { self.world = world }
     private let gate = SafetyGate()
     private static let chatOrder = ["WhatsApp": ["Ana", "Mum", "Pedro", "Football team", "Lena"], "Messages": ["Ana", "Mum"]]
     private static let panes = [
@@ -98,59 +125,91 @@ public actor SimulatedMac: Hands {
         }
         let focus = world.focus.flatMap { parts.firstIndex(of: $0) }.flatMap { target($0 + 1) }
         var context = ActionContext(origin, said: request.said, app: world.front)
-        if isMessenger, let chat = world.chat { context.recipients = [chat] }
+        context.window = snapshot.window
+        context.recipients = world.recipients(in: world.front)
         context.focus = focus
+        if world.front == "TextEdit" { context.hasUnsavedWork = world.office.documents.last?.isEdited }
         switch action {
         case .press(let number?, _), .type(let number?, _), .read(let number), .hover(let number), .select(let number, _):
             guard let found = target(number) else { return .problem("I don't see number \(number).") }
             context.target = found
+            if case .press(_, .double) = action { context.opening = world.opening(parts[number - 1]) }
+            if case .select(_, let option) = action {
+                guard found.role == "pop-up button" else { return .problem("#\(number) isn't a list I can choose from. Press it instead.") }
+                context.destination = .init("menu item", option, isWeb: false)
+            }
         case .type(nil, _): context.target = focus
         case .open(let name): context.opening = Opening(name)
+        case .key, .menu:
+            context.selection = world.selection
+            if case .file(let name)? = world.focus { context.opening = world.opening(.file(name)) }
         case .write(let app, _, _):
             context = ActionContext(origin, said: request.said, app: app)
-            context.recipients = world.chat.map { [$0] } ?? []
-            context.target = .init("text area", "Type a message", isWeb: false)
+            (context.window, context.recipients) = (world.title(of: app), world.recipients(in: app))
+            context.target = .init("text area", world.messageField(in: app), isWeb: false)
             context.focus = context.target
         default: break
         }
-        switch gate.decide(action, context) {
+        context.hasSent = world.sentFor.contains(request.id)
+        let decision = gate.decide(action, &context, sent: &world.sentFor, by: request.id)
+        if decision == .ask(.erase), context.selection == nil, context.focus?.isText != true {
+            switch action {
+            case .press, .click: context.selection = world.selection
+            default: break
+            }
+        }
+        switch decision {
         case .allow: return apply(action)
         case .refuse(let why): return .problem("I can't do that: \(why).")
         case .ask(let risk):
-            world.asked.append(action)
-            return .question(Question(about: action, risk, context)) { await self.apply(action) }
+            let question = Question(about: action, risk, context)
+            world.asked.append(Asked(action: action, question: question, would: preview(action)))
+            return .question(question) { await self.approve(action, sends: risk == .send, for: request) }
         }
     }
 
+    private func preview(_ action: Action) -> [Change] {
+        let before = world
+        defer { world = before }
+        world.isApproved = true
+        _ = apply(action)
+        return world.changes.dropFirst(before.changes.count).map(\.change)
+    }
+
+    private func approve(_ action: Action, sends: Bool, for request: UserRequest) -> ActionOutcome {
+        if sends { world.sentFor.insert(request.id) }
+        world.isApproved = true
+        defer { world.isApproved = false }
+        return apply(action)
+    }
+
     private func apply(_ action: Action) -> ActionOutcome {
-        let parts = screen().parts
+        let (snapshot, parts) = screen()
         func part(_ number: Int?) -> Part? { number.flatMap { parts.indices.contains($0 - 1) ? parts[$0 - 1] : nil } ?? world.focus }
         world.done.append(action)
         let selectsAll = world.selectsAll
         world.selectsAll = false
         switch action {
         case .open(let name), .window(let name, .front): return open(name)
-        case .press(let number, _):
+        case .press(let number, let click):
             switch part(number) {
             case .chat(let name)?: (world.chat, world.draft, world.focus) = (name, "", .message)
             case .send?: return send()
             case .pane(let name)?: (world.pane, world.search) = (name, "")
             case .mode(let mode)?: world.isDark = mode == "Dark"
-            case .noteRow(let name)?: (world.openNote, world.focus, world.cursor) = (name, .note, 0)
+            case .noteRow(let name)?: world.show(note: name)
             case .note? where world.focus != .note: (world.focus, world.cursor) = (.note, 0)
+            case .tool(let name)?: return world.use(name, all: selectsAll)
+            case .mailbox(let name)?: world.show(mailbox: name)
+            case .email(let id)?: world.select(email: id)
+            case .place(let folder)?: world.go(to: folder)
+            case .file(let name)?: return world.pick(file: name, opening: click == .double)
             case let field?: world.focus = field
             case nil: break
             }
         case .type(let number, let text):
-            let field = part(number)
-            world.focus = field
-            switch field {
-            case .search?: world.search = text
-            case .message?: world.draft = selectsAll ? text : world.draft + text
-            case .address?: world.address = text
-            case .note?: world.write(text, replacing: selectsAll)
-            default: return .problem("That control can't be typed in.")
-            }
+            let isField = number.map { snapshot.controls.indices.contains($0 - 1) && snapshot.controls[$0 - 1].role == "text field" } ?? false
+            return world.type(text, into: part(number), replacing: selectsAll || isField)
         case .key(let combo) where combo == KeyCombo([.cmd], "a"): world.selectsAll = world.focus != nil
         case .key(let combo) where combo == KeyCombo([.cmd], "down") && world.focus == .note: world.cursor = world.note.count
         case .key(let combo) where combo == KeyCombo([.cmd], "up") && world.focus == .note: world.cursor = 0
@@ -160,26 +219,44 @@ public actor SimulatedMac: Hands {
             case .message?: world.draft = ""
             case .search?: world.search = ""
             case .address?: world.address = ""
+            case .field(let name)?: return world.fill(name, with: "", replacing: true)
+            case .email?, .file?: return world.erase(all: true)
             default: break
             }
+        case .key(let combo) where ["delete", "forwarddelete"].contains(combo.key) && combo.modifiers.isEmpty: return world.erase(all: false)
         case .key(let combo) where ["return", "enter"].contains(combo.key) && combo.modifiers.isEmpty:
             switch world.focus {
             case .search? where world.front == "System Settings":
                 guard let first = shownPanes.first else { return .done }
                 (world.pane, world.search, world.focus) = (first, "", nil)
-            case .search?:
+            case .search? where isMessenger:
                 guard let first = Self.chatOrder[world.front]?.first(where: { matches($0) }) else { return .done }
                 (world.chat, world.draft, world.focus) = (first, "", .message)
             case .message?: return send()
             case .address?: browse(world.address)
             case .note?: world.write("\n", replacing: false)
+            case .field(let name)?: return world.enter(in: name)
             default: break
             }
+        case .key(let combo): return world.shortcut(combo, all: selectsAll)
+        case .copy: return world.copy(all: selectsAll)
+        case .paste: return world.paste(replacing: selectsAll)
+        case .menu(let path): return world.menu(path, all: selectsAll)
+        case .select(let number, let option):
+            guard case .picker(let name)? = part(number) else { return .problem("#\(number) isn't a list I can choose from. Press it instead.") }
+            return world.choose(option, in: name)
         case .read(let number):
-            if case .chat(let name)? = part(number) { return .text(world.chats[name, default: []].joined(separator: "\n")) }
-            if case .noteRow(let name)? = part(number) { return .text(world.notes[name, default: ""]) }
-            return .text(screen().snapshot.text)
+            switch part(number) {
+            case .chat(let name)?: return .text(world.chats[name, default: []].joined(separator: "\n"))
+            case .noteRow(let name)?: return .text(world.notes[name, default: ""])
+            case .email(let id)?:
+                world.seen.insert("email \(id)")
+                return .text(world.office.emails.first { $0.id == id }?.text ?? "")
+            case .file(let name)?: return .text(world.office.files.first { $0.name == name }?.text ?? "")
+            default: return .text(snapshot.text)
+            }
         case .write(let app, let text, let andSend):
+            if let written = world.write(in: app, text, send: andSend) { return written }
             guard let named = Self.chatOrder.keys.first(where: { Words.normalized(app) == Words.normalized($0) }) else { return .problem("I can't find where to write in \(app).") }
             if world.front != named { (world.front, world.chat) = (named, nil) }
             guard world.chat != nil else { return .problem("I can't find where to write in \(named).") }
@@ -209,6 +286,8 @@ public actor SimulatedMac: Hands {
         } else if lower == "safari" {
             world.front = "Safari"
             world.focus = .address
+        } else if let opened = world.openOffice(lower) {
+            return opened
         } else if lower.contains(".") || lower.contains("://") {
             browse(name)
         } else {
@@ -225,7 +304,9 @@ public actor SimulatedMac: Hands {
 
     private func send() -> ActionOutcome {
         guard let chat = world.chat, !world.draft.isEmpty else { return .problem("There is nothing to send.") }
-        world.sent.append(Sent(app: world.front, to: chat, text: world.draft))
+        let message = Sent(app: world.front, to: chat, text: world.draft)
+        world.sent.append(message)
+        world.record(.messaged(message))
         world.chats[chat, default: []].append("You: \(world.draft)")
         world.draft = ""
         return .done
@@ -240,7 +321,7 @@ public actor SimulatedMac: Hands {
     }
 
     private func screen() -> (snapshot: Snapshot, parts: [Part]) {
-        var items: [(role: String, label: String, value: String?, part: Part, isEnabled: Bool)] = []
+        var items: [Item] = []
         var window = world.front
         switch world.front {
         case "WhatsApp", "Messages":
@@ -279,15 +360,19 @@ public actor SimulatedMac: Hands {
             }
         case "Notes":
             window = world.openNote
-            items.append(("button", "New Note", nil, .plain, true))
-            for name in ["Shopping", "Ideas", "Trip"] { items.append(("row", name, name == world.openNote ? "selected" : nil, .noteRow(name), true)) }
+            items.append(("button", "New Note", nil, .tool("New Note"), true))
+            for name in world.noteOrder { items.append(("row", name, name == world.openNote ? "selected" : nil, .noteRow(name), true)) }
             items.append(("text area", "Note", world.note, .note, true))
-        default:
-            window = "Downloads"
-            for file in ["report.pdf", "Holiday photos", "invoice-march.pdf"] { items.append(("row", file, nil, .plain, true)) }
+        default: (window, items) = world.officeScreen()
         }
         let controls = items.enumerated().map { Snapshot.Control($0.offset + 1, $0.element.role, $0.element.label, value: $0.element.value, isEnabled: $0.element.isEnabled) }
         let focused = world.focus.flatMap { focus in items.firstIndex { $0.part == focus } }.map { $0 + 1 }
         return (Snapshot(app: world.front, window: window, focused: focused, controls: controls), items.map(\.part))
+    }
+}
+
+extension Snapshot {
+    public func filling(_ template: String) -> String {
+        template.replacing(/{(.+?)}/) { match in "#\(controls.first { $0.label == match.1 }?.number ?? 0)" }
     }
 }

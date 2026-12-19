@@ -35,6 +35,7 @@ public actor Computer: Hands {
                     if target.role == Snapshot.page { target.label = "" }
                     context[keyPath: part] = target
                 }
+                context.window = ""
                 return context
             }
             return app.pid == other.app.pid && window == other.window && action == other.action && element == other.element && selection == other.selection
@@ -291,6 +292,7 @@ public actor Computer: Hands {
                     if let text = try await carryOut(aim, request) { return .text(text) }
                 case .refuse(let why): return .problem("I can't do that: \(why).")
                 case .ask(let risk):
+                    if risk == .erase { noteSelection(pressing: &aim) }
                     let (asked, rest) = (aim, rest)
                     return .question(Question(about: aim.action, risk, aim.context)) { await self.goOn(asked, risk, rest, request) }
                 }
@@ -321,6 +323,7 @@ public actor Computer: Hands {
     private func goOn(_ asked: Aim, _ risk: Risk, _ rest: ArraySlice<Action>, _ request: Request) async -> ActionOutcome {
         do {
             var aim = try await aim(asked.action, request, at: asked.point)
+            if risk == .erase { noteSelection(pressing: &aim) }
             if asked.context.recipients != aim.context.recipients { aim.context.recipients = recipients(aim) }
             guard aim.isSame(as: asked), [.allow, .ask(risk)].contains(gate.decide(aim.action, aim.context)) else {
                 return .problem("The screen changed while I was asking, so I left it.")
@@ -332,14 +335,8 @@ public actor Computer: Hands {
     }
 
     private func decide(_ aim: inout Aim, _ request: Request) -> Decision {
-        var context = aim.context
-        context.hasSent = true
-        let strict = gate.decide(aim.action, context)
-        guard strict == .ask(.send), !sent.contains(request.words.id) else { return strict }
-        aim.context.recipients = recipients(aim)
-        let decision = gate.decide(aim.action, aim.context)
-        if decision == .allow { sent.insert(request.words.id) }
-        return decision
+        let found = aim
+        return gate.decide(aim.action, &aim.context, sent: &sent, by: request.words.id) { self.recipients(found) }
     }
 
     func recipients(_ aim: Aim) -> [String] {
@@ -547,13 +544,23 @@ public actor Computer: Hands {
         }
         context.terminalProgram = terminalProgram(app, context.focus, window)
         var aim = Aim(action: action, app: app, window: window, context: context, element: focus)
-        if isAboutSelection, let focus, context.focus?.isText != true {
-            aim.selection = selected(focus)
-            let first = aim.selection.first.map { Reading.window($0, focus: nil, limit: 40, within: .milliseconds(100)).tree }
-            aim.context.selection = first.map { .init($0.label(0), count: aim.selection.count) }
-            if app.name == "Finder", aim.selection.count == 1 { aim.context.opening = first?.file(0).flatMap { Opening(file: $0) } }
-        }
+        if isAboutSelection, let focus, context.focus?.isText != true { noteSelection(around: focus, in: &aim) }
         return aim
+    }
+
+    private func noteSelection(around focus: AXElement, in aim: inout Aim) {
+        aim.selection = selected(focus)
+        let first = aim.selection.first.map { Reading.window($0, focus: nil, limit: 40, within: .milliseconds(100)).tree }
+        aim.context.selection = first.map { .init($0.label(0), count: aim.selection.count) }
+        if aim.app.name == "Finder", aim.selection.count == 1 { aim.context.opening = first?.file(0).flatMap { Opening(file: $0) } }
+    }
+
+    private func noteSelection(pressing aim: inout Aim) {
+        guard aim.selection.isEmpty, aim.context.focus?.isText != true, let focus = aim.app.element.element(kAXFocusedUIElementAttribute) else { return }
+        switch aim.action {
+        case .press, .click: noteSelection(around: focus, in: &aim)
+        default: break
+        }
     }
 
     func context(_ app: App, _ reading: Reading, _ request: Request) -> ActionContext {

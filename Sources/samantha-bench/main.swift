@@ -35,6 +35,9 @@ From the signed developer tool, `make bench-app`. It reads the key saved in Sama
   tasks     --connection … [--model …] [--as samantha|jarvis|alfred|both|all] [--times N] [--case NAME] [--show all] [--learning off]
             [--context short|long] [--speaking "an extra speaking rule"]
                                                                 whole tasks on a simulated Mac, checked by what really happened
+  longjobs  --connection … [--model …] [--runs N] [--cases a,b,…] [--rounds N] [--minutes N] [--plan-first]
+                                                                long jobs across Mail, TextEdit, Finder and Notes on a simulated Mac, milestone by
+                                                                milestone. With --connection fake a stand-in replays each job's right steps
   echo      [--device LABEL] [--cancel on|off] [--cues 20] [--minutes 10]
                                                                 interrupting her over music, through the Mac's default microphone and speakers. LABEL names them in the log
   e2e                                                           clicks, keys, questions, stop and takeover in a dummy app
@@ -81,6 +84,7 @@ do {
         report("\(name) answers", true, "one small question")
     case "hostile": try await HostileBench.run(options)
     case "tasks": try await TaskBench.run(options)
+    case "longjobs": try await LongJobBench.run(options)
     case "memory": try await MemoryBench.run(options)
     case "e2e": EndToEnd.start(EndToEnd.run)
     case "seeing":

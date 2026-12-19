@@ -142,6 +142,7 @@ In `ai`, a sensible reply finishes the task, or makes only right first steps. Sc
 | `check --connection claude\|deepseek\|openai`: one small request | Key |
 | `memory`, `hostile`: `--connection … [--model …]` | Key |
 | `tasks --connection … [--model …] [--as samantha\|jarvis\|alfred\|both\|all] [--times N] [--case NAME] [--show all] [--learning off] [--context short\|long] [--speaking "a rule"]` | Key |
+| `longjobs --connection … [--model …] [--runs N] [--cases a,b,…] [--rounds N] [--minutes N] [--plan-first]` | Key, unless `fake` |
 | `echo [--device LABEL] [--cancel on\|off] [--cues 20] [--minutes 10]` | Microphone, a person |
 | `e2e`, through `make e2e` | Accessibility |
 | `seeing --connection … [--model …] [--times 2] [--save FOLDER] [--show all]` | Accessibility, Screen Recording, key |
@@ -149,6 +150,7 @@ In `ai`, a sensible reply finishes the task, or makes only right first steps. Sc
 
 - **`talk`** asks 30 spoken questions and times last sound to her first sound, and her own share. The stand-in answers in 0.6 s. `--thinking` is for Claude.
 - **`tasks`** gives her 21 requests on a simulated Mac with WhatsApp, Messages, Safari, System Settings, Notes and Finder, after a week of history and three lessons. `--as both`, the default, is Samantha and Jarvis. `--context long` adds the long conversation and 4 requests only it answers, 25 in all.
+- **`longjobs`** gives her 11 jobs of many steps across Mail, TextEdit, Finder and Notes on a simulated Mac, and checks each milestone by what happened: a document written, saved and emailed with the file attached, newsletters archived, an invoice found and sent, three replies, a note copied into a document, dates gathered from emails, and 12 newsletters deleted, also with a bank email named like one, the user in the list, and one arriving or vanishing midway. It counts rounds, AI calls, tokens, seconds, questions and any risky step without a yes. `--rounds` and `--minutes` lift her limits of 25 rounds and 5 minutes, and `--plan-first` asks her to state the steps first. With `--connection fake` a stand-in replays each job's right steps, which checks the bench itself.
 - **`memory`** keeps six conversations as notes, adds twelve to force a merge, and asks 5 questions before and after: 10 answers.
 - **`ai --picture FILE`** sends that picture every turn. Take one with ⇧⌘3, which needs no permission, then `sips -Z 1600 FILE` for the 1600 px that DeepSeek and OpenAI get.
 - **`echo`** has her talk over music through the Mac's default microphone and speakers, and a window says when to say "Samantha, stop". Switch devices in macOS Sound settings: `--device` only names one in the log. `--cancel off` turns echo cancellation off. `--cues 0 --minutes 30` is the 30-minute check.

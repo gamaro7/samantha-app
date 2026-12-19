@@ -70,6 +70,7 @@ public actor Session {
     private let ears: any Ears
     private let hands: any Hands
     private let waits: Waits
+    private let limits: WorkLimits
     private let history: History?
     private let lessons: Lessons?
     private let mayAsk: @Sendable () async -> Bool
@@ -91,7 +92,7 @@ public actor Session {
         var rounds: [TurnInput.Message] = []
         var results: [String] = []
         var steps: [String] = []
-        var limits = WorkLimits()
+        var limits: WorkLimits
         var news: [String] = []
         var isNudged = false
         var learned: String?
@@ -138,11 +139,11 @@ public actor Session {
 
     public init(
         profiles: [Profile], active: Profile, habits: Habits = Habits(), brain: any Brain, voice: any Voice, ears: any Ears,
-        hands: any Hands, waits: Waits = Waits(), history: History? = nil, lessons: Lessons? = nil,
+        hands: any Hands, waits: Waits = Waits(), limits: WorkLimits = WorkLimits(), history: History? = nil, lessons: Lessons? = nil,
         mayAsk: @escaping @Sendable () async -> Bool = { true }
     ) {
         (self.profiles, self.habits, self.brain, self.voice, self.ears) = (profiles, habits, brain, voice, ears)
-        (self.hands, self.waits, self.history, self.lessons, self.mayAsk) = (hands, waits, history, lessons, mayAsk)
+        (self.hands, self.waits, self.limits, self.history, self.lessons, self.mayAsk) = (hands, waits, limits, history, lessons, mayAsk)
         status = Status(profile: active)
         (updates, send) = AsyncStream.makeStream()
     }
@@ -607,7 +608,7 @@ public actor Session {
     }
 
     private func ask(_ text: String, isTyped: Bool, isAnswer: Bool) async {
-        var next = Work(request: UserRequest(text))
+        var next = Work(request: UserRequest(text), limits: limits)
         if let work, work.news.isEmpty, !isTyped, status.state == .thinking, reply?.begun == 0, work.steps.isEmpty {
             next.request = UserRequest(work.request.said + " " + text)
             next.isSecret = work.isSecret
@@ -646,7 +647,7 @@ public actor Session {
             while !Task.isCancelled, isHearing || reply != nil || acting != nil || waiting != nil || held != nil { try? await Task.sleep(for: .milliseconds(200)) }
             guard !Task.isCancelled else { return }
             if status.state == .asleep { await wake() }
-            var work = Work(request: UserRequest(""))
+            var work = Work(request: UserRequest(""), limits: limits)
             let text = answer.text.count > 6_000 ? "…" + answer.text.suffix(6_000) : answer.text
             work.news = ["\(answer.name) answered: \(Snapshot.quote(text, 6_001))"]
             work.results = work.news
@@ -688,7 +689,7 @@ public actor Session {
 
     private func giveBack() async {
         guard var work else { return }
-        work.limits = WorkLimits()
+        work.limits = limits
         await endReply(isOver: false)
         held = (work, "Waiting for “continue”")
         await announce(Self.tooLong)
