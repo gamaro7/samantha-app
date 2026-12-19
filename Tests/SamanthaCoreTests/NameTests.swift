@@ -17,6 +17,15 @@ import Testing
         #expect(NamedApp.match(spoken, in: apps) == name)
     }
 
+    @Test(arguments: [
+        ("Open up Safari and go to YouTube and search for a puppy video", "Safari"), ("Find the Benfica game on YouTube", nil),
+        ("Search this in Chrome", "Google Chrome"), ("Open Brave and look up the weather", "Brave Browser"), ("Compare Safari with Chrome", nil),
+        ("Look up Safari Technology Preview", "Safari Technology Preview"), ("Go to google", nil),
+    ] as [(String, String?)]) func findsTheBrowserARequestNames(_ said: String, _ browser: String?) {
+        let browsers = ["Safari", "Google Chrome", "Brave Browser", "Firefox", "Safari Technology Preview"]
+        #expect(NamedApp.mentioned(in: said, among: browsers) == browser)
+    }
+
     @Test func opensWhatTheNameMeansHere() {
         let home = URL(filePath: "/tmp/home", directoryHint: .isDirectory)
         func open(_ name: String) -> Opening? { Opening(name, apps: apps, home: home) }

@@ -18,4 +18,14 @@ public enum NamedApp {
             ?? only { words in words.filter { !optional.contains($0) }.joined() == wanted.filter { !optional.contains($0) }.joined() && !words.allSatisfy(optional.contains) }
             ?? (wanted.joined().count >= 4 && !wanted.allSatisfy(optional.contains) ? only { $0.starts(with: wanted) } : nil)
     }
+
+    public static func mentioned(in said: String, among names: [String]) -> String? {
+        let words = Words.normalized(said)
+        let found = Set(names).compactMap { name -> (name: String, words: [String])? in
+            let own = Words.normalized(name).filter { !optional.contains($0) && $0 != "browser" }
+            return !own.isEmpty && Words.appears(own, in: words) ? (name, own) : nil
+        }
+        let widest = found.filter { one in !found.contains { $0.words.count > one.words.count && Words.appears(one.words, in: $0.words) } }
+        return widest.count == 1 ? widest[0].name : nil
+    }
 }

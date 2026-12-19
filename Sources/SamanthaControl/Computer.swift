@@ -508,7 +508,7 @@ public actor Computer: Hands {
     ) throws -> Aim {
         let around = around ?? Reading.around(element), index = around.index(of: element)!, pressed = around.tree.pressed(index)
         var context = context(app, around, request)
-        context.target = around.tree.isBlank(pressed) ? nil : around.tree.target(pressed)
+        context.target = around.tree.pressedTarget(pressed)
         context.defaultButton = nil
         context.focus = app.element.element(kAXFocusedUIElementAttribute).flatMap { focus in
             let chain = Reading.chain(focus)
@@ -666,7 +666,7 @@ public actor Computer: Hands {
             await fingers.scroll(at: point, direction, pixels: pixels)
         case .hover: if let point = aim.point { await fingers.move(to: point) }
         case .open:
-            if let opening = aim.context.opening { try await Desktop.open(opening) }
+            if let opening = aim.context.opening { try await Desktop.open(opening, in: await Desktop.browser(for: aim.context.said, front: aim.app)) }
         case .menu: aim.element?.perform(kAXPressAction)
         case .window(_, let place): try await arrange(aim.app, place)
         case .write: try await write(aim)

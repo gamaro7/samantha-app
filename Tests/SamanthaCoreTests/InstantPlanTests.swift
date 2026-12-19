@@ -140,4 +140,20 @@ import Testing
         for text in ["No.", "Don't.", "Cancel that", "Never mind."] { #expect(Question.answer(text) == false) }
         for text in ["Yes and delete the rest", "Scroll down", "I said yes to her", ""] { #expect(Question.answer(text) == nil) }
     }
+
+    @Test func aYesThatRepeatsWhatIsAskedIsAYes() {
+        var c = ActionContext(.ai, said: "Find a puppy video", app: "Safari", site: "www.youtube.com")
+        c.target = .init("group", "")
+        let unclear = Question(about: .press(control: 4), .unclear, c)
+        #expect(unclear.text == "Press something on www.youtube.com? I can’t tell what it does.")
+        for text in ["Yes, you press it.", "Yeah, press it", "Okay, go ahead and press it.", "Yes."] { #expect(unclear.answer(text) == true, "\(text)") }
+        for text in ["Yes, but not that one", "Yes, I can't tell", "Yes and close the tab", "You press it", "No, press it"] { #expect(unclear.answer(text) != true, "\(text)") }
+        #expect(unclear.answer("No.") == false)
+        var message = ActionContext(.ai, said: "Tell Amy I'm late", app: "Messages")
+        (message.target, message.recipients) = (.init("text field", "Message", isWeb: false), ["Amy"])
+        let sending = Question(about: .write(app: "Messages", text: "Running late.", send: true), .send, message)
+        #expect(sending.text == "Send this to Amy in Messages?")
+        #expect(sending.answer("Yes, send it to Amy") == true)
+        #expect(sending.answer("Yes, send it to Bob") != true)
+    }
 }

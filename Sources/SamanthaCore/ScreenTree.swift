@@ -61,6 +61,7 @@ public struct ScreenTree: Sendable {
     ]
     private static let subroles = [
         "AXSearchField": "search field", "AXSwitch": "switch", "AXToggle": "switch", "AXTabButton": "tab", "AXCloseButton": "button",
+        "AXApplicationDockItem": "button", "AXFolderDockItem": "button", "AXMinimizedWindowDockItem": "button",
     ]
 
     public func role(_ index: Int) -> String {
@@ -101,7 +102,9 @@ public struct ScreenTree: Sendable {
 
     public func label(_ index: Int) -> String { names(index).first ?? "" }
 
-    public func isBlank(_ index: Int) -> Bool { Self.roles[nodes[index].role] == nil }
+    private func isBlank(_ index: Int) -> Bool { Self.roles[nodes[index].role] == nil && Self.subroles[nodes[index].subrole] == nil }
+
+    public func pressedTarget(_ pressed: Int) -> ActionContext.Target? { isBlank(pressed) ? nil : target(pressed) }
 
     private func isArea(_ index: Int) -> Bool { ["AXWindow", "AXWebArea", "AXApplication"].contains(nodes[index].role) }
 

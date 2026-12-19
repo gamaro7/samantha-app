@@ -25,6 +25,7 @@ Results and how to run each test: [BENCHMARKS.md](../BENCHMARKS.md). The plan: `
   - Delete my data also removes the speech caches.
   - The release workflow checks the certificate's SHA-256 fingerprint on the app and the disk image.
   - The local-network permission is gone from `Info.plist`.
+  - **From the user's session on 2026-12-19,** asked to open Safari and find a puppy video on YouTube: she opened Safari, then the YouTube link opened in the default browser, Brave. To get back she clicked Safari in the Dock and asked "Press something in Dock? I can't tell what it does.", because no Dock icon had a name. Later "Yes, you press it." was taken as a no and a new request. Fixed, each with a test that fails without the fix: a website opens in the browser the request names, else the browser in front, else the default; Dock items for apps, folders and minimised windows are named buttons; a yes followed only by words of the question counts as yes. The browser choice is checked by logic tests and a build, not yet on the real Mac.
 
 - **Watch benchmarks, after 1.0 step 4, written ahead of their turn:** `watch-traces` compares ways to notice that a watched window has finished, over made-up traces, and `watch` reads real dummy-app windows. Results in BENCHMARKS, section 2.
   - On realistic traces one rule makes no mistake in 3,000 runs: an app has finished when its working sign is gone and it has been quiet 3 s, or quiet 45 s if it never showed a sign. Asking, closing and quitting are told apart from finishing. But the 45 s sits just above the traces' longest pause, 40 s, and the variants built to break it do: a sign that vanishes while the app works, a Stop button that stays, a last line that reads like status, and silences over 45 s. How real apps behave decides the rule, so it needs recordings of real apps first.
@@ -103,6 +104,8 @@ Already in the plan, so not repeated: the three AIs by API key, tool calls, how 
 ### Safety gate
 
 - A yes counts only for its own question: a click after the question has shown for 400 ms, a spoken yes not begun while she talked, never her own marked clicks (`OwnInput`).
+- A spoken yes may go on with words of the question, as in "Yes, you press it." Any other word, or a "not", "but" or "wait", makes it a no and a new request.
+- In the Dock, apps, folders and minimised windows are named buttons, so clicking one is like opening it. Documents, links and the Trash there have no name to the gate and ask.
 - A risky step the user said yes to is done once per task. Asking the same again is refused as done.
 - An address that carries data asks first when the AI opens a site the user didn't name, except known search pages.
 - Opening an unknown kind of file counts as running a program. Closing a browser tab asks when the AI does it.
@@ -127,6 +130,7 @@ Already in the plan, so not repeated: the three AIs by API key, tool calls, how 
 
 ### AI and task loop
 
+- A website opens in the browser the request names, else in the browser in front, else in the default browser.
 - A request that fails before its first word is made once more, after a second. Once any answer has arrived it isn't. A rejected key, no credit or a reached limit shows at once.
 - She can't stop at a promise: a first-round reply that only speaks goes back once when the request needs the screen or promises an action. A request naming a chat or mail app reads the screen at once.
 - A finished task's summary is spoken as the answer when she said nothing else in that round.

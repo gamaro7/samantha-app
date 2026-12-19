@@ -92,4 +92,18 @@ public struct Question: Hashable, Sendable {
         let words = Words.normalized(text).joined(separator: " ")
         return yeses.contains(words) ? true : noes.contains(words) ? false : nil
     }
+
+    private static let leadingYeses: Set<String> = ["yes", "yeah", "yep", "yup", "sure", "ok", "okay"]
+    private static let agreeing: Set<String> = ["you", "can", "please", "go", "ahead", "and", "do", "it", "that", "this", "just", "now"]
+    private static let turning: Set<String> = [
+        "no", "not", "don't", "dont", "can't", "cant", "won't", "never", "but", "wait", "stop", "cancel", "instead", "except", "only",
+    ]
+
+    public func answer(_ text: String) -> Bool? {
+        if let plain = Self.answer(text) { return plain }
+        let words = Words.normalized(text)
+        guard let first = words.first, Self.leadingYeses.contains(first) else { return nil }
+        let asked = Set(Words.normalized(self.text + " " + yes)).union(Self.agreeing).subtracting(Self.turning)
+        return words.dropFirst().allSatisfy(asked.contains) ? true : nil
+    }
 }
