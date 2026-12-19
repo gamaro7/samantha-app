@@ -3,7 +3,7 @@ import WebKit
 
 @MainActor
 final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearchFieldDelegate, NSTextViewDelegate, NSTableViewDataSource, NSTableViewDelegate, WKScriptMessageHandler {
-    private let log: FileHandle
+    private let log: FixtureLog
     private var window: NSWindow!
     private var second: NSWindow?
     private var buttons: [String: NSButton] = [:]
@@ -13,12 +13,9 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
     private let chat = NSTextField(wrappingLabelWithString: "Ask me anything")
     private var isChat = false
 
-    init(log path: String) {
-        FileManager.default.createFile(atPath: path, contents: nil)
-        log = FileHandle(forWritingAtPath: path) ?? .nullDevice
-    }
+    init(log: FixtureLog) { self.log = log }
 
-    private func note(_ what: String) { log.write(Data((what.replacing("\n", with: "\\n") + "\n").utf8)) }
+    private func note(_ what: String) { log.note(what) }
 
     private final class Place: NSView {
         var strip: NSView?
@@ -292,10 +289,20 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
     }
 }
 
-let arguments = CommandLine.arguments
-let path = arguments.firstIndex(of: "--log").flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil } ?? "/dev/null"
+func argument(_ name: String) -> String? {
+    let arguments = CommandLine.arguments
+    return arguments.firstIndex(of: "--\(name)").flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
+}
+
+let written = FixtureLog(path: argument("log") ?? "/dev/null")
 let app = NSApplication.shared
-let fixture = Fixture(log: path)
-app.delegate = fixture
+let delegate: NSApplicationDelegate = if let plan = argument("watch") {
+    Watched(
+        log: written, plan: URL(filePath: plan), place: argument("place") ?? "back", page: argument("page").map { URL(filePath: $0) },
+        isAwake: CommandLine.arguments.contains("--awake"))
+} else {
+    Fixture(log: written)
+}
+app.delegate = delegate
 app.setActivationPolicy(.regular)
 app.run()

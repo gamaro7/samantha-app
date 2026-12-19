@@ -2,8 +2,8 @@ import ApplicationServices
 import Foundation
 import SamanthaCore
 
-struct Reading: Sendable {
-    private(set) var tree = ScreenTree()
+public struct Reading: Sendable {
+    public private(set) var tree = ScreenTree()
     private(set) var elements: [AXElement] = []
     private var indexes: [AXElement: Int] = [:]
     var isWhole: Bool { tree.isWhole }
@@ -23,7 +23,7 @@ struct Reading: Sendable {
         tree.defaultButton = button.map { indexes[$0] ?? add($0, Self.node($0), to: elements.isEmpty ? nil : 0) }
     }
 
-    static func window(_ window: AXElement, focus: AXElement?, limit: Int = 3_000, within: Duration = .milliseconds(700)) -> Reading {
+    public static func window(_ window: AXElement, focus: AXElement?, limit: Int = 3_000, within: Duration = .milliseconds(700)) -> Reading {
         var reading = Reading()
         reading.fill(from: window, below: nil, limit: limit, until: .now + within)
         reading.find(focus, window.element(kAXDefaultButtonAttribute))

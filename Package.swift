@@ -42,7 +42,7 @@ if !logicOnly {
         .testTarget(name: "SamanthaAppTests", dependencies: ["SamanthaApp", "SamanthaTesting"]),
         .executableTarget(name: "Samantha", dependencies: ["SamanthaApp"]),
         .executableTarget(name: "samantha-voice", dependencies: ["SamanthaSpeech"]),
-        .executableTarget(name: "FixtureApp"),
+        .executableTarget(name: "FixtureApp", dependencies: ["SamanthaTesting"]),
         .executableTarget(
             name: "samantha-bench",
             dependencies: ["SamanthaCore", "SamanthaBrain", "SamanthaControl", "SamanthaSession", "SamanthaSpeech", "SamanthaApp", "SamanthaTesting"]),

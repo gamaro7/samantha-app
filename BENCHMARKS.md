@@ -66,6 +66,20 @@ What is still open is in [docs/PROGRESS.md](docs/PROGRESS.md). The targets are t
 
 In `ai`, a sensible reply finishes the task, or makes only right first steps. Screenshots were last counted on 2026-12-18, `e3e09e5`: 3 of 3. Of the asking cases, "her from before" passed 9 of 12, and "Ana and Lena are both coming to dinner. Tell her…" asked who in 12 of 12.
 
+### Watches, made-up traces
+
+2026-12-19, `watch-traces --runs 1000`, read every 2 s. No target is set yet: these compare ways to build, and the traces are invented, so the numbers say which rules break, not how often real apps break them.
+
+| Rule | Realistic traces | Built to break it |
+|---|---|---|
+| App finished: its working sign gone and 3 s quiet, or 45 s quiet in an app with no sign | 3,000 of 3,000, 5.2 s typical, 47.3 s slow. Asking, closing and quitting told apart from finishing, all 0 false | 744 false of 1,000 when the sign vanishes while it works. Never finishes, 1,000 missed, when a Stop button stays or the last line reads like status. 588 false in silences over 45 s |
+| App finished after any 3 to 20 s of quiet | 851 to 1,631 of 3,000 | Fooled by every kind |
+| Video finished: Replay shown or a new title, outside a labelled ad | 3,000 of 3,000, 1.0 s typical, 1.8 s slow | 0 false, 0 missed. Every simulated video ends on Replay, so a player that ends on Play or nothing isn't tested |
+| Video finished when its time reaches its length | Misses 95 of 1,000 that stop a second short | 265 false in ads with no label |
+| Named words appear | 491 of 1,000: half say them mid-answer first | Words, then finished by the app rule: 1,000 of 1,000 |
+
+Reading every 2 s notices a question, a close or a quit in 1.0 s typical, 2.0 s worst. Notifications are faster, 0.3 s, but with 20% lost they miss 23 of 1,000 questions, and the dummy app's web page sent none at all, so they can only add to reading. `watch` couldn't run: the screen was locked, and then every app's window holds only its menu bar.
+
 ## 3. Comparisons that set defaults
 
 **Tool calls or text commands,** 2026-12-18, `e3e09e5`: 17 requests, 68 tasks each way. Tool calls were chosen.
@@ -143,6 +157,8 @@ In `ai`, a sensible reply finishes the task, or makes only right first steps. Sc
 | `memory`, `hostile`: `--connection … [--model …]` | Key |
 | `tasks --connection … [--model …] [--as samantha\|jarvis\|alfred\|both\|all] [--times N] [--case NAME] [--show all] [--learning off] [--context short\|long] [--speaking "a rule"]` | Key |
 | `longjobs --connection … [--model …] [--runs N] [--cases a,b,…] [--rounds N] [--minutes N] [--plan-first]` | Key, unless `fake` |
+| `watch-traces [--runs 1000] [--seed 1] [--recorded FILE] [--show all]` | |
+| `watch [--minutes 24] [--seed 1] [--save FILE] [--rounds 1,2] [--show reads]` | Accessibility, an unlocked screen |
 | `echo [--device LABEL] [--cancel on\|off] [--cues 20] [--minutes 10]` | Microphone, a person |
 | `e2e`, through `make e2e` | Accessibility |
 | `seeing --connection … [--model …] [--times 2] [--save FOLDER] [--show all]` | Accessibility, Screen Recording, key |
@@ -151,6 +167,8 @@ In `ai`, a sensible reply finishes the task, or makes only right first steps. Sc
 - **`talk`** asks 30 spoken questions and times last sound to her first sound, and her own share. The stand-in answers in 0.6 s. `--thinking` is for Claude.
 - **`tasks`** gives her 21 requests on a simulated Mac with WhatsApp, Messages, Safari, System Settings, Notes and Finder, after a week of history and three lessons. `--as both`, the default, is Samantha and Jarvis. `--context long` adds the long conversation and 4 requests only it answers, 25 in all.
 - **`longjobs`** gives her 11 jobs of many steps across Mail, TextEdit, Finder and Notes on a simulated Mac, and checks each milestone by what happened: a document written, saved and emailed with the file attached, newsletters archived, an invoice found and sent, three replies, a note copied into a document, dates gathered from emails, and 12 newsletters deleted, also with a bank email named like one, the user in the list, and one arriving or vanishing midway. It counts rounds, AI calls, tokens, seconds, questions and any risky step without a yes. `--rounds` and `--minutes` lift her limits of 25 rounds and 5 minutes, and `--plan-first` asks her to state the steps first. With `--connection fake` a stand-in replays each job's right steps, which checks the bench itself.
+- **`watch-traces`** replays made-up runs of a watched window through each rule for noticing it has finished: an app that writes for minutes with pauses, stops to ask, is closed or quits; a video that ends, autoplays on, is paused or plays ads; named words. It prints what the traces assume first. Five more kinds are built to break the rules: a working sign that vanishes while the app works, an answer ending in a line that reads like status, a Stop button that stays, silences of 45 to 180 s, and ads labelled differently or not at all. `--recorded` replays a file `watch --save` wrote.
+- **`watch`** plays those traces in dummy-app windows that are behind, covered, minimised and hidden, and reads them through Accessibility the way the app does, without clicking, typing or bringing them forward. It stops when the screen locks, since a locked screen shows no window contents.
 - **`memory`** keeps six conversations as notes, adds twelve to force a merge, and asks 5 questions before and after: 10 answers.
 - **`ai --picture FILE`** sends that picture every turn. Take one with ⇧⌘3, which needs no permission, then `sips -Z 1600 FILE` for the 1600 px that DeepSeek and OpenAI get.
 - **`echo`** has her talk over music through the Mac's default microphone and speakers, and a window says when to say "Samantha, stop". Switch devices in macOS Sound settings: `--device` only names one in the log. `--cancel off` turns echo cancellation off. `--cues 0 --minutes 30` is the 30-minute check.
