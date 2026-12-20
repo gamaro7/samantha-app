@@ -206,6 +206,7 @@ public actor Computer: Hands {
         if let early, early.app == app, .now - early.at < age, case let reading = early.reading,
             let found = await withTaskCancellationHandler(operation: { await reading.value }, onCancel: { reading.cancel() }),
             found.reading.window == window(of: app), found.reading.tree.nodes.first?.title == found.reading.window?.string(kAXTitleAttribute) ?? "" { shown = found }
+        try Task.checkCancellation()
         isShownEarly = shown != nil
         if shown == nil {
             do { shown = try await Self.read(app) } catch {
