@@ -56,7 +56,7 @@ public enum RequestKind {
         .union([
             "go", "visit", "watch", "listen", "join", "follow", "subscribe", "share", "call", "text", "email", "ask", "quit", "exit", "publish", "merge", "push",
             "deploy", "install", "accept", "approve", "allow", "confirm", "continue", "agree", "invite", "forward", "comment", "block", "connect",
-            "do", "try", "finish", "keep", "redo", "undo", "restart", "shut", "message", "ping", "answer", "tap", "hit", "launch", "let", "tell",
+            "do", "try", "finish", "keep", "redo", "undo", "restart", "shut", "message", "ping", "answer", "tap", "hit", "launch", "let", "tell", "say",
         ])
     private static let unlessAsking: Set<String> = ["tell", "let", "find", "try"]
     private static let politely: Set<String> = ["can", "could", "would", "will"]
@@ -84,37 +84,12 @@ public enum RequestKind {
 
     private static func clauses(of text: String) -> [[String]] { text.split(separator: ",").map { Words.normalized(String($0)) } }
 
-    private static func isOrder(_ clauses: [[String]]) -> Bool {
-        for words in clauses {
-            if words.split(whereSeparator: { $0 == "and" || $0 == "then" }).contains(where: acts) { return true }
-            if isLeadIn(words) { continue }
-            if asks(words) { return false }
-        }
-        return !clauses.allSatisfy(isLeadIn)
-    }
-
-    private static let hesitations = fillers.subtracting(openings).union(["so", "um", "uh", "well", "oh", "okay", "ok", "alright", "right", "hey", "now", "just", "and", "then", "also", "please"])
-    private static let auxiliaries: Set<String> = [
-        "is", "are", "was", "were", "am", "do", "does", "did", "should", "shall", "can", "could", "may", "might", "will", "would", "have", "has", "had",
-        "isn't", "aren't", "wasn't", "weren't", "don't", "doesn't", "didn't", "shouldn't", "can't", "couldn't", "won't", "wouldn't", "haven't", "hasn't",
-    ]
-    private static let looking = verbs.subtracting(acting).subtracting(["order"]).union(["explain", "describe", "define", "compare"])
-    private static let hedges: [[String]] = [["question"], ["wonder"], ["wondering"], ["curious"], ["idea"], ["clue"], ["not", "sure"]]
-
-    private static func asks(_ clause: [String]) -> Bool {
-        let words = Array(clause.drop(while: hesitations.contains))
-        guard let first = words.first else { return false }
-        let next = words.dropFirst().first
-        if questionStarts.contains(String(first.prefix { $0 != "'" })) || auxiliaries.contains(first) || looking.contains(first) || ["if", "whether"].contains(first) { return true }
-        if unlessAsking.contains(first), next.map(askingNext.contains) == true { return true }
-        if first == "go", next.map(["through", "over"].contains) == true { return true }
-        if placeLeads.contains(first), next.map(notAPlace.contains) == true { return true }
-        return hedges.contains { Words.appears($0, in: clause) }
-    }
+    private static func isOrder(_ clauses: [[String]]) -> Bool { !clauses.allSatisfy(isLeadIn) }
 
     private static func isLeadIn(_ words: [String]) -> Bool {
-        if words.allSatisfy({ fillers.contains($0) && !politely.contains($0) }) { return true }
-        if words.count == 1 { return !questionStarts.contains(words[0]) }
+        let content = words.filter { !fillers.contains($0) || politely.contains($0) }
+        if content.isEmpty { return true }
+        if content.count == 1 { return !questionStarts.contains(content[0]) }
         return words.count <= 4 && placeLeads.contains(words[0]) && !notAPlace.contains(words[1])
     }
 
