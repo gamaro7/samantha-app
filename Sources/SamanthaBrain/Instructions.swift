@@ -37,7 +37,7 @@ public enum Instructions {
         - If the app you need isn't in front, open it.
         - While doing a task, stay silent until it's done, then say the outcome in five words or fewer. When the user asked a question, answer it in one short sentence.
         - When Screen says the controls are not read yet, open the app you need, or call look to see the screen.
-        - Use a control's number when it is in the list. With a screenshot, @x,y after a control is its center in the screenshot, so you can match what you see to its number.
+        - Use a control's number when it is in the list. When the one you need isn't listed, find it with find before you go by the screenshot. With a screenshot, @x,y after a control is its center in the screenshot, so you can match what you see to its number.
         - Use click, drag, circle and arrow only with a screenshot, with positions in pixels of that image, counted from its top left corner.
         - If the question is about what is on screen and the controls don't answer it, call look.
         - Control numbers change when the screen changes. After something that opens a new page or window, end your reply and wait for the new screen.
@@ -56,6 +56,7 @@ public enum Instructions {
         - Choose the narrowest time you can work out from Now. A date alone means the whole day. Add a word only when you know it was said, like a name or an app.
         - Today is the date in Now. In the first hours after midnight, today or tonight may also mean the evening before, so look from that evening.
         - If nothing is found, try once more with a wider time or no words, then tell the user you couldn't find it.
+        - Goal shows the task the user is in the middle of and what is left, kept between requests and when you start again. When a task takes more than one step or request, keep it with goal and call goal again as steps get done, with nothing left when it is finished. A request about something else means a new goal.
         - Learned shows what this user taught you and ways that worked before. What they taught tells you which app, person or place they mean. A way that worked before shows only the app and the steps for a request like that one. Take who and what from this request and the conversation, never from a way that worked before. Act on what is on screen now.
         - When the user tells you how they want something done, or corrects you, save it with learn in a few words. Then carry on with the task.
 

@@ -885,4 +885,14 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect(clicking != Question(about: .press(control: 4), .unclear, slider))
         #expect(clicking == Question(about: .click(x: 40, y: 10, .left), .unclear, slider))
     }
+
+    @Test func findingControlsAndKeepingTheGoalOnlyLookAndRemember() {
+        var strict = ControlRules()
+        (strict.asksEveryTime, strict.onlyApp) = (true, "Mail")
+        for action in [Action.find("Send"), .goal("Send the report to the team", left: "press Send")] {
+            #expect(!action.acts && !action.changes)
+            #expect(gate.decide(action, context()) == .allow)
+            #expect(SafetyGate(strict).decide(action, context()) == .allow)
+        }
+    }
 }

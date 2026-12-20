@@ -110,6 +110,8 @@ public enum CommandParser {
             }
             return .success(.history(from: from, to: to, search: search))
         case "learn": return give(two(rest, filled, filled).map { .learn(when: $0, how: $1) }, "use: learn \"what the user says\" \"what to do\"")
+        case "find": return give(one(rest, filled).map(Action.find), "use: find \"words\"")
+        case "goal": return give(two(rest, filled, text).map { .goal($0, left: $1) }, "use: goal \"what the user wants\" \"what is left\"")
         case "copy", "paste", "look", "clear":
             guard rest.isEmpty else { return refuse("\(verb) takes nothing after it") }
             return .success(["copy": Action.copy, "paste": .paste, "look": .look, "clear": .clear][verb]!)

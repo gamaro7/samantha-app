@@ -12,7 +12,7 @@ public actor Computer: Hands {
     struct Shown: Sendable {
         let app: App
         let reading: Reading
-        let order: [Int]
+        var order: [Int]
     }
 
     struct Aim: Sendable {
@@ -490,7 +490,10 @@ public actor Computer: Hands {
         case .circle, .arrow, .clear, .run:
             let app = await Desktop.front ?? App(pid: 0, name: "", bundle: "", isBrowser: false, isChromium: false, isElectron: false)
             return Aim(action: action, app: app, context: plain(app, request))
-        case .look, .say, .ask, .done, .history, .learn: throw Problem("That isn't done with hands.")
+        case .find:
+            let app = try await frontApp()
+            return Aim(action: action, app: app, context: plain(app, request))
+        case .look, .say, .ask, .done, .history, .learn, .goal: throw Problem("That isn't done with hands.")
         }
     }
 
@@ -499,6 +502,20 @@ public actor Computer: Hands {
         context.isOwn = app.isSamantha
         return context
     }
+
+    private func find(_ words: String) throws -> String {
+        guard var shown else { throw Problem("Look at the screen first.") }
+        let tree = shown.reading.tree, found = tree.controls(matching: words)
+        guard !found.isEmpty else { return "Nothing in this window matches “\(words)”." }
+        let lines = found.prefix(Self.mostFound).map { index in
+            if !shown.order.contains(index) { shown.order.append(index) }
+            return Snapshot.line(tree.control(index, number: shown.order.firstIndex(of: index)! + 1, map: picture), isFocused: index == tree.focused)
+        }
+        self.shown = shown
+        return (lines + (found.count > Self.mostFound ? ["\(found.count - Self.mostFound) more match. Use more words."] : [])).joined(separator: "\n")
+    }
+
+    private static let mostFound = 100
 
     private func control(_ number: Int) throws -> (app: App, element: AXElement, around: Reading) {
         guard let shown, shown.order.indices.contains(number - 1) else { throw Problem("I don't see number \(number).") }
@@ -712,7 +729,8 @@ public actor Computer: Hands {
         case .arrow(let x, let y, let toX, let toY): await teach(.arrow(try place(x, y), try place(toX, toY)), request)
         case .clear: await endLesson()
         case .run(let command): return try await Shell.run(command)
-        case .look, .say, .ask, .done, .history, .learn: break
+        case .find(let words): return try find(words)
+        case .look, .say, .ask, .done, .history, .learn, .goal: break
         }
         return nil
     }

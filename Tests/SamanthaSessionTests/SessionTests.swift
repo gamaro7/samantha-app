@@ -628,6 +628,31 @@ private struct Stage {
         #expect(await !stage.script.asked[1].text.contains("Learned\n"))
     }
 
+    @Test func theGoalComesWithEveryRequestUntilItIsFinishedAndOutlivesTheApp() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "samantha goal \(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appending(path: "Lessons.json"), lessons = Lessons(file: file)
+        let first = [#"goal "Send Ana the report" "attach the file, then press Send""#, #"done "Written""#].joined(separator: "\n")
+        let last = [#"goal "Send Ana the report" """#, #"done "Sent""#].joined(separator: "\n")
+        let stage = Stage([first, #"done "Attached""#, last], lessons: lessons)
+        await stage.session.typed("Write the report to Ana")
+        await stage.until("the goal") { await lessons.goal != nil }
+        await stage.until("the end") { await stage.log.status?.isWorking == false }
+        #expect(await Lessons(file: file).goal == Goal(goal: "Send Ana the report", left: "attach the file, then press Send"))
+        await stage.until("the first words") { await stage.mouth.said.count == 1 }
+        await stage.speakAll(1)
+        await stage.state(.listening)
+        await stage.session.typed("Attach the file")
+        await stage.until("the second request") { await stage.script.asked.count == 2 }
+        #expect(await stage.script.asked[1].text.contains("Goal\nSend Ana the report\nLeft: attach the file, then press Send"))
+        await stage.until("the second words") { await stage.mouth.said.count == 2 }
+        await stage.speakAll(1)
+        await stage.state(.listening)
+        await stage.session.typed("Now send it")
+        await stage.until("finished") { await lessons.goal == nil }
+        #expect(await Lessons(file: file).goal == nil)
+    }
+
     @Test func passwordsAreNeverKeptInHistoryOrLearned() async throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "samantha secrets \(UUID().uuidString)", directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: folder) }

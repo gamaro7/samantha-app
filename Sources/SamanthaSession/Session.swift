@@ -795,7 +795,7 @@ public actor Session {
 
         let input = TurnInput(
             instructions: instructions, history: memory.messages + now.rounds,
-            text: Snapshot.turn(now.request.said, on: screen, results: now.results, at: .now, learned: learned), screenshot: picture.map { .init(jpeg: $0.jpeg) },
+            text: Snapshot.turn(now.request.said, on: screen, results: now.results, at: .now, learned: learned, goal: now.rounds.isEmpty ? await lessons?.goal?.written ?? "" : ""), screenshot: picture.map { .init(jpeg: $0.jpeg) },
             isSmart: now.limits.needsSmart, tools: tools)
         let asked = Snapshot.turn(now.request.said, on: place, results: now.results, at: .now, learned: learned)
         now.results = []
@@ -880,12 +880,13 @@ public actor Session {
             case .history(let from, let to, let search):
                 note(action.line, await lookUp(from, to, search))
                 return .again(isLookAsked: false)
+            case .goal(let goal, let left):
+                guard let lessons = mayKeep("\(goal) \(left)", action.line) else { return nil }
+                await lessons.keep(goal: goal, left: left)
+                note(action.line, left.isEmpty ? "finished" : "kept")
+                return nil
             case .learn(let when, let how):
-                guard let lessons else { note(action.line, "failed. Nothing can be kept here."); return nil }
-                guard work?.isSecret != true, !Secret.isPrivate("\(when) \(how)") else {
-                    note(action.line, "failed. Passwords and codes are never kept.")
-                    return nil
-                }
+                guard let lessons = mayKeep("\(when) \(how)", action.line) else { return nil }
                 await lessons.teach(when: when, how: how)
                 happened(.did, action.did(on: nil), detail: how)
                 note(action.line, "saved")
@@ -959,6 +960,12 @@ public actor Session {
     }
 
     static let shownMoments = 60
+
+    private func mayKeep(_ text: String, _ line: String) -> Lessons? {
+        let problem = lessons == nil ? "Nothing can be kept here." : work?.isSecret == true || Secret.isPrivate(text) ? "Passwords and codes are never kept." : nil
+        if let problem { work?.results.append(Snapshot.result(of: line, "failed. \(problem)")) }
+        return problem == nil ? lessons : nil
+    }
 
     private func fitting(_ said: String) async -> String {
         guard let lessons, !said.isEmpty else { return "" }

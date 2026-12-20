@@ -21,6 +21,7 @@ public enum Action: Equatable, Sendable {
     case wait(milliseconds: Int)
     case write(app: String, text: String, send: Bool)
     case look
+    case find(String)
     case say(String)
     case ask(String)
     case done(String)
@@ -31,6 +32,7 @@ public enum Action: Equatable, Sendable {
     case run(String)
     case history(from: String, to: String, search: String)
     case learn(when: String, how: String)
+    case goal(String, left: String)
 }
 
 public struct KeyCombo: Equatable, Hashable, Sendable {

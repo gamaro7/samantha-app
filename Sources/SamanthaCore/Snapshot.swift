@@ -59,27 +59,30 @@ public struct Snapshot: Equatable, Sendable {
             lines.append(Self.noControls)
         } else {
             lines.append(unlisted > 0 ? "Controls (\(unlisted) more not listed):" : "Controls:")
-            lines += controls.prefix(Self.maxControls).map { control in
-                var line = "#\(control.number) \(control.role) \(Self.quote(control.label, Self.maxLabel))"
-                if let value = control.value, !value.isEmpty { line += " = \(Self.quote(value, Self.maxValue))" }
-                if !control.isEnabled { line += " off" }
-                if control.number == focused { line += " focused" }
-                if let at = control.at { line += " @\(at.x),\(at.y)" }
-                return line
-            }
+            lines += controls.prefix(Self.maxControls).map { Self.line($0, isFocused: $0.number == focused) }
         }
         return lines.joined(separator: "\n")
     }
 
+    public static func line(_ control: Control, isFocused: Bool = false) -> String {
+        var line = "#\(control.number) \(control.role) \(quote(control.label, maxLabel))"
+        if let value = control.value, !value.isEmpty { line += " = \(quote(value, maxValue))" }
+        if !control.isEnabled { line += " off" }
+        if isFocused { line += " focused" }
+        if let at = control.at { line += " @\(at.x),\(at.y)" }
+        return line
+    }
+
     static let noControls = "Controls: none found"
+    static let partial = "Only part of this window could be read, because the app stopped answering."
     static func screenshot(_ size: (width: Int, height: Int)) -> String { "Screenshot: \(size.width) x \(size.height) pixels" }
     public static func pictureOnly(_ size: (width: Int, height: Int)) -> String { screenshot(size) + "\n" + noControls }
-    static let partial = "Only part of this window could be read, because the app stopped answering."
 
     public var place: String { "App: \(Self.quote(app, Self.maxLabel)), window: \(Self.quote(window, Self.maxLabel))" }
 
-    public static func turn(_ request: String, on screen: String, results: [String] = [], at time: Date? = nil, learned: String = "") -> String {
+    public static func turn(_ request: String, on screen: String, results: [String] = [], at time: Date? = nil, learned: String = "", goal: String = "") -> String {
         var parts = time.map { ["Now\n\(LocalTime.now($0))"] } ?? []
+        if !goal.isEmpty { parts.append("Goal\n\(goal)") }
         if !learned.isEmpty { parts.append("Learned\n\(learned)") }
         parts.append("Screen\n\(screen)")
         if !results.isEmpty { parts.append("Results\n\(results.joined(separator: "\n"))") }

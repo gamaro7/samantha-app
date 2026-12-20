@@ -13,6 +13,13 @@ public struct Lesson: Codable, Equatable, Identifiable, Sendable {
     }
 }
 
+public struct Goal: Codable, Equatable, Sendable {
+    public let goal: String
+    public let left: String
+
+    var written: String { "\(goal)\nLeft: \(left)" }
+}
+
 public actor Lessons {
     static let learnedKept = 100
     static let stepsKept = 8
@@ -21,10 +28,20 @@ public actor Lessons {
 
     private let file: URL
     private var kept: [Lesson]
+    private let goalFile: URL
+    public private(set) var goal: Goal?
 
     public init(file: URL) {
         self.file = file
         kept = OwnFile.read([Lesson].self, from: file) ?? []
+        goalFile = file.deletingLastPathComponent().appending(path: "Goal.json")
+        goal = OwnFile.read(Goal.self, from: goalFile)
+    }
+
+    public func keep(goal: String, left: String) {
+        let goal = Self.trimmed(goal), left = Self.trimmed(left)
+        self.goal = goal.isEmpty || left.isEmpty ? nil : Goal(goal: goal, left: left)
+        OwnFile.write(self.goal, to: goalFile)
     }
 
     public var all: [Lesson] { kept.sorted { ($0.isTaught ? 1 : 0, $0.at) > ($1.isTaught ? 1 : 0, $1.at) } }

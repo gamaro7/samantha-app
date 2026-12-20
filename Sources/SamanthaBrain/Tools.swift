@@ -43,6 +43,7 @@ enum Tools {
         Tool(name: "ask", about: "Ask the user a question, then end your reply.", fields: [Field(name: "question", kind: .text, about: "The question, spoken aloud")]),
         Tool(name: "done", about: "The task is finished.", fields: [Field(name: "summary", kind: .text, about: "Said to the user when you said nothing else. The result in a few words, or the answer when they asked something, like what the message says")]),
         Tool(name: "look", about: "Get a screenshot of the screen, then end your reply."),
+        Tool(name: "find", about: "Search every control in the window, also those not listed, and get the ones that match with numbers you can use.", fields: [Field(name: "words", kind: .text, about: "Words that must all appear in the control's name or value, like message or send")]),
         Tool(name: "press", about: "Press a control.", fields: [control]),
         Tool(name: "type", about: "Write in a field. A one-line field is replaced. In a text area the text goes in at the cursor and what is there stays, so write only what is new. To add a line at the end, call key with cmd+down first and begin the text with a new line.", fields: [control, Field(name: "text", kind: .text, about: "What to write")]),
         Tool(name: "select", about: "Choose from a menu or list.", fields: [control, Field(name: "option", kind: .text, about: "The option to choose")]),
@@ -85,6 +86,10 @@ enum Tools {
         Tool(name: "learn", about: "Remember how this user wants something done, when they teach or correct you.", fields: [
             Field(name: "when", kind: .text, about: "What the user says, like text Ana or my list"),
             Field(name: "how", kind: .text, about: "What to do, like use WhatsApp, or the Shopping note in Notes"),
+        ]),
+        Tool(name: "goal", about: "Keep the user's goal and what is left, when a task takes more than one step or one request. Call it again as steps get done, and with nothing left when it is finished.", fields: [
+            Field(name: "goal", kind: .text, about: "What the user wants in the end, like send Ana the report"),
+            Field(name: "left", kind: .text, about: "What is still to do, like press Send. Empty when it is finished"),
         ]),
     ]
 
@@ -169,6 +174,8 @@ enum Tools {
         case "run": text("command").map(Action.run)
         case "learn": text("when").flatMap { when in text("how").map { .learn(when: when, how: $0) } }
         case "history": text("from").flatMap { from in text("to").map { .history(from: from, to: $0, search: text("search") ?? "") } }
+        case "find": text("words").map(Action.find)
+        case "goal": text("goal").map { .goal($0, left: text("left") ?? "") }
         default: nil
         }
     }
@@ -203,6 +210,8 @@ enum Tools {
         case .circle(let x, let y, let radius): ("circle", ["x": x, "y": y, "radius": radius])
         case .run(let command): ("run", ["command": command])
         case .learn(let when, let how): ("learn", ["when": when, "how": how])
+        case .find(let words): ("find", ["words": words])
+        case .goal(let goal, let left): ("goal", ["goal": goal, "left": left])
         case .history(let from, let to, let search): ("history", ["from": from, "to": to].merging(search.isEmpty ? [:] : ["search": search]) { $1 })
         }
     }

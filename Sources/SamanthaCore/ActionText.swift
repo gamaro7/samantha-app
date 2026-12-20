@@ -38,6 +38,8 @@ extension Action {
         case .run(let command): "run \(quote(command))"
         case .history(let from, let to, let search): "history \(from) \(to)" + (search.isEmpty ? "" : " \(quote(search))")
         case .learn(let when, let how): "learn \(quote(when)) \(quote(how))"
+        case .find(let words): "find \(quote(words))"
+        case .goal(let goal, let left): "goal \(quote(goal)) \(quote(left))"
         }
     }
 
@@ -107,6 +109,8 @@ extension Action {
         case .slide(let control, let percent): both("Setting", "Set", "\(name(control)) to \(Action.percent(percent))")
         case .read: both("Reading", "Read the screen")
         case .look: both("Looking", "Looked at the screen")
+        case .find(let words): both("Looking for", "Looked for", "“\(words.cut(to: 40))”")
+        case .goal: both("Noting the goal", "Noted the goal")
         case .copy: both("Copying", "Copied")
         case .paste: both("Pasting", "Pasted")
         case .open(let name): both("Opening", "Opened", name)

@@ -148,6 +148,23 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
         #expect(screen.snapshot(app: "", window: "", area: window).snapshot.controls.map(\.label) == ["Save"])
     }
 
+    @Test func findSearchesEveryControlAlsoThoseNotListed() {
+        let screen = tree {
+            let top = $0.add(node("AXWindow", "Chat", frame: window))
+            for number in 1...(Snapshot.maxControls * 2) { $0.add(node("AXButton", "Reply \(number)"), to: top) }
+            $0.add(node("AXTextArea", "Message input"), to: top)
+            $0.add(node("AXStaticText", "message history"), to: top)
+            $0.add(node("AXButton", "Send"), to: top)
+        }
+        let listed = screen.snapshot(app: "Chat", window: "Chat", area: window).snapshot.controls.map(\.label)
+        #expect(!listed.contains("Message input"))
+        #expect(screen.controls(matching: "message").map(screen.label) == ["Message input"])
+        #expect(screen.controls(matching: "MESSAGE input").map(screen.label) == ["Message input"])
+        #expect(screen.controls(matching: "send").map(screen.label) == ["Send"])
+        #expect(screen.controls(matching: "Reply 1999").count == 1)
+        #expect(screen.controls(matching: "nothing like it").isEmpty && screen.controls(matching: " ").isEmpty)
+    }
+
     @Test func aWindowReadOnlyInPartSaysSo() {
         var screen = tree { $0.add(node("AXWindow", "Notes", frame: window)) }
         #expect(!screen.snapshot(app: "Notes", window: "Notes", area: window).snapshot.text.contains(Snapshot.partial))

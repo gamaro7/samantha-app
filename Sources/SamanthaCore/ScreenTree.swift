@@ -266,6 +266,22 @@ public struct ScreenTree: Sendable {
         return nil
     }
 
+    public func control(_ index: Int, number: Int, map: ScreenMap?) -> Snapshot.Control {
+        let frame = nodes[index].frame, spot = frame.isEmpty ? nil : map?.pixel(CGPoint(x: frame.midX, y: frame.midY))
+        return Snapshot.Control(number, role(index), label(index), value: shown(index), isEnabled: nodes[index].isEnabled, at: spot.map { .init(x: $0.x, y: $0.y) })
+    }
+
+    public func controls(matching words: String) -> [Int] {
+        let wanted = Words.normalized(words)
+        guard !wanted.isEmpty else { return [] }
+        return nodes.indices.filter { index in
+            let role = role(index)
+            guard Self.pressable.contains(role) || Self.fields.contains(role) || ["row", "cell", "image"].contains(role) && !label(index).isEmpty else { return false }
+            let text = Words.normalized([label(index), role, shown(index) ?? ""].joined(separator: " ")).joined(separator: " ")
+            return wanted.allSatisfy(text.contains)
+        }
+    }
+
     public func snapshot(app: String, window: String, area: CGRect, map: ScreenMap? = nil) -> (snapshot: Snapshot, order: [Int]) {
         let top = nodes.indices.last { nodes[$0].role == "AXSheet" }
         var strong: [Int] = [], weak: [Int] = [], places: [Int: Int] = [:], text = Hasher()
@@ -292,10 +308,7 @@ public struct ScreenTree: Sendable {
         if let focused, strong.contains(focused), !chosen.contains(focused) { chosen[chosen.count - 1] = focused }
         chosen.sort { places[$0]! < places[$1]! }
         if let page { chosen.append(page) }
-        let controls = chosen.enumerated().map { number, index in
-            let frame = nodes[index].frame, spot = frame.isEmpty ? nil : map?.pixel(CGPoint(x: frame.midX, y: frame.midY))
-            return Snapshot.Control(number + 1, role(index), label(index), value: shown(index), isEnabled: nodes[index].isEnabled, at: spot.map { .init(x: $0.x, y: $0.y) })
-        }
+        let controls = chosen.enumerated().map { control($1, number: $0 + 1, map: map) }
         let number = focused.flatMap(chosen.firstIndex(of:)).map { $0 + 1 }
         var snapshot = Snapshot(app: app, window: window, focused: number, controls: controls)
         snapshot.unlisted = strong.count + weak.count - chosen.count + (page == nil ? 0 : 1)

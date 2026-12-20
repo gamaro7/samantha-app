@@ -35,6 +35,9 @@ import Testing
         ("circle 5 6 70", .circle(x: 5, y: 6, radius: 70)),
         ("arrow 1 2 3 4", .arrow(fromX: 1, fromY: 2, toX: 3, toY: 4)),
         (#"run "ls -la""#, .run("ls -la")),
+        (#"find "message input""#, .find("message input")),
+        (#"goal "Send Ana the report" "press Send""#, .goal("Send Ana the report", left: "press Send")),
+        (#"goal "Send Ana the report" """#, .goal("Send Ana the report", left: "")),
         ("history 2026-03-02 2026-03-02", .history(from: "2026-03-02", to: "2026-03-02", search: "")),
         (#"history 2026-03-01T22:00 2026-03-02T07:30 "Ana""#, .history(from: "2026-03-01T22:00", to: "2026-03-02T07:30", search: "Ana")),
     ])
