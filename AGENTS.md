@@ -12,7 +12,7 @@ A standalone, open-source voice agent for the Mac, in native Swift. It listens w
 - **An experiment gets a set number of rounds.** Before trying a new way, say how many measured rounds it gets. When they're used and it still trails the current way, stop and show the user the numbers.
 - **This repo is public.** Nothing personal or secret goes in a file tracked by git: no names, email addresses, home-folder paths, account names, keys or personal settings. The copyright line in `LICENSE` and the README's link to the original Samantha repo are the only exceptions.
 - **Public docs state the current design only.** Not what a security rule used to be, why it changed, or what is still weak.
-- **Scan before every push** for secrets and personal details. Keep personal search terms in an ignored `*.local.txt` file, never in the scan script itself.
+- **Scan before every push** for secrets and personal details. Keep personal search terms in the ignored `scan-terms.local.txt`, never in the scan script itself.
 - **The old repo is read only.** Use it as a reference and change nothing in it.
 - **Every action goes through `SafetyGate`,** including instant commands. Don't add a way around it.
 - **The safety gate tests come first.** A new kind of action, or a change to what the AI may do, gets its gate tests before the code, and is tried in `FixtureApp` before any real app.
@@ -29,7 +29,7 @@ A standalone, open-source voice agent for the Mac, in native Swift. It listens w
 - The DeepSeek API key, or any other AI key. The user pastes it into Samantha's AI settings themselves. Never ask for it in chat.
 - The Keychain approval for the signing certificate, and macOS permissions
 - Any target that is missed or needs to change
-- Sign-off of the profiles and the design
+- Any change to the built-in profiles or the design
 - Publishing a release
 - Removing leftovers of the old version
 - Any change to the old repo

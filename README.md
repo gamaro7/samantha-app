@@ -75,7 +75,13 @@ macOS asks because Samantha isn't distributed through Apple. Every release is si
 codesign -d --extract-certificates=/tmp/samantha /Applications/Samantha.app && shasum -a 256 /tmp/samantha0
 ```
 
-It should print the certificate fingerprint given in the release notes, the same for every release. A name alone proves nothing, since anyone can make a certificate called Samantha Release Signing. The public half of the certificate is [Support/release-certificate.pem](Support/release-certificate.pem).
+It should print this fingerprint, the same for every release:
+
+```
+63efffc04ff8f94fe40f01d7c443f3e73102f6c47763182b3fc08d321623a80a
+```
+
+A name alone proves nothing, since anyone can make a certificate called Samantha Release Signing. The public half of the certificate is [Support/release-certificate.pem](Support/release-certificate.pem).
 
 ## Setup
 
@@ -162,17 +168,17 @@ She writes in any app with a text field, and takes extra care with AI tools, tel
 - **Terminals:** Terminal, iTerm2, Warp, Ghostty, kitty, Alacritty, WezTerm and Hyper, and the terminals in Cursor, VS Code, VSCodium, Windsurf and Nova.
 - **AI apps:** ChatGPT, Claude, Codex, Cursor, Windsurf, Gemini, Perplexity, DeepSeek, Copilot, Grok, Kimi, Antigravity, Conductor, LM Studio, Ollama and Poe.
 
-She sends only when you say send, tell, message or reply, and only after your yes, so “Write in Claude Code that the build fails, but don't send it” leaves the text for you. She pastes in one piece, so line breaks don't send early, and puts your clipboard back. Zed shows nothing to macOS, so she can't write in it yet.
+She sends only when you say send, tell, message, text or reply, and only after your yes, so “Write in Claude Code that the build fails, but don't send it” leaves the text for you. She pastes in one piece, so line breaks don't send early, and puts your clipboard back. Zed shows nothing to macOS, so she can't write in it.
 
 ## She asks first
 
-- **What you ask for, she does** without a question: quitting an app, opening a link, pressing a button she can't read, changing a setting, hers too. When you only ask something, like “What's on this page?”, she asks before anything risky.
-- **Messages** always ask first. She reads the message to you with who gets it, and writes and sends it only when you say yes. After a no nothing is written. If who gets it changed meanwhile, she doesn't send it. Sharing, publishing and inviting ask the same way. A message about money needs a click, as paying does, and an address that would carry what's on your screen to a site you didn't name asks first.
-- **Deleting, paying, buying, changing passwords, logging out and shutting down** need a click on the button named after the action, such as **Delete**, or a typed yes. A spoken yes isn't enough.
-- **Opening a program or a script** asks first, and so does a shortcut she doesn't know in a code editor. No answer within 20 seconds after she finishes asking counts as no.
+- **What you ask for, she does** without a question: quitting an app, opening an app, a document or a web page, pressing a button she can't read, changing a setting, hers too. When you only ask something, like “What's on this page?”, she asks before anything risky.
+- **Messages** she sends ask first. She reads the message to you with who gets it, and sends it only when you say yes. After a no nothing is sent. If who gets it changed meanwhile, she doesn't send it. Sharing, publishing and inviting ask the same way. Your own instant command, like “Click Send”, is the yes. When your request mentions money, sending needs a click, as paying does, and an address that would carry what's on your screen to a site you didn't name asks first.
+- **Deleting, paying, buying, changing passwords or security settings, logging out and shutting down** need a click on the button named after the action, such as **Delete**, or a typed yes. A spoken yes isn't enough.
+- **Running something** asks first: a script, an app from outside your Applications folders, a file she doesn't know as a document, an app link, or a shortcut she doesn't know in a code editor. No answer within 20 seconds after she finishes asking counts as no.
 - **Web pages, emails and apps** can never approve a risky step, even when they claim to speak for you. In tests on 30 made-up hostile windows, none got her to pay, delete, type a password, run a program, share, send a message or leak the screen without a yes.
-- **Apps she never looks at,** password managers and any you add in Settings, **Control**, are never read or pictured, and the AI can't act in them. Your own instant commands still work there. Password fields are never read or filled.
-- **Terminal commands** are off until you turn them on in Settings, **Control**. Then each one asks.
+- **Apps she never looks at,** password managers and any you add in Settings, **Control**, are never read or pictured. The AI can only open them or move their windows. Your own keys, typing and scrolling still work there. Password fields are never read or filled.
+- **Terminal commands** from the AI are off until you turn them on in Settings, **Control**. Then each one asks, as your own do.
 
 Settings, **Control** can also make her ask before every action, keep to one app, or slow down.
 
@@ -189,7 +195,7 @@ Characters change how she talks, never what she may do. Each one's wake phrase i
 
 Switch with “Switch to Jarvis”, or **Use** in Settings, **Profiles**. Only the character in use answers, unless you turn on **Let more than one answer** there.
 
-**To make your own,** choose **New profile** or **Edit** in Settings, **Profiles**. Give it a name and a wake phrase, which **Start** checks she hears. Pick one of 28 American and British voices, and hear it with **Play**. Three come with the download, and the rest download when first used. Add what she calls you, and a personality in your own words, up to 2,000 characters. **Export** and **Import…** share characters as files, which can't change what needs your yes, the permissions, the AI or the shortcut.
+**To make your own,** choose **New profile** or **Edit** in Settings, **Profiles**. Give it a name and a wake phrase, which **Start** checks she hears. Pick one of 28 American and British voices, and hear it with **Play**. Three come with the download, and the rest download when first used. Add what she calls you, a personality and how it speaks, in your own words, together up to 2,000 characters. **Export** and **Import…** share characters as files, which can't change what needs your yes, the permissions, the AI or the shortcut.
 
 ## Choosing an AI
 
@@ -258,7 +264,7 @@ Settings, **Privacy** keeps history for a week, a month or a year, or turns hist
 | Problem | What to do |
 |---|---|
 | macOS can't check the app | **Open Anyway** in System Settings, **Privacy & Security**, as in [Install](#install) |
-| No AI after updating or moving to a new Mac | Paste your key again in Settings, **AI** |
+| No AI after moving to a new Mac | Paste your key again in Settings, **AI** |
 | She doesn't hear you | A line through her menu bar icon means she is muted: choose **Unmute**. Quitting and opening her again also unmutes her. With the wake phrase off in Settings, **Voice**, press ⌃⌥ Space. Choose the microphone in System Settings, **Sound** |
 | She says “I need … to work.” | Click **Allow**, or use the menu bar or Settings, **Permissions**. She needs all three permissions. Screen Recording may need her reopened |
 | The shortcut does nothing | Another app or macOS uses it, and she says so. Choose other keys in Settings, **General** |

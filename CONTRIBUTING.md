@@ -35,10 +35,10 @@ Commit with your GitHub noreply address. The scan refuses any other.
 | `Sources/SamanthaTesting` | The simulated Mac, the scenarios, and the hostile web pages and messages shared by the tests and the benchmarks |
 | `Sources/samantha-bench` | The developer tool that measures her, described in [BENCHMARKS.md](BENCHMARKS.md) |
 | `Sources/FixtureApp` | A small app that the end-to-end tests click and type in |
-| `Tests` | The tests, one target for each module they cover |
+| `Tests` | The tests, by module. `SamanthaAppTests` also covers `SamanthaSpeech` |
 | `Profiles` | Samantha, Jarvis and Alfred |
 | `Support` | The app's property lists, entitlements and icon, the disk image layout, and the public half of the release certificate |
-| `scripts` | Signing certificates for local builds and releases, and the scan for secrets and personal details |
+| `scripts` | Signing certificates for local builds and releases, the scan for secrets and personal details, and tagging a release |
 
 `make art` redraws the README pictures, the icon and the disk image background with the app's own code.
 
@@ -49,4 +49,4 @@ Commit with your GitHub noreply address. The scan refuses any other.
 - **Thinking.** The AI gets the request, the screen and the conversation, and answers with tool calls: press, type, select, scroll, drag, open, write to another app, point, look back in history, learn. The instructions and tools come first in every request, so the providers can cache them and each step costs less.
 - **Acting.** Every action, including instant commands, passes `SafetyGate` before it happens. Clicks and keys reach the app through macOS, as if you made them. Her own input is marked, so she can tell it from yours.
 - **Speaking.** Kokoro speaks each sentence as soon as the AI writes it, in a separate helper process, `samantha-voice`, so a problem with the voice can't take the app down. If the helper stops, the app starts it again and the Mac's own voice fills in.
-- **Files.** The speech models are pinned by commit and checked by SHA-256 as they download, into `~/Library/Application Support/Samantha/Models`. History, notes, what she learned and your own profiles live beside them in `~/Library/Application Support/Samantha`. Core ML keeps compiled models in `~/Library/Caches`, under the app's and the helper's names. **Delete my data** removes all of it.
+- **Files.** The speech models are pinned by commit and checked by SHA-256 as they download, into `~/Library/Application Support/Samantha/Models`. History, notes, what she learned and your own profiles live beside them in `~/Library/Application Support/Samantha`. Core ML keeps compiled models in `~/Library/Caches`, under the app's bundle identifier and the helper's name. **Delete my data** removes all of it.

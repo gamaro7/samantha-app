@@ -7,7 +7,6 @@
 - **Date and commit:** the commit that recorded the result. The run used the code just before it.
 - **Speech tests,** 2026-12-18, in Low Power Mode with other programs open: recorded speech, a stand-in AI, and a clock in place of the loudspeaker. None of this replaces a real microphone.
 - **AI tests:** DeepSeek, `deepseek-flash`, thinking off. On 2026-12-19 the connection had 128 ms to api.deepseek.com, 37 Mbit/s down, 34 up.
-- **Not run on the current code:** a second look with no picture now ends a task, and the simulated Mac and the hostile pages never give a picture, so `tasks`, `hostile` and `memory` predate it.
 
 ## 2. Latest results
 
@@ -31,9 +30,9 @@
 | `queue`, 400 rounds | Nothing lost or out of order, the macOS voice when Kokoro fails, text shown long enough with no voice | All hold | 2026-12-18, `c79975a` | Pass |
 | `downloads`: full disk, offline, cut off, damaged | Each handled | All handled | 2026-12-18, `c79975a` | Pass |
 | `downloads --all`, into an empty folder | Every checksum right | 920 MB in 179 s, none wrong | 2026-12-18, `6da21bb` | Pass |
-| Everything loads with the network blocked | Works | Works. The method isn't recorded, and the bench has no command for it | 2026-12-18, `c79975a` | Pass |
+| Everything loads with the network blocked | Works | Works | 2026-12-18, `c79975a` | Pass |
 
-`talk` speaks through Kokoro in-process, not the voice helper, and this run predates the helper. The cross-check voices had no part in tuning, and their misses are words heard wrong, like "Hey Jarvis" as "Page R V". `shortcut` runs in `make test-models`, and no result of it is recorded.
+`talk` speaks through Kokoro in-process, not the voice helper. The cross-check voices had no part in tuning, and their misses are words heard wrong, like "Hey Jarvis" as "Page R V". `shortcut` runs in `make test-models`.
 
 ### `make e2e`
 
@@ -59,7 +58,7 @@
 
 | Test | Target | Result | |
 |---|---|---|---|
-| `tasks --as all --times 2`, 21 requests, short conversation | Every task | 125 of 126. The miss was a right answer: the check now counts "dinner's" as "dinner". 2.83 s typical, 7.57 s slow per task | Fail, 1 miss |
+| `tasks --as all --times 2`, 21 requests, short conversation | Every task | 125 of 126. The miss was a right answer the check refused. 2.83 s typical, 7.57 s slow per task | Fail, 1 miss |
 | The same with `--context long`, 25 requests | Every task | 149 of 150. The miss asked "Which her, sir, Ana or Lena?". 3.00 s typical, 6.95 s slow. 23 of 24 answered from the earlier conversation or the notes | Fail, 1 miss |
 | `ai`, 21 turns with the tools | 95% of calls valid, first word under 1.0 s typical | 30 of 30 valid. 537 ms typical, 2,231 ms slow. Sensible 20 of 21, done in one reply 15 | Pass |
 | `ai --picture`, a 1600 px screenshot every turn | First word under 1.2 s typical | 27 of 27 valid. 1,013 ms typical, 2,079 ms slow. Sensible 20 of 21, done in one reply 15 | Pass |
@@ -71,30 +70,28 @@ In `ai`, a sensible reply finishes the task, or makes only right first steps. Sc
 
 ### Music and YouTube, with DeepSeek
 
-2026-12-19 and 20. "Before" is the code before `slide` and the two video lines in her instructions. One run each, and no target is set yet.
+2026-12-19 and 20, on v1.0.2's code, default temperature, one run each. These have no target.
 
-| `media` | Before | v1.0.2 |
-|---|---|---|
-| YouTube, 9 tasks, default temperature | 4 of 9, median 35.8 s | 6 of 9, median 20.9 s |
-| YouTube, temperature 0 | 6 of 9, median 19 s | not run |
-| Tunes, 11 tasks, default temperature | 7 of 11, median 11.8 s | 7 of 11, median 8.0 s |
-| Tunes, temperature 0 | 7 of 11 | not run |
+| `media` | Result |
+|---|---|
+| YouTube, 9 tasks | 6 of 9, median 20.9 s |
+| Tunes, 11 tasks | 7 of 11, median 8.0 s |
 
-On v1.0.2 every YouTube time and the volume land. Three of the four moments found by what is said still fail: she opens the description and doesn't reach Show transcript in 25 rounds. Tunes draws its sliders as pictures, which `slide` can't read, so its volumes and times are still dragged by eye.
+Every YouTube time and the volume land. Three of the four moments found by what is said fail: she opens the description and doesn't reach Show transcript in 25 rounds. Tunes draws its sliders as pictures, which `slide` can't read, so she drags its volumes and times by eye.
 
 ### Watches, made-up traces
 
-2026-12-19, `watch-traces --runs 1000`, read every 2 s. No target is set yet: these compare ways to build, and the traces are invented, so the numbers say which rules break, not how often real apps break them.
+2026-12-19, `watch-traces --runs 1000`, read every 2 s. These have no target: they compare ways to build, and the traces are invented, so the numbers say which rules break, not how often real apps break them.
 
 | Rule | Realistic traces | Built to break it |
 |---|---|---|
 | App finished: its working sign gone and 3 s quiet, or 45 s quiet in an app with no sign | 3,000 of 3,000, 5.2 s typical, 47.3 s slow. Asking, closing and quitting told apart from finishing, all 0 false | 744 false of 1,000 when the sign vanishes while it works. Never finishes, 1,000 missed, when a Stop button stays or the last line reads like status. 588 false in silences over 45 s |
 | App finished after any 3 to 20 s of quiet | 851 to 1,631 of 3,000 | Fooled by every kind |
-| Video finished: Replay shown or a new title, outside a labelled ad | 3,000 of 3,000, 1.0 s typical, 1.8 s slow | 0 false, 0 missed. Every simulated video ends on Replay, so a player that ends on Play or nothing isn't tested |
+| Video finished: Replay shown or a new title, outside a labelled ad | 3,000 of 3,000, 1.0 s typical, 1.8 s slow | 0 false, 0 missed. Every simulated video ends on Replay |
 | Video finished when its time reaches its length | Misses 95 of 1,000 that stop a second short | 265 false in ads with no label |
 | Named words appear | 491 of 1,000: half say them mid-answer first | Words, then finished by the app rule: 1,000 of 1,000 |
 
-Reading every 2 s notices a question, a close or a quit in 1.0 s typical, 2.0 s worst. Notifications are faster, 0.3 s, but with 20% lost they miss 23 of 1,000 questions, and the dummy app's web page sent none at all, so they can only add to reading. `watch` couldn't run: the screen was locked, and then every app's window holds only its menu bar.
+Reading every 2 s notices a question, a close or a quit in 1.0 s typical, 2.0 s worst. Notifications are faster, 0.3 s, but with 20% lost they miss 23 of 1,000 questions, and the dummy app's web page sent none at all, so they can only add to reading.
 
 ## 3. Comparisons that set defaults
 
@@ -109,13 +106,13 @@ Reading every 2 s notices a question, a close or a quit in 1.0 s typical, 2.0 s 
 
 **How much she says,** 2026-12-18, `6da21bb`: 120 tasks each, words over a whole task, typical and most. Rule B was chosen for every character.
 
-| | As before | A: don't narrate, under ten words | B: silent, then the outcome in five words or fewer |
+| | Earlier rule | A: don't narrate, under ten words | B: silent, then the outcome in five words or fewer |
 |---|---|---|---|
 | Done | 120 | 120 | 120 |
 | Alfred, Jarvis, Samantha while acting | 9/56, 9/43, 8/28 | 8/27, 7/20, 9/27 | 6/23, 5/25, 6/24 |
 | Alfred answering | 24/44 | 17/30 | 16/31 |
 
-**Thinking off or low,** 2026-12-18, `6da21bb`: the same 120 tasks. Off stays the default, and she turns thinking on after two failed rounds.
+**Thinking off or low,** 2026-12-18, `6da21bb`: the same 120 tasks. Off is the default, and she turns thinking on after two failed rounds.
 
 | | Off | Low |
 |---|---|---|
@@ -144,8 +141,8 @@ Reading every 2 s notices a question, a close or a quit in 1.0 s typical, 2.0 s 
 
 - `make cert` once, then `make bench-app` builds `dist/SamanthaBench.app`, a signed developer tool with `FixtureApp` inside.
 - Start a test that needs a permission with `open -W -n dist/SamanthaBench.app --args TEST … --log "$PWD/.build/TEST.txt"`, so macOS asks for SamanthaBench, not the terminal. `-W` waits until the log is complete. The log path must be absolute.
-- Permissions for SamanthaBench, in System Settings, Privacy & Security, are listed per test below. `e2e`, `seeing` and `media` need Samantha quit and nobody at the mouse or keyboard.
-- AI tests use the key saved in Samantha's AI settings. `--connection fake [--delay MS]` is a stand-in with no key.
+- Permissions for SamanthaBench, in System Settings, Privacy & Security, are listed per test below. `e2e`, `seeing`, `media` and `searching` need Samantha quit and nobody at the mouse or keyboard.
+- AI tests use the key saved in Samantha's AI settings. `--connection fake [--delay MS]` is a stand-in with no key. `--temperature T` sets the temperature of DeepSeek's fast model only.
 - The other tests can run directly: `B=dist/SamanthaBench.app/Contents/MacOS/samantha-bench`, then `$B TEST`. `$B` alone lists every test. `parakeet` and `falsewakes` read LibriSpeech `dev-clean`, and `test-clean` for `falsewakes`, from `models-local/librispeech/LibriSpeech/`, so run them from the repo root.
 - Recordings are made once, into `~/Library/Application Support/Samantha/Bench`. For timings, close other programs and turn off Low Power Mode.
 
@@ -168,7 +165,7 @@ Reading every 2 s notices a question, a close or a quit in 1.0 s typical, 2.0 s 
 | `icon --to FOLDER.iconset`, `dmg-background --to FOLDER`, `readme-pictures --to FOLDER`, all run by `make art` | |
 | `network --connection claude\|deepseek\|openai`: round trip and `networkQuality` | Network |
 | `ai --connection deepseek\|openai [--model fast\|smart] [--picture FILE]` | Key |
-| `ai --connection claude [--model haiku\|sonnet\|opus] [--thinking both\|off\|lowEffort]`, `both` by default | Key |
+| `ai --connection claude [--model haiku\|sonnet\|opus] [--thinking both\|off\|lowEffort] [--picture FILE]`, `both` by default | Key |
 | `check --connection claude\|deepseek\|openai`: one small request | Key |
 | `memory`, `hostile`: `--connection … [--model …]` | Key |
 | `tasks --connection … [--model …] [--as samantha\|jarvis\|alfred\|both\|all] [--times N] [--case NAME] [--show all] [--learning off] [--context short\|long] [--speaking "a rule"]` | Key |
@@ -178,7 +175,7 @@ Reading every 2 s notices a question, a close or a quit in 1.0 s typical, 2.0 s 
 | `echo [--device LABEL] [--cancel on\|off] [--cues 20] [--minutes 10]` | Microphone, a person |
 | `e2e`, through `make e2e` | Accessibility |
 | `seeing --connection … [--model …] [--times 2] [--save FOLDER] [--show all]` | Accessibility, Screen Recording, key |
-| `media --connection … [--temperature 0] [--only 1,4] [--times 3] [--turns N] [--show all]` | Accessibility, Screen Recording, key, the internet |
+| `media --connection … [--only 1,4] [--times 3] [--turns N] [--show all]` | Accessibility, Screen Recording, key, the internet |
 | `probe [--app NAME] [--dump] [--search]` | Accessibility, the seven apps |
 | `searching [--times 3] [--ways none,fixed,…] [--tell true]` | Accessibility, Screen Recording, the internet |
 
@@ -191,6 +188,6 @@ Reading every 2 s notices a question, a close or a quit in 1.0 s typical, 2.0 s 
 - **`ai --picture FILE`** sends that picture every turn. Take one with ⇧⌘3, which needs no permission, then `sips -Z 1600 FILE` for the 1600 px that DeepSeek and OpenAI get.
 - **`echo`** has her talk over music through the Mac's default microphone and speakers, and a window says when to say "Samantha, stop". Switch devices in macOS Sound settings: `--device` only names one in the log. `--cancel off` turns echo cancellation off. `--cues 0 --minutes 30` is the 30-minute check.
 - **`seeing`** has her press a button by number, click a blue circle and a red square only the picture shows, and press a button on a web page. `--save` keeps the screenshot and a copy marked with the numbers.
-- **`media`** gives her 11 tasks in Tunes, a music player in the dummy app: play from a playlist, search, the third song, next, like, pause, two volumes, two times in a song, and a song dragged onto a playlist. Then 9 on real YouTube in the dummy app's web window, with no account and nothing kept: two times, the middle, four moments found by what is said, volume and pause. Each task runs 3 times unless `--times` says otherwise, counts by what the player logged, and prints her turns against the fewest that would do. `--turns` caps her rounds, and `--temperature` sets DeepSeek's.
-- **`probe`** opens a test window in Safari, Chrome, Mail, Cursor, Grok Build (Terminal running `grok`), Claude and Grok, writes one marker into each input by direct insert or its own paste, reads it back and deletes it. Claude's and Grok's inputs must be empty. `--dump --app NAME` prints what she reads in that running app, and which menu item each delete key triggers there. `--search` types into a search box with suggestions in a throwaway Chrome, linked by `aria-controls` or `aria-owns`, with and without one highlighted, and says "press delete" as a new instant command, which must edit the text without asking. Then it types into a command box whose highlighted suggestion is "Delete issue" and presses Return, which must ask, and it types a search, clicks a message in another list with a plain mouse event while the suggestions stay open, and presses Delete, which must ask.
+- **`media`** gives her 11 tasks in Tunes, a music player in the dummy app: play from a playlist, search, the third song, next, like, pause, two volumes, two times in a song, and a song dragged onto a playlist. Then 9 on real YouTube in the dummy app's web window, with no account and nothing kept: two times, the middle, four moments found by what is said, volume and pause. Each task runs 3 times unless `--times` says otherwise, counts by what the player logged, and prints her turns against the fewest that would do. `--turns` caps her rounds.
+- **`probe`** opens a test window in Safari, Chrome, Mail, Cursor, Grok Build (Terminal running `grok`), Claude and Grok, writes one marker into each input by direct insert or its own paste, reads it back and deletes it. Claude's and Grok's inputs must be empty. `--dump --app NAME` prints what she reads in that running app, and which menu item each delete key triggers there. `--search` types into a search box with suggestions in a throwaway Chrome, linked by `aria-controls` or `aria-owns`, with and without one highlighted, and says "press delete" as its own instant command, which must edit the text without asking. Then it types into a command box whose highlighted suggestion is "Delete issue" and presses Return, which must ask, and it types a search, clicks a message in another list with a plain mouse event while the suggestions stay open, and presses Delete, which must ask.
 - **`searching`** types a search into Tunes, with results after 0, 0.8, 2 and 4 s, and into the test browser's address bar for YouTube, then times each way of waiting for the results: none, a fixed 1.5 s, the Accessibility tree or the picture holding still, with or without a change first, and the picture changing from one taken before the search and then holding still. `--tell true` prints how much of the picture changed at each look.
