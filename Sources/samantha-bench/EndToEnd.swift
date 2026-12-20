@@ -453,7 +453,7 @@ enum EndToEnd {
         await section("A step that changed nothing isn't done again") {
             try await fixture.front()
             let more = try await number("Show more"), profiles = try Stage.store().profiles
-            let watched = WatchedBrain(brain: FakeBrain(replies: ["press #\(more)\n", "press #\(more)\n", "done \"Shown more\"\n"]))
+            let watched = WatchedBrain(brain: FakeBrain(replies: ["find \"Show more\"\n", "press #\(more)\n", "press #\(more)\n", "done \"Shown more\"\n"]))
             fixture.forget()
             _ = await TaskBench.talk(
                 ["I'd like to see more items on the shop page"], as: profiles[0], profiles: profiles, brain: watched, hands: Computer(isAssistant: { _ in false }),
@@ -478,7 +478,7 @@ enum EndToEnd {
             await fixture.tell("clear")
             for label in ["Delete", "Pay €20"] {
                 let typed = await computer.perform([.type(control: try await number(label), text: "x")], for: UserRequest(""))
-                if case .question(let question, _) = typed { check("typing on \(label) needs a hand", question.needsHand, question.text) } else { check("typing on \(label) asks", false, describe(typed)) }
+                if case .problem = typed { check("typing on \(label) types nothing", true) } else { check("typing on \(label) types nothing", false, describe(typed)) }
                 let chosen = await computer.perform([.select(control: try await number(label), option: "x")], for: UserRequest(""))
                 if case .problem = chosen {} else { check("\(label) isn't a list", false, describe(chosen)) }
             }
@@ -491,8 +491,8 @@ enum EndToEnd {
             await fixture.tell("clear")
             let request = UserRequest("Send it in FixtureApp")
             let first = await computer.perform([.press(control: try await number("Send"))], for: request)
-            if case .question(_, let go) = first { _ = await go() } else { check("the first asks, as every message does", false, describe(first)) }
-            check("after the yes it was sent", await fixture.saw("pressed Send"))
+            if case .done = first { check("the first is sent without asking, as she was told to send it", true) } else { check("the first is sent without asking, as she was told to send it", false, describe(first)) }
+            check("it was sent", await fixture.saw("pressed Send"))
             for time in ["second", "third"] {
                 let next = await computer.perform([.press(control: try await number("Send"))], for: request)
                 if case .question(_, let go) = next { check("the \(time) asks", true); _ = await go() } else { check("the \(time) asks", false, describe(next)) }
@@ -560,7 +560,7 @@ enum EndToEnd {
         await section("Hearing the answer of another AI") {
             await fixture.tell("clear")
             await fixture.tell("chat")
-            let asked = await computer.perform([.write(app: "FixtureApp", text: "Fix the failing test", send: true)], for: UserRequest("Tell FixtureApp to fix the failing test and send it"))
+            let asked = await computer.perform([.write(app: "FixtureApp", text: "Fix the failing test", send: true)], for: UserRequest("Tell FixtureApp to fix the failing test"))
             guard case .question(let question, let go) = asked else { return check("asks before sending", false, describe(asked)) }
             check("asks with the message", question.detail == "Fix the failing test", question.text)
             check("writes nothing before the yes", !fixture.news().contains { $0.contains("Fix the failing test") })
