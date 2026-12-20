@@ -485,6 +485,16 @@ extension Slider.Landing {
         #expect(Computer.holds("🎉", "🎉", since: "") && !Computer.holds("", "🎉", since: ""))
     }
 
+    @Test func typingIntoSomethingThatIsntABoxFailsWithoutPressingIt() {
+        var c = ActionContext(.ai, said: "Write hi in the note", app: "Notes")
+        c.target = .init("button", "Close")
+        #expect(throws: Problem("#7 “Close” isn't a box to type in, so I typed nothing. Press it first if it opens one.")) { try Computer.mayType(into: c, number: 7) }
+        c.target = .init("text area", "Note")
+        #expect(throws: Never.self) { try Computer.mayType(into: c, number: 7) }
+        (c.target, c.terminalProgram) = (.init("group", ""), "zsh")
+        #expect(throws: Never.self) { try Computer.mayType(into: c, number: 7) }
+    }
+
     @Test func seesWhenAFieldIsEmpty() {
         let field = ScreenTree.Node("AXTextArea", description: "Reply to Claude", placeholder: "How can I help you today?")
         #expect(Computer.isEmpty("How can I help you today?", field) && Computer.isEmpty(" \n\u{FEFF}", field) && Computer.isEmpty("Reply to Claude", field))

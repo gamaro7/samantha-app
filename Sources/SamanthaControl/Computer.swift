@@ -408,6 +408,7 @@ public actor Computer: Hands {
             let (app, element, around) = try control(number)
             var aim = try aimed(action, at: element, in: app, request, around: around)
             aim.context.terminalProgram = terminalProgram(app, aim.context.target, aim.window)
+            try Self.mayType(into: aim.context, number: number)
             return aim
         case .read(let number):
             let (app, element, around) = try control(number)
@@ -527,6 +528,12 @@ public actor Computer: Hands {
     }
 
     private static let mostFound = 100
+
+    static func mayType(into context: ActionContext, number: Int) throws {
+        guard context.target?.isText != true, context.terminalProgram == nil else { return }
+        let label = context.target.map { $0.label.isEmpty ? "" : " “\($0.label)”" } ?? ""
+        throw Problem("#\(number)\(label) isn't a box to type in, so I typed nothing. Press it first if it opens one.")
+    }
 
     static func empties(_ box: AXElement, _ node: ScreenTree.Node, within limit: Duration) async -> Bool {
         let end = ContinuousClock.now + limit
