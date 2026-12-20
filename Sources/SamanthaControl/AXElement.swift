@@ -145,20 +145,33 @@ public struct AXElement: @unchecked Sendable, Hashable {
         return answer { AXUIElementCopyActionNames(raw, &names) } == .success && (names as? [String])?.contains(action) == true
     }
 
-    public func descendants(limit: Int = 5_000, within: Duration = .seconds(3)) -> [AXElement] {
-        let deadline = ContinuousClock.now + within
-        var found: [AXElement] = []
-        var queue = children[...]
-        while let next = queue.popFirst(), found.count < limit, ContinuousClock.now < deadline {
-            found.append(next)
-            queue += next.children
+    private var answeredChildren: [AXElement]? {
+        answer {
+            var result: CFTypeRef?
+            let error = AXUIElementCopyAttributeValue(raw, kAXChildrenAttribute as CFString, &result)
+            return error == .cannotComplete ? nil : (result as? [AXUIElement] ?? []).map(AXElement.init)
         }
+    }
+
+    public func firstDescendant(where matches: (AXElement) -> Bool) -> AXElement? {
+        var queue = children[...]
+        while let next = queue.popFirst(), !Task.isCancelled {
+            if matches(next) { return next }
+            guard let below = next.answeredChildren else { return nil }
+            queue += below
+        }
+        return nil
+    }
+
+    public func descendants() -> [AXElement] {
+        var found: [AXElement] = []
+        _ = firstDescendant { found.append($0); return false }
         return found
     }
 }
 
 extension AXElement {
     var firstPage: URL? {
-        descendants(limit: 400, within: .milliseconds(150)).first { $0.role == "AXWebArea" }?.value(kAXURLAttribute) as? URL
+        firstDescendant { $0.role == "AXWebArea" }?.value(kAXURLAttribute) as? URL
     }
 }

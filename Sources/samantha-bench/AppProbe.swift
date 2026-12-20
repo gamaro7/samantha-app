@@ -129,7 +129,7 @@ enum AppProbe {
 
     private static func shows(_ marker: String, _ input: AXElement, _ window: AXElement) -> Bool {
         if input.text?.contains(marker) == true { return true }
-        return input.descendants(limit: 200).contains { $0.text?.contains(marker) == true || $0.label.contains(marker) }
+        return input.descendants().contains { $0.text?.contains(marker) == true || $0.label.contains(marker) }
     }
 
     private static func describe(_ element: AXElement) -> String { "\(element.role) \"\(element.label.prefix(40))\"" }

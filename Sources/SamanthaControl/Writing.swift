@@ -79,7 +79,7 @@ extension Computer {
         place.window.perform(kAXRaiseAction)
         place.window.set(kAXMainAttribute, kCFBooleanTrue)
         try await Task.sleep(for: .milliseconds(60))
-        guard let field = place.window.descendants(limit: 200, within: .milliseconds(300)).first(where: { $0.role == kAXTextAreaRole }) else {
+        guard let field = place.window.firstDescendant(where: { $0.role == kAXTextAreaRole }) else {
             throw Problem("\(place.app.name) doesn't let me read its window.")
         }
         var context = context(place.app, Reading.chain(field), request)
@@ -134,6 +134,6 @@ extension Computer {
             return holds(now, text, since: old) || now != old && now?.contains(/\[Pasted/) == true
         }
         return holds(field.text, text, since: old)
-            || field.descendants(limit: 200, within: .milliseconds(200)).contains { holds($0.text, text, since: "") }
+            || field.firstDescendant(where: { holds($0.text, text, since: "") }) != nil
     }
 }

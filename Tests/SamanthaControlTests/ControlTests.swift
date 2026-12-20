@@ -86,7 +86,7 @@ extension Slider.Landing {
         (window.isReleasedWhenClosed, window.animationBehavior, window.contentView) = (false, .none, ReadAloud())
         window.orderFrontRegardless()
         defer { window.orderOut(nil) }
-        await Task.detached { _ = AXElement.app(getpid()).descendants(limit: 50, within: .seconds(2)).map(\.role) }.value
+        await Task.detached { _ = AXElement.app(getpid()).descendants().map(\.role) }.value
         #expect(!ReadAloud.onMain.isEmpty && ReadAloud.onMain.allSatisfy(\.self))
     }
 
@@ -109,7 +109,7 @@ extension Slider.Landing {
         defer { window.orderOut(nil) }
         let misses = await Task.detached { () -> [String] in
             let app = AXElement.app(getpid())
-            guard let field = app.descendants(limit: 2_000, within: .seconds(2)).first(where: { $0.role == kAXTextAreaRole && $0.label == "Message input" }),
+            guard let field = app.firstDescendant(where: { $0.role == kAXTextAreaRole && $0.label == "Message input" }),
                 let place = field.element(kAXWindowAttribute)
             else { return ["no input"] }
             let cut = Reading.window(place, focus: field, limit: 10), tree = cut.tree
@@ -166,7 +166,7 @@ extension Slider.Landing {
         window.orderFrontRegardless()
         defer { window.orderOut(nil) }
         let misses = await Task.detached { () -> [String] in
-            let sliders = AXElement.app(getpid()).descendants(limit: 200, within: .seconds(2)).filter { $0.role == kAXSliderRole }
+            let sliders = AXElement.app(getpid()).descendants().filter { $0.role == kAXSliderRole }
             var misses = Set(sliders.compactMap { Slider($0)?.isVertical }) == [true, false] ? [] : ["found \(sliders.count) sliders"]
             for element in sliders {
                 for share in [0, 1, 0.23] {

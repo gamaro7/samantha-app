@@ -564,7 +564,7 @@ public actor Computer: Hands {
     private func noteSelection(around focus: AXElement, in aim: inout Aim) {
         aim.selection = selected(focus)
         let isFinder = aim.app.name == "Finder"
-        let trees = aim.selection.prefix(isFinder ? 10 : 1).map { Reading.window($0, focus: nil, limit: 40, within: .milliseconds(100)).tree }
+        let trees = aim.selection.prefix(isFinder ? 10 : 1).map { Reading.window($0, focus: nil).tree }
         aim.context.selection = trees.first.map { .init($0.label(0), count: aim.selection.count) }
         guard isFinder else { return }
         let files = trees.map { $0.file(0).map(Opening.init(file:)) }
@@ -662,7 +662,7 @@ public actor Computer: Hands {
             try await insert(text, aim, replacing: number != nil && aim.context.target.map { $0.isText && $0.role != "text area" } == true)
         case .read:
             guard let element = aim.element else { break }
-            return Reading.window(element, focus: nil, limit: 6_000, within: .seconds(2)).tree.text(of: 0)
+            return Reading.window(element, focus: nil).tree.text(of: 0)
         case .key(let combo):
             try isStillThere(aim)
             try await key(combo)

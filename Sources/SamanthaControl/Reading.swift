@@ -36,9 +36,9 @@ public struct Reading: Sendable {
         return nil
     }
 
-    public static func window(_ window: AXElement, focus: AXElement?, limit: Int = 3_000, within: Duration = .milliseconds(700)) -> Reading {
+    public static func window(_ window: AXElement, focus: AXElement?, limit: Int = .max) -> Reading {
         var reading = Reading()
-        reading.fill(from: window, below: nil, limit: limit, until: .now + within)
+        reading.fill(from: window, below: nil, limit: limit)
         reading.find(focus, window.element(kAXDefaultButtonAttribute))
         return reading
     }
@@ -57,7 +57,7 @@ public struct Reading: Sendable {
 
         var reading = Reading(), parent: Int?
         for level in above.indices.reversed() where level > root { parent = reading.add(above[level], nodes[level], to: parent) }
-        reading.fill(from: root >= 0 ? above[root] : element, below: parent, limit: 600, until: .now + .milliseconds(200))
+        reading.fill(from: root >= 0 ? above[root] : element, below: parent, limit: .max)
         if reading.indexes[element] == nil {
             parent = root >= 0 ? reading.indexes[above[root]] : parent
             for level in above.indices.reversed() where level < root { parent = reading.indexes[above[level]] ?? reading.add(above[level], nodes[level], to: parent) }
@@ -78,14 +78,16 @@ public struct Reading: Sendable {
         return reading
     }
 
-    private mutating func fill(from root: AXElement, below parent: Int?, limit: Int, until deadline: ContinuousClock.Instant) {
+    private mutating func fill(from root: AXElement, below parent: Int?, limit: Int) {
         var queue = [(element: root, parent: parent)], next = 0
         while next < queue.count {
-            guard elements.count < limit, ContinuousClock.now < deadline, !Task.isCancelled else { tree.isWhole = false; return }
+            guard elements.count < limit, !Task.isCancelled else { tree.isWhole = false; return }
             let (element, parent) = queue[next]
             next += 1
             guard indexes[element] == nil else { continue }
-            let index = add(element, Self.node(element), to: parent)
+            let node = Self.node(element)
+            guard !node.role.isEmpty || element.answers else { tree.isWhole = false; return }
+            let index = add(element, node, to: parent)
             queue += Self.children(of: element, tree.nodes[index].role).map { ($0, index) }
         }
     }
