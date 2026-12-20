@@ -35,6 +35,7 @@ public struct Snapshot: Equatable, Sendable {
     public var focused: Int?
     public var controls: [Control]
     var unlisted = 0
+    var isPartial = false
     public var textDigest = 0
     public var imageSize: (width: Int, height: Int)? {
         get { size.map { ($0.width, $0.height) } }
@@ -52,6 +53,7 @@ public struct Snapshot: Equatable, Sendable {
 
     public var text: String {
         var lines = [place]
+        if isPartial { lines.append(Self.partial) }
         if let size { lines.append(Self.screenshot((size.width, size.height))) }
         if controls.isEmpty {
             lines.append(Self.noControls)
@@ -72,6 +74,7 @@ public struct Snapshot: Equatable, Sendable {
     static let noControls = "Controls: none found"
     static func screenshot(_ size: (width: Int, height: Int)) -> String { "Screenshot: \(size.width) x \(size.height) pixels" }
     public static func pictureOnly(_ size: (width: Int, height: Int)) -> String { screenshot(size) + "\n" + noControls }
+    static let partial = "Only part of this window could be read, because the app stopped answering."
 
     public var place: String { "App: \(Self.quote(app, Self.maxLabel)), window: \(Self.quote(window, Self.maxLabel))" }
 

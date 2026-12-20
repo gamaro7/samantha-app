@@ -312,6 +312,7 @@ public struct ScreenTree: Sendable {
             isControl(found) && !label(found).isEmpty && nodes[found].frame.contains(point) && area.contains(nodes[found].frame)
                 && (isEmpty || isInside(found, index))
         }.min { nodes[$0].frame.width * nodes[$0].frame.height < nodes[$1].frame.width * nodes[$1].frame.height }
+        snapshot.isPartial = !isWhole
     }
 
     private func shown(_ index: Int) -> String? {

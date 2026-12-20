@@ -148,6 +148,13 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
         #expect(screen.snapshot(app: "", window: "", area: window).snapshot.controls.map(\.label) == ["Save"])
     }
 
+    @Test func aWindowReadOnlyInPartSaysSo() {
+        var screen = tree { $0.add(node("AXWindow", "Notes", frame: window)) }
+        #expect(!screen.snapshot(app: "Notes", window: "Notes", area: window).snapshot.text.contains(Snapshot.partial))
+        screen.isWhole = false
+        #expect(screen.snapshot(app: "Notes", window: "Notes", area: window).snapshot.text.contains(Snapshot.partial))
+    }
+
     @Test func keepsTheFocusedFieldWhenThereIsTooMuch() {
         let screen = tree {
             let top = $0.add(node("AXWindow", frame: window))
