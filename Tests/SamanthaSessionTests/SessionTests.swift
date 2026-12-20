@@ -675,6 +675,17 @@ private struct Stage {
         #expect(await Lessons(file: file).goal == nil)
     }
 
+    @Test func theGoalComesWithEveryStepOfARequest() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "samantha goal steps \(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let lessons = Lessons(file: folder.appending(path: "Lessons.json"))
+        await lessons.keep(goal: "Send Ana the report", left: "press Send")
+        let stage = Stage(["press #1", "press #2", #"done "Sent""#], lessons: lessons)
+        await stage.session.typed("Finish the report for Ana")
+        await stage.until("three steps") { await stage.script.asked.count == 3 }
+        #expect(await stage.script.asked.allSatisfy { $0.text.contains("Goal\nSend Ana the report\nLeft: press Send") })
+    }
+
     @Test func passwordsAreNeverKeptInHistoryOrLearned() async throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "samantha secrets \(UUID().uuidString)", directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: folder) }

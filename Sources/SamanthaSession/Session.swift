@@ -798,7 +798,7 @@ public actor Session {
 
         let input = TurnInput(
             instructions: instructions, history: memory.messages + now.rounds,
-            text: Snapshot.turn(now.request.said, on: screen, results: now.results, at: .now, learned: learned, goal: now.rounds.isEmpty ? await lessons?.goal?.written ?? "" : ""), screenshot: picture.map { .init(jpeg: $0.jpeg) },
+            text: Snapshot.turn(now.request.said, on: screen, results: now.results, at: .now, learned: learned, goal: await lessons?.goal?.written ?? ""), screenshot: picture.map { .init(jpeg: $0.jpeg) },
             isSmart: now.limits.needsSmart, tools: tools)
         let asked = Snapshot.turn(now.request.said, on: place, results: now.results, at: .now, learned: learned)
         now.results = []
