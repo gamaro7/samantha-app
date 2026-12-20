@@ -226,7 +226,8 @@ This is everything that leaves your Mac. Settings, **Privacy** shows a short ver
 
 - What you say, as text, with the date, the time and the name of the app and window in front, and the instant commands she just carried out, so “more” makes sense.
 - The character in use, with the name it calls you.
-- During a task, that app's buttons and text, and a picture of the screen at each step.
+- During a task, a picture of the screen at each step, the control with the cursor, and the controls she looks up by name.
+- The goal of a task she is in the middle of, and what is left.
 - Notes from past conversations, when memory is on.
 - What she learned that fits your request.
 - The part of your history she looked up, when you ask about earlier.
@@ -239,12 +240,13 @@ This is everything that leaves your Mac. Settings, **Privacy** shows a short ver
 - Nothing else. There is no telemetry.
 
 <p align="center">
-  <img src="docs/images/how-it-works.png" width="100%" alt="On your Mac, the microphone, a voice detector and Parakeet turn your speech into text, and your voice never leaves it. A whole instant command goes straight to the safety gate and your apps. Anything else goes to your AI as text, with the app in front and her notes, and during a task the screen goes too: its controls and a picture. Your AI sends back steps to take, which pass the safety gate before they reach your apps, and words to say, which Kokoro speaks.">
+  <img src="docs/images/how-it-works.png" width="100%" alt="On your Mac, the microphone, a voice detector and Parakeet turn your speech into text, and your voice never leaves it. A whole instant command goes straight to the safety gate and your apps. Anything else goes to your AI as text, with the app in front and her notes, and during a task the screen goes too: a picture, and the controls she looks up. Your AI sends back steps to take, which pass the safety gate before they reach your apps, and words to say, which Kokoro speaks.">
 </p>
 
 **Memory**
 
-- **The conversation.** The last 10 exchanges. A conversation ends 30 minutes after she goes to sleep.
+- **The conversation.** Everything said and done in it, up to about 160,000 characters, beyond which the oldest part goes. A conversation ends 30 minutes after she goes to sleep.
+- **Goal.** When a task takes more than one step or request, she keeps its goal and what is left until it is done or you ask for something else, also after she sleeps or quits.
 - **Notes.** When a conversation ends, your AI writes a short dated note: what you said about yourself, people and plans, and what is unfinished. Read or forget them one by one in **History**, under **Memories**.
 - **History.** Everything said and done, by day. Ask “What did I tell Ana yesterday?” and she looks it up. **History**, in the menu bar, lets you search it or clear it all.
 - **Learning.** Say “Remember that …”, and when a task works she keeps the steps for next time. Settings, **Learned** lets you edit or forget each, and **Teach Her…** what didn't work. Turning learning off there stops learning from tasks, and what you teach still counts.

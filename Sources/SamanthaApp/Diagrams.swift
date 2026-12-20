@@ -165,7 +165,7 @@ private struct HowItWorksDiagram: View {
     }
 
     private let parts = [
-        Part(symbol: "macwindow", title: "The screen", detail: "controls and a picture", column: 3, row: 0),
+        Part(symbol: "macwindow", title: "The screen", detail: "a picture and searches", column: 3, row: 0),
         Part(symbol: "mic", title: "Microphone", detail: nil, column: 0, row: 1),
         Part(symbol: "waveform", title: "Voice detector", detail: "Silero", column: 1, row: 1),
         Part(symbol: "text.quote", title: "Parakeet", detail: "speech to text", column: 2, row: 1),
