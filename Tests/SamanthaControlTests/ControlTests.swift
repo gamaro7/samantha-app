@@ -90,6 +90,39 @@ extension Slider.Landing {
         #expect(!ReadAloud.onMain.isEmpty && ReadAloud.onMain.allSatisfy(\.self))
     }
 
+    @MainActor @Test func theFocusedFieldIsReadWhenAWindowIsTooBigToReadWhole() async {
+        NSApplication.shared.setActivationPolicy(.accessory)
+        NSApp.finishLaunching()
+        let window = NSWindow(contentRect: CGRect(x: -20_000, y: -20_000, width: 300, height: 300), styleMask: .borderless, backing: .buffered, defer: false)
+        let view = NSView(frame: CGRect(x: 0, y: 0, width: 300, height: 300))
+        for step in 0..<30 {
+            let button = NSButton(title: "Step \(step)", target: nil, action: nil)
+            button.frame = CGRect(x: 0, y: step * 10, width: 100, height: 10)
+            view.addSubview(button)
+        }
+        let box = NSScrollView(frame: CGRect(x: 120, y: 20, width: 160, height: 80)), input = NSTextView(frame: CGRect(x: 0, y: 0, width: 160, height: 80))
+        input.setAccessibilityLabel("Message input")
+        box.documentView = input
+        view.addSubview(box)
+        (window.isReleasedWhenClosed, window.animationBehavior, window.contentView) = (false, .none, view)
+        window.orderFrontRegardless()
+        defer { window.orderOut(nil) }
+        let misses = await Task.detached { () -> [String] in
+            let app = AXElement.app(getpid())
+            guard let field = app.descendants(limit: 2_000, within: .seconds(2)).first(where: { $0.role == kAXTextAreaRole && $0.label == "Message input" }),
+                let place = field.element(kAXWindowAttribute)
+            else { return ["no input"] }
+            let cut = Reading.window(place, focus: field, limit: 10), tree = cut.tree
+            var misses = cut.isWhole ? ["the reading wasn't cut"] : []
+            guard let focused = tree.focused else { return misses + ["the focused input is missing"] }
+            if cut.index(of: field) != focused || tree.messageField() != focused { misses.append("the input isn't where to write") }
+            if !tree.ancestors(focused).contains(0) { misses.append("the input lost its window") }
+            if tree.snapshot(app: "Test", window: "", area: .infinite).snapshot.focused == nil { misses.append("the input isn't listed") }
+            if Reading.window(place, focus: app, limit: 10).tree.focused != nil { misses.append("a focus outside the window was read") }
+            return misses
+        }.value
+        #expect(misses.isEmpty, "\(misses)")
+    }
 
     @MainActor @Test func missionControlIsKnownByTheDocksWindowsOverAWholeDisplay() {
         let dock: pid_t = 500, main = CGRect(x: 0, y: 0, width: 1512, height: 982), side = CGRect(x: 1512, y: 0, width: 1920, height: 1080)

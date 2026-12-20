@@ -14,6 +14,7 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
     private let message = NSTextView(), search = NSSearchField()
     private let chat = NSTextField(wrappingLabelWithString: "Ask me anything")
     private var isChat = false
+    private var crowd: Crowd?
 
     init(log: FixtureLog) { self.log = log }
 
@@ -32,6 +33,19 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
         override func isAccessibilityElement() -> Bool { true }
         override func accessibilityRole() -> NSAccessibility.Role? { .group }
+    }
+
+    private final class Crowd: NSView {
+        private lazy var steps: [NSAccessibilityElement] = (1...4_000).map { step in
+            let element = NSAccessibilityElement()
+            element.setAccessibilityRole(.staticText)
+            element.setAccessibilityLabel("Step \(step)")
+            element.setAccessibilityParent(self)
+            return element
+        }
+        override func isAccessibilityElement() -> Bool { true }
+        override func accessibilityRole() -> NSAccessibility.Role? { .group }
+        override func accessibilityChildren() -> [Any]? { steps }
     }
 
     private final class Pad: NSButton {
@@ -325,6 +339,11 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
             (other.title, other.isReleasedWhenClosed, second) = ("Second", false, other)
             other.makeKeyAndOrderFront(nil)
         case "chat": isChat = true
+        case "crowd":
+            let crowd = Crowd(frame: NSRect(x: 0, y: 0, width: 4, height: 4))
+            window.contentView?.addSubview(crowd, positioned: .below, relativeTo: nil)
+            self.crowd = crowd
+            window.makeFirstResponder(message)
         case "sliders":
             for slider in sliders { slider.doubleValue = 50 }
             page.evaluateJavaScript("reset()") { [weak self] _, _ in self?.note("told sliders") }
@@ -340,6 +359,8 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
             window.isDocumentEdited = false
             second?.close()
             second = nil
+            crowd?.removeFromSuperview()
+            crowd = nil
             buttons["Delete"]?.title = "Delete"
             buttons["Delete"]?.frame.origin.x = 20
             if let sheet = window.attachedSheet { window.endSheet(sheet, returnCode: .cancel) }

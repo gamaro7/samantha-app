@@ -526,6 +526,11 @@ enum EndToEnd {
             }
             let sending = await computer.perform([.write(app: "FixtureApp", text: "More", send: true)], for: UserRequest("Write more"))
             if case .problem = sending {} else { check("never sends what was already there", false, describe(sending)) }
+            await fixture.tell("clear")
+            await fixture.tell("crowd")
+            let crowded = await computer.perform([.write(app: "FixtureApp", text: "Behind a crowd", send: false)], for: UserRequest(""))
+            check("writes in the focused field of a window too big to read whole", await fixture.saw("message Behind a crowd"), "\(describe(crowded)) \(fixture.news().suffix(3))")
+            await fixture.tell("clear")
         }
 
         try await stopping(computer, fixture)

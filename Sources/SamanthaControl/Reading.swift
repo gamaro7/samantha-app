@@ -19,8 +19,21 @@ public struct Reading: Sendable {
     }
 
     private mutating func find(_ focus: AXElement?, _ button: AXElement?) {
-        tree.focused = focus.flatMap { indexes[$0] }
+        tree.focused = focus.flatMap { indexes[$0] ?? attach($0) }
         tree.defaultButton = button.map { indexes[$0] ?? add($0, Self.node($0), to: elements.isEmpty ? nil : 0) }
+    }
+
+    private mutating func attach(_ element: AXElement) -> Int? {
+        var missing = [element]
+        while missing.count < 60, let parent = missing.last?.parent {
+            guard var index = indexes[parent] else {
+                missing.append(parent)
+                continue
+            }
+            for element in missing.reversed() { index = add(element, Self.node(element), to: index) }
+            return index
+        }
+        return nil
     }
 
     public static func window(_ window: AXElement, focus: AXElement?, limit: Int = 3_000, within: Duration = .milliseconds(700)) -> Reading {
