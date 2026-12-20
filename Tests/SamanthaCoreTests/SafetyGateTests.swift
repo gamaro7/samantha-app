@@ -438,11 +438,34 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect(key("return", context(.user, "press enter", focus: Target("text field", "", isSecure: true))) == .ask(.password))
     }
 
-    @Test func deletingWithAKeyAsks() {
-        for keys in ["delete", "cmd+delete", "forwarddelete", "cmd+shift+delete"] {
-            #expect(key(keys, context(.user, "press delete", app: "Finder", focus: Target("row", "Report.pdf", isWeb: false))) == .ask(.erase))
-            #expect(key(keys, context(app: "Finder")) == .ask(.erase))
+    @Test func aDeleteKeyAsksWhenItsMenuItemSaysItDeletesOrItWouldRemoveWhatIsSelected() {
+        for (app, path) in [
+            ("Finder", ["File", "Move to Bin"]), ("Mail", ["Edit", "Delete"]), ("Freeform", ["Format", "Table", "Delete Row"]), ("Brave Browser", ["Brave", "Delete browsing data…"]),
+        ] {
+            var c = context(.ai, "Tidy this up", app: app)
+            c.keyMenu = .item(path)
+            for keys in ["delete", "cmd+delete", "cmd+opt+delete", "forwarddelete"] { #expect(key(keys, c) == .ask(.erase), "\(app) \(keys)") }
         }
+        var email = context(.ai, "Tidy this up", app: "Mail", focus: Target("row", "Newsletter", isWeb: false))
+        (email.keyMenu, email.selection) = (.none, .init("Newsletter", count: 1))
+        for keys in ["delete", "forwarddelete"] { #expect(key(keys, email) == .ask(.erase), "a selected email") }
+        #expect(key("cmd+shift+delete", context(.ai, "Tidy this up", app: "Finder")) == .ask(.erase), "a menu bar that can't be read counts as deleting")
+        var undo = context(.user, "press delete", app: "Notes", focus: Target("row", "Groceries", isWeb: false))
+        undo.keyMenu = .item(["Edit", "Undo"])
+        #expect(key("delete", undo) == .allow)
+        var suggestion = context(.ai, "Search for the user Astronomer", app: "Brave Browser", site: "x.com", focus: Target("text", "Search for “Astronomer”"))
+        suggestion.keyMenu = .none
+        for keys in ["delete", "cmd+delete", "forwarddelete"] { #expect(key(keys, suggestion) == .allow, "nothing selected, no menu item") }
+        var typing = context(.ai, "Search for Taxes", app: "Finder", focus: Target("search field", "Search"))
+        typing.selection = .init("Taxes", count: 1)
+        #expect(key("delete", typing) == .allow, "a key in a text box edits the text")
+        typing.keyMenu = .item(["File", "Move to Bin"])
+        #expect(key("cmd+delete", typing) == .ask(.erase), "⌘⌫ runs its menu item even while typing")
+        typing.keyMenu = .none
+        #expect(key("cmd+delete", typing) == .allow)
+    }
+
+    @Test func cuttingARowAsks() {
         let row = context(.user, "cut", app: "Reminders", focus: Target("row", "Buy milk", isWeb: false))
         #expect(key("cmd+x", row) == .ask(.erase))
         #expect(gate.decide(.menu(["Edit", "Cut"]), row) == .ask(.erase))
@@ -691,11 +714,14 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
 
     @Test func deletingSaysWhat() {
         var c = context(.user, "press delete", app: "Finder", focus: Target("list", "icon view", isWeb: false))
+        c.keyMenu = .item(["File", "Move to Trash"])
         let action = Action.key(KeyCombo("cmd+delete")!)
-        #expect(Question(about: action, .erase, c).text == "Delete what is selected in Finder?")
+        #expect(Question(about: action, .erase, c).text == "Press “Move to Trash” in Finder?")
         c.selection = .init("Taxes", count: 3)
-        #expect(Question(about: action, .erase, c).text == "Delete “Taxes” and 2 more?")
-        #expect(Question(about: .menu(["File", "Move to Trash"]), .erase, c).text == "“Move to Trash” in Finder, for “Taxes” and 2 more?")
+        let asked = Question(about: action, .erase, c)
+        #expect(asked.text == "“Move to Trash” in Finder, for “Taxes” and 2 more?" && asked.needsHand)
+        #expect(Question(about: .menu(["File", "Move to Trash"]), .erase, c).text == asked.text)
+        #expect(asked != Question(about: .menu(["File", "Move to Trash"]), .erase, c), "a yes to the key isn't a yes to the menu")
     }
 
     @Test func anAliasIsWhatItPointsTo() throws {

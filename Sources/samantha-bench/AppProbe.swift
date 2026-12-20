@@ -43,6 +43,7 @@ enum AppProbe {
         try await EndToEnd.needAccessibility()
         let only = options.string("app", "")
         if options.string("dump", "") == "true" { return try await dump(only) }
+        if options.string("search", "") == "true" { return try await searchBox() }
         for target in targets where only.isEmpty || target.name == only {
             do {
                 let how = try await write(to: target)
@@ -163,7 +164,103 @@ enum AppProbe {
         let computer = Computer()
         do { _ = try await computer.photograph(longEdge: ScreenMap.longEdge) } catch { print("No picture: \(error)") }
         print(try await computer.look().text)
+        for keys in ["delete", "forwarddelete", "cmd+delete", "cmd+opt+delete", "cmd+shift+delete", "cmd+opt+shift+delete", "cmd+ctrl+delete"] {
+            let start = ContinuousClock.now, menu = await computer.keyMenuInFront(KeyCombo(keys)!)
+            let taken = switch menu { case .item(let path): path.joined(separator: " > "); case .none: "no menu item"; case .unread: "menus that can't be read" }
+            print("\(keys) takes \(taken), read in \((ContinuousClock.now - start).formatted(.units(allowed: [.milliseconds])))")
+        }
     }
+
+    private static func searchBox() async throws {
+        let folder = URL.temporaryDirectory.appending(path: folderName, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appending(path: "search.html")
+        try searchPage.write(to: file, atomically: true, encoding: .utf8)
+        let before = Set(NSRunningApplication.runningApplications(withBundleIdentifier: "com.google.Chrome").map(\.processIdentifier))
+        func throwaway() -> [NSRunningApplication] {
+            NSRunningApplication.runningApplications(withBundleIdentifier: "com.google.Chrome").filter { !before.contains($0.processIdentifier) }
+        }
+        defer { throwaway().forEach { $0.terminate() } }
+        let checks: [(page: String, typed: String, press: String?, key: String, asks: String?, name: String)] = [
+            ("highlight", "Astronomer", nil, "delete", nil, "Chrome search box, a suggestion highlighted: Delete edits without asking"),
+            ("plain", "Astronomer", nil, "delete", nil, "Chrome search box, no suggestion highlighted: Delete edits without asking"),
+            ("palette", "issue", nil, "return", "Delete issue", "Chrome command box, “Delete issue” highlighted: Return asks"),
+            ("messages", "Astronomer", "Invoice from Dana", "delete", "Invoice from Dana", "Chrome search box left open, a message pressed: Delete asks"),
+        ]
+        for (page, typed, press, key, asks, name) in checks {
+            try shell(
+                "/usr/bin/open", "-na", "Google Chrome", "--args", "--user-data-dir=\(folder.appending(path: "chrome").path)", "--no-first-run",
+                "--no-default-browser-check", "--new-window", file.absoluteString + "#" + page)
+            let (app, window) = try await waitFor("the search window", seconds: 30) { () -> (NSRunningApplication, AXElement)? in
+                for app in throwaway() {
+                    await Computer.wake(app.processIdentifier)
+                    if let window = AXElement.app(app.processIdentifier).elements(kAXWindowsAttribute).first(where: { $0.label.contains("search probe") }) {
+                        return (app, window)
+                    }
+                }
+                return nil
+            }
+            try await raise(app, AXElement.app(app.processIdentifier), window)
+            let input = try await waitFor("the search box", seconds: 15) { window.descendants().first { isInput($0) && $0.label.contains("Search query") } }
+            input.set(kAXFocusedAttribute, kCFBooleanTrue)
+            try await Task.sleep(for: .milliseconds(500))
+            let computer = Computer(), request = UserRequest("Search for \(typed)")
+            _ = await computer.perform(.type(control: nil, text: typed), for: request)
+            try await Task.sleep(for: .milliseconds(800))
+            if let press, let frame = window.descendants().first(where: { $0.role == "AXStaticText" && $0.text == press })?.frame {
+                let picture = try await computer.photograph(longEdge: ScreenMap.longEdge)
+                let map = ScreenMap(area: CGDisplayBounds(CGMainDisplayID()), scale: NSScreen.main?.backingScaleFactor ?? 2)
+                if map.width == picture.width, let spot = map.pixel(CGPoint(x: frame.midX, y: frame.midY)) {
+                    _ = await computer.perform(.click(x: spot.x, y: spot.y, .left), for: request)
+                    try await Task.sleep(for: .milliseconds(500))
+                }
+            }
+            let isHighlighted = AXElement.app(app.processIdentifier).element(kAXFocusedUIElementAttribute)?.bool(kAXSelectedAttribute) == true
+            let outcome = await computer.perform(.key(KeyCombo([], key)), for: request)
+            try await Task.sleep(for: .milliseconds(500))
+            let holds = input.text ?? ""
+            switch (asks, outcome) {
+            case (_, _) where isHighlighted == (page == "plain"): report(name, false, "Chrome's focus was \(isHighlighted ? "" : "not ")a selected item")
+            case (nil, .done) where holds == String(typed.dropLast()): report(name, true, "the box holds \(holds)")
+            case (let asks?, .question(let question, _)) where question.text.contains(asks): report(name, true, question.text)
+            default: report(name, false, "\(EndToEnd.describe(outcome)), the box holds \(holds)")
+            }
+            await Keys.press(KeyCombo([.cmd], "w"), to: app.processIdentifier)
+            try await Task.sleep(for: .seconds(1))
+        }
+    }
+
+    private static let searchPage = """
+        <!doctype html><meta charset="utf-8"><title>search probe</title>
+        <form role="search"><input id="q" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="list" aria-label="Search query" placeholder="Search" autocomplete="off"></form>
+        <div id="list" role="listbox"></div>
+        <script>
+        const q = document.getElementById("q"), list = document.getElementById("list"), highlights = location.hash != "#plain", palette = location.hash == "#palette";
+        if (location.hash == "#messages") {
+          const box = document.createElement("div");
+          box.setAttribute("role", "listbox"); box.setAttribute("aria-label", "Messages");
+          ["Invoice from Dana", "Lunch on Friday"].forEach(text => {
+            const message = document.createElement("div");
+            message.setAttribute("role", "option"); message.setAttribute("aria-selected", "false"); message.tabIndex = 0; message.textContent = text;
+            message.addEventListener("click", () => { box.querySelectorAll("[role=option]").forEach(o => o.setAttribute("aria-selected", o === message ? "true" : "false")); message.focus(); });
+            box.append(message);
+          });
+          document.body.append(box);
+        }
+        q.addEventListener("input", () => {
+          list.replaceChildren();
+          q.removeAttribute("aria-activedescendant");
+          q.setAttribute("aria-expanded", q.value ? "true" : "false");
+          if (!q.value) return;
+          (palette ? ["Delete " + q.value, "Duplicate " + q.value] : ["Search for \\u201c" + q.value + "\\u201d", "@" + q.value.toLowerCase() + "_zero"]).forEach((text, i) => {
+            const option = document.createElement("div"), span = document.createElement("span");
+            option.id = "o" + i; option.setAttribute("role", "option"); option.setAttribute("aria-selected", i == 0 && highlights ? "true" : "false");
+            span.textContent = text; option.append(span); list.append(option);
+          });
+          if (highlights) q.setAttribute("aria-activedescendant", "o0");
+        });
+        </script>
+        """
 
     private static func openFile(_ folder: URL, with app: String) throws {
         try shell("/usr/bin/open", "-a", app, folder.appending(path: "page.html").path)

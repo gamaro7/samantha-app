@@ -58,14 +58,29 @@ public struct AXElement: @unchecked Sendable, Hashable {
         (value(attribute) as? [AXUIElement] ?? []).map(AXElement.init)
     }
 
-    public func values(_ attributes: [String]) -> [String: CFTypeRef] {
+    public func values(_ attributes: [String]) -> [String: CFTypeRef] { read(attributes)?.found ?? [:] }
+
+    func answeredValues(_ attributes: [String]) -> [String: CFTypeRef]? {
+        guard let (found, isWhole) = read(attributes), isWhole else { return nil }
+        return found
+    }
+
+    private func read(_ attributes: [String]) -> (found: [String: CFTypeRef], isWhole: Bool)? {
         var result: CFArray?
         guard answer({ AXUIElementCopyMultipleAttributeValues(raw, attributes as CFArray, [], &result) }) == .success, let list = result as? [CFTypeRef],
             list.count == attributes.count
-        else { return [:] }
-        return Dictionary(uniqueKeysWithValues: zip(attributes, list).filter { _, value in
-            CFGetTypeID(value) != AXValueGetTypeID() || AXValueGetType(value as! AXValue) != .axError
-        })
+        else { return nil }
+        var found: [String: CFTypeRef] = [:], isWhole = true
+        for (attribute, value) in zip(attributes, list) {
+            guard CFGetTypeID(value) == AXValueGetTypeID(), AXValueGetType(value as! AXValue) == .axError else {
+                found[attribute] = value
+                continue
+            }
+            var error = AXError.success
+            AXValueGetValue(value as! AXValue, .axError, &error)
+            if error != .attributeUnsupported, error != .noValue { isWhole = false }
+        }
+        return (found, isWhole)
     }
 
     public func element(at point: CGPoint) -> AXElement? {

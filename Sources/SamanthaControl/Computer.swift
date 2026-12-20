@@ -66,6 +66,8 @@ public actor Computer: Hands {
     private var hasNumbers = false
     private var slidingWays: [SlideWay]?
     private var lessonID: UUID?
+    private var typedInto: AXElement?
+    private static let fieldRoles: Set<String> = [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole]
     private var lessonTimer: Task<Void, Never>?, targetTimer: Task<Void, Never>?
 
     public init(isAssistant: @escaping @Sendable (String) -> Bool = Assistant.isApp, draw: @escaping @Sendable ([Mark]) async -> Void = { _ in }) {
@@ -531,7 +533,7 @@ public actor Computer: Hands {
     private func focused(_ action: Action, _ request: Request, in owner: App? = nil) async throws -> Aim {
         let app: App
         if let owner { app = owner } else { app = try await keyboardApp() }
-        let focus = app.element.element(kAXFocusedUIElementAttribute)
+        let focus = keyboard(app.element.element(kAXFocusedUIElementAttribute), for: action)
         var needsSurroundings = false, isAboutSelection = false
         switch action {
         case .key(let combo):
@@ -553,6 +555,7 @@ public actor Computer: Hands {
             }
         }
         context.terminalProgram = terminalProgram(app, context.focus, window)
+        if case .key(let combo) = action, !context.edits(with: combo) { context.keyMenu = Self.keyMenu(combo, in: app) }
         var aim = Aim(action: action, app: app, window: window, context: context, element: focus)
         if isAboutSelection, let focus, context.focus?.isText != true { noteSelection(around: focus, in: &aim) }
         return aim
@@ -649,6 +652,7 @@ public actor Computer: Hands {
         default: break
         }
         defer { early = nil }
+        if !Self.keepsKeyboard(aim.action) { typedInto = nil }
         switch aim.action {
         case .click(_, _, let kind): if let element = aim.element { try await click(element, kind, aim) }
         case .drag: if let start = aim.point, let end = aim.end { await fingers.drag(from: start, to: end) }
@@ -704,7 +708,32 @@ public actor Computer: Hands {
     }
 
     private func isStillThere(_ aim: Aim) throws {
-        guard aim.app.element.element(kAXFocusedUIElementAttribute) == aim.element else { throw Problem("The screen just changed, so I stopped.") }
+        let focus = aim.app.element.element(kAXFocusedUIElementAttribute)
+        guard focus == aim.element || keyboard(focus, for: aim.action) == aim.element else { throw Problem("The screen just changed, so I stopped.") }
+    }
+
+    private func keyboard(_ focus: AXElement?, for action: Action) -> AXElement? {
+        guard let focus, Self.editsText(action), let field = typedInto, focus.bool(kAXSelectedAttribute) == true,
+            sequence(first: focus, next: \.parent).prefix(5).contains(where: { $0.role == kAXListRole }), field.bool(kAXExpandedAttribute) == true,
+            let window = focus.window, field.window == window
+        else { return focus }
+        return field
+    }
+
+    private static func editsText(_ action: Action) -> Bool {
+        switch action {
+        case .type(nil, _), .paste: true
+        case .key(let combo): ["delete", "forwarddelete", "space"].contains(combo.key) || combo.key.count == 1
+        default: false
+        }
+    }
+
+    private static func keepsKeyboard(_ action: Action) -> Bool {
+        switch action {
+        case .key(let combo): editsText(action) || combo.modifiers.isEmpty && ["up", "down", "left", "right"].contains(combo.key)
+        case .type(nil, _), .paste, .copy, .read, .scroll, .hover, .wait, .look, .say, .ask, .done, .point, .circle, .arrow, .clear, .history, .learn: true
+        default: false
+        }
     }
 
     func key(_ combo: KeyCombo) async throws {
@@ -827,7 +856,8 @@ public actor Computer: Hands {
     }
 
     private func insert(_ text: String, _ aim: Aim, replacing: Bool) async throws {
-        let field = aim.app.element.element(kAXFocusedUIElementAttribute)
+        let field = keyboard(aim.app.element.element(kAXFocusedUIElementAttribute), for: aim.action)
+        if let field, Self.fieldRoles.contains(field.role) { typedInto = field }
         let isReadable = aim.context.terminalProgram == nil && field?.text != nil
         var before = isReadable ? field?.text ?? "" : ""
         if replacing, !before.isEmpty {

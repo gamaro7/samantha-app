@@ -192,6 +192,7 @@ Up to 400 characters on one line are typed as keys. Longer text is pasted.
 - **Her own windows,** like Settings and History, are seen, pictured and worked like any app's: what the user asks her to change there, she changes. When the user only asked a question, each change the AI makes there asks. Her pill and typing box are never clicked or pictured, and keys wait until they have closed.
 - **Ask before every action** and **work in one app** are options in Settings, Control.
 - **Apps she never looks at:** password managers, and apps the user adds, are never read or pictured. There the AI may only open an app, arrange a window and wait. The user's own instant commands still work, unless they need to read or click inside it.
+- **A delete is what its name says, or what is selected** (the user, 2026-12-20). A button, menu item or option deletes when its name says delete, remove, trash or another erase word. A Delete key deletes through the menu item it triggers in that app, like ⌘⌫ for Move to Trash in Finder, or by removing a selected email, file or row, and the question names it. A menu that doesn't answer counts as deleting. In a text or search box it edits the text, even with a suggestion highlighted, unless ⌘ or ⌃ is held and a menu item takes the key.
 - Risky words are recognised in English, Portuguese, Spanish, French, German and Italian. Icon-font characters are not a name. Look-alike letters from another alphabet inside a word are read as the letters they imitate, so "Dеlete" with a Cyrillic е counts as deleting.
 
 **Answers**
@@ -392,6 +393,7 @@ Results go to BENCHMARKS.md with the Mac, macOS version, connection and model. A
 - Claude and OpenAI turns with a real key: Claude's thinking per model, low effort, the fallback and cache warming; OpenAI's `developer` instructions, reasoning settings and picture detail.
 - `AXManualAccessibility` in each Electron app.
 - The install steps for an app that isn't notarized, on a fresh account.
+- Apps put the Delete shortcuts that work on nothing selected, like emptying the Trash, in their menus.
 
 ## 14. After 1.0
 

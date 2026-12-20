@@ -63,6 +63,22 @@ private func run(_ mac: SimulatedMac, _ action: Action) async -> ActionOutcome {
         #expect(await mac.world.notes["Shopping"] == "")
     }
 
+    @Test func aPlainDeleteInFinderMovesNothingLikeTheRealOne() async throws {
+        let mac = SimulatedMac()
+        await run(mac, .open("Finder"))
+        await run(mac, .press(control: try await number(mac, "Downloads")))
+        await run(mac, .press(control: try await number(mac, "invoice-march.pdf")))
+        guard case .question(let question, let go) = await mac.perform(.key(KeyCombo([], "delete")), for: request) else {
+            Issue.record("It didn't ask")
+            return
+        }
+        #expect(question.text == "Delete “invoice-march.pdf”?")
+        _ = await go()
+        #expect(await mac.world.files(in: "Trash").isEmpty)
+        await run(mac, .key(KeyCombo([.cmd], "delete")))
+        #expect(await mac.world.files(in: "Trash").map(\.name) == ["invoice-march.pdf"])
+    }
+
     @Test func theSettingsSearchFindsAPane() async throws {
         let mac = SimulatedMac()
         await run(mac, .open("System Settings"))

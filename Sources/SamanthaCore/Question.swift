@@ -27,6 +27,11 @@ public struct Question: Hashable, Sendable {
     }
 
     public init(about action: Action, _ risk: Risk, _ c: ActionContext) {
+        if case .key(let combo) = action, !c.edits(with: combo), case .item(let path) = c.keyMenu {
+            self.init(about: .menu(path), risk, c)
+            step = String(action.line.prefix { $0 != " " })
+            return
+        }
         let place = c.site.flatMap { $0.isEmpty ? nil : "on \($0)" } ?? "in \(c.app)"
         let named = switch action {
         case .select, .drag: c.destination ?? c.target

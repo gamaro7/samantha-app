@@ -261,7 +261,13 @@ public struct SafetyGate: Sendable {
         case "c" where held == [.cmd]: return judge(.copy, c)
         case "x" where held == [.cmd]: return cut(c)
         case "delete", "forwarddelete":
-            return inText || c.terminalProgram != nil ? fill(c.focus, with: "", c, risk: nil) : settle(.erase, c)
+            if c.edits(with: combo) { return fill(c.focus, with: "", c, risk: nil) }
+            switch c.keyMenu {
+            case .item(let path): return choose(path, c)
+            case .unread: return settle(.erase, c)
+            case .none where inText || c.terminalProgram != nil: return fill(c.focus, with: "", c, risk: nil)
+            case .none: return c.selection == nil ? .allow : settle(.erase, c)
+            }
         case "o" where held == [.cmd], "down" where held == [.cmd]:
             return isFinder(c) && !inText ? settle(risk(opening: c.opening, c), c) : .allow
         case "d" where held == [.cmd, .shift]: return settle(.send, c)

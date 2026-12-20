@@ -47,7 +47,7 @@ From the signed developer tool, `make bench-app`. It reads the key saved in Sama
                                                                 the AI works the dummy app from real screenshots
   media     --connection … [--temperature 0] [--only 1,4] [--times 3] [--turns N] [--show all]
                                                                 the AI plays, likes, drags and seeks in a music player and on real YouTube
-  probe     [--app NAME] [--dump]                              find, fill and check the input of other apps
+  probe     [--app NAME] [--dump] [--search]                   find, fill and check the input of other apps, and Delete and Return in a search box
   watch     [--minutes 24] [--seed 1] [--save FILE] [--rounds 1,2] [--show reads]
                                                                 watches windows of the dummy app behind, covered, minimised and hidden, only reading them
 

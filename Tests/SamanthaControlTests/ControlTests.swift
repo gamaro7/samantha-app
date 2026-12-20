@@ -54,6 +54,19 @@ extension Slider.Landing {
     fileprivate func isAt(_ wanted: Double) -> Bool { if case .moved(let slider) = self { slider.isAt(wanted) } else { false } }
 }
 
+@Suite struct MenuKeyTests {
+    @Test(arguments: [
+        ("cmd+delete", nil, 23, nil, 0, true), ("delete", nil, 23, nil, 0, false), ("cmd+opt+delete", nil, 23, nil, 0, false),
+        ("cmd+opt+delete", nil, 23, nil, 2, true), ("cmd+shift+delete", nil, 23, nil, 1, true), ("cmd+opt+shift+delete", nil, 23, nil, 3, true),
+        ("cmd+ctrl+delete", nil, 23, nil, 4, true), ("delete", nil, 23, nil, 8, true), ("ctrl+delete", nil, 23, nil, 12, true), ("delete", nil, nil, "\u{7F}", 8, true),
+        ("cmd+delete", nil, nil, "\u{8}", nil, true), ("cmd+delete", 51, nil, nil, 0, true), ("forwarddelete", 117, nil, nil, 8, true), ("forwarddelete", nil, 10, nil, 8, true),
+        ("forwarddelete", nil, 23, nil, 8, false), ("cmd+delete", 0, 0, "D", 0, false), ("cmd+d", nil, nil, "D", 0, false),
+    ] as [(String, Int?, Int?, String?, Int?, Bool)])
+    func aMenuItemTakesOnlyItsOwnKeys(_ keys: String, _ code: Int?, _ glyph: Int?, _ character: String?, _ modifiers: Int?, _ takes: Bool) {
+        #expect(Computer.takes(KeyCombo(keys)!, code: code, glyph: glyph, character: character, modifiers: modifiers) == takes)
+    }
+}
+
 @Suite struct ControlTests {
     @MainActor @Test func herOwnWindowsAreReadOnTheMainThread() async {
         NSApplication.shared.setActivationPolicy(.accessory)

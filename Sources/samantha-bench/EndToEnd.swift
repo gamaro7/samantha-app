@@ -84,7 +84,7 @@ enum EndToEnd {
         report(name, failures.count == before, "\(count - done - (failures.count - before)) of \(count - done)")
     }
 
-    private static func describe(_ outcome: ActionOutcome) -> String {
+    nonisolated static func describe(_ outcome: ActionOutcome) -> String {
         switch outcome {
         case .done: "done"
         case .text(let text): "text: \(text.prefix(60))"
@@ -476,13 +476,18 @@ enum EndToEnd {
                 if case .question(_, let go) = next { check("the \(time) asks", true); _ = await go() } else { check("the \(time) asks", false, describe(next)) }
             }
             try await say("Click row 3.", "selected 3")
+            let byMenu = await computer.perform([.key(KeyCombo([.cmd], "delete"))], for: UserRequest(""))
+            if case .question(let question, _) = byMenu {
+                check("⌘⌫ asks as its menu item", question.text.contains("Move to Trash") && question.text.contains("Row 3"), question.text)
+            } else { check("⌘⌫ asks as its menu item", false, describe(byMenu)) }
             let deleting = await computer.perform([.key(KeyCombo([], "delete"))], for: UserRequest(""))
             if case .question(let question, let go) = deleting {
                 check("says what it would delete", question.text.contains("Row 3"), question.text)
                 await fixture.tell("other row")
                 let outcome = await go()
                 if case .problem = outcome {} else { check("another row isn't deleted", false, describe(outcome)) }
-                check("no key was pressed", !fixture.news().contains("key 51"))
+                let news = fixture.news()
+                check("no key was pressed", !news.contains("key 51") && !news.contains("menu Move to Trash"), news.joined(separator: ", "))
             } else { check("deleting asks", false, describe(deleting)) }
             await fixture.tell("edited")
             let close = try await number("Close")

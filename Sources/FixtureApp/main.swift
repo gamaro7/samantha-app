@@ -251,7 +251,7 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
             bar.addItem(item)
         }
         add("FixtureApp", [("Quit FixtureApp", #selector(NSApplication.terminate), "q")])
-        add("File", [("New Note", nil, "n"), ("Close Window", #selector(NSWindow.performClose), "w"), ("Delete All…", nil, "")])
+        add("File", [("New Note", nil, "n"), ("Close Window", #selector(NSWindow.performClose), "w"), ("Move to Trash", nil, "\u{8}"), ("Delete All…", nil, "")])
         add("Edit", [
             ("Undo", Selector(("undo:")), "z"), ("Cut", #selector(NSText.cut), "x"), ("Copy", #selector(NSText.copy(_:)), "c"), ("Paste", #selector(NSText.paste), "v"),
             ("Select All", #selector(NSText.selectAll), "a"), ("Find", #selector(find), "f"),

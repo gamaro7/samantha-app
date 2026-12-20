@@ -115,6 +115,9 @@ public actor PaperHands: Hands {
         case .drag(_, let y, _, let toY):
             (context.target, context.destination) = (under(y).map(tree.target), under(toY).map(tree.target))
         case .open(let name): context.opening = Opening(name)
+        case .key(let combo) where !context.edits(with: combo):
+            context.keyMenu = MenuKeys.keyMenu(combo, in: page.app)
+            if let focus = context.focus, ["row", "cell", "list item"].contains(focus.role) { context.selection = .init(focus.label, count: 1) }
         case .write(let name, _, _):
             let program = Assistant.program(named: name, hasApp: false)
             context = ActionContext(.ai, said: request.said, app: program == nil ? name : "Terminal")

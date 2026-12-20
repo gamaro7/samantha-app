@@ -81,8 +81,9 @@ import Testing
         #expect(press.text == "Press “Delete everything” in Messages?")
         #expect(press.needsHand)
         c = ActionContext(.user, said: "", app: "Finder")
-        c.focus = .init("row", "Budget.xlsx")
-        #expect(Question(about: .key(KeyCombo("cmd+delete")!), .erase, c).text == "Delete “Budget.xlsx”?")
+        (c.focus, c.keyMenu, c.selection) = (.init("row", "Budget.xlsx"), .none, .init("Budget.xlsx", count: 1))
+        #expect(Question(about: .key(KeyCombo("delete")!), .erase, c).text == "Delete “Budget.xlsx”?")
+        c.selection = nil
         #expect(Question(about: .key(KeyCombo("cmd+q")!), .quit, c).text == "Quit Finder?")
         #expect(Question(about: .menu(["File", "Move to Trash"]), .erase, c).text == "Press “Move to Trash” in Finder?")
     }

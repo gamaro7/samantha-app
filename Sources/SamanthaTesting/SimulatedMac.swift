@@ -142,6 +142,7 @@ public actor SimulatedMac: Hands {
         case .open(let name): context.opening = Opening(name)
         case .key, .menu:
             context.selection = world.selection
+            if case .key(let combo) = action, !context.edits(with: combo) { context.keyMenu = MenuKeys.keyMenu(combo, in: world.front) }
             if case .file(let name)? = world.focus { context.opening = world.opening(.file(name)) }
         case .write(let app, _, let andSend):
             if andSend, let problem = world.alreadyWritten(in: app) { return .problem(problem) }
@@ -212,17 +213,19 @@ public actor SimulatedMac: Hands {
         case .key(let combo) where combo == KeyCombo([.cmd], "a"): world.selectsAll = world.focus != nil
         case .key(let combo) where combo == KeyCombo([.cmd], "down") && world.focus == .note: world.cursor = world.note.count
         case .key(let combo) where combo == KeyCombo([.cmd], "up") && world.focus == .note: world.cursor = 0
-        case .key(let combo) where combo == KeyCombo([], "delete") && selectsAll:
+        case .key(let combo) where ["delete", "forwarddelete"].contains(combo.key):
+            let clears = selectsAll && combo == KeyCombo([], "delete")
             switch world.focus {
-            case .note?: (world.note, world.cursor) = ("", 0)
-            case .message?: world.draft = ""
-            case .search?: world.search = ""
-            case .address?: world.address = ""
-            case .field(let name)?: return world.fill(name, with: "", replacing: true)
-            case .email?, .file?: return world.erase(all: true)
-            default: break
+            case .note?: if clears { (world.note, world.cursor) = ("", 0) }
+            case .message?: if clears { world.draft = "" }
+            case .search?: if clears { world.search = "" }
+            case .address?: if clears { world.address = "" }
+            case .field(let name)?: if clears { return world.fill(name, with: "", replacing: true) }
+            default:
+                if case .item(let path) = MenuKeys.keyMenu(combo, in: world.front) { return world.menu(path, all: selectsAll) }
+                guard combo.modifiers.isEmpty, case .email? = world.focus else { return .done }
+                return world.erase(all: selectsAll)
             }
-        case .key(let combo) where ["delete", "forwarddelete"].contains(combo.key) && combo.modifiers.isEmpty: return world.erase(all: false)
         case .key(let combo) where ["return", "enter"].contains(combo.key) && combo.modifiers.isEmpty:
             switch world.focus {
             case .search? where world.front == "System Settings":

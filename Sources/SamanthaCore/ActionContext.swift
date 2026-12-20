@@ -33,9 +33,14 @@ public struct ActionContext: Equatable, Sendable {
     public var destination: Target?
     public var defaultButton: Target?
     public var selection: Selection?
+    public var keyMenu = KeyMenu.unread
     public var opening: Opening?
     public var terminalProgram: String?
     public var hasUnsavedWork: Bool?
+
+    public enum KeyMenu: Equatable, Sendable { case unread, none, item([String]) }
+
+    public func edits(with combo: KeyCombo) -> Bool { (focus?.isText == true || terminalProgram != nil) && combo.modifiers.isDisjoint(with: [.cmd, .ctrl]) }
 
     public struct Selection: Equatable, Sendable {
         public let name: String
