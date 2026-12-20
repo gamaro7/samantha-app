@@ -92,6 +92,9 @@ import Testing
         ("Samantha, can you turn the volume up?", false), ("In Spotify, can you play some jazz?", false), ("Hypothetically, would you quit Safari?", true),
         ("If I asked, would you close this window?", true), ("In theory, could you quit Safari?", true), ("What do you think, would you close it?", true),
         ("Hypothetically, quit Safari", true),
+        ("Uh no Neve, I want you to play the song number 12 from the very beginning.", false), ("I'd like the next song.", false), ("Next song.", false),
+        ("Volume to 50%.", false), ("Let's hear the next one.", false), ("That's not it.", false), ("Uh you opened up safari.", false), ("Okay.", true),
+        ("Okay. What's on this page?", true), ("No, the other one", false), ("Order a pizza", false), ("Explain this page", true),
     ])
     func onlyAskingGivesNoPermissionToAct(_ request: String, _ only: Bool) { #expect(RequestKind.onlyAsks(request) == only) }
 
