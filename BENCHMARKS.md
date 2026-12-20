@@ -1,6 +1,6 @@
 # Benchmarks
 
-What is still open is in [docs/PROGRESS.md](docs/PROGRESS.md). The targets are the phase checks and speed targets in [docs/PLAN.md](docs/PLAN.md).
+The targets are the phase checks and speed targets in [docs/PLAN.md](docs/PLAN.md).
 
 ## 1. Conditions
 
@@ -9,7 +9,7 @@ What is still open is in [docs/PROGRESS.md](docs/PROGRESS.md). The targets are t
 - **Date and commit:** the commit that recorded the result. The run used the code just before it.
 - **Speech tests,** 2026-12-18, in Low Power Mode with other programs open: recorded speech, a stand-in AI, and a clock in place of the loudspeaker. None of this replaces a real microphone.
 - **AI tests:** DeepSeek, `deepseek-flash`, thinking off. On 2026-12-19 the connection had 128 ms to api.deepseek.com, 37 Mbit/s down, 34 up.
-- **Not run on the current code:** the changes in section 1 of PROGRESS.md. A second look with no picture now ends a task, and the simulated Mac and the hostile pages never give a picture, so `tasks`, `hostile` and `memory` predate it.
+- **Not run on the current code:** a second look with no picture now ends a task, and the simulated Mac and the hostile pages never give a picture, so `tasks`, `hostile` and `memory` predate it.
 
 ## 2. Latest results
 

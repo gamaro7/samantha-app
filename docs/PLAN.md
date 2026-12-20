@@ -1,6 +1,6 @@
 # Samantha: the plan
 
-What Samantha is, how she is built, what was decided, her targets and what comes after version 1.0. Progress is in [PROGRESS.md](PROGRESS.md), and results are in [BENCHMARKS.md](../BENCHMARKS.md). The decisions are settled. If one proves wrong, show the evidence and ask the user, then change both copies of this plan.
+What Samantha is, how she is built, what was decided, her targets and what comes after version 1.0. Results are in [BENCHMARKS.md](../BENCHMARKS.md). The decisions are settled. If one proves wrong, show the evidence and ask the user, then change both copies of this plan.
 
 ## 1. What Samantha is
 
@@ -319,7 +319,7 @@ Planned, not built: `make bench` for the action speed targets, and `make bench-t
 
 ## 13. Targets and checks
 
-Phases run in order. A phase passes when every item in its check has passed and is recorded in PROGRESS.md. Version 1.0 ships before every check has passed, by the user's decision on 2026-12-19: the open checks are listed in PROGRESS.md and run after the release. A target is changed only after the user has seen the numbers, never quietly.
+Phases run in order. A phase passes when every item in its check has passed and is recorded. Version 1.0 ships before every check has passed, by the user's decision on 2026-12-19: the open checks run after the release. A target is changed only after the user has seen the numbers, never quietly.
 
 **Phase 0: measure and design**
 

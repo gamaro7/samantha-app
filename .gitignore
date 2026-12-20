@@ -1,5 +1,6 @@
 # Local only, never published
 *.local.md
+/docs/PROGRESS.md
 *.local.txt
 *.local.json
 /recordings-local/

@@ -5,7 +5,7 @@ A standalone, open-source voice agent for the Mac, in native Swift. It listens w
 ## Start here
 
 1. Read the whole plan. Use `PLAN.local.md` in the repo root if it exists. Git ignores it, so file searches may not list it; open it by path. Otherwise use `docs/PLAN.md`.
-2. Read `docs/PROGRESS.md` for the current phase and next step.
+2. Read `docs/PROGRESS.md` for the current phase and next step. It is local only: git ignores it, so file searches may not list it; open it by path, and never commit it.
 3. Work through the phases in section 13 of the plan, in order. A phase is finished only when every item in its check has passed and the result is recorded. Version 1.0 was released before every check passed, by the user's decision on 2026-12-19. The open checks are listed in `docs/PROGRESS.md`, and the work after 1.0 is in section 14.
 4. Update `docs/PROGRESS.md` as you go: measured results, decisions and the next step. A new session must be able to carry on from that file alone.
 
