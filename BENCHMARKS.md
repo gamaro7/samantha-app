@@ -141,7 +141,7 @@ Reading every 2 s notices a question, a close or a quit in 1.0 s typical, 2.0 s 
 
 - `make cert` once, then `make bench-app` builds `dist/SamanthaBench.app`, a signed developer tool with `FixtureApp` inside.
 - Start a test that needs a permission with `open -W -n dist/SamanthaBench.app --args TEST … --log "$PWD/.build/TEST.txt"`, so macOS asks for SamanthaBench, not the terminal. `-W` waits until the log is complete. The log path must be absolute.
-- Permissions for SamanthaBench, in System Settings, Privacy & Security, are listed per test below. `e2e`, `seeing`, `media` and `searching` need Samantha quit and nobody at the mouse or keyboard.
+- Permissions for SamanthaBench, in System Settings, Privacy & Security, are listed per test below. `e2e`, `seeing` and `media` need Samantha quit. They and `searching` need nobody at the mouse or keyboard.
 - AI tests use the key saved in Samantha's AI settings. `--connection fake [--delay MS]` is a stand-in with no key. `--temperature T` sets the temperature of DeepSeek's fast model only.
 - The other tests can run directly: `B=dist/SamanthaBench.app/Contents/MacOS/samantha-bench`, then `$B TEST`. `$B` alone lists every test. `parakeet` and `falsewakes` read LibriSpeech `dev-clean`, and `test-clean` for `falsewakes`, from `models-local/librispeech/LibriSpeech/`, so run them from the repo root.
 - Recordings are made once, into `~/Library/Application Support/Samantha/Bench`. For timings, close other programs and turn off Low Power Mode.
