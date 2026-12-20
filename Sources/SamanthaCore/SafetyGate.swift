@@ -58,7 +58,7 @@ public struct SafetyGate: Sendable {
         case .say, .ask, .done, .look, .wait, .point, .circle, .arrow, .clear, .scroll, .hover, .window, .history, .learn: return .allow
         case .read: return isSecure(c.target, evenShown: true) ? Self.noPasswords : .allow
         case .copy: return isSecure(c.focus, evenShown: true) ? Self.noPasswords : .allow
-        case .open: return settle(risk(opening: c.opening, c), c)
+        case .open(let name): return settle(isStandIn(c.opening, for: name) ? .substitute : risk(opening: c.opening, c), c)
         case .type(let control, let text):
             if c.origin == .ai, c.terminalProgram != nil, !isSecure(c.target) { return terminal(c) }
             return fill(c.target, with: text, c, risk: typing(into: c.target, text, isFocusing: control != nil, c))
@@ -229,6 +229,11 @@ public struct SafetyGate: Sendable {
         case .link(let url): ["mailto", "x-apple.systempreferences"].contains(url.scheme?.lowercased()) ? nil : .command
         case .website(let url): isPlain(url, c) ? nil : .leak
         }
+    }
+
+    private func isStandIn(_ opening: Opening?, for name: String) -> Bool {
+        guard case .website = opening, case .app = Opening(name) else { return false }
+        return true
     }
 
     private static let searches = [

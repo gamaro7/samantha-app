@@ -662,6 +662,26 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect(Opening("github.com/apple") == .website(URL(string: "https://github.com/apple")!))
     }
 
+    @Test func aWebsiteInPlaceOfAnAppThatIsntInstalledAlwaysAsks() {
+        for (name, host) in [("Chatter", "chatter.example"), ("YouTube", "youtube.com"), ("Gmail", "mail.google.com")] {
+            let site = Opening.website(URL(string: "https://\(host)")!)
+            for origin in [ActionContext.Origin.user, .ai] {
+                var c = context(origin, "Open \(name)")
+                c.opening = site
+                #expect(gate.decide(.open(name), c) == .ask(.substitute), "\(name)")
+                let question = Question(about: .open(name), .substitute, c)
+                #expect(question.text == "\(name) isn’t installed. Open \(host) instead?" && question.yes == "Open" && !question.needsHand, "\(name)")
+            }
+        }
+        for address in ["chatter.example", "https://youtube.com", "mail.google.com"] {
+            #expect(open(address, context(.user, "Open \(address)")) == .allow, "\(address)")
+            #expect(open(address, context(.ai, "Open \(address)")) == .allow, "\(address)")
+        }
+        var installed = context(.ai, "Open Chatter")
+        installed.opening = .app("Chatter")
+        #expect(gate.decide(.open("Chatter"), installed) == .allow, "The installed app itself opens")
+    }
+
     @Test(arguments: ["Windsurf", "Antigravity", "Zed", "Conductor", "LM Studio", "Claude", "Cursor"])
     func aNewLineInAnAIAppAsks(_ app: String) {
         let field = Target("text area", "Message")

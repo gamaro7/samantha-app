@@ -11,10 +11,6 @@ enum Website {
         "bsky.app": "bluesky", "mastodon.social": "mastodon", "amazon.com": "amazon", "wikipedia.org": "wikipedia", "en.wikipedia.org": "wikipedia",
     ]
 
-    private static let apps: Set<String> = ["whatsapp", "telegram", "slack", "discord", "teams", "chatgpt", "claude", "perplexity", "notion", "outlook", "messenger"]
-
-    static func isApp(named name: String) -> Bool { apps.contains(Words.normalized(name).joined()) }
-
     static func address(named name: String) -> URL? {
         let name = Words.normalized(name).joined()
         return known.filter { $0.value.split(separator: " ").contains { $0 == name } }.keys.min { ($0.count, $0) < ($1.count, $1) }

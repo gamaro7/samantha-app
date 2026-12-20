@@ -36,9 +36,7 @@ import Testing
         #expect(open("Gmail") == .website(URL(string: "https://mail.google.com")!))
         #expect(open("github.com") == .website(URL(string: "https://github.com")!))
         #expect(open("Figma") == nil)
-        #expect(open("WhatsApp") == nil, "An app that isn't installed is never swapped for its website")
-        #expect(Opening.website(insteadOf: "WhatsApp") == URL(string: "https://web.whatsapp.com")!)
-        #expect(Opening.website(insteadOf: "YouTube") == nil)
+        #expect(open("WhatsApp") == .website(URL(string: "https://web.whatsapp.com")!), "The gate asks before a website stands in for an app")
         #expect(open("web.whatsapp.com") == .website(URL(string: "https://web.whatsapp.com")!))
     }
 

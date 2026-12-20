@@ -69,6 +69,9 @@ public struct Question: Hashable, Sendable {
         case (.anything, .select(_, let option)): self.init("Choose “\(Self.short(option))” \(place)?", yes: "Choose it", no: "Don’t")
         case (.anything, .key(let combo)): self.init("Press \(combo.text) \(place)?", yes: "Press it", no: "Don’t")
         case (.anything, .paste): self.init("Paste \(place)?", yes: "Paste", no: "Don’t")
+        case (.substitute, .open(let name)):
+            let host = if case .website(let url)? = c.opening { url.host() ?? url.absoluteString } else { "its website" }
+            self.init("\(Self.short(name)) isn’t installed. Open \(host) instead?", yes: "Open", no: "Don’t open")
         case (_, .open(let name)): self.init("Open “\(Self.short(name))”?", yes: "Open", no: "Don’t open", needsHand: hand)
         case (_, .slide(_, let percent)):
             let setting = "Set \(thing.map { "“\($0)”" } ?? "a slider") to \(Action.percent(percent)) \(place)?"
