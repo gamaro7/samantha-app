@@ -650,6 +650,7 @@ private struct Stage {
         await stage.until("the answer") { await stage.script.asked.count == 4 }
         await stage.until("the last reply") { await stage.mouth.sentences.count == 3 }
         await stage.speakAll(1)
+        await stage.until("every moment kept") { await stage.log.moments.filter { $0.contains(Secret.notKept) }.count >= 5 }
         let kept = await stage.log.moments.joined(separator: " ")
         #expect(await stage.log.moments.filter { $0.contains(Secret.notKept) }.count == 5)
         for secret in ["tulip", "hunter2"] { #expect(!kept.contains(secret)) }
