@@ -124,6 +124,43 @@ extension Slider.Landing {
         #expect(misses.isEmpty, "\(misses)")
     }
 
+    @MainActor @Test func aFoundNumberLastsUntilTheWindowReallyChanges() async {
+        NSApplication.shared.setActivationPolicy(.accessory)
+        NSApp.finishLaunching()
+        let window = NSWindow(contentRect: CGRect(x: -20_000, y: -20_000, width: 300, height: 300), styleMask: .borderless, backing: .buffered, defer: false)
+        let view = NSView(frame: CGRect(x: 0, y: 0, width: 300, height: 300))
+        for step in 0..<8 {
+            let button = NSButton(title: "Kept \(step)", target: nil, action: nil)
+            button.frame = CGRect(x: 0, y: step * 30, width: 100, height: 24)
+            view.addSubview(button)
+        }
+        (window.isReleasedWhenClosed, window.animationBehavior, window.contentView) = (false, .none, view)
+        window.orderFrontRegardless()
+        defer { window.orderOut(nil) }
+        let app = App(pid: getpid(), name: "Test", bundle: "", isBrowser: false, isChromium: false, isElectron: false)
+        func read() async -> Computer.Shown? {
+            await Task.detached {
+                guard let place = AXElement.app(getpid()).firstDescendant(where: { $0.role == kAXButtonRole && $0.label.hasPrefix("Kept ") })?.element(kAXWindowAttribute)
+                else { return nil }
+                let reading = Reading.window(place, focus: nil)
+                return Computer.Shown(app: app, reading: reading, order: Array(reading.tree.snapshot(app: "Test", window: "", area: .infinite).order.prefix(4)))
+            }.value
+        }
+        guard var first = await read(), let second = await read() else { return #expect(Bool(false), "The window wasn't read") }
+        let beyond = first.reading.tree.snapshot(app: "Test", window: "", area: .infinite).order[6], found = [first.reading.elements[beyond]]
+        first.order.append(beyond)
+        guard let kept = Computer.keeping(found, from: first, in: second) else { return #expect(Bool(false), "The found number was dropped") }
+        #expect(kept.order.count == 5 && kept.reading.elements[kept.order[4]] == found[0], "Number 5 is still the button find gave it")
+        let listed = kept.reading.tree.label(kept.order[0])
+        view.subviews.first { ($0 as? NSButton)?.title == listed }?.removeFromSuperview()
+        guard var third = await read() else { return #expect(Bool(false), "The window wasn't read") }
+        #expect(Computer.keeping(found, from: kept, in: third) == nil, "The listed buttons changed")
+        let other = third.reading.tree.snapshot(app: "Test", window: "", area: .infinite).order[5], gone = third.reading.tree.label(other)
+        third.order.append(other)
+        view.subviews.first { ($0 as? NSButton)?.title == gone }?.removeFromSuperview()
+        if let fourth = await read() { #expect(Computer.keeping([third.reading.elements[other]], from: third, in: fourth) == nil, "The found button is gone") }
+    }
+
     @MainActor @Test func missionControlIsKnownByTheDocksWindowsOverAWholeDisplay() {
         let dock: pid_t = 500, main = CGRect(x: 0, y: 0, width: 1512, height: 982), side = CGRect(x: 1512, y: 0, width: 1920, height: 1080)
         func window(_ owner: pid_t, _ layer: Int, _ frame: CGRect) -> [String: Any] {

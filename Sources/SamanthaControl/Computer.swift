@@ -56,6 +56,7 @@ public actor Computer: Hands {
     var gate = SafetyGate()
     let fingers = Fingers()
     private var shown: Shown?
+    private var found: [AXElement] = []
     private var picture: ScreenMap?
     private var early: (app: App, at: ContinuousClock.Instant, reading: Task<Shown?, Never>)?
     private var isShownEarly = false
@@ -214,7 +215,7 @@ public actor Computer: Hands {
                 throw error
             }
         }
-        self.shown = shown
+        if let kept = Self.keeping(found, from: self.shown, in: shown!) { self.shown = kept } else { (self.shown, found) = (shown, []) }
         if hasNumbers { await showNumbers(true) }
         return snapshot(of: shown!)
     }
@@ -505,17 +506,31 @@ public actor Computer: Hands {
 
     private func find(_ words: String) throws -> String {
         guard var shown else { throw Problem("Look at the screen first.") }
-        let tree = shown.reading.tree, found = tree.controls(matching: words)
-        guard !found.isEmpty else { return "Nothing in this window matches “\(words)”." }
-        let lines = found.prefix(Self.mostFound).map { index in
-            if !shown.order.contains(index) { shown.order.append(index) }
+        let tree = shown.reading.tree, matches = tree.controls(matching: words)
+        guard !matches.isEmpty else { return "Nothing in this window matches “\(words)”." }
+        let lines = matches.prefix(Self.mostFound).map { index in
+            if !shown.order.contains(index) {
+                shown.order.append(index)
+                found.append(shown.reading.elements[index])
+            }
             return Snapshot.line(tree.control(index, number: shown.order.firstIndex(of: index)! + 1, map: picture), isFocused: index == tree.focused)
         }
         self.shown = shown
-        return (lines + (found.count > Self.mostFound ? ["\(found.count - Self.mostFound) more match. Use more words."] : [])).joined(separator: "\n")
+        return (lines + (matches.count > Self.mostFound ? ["\(matches.count - Self.mostFound) more match. Use more words."] : [])).joined(separator: "\n")
     }
 
     private static let mostFound = 100
+
+    static func keeping(_ found: [AXElement], from old: Shown?, in new: Shown) -> Shown? {
+        guard let old, !found.isEmpty, old.app.pid == new.app.pid, old.reading.window == new.reading.window,
+            old.order.dropLast(found.count).map({ old.reading.elements[$0] }) == new.order.map({ new.reading.elements[$0] })
+        else { return nil }
+        let places = found.compactMap(new.reading.index(of:))
+        guard places.count == found.count else { return nil }
+        var kept = new
+        kept.order += places
+        return kept
+    }
 
     private func control(_ number: Int) throws -> (app: App, element: AXElement, around: Reading) {
         guard let shown, shown.order.indices.contains(number - 1) else { throw Problem("I don't see number \(number).") }
