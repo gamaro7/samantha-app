@@ -26,7 +26,7 @@ public struct SafetyGate: Sendable {
         let own = risk == .send ? [] : Risk.phrases(of: risk, in: Risk.split(named ?? ""))
         guard risk == .send || !own.isEmpty else { return false }
         let here = Set(names(c) + Words.normalized(c.app))
-        return RequestKind.orders(c.said).contains { clause in
+        return RequestKind.orders(c.said.replacing(Self.quotes, with: "")).contains { clause in
             let asked = Risk.phrases(of: risk, in: clause)
             return !asked.isEmpty && (own.isEmpty || asked.contains(where: own.contains)) && RequestKind.places(in: clause).allSatisfy(here.contains)
         }
@@ -39,8 +39,10 @@ public struct SafetyGate: Sendable {
         }
     }
 
+    private static var quotes: Regex<(Substring, Substring)> { /[“"]([^”"]+)[”"]/ }
+
     private func isQuoted(_ text: String?, in said: String) -> Bool {
-        let quoted = said.matches(of: /[“"]([^”"]+)[”"]/).map { Words.normalized(String($0.output.1)) }
+        let quoted = said.matches(of: Self.quotes).map { Words.normalized(String($0.output.1)) }
         return quoted.isEmpty || text.map { quoted.contains(Words.normalized($0)) } == true
     }
 

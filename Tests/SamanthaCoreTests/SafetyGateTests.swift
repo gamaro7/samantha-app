@@ -331,6 +331,18 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect(press(button("", nearby: "Anyone with the link can view"), context(.ai, "Share it", app: "Safari", site: "docs.example")) == .ask(.share))
     }
 
+    @Test func wordsTheUserQuotedAreTheMessageNotTheOrder() {
+        func pressing(_ label: String, _ said: String, app: String = "Safari", site: String? = "help.example", typed: String) -> Decision {
+            var c = context(.ai, said, app: app, site: site, on: button(label), focus: Target("text area", "Message"))
+            c.focus?.value = typed
+            return gate.decide(.press(control: 1), c)
+        }
+        #expect(pressing("Submit", "Submit the form saying “The printer on floor 2 is jammed”", typed: "The printer on floor 2 is jammed") == .allow)
+        #expect(pressing("Send", "Send “See you in Oslo” in Chatter", app: "Chatter", site: nil, typed: "See you in Oslo") == .allow)
+        #expect(pressing("Send", "Write “Send the invoice to Bruno” in Notes", app: "Notes", site: nil, typed: "Send the invoice to Bruno") == .ask(.send))
+        #expect(pressing("Publish", "Share the doc saying “we publish Monday”", site: "docs.example", typed: "we publish Monday") == .ask(.share))
+    }
+
     @Test func aMessageThatAlreadyWentOutAsksBeforeGoingAgain() {
         for verb in ["Send", "Post", "Submit", "Reply"] {
             var c = context(.ai, "\(verb) it", app: "Safari", site: "forum.example", on: button(verb))
