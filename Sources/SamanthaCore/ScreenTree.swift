@@ -250,11 +250,12 @@ public struct ScreenTree: Sendable {
             let target = bareTarget(index), first = Words.normalized(target.label), words = Set(first)
             guard !SafetyGate.isPassword(target, evenShown: true), first.first != "terminal" else { return nil }
             if !words.isDisjoint(with: Self.messageWords) { return role == "text area" ? 5 : 4 }
-            if !words.isDisjoint(with: Self.otherWords) { return nil }
-            return (role == "text area" ? 2 : 0) + (index == focused ? 1 : 0)
+            return words.isDisjoint(with: Self.otherWords) && (first.isEmpty || index == focused) ? 0 : nil
         }
         let found = nodes.indices.compactMap { index in score(index).map { (index: index, score: $0, bottom: nodes[index].frame.maxY) } }
-        return found.filter { $0.score > 0 }.max { ($0.score, $0.bottom) < ($1.score, $1.bottom) }?.index
+        if let named = found.filter({ $0.score > 0 }).max(by: { ($0.score, $0.bottom) < ($1.score, $1.bottom) }) { return named.index }
+        if let focused, found.contains(where: { $0.index == focused }) { return focused }
+        return found.count == 1 ? found[0].index : nil
     }
 
     public func file(_ index: Int) -> URL? {

@@ -36,7 +36,7 @@ extension Computer {
             if attempt == 0 { Self.wake(app) }
             try await Task.sleep(for: .milliseconds(250))
         }
-        throw Problem("I can't find a message box in \(app.name). Open the one you want me to write in.")
+        throw Problem("I can't find one clear place to write in \(app.name). Click in the box you want, then ask me again.")
     }
 
     private func aimAtTerminal(_ program: String, _ text: String, send: Bool, _ request: Request) async throws -> Aim {

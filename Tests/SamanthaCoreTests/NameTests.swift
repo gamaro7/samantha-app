@@ -80,5 +80,8 @@ import Testing
         #expect(field([("AXTextArea", "", 100)]) == "")
         #expect(field([("AXTextField", "Address and search bar", 0), ("AXTextArea", "Terminal 1, zsh", 300)]) == nil)
         #expect(field([("AXTextField", "Email", 0)]) == nil)
+        #expect(field([("AXTextArea", "", 100), ("AXTextArea", "", 300)]) == nil, "Two unnamed boxes: she doesn't guess")
+        #expect(field([("AXTextArea", "", 100), ("AXTextArea", "", 300)], focused: 0) == "", "The box with the cursor is the one")
+        #expect(field([("AXTextField", "", 100)]) == "", "The only box")
     }
 }
