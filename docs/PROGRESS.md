@@ -165,7 +165,8 @@ Already in the plan, so not repeated: the three AIs by API key, tool calls, how 
 ### Build, signing and release
 
 - The hardened runtime keeps other programs from borrowing her permissions. The microphone entitlement is in `Support/Samantha.entitlements`.
-- The release key exists only as two encrypted GitHub secrets, made by `scripts/release-certificate.sh`. A `v` tag drafts a release with the tag's version, and a person publishes it.
+- The release key exists only as two encrypted GitHub secrets, made by `scripts/release-certificate.sh`. `make release V=1.2.3` pushes the `v` tag, which drafts a release with the tag's version, and a person publishes it.
+- A release is tagged only on a pushed commit where `make e2e` passed with nothing uncommitted. `make e2e` writes that commit to `.build/e2e-passed`, and `scripts/release.sh` also refuses when the app's code hasn't changed since the last tag (2026-12-20).
 - `dmgbuild` 2.0.0, pinned by SHA-256 in `Support/dmg-requirements.txt`, lays out the disk image. `make art` draws the icon, its background and the README pictures.
 - Keys are saved with her settings, each under its provider's name and sealed by a key made on this Mac (the user, 2026-12-19).
 - The three AIs are fixed https servers. Custom servers and per-server keys are gone.

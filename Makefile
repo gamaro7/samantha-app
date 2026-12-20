@@ -9,7 +9,7 @@ SIGN_ID ?= $(shell security find-identity -v -p codesigning 2>/dev/null | grep -
 VERSION ?= $(shell git describe --tags --abbrev=0 --match 'v*' 2>/dev/null | sed 's/^v//')
 REPOSITORY := $(shell git remote get-url origin 2>/dev/null | sed -nE 's,.*github\.com[:/]([A-Za-z0-9-]+/[A-Za-z0-9._-]+)$$,\1,p' | sed 's/\.git$$//')
 
-.PHONY: app art bench-app cert dmg e2e test test-models scan clean
+.PHONY: app art bench-app cert dmg e2e release test test-models scan clean
 
 app:
 	swift build -c $(CONFIG) --product Samantha
@@ -77,8 +77,12 @@ test-models:
 	done; exit $$failed
 
 e2e: bench-app
-	@rm -f .build/e2e.log; open -W -n $(BENCH) --args e2e --log "$(CURDIR)/.build/e2e.log"; cat .build/e2e.log
+	@rm -f .build/e2e.log .build/e2e-passed; open -W -n $(BENCH) --args e2e --log "$(CURDIR)/.build/e2e.log"; cat .build/e2e.log
 	@! grep -q 'FAIL' .build/e2e.log && grep -q 'checks passed' .build/e2e.log
+	@[ -n "$$(git status --porcelain)" ] || git rev-parse HEAD > .build/e2e-passed
+
+release:
+	scripts/release.sh "$(V)"
 
 scan:
 	scripts/scan.sh
