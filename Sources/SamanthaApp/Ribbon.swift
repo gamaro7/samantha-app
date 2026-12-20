@@ -7,9 +7,10 @@ package enum Ribbon {
         package var floor = 0.02
         package var glow = 0.0
         package var tall = 1.0
+        package var depth = 0.5
 
-        package init(thin: Double, thick: Double, floor: Double = 0.02, glow: Double = 0, tall: Double = 1) {
-            (self.thin, self.thick, self.floor, self.glow, self.tall) = (thin, thick, floor, glow, tall)
+        package init(thin: Double, thick: Double, floor: Double = 0.02, glow: Double = 0, tall: Double = 1, depth: Double = 0.5) {
+            (self.thin, self.thick, self.floor, self.glow, self.tall, self.depth) = (thin, thick, floor, glow, tall, depth)
         }
     }
 
@@ -80,7 +81,7 @@ package enum Ribbon {
             let shine = light + (1 - light) * keep * smoothstep(0.6, 0.95, point.x)
             return Spot(x: area.midX + point.x * half, y: area.midY + point.y * half * look.tall, front: point.front,
                         width: (look.thin + look.thick * pow(point.front, 1.5)) * (0.45 + 0.55 * shine),
-                        level: level(shine * (0.5 + 0.5 * point.front)))
+                        level: level(shine * (1 - look.depth + look.depth * point.front)))
         }
     }
 

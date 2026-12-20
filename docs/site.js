@@ -47,14 +47,14 @@ function paint(c,groups,{ink,glow=0,ground}){
    if(Math.hypot(b.x-a.x,b.y-a.y)<1e-6)c.fillStyle=color(run.level);
    else{const g=c.createLinearGradient(a.x,a.y,b.x,b.y);g.addColorStop(0,color(a.level));g.addColorStop(1,color(b.level));c.fillStyle=g}
    c.fill(path)}}}
-function ribbon(t,[ax,ay,aw,ah],{thin,thick,floor=.02,tall=1,glow=0}){
+function ribbon(t,[ax,ay,aw,ah],{thin,thick,floor=.02,tall=1,glow=0,depth=.5}){
  const n=160,ph=t===null?.5:((t/RB.fade+RB.offset)%1+1)%1,g=floor+(1-floor)*Math.sin(Math.PI*ph),turn=2*Math.PI*(t===null?RB.fade*(.5-RB.offset):t)/RB.turn;
  const half=Math.max(0,aw/2-(thin+thick)/2-2.4*glow),cx=ax+aw/2,cy=ay+ah/2,pts=[];
  for(let i=0;i<n;i++){const s=i/n*2*Math.PI,x=Math.cos(s),side=Math.sin(s),r=RB.height*Math.sign(side)*Math.abs(side)**RB.blunt,a=RB.twist*x+turn,front=(r*Math.cos(a)/RB.height+1)/2;
   const lit=g+(1-g)*RB.keep*smooth(.6,.95,x);
-  pts.push({x:cx+x*half,y:cy+r*Math.sin(a)*half*tall,front,w:(thin+thick*front**1.5)*(.45+.55*lit),level:level(lit*(.5+.5*front))})}
+  pts.push({x:cx+x*half,y:cy+r*Math.sin(a)*half*tall,front,w:(thin+thick*front**1.5)*(.45+.55*lit),level:level(lit*(1-depth+depth*front))})}
  return[[pts,true]]}
-const READY={thin:1.04,thick:3.46,glow:160/185},PILLRIBBON={thin:1.3,thick:2.6,floor:.33},MENU={thin:.8,thick:1,tall:1.9};
+const READY={thin:1.04,thick:3.46,glow:160/185},PILLRIBBON={thin:1.3,thick:2.6,floor:.33},MENU={thin:1.1,thick:1.3,tall:2.2,depth:.25};
 
 const PAUSED_BREATH_SECONDS=4,PAUSED_DIMMEST=.7,PAUSED_DRIFT_POINTS=1;
 const MUTED_SHEEN_SECONDS=6,MUTED_BRIGHTNESS=.65;
@@ -97,7 +97,7 @@ const inkOf=el=>(getComputedStyle(el).color.match(/[\d.]+/g)||[0,0,0]).slice(0,3
 function shape(el,form,t){const c=surface(el,68,30);if(!c)return;const groups=strand(form,still.matches?null:t),dy=CENTRE_SHIFT[form]||0;
  c.translate(0,dy);paint(c,groups,{ink:inkOf(el)})}
 function readying(el,t){const c=surface(el,170,72);if(c)paint(c,ribbon(still.matches?null:t,[.67,0,168.66,72],READY),{ink:CREAM,glow:READY.glow,ground:FILM})}
-function menuIcon(el){const c=surface(el,24,18);if(!c)return;const ink=inkOf(el);paint(c,ribbon(null,[.6,0,22.8,18],MENU),{ink});
+function menuIcon(el){const c=surface(el,24,18);if(!c)return;const ink=inkOf(el);paint(c,ribbon(null,[.8,0,22.4,18],MENU),{ink});
  if(el.dataset.icon==='muted'){c.strokeStyle=`rgb(${ink})`;c.lineWidth=1.9;c.lineCap='round';c.beginPath();c.moveTo(6,16);c.lineTo(18,2);c.stroke()}}
 
 const mark='<canvas aria-hidden="true"></canvas>';

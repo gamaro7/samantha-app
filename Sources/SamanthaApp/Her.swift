@@ -28,11 +28,20 @@ package struct AppIconArt: View {
             let shape = Path(roundedRect: tile, cornerRadius: 185.4 * unit, style: .continuous)
             context.drawLayer { shadow in
                 shadow.addFilter(.shadow(color: .black.opacity(0.28), radius: 14 * unit, y: 10 * unit))
-                shadow.fill(shape, with: .color(Her.film))
+                shadow.fill(shape, with: .color(Her.ember))
             }
-            let side = tile.width / 128, boost = min(4, max(1, pow(128 / pixels, 0.6)))
-            let look = Ribbon.Look(thin: 1.8 * side * boost, thick: 4.4 * side * boost, glow: pixels >= 128 ? 0.5 * side : 0, tall: 1.35)
-            Ribbon.draw(in: context, at: nil, in: tile.insetBy(dx: tile.width / 8 - Ribbon.reach(look), dy: 0), look: look, ink: Her.cream, ground: Her.film)
+            Her.ground(context, shape, tile)
+            let side = tile.width / 128, boost = min(3, max(1, pow(128 / pixels, 0.5)))
+            let look = Ribbon.Look(thin: 3 * side * boost, thick: 6.5 * side * boost, tall: 1.9)
+            let area = tile.insetBy(dx: tile.width / 10 - Ribbon.reach(look), dy: 0)
+            if pixels >= 128 {
+                context.drawLayer { glow in
+                    glow.addFilter(.blur(radius: 22 * unit))
+                    glow.opacity = 0.55
+                    Ribbon.draw(in: glow, at: nil, in: area, look: look, ink: Her.line, ground: Her.line)
+                }
+            }
+            Ribbon.draw(in: context, at: nil, in: area, look: look, ink: Her.line, ground: Her.coral)
         }
         .frame(width: pixels, height: pixels)
     }
