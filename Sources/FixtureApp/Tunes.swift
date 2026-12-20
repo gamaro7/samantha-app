@@ -4,7 +4,9 @@ import AppKit
 final class Tunes: NSView, NSSearchFieldDelegate {
     var note: (String) -> Void = { _ in }
     var query = "" { didSet { needsDisplay = true } }
+    var delay = Duration.zero
     let search = NSSearchField()
+    private var showing: Task<Void, Never>?
 
     override var isFlipped: Bool { true }
     override func isAccessibilityElement() -> Bool { false }
@@ -24,8 +26,15 @@ final class Tunes: NSView, NSSearchFieldDelegate {
     }
 
     func controlTextDidChange(_ change: Notification) {
-        query = search.stringValue
-        if !search.stringValue.isEmpty { note("search \(search.stringValue)") }
+        let typed = search.stringValue
+        if !typed.isEmpty { note("search \(typed)") }
+        showing?.cancel()
+        showing = Task { [weak self, delay] in
+            try? await Task.sleep(for: delay)
+            guard let self, !Task.isCancelled else { return }
+            query = typed
+            if !typed.isEmpty { note("results \(typed)") }
+        }
     }
 
     func text(_ string: String, at point: NSPoint, size: Double, weight: NSFont.Weight = .regular, color: NSColor = .white) {
@@ -64,7 +73,8 @@ final class Tunes: NSView, NSSearchFieldDelegate {
     private var sliding: Spot?, carried: Int?, isCarrying = false
 
     func reset() {
-        (search.stringValue, query) = ("", "")
+        showing?.cancel()
+        (search.stringValue, query, delay) = ("", "", .zero)
         (shelf, selected, playing, isPaused, liked, volume.value, seek.value) = (nil, nil, nil, false, [], 0.3, 0)
         needsDisplay = true
     }

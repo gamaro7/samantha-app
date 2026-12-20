@@ -25,6 +25,8 @@ final class Scene: NSObject, NSApplicationDelegate {
             board.reset()
         } else if order.hasPrefix("playing ") {
             board.start(String(order.dropFirst("playing ".count)))
+        } else if order.hasPrefix("slow "), let milliseconds = Int(order.dropFirst("slow ".count)) {
+            board.delay = .milliseconds(milliseconds)
         } else {
             return
         }

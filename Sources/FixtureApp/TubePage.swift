@@ -75,7 +75,7 @@ final class TubePage: NSObject, WKScriptMessageHandler, NSTextFieldDelegate {
             }
         case "seek": note(isWatched ? "youtube seek \(value)" : "youtube seek in another video \(value)")
         case "volume": note("youtube volume \(value)")
-        case "pause", "play", "ad": note("youtube \(kind)")
+        case "pause", "play", "ad", "results": note("youtube \(kind)")
         default: break
         }
     }
@@ -86,7 +86,12 @@ final class TubePage: NSObject, WKScriptMessageHandler, NSTextFieldDelegate {
         (() => {
           const video = () => new URLSearchParams(location.search).get('v');
           const say = (kind, value) => webkit.messageHandlers.tube.postMessage({ kind, value, video: video(), title: document.title });
-          let hooked = null, wasAd = false, opened = '';
+          let hooked = null, wasAd = false, opened = '', results = 0;
+          setInterval(() => {
+            const found = location.pathname === '/results' ? document.querySelectorAll('ytd-video-renderer').length : 0;
+            if (found > 0 && results === 0) say('results', found);
+            results = found;
+          }, 50);
           setInterval(() => {
             const element = document.querySelector('video'), player = document.getElementById('movie_player');
             if (!element || !player) return;
