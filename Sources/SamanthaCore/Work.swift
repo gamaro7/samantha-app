@@ -18,7 +18,9 @@ public struct WorkLimits: Sendable {
         }
     }
 
-    public var isReached: Bool { rounds >= allowedRounds || time >= allowedTime || failures.values.contains { $0 >= Self.sameFailure } }
+    public var isReached: Bool { rounds >= allowedRounds || time >= allowedTime || keepsFailing }
+
+    public var keepsFailing: Bool { failures.values.contains { $0 >= Self.sameFailure } }
 
     public var needsSmart: Bool { failedRounds >= Self.failuresBeforeSmart }
 }

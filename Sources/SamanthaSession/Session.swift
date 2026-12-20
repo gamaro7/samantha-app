@@ -105,6 +105,8 @@ public actor Session {
         var learned: String?
         var did: [String] = []
         var isFailing = false
+        var hasActed = false
+        var problem: String?
         var isAsking = false
         var isSecret = false
         var screen = ""
@@ -740,10 +742,11 @@ public actor Session {
 
     private func giveBack() async {
         guard var work else { return }
+        let isFailing = work.limits.keepsFailing
         work.limits = limits
         await endReply(isOver: false)
         held = (work, "Waiting for “continue”")
-        await announce(Self.tooLong)
+        await announce(isFailing ? Self.keepsFailing(work.problem) : Self.tooLong)
     }
 
     private func round(_ id: Int, isLookAsked: Bool) async -> Next {
@@ -874,7 +877,7 @@ public actor Session {
                 await say(question, id)
                 return .finished
             case .done(let summary):
-                if reply?.sentences.count == saidBeforeRound { await say(summary, id) }
+                if reply?.sentences.count == saidBeforeRound { await say(closing(summary), id) }
                 return .finished
             case .look: return .again(isLookAsked: true)
             case .history(let from, let to, let search):
@@ -901,7 +904,7 @@ public actor Session {
             }
             if work?.doneNow.contains(where: \.mayChangeScreen) == false, work?.doneOnScreen.contains(where: { action.repeats($0, on: shown) }) == true {
                 if work?.told.contains(where: { action.repeats($0, on: shown) }) == true {
-                    if reply?.sentences.count == saidBeforeRound { await say(Self.doneAlready, id) }
+                    if reply?.sentences.count == saidBeforeRound { await say(closing(Self.doneAlready), id) }
                     return .finished
                 }
                 work?.told.append(action)
@@ -925,7 +928,10 @@ public actor Session {
                 work?.isFailing = false
                 work?.did.append(done)
                 work?.doneNow.append(action)
-            case .problem, .lost: work?.isFailing = true
+                if action.acts { work?.hasActed = true }
+            case .problem(let problem), .lost(let problem):
+                work?.isFailing = true
+                work?.problem = problem
             case .declined, .allowedBefore: break
             }
             switch ending {
@@ -948,6 +954,11 @@ public actor Session {
             }
             return nil
         }
+    }
+
+    private func closing(_ words: String) -> String {
+        guard let work, !work.hasActed, let problem = work.problem, !RequestKind.onlyAsks(work.request.said) else { return words }
+        return "I couldn't do it. \(problem)"
     }
 
     private static func ended(_ doing: String, _ ending: Ending) -> String {
@@ -1004,6 +1015,7 @@ public actor Session {
     }
 
     public static let tooLong = "This is taking a while. Shall I go on?"
+    static func keepsFailing(_ problem: String?) -> String { "That keeps failing. " + (problem.map { $0 + " " } ?? "") + "Shall I go on?" }
     static let doneAlready = "Done."
     public static let limitReached = Notice("Today’s token limit is reached. Instant commands still work.", .raiseLimit)
 

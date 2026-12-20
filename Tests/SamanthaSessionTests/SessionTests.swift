@@ -532,6 +532,28 @@ private struct Stage {
         #expect(await waiting.hands.lines == ["press #1", "wait 500"])
     }
 
+    @Test func lookingIsNeverARepeat() async {
+        let looks = [#"find "Dispatch""#, #"find "Dispatch""#, "read #1", "read #1", #"find "Dispatch""#]
+        let stage = Stage(looks + [#"done "There's no Dispatch button.""#])
+        await stage.session.typed("Use the button on this page that ships the order")
+        await stage.until("the answer") { await stage.mouth.sentences.last == "There's no Dispatch button." }
+        #expect(await stage.hands.lines == looks)
+        #expect(await !stage.mouth.sentences.contains(Session.doneAlready))
+    }
+
+    @Test func sheSaysWhatFailedInsteadOfDoneWhenNothingWorked() async {
+        let stage = Stage(["press #1", #"done "Done.""#])
+        await stage.hands.will([.problem("I don't see number 1001.")])
+        await stage.session.typed("Use the button on this page that ships the order")
+        await stage.until("the answer") { await stage.mouth.sentences.count == 1 }
+        #expect(await stage.mouth.sentences == ["I couldn't do it. I don't see number 1001."])
+        let asking = Stage(["press #1", #"done "The page lists three orders.""#])
+        await asking.hands.will([.problem("It's gone.")])
+        await asking.session.typed("What orders are on this page?")
+        await asking.until("the answer") { await asking.mouth.sentences.count == 1 }
+        #expect(await asking.mouth.sentences == ["The page lists three orders."], "A question still gets its answer")
+    }
+
     @Test func aStepAfterSomethingElseWasDoneIsNotARepeat() async {
         let stage = Stage([#"type #2 "first"\#npress #1"#, #"type #2 "second"\#npress #1"#, #"done "Sent both.""#])
         await stage.session.typed("Write first in this field and press the button, then the same with second")
@@ -1455,16 +1477,17 @@ private struct Stage {
     }
 
     @Test func theSameFailureThreeTimesIsEnough() async {
-        let stage = Stage(Array(repeating: "press #1", count: 3) + [#"done "Done.""#])
+        let stage = Stage(Array(repeating: "press #1", count: 4) + [#"done "Done.""#])
         await stage.hands.will(Array(repeating: .problem("It's gone."), count: 3))
         await stage.hear("Hey Samantha, make a new note")
-        await stage.until("she asks") { await stage.mouth.sentences == [Session.tooLong] }
+        let failing = "That keeps failing. It's gone. Shall I go on?"
+        await stage.until("she asks") { await stage.mouth.sentences == [failing] }
         #expect(await stage.script.asked.map(\.isSmart) == [false, false, true], "After two failures the stronger model takes over")
-        await stage.session.voice(.began(Session.tooLong))
+        await stage.session.voice(.began(failing))
         await stage.state(.speaking)
         await stage.hear("Yes.")
         await stage.until("she goes on") { await stage.mouth.sentences.last == "Done." }
-        #expect(await stage.hands.lines.count == 3)
+        #expect(await stage.hands.lines.count == 4)
     }
 
     @Test func sheGivesBackWhatSheCannotFinish() async {
@@ -1511,7 +1534,7 @@ private struct Stage {
                 await stage.state(.listening)
             }, "Pressing New Note (not done: the user said no)"),
             (ActionOutcome.problem("It's gone."), { (stage: Stage) in
-                await stage.until("her answer") { await stage.mouth.sentences == ["I couldn't."] }
+                await stage.until("her answer") { await stage.mouth.sentences == ["I couldn't do it. It's gone."] }
                 await stage.speakAll(1)
                 await stage.state(.listening)
             }, "Pressing New Note (failed: It's gone.)"),
