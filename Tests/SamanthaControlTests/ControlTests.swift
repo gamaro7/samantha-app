@@ -315,6 +315,26 @@ extension Slider.Landing {
         #expect(!aim("pop-up button", "Small").isSame(as: aim("pop-up button", "Large")), "Other values still count")
     }
 
+    @Test func sheOpensNoAppToWriteInIt() async {
+        let name = "No Such App \(UUID())", request = Computer.Request(origin: .ai, words: UserRequest("tell it hello"))
+        await #expect(throws: Problem("\(name) isn't open. Open it first, then I can write in it.")) {
+            try await Computer().aimToWrite(name, "Hello", send: false, request)
+        }
+    }
+
+    @Test func sheOpensAClosedAppOnlyToBringItToTheFront() async {
+        let name = "No Such App \(UUID())", request = Computer.Request(origin: .ai, words: UserRequest("put it on the left")), computer = Computer()
+        for place in [Action.Placement.left, .right, .full] {
+            await #expect(throws: Problem("\(name) isn't open. Open it first, then I can arrange it."), "\(place)") {
+                try await computer.aim(.window(app: name, place), request)
+            }
+        }
+        await #expect(throws: Problem("\(name) isn't open, so there's nothing to minimize.")) { try await computer.aim(.window(app: name, .minimize), request) }
+        await #expect(throws: Problem("I can't find “\(name)”."), "Bringing it to the front opens it, as the gate judges an open") {
+            try await computer.aim(.window(app: name, .front), request)
+        }
+    }
+
     @Test func theAIDoesNothingInAnAppSheNeverLooksAt() {
         let anywhere: [Action] = [.open("Notes"), .wait(milliseconds: 500), .window(app: "1Password", .left)]
         let nowhere: [Action] = [

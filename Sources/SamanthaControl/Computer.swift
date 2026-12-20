@@ -451,8 +451,13 @@ public actor Computer: Hands {
             var aim = try await focused(.menu(titles), request, in: app)
             aim.element = item
             return aim
-        case .window(let name, _):
-            guard let app = await Desktop.running(named: name) else { return try await aim(.open(name), request) }
+        case .window(let name, let place):
+            guard let app = await Desktop.running(named: name) else {
+                guard place == .front else {
+                    throw Problem(place == .minimize ? "\(name) isn't open, so there's nothing to minimize." : "\(name) isn't open. Open it first, then I can arrange it.")
+                }
+                return try await aim(.open(name), request)
+            }
             return Aim(action: action, app: app, context: plain(app, request))
         case .wait:
             let app = try await frontApp()

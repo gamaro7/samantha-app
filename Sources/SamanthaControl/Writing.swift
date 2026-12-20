@@ -6,18 +6,7 @@ extension Computer {
     func aimToWrite(_ name: String, _ text: String, send: Bool, _ request: Request) async throws -> Aim {
         let app = await Desktop.running(named: name)
         if let program = Assistant.program(named: name, hasApp: app != nil) { return try await aimAtTerminal(program, text, send: send, request) }
-        var target = app
-        if target == nil {
-            guard case .app(let installed)? = Opening(name, apps: Array(await Desktop.installed.keys), home: .homeDirectory) else {
-                throw Problem("I can't find “\(name)”.")
-            }
-            try await Desktop.open(.app(installed))
-            for _ in 0..<40 where target == nil {
-                try await Task.sleep(for: .milliseconds(250))
-                target = await Desktop.running(named: installed)
-            }
-        }
-        guard let target, !target.isSamantha else { throw Problem("\(name) didn't open.") }
+        guard let target = app, !target.isSamantha else { throw Problem("\(name) isn't open. Open it first, then I can write in it.") }
         let (field, reading) = try await messageField(in: target)
         guard let index = reading.index(of: field) else { throw Problem("I can't find where to write in \(target.name).") }
         var context = context(target, reading, request)
