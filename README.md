@@ -160,7 +160,7 @@ Anything else goes to your AI, which works out the steps and does them one by on
 >
 > “Where do I click to share this note? Don't click it.”
 
-If she needs something, she asks, and you answer in your own words.
+If she needs something, she asks, and you answer in your own words. Asking for the very step is a yes too, such as “Post it”, or “No, it isn't up yet, click Post” when she thinks it's done.
 
 She writes in any app with a text field, and takes extra care with AI tools, telling you when they answer:
 

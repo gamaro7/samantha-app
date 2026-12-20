@@ -149,8 +149,8 @@ import Testing
         c.target = .init("group", "")
         let unclear = Question(about: .press(control: 4), .unclear, c)
         #expect(unclear.text == "Press something on www.youtube.com? I can’t tell what it does.")
-        for text in ["Yes, you press it.", "Yeah, press it", "Okay, go ahead and press it.", "Yes."] { #expect(unclear.answer(text) == true, "\(text)") }
-        for text in ["Yes, but not that one", "Yes, I can't tell", "Yes and close the tab", "You press it", "No, press it"] { #expect(unclear.answer(text) != true, "\(text)") }
+        for text in ["Yes, you press it.", "Yeah, press it", "Okay, go ahead and press it.", "Yes.", "You press it"] { #expect(unclear.answer(text) == true, "\(text)") }
+        for text in ["Yes, but not that one", "Yes, I can't tell", "Yes and close the tab", "No, press it"] { #expect(unclear.answer(text) != true, "\(text)") }
         #expect(unclear.answer("No.") == false)
         var message = ActionContext(.ai, said: "Tell Amy I'm late", app: "Messages")
         (message.target, message.recipients) = (.init("text field", "Message", isWeb: false), ["Amy"])
@@ -158,5 +158,37 @@ import Testing
         #expect(sending.text == "Send this to Amy in Messages?")
         #expect(sending.answer("Yes, send it to Amy") == true)
         #expect(sending.answer("Yes, send it to Bob") != true)
+    }
+
+    @Test func aReplyThatAsksForTheVeryStepIsAYes() {
+        func asking(_ risk: Risk, _ label: String, app: String = "Safari", site: String? = "social.example") -> Question {
+            var c = ActionContext(.ai, said: "What is on this page?", app: app, site: site)
+            c.target = .init("button", label)
+            return Question(about: .press(control: 2), risk, c)
+        }
+        let post = asking(.send, "Post")
+        #expect(post.text == "Press “Post” on social.example?")
+        for text in [
+            "Post it", "Post", "Click post", "Press it", "Send", "Send it please", "Click the post button", "No, it isn't up yet. Post it.",
+            "No, you didn't post it, click post", "Post it. There's a button at the bottom.", "Yep, then",
+        ] {
+            #expect(post.answer(text) == true, "\(text)")
+        }
+        for text in [
+            "No, don't post it", "No wait", "No, not yet, post it", "No, post it", "Post it later", "Post it on another site", "Wait, post it",
+            "Post it, then close the tab", "Don't", "Stand.", "Yes, but not that one",
+        ] {
+            #expect(post.answer(text) != true, "\(text)")
+        }
+        let delete = asking(.erase, "Delete")
+        #expect(delete.text == "Press “Delete” on social.example?" && delete.needsHand)
+        #expect(delete.answer("Delete it") == true && delete.answer("No, it's still there, delete it") == true)
+        #expect(delete.answer("No, keep it") != true && delete.answer("Don't delete it") != true)
+        let quit = Question(about: .key(KeyCombo("cmd+q")!), .quit, ActionContext(.ai, said: "", app: "Pages"))
+        #expect(quit.text == "Quit Pages?")
+        #expect(quit.answer("Quit it") == true && quit.answer("No, it's still open, quit it") == true && quit.answer("No, leave it open") != true)
+        let mute = asking(.unclear, "Mute", app: "Music", site: nil)
+        #expect(mute.text == "Press “Mute” in Music? I can’t tell what it does.")
+        #expect(mute.answer("Click mute") == true && mute.answer("Press it") == true && mute.answer("Click play") != true)
     }
 }
