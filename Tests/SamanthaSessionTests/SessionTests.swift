@@ -437,7 +437,7 @@ private struct Stage {
         await stage.speakAll(1)
         await stage.state(.listening)
         await stage.session.sleep()
-        try? await Task.sleep(for: .milliseconds(80))
+        await stage.until("the conversation is forgotten") { await stage.log.conversationsEnded == 1 }
         await stage.hear("Hey Samantha, what did you say?")
         await stage.until("the second question") { await stage.script.asked.count == 2 }
         #expect(await stage.script.asked[1].history.isEmpty)
