@@ -592,9 +592,9 @@ enum EndToEnd {
         await section("Delete in a web page's search box") {
             let browser = try await Fixture(scene: "youtube", isBrowser: true)
             defer { browser.end() }
-            let file = URL.temporaryDirectory.appending(path: "samantha-search.html")
-            try AppProbe.searchPage.write(to: file, atomically: true, encoding: .utf8)
             for (page, asks) in [("highlight", nil), ("messages", "Invoice from Dana")] as [(String, String?)] {
+                let file = URL.temporaryDirectory.appending(path: "samantha-search-\(page).html")
+                try AppProbe.searchPage.write(to: file, atomically: true, encoding: .utf8)
                 await browser.tell("show \(file.absoluteString)#\(page)")
                 try await browser.front()
                 var box: Snapshot.Control?
