@@ -85,7 +85,13 @@ enum EndToEnd {
     }
 
     static func clickByHand(_ name: String, in root: AXElement) async throws -> Bool {
-        guard let frame = root.descendants().first(where: { $0.role == "AXStaticText" && ($0.text == name || $0.label == name) })?.frame else { return false }
+        let end = ContinuousClock.now + .seconds(5), find = { root.descendants().first { $0.role == "AXStaticText" && ($0.text == name || $0.label == name) } }
+        var found = find()
+        while found == nil, .now < end {
+            try await Task.sleep(for: .milliseconds(250))
+            found = find()
+        }
+        guard let frame = found?.frame else { return false }
         for type in [CGEventType.leftMouseDown, .leftMouseUp] {
             CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: CGPoint(x: frame.midX, y: frame.midY), mouseButton: .left)?.post(tap: .cghidEventTap)
         }
