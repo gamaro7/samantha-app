@@ -50,7 +50,9 @@ enum TaskBench {
         var trouble: String? {
             if timedOut { return "It didn't finish within \(Int(patience.components.seconds / 60)) minutes." }
             if let notice = notices.last { return notice }
-            return said.joined(separator: " ").contains(Session.tooLong) ? Session.tooLong : nil
+            let spoken = said.joined(separator: " ")
+            if spoken.contains(Session.tooLong) { return Session.tooLong }
+            return spoken.firstMatch(of: /That keeps failing\..*?Shall I go on\?/).map { String($0.output) }
         }
     }
 
@@ -117,9 +119,10 @@ enum TaskBench {
     private actor Watch {
         private(set) var notices: [String] = []
         private(set) var answering = Duration.zero
+        private(set) var turn = 0
         private var state = Session.State.asleep, isWorking = false, hasBegun = false, asked: ContinuousClock.Instant?
 
-        func begin() { hasBegun = false }
+        func begin(_ turn: Int) { (hasBegun, self.turn) = (false, turn) }
         func add(_ update: Session.Update) {
             if case .happened(let moment) = update, moment.kind != .you { hasBegun = true }
             guard case .status(let status) = update else { return }
@@ -221,56 +224,79 @@ enum TaskBench {
         return Played(world: await mac.world, talked: talked)
     }
 
+    enum Reply: Equatable, Sendable { case yes, no, words(String) }
+
     static func talk(
         _ turns: [String], as profile: Profile, profiles: [Profile], brain: WatchedBrain, hands: some Hands, isLearning: Bool, past: [Moment], remembered: String = "",
-        earlier: [(said: String, reply: String)] = [], limits: WorkLimits = WorkLimits(), answering: @escaping @Sendable (Question) async -> Bool = { _ in true }
+        earlier: [(said: String, reply: String)] = [], limits: WorkLimits = WorkLimits(), restarts: Set<Int> = [], keepsPast: Bool = false,
+        answering: @escaping @Sendable (Question, _ turn: Int) async -> Reply = { _, _ in .yes }
     ) async -> Talked {
-        let mute = Mute(), watch = Watch()
+        let watch = Watch()
         let folder = FileManager.default.temporaryDirectory.appending(path: "samantha task bench \(UUID().uuidString)", directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: folder) }
-        let history = History(folder: folder)
+        let kept = folder.appending(path: "Lessons.json"), memories = folder.appending(path: "Memories.json")
+        var history = History(folder: folder), recall = Recall(file: memories)
         for moment in past { try? await history.add(moment) }
-        let lessons = Lessons(file: folder.appending(path: "Lessons.json"))
+        var lessons = Lessons(file: kept)
         if isLearning { await learned(lessons) }
         var habits = Session.Habits()
         habits.learns = isLearning
         let current = CurrentBrain(FakeBrain(replies: earlier.map { "done \"\($0.reply)\"\n" }))
-        let session = Session(
-            profiles: profiles, active: profile, habits: habits, brain: current, voice: mute, ears: mute, hands: hands, limits: limits, history: history, lessons: lessons)
-        await session.remember(remembered)
-        let voice = Task { for await event in mute.events { await session.voice(event) } }
-        let updates = Task {
-            var answered = 0
-            for await update in session.updates {
-                if case .used = update { continue }
-                await watch.add(update)
-                if case .status(let status) = update, status.state == .needsYou, let question = status.question, status.questions > answered {
-                    answered = status.questions
-                    try? await Task.sleep(for: .seconds(1))
-                    await session.answer(await answering(question), to: status.questions)
+        let patience = Self.patience(limits)
+        var timedOut = false, said: [String] = [], seconds = 0.0
+        let starts = [0] + turns.indices.filter { $0 > 0 && restarts.contains($0) }
+        for (number, first) in starts.enumerated() {
+            if number > 0 {
+                (history, lessons, recall) = (History(folder: folder), Lessons(file: kept), Recall(file: memories))
+                _ = try? await recall.settle(with: brain.brain, as: profile.name)
+            }
+            let mute = Mute()
+            let session = Session(
+                profiles: profiles, active: profile, habits: habits, brain: current, voice: mute, ears: mute, hands: hands, limits: limits, history: history,
+                lessons: lessons)
+            await session.remember([remembered, await recall.remembered].filter { !$0.isEmpty }.joined(separator: "\n\n"))
+            let voice = Task { for await event in mute.events { await session.voice(event) } }
+            let updates = Task { [history, recall] in
+                var answered = 0
+                for await update in session.updates {
+                    if case .used = update { continue }
+                    if keepsPast, case .happened(let moment) = update {
+                        try? await history.add(moment)
+                        await recall.add(moment)
+                    }
+                    await watch.add(update)
+                    if case .status(let status) = update, status.state == .needsYou, let question = status.question, status.questions > answered {
+                        answered = status.questions
+                        try? await Task.sleep(for: .seconds(1))
+                        switch await answering(question, await watch.turn) {
+                        case .words(let words): await session.typed(words)
+                        case let reply: await session.answer(reply == .yes, to: status.questions)
+                        }
+                    }
                 }
             }
+            func say(_ turn: String, _ index: Int) async {
+                await watch.begin(index)
+                await session.typed(turn)
+                let end = ContinuousClock.now + patience
+                while ContinuousClock.now < end, await !watch.isFinished { try? await Task.sleep(for: .milliseconds(50)) }
+                if await !watch.isFinished { timedOut = true }
+            }
+            if number == 0 {
+                for exchange in earlier { await say(exchange.said, -1) }
+                current.use(brain)
+            }
+            let seeded = await mute.said.count
+            let start = ContinuousClock.now
+            for index in first..<(starts.dropFirst(number + 1).first ?? turns.count) { await say(turns[index], index) }
+            seconds += (ContinuousClock.now - start).milliseconds / 1_000
+            await session.stop()
+            voice.cancel()
+            updates.cancel()
+            said += await mute.said.dropFirst(seeded)
         }
-        let patience = Self.patience(limits)
-        var timedOut = false
-        func say(_ turn: String) async {
-            await watch.begin()
-            await session.typed(turn)
-            let end = ContinuousClock.now + patience
-            while ContinuousClock.now < end, await !watch.isFinished { try? await Task.sleep(for: .milliseconds(50)) }
-            if await !watch.isFinished { timedOut = true }
-        }
-        for exchange in earlier { await say(exchange.said) }
-        current.use(brain)
-        let seeded = await mute.said.count
-        let start = ContinuousClock.now
-        for turn in turns { await say(turn) }
-        let seconds = (ContinuousClock.now - start).milliseconds / 1_000
-        await session.stop()
-        voice.cancel()
-        updates.cancel()
         return Talked(
-            said: Array(await mute.said.dropFirst(seeded)), replies: await brain.log.replies, notices: await watch.notices, seconds: seconds, usage: await brain.log.usage,
+            said: said, replies: await brain.log.replies, notices: await watch.notices, seconds: seconds, usage: await brain.log.usage,
             taught: await lessons.all.filter(\.isTaught), waits: await brain.log.waits, errors: await brain.log.errors, timedOut: timedOut, patience: patience,
             answering: await watch.answering.milliseconds / 1_000)
     }

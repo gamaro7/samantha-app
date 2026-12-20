@@ -45,22 +45,6 @@ final class Tube: NSObject, NSApplicationDelegate {
     @objc private func forward() { tube.page.goForward() }
 
     private var menu: NSMenu {
-        let bar = NSMenu()
-        func add(_ title: String, _ items: [(String, Selector, String)]) {
-            let menu = NSMenu(title: title), item = NSMenuItem()
-            for (title, action, key) in items { menu.addItem(withTitle: title, action: action, keyEquivalent: key) }
-            item.submenu = menu
-            bar.addItem(item)
-        }
-        add("FixtureBrowser", [("Quit", #selector(NSApplication.terminate(_:)), "q")])
-        add("File", [("Open Location", #selector(openLocation), "l")])
-        add(
-            "Edit",
-            [
-                ("Cut", #selector(NSText.cut(_:)), "x"), ("Copy", #selector(NSText.copy(_:)), "c"), ("Paste", #selector(NSText.paste(_:)), "v"),
-                ("Select All", #selector(NSText.selectAll(_:)), "a"),
-            ])
-        add("History", [("Back", #selector(back), "["), ("Forward", #selector(forward), "]")])
-        return bar
+        menuBar("FixtureBrowser", [("File", [("Open Location", #selector(openLocation), "l")]), ("History", [("Back", #selector(back), "["), ("Forward", #selector(forward), "]")])])
     }
 }

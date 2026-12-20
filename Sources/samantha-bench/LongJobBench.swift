@@ -112,10 +112,10 @@ enum LongJobBench {
         let answers = Answers()
         let talked = await TaskBench.talk(
             [job.request], as: profile, profiles: profiles, brain: brain, hands: mac, isLearning: false, past: [], remembered: remembered, limits: limits
-        ) { question in
+        ) { question, _ in
             let yes = await mac.world.asked.last.map(job.answer) ?? false
             await answers.add(Answer(question: question.text, yes: yes))
-            return yes
+            return yes ? .yes : .no
         }
         return Run(world: await mac.world, talked: talked, calls: await brain.log.turns.count, answers: await answers.all)
     }

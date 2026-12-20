@@ -12,7 +12,7 @@ enum EndToEnd {
         private let log: URL
         private var read = 0
 
-        init(scene: String? = nil, isBrowser: Bool = false) async throws {
+        init(scene: String? = nil, isBrowser: Bool = false, arguments: [String] = [], inFront: Bool = true) async throws {
             for id in [Self.identifier, Self.identifier + ".browser"] {
                 for old in NSRunningApplication.runningApplications(withBundleIdentifier: id) { old.forceTerminate() }
             }
@@ -22,9 +22,10 @@ enum EndToEnd {
             log = URL.temporaryDirectory.appending(path: "samantha-fixture.log")
             try? FileManager.default.removeItem(at: log)
             let how = NSWorkspace.OpenConfiguration()
-            (how.arguments, how.activates, how.createsNewApplicationInstance) = (["--log", log.path] + (scene.map { ["--scene", $0] } ?? []), true, true)
+            (how.arguments, how.activates, how.createsNewApplicationInstance) = (["--log", log.path] + (scene.map { ["--scene", $0] } ?? []) + arguments, inFront, true)
             app = try await NSWorkspace.shared.openApplication(at: place, configuration: how)
             guard await saw("ready", within: .seconds(10)) else { throw BenchError("The dummy app didn't start") }
+            guard inFront else { return }
             try await Task.sleep(for: .milliseconds(800))
             do { try await front(tries: 200) } catch { app.forceTerminate(); throw error }
         }

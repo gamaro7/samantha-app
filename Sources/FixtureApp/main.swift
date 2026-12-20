@@ -385,6 +385,12 @@ let delegate: NSApplicationDelegate = if let plan = argument("watch") {
     Scene(log: written)
 } else if argument("scene") == "youtube" {
     Tube(log: written)
+} else if argument("scene") == "form", let layout = argument("layout") {
+    Form(log: written, layout: URL(filePath: layout))
+} else if argument("scene") == "heavy" {
+    Heavy(
+        log: written, shape: argument("shape") ?? "wide", count: argument("count").flatMap(Int.init) ?? 4_000,
+        delay: argument("delay").map { $0.split(separator: "-").compactMap { Double($0).map { $0 / 1_000 } } }.flatMap { $0.count == 2 ? $0[0]...$0[1] : nil })
 } else {
     Fixture(log: written)
 }

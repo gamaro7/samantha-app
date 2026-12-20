@@ -21,7 +21,7 @@ public enum ScreenCapture {
     public static func askForPermission() { _ = CGRequestScreenCaptureAccess() }
     private static let notAllowed = Problem("I need Screen Recording in System Settings before I can look at the screen.")
 
-    static func belongs(_ bundle: String, to app: String) -> Bool { bundle == app || bundle.hasPrefix(app + ".") }
+    package static func belongs(_ bundle: String, to app: String) -> Bool { bundle == app || bundle.hasPrefix(app + ".") }
 
     static func take(showing area: CGRect, longEdge: Int, hidden: Set<String> = []) async throws -> Picture {
         guard isAllowed else { throw notAllowed }

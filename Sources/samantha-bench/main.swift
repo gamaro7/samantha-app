@@ -49,9 +49,17 @@ From the signed developer tool, `make bench-app`. It reads the key saved in Sama
                                                                 the AI works the dummy app from real screenshots
   media     --connection … [--temperature 0] [--only 1,4] [--times 3] [--turns N] [--show all]
                                                                 the AI plays, likes, drags and seeks in a music player and on real YouTube
+  finding   --connection … [--only 1,4] [--times 3] [--show all]
+                                                                write into a box and press its button, both beyond the first 1,000 listed controls of a window
+  goals     --connection … [--only 1,4] [--times 3] [--show all]
+                                                                a job over five requests with small talk between them, some restarted before the last
+  sending   --connection … [--only 1,4] [--times 3] [--show all]
+                                                                send, post and submit when told, keep it unsent when told not to or after a no
   probe     [--app NAME] [--dump] [--search]                   find, fill and check the input of other apps, and Delete and Return in a search box
   searching [--times 3] [--ways none,fixed] [--tell true]       ways to wait for search results in Tunes and on real YouTube
   requests [--show all]                                        how the gate reads every request spoken in your own history
+  read      [--runs 3] [--scene wide|slow|frozen|deep|changing|endless] [--count N] [--delay 100-200] [--seconds 20]
+                                                                reads the front window of every open app, only reading. --scene reads a dummy-app window instead
   watch     [--minutes 24] [--seed 1] [--save FILE] [--rounds 1,2] [--show reads]
                                                                 watches windows of the dummy app behind, covered, minimised and hidden, only reading them
 
@@ -102,6 +110,11 @@ do {
             await ConnectionSpeed.show(options)
             try await SeeingBench.run(options)
         }
+    case "finding", "goals", "sending":
+        EndToEnd.start {
+            await ConnectionSpeed.show(options)
+            try await FormBench.run(options, command ?? "")
+        }
     case "probe": try await AppProbe.run(options)
     case "media":
         EndToEnd.start {
@@ -111,6 +124,7 @@ do {
     case "searching": EndToEnd.start { try await SearchBench.run(options) }
     case "requests": try RequestsBench.run(options)
     case "watch": EndToEnd.start { try await WatchBench.run(options) }
+    case "read": EndToEnd.start { try await ReadBench.run(options) }
     case "watch-traces": try await WatchTraceBench.run(options)
     case "ribbon": try RibbonBench.run(options)
     case "states": try StatesBench.run(options)
