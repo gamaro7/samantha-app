@@ -1476,6 +1476,37 @@ private struct Stage {
         #expect(history[1].text == "done \"Pressing New Note\"\nsay \"Made a note.\"")
     }
 
+    @Test func whatDidntHappenIsNeverRememberedAsDone() async {
+        let asked = { (stage: Stage) in await stage.until("a question") { await stage.log.questions == ["Really?"] } }
+        for (outcome, ending, remembered) in [
+            (Self.choice, { (stage: Stage) in
+                await asked(stage)
+                await stage.hear("No.")
+                await stage.speakAll(2)
+                await stage.state(.listening)
+            }, "Pressing New Note (not done: the user said no)"),
+            (ActionOutcome.problem("It's gone."), { (stage: Stage) in
+                await stage.until("her answer") { await stage.mouth.sentences == ["I couldn't."] }
+                await stage.speakAll(1)
+                await stage.state(.listening)
+            }, "Pressing New Note (failed: It's gone.)"),
+            (Self.choice, { (stage: Stage) in
+                await asked(stage)
+                await stage.session.stop()
+            }, "Pressing New Note (cut off, so it may not have happened)"),
+        ] {
+            let stage = Stage(["press #1", #"done "I couldn't.""#, #"say "No.""#])
+            await stage.hands.will([outcome])
+            await stage.hear("Hey Samantha, make a new note")
+            await ending(stage)
+            await stage.hear("Hey Samantha, did you make it?")
+            await stage.until("the next request") { await stage.script.asked.last?.text.contains("did you make it?") == true }
+            let history = await stage.script.asked.last?.history.map(\.text).joined(separator: "\n") ?? ""
+            #expect(history.contains(remembered), "\(history)")
+            #expect(!history.contains(#""Pressing New Note""#), "\(history)")
+        }
+    }
+
     @Test func anAnswerThatNeverBeginsIsAskedForTwice() async {
         let stage = Stage([#"say "Late.""#, #"say "Late again.""#], delay: .seconds(5), waits: .init(firstWord: .milliseconds(30)))
         await stage.hear("Hey Samantha, what's new?")

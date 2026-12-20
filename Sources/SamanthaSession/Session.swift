@@ -98,6 +98,7 @@ public actor Session {
         var rounds: [TurnInput.Message] = []
         var results: [String] = []
         var steps: [String] = []
+        var endings: [Int: String] = [:]
         var limits: WorkLimits
         var news: [String] = []
         var isNudged = false
@@ -111,6 +112,7 @@ public actor Session {
         var doneOnScreen: [Action] = []
         var told: [Action] = []
         var allowed: Set<Question> = []
+        var ended: [String] { steps.indices.map { endings[$0] ?? "\(steps[$0]) (cut off, so it may not have happened)" } }
     }
     private var work: Work?
     private var shown: Snapshot?
@@ -909,12 +911,14 @@ public actor Session {
             let (doing, done) = (action.doing(on: shown), action.did(on: shown))
             (status.doing, status.isWorking) = (doing, true)
             status.steps.append(doing)
+            let step = work?.steps.count ?? 0
             work?.steps.append(doing)
             if status.state != .speaking { await enter(.acting) }
             guard let request = work?.request else { return .gone }
             let ending = await settle(hands.perform(action, for: request))
             record(ending, done)
             guard reply?.id == id else { return .gone }
+            work?.endings[step] = Self.ended(doing, ending)
             switch ending {
             case .done, .text:
                 work?.isFailing = false
@@ -942,6 +946,15 @@ public actor Session {
             case .declined: return .declined
             }
             return nil
+        }
+    }
+
+    private static func ended(_ doing: String, _ ending: Ending) -> String {
+        switch ending {
+        case .done, .text: doing
+        case .problem(let problem), .lost(let problem): "\(doing) (failed: \(problem))"
+        case .declined: "\(doing) (not done: the user said no)"
+        case .allowedBefore: "\(doing) (not done again: it was done earlier)"
         }
     }
 
@@ -1069,7 +1082,7 @@ public actor Session {
     private func remember() {
         guard let reply, !reply.question.isEmpty || !reply.news.isEmpty else { return }
         var lines: [String] = []
-        if let steps = work?.steps, !steps.isEmpty { lines.append("done \(Snapshot.quote(steps.joined(separator: ", "), 8_000))") }
+        if let steps = work?.ended, !steps.isEmpty { lines.append("done \(Snapshot.quote(steps.joined(separator: ", "), 8_000))") }
         if !reply.heard.isEmpty { lines.append("say \(Snapshot.quote(reply.spoken, 4_000))") }
         guard !lines.isEmpty else { return }
         if !reply.spoken.isEmpty { happened(.her, reply.spoken) }
