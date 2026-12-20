@@ -49,6 +49,7 @@ From the signed developer tool, `make bench-app`. It reads the key saved in Sama
                                                                 the AI plays, likes, drags and seeks in a music player and on real YouTube
   probe     [--app NAME] [--dump] [--search]                   find, fill and check the input of other apps, and Delete and Return in a search box
   searching [--times 3] [--ways none,fixed] [--tell true]       ways to wait for search results in Tunes and on real YouTube
+  requests [--show all]                                        how the gate reads every request spoken in your own history
   watch     [--minutes 24] [--seed 1] [--save FILE] [--rounds 1,2] [--show reads]
                                                                 watches windows of the dummy app behind, covered, minimised and hidden, only reading them
 
@@ -106,6 +107,7 @@ do {
             try await MediaBench.run(options)
         }
     case "searching": EndToEnd.start { try await SearchBench.run(options) }
+    case "requests": try RequestsBench.run(options)
     case "watch": EndToEnd.start { try await WatchBench.run(options) }
     case "watch-traces": try await WatchTraceBench.run(options)
     case "echo":
