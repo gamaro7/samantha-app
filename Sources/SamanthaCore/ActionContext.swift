@@ -38,6 +38,7 @@ public struct ActionContext: Equatable, Sendable {
     public var terminalProgram: String?
     public var hasUnsavedWork: Bool?
     public var sentBefore = false
+    public var hasCopied = false
 
     var thread: String { window.replacing(/\(\d+\)/, with: "").filter { $0.isLetter || $0.isNumber }.lowercased() }
     public var conversation: String { ([thread] + recipients.sorted()).joined(separator: "\n") }

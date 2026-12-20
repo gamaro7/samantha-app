@@ -86,6 +86,7 @@ public actor SimulatedMac: Hands {
 
     public init(_ world: World = World()) { self.world = world }
     private let gate = SafetyGate()
+    private var copied: UUID?
     private static let chatOrder = ["WhatsApp": ["Ana", "Mum", "Pedro", "Football team", "Lena"], "Messages": ["Ana", "Mum"]]
     private static let panes = [
         "Wi-Fi": ["wifi", "wi-fi", "network", "internet"], "Bluetooth": ["bluetooth"], "General": ["general", "about", "update"],
@@ -127,6 +128,7 @@ public actor SimulatedMac: Hands {
         context.window = snapshot.window
         context.recipients = world.recipients(in: world.front)
         context.focus = focus
+        context.hasCopied = copied == request.id
         if world.front == "TextEdit" { context.hasUnsavedWork = world.office.documents.last?.isEdited }
         switch action {
         case .press(let number?, _), .type(let number?, _), .read(let number), .hover(let number), .select(let number, _), .slide(let number, _):
@@ -160,7 +162,10 @@ public actor SimulatedMac: Hands {
             }
         }
         switch decision {
-        case .allow: return apply(action)
+        case .allow:
+            let outcome = apply(action)
+            if case .done = outcome, SafetyGate.copies(action, context) { copied = request.id }
+            return outcome
         case .refuse(let why): return .problem("I can't do that: \(why).")
         case .ask(let risk):
             let question = Question(about: action, risk, context)

@@ -58,6 +58,7 @@ public actor Computer: Hands {
     private var shown: Shown?
     private var found: [AXElement] = []
     private var sent: (request: UUID, conversations: Set<String>)?
+    private var copied: UUID?
     private var picture: ScreenMap?
     private var early: (app: App, at: ContinuousClock.Instant, reading: Task<Shown?, Never>)?
     private var isShownEarly = false
@@ -336,6 +337,7 @@ public actor Computer: Hands {
             if risk == .erase { noteSelection(pressing: &aim) }
             if asked.context.recipients != aim.context.recipients { aim.context.recipients = recipients(aim) }
             aim.context.sentBefore = isSentBefore(aim.context, request)
+            aim.context.hasCopied = copied == request.words.id
             guard aim.isSame(as: asked), [.allow, .ask(risk)].contains(gate.decide(aim.action, aim.context)) else {
                 return .problem("The screen changed while I was asking, so I left it.")
             }
@@ -348,6 +350,7 @@ public actor Computer: Hands {
         let hasRecipients = if case .write = aim.action { true } else { false }
         if !hasRecipients, aim.context.terminalProgram == nil, gate.sends(aim.action, aim.context) { aim.context.recipients = recipients(aim) }
         aim.context.sentBefore = isSentBefore(aim.context, request)
+        aim.context.hasCopied = copied == request.words.id
         return gate.decide(aim.action, aim.context)
     }
 
@@ -772,6 +775,7 @@ public actor Computer: Hands {
         case .find(let words): return try find(words)
         case .look, .say, .ask, .done, .history, .learn, .goal: break
         }
+        if SafetyGate.copies(aim.action, aim.context) { copied = request.words.id }
         guard sends else { return nil }
         let earlier = sent?.request == request.words.id ? sent?.conversations ?? [] : []
         sent = (request.words.id, earlier.union([aim.context.conversation]))

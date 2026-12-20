@@ -64,7 +64,10 @@ public struct SafetyGate: Sendable {
         case .type(let control, let text):
             if c.origin == .ai, c.terminalProgram != nil, !isSecure(c.target) { return terminal(c) }
             return fill(c.target, with: text, c, risk: typing(into: c.target, text, isFocusing: control != nil, c))
-        case .paste: return c.origin == .ai && c.terminalProgram != nil ? terminal(c) : fill(c.focus, with: "", c, risk: nil)
+        case .paste:
+            if isSecure(c.focus) { return Self.noPasswords }
+            if c.origin == .ai, !c.hasCopied, !isPasteAskedFor(c) { return Self.nothingCopied }
+            return c.origin == .ai && c.terminalProgram != nil ? terminal(c) : fill(c.focus, with: "", c, risk: nil)
         case .write(_, let text, let send): return write(text, send: send, c)
         case .select: return settle(c.destination.map { label($0.label, nearby: c.target?.label ?? "") } ?? .unclear, c)
         case .press(_, let kind), .click(_, _, let kind): return press(c, isDouble: kind == .double)
@@ -80,11 +83,28 @@ public struct SafetyGate: Sendable {
 
     private static let noPasswords = Decision.refuse("password fields are never read or filled")
     private static let noCommands = Decision.refuse("running commands is switched off in Settings")
+    private static let nothingCopied = Decision.refuse("nothing was copied for this task, and the clipboard may hold something private")
+
+    private func isPasteAskedFor(_ c: ActionContext) -> Bool {
+        let said = c.said.replacing(Self.quotes, with: "")
+        return RequestKind.orders(said).joined().contains { ["paste", "pasting"].contains($0) } || !Set(Words.normalized(said)).isDisjoint(with: ["clipboard", "copied"])
+    }
 
     public func sends(_ action: Action, _ c: ActionContext) -> Bool {
         var probe = c
         (probe.origin, probe.said) = (.ai, "Do it")
         return decide(action, probe) == .ask(.send)
+    }
+
+    public static func copies(_ action: Action, _ c: ActionContext) -> Bool {
+        let label: String? = switch action {
+        case .copy: "Copy"
+        case .key(let combo): combo.modifiers == [.cmd] && ["c", "x"].contains(combo.key) ? "Copy" : nil
+        case .menu(let path): path.last
+        case .press, .click: c.target?.label
+        default: nil
+        }
+        return label.map { ["copy", "cut"].contains(Risk.split($0).first) } == true
     }
 
     private func settle(_ risk: Risk?, _ c: ActionContext) -> Decision {

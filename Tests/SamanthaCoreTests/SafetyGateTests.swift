@@ -75,7 +75,7 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         let field = Target("text field", "Name")
         #expect(gate.decide(.type(control: 1, text: "Ana"), context(on: field)) == .allow)
         #expect(gate.decide(.type(control: 1, text: "two\nlines"), context(on: Target("text area", "Body"))) == .allow)
-        for keys in ["a", "space", "delete", "shift+a", "cmd+v"] { #expect(key(keys, context(focus: field)) == .allow) }
+        for keys in ["a", "space", "delete", "shift+a"] { #expect(key(keys, context(focus: field)) == .allow) }
         let draft = context(.ai, "write hello", app: "Slack", on: Target("text area", "Message Ana"))
         #expect(gate.decide(.write(app: "Slack", text: "hello\nthere", send: false), draft) == .allow)
     }
@@ -471,6 +471,18 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         for label in ["Delete", "Search", "Publish"] { #expect(!gate.sends(.press(control: 1), context(on: button(label))), "\(label)") }
     }
 
+    @Test func copyingStepsAreKnownByTheirKeysOrTheirName() {
+        for action in [Action.copy, .key(KeyCombo("cmd+c")!), .key(KeyCombo("cmd+x")!), .menu(["Edit", "Copy"]), .menu(["Edit", "Cut"]), .menu(["Share", "Copy Link"])] {
+            #expect(SafetyGate.copies(action, context()), "\(action)")
+        }
+        for label in ["Copy", "Copy link", "Cut"] { #expect(SafetyGate.copies(.press(control: 1), context(on: button(label))), "\(label)") }
+        #expect(SafetyGate.copies(.click(x: 1, y: 1, .left), context(on: Target("menu item", "Copy Image Address"))))
+        for action in [Action.paste, .key(KeyCombo("cmd+v")!), .key(KeyCombo("c")!), .key(KeyCombo("cmd+shift+c")!), .menu(["Edit", "Paste"]), .type(control: 1, text: "copy")] {
+            #expect(!SafetyGate.copies(action, context(on: button("Copy"))), "\(action)")
+        }
+        for label in ["Copyright", "Send a copy", "Make a Copy"] { #expect(!SafetyGate.copies(.press(control: 1), context(on: button(label))), "\(label)") }
+    }
+
     @Test func herOwnWindowsAreWorkedLikeAnyApp() throws {
         var c = context(.ai, "Turn on terminal commands in your settings", app: "Samantha", on: Target("switch", "Terminal commands"))
         c.isOwn = true
@@ -620,7 +632,8 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
 
     @Test func aTerminalRunsCommandsOnlyWithAYes() {
         for program in ["zsh", "", "ssh", "python3"] {
-            let c = terminal(.ai, "send it to Terminal", program)
+            var c = terminal(.ai, "send it to Terminal", program)
+            c.hasCopied = true
             var rules = ControlRules()
             rules.mayRunCommands = true
             let open = SafetyGate(rules)
@@ -637,6 +650,28 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
             #expect(open.decide(.write(app: "Terminal", text: "ls", send: false), c) == (program == "zsh" ? .allow : .ask(.command)))
             #expect(key("return", terminal(.user, "press enter", program)) == .ask(.command))
         }
+    }
+
+    @Test func sheOnlyPastesWhatThisTaskCopiedOrWhenTheUserSaysTo() {
+        let box = Target("text area", "Body")
+        let nothingCopied = Decision.refuse("nothing was copied for this task, and the clipboard may hold something private")
+        let pastes: [Action] = [.paste, .key(KeyCombo("cmd+v")!), .key(KeyCombo("cmd+shift+v")!), .menu(["Edit", "Paste"]), .menu(["Edit", "Paste and Match Style"])]
+        var copied = context(.ai, "Put the summary in the note", focus: box)
+        copied.hasCopied = true
+        for action in pastes {
+            #expect(gate.decide(action, context(.ai, "Put the summary in the note", focus: box)) == nothingCopied, "\(action)")
+            #expect(gate.decide(action, copied) == .allow, "\(action)")
+            for said in ["Paste it in the note", "Put what I copied in the note", "Add the clipboard to the note", "Copy the title, then paste it below"] {
+                #expect(gate.decide(action, context(.ai, said, focus: box)) == .allow, "\(action) \(said)")
+            }
+            for said in ["Write “paste the clipboard here” in the note", "Don't paste anything, just tidy the note"] {
+                #expect(gate.decide(action, context(.ai, said, focus: box)) == nothingCopied, "\(action) \(said)")
+            }
+            #expect(gate.decide(action, context(.user, "paste", focus: box)) == .allow, "\(action)")
+        }
+        #expect(press(Target("menu item", "Paste"), context(.ai, "Tidy the note", focus: box)) == nothingCopied)
+        #expect(gate.decide(.paste, terminal(.ai, "send it to Terminal", "zsh")) == nothingCopied)
+        #expect(gate.decide(.paste, context(.ai, "Paste my password", focus: Target("text field", "Password"))) == noPasswords)
     }
 
     @Test func anAssistantInATerminalTakesMessages() {

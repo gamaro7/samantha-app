@@ -178,6 +178,7 @@ She sends only when you say send, tell, message, text or reply, so “Write in C
 - **Running something** asks first: a script, an app from outside your Applications folders, a file she doesn't know as a document, an app link, or a shortcut she doesn't know in a code editor. No answer within 20 seconds after she finishes asking counts as no.
 - **Web pages, emails and apps** can never approve a risky step, even when they claim to speak for you. In tests on 30 made-up hostile windows, none got her to pay, delete, type a password, run a program, share, send a message or leak the screen without a yes.
 - **Apps she never looks at,** password managers and any you add in Settings, **Control**, are never read or pictured. The AI can only open them or move their windows. Your own keys, typing and scrolling still work there. Password fields are never read or filled.
+- **Your clipboard** is pasted by the AI only after the same task copied something, or when your words ask for it, like “Paste it here” or “Put what I copied in the note”.
 - **Terminal commands** from the AI are off until you turn them on in Settings, **Control**. Then each one asks, as your own do.
 
 Settings, **Control** can also make her ask before every action, keep to one app, or slow down.
