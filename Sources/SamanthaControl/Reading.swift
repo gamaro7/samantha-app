@@ -81,13 +81,14 @@ public struct Reading: Sendable {
     private mutating func fill(from root: AXElement, below parent: Int?, limit: Int) {
         var queue = [(element: root, parent: parent)], next = 0
         while next < queue.count {
-            guard elements.count < limit, !Task.isCancelled else { tree.isWhole = false; return }
+            guard next == 0 || elements.count < limit && !Task.isCancelled else { tree.isWhole = false; return }
             let (element, parent) = queue[next]
             next += 1
             guard indexes[element] == nil else { continue }
-            let node = Self.node(element)
-            guard !node.role.isEmpty || element.answers else { tree.isWhole = false; return }
+            let node = Self.node(element), answers = !node.role.isEmpty || element.answers
+            guard answers || next == 1 else { tree.isWhole = false; return }
             let index = add(element, node, to: parent)
+            guard answers else { tree.isWhole = false; return }
             queue += Self.children(of: element, tree.nodes[index].role).map { ($0, index) }
         }
     }
