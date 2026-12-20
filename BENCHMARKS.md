@@ -1,7 +1,5 @@
 # Benchmarks
 
-The targets are the phase checks and speed targets in [docs/PLAN.md](docs/PLAN.md).
-
 ## 1. Conditions
 
 - **Mac:** MacBook Pro with M1 Pro and 32 GB, macOS 26.5.2, FluidAudio 0.18.7 pinned by commit `a4a2679`, release builds.

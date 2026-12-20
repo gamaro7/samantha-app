@@ -4,14 +4,14 @@ A standalone, open-source voice agent for the Mac, in native Swift. It listens w
 
 ## Start here
 
-1. Read the whole plan. Use `PLAN.local.md` in the repo root if it exists. Git ignores it, so file searches may not list it; open it by path. Otherwise use `docs/PLAN.md`.
+1. Read the whole plan, `PLAN.local.md` in the repo root. It is local only: git ignores it, so file searches may not list it; open it by path, and never commit it.
 2. Read `docs/PROGRESS.md` for the current phase and next step. It is local only: git ignores it, so file searches may not list it; open it by path, and never commit it.
 3. Work through the phases in section 13 of the plan, in order. A phase is finished only when every item in its check has passed and the result is recorded. Version 1.0 was released before every check passed, by the user's decision on 2026-12-19. The open checks are listed in `docs/PROGRESS.md`, and the work after 1.0 is in section 14.
 4. Update `docs/PROGRESS.md` as you go: measured results, decisions and the next step. A new session must be able to carry on from that file alone.
 
 ## Rules
 
-- **The plan's decisions are settled.** If one proves wrong, show the evidence and ask. Once the user agrees, change both copies of the plan.
+- **The plan's decisions are settled.** If one proves wrong, show the evidence and ask. Once the user agrees, change the plan.
 - **No comments in code.** Names and structure must explain the code. Reasons and decisions go in `docs/PROGRESS.md` and the plan. `make test` fails when a comment is found in Swift, the Makefile, scripts, workflows or property lists. The first line of `Package.swift` is the one exception, because Swift reads it.
 - **No duplicated, dead or leftover code.** Share one piece instead of copying it. When a change makes code, a file, a test, a setting or a doc line unused or outdated, delete it in the same change.
 - **Stress-test before building.** Every new system or feature gets benchmarks first, under load, failures and long runs, comparing the ways it could be built. Build the best measured way, and only after its benchmarks have run.
@@ -19,7 +19,7 @@ A standalone, open-source voice agent for the Mac, in native Swift. It listens w
 - **Three runs before a decision.** A decision that rests on a benchmark needs each task run at least 3 times, because one run of a task can flip either way.
 - **An experiment gets a set number of rounds.** Before trying a new way, say how many measured rounds it gets. When they're used and it still trails the current way, stop and show the user the numbers.
 - **This repo is public.** Nothing personal or secret goes in a file tracked by git: no names, email addresses, home-folder paths, account names, keys or personal settings. The copyright line in `LICENSE` and the README's link to the original Samantha repo are the only exceptions.
-- **Public docs state the current design only.** Not what a security rule used to be, why it changed, or what is still weak. Those go in the plan's private notes.
+- **Public docs state the current design only.** Not what a security rule used to be, why it changed, or what is still weak. Those go in the plan.
 - **Scan before every push** for secrets and personal details. Keep personal search terms in an ignored `*.local.txt` file, never in the scan script itself.
 - **The old repo is read only.** Use it as a reference and change nothing in it.
 - **Every action goes through `SafetyGate`,** including instant commands. Don't add a way around it.

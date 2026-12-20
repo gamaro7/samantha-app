@@ -1,6 +1,6 @@
 # Contributing
 
-Thank you for helping. Read [AGENTS.md](AGENTS.md) and [docs/PLAN.md](docs/PLAN.md) first. They hold the rules and the design, for people and AI agents alike. AGENTS.md also lists every `make` command.
+Thank you for helping. Read [AGENTS.md](AGENTS.md) first. It holds the rules, for people and AI agents alike, and lists every `make` command.
 
 ## Making a change
 
@@ -14,8 +14,8 @@ Commit with your GitHub noreply address. The scan refuses any other.
 
 ## The rules that matter most
 
-- **No comments in code.** Choose names and structure that explain it. Reasons and decisions go in the plan, not only in the pull request. `make test` fails on a comment.
-- **The plan's decisions are settled.** If one proves wrong, show the evidence in an issue or the pull request before changing it.
+- **No comments in code.** Choose names and structure that explain it. Reasons and decisions go in the pull request, not in the code. `make test` fails on a comment.
+- **Settled decisions stay settled.** If one proves wrong, show the evidence in an issue or the pull request before changing it.
 - **No duplicated, dead or leftover code.** Share one piece instead of copying it, and delete what your change leaves unused, including tests, settings and doc lines.
 - **Every action passes through `SafetyGate`,** including instant commands. Changes that add a way around it won't be merged.
 - **Nothing personal or secret.** Never commit recordings of a real person, API keys, signing files or anything that names you.
