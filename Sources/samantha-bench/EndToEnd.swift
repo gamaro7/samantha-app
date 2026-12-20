@@ -84,6 +84,15 @@ enum EndToEnd {
         report(name, failures.count == before, "\(count - done - (failures.count - before)) of \(count - done)")
     }
 
+    static func clickByHand(_ name: String, in root: AXElement) async throws -> Bool {
+        guard let frame = root.descendants().first(where: { $0.role == "AXStaticText" && ($0.text == name || $0.label == name) })?.frame else { return false }
+        for type in [CGEventType.leftMouseDown, .leftMouseUp] {
+            CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: CGPoint(x: frame.midX, y: frame.midY), mouseButton: .left)?.post(tap: .cghidEventTap)
+        }
+        try await Task.sleep(for: .milliseconds(500))
+        return true
+    }
+
     nonisolated static func describe(_ outcome: ActionOutcome) -> String {
         switch outcome {
         case .done: "done"
@@ -590,12 +599,7 @@ enum EndToEnd {
                 guard let box else { return check("the search page opens", false) }
                 _ = await computer.perform([.type(control: box.number, text: "Astronomer")], for: UserRequest("Search for Astronomer"))
                 try await Task.sleep(for: .milliseconds(500))
-                if let asks, let frame = AXElement.app(browser.app.processIdentifier).descendants().first(where: { $0.text == asks })?.frame {
-                    for type in [CGEventType.leftMouseDown, .leftMouseUp] {
-                        CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: CGPoint(x: frame.midX, y: frame.midY), mouseButton: .left)?.post(tap: .cghidEventTap)
-                    }
-                    try await Task.sleep(for: .milliseconds(500))
-                }
+                if let asks, !(try await clickByHand(asks, in: AXElement.app(browser.app.processIdentifier))) { return check("“\(asks)” is on the page", false) }
                 guard let command = InstantCommand.parse("press delete") else { return check("press delete", false, "isn't a command") }
                 let outcome = await computer.perform(command, for: UserRequest("press delete"))
                 let held = try await computer.look().controls.first { $0.label == "Search query" }?.value ?? ""

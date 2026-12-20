@@ -208,11 +208,7 @@ enum AppProbe {
             let computer = Computer(), request = UserRequest("Search for \(typed)")
             _ = await computer.perform(.type(control: nil, text: typed), for: request)
             try await Task.sleep(for: .milliseconds(800))
-            if let press, let frame = window.descendants().first(where: { $0.role == "AXStaticText" && $0.text == press })?.frame {
-                let spot = CGPoint(x: frame.midX, y: frame.midY)
-                for type in [CGEventType.leftMouseDown, .leftMouseUp] { CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: spot, mouseButton: .left)?.post(tap: .cghidEventTap) }
-                try await Task.sleep(for: .milliseconds(500))
-            }
+            if let press, !(try await EndToEnd.clickByHand(press, in: window)) { throw BenchError("“\(press)” isn't on the page") }
             let isHighlighted = AXElement.app(app.processIdentifier).element(kAXFocusedUIElementAttribute)?.bool(kAXSelectedAttribute) == true
             guard let command = InstantCommand.parse("press \(key)") else { throw BenchError("“press \(key)” isn't a command") }
             let outcome = await computer.perform(command, for: UserRequest("press \(key)"))
