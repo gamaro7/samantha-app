@@ -312,6 +312,7 @@ public struct ScreenTree: Sendable {
         let number = focused.flatMap(chosen.firstIndex(of:)).map { $0 + 1 }
         var snapshot = Snapshot(app: app, window: window, focused: number, controls: controls)
         snapshot.unlisted = strong.count + weak.count - chosen.count + (page == nil ? 0 : 1)
+        snapshot.isPartial = !isWhole
         snapshot.textDigest = text.finalize()
         return (snapshot, chosen)
     }
@@ -325,7 +326,6 @@ public struct ScreenTree: Sendable {
             isControl(found) && !label(found).isEmpty && nodes[found].frame.contains(point) && area.contains(nodes[found].frame)
                 && (isEmpty || isInside(found, index))
         }.min { nodes[$0].frame.width * nodes[$0].frame.height < nodes[$1].frame.width * nodes[$1].frame.height }
-        snapshot.isPartial = !isWhole
     }
 
     private func shown(_ index: Int) -> String? {
