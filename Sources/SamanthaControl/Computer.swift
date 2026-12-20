@@ -394,8 +394,12 @@ public actor Computer: Hands {
             throw Problem("I have no number \(number) for what is there now. Get it with find.")
         }
         let aim = try await locate(action, request, at: point)
-        guard Self.mayAct(action, from: request.origin, inHiddenApp: isNeverSeen(aim.app)) else { throw Self.neverLooked(aim.app) }
+        try allow(action, request, in: aim.app)
         return aim
+    }
+
+    private func allow(_ action: Action, _ request: Request, in app: App) throws {
+        guard Self.mayAct(action, from: request.origin, inHiddenApp: isNeverSeen(app)) else { throw Self.neverLooked(app) }
     }
 
     static func mayAct(_ action: Action, from origin: ActionContext.Origin, inHiddenApp isHidden: Bool) -> Bool {
@@ -634,6 +638,7 @@ public actor Computer: Hands {
     private func focused(_ action: Action, _ request: Request, in owner: App? = nil) async throws -> Aim {
         let app: App
         if let owner { app = owner } else { app = try await keyboardApp() }
+        try allow(action, request, in: app)
         let focus = keyboard(app.element.element(kAXFocusedUIElementAttribute), for: action)
         var needsSurroundings = false, isAboutSelection = false
         switch action {
