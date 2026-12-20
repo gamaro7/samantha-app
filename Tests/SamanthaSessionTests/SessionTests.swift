@@ -697,8 +697,8 @@ private struct Stage {
         #expect(moments.contains("you Great, what is fact number 7? Typed"))
         #expect(await lessons.all.map(\.when) == ["Make a new note for me"])
         let last = try #require(await stage.script.asked.last)
-        #expect(last.history.count == 20)
-        #expect(!last.history.contains { $0.text.contains("fact number 3?") } && last.history.contains { $0.text.contains("fact number 13?") })
+        #expect(last.history.count == 38)
+        #expect(last.history.contains { $0.text.contains("fact number 3?") } && last.history.contains { $0.text.contains("fact number 13?") })
     }
 
     @Test func aCodeGivenAfterAPauseIsNeitherKeptNorLearned() async throws {
@@ -874,11 +874,19 @@ private struct Stage {
         #expect(!Session.notice(for: BrainError.limitReached(retryAfter: nil)).text.contains("again"))
     }
 
-    @Test func memoryKeepsTenExchanges() {
+    @Test func memoryKeepsTheWholeConversationUpToItsSize() {
         var memory = Memory()
-        for i in 1...12 { memory.add(asked: "q\(i)", answered: "a\(i)") }
-        #expect(memory.messages.count == 20)
-        #expect(memory.messages.first?.text == "q3")
+        for i in 1...300 { memory.add(asked: "q\(i)", answered: "a\(i)") }
+        #expect(memory.messages.count == 600)
+        #expect(memory.messages.first?.text == "q1")
+        let long = String(repeating: "x", count: Memory.characters / 4)
+        for i in 1...6 { memory.add(asked: "long \(i) " + long, answered: "a") }
+        #expect(memory.messages.reduce(0) { $0 + $1.text.count } <= Memory.characters)
+        #expect(memory.messages.first?.text.hasPrefix("long 4 ") == true)
+        #expect(memory.messages.suffix(2).first?.text.hasPrefix("long 6 ") == true)
+        var huge = Memory()
+        huge.add(asked: String(repeating: "y", count: Memory.characters * 2), answered: "a")
+        #expect(huge.messages.count == 2)
     }
 
     private func asking(_ needsHand: Bool, answer: Duration = .seconds(20)) async -> Stage {

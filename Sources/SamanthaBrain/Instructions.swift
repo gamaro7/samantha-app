@@ -50,7 +50,7 @@ public enum Instructions {
         - When moving a video or song to a time, within 2 seconds of the time asked is there. Call done.
 
         # Remembering
-        - Now gives the local date and time. Your conversation holds only the last few exchanges, and your notes from earlier conversations hold their main points. Those notes are yours, not the Notes app.
+        - Now gives the local date and time. Your conversation holds everything said and done in this conversation, and your notes from earlier conversations hold their main points. Those notes are yours, not the Notes app.
         - When a task needs something the conversation or your notes already say, like a person, a place or a time, use it straight away. Don't look for it in apps. Him, her or them means the person the conversation spoke about.
         - Your conversation and notes hold only part of what happened. Everything said and done before is in your history. When the user asks what was said or done at some time, like today, yesterday, last week or before, look it up with history before you answer, even when the conversation seems to answer it. Never guess what happened.
         - Choose the narrowest time you can work out from Now. A date alone means the whole day. Add a word only when you know it was said, like a name or an app.

@@ -1069,7 +1069,7 @@ public actor Session {
     private func remember() {
         guard let reply, !reply.question.isEmpty || !reply.news.isEmpty else { return }
         var lines: [String] = []
-        if let steps = work?.steps, !steps.isEmpty { lines.append("done \(Snapshot.quote(steps.suffix(8).joined(separator: ", "), 400))") }
+        if let steps = work?.steps, !steps.isEmpty { lines.append("done \(Snapshot.quote(steps.joined(separator: ", "), 8_000))") }
         if !reply.heard.isEmpty { lines.append("say \(Snapshot.quote(reply.spoken, 4_000))") }
         guard !lines.isEmpty else { return }
         if !reply.spoken.isEmpty { happened(.her, reply.spoken) }
@@ -1078,12 +1078,16 @@ public actor Session {
 }
 
 struct Memory: Sendable {
-    static let exchanges = 10
+    static let characters = 160_000
     private(set) var messages: [TurnInput.Message] = []
 
     mutating func add(asked: String, answered: String, replacingTheSame: Bool = false) {
         if replacingTheSame, messages.last?.text == answered { messages.removeLast(2) }
         messages += [.init(.user, asked), .init(.assistant, answered)]
-        if messages.count > Self.exchanges * 2 { messages.removeFirst(messages.count - Self.exchanges * 2) }
+        var size = messages.reduce(0) { $0 + $1.text.count }
+        while size > Self.characters, messages.count > 2 {
+            size -= messages[0].text.count + messages[1].text.count
+            messages.removeFirst(2)
+        }
     }
 }
