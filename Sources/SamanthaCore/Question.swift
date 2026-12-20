@@ -33,11 +33,7 @@ public struct Question: Hashable, Sendable {
             return
         }
         let place = c.site.flatMap { $0.isEmpty ? nil : "on \($0)" } ?? "in \(c.app)"
-        let named = switch action {
-        case .select, .drag: c.destination ?? c.target
-        case .key: c.focus ?? c.defaultButton
-        default: c.target
-        }
+        let named = c.named(by: action)
         let label = Self.short(named?.label ?? "")
         let menu: String? = if case .menu(let path) = action { path.last.map(Self.short) } else { nil }
         let thing = menu ?? (label.isEmpty ? nil : label)
@@ -111,6 +107,11 @@ public struct Question: Hashable, Sendable {
     public static func answer(_ text: String) -> Bool? {
         let words = Words.normalized(text).joined(separator: " ")
         return yeses.contains(words) ? true : noes.contains(words) ? false : nil
+    }
+
+    public static func agrees(_ text: String) -> Bool {
+        let words = Words.normalized(text)
+        return answer(text) == true || words.first.map(leadingYeses.contains) == true && words.dropFirst().allSatisfy(agreeing.contains)
     }
 
     private static let leadingYeses: Set<String> = ["yes", "yeah", "yep", "yup", "sure", "ok", "okay"]

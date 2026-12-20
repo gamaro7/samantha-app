@@ -1383,6 +1383,28 @@ private struct Stage {
         #expect(last.contains("make a new note") && last.contains("add milk"))
     }
 
+    @Test func aYesWhileSheWorksStaysPartOfTheRequest() async {
+        let stage = Stage(["press #1", "press #1", #"done "Sent.""#])
+        await stage.hands.take(.seconds(5))
+        await stage.hear("Hey Samantha, write hi to Ana and send it")
+        await stage.until("she works") { await stage.hands.lines.count == 1 }
+        await stage.hands.take(.zero)
+        await stage.hear("Yes, go ahead.")
+        await stage.until("the end") { await stage.mouth.sentences == ["Sent."] }
+        #expect(await stage.hands.requests.map(\.said) == ["write hi to Ana and send it", "write hi to Ana and send it\nYes, go ahead."])
+    }
+
+    @Test func somethingNewWhileSheWorksIsANewRequest() async {
+        let stage = Stage(["press #1", "press #1", #"done "Opened.""#])
+        await stage.hands.take(.seconds(5))
+        await stage.hear("Hey Samantha, write hi to Ana and send it")
+        await stage.until("she works") { await stage.hands.lines.count == 1 }
+        await stage.hands.take(.zero)
+        await stage.hear("Yes, open the calendar.")
+        await stage.until("the end") { await stage.mouth.sentences == ["Opened."] }
+        #expect(await stage.hands.requests.last?.said == "Yes, open the calendar.")
+    }
+
     @Test func theSameFailureThreeTimesIsEnough() async {
         let stage = Stage(Array(repeating: "press #1", count: 3) + [#"done "Done.""#])
         await stage.hands.will(Array(repeating: .problem("It's gone."), count: 3))

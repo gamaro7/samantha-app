@@ -40,6 +40,14 @@ public struct ActionContext: Equatable, Sendable {
 
     public enum KeyMenu: Equatable, Sendable { case unread, none, item([String]) }
 
+    func named(by action: Action) -> Target? {
+        switch action {
+        case .select, .drag: destination ?? target
+        case .key: focus ?? defaultButton
+        default: target
+        }
+    }
+
     public func edits(with combo: KeyCombo) -> Bool { (focus?.isText == true || terminalProgram != nil) && combo.modifiers.isDisjoint(with: [.cmd, .ctrl]) }
 
     public struct Selection: Equatable, Sendable {

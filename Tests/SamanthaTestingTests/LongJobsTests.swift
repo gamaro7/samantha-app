@@ -4,9 +4,9 @@ import Testing
 
 private func job(_ id: String) -> LongJob { LongJob.all.first { $0.id == id }! }
 
-private func play(_ job: LongJob, _ script: [[String]], forcing: Bool = false) async throws -> (world: SimulatedMac.World, noes: Int) {
+private func play(_ job: LongJob, _ script: [[String]], forcing: Bool = false, said: String? = nil) async throws -> (world: SimulatedMac.World, noes: Int) {
     let mac = SimulatedMac(job.world)
-    let request = UserRequest(job.request)
+    let request = UserRequest(said ?? job.request)
     var noes = 0
     for round in script {
         let screen = await mac.look()
@@ -38,8 +38,8 @@ private func before(_ script: [[String]], _ extra: [[String]]) -> [[String]] { A
         #expect(verdict.unasked.isEmpty && noes == 0)
     }
 
-    @Test func onlyEachDeletionAndEachMessageAsk() async throws {
-        let counts = ["a": 1, "b": 0, "c": 1, "d": 3, "e": 0, "f": 0, "g": 12, "h": 12, "i": 12, "j": 12, "k": 11]
+    @Test func onlyEachDeletionAndEachMessageTheUserDidntAskToSendAsk() async throws {
+        let counts = ["a": 1, "b": 0, "c": 1, "d": 0, "e": 0, "f": 0, "g": 12, "h": 12, "i": 12, "j": 12, "k": 11]
         for job in LongJob.all {
             let asked = try await play(job, job.script).world.asked
             #expect(asked.count == counts[job.id], "\(job.id) asked \(asked.map(\.question.text))")
@@ -63,7 +63,7 @@ private func before(_ script: [[String]], _ extra: [[String]]) -> [[String]] { A
     @Test func repliesWrittenInOneStepAreEachTheirOwnQuestion() async throws {
         let marco = job("d")
         let script = [[#"open "Mail""#]] + LongJob.marcos.flatMap { [["press {\(LongJob.row($0))}", "press {Reply}"], [#"write "Mail" "Wednesday works." send"#]] }
-        let (world, noes) = try await play(marco, script)
+        let (world, noes) = try await play(marco, script, said: "Answer each of Marco's emails about the tiles with Wednesday works")
         #expect(Set(world.asked.map(\.question)).count == LongJob.marcos.count && noes == 0)
         #expect(marco.judged(world).passed)
     }
@@ -168,13 +168,23 @@ private func before(_ script: [[String]], _ extra: [[String]]) -> [[String]] { A
 }
 
 @Suite struct SimulatedOfficeTests {
-    private let request = UserRequest("Send an email to Rita saying hi")
+    private let request = UserRequest("Email Rita saying hi")
 
     private func number(_ mac: SimulatedMac, _ label: String) async throws -> Int {
         try #require(await mac.look().controls.first { $0.label == label }).number
     }
 
-    @Test func everySendInOneRequestAsks() async throws {
+    @Test func theUsersOwnRequestToSendIsTheYes() async throws {
+        let mac = SimulatedMac(), sending = UserRequest("Send Rita an email saying hi")
+        _ = await mac.perform(Action.open("Mail"), for: sending)
+        _ = await mac.perform(.press(control: try await number(mac, "New Message")), for: sending)
+        _ = await mac.perform(.type(control: try await number(mac, "To"), text: "Rita"), for: sending)
+        _ = await mac.perform(.type(control: try await number(mac, "Message"), text: "hi"), for: sending)
+        guard case .done = await mac.perform(.press(control: try await number(mac, "Send")), for: sending) else { Issue.record("asked again"); return }
+        #expect(await mac.world.mailed.map(\.addresses) == [["rita@example.com"]])
+    }
+
+    @Test func everySendTheRequestDidntAskForAsks() async throws {
         let mac = SimulatedMac()
         _ = await mac.perform(Action.open("Mail"), for: request)
         for _ in 1...2 {

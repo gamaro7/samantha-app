@@ -659,7 +659,7 @@ public actor Session {
         if let work, work.news.isEmpty, !isTyped, status.state == .thinking, reply?.heard.isEmpty == true, work.steps.isEmpty {
             next.request = UserRequest(work.request.said + " " + text)
             next.isSecret = work.isSecret
-        } else if var work = work ?? held?.work, work.news.isEmpty, let addition = RequestKind.addition(text) {
+        } else if var work = work ?? held?.work, work.news.isEmpty, let addition = RequestKind.addition(text) ?? (Question.agrees(text) ? text : nil) {
             work.request.said += "\n" + addition
             work.results.append("The user added something to the request.")
             (work.doneOnScreen, work.doneNow, work.told) = ([], [], [])

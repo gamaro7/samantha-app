@@ -14,9 +14,34 @@ public struct SafetyGate: Sendable {
     public func decide(_ action: Action, _ c: ActionContext) -> Decision {
         if let only = rules.onlyApp, action.acts, !isIn(only, action, c) { return .refuse("Settings only let me work in \(only)") }
         let decision = judge(action, c)
+        if case .ask(let risk) = decision, c.origin == .ai, !rules.asksEveryTime, isAskedFor(risk, action, c) { return .allow }
         guard decision == .allow, rules.asksEveryTime || c.isOwn && RequestKind.onlyAsks(c.said), c.origin == .ai, action.changes else { return decision }
         if case .write(_, _, send: true) = action { return .ask(.send) }
         return .ask(.anything)
+    }
+
+    private func isAskedFor(_ risk: Risk, _ action: Action, _ c: ActionContext) -> Bool {
+        guard risk.leavesTheMac, !Risk.mentionsMoney(c.said), isQuoted(written(action, c), in: c.said) else { return false }
+        let named = if case .menu(let path) = action { path.last } else { c.named(by: action)?.label }
+        let own = risk == .send ? [] : Risk.phrases(of: risk, in: Risk.split(named ?? ""))
+        guard risk == .send || !own.isEmpty else { return false }
+        let here = Set(names(c) + Words.normalized(c.app))
+        return RequestKind.orders(c.said).contains { clause in
+            let asked = Risk.phrases(of: risk, in: clause)
+            return !asked.isEmpty && (own.isEmpty || asked.contains(where: own.contains)) && RequestKind.places(in: clause).allSatisfy(here.contains)
+        }
+    }
+
+    private func written(_ action: Action, _ c: ActionContext) -> String? {
+        switch action {
+        case .write(_, let text, _), .type(_, let text): text
+        default: c.focus.flatMap { $0.isText ? $0.value : nil }
+        }
+    }
+
+    private func isQuoted(_ text: String?, in said: String) -> Bool {
+        let quoted = said.matches(of: /[“"]([^”"]+)[”"]/).map { Words.normalized(String($0.output.1)) }
+        return quoted.isEmpty || text.map { quoted.contains(Words.normalized($0)) } == true
     }
 
     private func isIn(_ only: String, _ action: Action, _ c: ActionContext) -> Bool {

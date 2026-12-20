@@ -110,6 +110,12 @@ extension Risk {
         }?.risk
     }
 
+    static func phrases(of risk: Risk, in words: [String]) -> [[String]] {
+        let anywhere = actions.filter { $0.risk == risk }.flatMap(\.phrases).filter { Words.appears($0, in: words) }
+        let leading = openings.filter { $0.risk == risk }.flatMap(\.phrases).filter { words.starts(with: $0) }
+        return anywhere + leading + (exact[words.joined(separator: " ")] == risk ? [words] : [])
+    }
+
     private static func table(_ entries: [(Risk, [String])]) -> Table {
         entries.map { ($0.0, phrases($0.1)) }
     }

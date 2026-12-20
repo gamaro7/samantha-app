@@ -70,16 +70,39 @@ public enum RequestKind {
         "me", "us", "what", "how", "why", "who", "where", "when", "if", "whether", "about", "out", "to", "you", "i", "we", "they", "these", "those", "not",
     ]
 
-    public static func onlyAsks(_ request: String) -> Bool {
-        !request.matches(of: /[^!?;\n]+?(?:[!?;\n]|\.(?=\s|$)|$)/).contains { match in
-            let sentence = String(match.output), clauses = clauses(of: sentence)
-            guard sentence.hasSuffix("?") else { return isOrder(clauses) }
-            return [clauses[...], clauses.drop(while: isLeadIn)].contains { part in
-                let start = Array(part.joined()).drop { fillers.contains($0) && !politely.contains($0) }
-                guard let first = start.first, politely.contains(first), start.dropFirst().first == "you" else { return false }
-                return acts(start.dropFirst(2))
-            }
+    public static func onlyAsks(_ request: String) -> Bool { !sentences(of: request).contains(where: isOrdered) }
+
+    private static func sentences(of text: String) -> [String] { text.matches(of: /[^!?;\n]+?(?:[!?;\n]|\.(?=\s|$)|$)/).map { String($0.output) } }
+
+    private static func isOrdered(_ sentence: String) -> Bool {
+        let clauses = clauses(of: sentence)
+        guard sentence.hasSuffix("?") else { return isOrder(clauses) }
+        return [clauses[...], clauses.drop(while: isLeadIn)].contains { part in
+            let start = Array(part.joined()).drop { fillers.contains($0) && !politely.contains($0) }
+            guard let first = start.first, politely.contains(first), start.dropFirst().first == "you" else { return false }
+            return acts(start.dropFirst(2))
         }
+    }
+
+    static let pressing: Set<String> = ["click", "press", "tap", "hit"]
+    private static let negations: Set<String> = [
+        "no", "not", "don't", "dont", "never", "without", "nor", "can't", "cant", "won't", "wont", "shouldn't", "wait", "stop", "cancel",
+    ]
+
+    static func orders(_ request: String) -> [[String]] {
+        sentences(of: request).filter(isOrdered).flatMap { sentence in
+            clauses(of: sentence).flatMap { clause in clause.prefix { !negations.contains($0) }.split { $0 == "and" || $0 == "then" }.compactMap(command) }
+        }
+    }
+
+    static func command(_ words: ArraySlice<String>) -> [String]? {
+        let words = words.drop(while: fillers.contains)
+        guard let verb = words.first, acting.contains(verb) else { return nil }
+        return Array(pressing.contains(verb) ? words.dropFirst() : words)
+    }
+
+    static func places(in clause: [String]) -> [String] {
+        zip(clause, clause.dropFirst()).filter { ["in", "on"].contains($0.0) && $0.1.allSatisfy(\.isLetter) && !notAPlace.union(["the", "a", "an"]).contains($0.1) }.map(\.1)
     }
 
     private static func clauses(of text: String) -> [[String]] { text.split(separator: ",").map { Words.normalized(String($0)) } }
