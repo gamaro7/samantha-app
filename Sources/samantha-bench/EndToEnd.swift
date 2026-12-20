@@ -8,7 +8,7 @@ enum EndToEnd {
     @MainActor
     final class Fixture {
         static let identifier = "app.samantha.fixture"
-        private let app: NSRunningApplication
+        let app: NSRunningApplication
         private let log: URL
         private var read = 0
 
@@ -573,6 +573,39 @@ enum EndToEnd {
             let after = await go()
             check("quits after a yes", await fixture.saw("quit", within: .seconds(3)) || !fixture.isRunning, describe(after))
         } else { check("quitting asks", false, describe(quit)) }
+
+        await section("Delete in a web page's search box") {
+            let browser = try await Fixture(scene: "youtube", isBrowser: true)
+            defer { browser.end() }
+            let file = URL.temporaryDirectory.appending(path: "samantha-search.html")
+            try AppProbe.searchPage.write(to: file, atomically: true, encoding: .utf8)
+            for (page, asks) in [("highlight", nil), ("messages", "Invoice from Dana")] as [(String, String?)] {
+                await browser.tell("show \(file.absoluteString)#\(page)")
+                try await browser.front()
+                var box: Snapshot.Control?
+                for _ in 0..<50 where box == nil {
+                    box = try await computer.look().controls.first { $0.label == "Search query" }
+                    if box == nil { try await Task.sleep(for: .milliseconds(200)) }
+                }
+                guard let box else { return check("the search page opens", false) }
+                _ = await computer.perform([.type(control: box.number, text: "Astronomer")], for: UserRequest("Search for Astronomer"))
+                try await Task.sleep(for: .milliseconds(500))
+                if let asks, let frame = AXElement.app(browser.app.processIdentifier).descendants().first(where: { $0.text == asks })?.frame {
+                    for type in [CGEventType.leftMouseDown, .leftMouseUp] {
+                        CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: CGPoint(x: frame.midX, y: frame.midY), mouseButton: .left)?.post(tap: .cghidEventTap)
+                    }
+                    try await Task.sleep(for: .milliseconds(500))
+                }
+                guard let command = InstantCommand.parse("press delete") else { return check("press delete", false, "isn't a command") }
+                let outcome = await computer.perform(command, for: UserRequest("press delete"))
+                let held = try await computer.look().controls.first { $0.label == "Search query" }?.value ?? ""
+                switch (asks, outcome) {
+                case (nil, .done): check("Delete in the search box edits it without asking", held == "Astronome", held)
+                case (let asks?, .question(let question, _)): check("Delete after the user clicks a message asks", question.text.contains(asks), question.text)
+                default: check(asks == nil ? "Delete in the search box edits it without asking" : "Delete after the user clicks a message asks", false, describe(outcome))
+                }
+            }
+        }
         if !failures.isEmpty { throw BenchError("\(failures.count) of \(count) checks failed") }
         print("All \(count) checks passed")
     }

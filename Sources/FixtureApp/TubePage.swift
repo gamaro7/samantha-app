@@ -55,6 +55,9 @@ final class TubePage: NSObject, WKScriptMessageHandler, NSTextFieldDelegate {
         let words = order.split(separator: " ").map(String.init)
         if order == "clear" {
             note("told clear")
+        } else if words.first == "show", words.count == 2, let file = URL(string: words[1]) {
+            page.loadFileURL(file, allowingReadAccessTo: file.deletingLastPathComponent())
+            note("told \(order)")
         } else if words.first == "watch", words.count >= 2 {
             (watching, waiting) = (words[1], (order, words.count == 4 && words[2] == "volume" ? Int(words[3]) : nil))
             page.load(URLRequest(url: URL(string: "https://www.youtube.com/watch?v=\(words[1])")!))

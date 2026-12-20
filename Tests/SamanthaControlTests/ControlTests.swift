@@ -54,6 +54,17 @@ extension Slider.Landing {
     fileprivate func isAt(_ wanted: Double) -> Bool { if case .moved(let slider) = self { slider.isAt(wanted) } else { false } }
 }
 
+@Suite struct KeyboardTests {
+    @Test func onlyStepsThatEditTextGoToTheBoxBehindAHighlightedSuggestion() {
+        let edits: [Action] = [.key(KeyCombo([], "delete")), .key(KeyCombo([], "forwarddelete")), .key(KeyCombo([], "space")), .key(KeyCombo([], "a")),
+            .key(KeyCombo([.cmd], "delete")), .type(control: nil, text: "jazz"), .paste]
+        let others: [Action] = [.key(KeyCombo([], "return")), .key(KeyCombo([], "enter")), .key(KeyCombo([], "down")), .key(KeyCombo([], "tab")),
+            .key(KeyCombo([], "escape")), .type(control: 3, text: "jazz"), .copy, .press(control: 2), .click(x: 10, y: 10, .left)]
+        #expect(edits.allSatisfy(Computer.editsText))
+        #expect(!others.contains(where: Computer.editsText))
+    }
+}
+
 @Suite struct MenuKeyTests {
     @Test(arguments: [
         ("cmd+delete", nil, 23, nil, 0, true), ("delete", nil, 23, nil, 0, false), ("cmd+opt+delete", nil, 23, nil, 0, false),

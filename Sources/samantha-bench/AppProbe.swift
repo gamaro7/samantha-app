@@ -183,9 +183,10 @@ enum AppProbe {
         defer { throwaway().forEach { $0.terminate() } }
         let checks: [(page: String, typed: String, press: String?, key: String, asks: String?, name: String)] = [
             ("highlight", "Astronomer", nil, "delete", nil, "Chrome search box, a suggestion highlighted: Delete edits without asking"),
+            ("owns", "Astronomer", nil, "delete", nil, "Chrome search box that owns its list, a suggestion highlighted: Delete edits without asking"),
             ("plain", "Astronomer", nil, "delete", nil, "Chrome search box, no suggestion highlighted: Delete edits without asking"),
             ("palette", "issue", nil, "return", "Delete issue", "Chrome command box, “Delete issue” highlighted: Return asks"),
-            ("messages", "Astronomer", "Invoice from Dana", "delete", "Invoice from Dana", "Chrome search box left open, a message pressed: Delete asks"),
+            ("messages", "Astronomer", "Invoice from Dana", "delete", "Invoice from Dana", "Chrome search box left open, the user clicks a message: Delete asks"),
         ]
         for (page, typed, press, key, asks, name) in checks {
             try shell(
@@ -208,15 +209,13 @@ enum AppProbe {
             _ = await computer.perform(.type(control: nil, text: typed), for: request)
             try await Task.sleep(for: .milliseconds(800))
             if let press, let frame = window.descendants().first(where: { $0.role == "AXStaticText" && $0.text == press })?.frame {
-                let picture = try await computer.photograph(longEdge: ScreenMap.longEdge)
-                let map = ScreenMap(area: CGDisplayBounds(CGMainDisplayID()), scale: NSScreen.main?.backingScaleFactor ?? 2)
-                if map.width == picture.width, let spot = map.pixel(CGPoint(x: frame.midX, y: frame.midY)) {
-                    _ = await computer.perform(.click(x: spot.x, y: spot.y, .left), for: request)
-                    try await Task.sleep(for: .milliseconds(500))
-                }
+                let spot = CGPoint(x: frame.midX, y: frame.midY)
+                for type in [CGEventType.leftMouseDown, .leftMouseUp] { CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: spot, mouseButton: .left)?.post(tap: .cghidEventTap) }
+                try await Task.sleep(for: .milliseconds(500))
             }
             let isHighlighted = AXElement.app(app.processIdentifier).element(kAXFocusedUIElementAttribute)?.bool(kAXSelectedAttribute) == true
-            let outcome = await computer.perform(.key(KeyCombo([], key)), for: request)
+            guard let command = InstantCommand.parse("press \(key)") else { throw BenchError("“press \(key)” isn't a command") }
+            let outcome = await computer.perform(command, for: UserRequest("press \(key)"))
             try await Task.sleep(for: .milliseconds(500))
             let holds = input.text ?? ""
             switch (asks, outcome) {
@@ -230,12 +229,13 @@ enum AppProbe {
         }
     }
 
-    private static let searchPage = """
+    static let searchPage = """
         <!doctype html><meta charset="utf-8"><title>search probe</title>
         <form role="search"><input id="q" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="list" aria-label="Search query" placeholder="Search" autocomplete="off"></form>
         <div id="list" role="listbox"></div>
         <script>
         const q = document.getElementById("q"), list = document.getElementById("list"), highlights = location.hash != "#plain", palette = location.hash == "#palette";
+        if (location.hash == "#owns") { q.removeAttribute("aria-controls"); q.setAttribute("aria-owns", "list"); }
         if (location.hash == "#messages") {
           const box = document.createElement("div");
           box.setAttribute("role", "listbox"); box.setAttribute("aria-label", "Messages");

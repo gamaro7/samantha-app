@@ -652,7 +652,6 @@ public actor Computer: Hands {
         default: break
         }
         defer { early = nil }
-        if !Self.keepsKeyboard(aim.action) { typedInto = nil }
         switch aim.action {
         case .click(_, _, let kind): if let element = aim.element { try await click(element, kind, aim) }
         case .drag: if let start = aim.point, let end = aim.end { await fingers.drag(from: start, to: end) }
@@ -714,24 +713,16 @@ public actor Computer: Hands {
 
     private func keyboard(_ focus: AXElement?, for action: Action) -> AXElement? {
         guard let focus, Self.editsText(action), let field = typedInto, focus.bool(kAXSelectedAttribute) == true,
-            sequence(first: focus, next: \.parent).prefix(5).contains(where: { $0.role == kAXListRole }), field.bool(kAXExpandedAttribute) == true,
-            let window = focus.window, field.window == window
+            let list = sequence(first: focus, next: \.parent).prefix(5).first(where: { $0.role == kAXListRole }),
+            field.elements(kAXLinkedUIElementsAttribute).contains(list)
         else { return focus }
         return field
     }
 
-    private static func editsText(_ action: Action) -> Bool {
+    static func editsText(_ action: Action) -> Bool {
         switch action {
         case .type(nil, _), .paste: true
         case .key(let combo): ["delete", "forwarddelete", "space"].contains(combo.key) || combo.key.count == 1
-        default: false
-        }
-    }
-
-    private static func keepsKeyboard(_ action: Action) -> Bool {
-        switch action {
-        case .key(let combo): editsText(action) || combo.modifiers.isEmpty && ["up", "down", "left", "right"].contains(combo.key)
-        case .type(nil, _), .paste, .copy, .read, .scroll, .hover, .wait, .look, .say, .ask, .done, .point, .circle, .arrow, .clear, .history, .learn: true
         default: false
         }
     }
