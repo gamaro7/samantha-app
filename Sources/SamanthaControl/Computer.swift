@@ -408,9 +408,13 @@ public actor Computer: Hands {
             guard aim.context.target?.role == "slider" else { throw Problem.notASlider(number) }
             return aim
         case .type(nil, _):
-            var aim = try await focused(action, request)
-            aim.context.target = aim.context.focus
-            return aim
+            for _ in 0..<8 {
+                var aim = try await focused(action, request)
+                aim.context.target = aim.context.focus
+                if aim.context.target?.isText == true { return aim }
+                try await Task.sleep(for: .milliseconds(125))
+            }
+            throw Problem("No box to type in has the cursor, so I typed nothing.")
         case .key, .copy, .paste: return try await focused(action, request)
         case .select(let number, let option):
             let (app, element, around) = try control(number)

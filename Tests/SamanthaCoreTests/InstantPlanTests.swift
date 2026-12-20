@@ -30,7 +30,7 @@ import Testing
 
     @Test func typesFindsAndArranges() {
         #expect(plan("Type hello there.") == .act([.type(control: nil, text: "hello there")]))
-        #expect(plan("Find the word garden.") == .act([.key(KeyCombo("cmd+f")!), .wait(milliseconds: 250), .type(control: nil, text: "garden")]))
+        #expect(plan("Find the word garden.") == .act([.key(KeyCombo("cmd+f")!), .type(control: nil, text: "garden")]))
         #expect(plan("Press down three times.") == .act(Array(repeating: .key(KeyCombo("down")!), count: 3)))
         #expect(plan("Put Notes on the left.") == .act([.window(app: "Notes", .left)]))
         #expect(plan("Maximize the window.") == .act([.window(app: "Mail", .full)]))

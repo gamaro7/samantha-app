@@ -38,7 +38,7 @@ extension InstantCommand {
             }
         case .type(let text): return .act([.type(control: nil, text: text)])
         case .key(let combo, let times): return .act(Array(repeating: .key(combo), count: times))
-        case .find(let text): return .act([.key(KeyCombo([.cmd], "f")), .wait(milliseconds: 250), .type(control: nil, text: text)])
+        case .find(let text): return .act([.key(KeyCombo([.cmd], "f")), .type(control: nil, text: text)])
         case .open(let name): return .act([.open(name)])
         case .switchTo(let app): return .act([.window(app: app, .front)])
         case .arrange(let app, let place): return .act([.window(app: app ?? screen.app, place)])
