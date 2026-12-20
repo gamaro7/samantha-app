@@ -104,7 +104,7 @@ import Testing
     }
 
     @Test func longScreensAreCut() {
-        let many = (1...300).map { Snapshot.Control($0, "button", String(repeating: "x", count: 500)) }
+        let many = (1...(Snapshot.maxControls * 5 / 2)).map { Snapshot.Control($0, "button", String(repeating: "x", count: 500)) }
         let lines = Snapshot(app: "A", window: "B", controls: many).text.split(separator: "\n")
         #expect(lines.count == 2 + Snapshot.maxControls)
         #expect(lines.allSatisfy { $0.count < 120 })

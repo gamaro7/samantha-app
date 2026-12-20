@@ -24,7 +24,7 @@ public struct Snapshot: Equatable, Sendable {
         }
     }
 
-    static let maxControls = 120
+    static let maxControls = 1_000
     public static let unread = "Controls: not read yet"
     public static let page = "page"
     static let maxLabel = 80

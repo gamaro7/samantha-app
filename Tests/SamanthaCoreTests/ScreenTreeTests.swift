@@ -65,21 +65,22 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
     }
 
     @Test func aBusyPageLeavesRoomForTheBrowsersTabs() {
+        let prices = Snapshot.maxControls * 5 / 2, tabs = Snapshot.maxControls / 2 + 2, room = Snapshot.maxControls - 1
         let screen = tree {
             let top = $0.add(node("AXWindow", "Prices", frame: window))
             $0.add(node("AXButton", "Back"), to: top)
             let page = $0.add(node("AXWebArea", "Prices", frame: window), to: top)
-            for number in 1...300 { $0.add(node("AXLink", "Price \(number)"), to: page) }
+            for number in 1...prices { $0.add(node("AXLink", "Price \(number)"), to: page) }
             let strip = $0.add(node("AXTabGroup", frame: window), to: top)
-            for number in 1...62 { $0.add(node("AXRadioButton", "Tab \(number)", value: "0", subrole: "AXTabButton"), to: strip) }
+            for number in 1...tabs { $0.add(node("AXRadioButton", "Tab \(number)", value: "0", subrole: "AXTabButton"), to: strip) }
         }
         let snapshot = screen.snapshot(app: "Brave Browser", window: "Prices", area: window).snapshot, labels = snapshot.controls.map(\.label)
         #expect(snapshot.controls.count == Snapshot.maxControls)
-        #expect(labels.contains("Back") && labels.contains("Tab 1") && labels.contains("Tab 59") && !labels.contains("Tab 60"))
-        #expect(labels.filter { $0.hasPrefix("Price ") }.count == 59)
+        #expect(labels.contains("Back") && labels.contains("Tab 1") && labels.contains("Tab \(room - room / 2 - 1)") && !labels.contains("Tab \(room - room / 2)"))
+        #expect(labels.filter { $0.hasPrefix("Price ") }.count == room / 2)
         #expect(snapshot.controls.last?.role == Snapshot.page)
-        #expect(snapshot.unlisted == 1 + 300 + 62 - 119)
-        #expect(snapshot.text.contains("Controls (244 more not listed):"))
+        #expect(snapshot.unlisted == 1 + prices + tabs - room)
+        #expect(snapshot.text.contains("Controls (\(1 + prices + tabs - room) more not listed):"))
     }
 
     @Test func eachControlSaysWhereItIsInThePicture() {
@@ -150,7 +151,7 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
     @Test func keepsTheFocusedFieldWhenThereIsTooMuch() {
         let screen = tree {
             let top = $0.add(node("AXWindow", frame: window))
-            for number in 1...300 { $0.add(node("AXButton", "Button \(number)"), to: top) }
+            for number in 1...(Snapshot.maxControls * 5 / 2) { $0.add(node("AXButton", "Button \(number)"), to: top) }
             $0.focused = $0.add(node("AXTextArea", "Message"), to: top)
         }
         let (snapshot, order) = screen.snapshot(app: "", window: "", area: window)
