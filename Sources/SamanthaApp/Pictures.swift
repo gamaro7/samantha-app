@@ -67,7 +67,7 @@ package enum Pictures {
                 Moment(.her, "Done. Ana has it.", by: "Jarvis", at: at(9, 42)),
                 Moment(.did, "Sent a message in Messages", by: "Jarvis", at: at(9, 42)),
                 Moment(.question, "Send the message to Ana in Messages?", detail: "Yes", by: "Jarvis", at: at(9, 41)),
-                Moment(.you, "Reply that I’m running ten minutes late", at: at(9, 41)),
+                Moment(.you, "Tell Ana I’m running ten minutes late", at: at(9, 41)),
                 Moment(.did, "Opened Safari", at: at(9, 12)),
             ]),
             History.Day(date: today.addingTimeInterval(-86_400), moments: [
@@ -120,7 +120,7 @@ package enum Pictures {
 
     package static func showcase(_ profile: Profile) -> Data? {
         let pills: [Pill] = [
-            Pill(hearing: LiveText(final: "Reply that I’m running ten minutes late")),
+            Pill(hearing: LiveText(final: "Tell Amy I’m running ten minutes late")),
             Pill(asking: Question("Send this to Amy in Messages?", detail: "Running ten minutes late. Start without me.", yes: "Send", no: "Don’t send")),
             Pill(.speaking, "Sent. She’ll know before the meeting starts.", button: .skip),
         ]

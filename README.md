@@ -24,7 +24,7 @@
 <br>
 
 <p align="center">
-  <img src="docs/images/asks-before-sending.png" width="640" alt="Samantha hears “Reply that I’m running ten minutes late”, reads the message out and asks before sending it to Amy, then confirms it was sent">
+  <img src="docs/images/asks-before-sending.png" width="640" alt="Samantha hears “Tell Amy I’m running ten minutes late”, reads the message out and asks before sending it to Amy, then confirms it was sent">
 </p>
 
 Say **“Hey Samantha”** and ask: she answers out loud, works in your apps, and asks before anything risky. She hears and speaks on your Mac, and thinks with Claude, DeepSeek or OpenAI, using your own API key.
