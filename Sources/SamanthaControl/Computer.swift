@@ -203,7 +203,8 @@ public actor Computer: Hands {
             throw Self.neverLooked(app)
         }
         var shown: Shown?
-        if let early, early.app == app, .now - early.at < age, let found = await early.reading.value,
+        if let early, early.app == app, .now - early.at < age, case let reading = early.reading,
+            let found = await withTaskCancellationHandler(operation: { await reading.value }, onCancel: { reading.cancel() }),
             found.reading.window == window(of: app), found.reading.tree.nodes.first?.title == found.reading.window?.string(kAXTitleAttribute) ?? "" { shown = found }
         isShownEarly = shown != nil
         if shown == nil {
