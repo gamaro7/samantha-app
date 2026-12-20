@@ -62,6 +62,7 @@ public actor Computer: Hands {
     private var given: [Int: AXElement] = [:]
     private var sent: (request: UUID, conversations: Set<String>)?
     private var copied: UUID?
+    private var went: Went?
     private var picture: ScreenMap?
     private var early: (app: App, at: ContinuousClock.Instant, reading: Task<Shown?, Never>)?
     private var isShownEarly = false
@@ -753,6 +754,9 @@ public actor Computer: Hands {
 
     private func carryOut(_ aim: Aim, _ request: Request) async throws -> String? {
         try Task.checkCancellation()
+        if Self.typesAgain(aim.action, into: aim.element ?? typedInto, after: went, in: request.words.id) {
+            throw Problem("Its text already went with your press, when the box emptied, so I didn't type it again.")
+        }
         switch aim.action {
         case .press, .click, .select, .slide, .drag, .type(control: _?, _): try await show(aim)
         default: break
@@ -818,7 +822,17 @@ public actor Computer: Hands {
             sent = (request.words.id, earlier.union([aim.context.conversation]))
         }
         guard let box, await Self.empties(box.element, box.node, within: .milliseconds(sends ? 1_500 : 600)) else { return nil }
-        return sends ? "The message box is empty now, so the message went." : "The box you typed in is empty now, so the press took what was in it."
+        went = Went(request: request.words.id, box: box.element, text: box.node.value ?? "")
+        return sends ? "The message box is empty now, so the message went." : "The box you typed in is empty now, so its text went with the press."
+    }
+
+    struct Went {
+        let request: UUID, box: AXElement, text: String
+    }
+
+    static func typesAgain(_ action: Action, into target: AXElement?, after went: Went?, in request: UUID) -> Bool {
+        guard case .type(_, let text) = action, let went, let target, went.request == request, went.box == target else { return false }
+        return !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && Words.normalized(text) == Words.normalized(went.text)
     }
 
     private static func takesBox(_ aim: Aim) -> Bool {

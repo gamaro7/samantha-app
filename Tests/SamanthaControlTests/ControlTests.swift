@@ -221,6 +221,18 @@ extension Slider.Landing {
         #expect(await Task.detached { await Computer.empties(field, node, within: .milliseconds(300)) }.value == false, "The text stayed")
     }
 
+    @Test func textThatWentWithAnEmptiedBoxIsNotTypedIntoItAgain() {
+        let box = AXElement.app(getpid()), other = AXElement.app(1), request = UUID()
+        let went = Computer.Went(request: request, box: box, text: "Swing at 58 percent")
+        #expect(Computer.typesAgain(.type(control: 3, text: "Swing at 58 percent"), into: box, after: went, in: request))
+        #expect(Computer.typesAgain(.type(control: nil, text: "swing at 58 percent "), into: box, after: went, in: request))
+        #expect(!Computer.typesAgain(.type(control: 3, text: "Swing at 60 percent"), into: box, after: went, in: request))
+        #expect(!Computer.typesAgain(.type(control: 3, text: "Swing at 58 percent"), into: other, after: went, in: request))
+        #expect(!Computer.typesAgain(.type(control: 3, text: "Swing at 58 percent"), into: box, after: went, in: UUID()), "A new request may type it again")
+        #expect(!Computer.typesAgain(.press(control: 3), into: box, after: went, in: request))
+        #expect(!Computer.typesAgain(.type(control: 3, text: "Swing at 58 percent"), into: box, after: nil, in: request))
+    }
+
     @MainActor @Test func aBoxIsWatchedAfterAPressOnlyWhileItHoldsText() async {
         NSApplication.shared.setActivationPolicy(.accessory)
         NSApp.finishLaunching()
