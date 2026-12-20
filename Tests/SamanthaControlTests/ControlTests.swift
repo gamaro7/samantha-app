@@ -161,6 +161,44 @@ extension Slider.Landing {
         if let fourth = await read() { #expect(Computer.keeping([third.reading.elements[other]], from: third, in: fourth) == nil, "The found button is gone") }
     }
 
+    @MainActor @Test func aFoundNumberLastsWhenTheCursorMovesIntoAFoundBox() async {
+        NSApplication.shared.setActivationPolicy(.accessory)
+        NSApp.finishLaunching()
+        let window = NSWindow(contentRect: CGRect(x: -20_000, y: -20_000, width: 300, height: 300), styleMask: .borderless, backing: .buffered, defer: false)
+        let view = NSView(frame: CGRect(x: 0, y: 0, width: 300, height: 300))
+        for step in 0..<6 {
+            let button = NSButton(title: "Focus \(step)", target: nil, action: nil)
+            button.frame = CGRect(x: 0, y: step * 30, width: 100, height: 24)
+            view.addSubview(button)
+        }
+        let input = NSTextField(frame: CGRect(x: 120, y: 0, width: 150, height: 24))
+        input.setAccessibilityLabel("Focus box")
+        view.addSubview(input)
+        (window.isReleasedWhenClosed, window.animationBehavior, window.contentView) = (false, .none, view)
+        window.orderFrontRegardless()
+        defer { window.orderOut(nil) }
+        let app = App(pid: getpid(), name: "Test", bundle: "", isBrowser: false, isChromium: false, isElectron: false)
+        func read(focused: Bool) async -> Reading? {
+            await Task.detached {
+                let root = AXElement.app(getpid())
+                guard let box = root.firstDescendant(where: { $0.role == kAXTextFieldRole && $0.label == "Focus box" }), let place = box.element(kAXWindowAttribute) else { return nil }
+                return Reading.window(place, focus: focused ? box : nil)
+            }.value
+        }
+        guard let before = await read(focused: false), let after = await read(focused: true), let box = before.tree.nodes.indices.first(where: { before.tree.label($0) == "Focus box" })
+        else { return #expect(Bool(false), "The window wasn't read") }
+        let buttons = before.tree.nodes.indices.filter { before.tree.label($0).hasPrefix("Focus ") && $0 != box }
+        let found = [before.elements[box], before.elements[buttons[5]]]
+        let first = Computer.Shown(app: app, reading: before, order: Array(buttons.prefix(4)) + [box, buttons[5]])
+        let swapped = Array(buttons.prefix(3)).compactMap { after.index(of: before.elements[$0]) } + [after.index(of: found[0])!]
+        guard let kept = Computer.keeping(found, from: first, in: Computer.Shown(app: app, reading: after, order: swapped)) else {
+            return #expect(Bool(false), "The cursor moving into a found box dropped the found numbers")
+        }
+        #expect(kept.order.count == 6 && kept.order.suffix(2).map { kept.reading.elements[$0] } == found, "Numbers 5 and 6 are still what find gave")
+        let moved = Array(buttons.prefix(4).dropFirst()).compactMap { after.index(of: before.elements[$0]) } + [after.index(of: before.elements[buttons[4]])!]
+        #expect(Computer.keeping(found, from: first, in: Computer.Shown(app: app, reading: after, order: moved)) == nil, "Another button moved into the numbers")
+    }
+
     @MainActor @Test func aMessageBoxThatEmptiesIsSeenAsSent() async {
         NSApplication.shared.setActivationPolicy(.accessory)
         NSApp.finishLaunching()
@@ -181,6 +219,73 @@ extension Slider.Landing {
         #expect(await sending.value, "The box emptied")
         input.string = "Still here"
         #expect(await Task.detached { await Computer.empties(field, node, within: .milliseconds(300)) }.value == false, "The text stayed")
+    }
+
+    @MainActor @Test func aBoxIsWatchedAfterAPressOnlyWhileItHoldsText() async {
+        NSApplication.shared.setActivationPolicy(.accessory)
+        NSApp.finishLaunching()
+        let window = NSWindow(contentRect: CGRect(x: -20_000, y: -20_000, width: 300, height: 200), styleMask: .borderless, backing: .buffered, defer: false)
+        let box = NSScrollView(frame: CGRect(x: 20, y: 20, width: 260, height: 80)), input = NSTextView(frame: CGRect(x: 0, y: 0, width: 260, height: 80))
+        input.setAccessibilityLabel("Watched note")
+        input.string = "Swing at 58 percent"
+        box.documentView = input
+        (window.isReleasedWhenClosed, window.animationBehavior, window.contentView) = (false, .none, box)
+        window.orderFrontRegardless()
+        defer { window.orderOut(nil) }
+        guard let field = await Task.detached(operation: { AXElement.app(getpid()).firstDescendant { $0.role == kAXTextAreaRole && $0.label == "Watched note" } }).value
+        else { return #expect(Bool(false), "No box") }
+        #expect(await Task.detached { Computer.filledBox(field)?.element == field }.value, "It holds text")
+        input.string = " \n"
+        #expect(await Task.detached { Computer.filledBox(field) == nil }.value, "Nothing to take")
+        #expect(Computer.filledBox(nil) == nil)
+    }
+
+    @MainActor @Test func aPressOnAButtonThatIsOffSendsNothing() async {
+        NSApplication.shared.setActivationPolicy(.accessory)
+        NSApp.finishLaunching()
+        let window = NSWindow(contentRect: CGRect(x: -20_000, y: -20_000, width: 300, height: 100), styleMask: .borderless, backing: .buffered, defer: false)
+        let view = NSView(frame: CGRect(x: 0, y: 0, width: 300, height: 100))
+        let off = NSButton(title: "Send off", target: nil, action: nil), on = NSButton(title: "Send on", target: nil, action: nil)
+        (off.frame, on.frame, off.isEnabled) = (CGRect(x: 0, y: 0, width: 100, height: 24), CGRect(x: 120, y: 0, width: 100, height: 24), false)
+        view.addSubview(off)
+        view.addSubview(on)
+        (window.isReleasedWhenClosed, window.animationBehavior, window.contentView) = (false, .none, view)
+        window.orderFrontRegardless()
+        defer { window.orderOut(nil) }
+        let buttons = await Task.detached { ["Send off", "Send on"].map { name in AXElement.app(getpid()).firstDescendant { $0.role == kAXButtonRole && $0.label == name } } }.value
+        #expect(await Task.detached { Computer.isOff(buttons[0]) && !Computer.isOff(buttons[1]) && !Computer.isOff(nil) }.value)
+    }
+
+    @MainActor @Test func theAIUsesOnlyNumbersItWasGiven() async {
+        NSApplication.shared.setActivationPolicy(.accessory)
+        NSApp.finishLaunching()
+        let window = NSWindow(contentRect: CGRect(x: -20_000, y: -20_000, width: 300, height: 300), styleMask: .borderless, backing: .buffered, defer: false)
+        let view = NSView(frame: CGRect(x: 0, y: 0, width: 300, height: 300))
+        for step in 0..<6 {
+            let button = NSButton(title: "Given \(step)", target: nil, action: nil)
+            button.frame = CGRect(x: 0, y: step * 30, width: 100, height: 24)
+            view.addSubview(button)
+        }
+        (window.isReleasedWhenClosed, window.animationBehavior, window.contentView) = (false, .none, view)
+        window.orderFrontRegardless()
+        defer { window.orderOut(nil) }
+        let app = App(pid: getpid(), name: "Test", bundle: "", isBrowser: false, isChromium: false, isElectron: false)
+        func read() async -> Computer.Shown? {
+            await Task.detached {
+                guard let place = AXElement.app(getpid()).firstDescendant(where: { $0.role == kAXButtonRole && $0.label.hasPrefix("Given ") })?.element(kAXWindowAttribute)
+                else { return nil }
+                let reading = Reading.window(place, focus: nil)
+                return Computer.Shown(app: app, reading: reading, order: reading.tree.snapshot(app: "Test", window: "", area: .infinite).order)
+            }.value
+        }
+        guard let first = await read() else { return #expect(Bool(false), "The window wasn't read") }
+        let given = [2: first.reading.elements[first.order[1]]]
+        #expect(Computer.isGiven(2, given, in: first))
+        #expect(!Computer.isGiven(3, given, in: first) && !Computer.isGiven(40, given, in: first))
+        let moved = first.reading.tree.label(first.order[0])
+        view.subviews.first { ($0 as? NSButton)?.title == moved }?.removeFromSuperview()
+        guard let second = await read() else { return #expect(Bool(false), "The window wasn't read") }
+        #expect(!Computer.isGiven(2, given, in: second), "Number 2 is another button now")
     }
 
     @MainActor @Test func missionControlIsKnownByTheDocksWindowsOverAWholeDisplay() {

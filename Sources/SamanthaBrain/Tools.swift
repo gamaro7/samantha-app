@@ -34,7 +34,7 @@ enum Tools {
         var fields: [Field] = []
     }
 
-    private static let control = Field(name: "control", kind: .number, about: "The control's number from the Controls list")
+    private static let control = Field(name: "control", kind: .number, about: "The control's number, from Screen or find")
     private static func point(_ prefix: String = "") -> [Field] {
         [Field(name: prefix + "x", kind: .number, about: "Pixels from the screenshot's left edge"), Field(name: prefix + "y", kind: .number, about: "Pixels from the screenshot's top edge")]
     }
@@ -43,7 +43,7 @@ enum Tools {
         Tool(name: "ask", about: "Ask the user a question, then end your reply.", fields: [Field(name: "question", kind: .text, about: "The question, spoken aloud")]),
         Tool(name: "done", about: "The task is finished.", fields: [Field(name: "summary", kind: .text, about: "Said to the user when you said nothing else. The result in a few words, or the answer when they asked something, like what the message says")]),
         Tool(name: "look", about: "Get a screenshot of the screen, then end your reply."),
-        Tool(name: "find", about: "Search every control in the window, also those not listed, and get the ones that match with numbers you can use.", fields: [Field(name: "words", kind: .text, about: "Words that must all appear in the control's name or value, like message or send")]),
+        Tool(name: "find", about: "Search every control in the window and get the ones that match, with numbers you can use.", fields: [Field(name: "words", kind: .text, about: "Words that must all appear in the control's name or value, like message. Search for several controls at once with commas, like to, subject, send")]),
         Tool(name: "press", about: "Press a control.", fields: [control]),
         Tool(name: "type", about: "Write in a field. A one-line field is replaced. In a text area the text goes in at the cursor and what is there stays, so write only what is new. To add a line at the end, call key with cmd+down first and begin the text with a new line.", fields: [control, Field(name: "text", kind: .text, about: "What to write")]),
         Tool(name: "select", about: "Choose from a menu or list.", fields: [control, Field(name: "option", kind: .text, about: "The option to choose")]),

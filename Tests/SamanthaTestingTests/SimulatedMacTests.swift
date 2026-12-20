@@ -25,6 +25,20 @@ private func run(_ mac: SimulatedMac, _ action: Action) async -> ActionOutcome {
         #expect(await mac.world.sent == [SimulatedMac.Sent(app: "WhatsApp", to: "Ana", text: "hi")])
     }
 
+    @Test func findGivesTheNumbersOfSeveralControls() async throws {
+        let mac = SimulatedMac()
+        await run(mac, .open("WhatsApp"))
+        await run(mac, .press(control: try await number(mac, "Ana")))
+        let (box, ana) = (try await number(mac, "Type a message"), try await number(mac, "Ana"))
+        guard case .text(let found) = await run(mac, .find("message, ana, zorp")) else {
+            Issue.record("find gave no text")
+            return
+        }
+        let lines = found.split(separator: "\n").map(String.init)
+        #expect(lines.contains { $0.hasPrefix("#\(box) text area \"Type a message\"") } && lines.contains { $0.hasPrefix("#\(ana) row \"Ana\"") })
+        #expect(lines.last == "Nothing in this window matches “zorp”.")
+    }
+
     @Test func onlyASliderSlides() async throws {
         let mac = SimulatedMac()
         await run(mac, .open("WhatsApp"))

@@ -10,7 +10,7 @@ private let profiles = BuiltInProfiles.folder
     @Test func everyExampleCallIsValid() throws {
         let examples = try #require(Instructions.rules.components(separatedBy: "# Examples\n").last)
         let calls = examples.split(separator: "\n").compactMap { $0.wholeMatch(of: /(\w+)\((\{.*\})\)/) }
-        #expect(calls.count == 10)
+        #expect(calls.count == 12)
         for call in calls {
             guard case .success = Tools.action(.init(name: String(call.1), arguments: String(call.2))) else { Issue.record("Refused: \(call.0)"); continue }
         }

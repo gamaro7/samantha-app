@@ -13,7 +13,7 @@ public struct ScreenTree: Sendable {
         public var frame: CGRect
         var isEnabled: Bool
         var url: URL?
-        fileprivate(set) var parent: Int?
+        package fileprivate(set) var parent: Int?
         fileprivate(set) var children: [Int] = []
 
         public init(
@@ -277,9 +277,13 @@ public struct ScreenTree: Sendable {
         return nodes.indices.filter { index in
             let role = role(index)
             guard Self.pressable.contains(role) || Self.fields.contains(role) || ["row", "cell", "image"].contains(role) && !label(index).isEmpty else { return false }
-            let text = Words.normalized([label(index), role, shown(index) ?? ""].joined(separator: " ")).joined(separator: " ")
-            return wanted.allSatisfy(text.contains)
+            return Self.matches(wanted, [label(index), shown(index) ?? ""])
         }
+    }
+
+    public static func matches(_ wanted: [String], _ parts: [String]) -> Bool {
+        let words = Words.normalized(parts.joined(separator: " "))
+        return wanted.allSatisfy { part in words.contains { $0.hasPrefix(part) } }
     }
 
     public func snapshot(app: String, window: String, area: CGRect, map: ScreenMap? = nil) -> (snapshot: Snapshot, order: [Int]) {

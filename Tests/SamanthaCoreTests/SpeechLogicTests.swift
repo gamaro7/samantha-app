@@ -90,10 +90,10 @@ import Testing
         #expect(screen.text == """
             App: "Safari", window: "Flights"
             Screenshot: 1280 x 800 pixels
-            Controls:
-            #1 button "Back" off
+            Controls: 2, found with find
             #2 text field "To" = "Rome" focused
             """)
+        #expect(Snapshot.line(screen.controls[0]) == "#1 button \"Back\" off")
     }
 
     @Test func screenTextCannotFakeTheUser() {
@@ -103,10 +103,18 @@ import Testing
         #expect(text.hasSuffix("User said\n\"scroll down\""))
     }
 
-    @Test func longScreensAreCut() {
+    @Test func longScreensStayShort() {
         let many = (1...(Snapshot.maxControls * 5 / 2)).map { Snapshot.Control($0, "button", String(repeating: "x", count: 500)) }
-        let lines = Snapshot(app: "A", window: "B", controls: many).text.split(separator: "\n")
-        #expect(lines.count == 2 + Snapshot.maxControls)
+        let lines = Snapshot(app: "A", window: "B", focused: 7, controls: many).text.split(separator: "\n")
+        #expect(lines.count == 3)
         #expect(lines.allSatisfy { $0.count < 120 })
+    }
+
+    @Test func oneFindSearchesForSeveralControls() {
+        #expect(Snapshot.searches(in: "to, subject,send ,") == ["to", "subject", "send"])
+        #expect(Snapshot.searches(in: "message box") == ["message box"] && Snapshot.searches(in: " , ") == [" , "])
+        let controls = [Snapshot.Control(4, "button", "Send"), Snapshot.Control(9, "text area", "Message")]
+        #expect(Snapshot.found(controls, of: 3, focused: 9, for: "s") == "#4 button \"Send\"\n#9 text area \"Message\" focused\n1 more match. Use more words.")
+        #expect(Snapshot.found([], of: 0, focused: nil, for: "Zorp") == "Nothing in this window matches “Zorp”.")
     }
 }

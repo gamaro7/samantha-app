@@ -1095,7 +1095,7 @@ private struct Stage {
         #expect(await stage.hands.lines == ["press #1", #"type #2 "milk""#, "key cmd+s"])
         let asked = await stage.script.asked
         #expect(asked.count == 3)
-        #expect(asked[0].text.contains("New Note"), "The request needs the screen")
+        #expect(asked[0].text.contains("found with find"), "The request needs the screen")
         #expect(asked[1].text.contains("press #1: done") && asked[1].text.contains(#"type #2 "milk": done"#))
         #expect(asked[1].history.map(\.role) == [.user, .assistant])
         #expect(asked[1].history[1].text == "press #1\ntype #2 \"milk\"")

@@ -13,6 +13,8 @@ public actor Computer: Hands {
         let app: App
         let reading: Reading
         var order: [Int]
+
+        var focus: AXElement? { reading.tree.focused.map { reading.elements[$0] } }
     }
 
     struct Aim: Sendable {
@@ -57,6 +59,7 @@ public actor Computer: Hands {
     let fingers = Fingers()
     private var shown: Shown?
     private var found: [AXElement] = []
+    private var given: [Int: AXElement] = [:]
     private var sent: (request: UUID, conversations: Set<String>)?
     private var copied: UUID?
     private var picture: ScreenMap?
@@ -217,9 +220,12 @@ public actor Computer: Hands {
                 throw error
             }
         }
+        if self.shown?.app.pid != shown!.app.pid || self.shown?.reading.window != shown!.reading.window { given = [:] }
         if let kept = Self.keeping(found, from: self.shown, in: shown!) { self.shown = kept } else { (self.shown, found) = (shown, []) }
         if hasNumbers { await showNumbers(true) }
-        return snapshot(of: shown!)
+        let seen = snapshot(of: shown!)
+        if let number = seen.focused { given[number] = shown!.reading.elements[shown!.order[number - 1]] }
+        return seen
     }
 
     private static func read(_ app: App) async throws -> Shown {
@@ -384,6 +390,9 @@ public actor Computer: Hands {
     }
 
     func aim(_ action: Action, _ request: Request, at point: CGPoint? = nil) async throws -> Aim {
+        if request.origin == .ai, let number = action.control, let shown, !Self.isGiven(number, given, in: shown) {
+            throw Problem("I have no number \(number) for what is there now. Get it with find.")
+        }
         let aim = try await locate(action, request, at: point)
         guard Self.mayAct(action, from: request.origin, inHiddenApp: isNeverSeen(aim.app)) else { throw Self.neverLooked(aim.app) }
         return aim
@@ -517,20 +526,24 @@ public actor Computer: Hands {
 
     private func find(_ words: String) throws -> String {
         guard var shown else { throw Problem("Look at the screen first.") }
-        let tree = shown.reading.tree, matches = tree.controls(matching: words)
-        guard !matches.isEmpty else { return "Nothing in this window matches “\(words)”." }
-        let lines = matches.prefix(Self.mostFound).map { index in
-            if !shown.order.contains(index) {
-                shown.order.append(index)
-                found.append(shown.reading.elements[index])
+        let tree = shown.reading.tree
+        let searches = Snapshot.searches(in: words).map { search in
+            let matches = tree.controls(matching: search)
+            let controls = matches.prefix(Snapshot.mostFound).map { index in
+                if !shown.order.contains(index) {
+                    shown.order.append(index)
+                    found.append(shown.reading.elements[index])
+                }
+                let number = shown.order.firstIndex(of: index)! + 1
+                given[number] = shown.reading.elements[index]
+                return tree.control(index, number: number, map: picture)
             }
-            return Snapshot.line(tree.control(index, number: shown.order.firstIndex(of: index)! + 1, map: picture), isFocused: index == tree.focused)
+            return (search, controls, matches.count)
         }
         self.shown = shown
-        return (lines + (matches.count > Self.mostFound ? ["\(matches.count - Self.mostFound) more match. Use more words."] : [])).joined(separator: "\n")
+        let focused = tree.focused.flatMap(shown.order.firstIndex(of:)).map { $0 + 1 }
+        return searches.map { Snapshot.found($0.1, of: $0.2, focused: focused, for: $0.0) }.joined(separator: "\n")
     }
-
-    private static let mostFound = 100
 
     static func mayType(into context: ActionContext, number: Int) throws {
         guard context.target?.isText != true, context.terminalProgram == nil else { return }
@@ -547,9 +560,28 @@ public actor Computer: Hands {
         return false
     }
 
+    private static func isSame(_ old: [AXElement], _ new: [AXElement], besides focused: [AXElement]) -> Bool {
+        let (was, now) = (Set(old), Set(new))
+        let (gone, came) = (old.filter { !now.contains($0) }, new.filter { !was.contains($0) })
+        let moved = Set(focused + [old.last, new.last].compactMap { $0 })
+        return gone.count <= 1 && came.count <= 1 && (gone + came).allSatisfy(moved.contains) && old.filter(now.contains) == new.filter(was.contains)
+    }
+
+    static func isGiven(_ number: Int, _ given: [Int: AXElement], in shown: Shown) -> Bool {
+        shown.order.indices.contains(number - 1) && given[number] == shown.reading.elements[shown.order[number - 1]]
+    }
+
+    static func isOff(_ element: AXElement?) -> Bool { element?.bool(kAXEnabledAttribute) == false }
+
+    static func filledBox(_ element: AXElement?) -> (element: AXElement, node: ScreenTree.Node)? {
+        guard let element, let text = element.text else { return nil }
+        let node = Reading.node(element)
+        return isEmpty(text, node) ? nil : (element, node)
+    }
+
     static func keeping(_ found: [AXElement], from old: Shown?, in new: Shown) -> Shown? {
         guard let old, !found.isEmpty, old.app.pid == new.app.pid, old.reading.window == new.reading.window,
-            old.order.dropLast(found.count).map({ old.reading.elements[$0] }) == new.order.map({ new.reading.elements[$0] })
+            isSame(old.order.dropLast(found.count).map({ old.reading.elements[$0] }), new.order.map({ new.reading.elements[$0] }), besides: [old, new].compactMap(\.focus))
         else { return nil }
         let places = found.compactMap(new.reading.index(of:))
         guard places.count == found.count else { return nil }
@@ -721,8 +753,8 @@ public actor Computer: Hands {
         default: break
         }
         defer { early = nil }
-        let sends = gate.sends(aim.action, aim.context)
-        let box = sends ? messageBox(aim) : nil
+        let sends = gate.sends(aim.action, aim.context), wasOff = Self.isOff(aim.element)
+        let box = sends ? messageBox(aim) : Self.takesBox(aim) ? Self.filledBox(typedInto) : nil
         switch aim.action {
         case .click(_, _, let kind): if let element = aim.element { try await click(element, kind, aim) }
         case .drag: if let start = aim.point, let end = aim.end { await fingers.drag(from: start, to: end) }
@@ -776,19 +808,25 @@ public actor Computer: Hands {
         case .look, .say, .ask, .done, .history, .learn, .goal: break
         }
         if SafetyGate.copies(aim.action, aim.context) { copied = request.words.id }
-        guard sends else { return nil }
-        let earlier = sent?.request == request.words.id ? sent?.conversations ?? [] : []
-        sent = (request.words.id, earlier.union([aim.context.conversation]))
-        guard let box, await Self.empties(box.element, box.node, within: .milliseconds(1_500)) else { return nil }
-        return "The message box is empty now, so the message went."
+        if sends, !wasOff {
+            let earlier = sent?.request == request.words.id ? sent?.conversations ?? [] : []
+            sent = (request.words.id, earlier.union([aim.context.conversation]))
+        }
+        guard let box, await Self.empties(box.element, box.node, within: .milliseconds(sends ? 1_500 : 600)) else { return nil }
+        return sends ? "The message box is empty now, so the message went." : "The box you typed in is empty now, so the press took what was in it."
+    }
+
+    private static func takesBox(_ aim: Aim) -> Bool {
+        switch aim.action {
+        case .press, .click: aim.context.target?.role == "button"
+        default: false
+        }
     }
 
     private func messageBox(_ aim: Aim) -> (element: AXElement, node: ScreenTree.Node)? {
         if case .write = aim.action { return nil }
         guard let shown, shown.app.pid == aim.app.pid, let index = shown.reading.tree.messageField() else { return nil }
-        let element = shown.reading.elements[index], node = shown.reading.tree.nodes[index]
-        guard let text = element.text, !Self.isEmpty(text, node) else { return nil }
-        return (element, node)
+        return Self.filledBox(shown.reading.elements[index])
     }
 
     private func isStillThere(_ aim: Aim) throws {

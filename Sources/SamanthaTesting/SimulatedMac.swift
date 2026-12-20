@@ -262,6 +262,13 @@ public actor SimulatedMac: Hands {
             case .file(let name)?: return .text(world.office.files.first { $0.name == name }?.text ?? "")
             default: return .text(snapshot.text)
             }
+        case .find(let words):
+            return .text(
+                Snapshot.searches(in: words).map { search in
+                    let wanted = Words.normalized(search)
+                    let matches = snapshot.controls.filter { !wanted.isEmpty && ScreenTree.matches(wanted, [$0.label, $0.value ?? ""]) }
+                    return Snapshot.found(Array(matches.prefix(Snapshot.mostFound)), of: matches.count, focused: snapshot.focused, for: search)
+                }.joined(separator: "\n"))
         case .write(let app, let text, let andSend):
             if let written = world.write(in: app, text, send: andSend) { return written }
             guard let named = Self.chatOrder.keys.first(where: { Words.normalized(app) == Words.normalized($0) }) else { return .problem("I can't find where to write in \(app).") }

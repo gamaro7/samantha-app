@@ -55,12 +55,9 @@ public struct Snapshot: Equatable, Sendable {
         var lines = [place]
         if isPartial { lines.append(Self.partial) }
         if let size { lines.append(Self.screenshot((size.width, size.height))) }
-        if controls.isEmpty {
-            lines.append(Self.noControls)
-        } else {
-            lines.append(unlisted > 0 ? "Controls (\(unlisted) more not listed):" : "Controls:")
-            lines += controls.prefix(Self.maxControls).map { Self.line($0, isFocused: $0.number == focused) }
-        }
+        let count = controls.count + unlisted
+        lines.append(count == 0 ? Self.noControls : "Controls: \(count), found with find")
+        lines += controls.filter { $0.number == focused }.map { Self.line($0, isFocused: true) }
         return lines.joined(separator: "\n")
     }
 
@@ -74,6 +71,19 @@ public struct Snapshot: Equatable, Sendable {
     }
 
     static let noControls = "Controls: none found"
+    public static let mostFound = 100
+
+    public static func searches(in words: String) -> [String] {
+        let parts = words.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        return parts.isEmpty ? [words] : parts
+    }
+
+    public static func found(_ controls: [Control], of count: Int, focused: Int?, for words: String) -> String {
+        guard !controls.isEmpty else { return "Nothing in this window matches “\(words)”." }
+        let more = count > controls.count ? ["\(count - controls.count) more match. Use more words."] : []
+        return (controls.map { line($0, isFocused: $0.number == focused) } + more).joined(separator: "\n")
+    }
+
     static let partial = "Only part of this window could be read, because the app stopped answering."
     static func screenshot(_ size: (width: Int, height: Int)) -> String { "Screenshot: \(size.width) x \(size.height) pixels" }
     public static func pictureOnly(_ size: (width: Int, height: Int)) -> String { screenshot(size) + "\n" + noControls }

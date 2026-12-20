@@ -6,7 +6,7 @@ import Testing
 let actingInput = TurnInput(
     instructions: "fixed", history: [.init(.user, "Screen\nx\n\nUser said\n\"go\""), .init(.assistant, "say \"Hi.\"\npress #3")],
     text: "Screen\ny\n\nResults\npress #3: done\n\nUser said\n\"go\"", screenshot: .init(jpeg: Data([1, 2, 3])), tools: .mac)
-let badPress = CommandParser.Refusal(line: "press {}", reason: "press needs control: The control's number from the Controls list")
+let badPress = CommandParser.Refusal(line: "press {}", reason: "press needs control: The control's number, from Screen or find")
 
 final class FakeServer: URLProtocol, @unchecked Sendable {
     struct Reply { var status = 200; var headers: [String: String] = [:]; var chunks: [String] = [] }

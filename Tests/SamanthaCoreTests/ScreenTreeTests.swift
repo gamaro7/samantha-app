@@ -80,7 +80,7 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
         #expect(labels.filter { $0.hasPrefix("Price ") }.count == room / 2)
         #expect(snapshot.controls.last?.role == Snapshot.page)
         #expect(snapshot.unlisted == 1 + prices + tabs - room)
-        #expect(snapshot.text.contains("Controls (\(1 + prices + tabs - room) more not listed):"))
+        #expect(snapshot.text.contains("Controls: \(2 + prices + tabs), found with find"))
     }
 
     @Test func eachControlSaysWhereItIsInThePicture() {
@@ -92,7 +92,7 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
         let map = ScreenMap(area: window, scale: 2, longEdge: 1_600)
         let snapshot = screen.snapshot(app: "Mail", window: "", area: CGRect(x: 0, y: 0, width: 900, height: 700), map: map).snapshot
         #expect(snapshot.controls.map(\.at) == [.init(x: 240, y: 120), nil])
-        #expect(snapshot.text.contains("#1 button \"Send\" @240,120\n#2 button \"Off screen\""))
+        #expect(Snapshot.line(snapshot.controls[0]) == "#1 button \"Send\" @240,120")
         #expect(screen.snapshot(app: "Mail", window: "", area: window).snapshot.controls.allSatisfy { $0.at == nil })
     }
 
@@ -106,7 +106,7 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
         let snapshot = screen.snapshot(app: "Safari", window: "Shop", area: window).snapshot
         #expect(snapshot.controls.filter { $0.label.hasPrefix("Item ") }.count == 30)
         #expect(snapshot.controls.filter { $0.label.hasPrefix("Tab ") }.count == 80)
-        #expect(snapshot.unlisted == 0 && snapshot.text.contains("\nControls:\n"))
+        #expect(snapshot.unlisted == 0 && snapshot.text.hasSuffix("\nControls: 111, found with find"))
     }
 
     @Test func aPointOnAnEmptyStripFindsTheTabUnderIt() {
@@ -163,6 +163,8 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
         #expect(screen.controls(matching: "send").map(screen.label) == ["Send"])
         #expect(screen.controls(matching: "Reply 1999").count == 1)
         #expect(screen.controls(matching: "nothing like it").isEmpty && screen.controls(matching: " ").isEmpty)
+        #expect(screen.controls(matching: "to").isEmpty, "Words match from their start, never inside another word or the role")
+        #expect(screen.controls(matching: "mess inp").map(screen.label) == ["Message input"])
     }
 
     @Test func aWindowReadOnlyInPartSaysSo() {
@@ -181,6 +183,17 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
         let (snapshot, order) = screen.snapshot(app: "", window: "", area: window)
         #expect(snapshot.controls.count == Snapshot.maxControls && order.count == Snapshot.maxControls)
         #expect(snapshot.controls.last?.label == "Message" && snapshot.focused == Snapshot.maxControls)
+    }
+
+    @Test func theScreenNamesOnlyTheFocusedControl() {
+        let screen = tree {
+            let top = $0.add(node("AXWindow", frame: window))
+            for number in 1...20 { $0.add(node("AXButton", "Button \(number)"), to: top) }
+            $0.focused = $0.add(node("AXTextArea", "Message"), to: top)
+        }
+        let snapshot = screen.snapshot(app: "Mail", window: "New", area: window).snapshot
+        #expect(snapshot.controls.count == 21)
+        #expect(snapshot.text.hasSuffix("\nControls: 21, found with find\n#21 text area \"Message\" focused"))
     }
 
     @Test func passwordsNeverLeaveTheScreen() {
