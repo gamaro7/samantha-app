@@ -57,6 +57,7 @@ public actor Computer: Hands {
     let fingers = Fingers()
     private var shown: Shown?
     private var found: [AXElement] = []
+    private var sent: (request: UUID, conversations: Set<String>)?
     private var picture: ScreenMap?
     private var early: (app: App, at: ContinuousClock.Instant, reading: Task<Shown?, Never>)?
     private var isShownEarly = false
@@ -296,7 +297,7 @@ public actor Computer: Hands {
             do {
                 try Task.checkCancellation()
                 var aim = try await aim(action, request)
-                switch decide(&aim) {
+                switch decide(&aim, request) {
                 case .allow:
                     if let text = try await carryOut(aim, request) { return .text(text) }
                 case .refuse(let why): return .problem("I can't do that: \(why).")
@@ -334,6 +335,7 @@ public actor Computer: Hands {
             var aim = try await aim(asked.action, request, at: asked.point)
             if risk == .erase { noteSelection(pressing: &aim) }
             if asked.context.recipients != aim.context.recipients { aim.context.recipients = recipients(aim) }
+            aim.context.sentBefore = isSentBefore(aim.context, request)
             guard aim.isSame(as: asked), [.allow, .ask(risk)].contains(gate.decide(aim.action, aim.context)) else {
                 return .problem("The screen changed while I was asking, so I left it.")
             }
@@ -342,10 +344,15 @@ public actor Computer: Hands {
         return await run(rest, request)
     }
 
-    private func decide(_ aim: inout Aim) -> Decision {
+    private func decide(_ aim: inout Aim, _ request: Request) -> Decision {
         let hasRecipients = if case .write = aim.action { true } else { false }
         if !hasRecipients, aim.context.terminalProgram == nil, gate.sends(aim.action, aim.context) { aim.context.recipients = recipients(aim) }
+        aim.context.sentBefore = isSentBefore(aim.context, request)
         return gate.decide(aim.action, aim.context)
+    }
+
+    private func isSentBefore(_ context: ActionContext, _ request: Request) -> Bool {
+        sent.map { $0.request == request.words.id && $0.conversations.contains(context.conversation) } ?? false
     }
 
     func recipients(_ aim: Aim) -> [String] {
@@ -521,6 +528,15 @@ public actor Computer: Hands {
 
     private static let mostFound = 100
 
+    static func empties(_ box: AXElement, _ node: ScreenTree.Node, within limit: Duration) async -> Bool {
+        let end = ContinuousClock.now + limit
+        repeat {
+            if let text = box.text, isEmpty(text, node) { return true }
+            guard (try? await Task.sleep(for: .milliseconds(50))) != nil else { return false }
+        } while .now < end
+        return false
+    }
+
     static func keeping(_ found: [AXElement], from old: Shown?, in new: Shown) -> Shown? {
         guard let old, !found.isEmpty, old.app.pid == new.app.pid, old.reading.window == new.reading.window,
             old.order.dropLast(found.count).map({ old.reading.elements[$0] }) == new.order.map({ new.reading.elements[$0] })
@@ -695,6 +711,8 @@ public actor Computer: Hands {
         default: break
         }
         defer { early = nil }
+        let sends = gate.sends(aim.action, aim.context)
+        let box = sends ? messageBox(aim) : nil
         switch aim.action {
         case .click(_, _, let kind): if let element = aim.element { try await click(element, kind, aim) }
         case .drag: if let start = aim.point, let end = aim.end { await fingers.drag(from: start, to: end) }
@@ -747,7 +765,19 @@ public actor Computer: Hands {
         case .find(let words): return try find(words)
         case .look, .say, .ask, .done, .history, .learn, .goal: break
         }
-        return nil
+        guard sends else { return nil }
+        let earlier = sent?.request == request.words.id ? sent?.conversations ?? [] : []
+        sent = (request.words.id, earlier.union([aim.context.conversation]))
+        guard let box, await Self.empties(box.element, box.node, within: .milliseconds(1_500)) else { return nil }
+        return "The message box is empty now, so the message went."
+    }
+
+    private func messageBox(_ aim: Aim) -> (element: AXElement, node: ScreenTree.Node)? {
+        if case .write = aim.action { return nil }
+        guard let shown, shown.app.pid == aim.app.pid, let index = shown.reading.tree.messageField() else { return nil }
+        let element = shown.reading.elements[index], node = shown.reading.tree.nodes[index]
+        guard let text = element.text, !Self.isEmpty(text, node) else { return nil }
+        return (element, node)
     }
 
     private func isStillThere(_ aim: Aim) throws {

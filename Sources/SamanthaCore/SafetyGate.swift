@@ -14,7 +14,7 @@ public struct SafetyGate: Sendable {
     public func decide(_ action: Action, _ c: ActionContext) -> Decision {
         if let only = rules.onlyApp, action.acts, !isIn(only, action, c) { return .refuse("Settings only let me work in \(only)") }
         let decision = judge(action, c)
-        if case .ask(let risk) = decision, c.origin == .ai, !rules.asksEveryTime, isAskedFor(risk, action, c) { return .allow }
+        if case .ask(let risk) = decision, c.origin == .ai, !rules.asksEveryTime, !(risk == .send && c.sentBefore), isAskedFor(risk, action, c) { return .allow }
         guard decision == .allow, rules.asksEveryTime || c.isOwn && RequestKind.onlyAsks(c.said), c.origin == .ai, action.changes else { return decision }
         if case .write(_, _, send: true) = action { return .ask(.send) }
         return .ask(.anything)

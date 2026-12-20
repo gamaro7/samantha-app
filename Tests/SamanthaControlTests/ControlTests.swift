@@ -161,6 +161,28 @@ extension Slider.Landing {
         if let fourth = await read() { #expect(Computer.keeping([third.reading.elements[other]], from: third, in: fourth) == nil, "The found button is gone") }
     }
 
+    @MainActor @Test func aMessageBoxThatEmptiesIsSeenAsSent() async {
+        NSApplication.shared.setActivationPolicy(.accessory)
+        NSApp.finishLaunching()
+        let window = NSWindow(contentRect: CGRect(x: -20_000, y: -20_000, width: 300, height: 200), styleMask: .borderless, backing: .buffered, defer: false)
+        let box = NSScrollView(frame: CGRect(x: 20, y: 20, width: 260, height: 80)), input = NSTextView(frame: CGRect(x: 0, y: 0, width: 260, height: 80))
+        input.setAccessibilityLabel("Message to the team")
+        input.string = "See you at 8"
+        box.documentView = input
+        (window.isReleasedWhenClosed, window.animationBehavior, window.contentView) = (false, .none, box)
+        window.orderFrontRegardless()
+        defer { window.orderOut(nil) }
+        guard let field = await Task.detached(operation: { AXElement.app(getpid()).firstDescendant { $0.role == kAXTextAreaRole && $0.label == "Message to the team" } }).value
+        else { return #expect(Bool(false), "No box") }
+        let node = Reading.node(field)
+        let sending = Task.detached { await Computer.empties(field, node, within: .seconds(2)) }
+        try? await Task.sleep(for: .milliseconds(150))
+        input.string = ""
+        #expect(await sending.value, "The box emptied")
+        input.string = "Still here"
+        #expect(await Task.detached { await Computer.empties(field, node, within: .milliseconds(300)) }.value == false, "The text stayed")
+    }
+
     @MainActor @Test func missionControlIsKnownByTheDocksWindowsOverAWholeDisplay() {
         let dock: pid_t = 500, main = CGRect(x: 0, y: 0, width: 1512, height: 982), side = CGRect(x: 1512, y: 0, width: 1920, height: 1080)
         func window(_ owner: pid_t, _ layer: Int, _ frame: CGRect) -> [String: Any] {

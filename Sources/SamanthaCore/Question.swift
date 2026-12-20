@@ -45,8 +45,11 @@ public struct Question: Hashable, Sendable {
         if risk == .send {
             let typed: String? = switch action { case .write(_, let text, _), .type(_, let text): text; default: nil }
             let sending = "Send this\(Self.to(c.recipients)) \(place)?"
-            self.init(isPress && c.recipients.isEmpty ? press ?? sending : sending, detail: typed ?? draft, yes: "Send", no: "Don’t send",
-                      needsHand: Risk.mentionsMoney(c.said), isMessage: true, window: Self.thread(c.window))
+            let named = isPress ? Risk.phrases(of: .send, in: Risk.split(thing ?? "")).first?.joined(separator: " ") : nil
+            let verb = named.map { $0.prefix(1).uppercased() + $0.dropFirst() } ?? "Send"
+            let text = c.sentBefore ? "\(verb) it again?" : isPress && c.recipients.isEmpty ? press ?? sending : sending
+            self.init(text, detail: typed ?? draft, yes: c.sentBefore ? verb : "Send", no: c.sentBefore ? "Don’t \(verb.lowercased())" : "Don’t send",
+                      needsHand: Risk.mentionsMoney(c.said), isMessage: true, window: c.thread)
             return
         }
         switch (risk, action) {
@@ -80,10 +83,6 @@ public struct Question: Hashable, Sendable {
         default: self.init(press ?? "Go on \(place)?", yes: thing.flatMap { $0.count <= 18 ? $0 : nil } ?? "Press it", no: "Don’t", needsHand: hand)
         }
         step = thing == nil ? action.line : String(action.line.prefix { $0 != " " })
-    }
-
-    private static func thread(_ title: String) -> String {
-        title.replacing(/\(\d+\)/, with: "").filter { $0.isLetter || $0.isNumber }.lowercased()
     }
 
     private static func to(_ recipients: [String]) -> String {

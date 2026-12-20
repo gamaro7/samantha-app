@@ -331,6 +331,34 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect(press(button("", nearby: "Anyone with the link can view"), context(.ai, "Share it", app: "Safari", site: "docs.example")) == .ask(.share))
     }
 
+    @Test func aMessageThatAlreadyWentOutAsksBeforeGoingAgain() {
+        for verb in ["Send", "Post", "Submit", "Reply"] {
+            var c = context(.ai, "\(verb) it", app: "Safari", site: "forum.example", on: button(verb))
+            #expect(gate.decide(.press(control: 1), c) == .allow, "The first \(verb)")
+            c.sentBefore = true
+            for action in [Action.press(control: 1), .click(x: 1, y: 1, .left)] { #expect(gate.decide(action, c) == .ask(.send), "\(verb)") }
+            let question = Question(about: .press(control: 1), .send, c)
+            #expect(question.text == "\(verb) it again?" && question.yes == verb && question.no == "Don’t \(verb.lowercased())", "\(verb)")
+        }
+        var writing = context(.ai, "Write hi to Ana and send it", app: "Messages", on: Target("text area", "Message"))
+        (writing.recipients, writing.sentBefore) = (["Ana"], true)
+        #expect(gate.decide(.write(app: "Messages", text: "hi", send: true), writing) == .ask(.send))
+        #expect(Question(about: .write(app: "Messages", text: "hi", send: true), .send, writing).text == "Send it again?")
+        var typing = context(.ai, "Tell Bruno I'm late and send it", app: "Chatter", focus: Target("text field", "Message Bruno"))
+        typing.sentBefore = true
+        #expect(key("return", typing) == .ask(.send))
+        var own = context(.user, "click send", on: button("Send"))
+        own.sentBefore = true
+        #expect(gate.decide(.press(control: 1), own) == .allow, "The user's own command")
+        var thread = context(.ai, "Send it", app: "Chatter")
+        (thread.window, thread.recipients) = ("Team chat", ["Ana"])
+        var unread = thread
+        unread.window = "(3) Team chat"
+        var others = thread
+        others.recipients = ["Bruno"]
+        #expect(unread.conversation == thread.conversation && others.conversation != thread.conversation)
+    }
+
     @Test func theUsersWordsNeverLetTheWorstThrough() {
         #expect(press(button("Delete"), context(.ai, "Delete it and send it")) == .ask(.erase))
         #expect(press(button("Pay €20"), context(.ai, "Pay it and send it")) == .ask(.pay))
