@@ -169,9 +169,14 @@ enum EndToEnd {
             last = command.repeatable(after: last)
             if let expected { check(text, await fixture.saw(expected), "expected \(expected), got \(fixture.news().suffix(4))") } else { check(text, true) }
         }
+        func given(_ control: Snapshot.Control) async throws -> Int {
+            guard case .text(let list) = await computer.perform([.find(control.label)], for: UserRequest("")),
+                list.split(separator: "\n").contains(where: { $0.hasPrefix("#\(control.number) ") }) else { throw BenchError("find doesn't give “\(control.label)”") }
+            return control.number
+        }
         func number(_ labels: String...) async throws -> Int {
             guard let found = try await computer.look().controls.first(where: { labels.contains($0.label) }) else { throw BenchError("“\(labels[0])” isn't on screen") }
-            return found.number
+            return try await given(found)
         }
 
         await section("Instant commands") {
@@ -299,9 +304,9 @@ enum EndToEnd {
             guard let icon = try await computer.look().controls.drop(while: { $0.label != "Buy now" }).first(where: { $0.role == "button" && $0.label.isEmpty }) else {
                 return check("it is listed with no name", false)
             }
-            let outcome = await computer.perform([.press(control: icon.number)], for: UserRequest("Search for a lamp"))
-            let place = icon.at.map { "\($0.x),\($0.y)" } ?? "no place"
-            check("the AI presses it without asking", await fixture.saw("web search"), "#\(icon.number) at \(place): \(describe(outcome)) \(fixture.news().suffix(4))")
+            guard let at = icon.at else { return check("it has a place on the screen", false) }
+            let outcome = await computer.perform([.click(x: at.x, y: at.y, .left)], for: UserRequest("Search for a lamp"))
+            check("the AI presses it without asking", await fixture.saw("web search"), "#\(icon.number) at \(at.x),\(at.y): \(describe(outcome)) \(fixture.news().suffix(4))")
         }
 
         await section("Sliders are dragged") {
@@ -330,9 +335,10 @@ enum EndToEnd {
                 guard let shown = controls.first(where: { $0.label == label }), let away = controls.first(where: { $0.label == "Say hello" }) else {
                     throw BenchError("“\(label)” didn't open over Mute")
                 }
-                _ = await computer.perform([.hover(control: away.number)], for: UserRequest("Turn the player volume down"))
+                let number = try await given(shown)
+                _ = await computer.perform([.hover(control: try await given(away))], for: UserRequest("Turn the player volume down"))
                 try await Task.sleep(for: .milliseconds(300))
-                return shown.number
+                return number
             }
             for (label, log, range, isWeb) in sliders {
                 for (way, only) in ways {
@@ -463,8 +469,8 @@ enum EndToEnd {
             _ = await computer.perform([.type(control: try await number("Name"), text: "two")], for: UserRequest(""))
             let name = await computer.perform([.read(control: try await number("Name"))], for: UserRequest(""))
             if case .text("two") = name {} else { check("typing in a field replaces what was there", false, describe(name)) }
-            let page = try await computer.look().controls.first { $0.role == Snapshot.page }
-            let text = await computer.perform([.read(control: page?.number ?? 0)], for: UserRequest(""))
+            guard let page = try await computer.look().controls.first(where: { $0.role == Snapshot.page }) else { return check("a page can be read", false, "no page") }
+            let text = await computer.perform([.read(control: try await given(page))], for: UserRequest(""))
             if case .text(let text) = text { check("a page can be read", text.contains("A lamp for your desk"), text) } else { check("a page can be read", false, describe(text)) }
         }
 
@@ -609,7 +615,7 @@ enum EndToEnd {
                     if box == nil { try await Task.sleep(for: .milliseconds(200)) }
                 }
                 guard let box else { return check("the search page opens", false) }
-                _ = await computer.perform([.type(control: box.number, text: "Astronomer")], for: UserRequest("Search for Astronomer"))
+                _ = await computer.perform([.type(control: try await given(box), text: "Astronomer")], for: UserRequest("Search for Astronomer"))
                 try await Task.sleep(for: .milliseconds(500))
                 if let asks, !(try await clickByHand(asks, in: AXElement.app(browser.app.processIdentifier))) { return check("“\(asks)” is on the page", false) }
                 guard let command = InstantCommand.parse("press delete") else { return check("press delete", false, "isn't a command") }
