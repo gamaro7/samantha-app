@@ -39,21 +39,15 @@ extension Computer {
     }
 
     private func messageField(in app: App) async throws -> (AXElement, Reading) {
-        var hasAsked = false
         for attempt in 0..<12 {
             if let window = window(of: app) {
                 let reading = Reading.window(window, focus: app.element.element(kAXFocusedUIElementAttribute))
                 if let index = reading.tree.messageField() { return (reading.elements[index], reading) }
-                if attempt >= 4, !hasAsked, app.name == "Cursor" {
-                    hasAsked = true
-                    guard await Desktop.bringForward(app) else { break }
-                    try await key(KeyCombo([.cmd], "i"))
-                }
             }
             if attempt == 0 { Self.wake(app) }
             try await Task.sleep(for: .milliseconds(250))
         }
-        throw Problem("I can't find where to write in \(app.name).")
+        throw Problem("I can't find a message box in \(app.name). Open the one you want me to write in.")
     }
 
     private func aimAtTerminal(_ program: String, _ text: String, send: Bool, _ request: Request) async throws -> Aim {
