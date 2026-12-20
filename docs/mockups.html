@@ -11,7 +11,7 @@
 <body>
 <div class="band" style="padding-bottom:20px"><div class="in">
 <h1>Samantha app mockups</h1>
-<p class="lead">These mockups mirror the app as built: every text, step, row and button here matches the app’s code. She is one line. It ripples when you talk, turns as a loop while she thinks, reaches out when she acts and swells when she speaks. Everything else stays out of the way. Names, messages and steps below are samples.</p>
+<p class="lead">These mockups mirror the app as built: every text, step, row and button here matches the app’s code. She is one line. It ripples when you talk, turns as a ribbon while she thinks, reaches out when she acts and swells when she speaks. Everything else stays out of the way. Names, messages and steps below are samples.</p>
 </div></div>
 <div class="bar"><div class="in">
 <div class="seg" id="who" role="group" aria-label="Profile"></div>
@@ -104,7 +104,7 @@
   <label class="fld full"><span>How it speaks</span><textarea class="inp" id="f-rules" style="min-height:90px"></textarea></label>
   <p class="sub full"><span id="f-left"></span><br>A profile changes style only. It can’t change what needs your approval, permissions, the AI or shortcuts.</p></div>
 <div class="foot"><button class="b" id="reset" disabled>Reset to original…</button><span class="acts"><button class="b">Cancel</button><button class="b go" id="save">Save</button></span></div></div></div>
-<div><h2>Menu bar</h2><p class="lead">The icon is her loop. It fills with the profile’s colour while she is awake and not muted, and is struck through when muted. The menu follows the state picked in the pill above; the two items below only appear when they apply.</p>
+<div><h2>Menu bar</h2><p class="lead">The icon is her ribbon. It fills with the profile’s colour while she is awake and not muted, and is struck through when muted. The menu follows the state picked in the pill above; the two items below only appear when they apply.</p>
 <div class="wall" style="margin-top:20px"><div class="menu" id="menu"></div></div>
 <div class="pick" id="menuflags" role="group" aria-label="Menu extras"><button data-f="setup">Setup not finished</button><button data-f="update">Newer version out</button></div></div>
 </div></div></section>
@@ -188,7 +188,7 @@ $('.ed').addEventListener('input',e=>{$('#reset').disabled=false;if(e.target.id=
 $('.ed').addEventListener('change',()=>{$('#reset').disabled=false});
 
 R.dataset.look=R.dataset.theme||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');
-drawWho();tick(t=>{const p=$('#pill path');if(p)p.setAttribute('d',line(S[state].f,t));drawLines(t)});
+drawWho();tick(t=>{const p=$('#pill svg');if(p)shape(p,S[state].f,t);drawLines(t)});
 }
 </script>
 </body>

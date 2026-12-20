@@ -21,25 +21,34 @@ function tint(){const p=P[who],shade=c=>SW[c][+(R.dataset.look==='dark')];
  R.style.setProperty('--acc',shade(p.c));R.style.setProperty('--mark',SW[p.c][0]);
  for(const k in P)R.style.setProperty('--c-'+k,shade(P[k].c))}
 
-const DEPTH=.62,EYE=3.4,reaches={};
-function loopPoint(s,turn,tilt){const x=Math.cos(s),y=Math.sin(2*s)/2,z=Math.sin(s)*DEPTH;
- const x1=x*Math.cos(turn)+z*Math.sin(turn),z1=z*Math.cos(turn)-x*Math.sin(turn);
- const y2=y*Math.cos(tilt)-z1*Math.sin(tilt),z2=z1*Math.cos(tilt)+y*Math.sin(tilt),k=EYE/(EYE-z2);
- return[x1*k,y2*k]}
-function reach(tilt){const key=tilt.toFixed(2);
- if(!reaches[key]){let x=0,y=0;for(let a=0;a<36;a++)for(let b=0;b<72;b++){const p=loopPoint(b/72*2*Math.PI,a/36*2*Math.PI,tilt);x=Math.max(x,Math.abs(p[0]));y=Math.max(y,Math.abs(p[1]))}reaches[key]=[x,y]}
- return reaches[key]}
-function loop([turn,tilt],[ax,ay,aw,ah],isStill){const raw=[];for(let i=0;i<96;i++)raw.push(loopPoint(i/96*2*Math.PI,turn,tilt));
- let mx=0,my=0,rx,ry;
- if(isStill){const xs=raw.map(p=>p[0]),ys=raw.map(p=>p[1]),l=Math.min(...xs),r=Math.max(...xs),t=Math.min(...ys),b=Math.max(...ys);[mx,my,rx,ry]=[(l+r)/2,(t+b)/2,(r-l)/2,(b-t)/2]}
- else[rx,ry]=reach(tilt);
- const k=Math.min(aw/2/rx,ah/2/ry);
- return'M'+raw.map(p=>(ax+aw/2+(p[0]-mx)*k).toFixed(1)+' '+(ay+ah/2+(p[1]-my)*k).toFixed(1)).join('L')+'Z'}
-function turning(t,period,area){if(still.matches)return loop([.2,.15],area,true);
- const ph=t/period*2*Math.PI;return loop([ph-.35*Math.sin(2*ph),.42+.08*Math.sin(t*.9)],area,false)}
+const RB={turn:1.2,fade:.6,offset:.042,twist:3.93,height:.18,blunt:.75,peak:.92,keep:.75,halo:.07,levels:10},FILM=[207,64,42],CREAM=[234,229,198];
+function ribbon(t,[ax,ay,aw,ah],{thin,thick,floor=.02,glow=0,tall=1,ground}){
+ const n=160,ph=t===null?.5:((t/RB.fade+RB.offset)%1+1)%1,g=floor+(1-floor)*Math.sin(Math.PI*ph),turn=2*Math.PI*(t===null?RB.fade*(.5-RB.offset):t)/RB.turn;
+ const half=Math.max(0,aw/2-(thin+thick)/2-2.4*glow),cx=ax+aw/2,cy=ay+ah/2,pts=[];
+ for(let i=0;i<n;i++){const s=i/n*2*Math.PI,x=Math.cos(s),side=Math.sin(s),r=RB.height*Math.sign(side)*Math.abs(side)**RB.blunt,a=RB.twist*x+turn,front=(r*Math.cos(a)/RB.height+1)/2;
+  const u=Math.min(1,Math.max(0,(x-.6)/.35)),lit=g+(1-g)*RB.keep*u*u*(3-2*u);
+  pts.push({x:cx+x*half,y:cy+r*Math.sin(a)*half*tall,front,w:(thin+thick*front**1.5)*(.45+.55*lit),level:Math.round(RB.peak*lit*(.5+.5*front)*RB.levels)/RB.levels})}
+ pts.forEach((p,i)=>{const a=pts[(i-1+n)%n],b=pts[(i+1)%n],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1;p.nx=-dy/d;p.ny=dx/d});
+ const key=i=>pts[i%n].level*2+(pts[i%n].front>.5);
+ let start=0;while(start<n&&key(start)===key(start+n-1))start++;if(start===n)start=0;
+ const runs=[];
+ for(let k=0;k<n;){const from=(start+k)%n;let len=1,depth=pts[from].front;while(k+len<n&&key(start+k+len)===key(from)){depth+=pts[(from+len)%n].front;len++}runs.push({from,len,level:pts[from].level,depth:depth/len});k+=len}
+ runs.sort((p,q)=>p.depth-q.depth);
+ const outline=(run,extra)=>{const side=[];for(let j=0;j<=run.len;j++)side.push(pts[(run.from+j)%n]);
+  const at=(p,h)=>(p.x+p.nx*h).toFixed(2)+' '+(p.y+p.ny*h).toFixed(2);
+  return'M'+side.map(p=>at(p,p.w/2+extra)).join('L')+'L'+side.reverse().map(p=>at(p,-p.w/2-extra)).join('L')+'Z'};
+ const fill=l=>ground?`style="fill:rgb(${ground.map((c,i)=>Math.round(c+(CREAM[i]-c)*l))})"`:`fill-opacity="${l}"`;
+ let out='';
+ if(glow)for(const run of runs)if(run.level>=.3)for(const e of[2.4,1.1])out+=`<path class="rb"${ground?` style="fill:rgb(${CREAM})"`:''} fill-opacity="${+(run.level*RB.halo).toFixed(3)}" d="${outline(run,e*glow)}"/>`;
+ for(const run of runs)if(run.level>0)out+=`<path class="rb" ${fill(run.level)} d="${outline(run,0)}"/>`;
+ return out}
+const READY={thin:1.04,thick:3.46,glow:160/185,ground:FILM},PILLRIBBON={thin:1.3,thick:2.6,floor:.33};
+function shape(el,form,t){
+ if(form==='thinking'){el.innerHTML=ribbon(still.matches?null:t,[2,0,64,30],PILLRIBBON);return}
+ if(el.childElementCount!==1||el.firstElementChild.classList.contains('rb'))el.innerHTML='<path></path>';
+ el.firstElementChild.setAttribute('d',line(form,t))}
 
 function line(s,t){const sin=Math.sin,pts=[];
- if(s==='thinking')return turning(t,3,[3.6,1.6,60.8,26.8]);
  if(s==='acting'){const e=8+42*Math.min(1,(t*.7)%1*1.5);return`M4 15H${e.toFixed(1)}M${(e-6).toFixed(1)} 9L${e.toFixed(1)} 15L${(e-6).toFixed(1)} 21M62 11a4 4 0 1 0 .01 0`}
  if(s==='paused')return'M4 15H27M41 15H64';
  if(s==='muted')return'M4 15H64M24 25L44 5';
@@ -52,11 +61,11 @@ function line(s,t){const sin=Math.sin,pts=[];
   pts.push((4+60*u).toFixed(1)+' '+(15+y).toFixed(1))}
  return'M'+pts.join('L')}
 const svg='<svg viewBox="0 0 68 30" aria-hidden="true"><path></path></svg>';
-const MENULOOP=loop([.1,.08],[3,4.5,18,9],true);
-const icon=muted=>`<svg width="24" height="18" viewBox="0 0 24 18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${MENULOOP}"/>${muted?'<path d="M6 16L18 2"/>':''}</svg>`;
-const shapes=()=>[['listening','Listening','Quick ripples that follow your voice'],['thinking','Thinking','A loop, turning'],['acting','Acting','An arrow reaching its target'],['speaking','Speaking','A slow, full swell'],['needs','Needs you','One raised point'],['paused','Paused','A gap'],['muted','Muted','Struck through'],['problem','Problem','A break']].map(x=>`<div><svg viewBox="0 0 68 30" data-l="${x[0]}" aria-hidden="true"><path></path></svg><b>${x[1]}</b><span>${x[2]}</span></div>`).join('');
-function drawLines(t){$$('svg[data-l]').forEach(s=>s.firstElementChild.setAttribute('d',line(s.dataset.l,t)));
- $$('.ready path').forEach(p=>p.setAttribute('d',turning(t,7,[5.5,5.5,149,61])))}
+const MENURIBBON=ribbon(null,[.6,0,22.8,18],{thin:.8,thick:1,tall:1.9});
+const icon=muted=>`<svg width="24" height="18" viewBox="0 0 24 18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">${MENURIBBON}${muted?'<path d="M6 16L18 2"/>':''}</svg>`;
+const shapes=()=>[['listening','Listening','Quick ripples that follow your voice'],['thinking','Thinking','A ribbon, turning'],['acting','Acting','An arrow reaching its target'],['speaking','Speaking','A slow, full swell'],['needs','Needs you','One raised point'],['paused','Paused','A gap'],['muted','Muted','Struck through'],['problem','Problem','A break']].map(x=>`<div><svg viewBox="0 0 68 30" data-l="${x[0]}" aria-hidden="true"><path></path></svg><b>${x[1]}</b><span>${x[2]}</span></div>`).join('');
+function drawLines(t){$$('svg[data-l]').forEach(s=>shape(s,s.dataset.l,t));
+ $$('.ready svg').forEach(s=>s.innerHTML=ribbon(still.matches?null:t,[-4.33,0,168.66,72],READY))}
 function tick(draw){const t0=performance.now();
  const frame=now=>{draw(still.matches?.4:(now-t0)/1000);requestAnimationFrame(frame)};requestAnimationFrame(frame)}
 

@@ -203,15 +203,13 @@ struct SetupView: View {
 
 private struct Readying: View {
     let isReady: Bool
+    private static let look = Ribbon.Look(thin: 1.04, thick: 3.46, glow: 160.0 / 185)
 
     var body: some View {
         ZStack {
-            Canvas { context, size in
-                let area = CGRect(origin: .zero, size: size)
-                Her.ground(context, Path(area), area)
-            }
-            TurningLoop(isTurning: !isReady, width: 5, gap: 3, period: 7, colors: (Her.line, Her.fadedLine))
-                .frame(width: 160, height: 72)
+            Her.film
+            RibbonView(isTurning: !isReady, look: Self.look, ink: Her.cream, ground: Her.film)
+                .frame(width: 160 + 2 * Ribbon.reach(Self.look), height: 72)
         }
         .frame(height: 124)
         .clipShape(.rect(cornerRadius: 14, style: .continuous))

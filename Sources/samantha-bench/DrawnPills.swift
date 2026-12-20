@@ -70,18 +70,15 @@ private struct Banner: View {
     var body: some View {
         Canvas { context, size in
             let area = CGRect(origin: .zero, size: size)
-            context.fill(Path(area), with: .color(Her.ember))
-            let phase = seconds / Self.period * 2 * .pi
-            let pose = Loop.Pose(turn: phase - 0.35 * sin(2 * phase), tilt: 0.36)
-            let loop = CGRect(x: area.midX - 90, y: area.midY - 34, width: 180, height: 68)
-            Loop.draw(in: context, pose, area: loop, width: 6.5, gap: 3.5, count: 360, colors: (Her.line, Her.fadedLine))
+            context.fill(Path(area), with: .color(Her.film))
+            let width = size.width * 0.096, scale = width / 185
+            let look = Ribbon.Look(thin: 1.2 * scale, thick: 4 * scale, glow: scale)
+            Ribbon.draw(in: context, at: seconds, in: area.insetBy(dx: (size.width - width) / 2 - Ribbon.reach(look), dy: 0), look: look, ink: Her.cream, ground: Her.film)
         }
-        .foregroundStyle(Her.line)
         .frame(width: Self.size.width, height: Self.size.height)
     }
 
-    static let period = 2.4
-    static let frames = 48
+    static let frames = 24
 }
 
 @MainActor
@@ -90,7 +87,7 @@ private func drawBanner(to file: URL) throws {
         throw BenchError("The animation wasn't started")
     }
     CGImageDestinationSetProperties(gif, [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFLoopCount: 0]] as CFDictionary)
-    let delay = Banner.period / Double(Banner.frames)
+    let delay = Ribbon.turn / Double(Banner.frames)
     for frame in 0..<Banner.frames {
         let renderer = ImageRenderer(content: Banner(seconds: Double(frame) * delay))
         renderer.scale = 1

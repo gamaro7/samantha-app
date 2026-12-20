@@ -18,9 +18,8 @@ private struct MarkView: View {
         switch mark {
         case .form(.thinking):
             Canvas { context, size in
-                Loop.draw(in: context, Loop.still, area: CGRect(origin: .zero, size: size).insetBy(dx: 3, dy: 2), width: 2.4, isStill: true)
+                Ribbon.draw(in: context, at: nil, in: CGRect(origin: .zero, size: size), look: Ribbon.Look(thin: 1, thick: 2.4, tall: 1.35), ink: Her.ember, ground: .white)
             }
-            .foregroundStyle(Her.ember)
         case .form(let form):
             Canvas { context, size in
                 let scale = min(size.width / 68, size.height / 30)

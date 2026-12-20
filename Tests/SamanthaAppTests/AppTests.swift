@@ -202,3 +202,80 @@ private let builtIn = BuiltInProfiles.folder
         #expect(usable.contains(frame))
     }
 }
+
+@Suite struct RibbonTests {
+    private func crossings(at seconds: Double) -> [Double] {
+        let top = Ribbon.points(at: seconds, count: 2_000).prefix(1_000)
+        return zip(top, top.dropFirst()).compactMap { a, b in
+            a.y.sign == b.y.sign ? nil : a.x + (b.x - a.x) * a.y / (a.y - b.y)
+        }
+    }
+
+    private func apart(_ a: [Ribbon.Point], _ b: [Ribbon.Point]) -> Double {
+        zip(a, b).map { max(abs($0.y - $1.y), abs($0.front - $1.front)) }.max() ?? .infinity
+    }
+
+    @Test func itsCrossingsTravelLeftAsInTheFilm() {
+        for start in [0.0, 0.37, 5.9] {
+            let before = crossings(at: start), after = crossings(at: start + 0.05)
+            let moves = before.filter { $0 > -0.8 }.compactMap { from in after.filter { $0 < from }.max().map { from - $0 } }
+            #expect(!moves.isEmpty)
+            #expect(moves.allSatisfy { abs($0 - 0.0666) < 0.006 })
+        }
+    }
+
+    @Test func itLooksTheSameEveryHalfTurnAndRepeatsEveryTurn() {
+        for start in [0.0, 0.21, 7.3] {
+            let now = Ribbon.points(at: start, count: 240)
+            let turned = Ribbon.points(at: start + Ribbon.turn, count: 240)
+            let half = Ribbon.points(at: start + Ribbon.turn / 2, count: 240)
+            let mirrored = now.indices.map { half[(240 - $0) % 240] }
+            #expect(apart(now, turned) < 1e-9)
+            #expect(apart(now, mirrored) < 1e-9)
+        }
+    }
+
+    @Test func itDimsOnceEveryHalfTurn() {
+        #expect(Ribbon.fade == Ribbon.turn / 2)
+        let lights = (0..<600).map { Ribbon.light(at: 3 + Double($0) / 1_000, floor: 0.02) }
+        #expect(abs((lights.min() ?? 1) - 0.02) < 0.005)
+        #expect(abs((lights.max() ?? 0) - 1) < 0.005)
+        let drift = (0..<50).map { i in
+            let seconds = Double(i) * 0.13
+            return abs(Ribbon.light(at: seconds, floor: 0.33) - Ribbon.light(at: seconds + Ribbon.fade, floor: 0.33))
+        }
+        #expect((drift.max() ?? 1) < 1e-9)
+        #expect(lights.allSatisfy { $0 >= 0.02 - 1e-9 })
+    }
+
+    @Test func heldStillItShowsItsBrightestMoment() {
+        let area = CGRect(x: 0, y: 0, width: 160, height: 72), look = Ribbon.Look(thin: 1, thick: 3.5)
+        #expect(abs(Ribbon.light(at: Ribbon.brightest, floor: 0.02) - 1) < 1e-9)
+        let still = Ribbon.shapes(at: nil, in: area, look: look), brightest = Ribbon.shapes(at: Ribbon.brightest, in: area, look: look)
+        #expect(still.map(\.level) == brightest.map(\.level))
+        #expect(still.map(\.path.boundingRect) == brightest.map(\.path.boundingRect))
+        for seconds in stride(from: 0.0, to: Ribbon.turn, by: 0.05) {
+            let total = Ribbon.shapes(at: seconds, in: area, look: look).map(\.level).reduce(0, +)
+            #expect(total <= still.map(\.level).reduce(0, +) + 1e-9)
+        }
+    }
+
+    @Test func itStaysInsideItsArea() {
+        let places = [
+            (CGRect(x: 2, y: 0, width: 64, height: 30), Ribbon.Look(thin: 1.3, thick: 2.6, floor: 0.33)),
+            (CGRect(x: 0, y: 0, width: 169, height: 72), Ribbon.Look(thin: 1.04, thick: 3.46, glow: 160.0 / 185)),
+            (CGRect(x: 0.6, y: 0, width: 22.8, height: 18), Ribbon.Look(thin: 0.8, thick: 1, tall: 1.9)),
+            (CGRect(x: 0, y: 0, width: 46, height: 24), Ribbon.Look(thin: 1, thick: 2.4, tall: 1.35)),
+        ]
+        for (area, look) in places {
+            for seconds in [nil, 0, 0.31, 0.9, 41.7] as [Double?] {
+                let shapes = Ribbon.shapes(at: seconds, in: area, look: look)
+                #expect(!shapes.isEmpty)
+                let room = area.insetBy(dx: -0.01, dy: -0.01)
+                #expect(shapes.allSatisfy { room.contains($0.path.boundingRect) })
+                #expect(shapes.allSatisfy { $0.level > 0 && $0.level <= 1 })
+            }
+        }
+        #expect(Ribbon.shapes(at: 0, in: .zero, look: Ribbon.Look(thin: 1, thick: 2)).isEmpty)
+    }
+}

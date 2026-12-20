@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/samantha.gif" width="100%" alt="Samantha's loop turning slowly on a coral background">
+  <img src="docs/images/samantha.gif" width="100%" alt="Samantha's ribbon turning on a coral background">
 </p>
 
 <h1 align="center">Samantha</h1>

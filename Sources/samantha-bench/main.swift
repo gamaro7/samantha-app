@@ -24,6 +24,7 @@ Without permissions:
   dmg-background --to FOLDER                                    the disk image window, at 1x and 2x
   readme-pictures --to FOLDER                                   the animation, pills and diagrams shown in the README
   network   --connection claude|deepseek|openai                 the round trip to the AI and the connection's speed. Every test that uses an AI starts with it
+  ribbon    [--frames 300] [--runs 3] [--long 20000]           ways to draw her ribbon, frame by frame, also with every core busy and over a long run
   watch-traces [--runs 1000] [--seed 1] [--recorded FILE] [--show all]
                                                                 ways to notice that a watched window has finished, replayed over simulated runs or recorded ones
 
@@ -110,6 +111,7 @@ do {
     case "requests": try RequestsBench.run(options)
     case "watch": EndToEnd.start { try await WatchBench.run(options) }
     case "watch-traces": try await WatchTraceBench.run(options)
+    case "ribbon": try RibbonBench.run(options)
     case "echo":
         CueWindow.open { cue in
             do {

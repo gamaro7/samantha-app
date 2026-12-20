@@ -95,6 +95,16 @@ Reading every 2 s notices a question, a close or a quit in 1.0 s typical, 2.0 s 
 
 ## 3. Comparisons that set defaults
 
+**How her ribbon is drawn,** 2026-12-20: `ribbon`, 300 frames a run, 3 runs, each frame drawn at 2x. Filled outlines were chosen. Worst 95th percentile a frame, against a budget of 2 ms for the pill and 4 ms for the setup panel:
+
+| | Pill, 68 × 30 | Setup panel, 169 × 72 |
+|---|---|---|
+| Filled outlines | 0.16 ms | 0.26 ms |
+| Strokes a segment at a time, blurred glow | 0.82 ms | 1.30 ms |
+| Empty canvas | 0.08 ms | 0.06 ms |
+
+With every core busy, outlines take 0.39 and 0.66 ms. After 20,000 pill frames a frame takes 0.13 ms, against 0.12 ms in the first thousand, and memory grew 0.05 MB. Zero, 1 × 1 and 4000 × 1800 point areas, held still or at 0, −12.3 s and 1e9 s, draw without a crash.
+
 **Tool calls or text commands,** 2026-12-18, `e3e09e5`: 17 requests, 68 tasks each way. Tool calls were chosen.
 
 | | Text commands | Tool calls |
@@ -179,6 +189,7 @@ Reading every 2 s notices a question, a close or a quit in 1.0 s typical, 2.0 s 
 | `probe [--app NAME] [--dump] [--search]` | Accessibility, the seven apps |
 | `searching [--times 3] [--ways none,fixed,…] [--tell true]` | Accessibility, Screen Recording, the internet |
 | `requests [--show all]` | Your own history on this Mac |
+| `ribbon [--frames 300] [--runs 3] [--long 20000]` | |
 
 - **`talk`** asks 30 spoken questions and times last sound to her first sound, and her own share. The stand-in answers in 0.6 s. `--thinking` is for Claude.
 - **`tasks`** gives her 21 requests on a simulated Mac with WhatsApp, Messages, Safari, System Settings, Notes and Finder, after a week of history and three lessons. `--as both`, the default, is Samantha and Jarvis. `--context long` adds the long conversation and 4 requests only it answers, 25 in all.
@@ -191,5 +202,6 @@ Reading every 2 s notices a question, a close or a quit in 1.0 s typical, 2.0 s 
 - **`seeing`** has her press a button by number, click a blue circle and a red square only the picture shows, and press a button on a web page. `--save` keeps the screenshot and a copy marked with the numbers.
 - **`media`** gives her 11 tasks in Tunes, a music player in the dummy app: play from a playlist, search, the third song, next, like, pause, two volumes, two times in a song, and a song dragged onto a playlist. Then 9 on real YouTube in the dummy app's web window, with no account and nothing kept: two times, the middle, four moments found by what is said, volume and pause. Each task runs 3 times unless `--times` says otherwise, counts by what the player logged, and prints her turns against the fewest that would do. `--turns` caps her rounds.
 - **`probe`** opens a test window in Safari, Chrome, Mail, Cursor, Grok Build (Terminal running `grok`), Claude and Grok, writes one marker into each input by direct insert or its own paste, reads it back and deletes it. Claude's and Grok's inputs must be empty. `--dump --app NAME` prints what she reads in that running app, and which menu item each delete key triggers there. `--search` types into a search box with suggestions in a throwaway Chrome, linked by `aria-controls` or `aria-owns`, with and without one highlighted, and says "press delete" as its own instant command, which must edit the text without asking. Then it types into a command box whose highlighted suggestion is "Delete issue" and presses Return, which must ask, and it types a search, clicks a message in another list with a plain mouse event while the suggestions stay open, and presses Delete, which must ask.
+- **`ribbon`** draws her turning ribbon at the pill's size and the setup panel's, at 2x, three ways: an empty canvas, strokes a segment at a time with a blurred glow, and filled outlines. Then it draws the outlines with every core busy, 20,000 pill frames in a row while watching memory, and odd sizes and times.
 - **`requests`** reads every request you spoke to her, from her history on this Mac, and prints each one the safety gate reads as only a question, with no permission to act. `--show all` prints every request with how it is read. Nothing leaves the Mac.
 - **`searching`** types a search into Tunes, with results after 0, 0.8, 2 and 4 s, and into the test browser's address bar for YouTube, then times each way of waiting for the results: none, a fixed 1.5 s, the Accessibility tree or the picture holding still, with or without a change first, and the picture changing from one taken before the search and then holding still. `--tell true` prints how much of the picture changed at each look.

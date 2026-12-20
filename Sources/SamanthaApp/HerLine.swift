@@ -12,7 +12,7 @@ struct HerLine: View {
     var body: some View {
         Group {
             if form == .thinking {
-                TurningLoop(width: 3.2, period: 3).padding(.horizontal, 2)
+                RibbonView(look: Ribbon.Look(thin: 1.3, thick: 2.6, floor: 0.33)).padding(.horizontal, 2)
             } else {
                 TimelineView(.animation(minimumInterval: 1 / 30, paused: !moves)) { context in
                     let time = moves ? context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3_600) : 0.4
@@ -40,10 +40,7 @@ struct HerLine: View {
             case .needsYou:
                 wave { -12 * exp(-pow($0 - 0.5, 2) / 0.012) * (0.8 + 0.2 * sin(t * 2.6)) }
             case .thinking:
-                path.addLines((0...40).map {
-                    let angle = Double($0) / 40 * .pi * 1.75 + t * 3.4
-                    return CGPoint(x: 34 + 20 * cos(angle), y: 15 + 11 * sin(2 * angle) / 1.15)
-                })
+                break
             case .acting:
                 let tip = 8 + 42 * min(1, (t * 0.7).truncatingRemainder(dividingBy: 1) * 1.5)
                 line((4, 15), (tip, 15))

@@ -33,20 +33,20 @@ final class MenuBarItem: NSObject, NSMenuDelegate {
                 NSBezierPath(roundedRect: area, xRadius: 5, yRadius: 5).fill()
                 ink = isDark ? NSColor(white: 0, alpha: 0.85) : .white
             }
-            let wave = NSBezierPath()
-            let points = Loop.line(Loop.small, in: CGRect(x: 3, y: 4.5, width: 18, height: 9))
-            wave.move(to: points[0])
-            points.dropFirst().forEach(wave.line)
-            wave.close()
-            wave.lineJoinStyle = .round
-            if isMuted {
-                wave.move(to: NSPoint(x: 6, y: 16))
-                wave.line(to: NSPoint(x: 18, y: 2))
+            let look = Ribbon.Look(thin: 0.8, thick: 1, tall: 1.9), reach = Ribbon.reach(look)
+            for shape in Ribbon.shapes(at: nil, in: CGRect(x: 1.5 - reach, y: 0, width: 21 + 2 * reach, height: 18), look: look) {
+                ink.withAlphaComponent(ink.alphaComponent * shape.level).setFill()
+                NSBezierPath(cgPath: shape.path.cgPath).fill()
             }
-            ink.setStroke()
-            wave.lineWidth = 1.9
-            wave.lineCapStyle = .round
-            wave.stroke()
+            if isMuted {
+                let strike = NSBezierPath()
+                strike.move(to: NSPoint(x: 6, y: 16))
+                strike.line(to: NSPoint(x: 18, y: 2))
+                ink.setStroke()
+                strike.lineWidth = 1.9
+                strike.lineCapStyle = .round
+                strike.stroke()
+            }
             return true
         }
         image.isTemplate = !isFilled
