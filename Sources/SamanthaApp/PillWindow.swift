@@ -4,7 +4,8 @@ import SwiftUI
 @MainActor
 final class PillWindow {
     private static let size = NSSize(width: 560, height: 460)
-    private static let aboveBottom = 26.0
+    static let belowMenuBar = 26.0
+    static let margin = 24.0
 
     private let panel = Panel(floating: PillWindow.size)
     private var isShown = false
@@ -60,10 +61,12 @@ final class PillWindow {
 
     private func place() {
         guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
-        let area = screen.visibleFrame
-        panel.setFrame(
-            NSRect(x: area.midX - Self.size.width / 2, y: area.minY + Self.aboveBottom - PillStage.margin, width: Self.size.width, height: Self.size.height),
-            display: true)
+        panel.setFrame(Self.frame(in: screen.visibleFrame, below: screen.frame.maxY - screen.safeAreaInsets.top), display: true)
+    }
+
+    static func frame(in usable: NSRect, below notch: CGFloat) -> NSRect {
+        let top = min(usable.maxY, notch) - belowMenuBar + margin
+        return NSRect(x: usable.midX - size.width / 2, y: top - size.height, width: size.width, height: size.height)
     }
 }
 
@@ -78,20 +81,18 @@ extension NSPanel {
 }
 
 private struct PillStage: View {
-    static let margin = 24.0
-
     let model: AppModel
     @Environment(\.accessibilityReduceMotion) private var isStill
 
     var body: some View {
         VStack {
-            Spacer(minLength: 0)
             if let pill = model.pill {
                 PillView(pill: pill, profile: model.status.profile, level: { model.meter.level }, press: { model.press($0) }, type: { model.type($0) }, answer: { model.answer($0, to: $1) })
-                    .transition(isStill ? AnyTransition.opacity : .opacity.combined(with: .scale(scale: 0.94, anchor: .bottom)))
+                    .transition(isStill ? AnyTransition.opacity : .opacity.combined(with: .scale(scale: 0.94, anchor: .top)))
             }
+            Spacer(minLength: 0)
         }
-        .padding(Self.margin)
+        .padding(PillWindow.margin)
         .frame(maxWidth: .infinity)
         .animation(isStill ? .easeOut(duration: 0.15) : .snappy(duration: 0.25), value: model.pill)
     }

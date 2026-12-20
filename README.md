@@ -271,7 +271,7 @@ Settings, **Privacy** keeps history for a week, a month or a year, or turns hist
 | The download stopped | Click **Try again** to resume. She needs 2 GB free |
 | She stops mid-sentence | Her voice reaches the microphone. Lower the volume, use headphones, or turn off **Interrupt by talking** in Settings, **Voice** |
 | She mishears | She understands English only |
-| The AI doesn't answer | The pill at the bottom of the screen says why. When you can fix it, it has a button, such as **Change key** or **Add credit** |
+| The AI doesn't answer | The pill at the top of the screen says why. When you can fix it, it has a button, such as **Change key** or **Add credit** |
 
 ## Build from source
 

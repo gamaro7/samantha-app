@@ -51,7 +51,7 @@ button{cursor:pointer}
 .desk[data-s=point] .ring{display:block;inset:-5px}
 .tag{display:none;position:absolute;right:-6px;bottom:calc(100% + 17px);background:var(--mark);color:#fff;border:1px solid #ffffffe6;border-radius:6px;padding:5px 7px;font-size:14px;font-weight:600;white-space:nowrap}
 .desk[data-s=point] .tag{display:block}
-.slot{position:absolute;left:0;right:0;bottom:26px;display:flex;justify-content:center;padding:0 14px;z-index:4}
+.slot{position:absolute;left:0;right:0;top:56px;display:flex;justify-content:center;padding:0 14px;z-index:4}
 .desk[data-s=asleep] .slot{visibility:hidden}
 .pill{display:inline-grid;max-width:min(480px,100%);background:var(--glass);color:var(--glassink);border:1px solid var(--glassline);border-radius:24px;backdrop-filter:blur(26px) saturate(1.5);box-shadow:0 10px 34px #0000003d,inset 0 1px 0 #ffffff40;font-size:15.5px;line-height:1.35;overflow:hidden}
 .pill .top{display:flex;align-items:center;gap:12px;padding:8px 10px 8px 14px;min-height:48px}
@@ -168,9 +168,9 @@ figure{margin:0}
 .btn.go{background:var(--acc);color:var(--on);border-color:transparent}
 @media(hover:hover){.btn:hover{box-shadow:0 0 0 1px var(--acc),0 4px 14px #0000001f}}
 .needs{margin-top:20px;font-size:15px;max-width:none}
-.ground{position:relative;flex:1;min-height:clamp(230px,36vh,400px);display:flex;align-items:flex-end;justify-content:center;padding:0 14px clamp(28px,6vh,64px)}
+.hero>figure{position:relative;display:flex;justify-content:center;padding:26px 14px 0;z-index:1}
+.ground{position:relative;flex:1;min-height:clamp(230px,36vh,400px)}
 .ground>.hills,.screen>.hills{position:absolute;left:0;bottom:0;width:100%;height:100%}
-.ground>figure{position:relative;display:flex;justify-content:center;width:100%}
 .sec{padding:clamp(72px,10vw,144px) max(4vw,16px) 0}
 .split{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(32px,5vw,80px);align-items:center}
 .split.flip>.copy{order:2}
@@ -179,7 +179,7 @@ figure{margin:0}
 .copy p,.duo p{font-size:17.5px;max-width:58ch}
 .copy p+p,.duo p+p{margin-top:14px}
 .duo{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:0 clamp(32px,5vw,80px)}
-.screen{position:relative;overflow:hidden;border-radius:18px;background:linear-gradient(var(--sky1),var(--sky2) 70%);box-shadow:var(--shadow);min-height:clamp(420px,40vw,520px);padding:48px clamp(14px,3vw,40px) clamp(28px,4vw,44px);display:grid;gap:16px;justify-items:center;align-content:end}
+.screen{position:relative;overflow:hidden;border-radius:18px;background:linear-gradient(var(--sky1),var(--sky2) 70%);box-shadow:var(--shadow);min-height:clamp(420px,40vw,520px);padding:48px clamp(14px,3vw,40px) clamp(28px,4vw,44px);display:grid;gap:16px;justify-items:center;align-content:start}
 .screen>.hills{height:58%}
 .screen .pill{position:relative}
 .wide .desk{margin-top:clamp(32px,4vw,48px)}

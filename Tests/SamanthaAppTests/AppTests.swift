@@ -180,3 +180,25 @@ private let builtIn = BuiltInProfiles.folder
         #expect(Pill(status, isSlow: false)?.text.text == "Typing in the search field", "Going on after a pause shows the step, not the pause")
     }
 }
+
+@MainActor @Suite struct PillPlaceTests {
+    @Test func itHangs26PointsBelowTheMenuBarInTheMiddle() {
+        let usable = NSRect(x: 0, y: 0, width: 1512, height: 944)
+        let frame = PillWindow.frame(in: usable, below: 944)
+        #expect(frame.maxY - PillWindow.margin == 944 - 26)
+        #expect(frame.midX == usable.midX)
+    }
+
+    @Test func withTheMenuBarHiddenItStaysBelowTheNotch() {
+        let frame = PillWindow.frame(in: NSRect(x: 0, y: 0, width: 1512, height: 982), below: 944)
+        #expect(frame.maxY - PillWindow.margin == 944 - 26)
+    }
+
+    @Test func onASecondDisplayItStaysOnThatDisplay() {
+        let usable = NSRect(x: -1920, y: 200, width: 1920, height: 1055)
+        let frame = PillWindow.frame(in: usable, below: 1255)
+        #expect(frame.midX == -960)
+        #expect(frame.maxY - PillWindow.margin == 1255 - 26)
+        #expect(usable.contains(frame))
+    }
+}
