@@ -180,7 +180,7 @@ Reading every 2 s notices a question, a close or a quit in 1.0 s typical, 2.0 s 
 | `echo [--device LABEL] [--cancel on\|off] [--cues 20] [--minutes 10]` | Microphone, a person |
 | `e2e`, through `make e2e` | Accessibility |
 | `seeing --connection … [--model …] [--times 2] [--save FOLDER] [--show all]` | Accessibility, Screen Recording, key |
-| `media --connection … [--temperature 0] [--only 1,4] [--times 1] [--turns N] [--show all]` | Accessibility, Screen Recording, key, the internet |
+| `media --connection … [--temperature 0] [--only 1,4] [--times 3] [--turns N] [--show all]` | Accessibility, Screen Recording, key, the internet |
 | `probe [--app NAME] [--dump]` | Accessibility, the seven apps |
 
 - **`talk`** asks 30 spoken questions and times last sound to her first sound, and her own share. The stand-in answers in 0.6 s. `--thinking` is for Claude.
@@ -192,5 +192,5 @@ Reading every 2 s notices a question, a close or a quit in 1.0 s typical, 2.0 s 
 - **`ai --picture FILE`** sends that picture every turn. Take one with ⇧⌘3, which needs no permission, then `sips -Z 1600 FILE` for the 1600 px that DeepSeek and OpenAI get.
 - **`echo`** has her talk over music through the Mac's default microphone and speakers, and a window says when to say "Samantha, stop". Switch devices in macOS Sound settings: `--device` only names one in the log. `--cancel off` turns echo cancellation off. `--cues 0 --minutes 30` is the 30-minute check.
 - **`seeing`** has her press a button by number, click a blue circle and a red square only the picture shows, and press a button on a web page. `--save` keeps the screenshot and a copy marked with the numbers.
-- **`media`** gives her 11 tasks in Tunes, a music player in the dummy app: play from a playlist, search, the third song, next, like, pause, two volumes, two times in a song, and a song dragged onto a playlist. Then 9 on real YouTube in the dummy app's web window, with no account and nothing kept: two times, the middle, four moments found by what is said, volume and pause. Each counts by what the player logged, and prints her turns against the fewest that would do. `--turns` caps her rounds, and `--temperature` sets DeepSeek's.
+- **`media`** gives her 11 tasks in Tunes, a music player in the dummy app: play from a playlist, search, the third song, next, like, pause, two volumes, two times in a song, and a song dragged onto a playlist. Then 9 on real YouTube in the dummy app's web window, with no account and nothing kept: two times, the middle, four moments found by what is said, volume and pause. Each task runs 3 times unless `--times` says otherwise, counts by what the player logged, and prints her turns against the fewest that would do. `--turns` caps her rounds, and `--temperature` sets DeepSeek's.
 - **`probe`** opens a test window in Safari, Chrome, Mail, Cursor, Grok Build (Terminal running `grok`), Claude and Grok, writes one marker into each input by direct insert or its own paste, reads it back and deletes it. Claude's and Grok's inputs must be empty. `--dump --app NAME` prints what she reads in that running app.

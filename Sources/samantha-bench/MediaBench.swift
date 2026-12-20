@@ -50,7 +50,7 @@ enum MediaBench {
         let picked = options.string("only", "").split(separator: ",").compactMap { Int($0) }
         let chosen = jobs.enumerated().filter { picked.isEmpty || picked.contains($0.offset + 1) }
         let (profiles, samantha) = try EndToEnd.readyToSee(jobs.map(\.request))
-        let times = options.int("times", 1), hands = Computer(isAssistant: { _ in false })
+        let times = options.int("times", 3), hands = Computer(isAssistant: { _ in false })
         print("\n\(name)")
 
         var done = 0, runs = 0, seconds: [Double] = [], tokens = Usage(), turns = 0, best = 0

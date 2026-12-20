@@ -45,7 +45,7 @@ From the signed developer tool, `make bench-app`. It reads the key saved in Sama
   e2e                                                           clicks, keys, questions, stop and takeover in a dummy app
   seeing    --connection … [--model …] [--times 2] [--save FOLDER] [--show all]
                                                                 the AI works the dummy app from real screenshots
-  media     --connection … [--temperature 0] [--only 1,4] [--times 1] [--turns N] [--show all]
+  media     --connection … [--temperature 0] [--only 1,4] [--times 3] [--turns N] [--show all]
                                                                 the AI plays, likes, drags and seeks in a music player and on real YouTube
   probe     [--app NAME] [--dump]                              find, fill and check the input of other apps
   watch     [--minutes 24] [--seed 1] [--save FILE] [--rounds 1,2] [--show reads]

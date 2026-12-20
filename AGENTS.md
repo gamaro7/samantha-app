@@ -16,6 +16,8 @@ A standalone, open-source voice agent for the Mac, in native Swift. It listens w
 - **No duplicated, dead or leftover code.** Share one piece instead of copying it. When a change makes code, a file, a test, a setting or a doc line unused or outdated, delete it in the same change.
 - **Stress-test before building.** Every new system or feature gets benchmarks first, under load, failures and long runs, comparing the ways it could be built. Build the best measured way, and only after its benchmarks have run.
 - **Report real results.** Never record a check as passed unless it was run. Never change a target quietly: show the user the numbers first.
+- **Three runs before a decision.** A decision that rests on a benchmark needs each task run at least 3 times, because one run of a task can flip either way.
+- **An experiment gets a set number of rounds.** Before trying a new way, say how many measured rounds it gets. When they're used and it still trails the current way, stop and show the user the numbers.
 - **This repo is public.** Nothing personal or secret goes in a file tracked by git: no names, email addresses, home-folder paths, account names, keys or personal settings. The copyright line in `LICENSE` and the README's link to the original Samantha repo are the only exceptions.
 - **Public docs state the current design only.** Not what a security rule used to be, why it changed, or what is still weak. Those go in the plan's private notes.
 - **Scan before every push** for secrets and personal details. Keep personal search terms in an ignored `*.local.txt` file, never in the scan script itself.
