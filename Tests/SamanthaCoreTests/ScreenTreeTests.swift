@@ -64,6 +64,19 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
         #expect(screen("Step 1 of 3").textDigest == screen("Step 1 of 3", below: "Out of sight").textDigest)
     }
 
+    @Test func whatMovesOnItsOwnIsNoChangeOnTheScreen() {
+        func playing(_ at: String, title: String = "Song") -> Snapshot {
+            tree {
+                let top = $0.add(node("AXWindow", "Player", frame: window))
+                $0.add(node("AXStaticText", value: title), to: top)
+                $0.add(node("AXSlider", "Seek slider", value: at), to: top)
+                $0.add(node("AXProgressIndicator", "Loading", value: at), to: top)
+            }.snapshot(app: "Music", window: "Player", area: window).snapshot
+        }
+        #expect(playing("51.4%").textDigest == playing("51.8%").textDigest, "A playing track's slider or a progress bar moves by itself")
+        #expect(playing("51.4%").textDigest != playing("51.4%", title: "Next song").textDigest)
+    }
+
     @Test func aBusyPageLeavesRoomForTheBrowsersTabs() {
         let prices = Snapshot.maxControls * 5 / 2, tabs = Snapshot.maxControls / 2 + 2, room = Snapshot.maxControls - 1
         let screen = tree {

@@ -75,6 +75,7 @@ public struct ScreenTree: Sendable {
         "color", "stepper",
     ]
     private static let fields = ActionContext.Target.textRoles.union(["slider"])
+    private static let movesAlone: Set<String> = ["AXSlider", "AXProgressIndicator", "AXLevelIndicator", "AXBusyIndicator"]
     private static let texts: Set<String> = ["text", "heading"]
 
     private func innerText(_ index: Int, limit: Int = 2_000) -> String {
@@ -294,7 +295,8 @@ public struct ScreenTree: Sendable {
             let role = role(next), frame = nodes[next].frame
             places[next] = places.count
             if next == focused || frame.width >= 4 && frame.height >= 4 && frame.intersects(area) {
-                for part in [nodes[next].title, nodes[next].description, nodes[next].value ?? ""] where !part.isEmpty { text.combine(part) }
+                let value = Self.movesAlone.contains(nodes[next].role) ? "" : nodes[next].value ?? ""
+                for part in [nodes[next].title, nodes[next].description, value] where !part.isEmpty { text.combine(part) }
                 if Self.pressable.contains(role) || Self.fields.contains(role) {
                     let isName = role == "text field" && next != focused && ancestors(next).prefix(3).contains { self.role($0) == "row" }
                     if !isName { strong.append(next) }
