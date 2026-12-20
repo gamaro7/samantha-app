@@ -21,51 +21,90 @@ function tint(){const p=P[who],shade=c=>SW[c][+(R.dataset.look==='dark')];
  R.style.setProperty('--acc',shade(p.c));R.style.setProperty('--mark',SW[p.c][0]);
  for(const k in P)R.style.setProperty('--c-'+k,shade(P[k].c))}
 
-const RB={turn:1.2,fade:.6,offset:.042,twist:3.93,height:.18,blunt:.75,peak:.92,keep:.75,halo:.07,levels:10},FILM=[207,64,42],CREAM=[234,229,198];
-function ribbon(t,[ax,ay,aw,ah],{thin,thick,floor=.02,glow=0,tall=1,ground}){
+const RB={turn:1.2,fade:.6,offset:.042,twist:3.93,height:.18,blunt:.75,peak:.92,keep:.75,halo:.07},FILM=[207,64,42],CREAM=[234,229,198],RUN_POINTS=8;
+const level=v=>RB.peak*v,smooth=(a,b,x)=>{const u=Math.min(1,Math.max(0,(x-a)/(b-a)));return u*u*(3-2*u)};
+function paint(c,groups,{ink,glow=0,ground}){
+ const color=(l,alpha=1)=>ground?`rgb(${ground.map((g,i)=>Math.round(g+(ink[i]-g)*l))})`:`rgba(${ink},${l*alpha})`;
+ for(const [pts,closed] of groups){const n=pts.length;if(n<2)continue;
+  const at=i=>pts[closed?(i%n+n)%n:Math.min(n-1,Math.max(0,i))],front=i=>at(i).front>.5;
+  pts.forEach((p,i)=>{const a=at(i-1),b=at(i+1),dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1;p.nx=-dy/d;p.ny=dx/d});
+  let start=0;if(closed){while(start<n&&front(start)===front(start+n-1))start++;if(start===n)start=0}
+  const runs=[];
+  for(let k=0;k<n;){const from=(start+k)%n;let len=1,depth=pts[from].front,sum=pts[from].level;
+   while(k+len<n&&len<RUN_POINTS&&front(start+k+len)===front(from)){const p=pts[(from+len)%n];depth+=p.front;sum+=p.level;len++}
+   runs.push({from,len,level:sum/len,depth:depth/len});k+=len}
+  if(closed)runs.sort((p,q)=>p.depth-q.depth);
+  const last=run=>closed?Math.min(run.len+1,n):Math.min(run.len+1,n-1-run.from);
+  const outline=(run,extra,path=new Path2D())=>{const end=last(run);if(end<1)return null;
+   for(let j=0;j<=end;j++){const p=pts[(run.from+j)%n],h=p.w/2+extra;j?path.lineTo(p.x+p.nx*h,p.y+p.ny*h):path.moveTo(p.x+p.nx*h,p.y+p.ny*h)}
+   for(let j=end;j>=0;j--){const p=pts[(run.from+j)%n],h=p.w/2+extra;path.lineTo(p.x-p.nx*h,p.y-p.ny*h)}
+   path.closePath();return path};
+  if(glow){const lit=runs.filter(r=>r.level>=.3),mean=lit.reduce((s,r)=>s+r.level,0)/(lit.length||1);
+   for(const extra of[2.4*glow,1.1*glow]){const halo=new Path2D();for(const run of lit)outline(run,extra,halo);c.fillStyle=`rgba(${ink},${mean*RB.halo})`;c.fill(halo)}}
+  for(const run of runs){if(run.level<=0)continue;const path=outline(run,0);if(!path)continue;
+   if(!ground){c.globalCompositeOperation='destination-out';c.fillStyle='#000';c.fill(path);c.globalCompositeOperation='source-over'}
+   const a=pts[run.from],b=pts[(run.from+last(run))%n];
+   if(Math.hypot(b.x-a.x,b.y-a.y)<1e-6)c.fillStyle=color(run.level);
+   else{const g=c.createLinearGradient(a.x,a.y,b.x,b.y);g.addColorStop(0,color(a.level));g.addColorStop(1,color(b.level));c.fillStyle=g}
+   c.fill(path)}}}
+function ribbon(t,[ax,ay,aw,ah],{thin,thick,floor=.02,tall=1,glow=0}){
  const n=160,ph=t===null?.5:((t/RB.fade+RB.offset)%1+1)%1,g=floor+(1-floor)*Math.sin(Math.PI*ph),turn=2*Math.PI*(t===null?RB.fade*(.5-RB.offset):t)/RB.turn;
  const half=Math.max(0,aw/2-(thin+thick)/2-2.4*glow),cx=ax+aw/2,cy=ay+ah/2,pts=[];
  for(let i=0;i<n;i++){const s=i/n*2*Math.PI,x=Math.cos(s),side=Math.sin(s),r=RB.height*Math.sign(side)*Math.abs(side)**RB.blunt,a=RB.twist*x+turn,front=(r*Math.cos(a)/RB.height+1)/2;
-  const u=Math.min(1,Math.max(0,(x-.6)/.35)),lit=g+(1-g)*RB.keep*u*u*(3-2*u);
-  pts.push({x:cx+x*half,y:cy+r*Math.sin(a)*half*tall,front,w:(thin+thick*front**1.5)*(.45+.55*lit),level:Math.round(RB.peak*lit*(.5+.5*front)*RB.levels)/RB.levels})}
- pts.forEach((p,i)=>{const a=pts[(i-1+n)%n],b=pts[(i+1)%n],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1;p.nx=-dy/d;p.ny=dx/d});
- const key=i=>pts[i%n].level*2+(pts[i%n].front>.5);
- let start=0;while(start<n&&key(start)===key(start+n-1))start++;if(start===n)start=0;
- const runs=[];
- for(let k=0;k<n;){const from=(start+k)%n;let len=1,depth=pts[from].front;while(k+len<n&&key(start+k+len)===key(from)){depth+=pts[(from+len)%n].front;len++}runs.push({from,len,level:pts[from].level,depth:depth/len});k+=len}
- runs.sort((p,q)=>p.depth-q.depth);
- const outline=(run,extra)=>{const side=[];for(let j=0;j<=run.len;j++)side.push(pts[(run.from+j)%n]);
-  const at=(p,h)=>(p.x+p.nx*h).toFixed(2)+' '+(p.y+p.ny*h).toFixed(2);
-  return'M'+side.map(p=>at(p,p.w/2+extra)).join('L')+'L'+side.reverse().map(p=>at(p,-p.w/2-extra)).join('L')+'Z'};
- const fill=l=>ground?`style="fill:rgb(${ground.map((c,i)=>Math.round(c+(CREAM[i]-c)*l))})"`:`fill-opacity="${l}"`;
- let out='';
- if(glow)for(const run of runs)if(run.level>=.3)for(const e of[2.4,1.1])out+=`<path class="rb"${ground?` style="fill:rgb(${CREAM})"`:''} fill-opacity="${+(run.level*RB.halo).toFixed(3)}" d="${outline(run,e*glow)}"/>`;
- for(const run of runs)if(run.level>0)out+=`<path class="rb" ${fill(run.level)} d="${outline(run,0)}"/>`;
- return out}
-const READY={thin:1.04,thick:3.46,glow:160/185,ground:FILM},PILLRIBBON={thin:1.3,thick:2.6,floor:.33};
-function shape(el,form,t){
- if(form==='thinking'){el.innerHTML=ribbon(still.matches?null:t,[2,0,64,30],PILLRIBBON);return}
- if(el.childElementCount!==1||el.firstElementChild.classList.contains('rb'))el.innerHTML='<path></path>';
- el.firstElementChild.setAttribute('d',line(form,t))}
+  const lit=g+(1-g)*RB.keep*smooth(.6,.95,x);
+  pts.push({x:cx+x*half,y:cy+r*Math.sin(a)*half*tall,front,w:(thin+thick*front**1.5)*(.45+.55*lit),level:level(lit*(.5+.5*front))})}
+ return[[pts,true]]}
+const READY={thin:1.04,thick:3.46,glow:160/185},PILLRIBBON={thin:1.3,thick:2.6,floor:.33},MENU={thin:.8,thick:1,tall:1.9};
 
-function line(s,t){const sin=Math.sin,pts=[];
- if(s==='acting'){const e=8+42*Math.min(1,(t*.7)%1*1.5);return`M4 15H${e.toFixed(1)}M${(e-6).toFixed(1)} 9L${e.toFixed(1)} 15L${(e-6).toFixed(1)} 21M62 11a4 4 0 1 0 .01 0`}
- if(s==='paused')return'M4 15H27M41 15H64';
- if(s==='muted')return'M4 15H64M24 25L44 5';
- if(s==='problem')return'M4 15H25L30 7L38 23L43 15H64';
- const level=still.matches?.7:.55+.3*sin(t*2.1)*sin(t*.7);
- for(let i=0;i<=34;i++){const u=i/34,env=sin(Math.PI*u);let y=0;
-  if(s==='listening')y=env*(6*sin(u*26+t*9)+4.5*sin(u*43-t*13))*(.2+level*(.75+.25*sin(t*3.1)));
-  if(s==='speaking')y=env*11*sin(u*9.4-t*5)*(.75+.25*sin(t*2.3));
-  if(s==='needs')y=-12*Math.exp(-((u-.5)**2)/.012)*(.8+.2*sin(t*2.6));
-  pts.push((4+60*u).toFixed(1)+' '+(15+y).toFixed(1))}
- return'M'+pts.join('L')}
-const svg='<svg viewBox="0 0 68 30" aria-hidden="true"><path></path></svg>';
-const MENURIBBON=ribbon(null,[.6,0,22.8,18],{thin:.8,thick:1,tall:1.9});
-const icon=muted=>`<svg width="24" height="18" viewBox="0 0 24 18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">${MENURIBBON}${muted?'<path d="M6 16L18 2"/>':''}</svg>`;
-const shapes=()=>[['listening','Listening','Quick ripples that follow your voice'],['thinking','Thinking','A ribbon, turning'],['acting','Acting','An arrow reaching its target'],['speaking','Speaking','A slow, full swell'],['needs','Needs you','One raised point'],['paused','Paused','A gap'],['muted','Muted','Struck through'],['problem','Problem','A break']].map(x=>`<div><svg viewBox="0 0 68 30" data-l="${x[0]}" aria-hidden="true"><path></path></svg><b>${x[1]}</b><span>${x[2]}</span></div>`).join('');
-function drawLines(t){$$('svg[data-l]').forEach(s=>shape(s,s.dataset.l,t));
- $$('.ready svg').forEach(s=>s.innerHTML=ribbon(still.matches?null:t,[-4.33,0,168.66,72],READY))}
+const PAUSED_BREATH_SECONDS=4,PAUSED_DIMMEST=.7,PAUSED_DRIFT_POINTS=1;
+const MUTED_SHEEN_SECONDS=6,MUTED_BRIGHTNESS=.65;
+const PROBLEM_PULSE_SECONDS=3,PROBLEM_REST_BRIGHTNESS=.75,PROBLEM_SWELL=.2,PROBLEM_BREAK_WIDTH=.17;
+const ACTING_TWIST_PER_POINT=.05,STILL_LEVEL=.7,CENTRE_SHIFT={listening:-.04,speaking:-.03,needs:6.12};
+const STRANDS={listening:{twist:4,turn:1.4,n:70,thin:1.3,thick:2.4},speaking:{twist:3.2,turn:-2.4,n:56,thin:1.4,thick:2.6},needs:{twist:4,turn:2.6,n:64,thin:1.3,thick:2.6},
+ acting:{twist:1.5,turn:-1.4,n:40,thin:1.9,thick:1.5,ends:.45},paused:{twist:1.4,turn:0,n:24,thin:1.3,thick:2.4,ends:.3},
+ muted:{twist:2.6,turn:MUTED_SHEEN_SECONDS,n:48,thin:1.1,thick:2,ends:.3,bright:MUTED_BRIGHTNESS},problem:{twist:3,turn:0,n:72,thin:1.3,thick:2.4,ends:.3}};
+const ARROW={n:16,w:3.1,ends:.55},STRIKE={n:12,w:3.2,ends:.55},RING={n:28,w:2.2,grows:.9,dim:.6,r:4};
+function band(f,{twist,turn,n,thin,thick,ends=.35,bright=1},t,lightAt=()=>bright,swell=()=>1){const pts=[],spin=turn?2*Math.PI*t/turn:0;
+ for(let i=0;i<=n;i++){const u=i/n,[x,y]=f(u),face=Math.abs(Math.cos(twist*(2*u-1)+spin)),taper=ends+(1-ends)*Math.sin(Math.PI*u)**.5;
+  pts.push({x,y,front:face,w:(thin+thick*face**1.5)*taper*swell(u),level:level(lightAt(u)*(.5+.5*face))})}
+ return pts}
+function solid(f,{n,w,ends=1,closed=false,bright=1}){const pts=[];
+ for(let i=0;i<=(closed?n-1:n);i++){const u=i/n,[x,y]=f(u),taper=closed?1:ends+(1-ends)*Math.sin(Math.PI*u)**.5;pts.push({x,y,front:1,w:w*taper,level:level(bright)})}
+ return pts}
+const flat=(a,b,y=15)=>u=>[a+(b-a)*u,y],seg=(p,q)=>u=>[p[0]+(q[0]-p[0])*u,p[1]+(q[1]-p[1])*u];
+const poly=ps=>{const L=[];let tot=0;for(let i=1;i<ps.length;i++){const l=Math.hypot(ps[i][0]-ps[i-1][0],ps[i][1]-ps[i-1][1]);L.push(l);tot+=l}
+ return u=>{let d=u*tot;for(let i=0;i<L.length;i++){if(d<=L[i]||i===L.length-1){const k=L[i]?Math.min(1,d/L[i]):0;return[ps[i][0]+(ps[i+1][0]-ps[i][0])*k,ps[i][1]+(ps[i+1][1]-ps[i][1])*k]}d-=L[i]}}};
+const cycle=(t,seconds)=>(1-Math.cos(2*Math.PI*t/seconds))/2;
+function strand(s,t){const sin=Math.sin,PI=Math.PI,T=t===null?.4:t;
+ if(s==='thinking')return ribbon(t,[2,0,64,30],PILLRIBBON);
+ if(s==='listening'){const lv=t===null?STILL_LEVEL:.55+.3*sin(t*2.1)*sin(t*.7);
+  return[[band(u=>[4+60*u,15+sin(PI*u)*(4*sin(u*26+T*4.5)+2.6*sin(u*36-T*6))*(.25+.7*lv)],{...STRANDS.listening,bright:.75+.25*lv},T),false]]}
+ if(s==='speaking')return[[band(u=>[4+60*u,15+sin(PI*u)*11*sin(u*9.4-T*5)*(.75+.25*sin(T*2.3))],STRANDS.speaking,T),false]];
+ if(s==='needs')return[[band(u=>[4+60*u,15-12*Math.exp(-((u-.5)**2)/.012)*(.8+.2*sin(T*2.6))],STRANDS.needs,T),false]];
+ if(s==='acting'){const A=t===null?.3:t,e=t===null?50:8+42*Math.min(1,((A*.7)%1+1)%1*1.5),hit=t===null?1:smooth(46,50,e);
+  return[[band(flat(4,e),{...STRANDS.acting,twist:STRANDS.acting.twist+ACTING_TWIST_PER_POINT*e},A),false],[solid(poly([[e-6,9],[e,15],[e-6,21]]),ARROW),false],
+   [solid(u=>[62+RING.r*Math.cos(2*PI*u),15+RING.r*Math.sin(2*PI*u)],{n:RING.n,w:RING.w+RING.grows*hit,closed:true,bright:RING.dim+(1-RING.dim)*hit}),true]]}
+ if(s==='paused'){const breath=t===null?1:cycle(t,PAUSED_BREATH_SECONDS),away=PAUSED_DRIFT_POINTS*(1-breath),look={...STRANDS.paused,bright:PAUSED_DIMMEST+(1-PAUSED_DIMMEST)*breath};
+  return[[band(flat(4-away,27-away),look,0),false],[band(flat(41+away,64+away),look,0),false]]}
+ if(s==='muted')return[[band(flat(4,64),STRANDS.muted,t===null?0:t),false],[solid(seg([24,25],[44,5]),STRIKE),false]];
+ if(s==='problem'){const pulse=t===null?1:cycle(t,PROBLEM_PULSE_SECONDS),near=u=>pulse*Math.exp(-(((u-.5)/PROBLEM_BREAK_WIDTH)**2));
+  return[[band(poly([[4,15],[25,15],[30,7],[38,23],[43,15],[64,15]]),STRANDS.problem,0,u=>PROBLEM_REST_BRIGHTNESS+(1-PROBLEM_REST_BRIGHTNESS)*near(u),u=>1+PROBLEM_SWELL*near(u)),false]]}
+ return[]}
+function surface(el,w,h){const cw=el.clientWidth,ch=el.clientHeight,d=devicePixelRatio||1;if(!cw||!ch)return null;
+ if(el.width!==Math.round(cw*d)||el.height!==Math.round(ch*d)){el.width=Math.round(cw*d);el.height=Math.round(ch*d)}
+ const c=el.getContext('2d'),k=Math.min(cw/w,ch/h);c.setTransform(d,0,0,d,0,0);c.clearRect(0,0,cw,ch);c.translate((cw-w*k)/2,(ch-h*k)/2);c.scale(k,k);return c}
+const inkOf=el=>(getComputedStyle(el).color.match(/[\d.]+/g)||[0,0,0]).slice(0,3).map(Number);
+function shape(el,form,t){const c=surface(el,68,30);if(!c)return;const groups=strand(form,still.matches?null:t),dy=CENTRE_SHIFT[form]||0;
+ c.translate(0,dy);paint(c,groups,{ink:inkOf(el)})}
+function readying(el,t){const c=surface(el,170,72);if(c)paint(c,ribbon(still.matches?null:t,[.67,0,168.66,72],READY),{ink:CREAM,glow:READY.glow,ground:FILM})}
+function menuIcon(el){const c=surface(el,24,18);if(!c)return;const ink=inkOf(el);paint(c,ribbon(null,[.6,0,22.8,18],MENU),{ink});
+ if(el.dataset.icon==='muted'){c.strokeStyle=`rgb(${ink})`;c.lineWidth=1.9;c.lineCap='round';c.beginPath();c.moveTo(6,16);c.lineTo(18,2);c.stroke()}}
+
+const mark='<canvas aria-hidden="true"></canvas>';
+const icon=muted=>`<canvas data-icon="${muted?'muted':''}" aria-hidden="true"></canvas>`;
+const shapes=()=>[['listening','Listening','Quick ripples that follow your voice'],['thinking','Thinking','A ribbon, turning'],['acting','Acting','An arrow reaching its target'],['speaking','Speaking','A slow, full swell'],['needs','Needs you','One raised point'],['paused','Paused','A gap'],['muted','Muted','Struck through'],['problem','Problem','A break']].map(x=>`<div><canvas data-l="${x[0]}" aria-hidden="true"></canvas><b>${x[1]}</b><span>${x[2]}</span></div>`).join('');
+function drawLines(t){$$('canvas[data-l]').forEach(e=>shape(e,e.dataset.l,'still' in e.dataset?null:t));
+ $$('.ready canvas').forEach(e=>readying(e,t));$$('canvas[data-icon]').forEach(menuIcon)}
 function tick(draw){const t0=performance.now();
  const frame=now=>{draw(still.matches?.4:(now-t0)/1000);requestAnimationFrame(frame)};requestAnimationFrame(frame)}
 
@@ -92,7 +131,7 @@ const IC={gear:'M9 6.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6ZM9 1.5v2M9 14.5v2
  search:'M7.5 2.5a5 5 0 1 0 0 10 5 5 0 0 0 0-10ZM11 11l4.5 4.5'};
 const ic=(k,c)=>`<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${c?` style="color:${c};flex:none"`:''}><path d="${IC[k]}"/></svg>`;
 
-const b=(t,off)=>`<button class="b tiny"${off?' disabled':''}>${t}</button>`,row=(h,x='')=>`<div class="top">${svg}<div class="txt">${h}</div>${x}</div>`;
+const b=(t,off)=>`<button class="b tiny"${off?' disabled':''}>${t}</button>`,row=(h,x='')=>`<div class="top">${mark}<div class="txt">${h}</div>${x}</div>`;
 const more=(q,no,yes)=>`<div class="more">${q}<div class="acts"><button class="b">${no}</button><button class="b go">${yes}</button></div><div class="count" title="20 seconds to answer"><i></i></div></div>`;
 const S={
  asleep:{l:'Asleep',f:'',st:'is asleep',h:()=>'',w:()=>`Hidden. With the wake phrase on, only “${P[who].w}” is listened for, on this Mac. The menu bar icon stays, outlined.`},
@@ -123,7 +162,7 @@ const SENT=['What you say, as text, with the date and time','The character in us
 const NEVER=['Your voice','Password fields','Password managers, and apps you exclude'];
 const list=(t,x)=>`<div><b>${t}</b><ul>${x.map(l=>`<li>${l}</li>`).join('')}</ul></div>`;
 const sent=c=>`<div class="group"><div><div class="sent" style="flex:1">${list(`Sent to ${c}`,SENT)}${list('Never sent',NEVER)}</div></div></div>`;
-const whoCards=()=>Object.entries(P).map(([k,p])=>`<button data-v="${k}" aria-pressed="${k===who}"><svg viewBox="0 0 68 30" aria-hidden="true"><path style="stroke:var(--c-${k})" d="${line('speaking',.4)}"/></svg><b>${p.n}</b><small>${p.k}</small></button>`).join('');
+const whoCards=()=>Object.entries(P).map(([k,p])=>`<button data-v="${k}" aria-pressed="${k===who}"><canvas data-l="speaking" data-still aria-hidden="true" style="color:var(--c-${k})"></canvas><b>${p.n}</b><small>${p.k}</small></button>`).join('');
 const MANAGERS='Passwords, Keychain Access, 1Password, Bitwarden, Dashlane, LastPass, KeePassXC, Keeper, Enpass, NordPass, Proton Pass, Strongbox and RoboForm';
 const LESSONS=[['text Ana','use WhatsApp','Taught 19 Dec 2026'],['my list','the Shopping note in Notes','Taught 16 Dec 2026'],['Turn on dark mode','Opened System Settings, Pressed Appearance in System Settings, Pressed Dark in System Settings','Learned 18 Dec 2026']];
 function help(inSettings){const p=P[who],[s,o,his]=she(),S1=cap(s);

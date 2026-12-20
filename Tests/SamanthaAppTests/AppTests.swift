@@ -279,3 +279,71 @@ private let builtIn = BuiltInProfiles.folder
         #expect(Ribbon.shapes(at: 0, in: .zero, look: Ribbon.Look(thin: 1, thick: 2)).isEmpty)
     }
 }
+
+@Suite struct BandTests {
+    private let pill = CGRect(origin: .zero, size: Band.size)
+
+    private func same(_ a: [Ribbon.Shape], _ b: [Ribbon.Shape]) -> Bool {
+        a.map(\.path) == b.map(\.path) && a.map(\.level) == b.map(\.level)
+    }
+
+    private func box(_ shapes: [Ribbon.Shape]) -> CGRect { shapes.map(\.path.boundingRect).reduce(CGRect.null) { $0.union($1) } }
+
+    @Test func everyStateStaysInsideItsArea() {
+        let areas = [pill, CGRect(x: 10, y: 5, width: 136, height: 60), CGRect(x: 0, y: 0, width: 46, height: 24)]
+        for form in Band.Form.allCases {
+            for area in areas {
+                for seconds in [nil, 0, 0.31, 0.9, 2.2, 41.7] as [Double?] {
+                    for level in [0, 0.5, 1.0] {
+                        let shapes = Band.shapes(form, at: seconds, level: level, in: area), room = area.insetBy(dx: -0.01, dy: -0.01)
+                        #expect(!shapes.isEmpty, "\(form)")
+                        #expect(shapes.allSatisfy { room.contains($0.path.boundingRect) }, "\(form) in \(area) at \(String(describing: seconds))")
+                        #expect(shapes.allSatisfy { $0.level > 0 && $0.level <= 1 })
+                    }
+                }
+            }
+        }
+        #expect(Band.shapes(.speaking, at: 0, in: .zero).isEmpty)
+    }
+
+    @Test func everyStateIsCentredOnTheMiddleOverItsWholeMotion() {
+        for form in Band.Form.allCases {
+            var top = Double.infinity, bottom = -Double.infinity
+            for step in 0...240 {
+                let seconds = Double(step) * 0.05, level = 0.55 + 0.3 * sin(seconds * 2.1) * sin(seconds * 0.7)
+                let extent = box(Band.shapes(form, at: seconds, level: level, in: pill))
+                (top, bottom) = (min(top, extent.minY), max(bottom, extent.maxY))
+            }
+            #expect(abs((top + bottom) / 2 - Band.size.height / 2) <= 0.5, "\(form) spans \(top) to \(bottom)")
+        }
+    }
+
+    @Test func everyStateMoves() {
+        for form in Band.Form.allCases {
+            #expect(!same(Band.shapes(form, at: 0.2, in: pill), Band.shapes(form, at: 1.1, in: pill)), "\(form)")
+        }
+    }
+
+    @Test func heldStillEachStateKeepsOnePoseAtItsBrightest() {
+        for form in Band.Form.allCases {
+            let still = Band.shapes(form, at: nil, in: pill)
+            #expect(same(still, Band.shapes(form, at: nil, level: 0.05, in: pill)), "\(form)")
+            #expect(same(still, Band.shapes(form, at: nil, level: 0.95, in: pill)), "\(form)")
+        }
+        #expect(same(Band.shapes(.paused, at: nil, in: pill), Band.shapes(.paused, at: Band.pausedBreathSeconds / 2, in: pill)))
+        #expect(same(Band.shapes(.problem, at: nil, in: pill), Band.shapes(.problem, at: Band.problemPulseSeconds / 2, in: pill)))
+        #expect(same(Band.shapes(.muted, at: nil, in: pill), Band.shapes(.muted, at: 0, in: pill)))
+        let pausedLevels = (0..<40).flatMap { Band.shapes(.paused, at: Double($0) * 0.1, in: pill).map(\.level) }
+        #expect((pausedLevels.max() ?? 0) <= (Band.shapes(.paused, at: nil, in: pill).map(\.level).max() ?? 0))
+    }
+
+    @Test func listeningGrowsAndBrightensWithHerVoice() {
+        for seconds in [0.4, 1.3, 7.9] {
+            let quiet = Band.shapes(.listening, at: seconds, level: 0.1, in: pill), loud = Band.shapes(.listening, at: seconds, level: 0.9, in: pill)
+            #expect(box(loud).height > box(quiet).height)
+            #expect((loud.map(\.level).max() ?? 0) >= (quiet.map(\.level).max() ?? 0))
+            #expect(same(Band.shapes(.listening, at: seconds, level: 7, in: pill), Band.shapes(.listening, at: seconds, level: 1, in: pill)))
+            #expect(same(Band.shapes(.listening, at: seconds, level: -3, in: pill), Band.shapes(.listening, at: seconds, level: 0, in: pill)))
+        }
+    }
+}

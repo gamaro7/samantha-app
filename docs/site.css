@@ -37,6 +37,7 @@ button{cursor:pointer}
 .menubar{position:absolute;inset:0 0 auto;height:30px;background:var(--glass);backdrop-filter:blur(18px);color:var(--glassink);display:flex;align-items:center;gap:16px;padding:0 14px;font-size:13.5px;z-index:3}
 .menubar b{font-weight:650}.menubar .r{margin-left:auto;display:flex;gap:14px;align-items:center}
 .mic{display:inline-flex;border-radius:5px}
+.mic canvas{width:24px;height:18px}
 .mic.on{background:var(--acc);color:var(--on)}
 .app{position:absolute;left:50%;top:54px;width:min(760px,86%);height:62%;transform:translateX(-50%);background:var(--win);border-radius:12px;box-shadow:var(--shadow);overflow:hidden}
 .lights{display:flex;gap:8px}.lights i{width:12px;height:12px;border-radius:50%;background:#ff5f57}.lights i:nth-child(2){background:#febc2e}.lights i:nth-child(3){background:#28c840}
@@ -55,9 +56,7 @@ button{cursor:pointer}
 .desk[data-s=asleep] .slot{visibility:hidden}
 .pill{display:inline-grid;max-width:min(480px,100%);background:var(--glass);color:var(--glassink);border:1px solid var(--glassline);border-radius:24px;backdrop-filter:blur(26px) saturate(1.5);box-shadow:0 10px 34px #0000003d,inset 0 1px 0 #ffffff40;font-size:15.5px;line-height:1.35;overflow:hidden}
 .pill .top{display:flex;align-items:center;gap:12px;padding:8px 10px 8px 14px;min-height:48px}
-.pill svg{flex:none;width:68px;height:30px;overflow:visible;color:var(--acc)}
-.pill path{fill:none;stroke:var(--acc);stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
-svg path.rb{fill:currentColor;stroke:none}
+.pill canvas{flex:none;width:68px;height:30px;color:var(--acc)}
 .pill .txt{padding-right:8px}.pill .txt small{display:block;font-size:13px;color:var(--glasssoft)}
 .pill .un{opacity:.5}
 .pill .more{padding:0 14px 14px;display:grid;gap:12px}
@@ -77,8 +76,7 @@ svg path.rb{fill:currentColor;stroke:none}
 .pick button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .why{margin-top:14px;min-height:3em}
 .lines{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:26px 20px;margin-top:24px}
-.lines svg{width:100%;max-width:150px;height:60px;overflow:visible;display:block;color:var(--acc)}
-.lines path{fill:none;stroke:var(--acc);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.lines canvas{width:100%;max-width:150px;height:60px;display:block;color:var(--acc)}
 .lines span{display:block;color:var(--soft);font-size:15px}
 .win{background:var(--win);border-radius:14px;box-shadow:var(--shadow);overflow:hidden;font-size:15px}
 .win>header{display:flex;align-items:center;gap:14px;padding:13px 15px}
@@ -92,7 +90,7 @@ svg path.rb{fill:currentColor;stroke:none}
 .who{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .who button{border:2px solid transparent;background:var(--side);border-radius:13px;padding:14px 8px;display:grid;gap:3px;justify-items:center;font-size:15px}
 .who button[aria-pressed=true]{border-color:var(--acc)}
-.who svg{width:58px;height:26px;overflow:visible}.who path{fill:none;stroke-width:3.2;stroke-linecap:round}
+.who canvas{width:58px;height:26px}
 .who small,.sub{color:var(--soft);font-size:14px}
 .fld{display:grid;gap:5px;align-content:start}.fld>span{font-weight:550}
 .inp{border:1px solid var(--fieldline);background:var(--field);border-radius:9px;min-height:38px;padding:7px 11px;width:100%}
@@ -113,7 +111,7 @@ textarea.inp{min-height:132px;resize:vertical;line-height:1.45}
 .sw[aria-checked=true]{background:var(--tint)}.sw[aria-checked=true]:after{left:19px}
 .prog{height:6px;border-radius:3px;background:var(--fieldline);overflow:hidden;margin-top:7px}.prog i{display:block;height:100%;background:var(--tint)}
 .ready{height:124px;border-radius:14px;display:grid;place-items:center;background:#cf402a}
-.ready svg{width:160px;height:72px;overflow:visible}
+.ready canvas{width:170px;height:72px;margin:0 -5px}
 .sent{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px 24px;font-size:14px}
 .sent ul{margin:4px 0 0;padding:0;list-style:none;display:grid;gap:5px;color:var(--soft)}
 .set{display:grid;grid-template-columns:190px minmax(0,1fr);min-height:560px;margin-top:24px}

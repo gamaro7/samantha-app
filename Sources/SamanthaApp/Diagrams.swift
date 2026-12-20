@@ -7,7 +7,7 @@ package enum Diagrams {
 }
 
 private enum Mark {
-    case form(HerLine.Form)
+    case form(Band.Form)
     case symbol(String)
 }
 
@@ -22,10 +22,7 @@ private struct MarkView: View {
             }
         case .form(let form):
             Canvas { context, size in
-                let scale = min(size.width / 68, size.height / 30)
-                context.translateBy(x: (size.width - 68 * scale) / 2, y: (size.height - 30 * scale) / 2)
-                context.scaleBy(x: scale, y: scale)
-                context.stroke(HerLine.path(form, at: 0.4, level: 0.7), with: .color(Her.ember), style: .init(lineWidth: 3.4, lineCap: .round, lineJoin: .round))
+                Band.draw(in: context, form, at: nil, in: CGRect(origin: .zero, size: size), ink: Her.ember, ground: .white)
             }
         case .symbol(let name):
             Image(systemName: name).font(.system(size: 19, weight: .semibold)).foregroundStyle(Her.ember)

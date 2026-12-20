@@ -6,7 +6,7 @@ import SwiftUI
 struct Pill: Equatable {
     enum Button: String { case stop = "Stop", skip = "Skip", carryOn = "Continue", raiseLimit = "Raise limit", connect = "Connect", changeKey = "Change key", addCredit = "Add credit", aiSettings = "AI Settings", dismiss = "Dismiss", unmute = "Unmute", retry = "Try again", allow = "Allow", otherShortcut = "Choose another" }
 
-    var form: HerLine.Form
+    var form: Band.Form
     var text = LiveText()
     var detail: String?
     var button: Button?
@@ -16,7 +16,7 @@ struct Pill: Equatable {
     var number = 0
     var answerBy: Date?
 
-    init(_ form: HerLine.Form, _ text: String, detail: String? = nil, button: Button? = nil, fraction: Double? = nil) {
+    init(_ form: Band.Form, _ text: String, detail: String? = nil, button: Button? = nil, fraction: Double? = nil) {
         (self.form, self.text, self.detail, self.button, self.fraction) = (form, LiveText(final: text), detail, button, fraction)
     }
 
@@ -70,7 +70,7 @@ struct PillView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
-                HerLine(form: pill.form, level: level).foregroundStyle(accent)
+                HerLine(form: pill.form, ink: accent, level: level)
                 if pill.isTyping { field } else { words }
                 if let button = pill.button {
                     Button(button.rawValue) { press(button) }.buttonStyle(PillButton())

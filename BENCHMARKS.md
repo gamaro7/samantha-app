@@ -95,15 +95,28 @@ Reading every 2 s notices a question, a close or a quit in 1.0 s typical, 2.0 s 
 
 ## 3. Comparisons that set defaults
 
-**How her ribbon is drawn,** 2026-12-20: `ribbon`, 300 frames a run, 3 runs, each frame drawn at 2x. Filled outlines were chosen. Worst 95th percentile a frame, against a budget of 2 ms for the pill and 4 ms for the setup panel:
+**How her ribbon is drawn,** 2026-12-20: `ribbon`, 300 frames a run, 3 runs, each frame drawn at 2x. Filled outlines with a smooth fade were chosen: the ribbon is cut into runs of at most 8 points, and each run is filled with a gradient from the brightness at its start to the brightness at its end, so the fade has no steps. Worst 95th percentile a frame, against a budget of 2 ms for the pill and 4 ms for the setup panel:
 
 | | Pill, 68 × 30 | Setup panel, 169 × 72 |
 |---|---|---|
-| Filled outlines | 0.16 ms | 0.26 ms |
+| Filled outlines, smooth fade | 0.35 ms | 0.44 ms |
+| Filled outlines, brightness in steps | 0.16 ms | 0.26 ms |
 | Strokes a segment at a time, blurred glow | 0.82 ms | 1.30 ms |
 | Empty canvas | 0.08 ms | 0.06 ms |
 
-With every core busy, outlines take 0.39 and 0.66 ms. After 20,000 pill frames a frame takes 0.13 ms, against 0.12 ms in the first thousand, and memory grew 0.05 MB. Zero, 1 × 1 and 4000 × 1800 point areas, held still or at 0, −12.3 s and 1e9 s, draw without a crash.
+With every core busy, the smooth outlines take 0.67 and 1.54 ms. After 20,000 pill frames a frame takes 0.27 ms, as in the first thousand, and memory did not grow. Zero, 1 × 1 and 4000 × 1800 point areas, held still or at 0, −12.3 s and 1e9 s, draw without a crash.
+
+**How her other seven shapes are drawn,** 2026-12-20: `states`, 300 frames a run of each of Listening, Acting, Speaking, Needs you, Paused, Muted and Problem, 3 runs, at 2x in the pill's 68 × 30. Each is a band that is wider and brighter where it faces you, drawn as filled outlines with the same smooth fade. Worst 95th percentile a frame of any shape, against a budget of 2 ms:
+
+| | Worst shape |
+|---|---|
+| Filled outlines, smooth fade | 0.29 ms |
+| Filled outlines, brightness in steps | 0.30 ms |
+| Strokes a segment at a time | 0.26 ms |
+| One stroke of the centre line | 0.16 ms |
+| Empty canvas | 0.10 ms |
+
+A typical frame takes 0.13 to 0.15 ms with the smooth fade and 0.08 to 0.10 ms in steps. With every core busy the worst is 0.55 ms. Drawing the seven in turn for 20,000 frames, a frame takes 0.14 ms at the end as at the start, and memory grew 0.06 MB. Zero, 1 × 1 and 4000 × 1800 point areas, held still or at 0, −12.3 s and 1e9 s, and voice levels of 0, 1, −3, 7 and not a number draw without a crash.
 
 **Tool calls or text commands,** 2026-12-18, `e3e09e5`: 17 requests, 68 tasks each way. Tool calls were chosen.
 
@@ -190,6 +203,7 @@ With every core busy, outlines take 0.39 and 0.66 ms. After 20,000 pill frames a
 | `searching [--times 3] [--ways none,fixed,…] [--tell true]` | Accessibility, Screen Recording, the internet |
 | `requests [--show all]` | Your own history on this Mac |
 | `ribbon [--frames 300] [--runs 3] [--long 20000]` | |
+| `states [--frames 300] [--runs 3] [--long 20000]` | |
 
 - **`talk`** asks 30 spoken questions and times last sound to her first sound, and her own share. The stand-in answers in 0.6 s. `--thinking` is for Claude.
 - **`tasks`** gives her 21 requests on a simulated Mac with WhatsApp, Messages, Safari, System Settings, Notes and Finder, after a week of history and three lessons. `--as both`, the default, is Samantha and Jarvis. `--context long` adds the long conversation and 4 requests only it answers, 25 in all.
@@ -202,6 +216,7 @@ With every core busy, outlines take 0.39 and 0.66 ms. After 20,000 pill frames a
 - **`seeing`** has her press a button by number, click a blue circle and a red square only the picture shows, and press a button on a web page. `--save` keeps the screenshot and a copy marked with the numbers.
 - **`media`** gives her 11 tasks in Tunes, a music player in the dummy app: play from a playlist, search, the third song, next, like, pause, two volumes, two times in a song, and a song dragged onto a playlist. Then 9 on real YouTube in the dummy app's web window, with no account and nothing kept: two times, the middle, four moments found by what is said, volume and pause. Each task runs 3 times unless `--times` says otherwise, counts by what the player logged, and prints her turns against the fewest that would do. `--turns` caps her rounds.
 - **`probe`** opens a test window in Safari, Chrome, Mail, Cursor, Grok Build (Terminal running `grok`), Claude and Grok, writes one marker into each input by direct insert or its own paste, reads it back and deletes it. Claude's and Grok's inputs must be empty. `--dump --app NAME` prints what she reads in that running app, and which menu item each delete key triggers there. `--search` types into a search box with suggestions in a throwaway Chrome, linked by `aria-controls` or `aria-owns`, with and without one highlighted, and says "press delete" as its own instant command, which must edit the text without asking. Then it types into a command box whose highlighted suggestion is "Delete issue" and presses Return, which must ask, and it types a search, clicks a message in another list with a plain mouse event while the suggestions stay open, and presses Delete, which must ask.
-- **`ribbon`** draws her turning ribbon at the pill's size and the setup panel's, at 2x, three ways: an empty canvas, strokes a segment at a time with a blurred glow, and filled outlines. Then it draws the outlines with every core busy, 20,000 pill frames in a row while watching memory, and odd sizes and times.
+- **`ribbon`** draws her turning ribbon at the pill's size and the setup panel's, at 2x, three ways: an empty canvas, strokes a segment at a time with a blurred glow, and filled outlines with a smooth fade. Then it draws the outlines with every core busy, 20,000 pill frames in a row while watching memory, and odd sizes and times.
+- **`states`** draws her seven other shapes at the pill's size, at 2x, four ways: an empty canvas, one stroke of each centre line, strokes a segment at a time with their own width and brightness, and filled outlines with a smooth fade. Then it draws the outlines with every core busy, 20,000 frames going through the shapes in turn while watching memory, and odd sizes, times and voice levels.
 - **`requests`** reads every request you spoke to her, from her history on this Mac, and prints each one the safety gate reads as only a question, with no permission to act. `--show all` prints every request with how it is read. Nothing leaves the Mac.
 - **`searching`** types a search into Tunes, with results after 0, 0.8, 2 and 4 s, and into the test browser's address bar for YouTube, then times each way of waiting for the results: none, a fixed 1.5 s, the Accessibility tree or the picture holding still, with or without a change first, and the picture changing from one taken before the search and then holding still. `--tell true` prints how much of the picture changed at each look.

@@ -34,9 +34,8 @@ final class MenuBarItem: NSObject, NSMenuDelegate {
                 ink = isDark ? NSColor(white: 0, alpha: 0.85) : .white
             }
             let look = Ribbon.Look(thin: 0.8, thick: 1, tall: 1.9), reach = Ribbon.reach(look)
-            for shape in Ribbon.shapes(at: nil, in: CGRect(x: 1.5 - reach, y: 0, width: 21 + 2 * reach, height: 18), look: look) {
-                ink.withAlphaComponent(ink.alphaComponent * shape.level).setFill()
-                NSBezierPath(cgPath: shape.path.cgPath).fill()
+            if let cg = NSGraphicsContext.current?.cgContext {
+                Ribbon.paint(Ribbon.shapes(at: nil, in: CGRect(x: 1.5 - reach, y: 0, width: 21 + 2 * reach, height: 18), look: look), in: cg, ink: ink.cgColor, ground: nil)
             }
             if isMuted {
                 let strike = NSBezierPath()

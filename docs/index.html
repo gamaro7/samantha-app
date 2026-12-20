@@ -171,7 +171,7 @@
         <figure role="img" aria-label="Downloading my ears and voice, with her ribbon turning on coral and two progress bars.">
           <div class="win" inert aria-hidden="true"><header><div class="lights"><i></i><i></i><i></i></div><span class="ttl">Set up Samantha</span></header><div class="body">
             <h3>Downloading my ears and voice</h3>
-            <div class="ready"><svg viewBox="0 0 160 72" aria-hidden="true"><path></path></svg></div>
+            <div class="ready"><canvas aria-hidden="true"></canvas></div>
             <div class="group"><div><span style="flex:1"><span class="lr">Listening<span class="val">Done</span></span><span class="prog" style="display:block"><i style="width:100%"></i></span></span></div>
             <div><span style="flex:1"><span class="lr">Voice<span class="val">145 of 436 MB</span></span><span class="prog" style="display:block"><i style="width:33%"></i></span></span></div></div></div>
             <div class="foot"><div class="steps"><i></i><i></i><i class="on"></i><i></i><i></i></div><button class="b go">Continue in background</button></div></div>
@@ -230,7 +230,7 @@
 
 <script>
 {
-$$('[data-pill]').forEach(e=>{const[state,k]=e.dataset.pill.split(' ');e.innerHTML=S[state].h(k);e.querySelector('svg').dataset.l=S[state].f;if(k)e.style.setProperty('--acc',`var(--c-${k})`)});
+$$('[data-pill]').forEach(e=>{const[state,k]=e.dataset.pill.split(' ');e.innerHTML=S[state].h(k);e.querySelector('canvas').dataset.l=S[state].f;if(k)e.style.setProperty('--acc',`var(--c-${k})`)});
 const fills={who:whoCards,perms:setupPermissions,help:()=>help(false),shapes};
 $$('[data-fill]').forEach(e=>e.innerHTML=fills[e.dataset.fill]());
 $$('.mic').forEach(e=>e.innerHTML=icon(false));
