@@ -276,7 +276,7 @@ public struct ScreenTree: Sendable {
         guard !wanted.isEmpty else { return [] }
         return nodes.indices.filter { index in
             let role = role(index)
-            guard Self.pressable.contains(role) || Self.fields.contains(role) || ["row", "cell", "image"].contains(role) && !label(index).isEmpty else { return false }
+            guard Self.pressable.contains(role) || Self.fields.contains(role) || ["row", "cell", "image", Snapshot.page].contains(role) && !label(index).isEmpty else { return false }
             return Self.matches(wanted, [label(index), shown(index) ?? ""])
         }
     }
