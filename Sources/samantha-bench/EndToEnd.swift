@@ -100,6 +100,12 @@ enum EndToEnd {
         return true
     }
 
+    final class Catcher: NSView {
+        private(set) var downs = 0
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+        override func mouseDown(with event: NSEvent) { downs += 1 }
+    }
+
     nonisolated static func describe(_ outcome: ActionOutcome) -> String {
         switch outcome {
         case .done: "done"
@@ -405,6 +411,50 @@ enum EndToEnd {
             check("nothing happens", fixture.news().isEmpty, "\(fixture.news())")
             try await say("Scroll down.", nil)
             await computer.use(ControlRules())
+        }
+
+        await section("Her own floating panel never takes her click") {
+            try await fixture.front()
+            await fixture.tell("clear")
+            let at = try await spot("Say hello"), pad = try await number("Pad")
+            let root = AXElement.app(fixture.app.processIdentifier)
+            let frames = ["Say hello", "Pad"].compactMap { label in root.firstDescendant { $0.label == label }?.frame }
+            guard frames.count == 2 else { return check("the panel has controls to cover", false, "\(frames)") }
+            let cover = frames[0].union(frames[1]).insetBy(dx: -8, dy: -8), height = NSScreen.screens[0].frame.height
+            let catcher = Catcher()
+            let panel = NSPanel(
+                contentRect: NSRect(x: cover.minX, y: height - cover.maxY, width: cover.width, height: cover.height), styleMask: [.borderless, .nonactivatingPanel],
+                backing: .buffered, defer: false)
+            (panel.level, panel.isOpaque, panel.backgroundColor, panel.contentView, panel.isReleasedWhenClosed) = (.statusBar, false, .systemOrange.withAlphaComponent(0.4), catcher, false)
+            panel.orderFrontRegardless()
+            defer { panel.orderOut(nil) }
+            try await Task.sleep(for: .milliseconds(300))
+            let covered = frames.allSatisfy { NSWindow.windowNumber(at: CGPoint(x: $0.midX, y: height - $0.midY), belowWindowWithWindowNumber: 0) == panel.windowNumber }
+            check("the panel covers both controls", covered)
+            fixture.forget()
+            let pressed = await computer.perform([.click(x: at.x, y: at.y, .left)], for: UserRequest("Say hello"))
+            check("a click by position lands under the panel", await fixture.saw("pressed Say hello"), "\(describe(pressed)) \(fixture.news().suffix(4))")
+            let clicked = await computer.perform([.press(control: pad, .right)], for: UserRequest("Right click the pad"))
+            check("a click by number lands under the panel", await fixture.saw("pad right"), "\(describe(clicked)) \(fixture.news().suffix(4))")
+            check("the panel felt no click", catcher.downs == 0, "\(catcher.downs)")
+            check("the panel catches clicks again after", !panel.ignoresMouseEvents)
+        }
+
+        await section("A control that moved in the list gets its new number") {
+            try await fixture.front()
+            await fixture.tell("clear")
+            let old = try await number("Say hello")
+            await fixture.tell("insert")
+            guard let now = try await computer.look().controls.first(where: { $0.label == "Say hello" })?.number, now != old else {
+                return check("adding a button moves Say hello in the list", false)
+            }
+            fixture.forget()
+            let stale = await computer.perform([.press(control: old)], for: UserRequest("Say hello"))
+            check("the old number gives the new one", describe(stale).contains("is #\(now) now"), describe(stale))
+            check("the old number presses nothing", !fixture.news().contains { $0.hasPrefix("pressed") }, "\(fixture.news())")
+            let pressed = await computer.perform([.press(control: now)], for: UserRequest("Say hello"))
+            check("the new number works", await fixture.saw("pressed Say hello"), "\(describe(pressed)) \(fixture.news().suffix(4))")
+            await fixture.tell("clear")
         }
 
         await section("The dialog behind a button") {

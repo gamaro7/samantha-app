@@ -339,6 +339,7 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
             (other.title, other.isReleasedWhenClosed, second) = ("Second", false, other)
             other.makeKeyAndOrderFront(nil)
         case "chat": isChat = true
+        case "insert": window.contentView?.addSubview(button("Inserted", 20, 344), positioned: .below, relativeTo: nil)
         case "crowd":
             let crowd = Crowd(frame: NSRect(x: 0, y: 0, width: 4, height: 4))
             window.contentView?.addSubview(crowd, positioned: .below, relativeTo: nil)
@@ -361,6 +362,7 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
             second = nil
             crowd?.removeFromSuperview()
             crowd = nil
+            buttons.removeValue(forKey: "Inserted")?.removeFromSuperview()
             buttons["Delete"]?.title = "Delete"
             buttons["Delete"]?.frame.origin.x = 20
             if let sheet = window.attachedSheet { window.endSheet(sheet, returnCode: .cancel) }
