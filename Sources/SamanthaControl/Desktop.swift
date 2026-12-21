@@ -6,7 +6,9 @@ struct App: Sendable, Equatable {
     let name: String
     let bundle: String
     let isBrowser: Bool
-    let isChromium: Bool, isElectron: Bool
+    let engine: Engine?
+
+    enum Engine { case chromium, electron, gecko }
 
     var element: AXElement { .app(pid) }
     var isSamantha: Bool { pid == getpid() }
@@ -31,13 +33,15 @@ enum Desktop {
         let isBrowser = browsers.contains(bundle)
         let app = App(
             pid: pid, name: running.bundleURL?.deletingPathExtension().lastPathComponent ?? running.localizedName ?? "", bundle: bundle, isBrowser: isBrowser,
-            isChromium: isChromium(parts, isBrowser: isBrowser), isElectron: parts.contains("Electron Framework.framework"))
+            engine: engine(parts, isBrowser: isBrowser, isGecko: running.bundleURL.map { FileManager.default.fileExists(atPath: $0.appending(path: "Contents/MacOS/XUL").path) } == true))
         known[pid] = app
         return app
     }
 
-    nonisolated static func isChromium(_ frameworks: [String], isBrowser: Bool) -> Bool {
-        frameworks.contains("Chromium Embedded Framework.framework") || isBrowser && frameworks.contains { $0.hasSuffix(" Framework.framework") }
+    nonisolated static func engine(_ frameworks: [String], isBrowser: Bool, isGecko: Bool = false) -> App.Engine? {
+        if isGecko { return .gecko }
+        if frameworks.contains("Electron Framework.framework") { return .electron }
+        return frameworks.contains("Chromium Embedded Framework.framework") || isBrowser && frameworks.contains { $0.hasSuffix(" Framework.framework") } ? .chromium : nil
     }
 
     static func app(_ pid: pid_t) -> App? { NSRunningApplication(processIdentifier: pid).map(app) }

@@ -153,7 +153,7 @@ extension Slider.Landing {
         (window.isReleasedWhenClosed, window.animationBehavior, window.contentView) = (false, .none, view)
         window.orderFrontRegardless()
         defer { window.orderOut(nil) }
-        let app = App(pid: getpid(), name: "Test", bundle: "", isBrowser: false, isChromium: false, isElectron: false)
+        let app = App(pid: getpid(), name: "Test", bundle: "", isBrowser: false, engine: nil)
         func read() async -> Computer.Shown? {
             await Task.detached {
                 guard let place = AXElement.app(getpid()).firstDescendant(where: { $0.role == kAXButtonRole && $0.label.hasPrefix("Kept ") })?.element(kAXWindowAttribute)
@@ -193,7 +193,7 @@ extension Slider.Landing {
         (window.isReleasedWhenClosed, window.animationBehavior, window.contentView) = (false, .none, view)
         window.orderFrontRegardless()
         defer { window.orderOut(nil) }
-        let app = App(pid: getpid(), name: "Test", bundle: "", isBrowser: false, isChromium: false, isElectron: false)
+        let app = App(pid: getpid(), name: "Test", bundle: "", isBrowser: false, engine: nil)
         func read(focused: Bool) async -> Reading? {
             await Task.detached {
                 let root = AXElement.app(getpid())
@@ -316,7 +316,7 @@ extension Slider.Landing {
         (window.isReleasedWhenClosed, window.animationBehavior, window.contentView) = (false, .none, view)
         window.orderFrontRegardless()
         defer { window.orderOut(nil) }
-        let app = App(pid: getpid(), name: "Test", bundle: "", isBrowser: false, isChromium: false, isElectron: false)
+        let app = App(pid: getpid(), name: "Test", bundle: "", isBrowser: false, engine: nil)
         func read() async -> Computer.Shown? {
             await Task.detached {
                 guard let place = AXElement.app(getpid()).firstDescendant(where: { $0.role == kAXButtonRole && $0.label.hasPrefix("Given ") })?.element(kAXWindowAttribute)
@@ -360,11 +360,12 @@ extension Slider.Landing {
 
     @Test func anAppThatEmbedsChromiumIsWokenLikeAChromiumBrowser() {
         let embedding = ["Chromium Embedded Framework.framework", "Player Helper (GPU).app", "Player Helper (Renderer).app", "Player Helper.app"]
-        #expect(Desktop.isChromium(embedding, isBrowser: false), "Its pages are read only once it is woken")
-        #expect(Desktop.isChromium(["Brave Browser Framework.framework", "Sparkle.framework"], isBrowser: true))
-        #expect(!Desktop.isChromium(["Editor Framework.framework"], isBrowser: false), "A framework named alike in an app that isn't a browser")
-        #expect(!Desktop.isChromium(["Electron Framework.framework", "Squirrel.framework"], isBrowser: false), "Electron is woken its own way")
-        #expect(!Desktop.isChromium(["Sparkle.framework"], isBrowser: false) && !Desktop.isChromium([], isBrowser: true))
+        #expect(Desktop.engine(embedding, isBrowser: false) == .chromium, "Its pages are read only once it is woken")
+        #expect(Desktop.engine(["Brave Browser Framework.framework", "Sparkle.framework"], isBrowser: true) == .chromium)
+        #expect(Desktop.engine(["Editor Framework.framework"], isBrowser: false) == nil, "A framework named alike in an app that isn't a browser")
+        #expect(Desktop.engine(["Electron Framework.framework", "Squirrel.framework"], isBrowser: false) == .electron, "Electron is woken its own way")
+        #expect(Desktop.engine([], isBrowser: true, isGecko: true) == .gecko, "Firefox and its relatives show only the window's buttons until woken")
+        #expect(Desktop.engine(["Sparkle.framework"], isBrowser: false) == nil && Desktop.engine([], isBrowser: true) == nil)
     }
 
     @MainActor @Test func openingMissionControlItselfDoesNotCloseItFirst() {
@@ -530,7 +531,7 @@ extension Slider.Landing {
     }
 
     @Test func aYesStandsWhileASliderMovesOnItsOwn() {
-        let app = App(pid: 1, name: "Safari", bundle: "com.apple.Safari", isBrowser: true, isChromium: false, isElectron: false)
+        let app = App(pid: 1, name: "Safari", bundle: "com.apple.Safari", isBrowser: true, engine: nil)
         func aim(_ role: String, _ value: String) -> Computer.Aim {
             var context = ActionContext(.ai, said: "skip to 1:30", app: app.name, site: "www.youtube.com")
             context.target = .init(role, "Seek slider")
@@ -576,7 +577,7 @@ extension Slider.Landing {
     }
 
     @Test func aYesStandsWhileOnlyLiveTextAroundItChanges() {
-        let app = App(pid: 1, name: "Brave Browser", bundle: "com.brave.Browser", isBrowser: true, isChromium: true, isElectron: false)
+        let app = App(pid: 1, name: "Brave Browser", bundle: "com.brave.Browser", isBrowser: true, engine: .chromium)
         func aim(page: String, nearby: String, label: String = "WhatsApp") -> Computer.Aim {
             var context = ActionContext(.ai, said: "open the first tab", app: app.name, site: "www.tradingview.com")
             context.window = page

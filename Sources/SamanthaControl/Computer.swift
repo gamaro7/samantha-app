@@ -236,7 +236,7 @@ public actor Computer: Hands {
         }
         let focus = element.element(kAXFocusedUIElementAttribute)
         var reading = Reading.window(window, focus: focus)
-        if app.isChromium || app.isElectron, !reading.tree.hasPage {
+        if app.engine != nil, !reading.tree.hasPage {
             wake(app)
             for _ in 0..<12 where !reading.tree.hasPage {
                 try await Task.sleep(for: .milliseconds(120))
@@ -274,8 +274,9 @@ public actor Computer: Hands {
     }
 
     static func wake(_ app: App) {
-        if app.isElectron { app.element.set("AXManualAccessibility", kCFBooleanTrue) }
-        if app.isChromium { app.element.set("AXEnhancedUserInterface", kCFBooleanTrue) }
+        guard let engine = app.engine else { return }
+        let name = engine == .electron ? "AXManualAccessibility" : "AXEnhancedUserInterface"
+        if app.element.bool(name) != true { app.element.set(name, kCFBooleanTrue) }
     }
 
     package static func wake(_ pid: pid_t) async { if let app = await Desktop.app(pid) { wake(app) } }
@@ -480,7 +481,7 @@ public actor Computer: Hands {
             return Aim(action: action, app: app, context: plain(app, request), element: element, point: CGPoint(x: frame.midX, y: frame.midY))
         case .open(let name):
             guard let opening = Opening(name, apps: Array(await Desktop.installed.keys), home: .homeDirectory) else { throw Problem("I can't find “\(name)”.") }
-            let app = await Desktop.front ?? App(pid: 0, name: "", bundle: "", isBrowser: false, isChromium: false, isElectron: false)
+            let app = await Desktop.front ?? App(pid: 0, name: "", bundle: "", isBrowser: false, engine: nil)
             var aim = Aim(action: action, app: app, context: plain(app, request))
             (aim.context.opening, aim.context.isOwn) = (opening, false)
             return aim
@@ -520,7 +521,7 @@ public actor Computer: Hands {
             let (app, element, _) = try control(number)
             return Aim(action: action, app: app, context: plain(app, request), element: element)
         case .circle, .arrow, .clear, .run:
-            let app = await Desktop.front ?? App(pid: 0, name: "", bundle: "", isBrowser: false, isChromium: false, isElectron: false)
+            let app = await Desktop.front ?? App(pid: 0, name: "", bundle: "", isBrowser: false, engine: nil)
             return Aim(action: action, app: app, context: plain(app, request))
         case .find:
             let app = try await frontApp()
