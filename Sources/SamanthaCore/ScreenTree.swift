@@ -119,7 +119,7 @@ public struct ScreenTree: Sendable {
 
     private func isArea(_ index: Int) -> Bool { ["AXWindow", "AXWebArea", "AXApplication"].contains(nodes[index].role) }
 
-    func isWeb(_ index: Int) -> Bool { nodes[index].role == "AXWebArea" || ancestors(index).contains { nodes[$0].role == "AXWebArea" } }
+    public func isWeb(_ index: Int) -> Bool { nodes[index].role == "AXWebArea" || ancestors(index).contains { nodes[$0].role == "AXWebArea" } }
 
     public var hasPage: Bool { nodes.contains { $0.role == "AXWebArea" } }
 

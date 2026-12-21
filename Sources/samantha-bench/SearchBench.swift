@@ -1,119 +1,86 @@
-import CoreGraphics
 import Foundation
-import ImageIO
-import SamanthaControl
 import SamanthaCore
 
 @MainActor
 enum SearchBench {
-    enum Way: String, CaseIterable {
-        case none, fixed, treeStill, treeChange, pictureStill, pictureChange, fromBefore
-    }
-
-    struct Search {
-        let name: String, scene: String, setup: [String], field: (Snapshot.Control) -> Bool, query: String, submits: Bool, result: String
-    }
-
-    static let still = Duration.milliseconds(400), limit = Duration.seconds(4)
-
     static func run(_ options: Options) async throws {
+        let file = options.string("record", "")
+        guard !file.isEmpty else { throw BenchError("Say where to keep the recording: --record FILE") }
         try EndToEnd.needAccessibility()
         try EndToEnd.needScreenRecording()
-        let times = options.int("times", 3), named = options.string("ways", "").split(separator: ",").map(String.init)
-        let ways = named.isEmpty ? Way.allCases : Way.allCases.filter { named.contains($0.rawValue) }
-        let tunes = { (delay: Int) in
-            Search(
-                name: "Tunes, results after \(delay) ms", scene: "music", setup: ["slow \(delay)"], field: { $0.label == "Search" }, query: "Deep Work",
-                submits: false, result: "music results Deep Work")
-        }
-        let searches = [0, 800, 2_000, 4_000].map(tunes) + [
-            Search(
-                name: "YouTube search from the address bar", scene: "youtube", setup: ["watch aqz-KE-bpKQ"], field: { $0.label == "Address" },
-                query: "blender open movie", submits: true, result: "youtube results")
+        try EndToEnd.needSamanthaQuit()
+        let traces = try await SearchRecorder.record(options)
+        try JSONEncoder().encode(traces).write(to: URL(filePath: file))
+    }
+
+    static func replay(_ options: Options) throws {
+        let traces = try options.string("replay", "").split(separator: ",").flatMap { try JSONDecoder().decode([SearchTrace].self, from: Data(contentsOf: URL(filePath: String($0)))) }
+        guard !traces.isEmpty else { throw BenchError("There is nothing in the recording") }
+        let ways: [(name: String, stop: (SearchTrace) -> (at: Double, verdict: Readiness.Verdict))] = [
+            ("no wait", { _ in (0, .ready) }), ("a fixed 1.5 s", { _ in (1_500, .ready) }), ("a fixed 4 s", { _ in (4_000, .ready) }),
+            ("changed, then still", { ($0.stillAfterChange, .ready) }), ("until the app says loaded", { ($0.loadedAt, .ready) }), ("her way", { $0.settled }),
         ]
-        for search in searches {
-            let fixture = try await EndToEnd.Fixture(scene: search.scene, isBrowser: search.scene == "youtube")
-            defer { fixture.end() }
-            print("\n\(search.name)")
-            for way in ways {
-                var found = 0, waited: [Duration] = []
-                for _ in 0..<times {
-                    try await fixture.front()
-                    await fixture.tell("clear")
-                    for order in search.setup { guard await fixture.tell(order, within: .seconds(90)) else { throw BenchError("The page wasn't ready: \(order)") } }
-                    let computer = Computer(), request = UserRequest("Search for \(search.query)")
-                    let seen = try await computer.look()
-                    guard let field = seen.controls.first(where: search.field) else { throw BenchError("No search box in \(search.name)") }
-                    let before = try await Shade(computer.photograph(longEdge: 320).jpeg)
-                    let steps: [Action] = [.type(control: field.number, text: search.query)] + (search.submits ? [.key(KeyCombo([], "return"))] : [])
-                    guard case .done = await computer.perform(steps, for: request) else { throw BenchError("The search wasn't typed in \(search.name)") }
-                    let start = ContinuousClock.now
-                    try await settle(way, computer, before: before, isTold: options.string("tell", "") == "true")
-                    waited.append(.now - start)
-                    if await fixture.saw(search.result, within: .zero) { found += 1 }
-                    _ = await fixture.saw(search.result, within: .seconds(8))
-                }
-                let median = waited.sorted()[waited.count / 2]
-                print(String(format: "  %-14@ %d of %d found, waited %5.2f s median, %5.2f s longest", way.rawValue, found, times, median.milliseconds / 1_000, waited.max()!.milliseconds / 1_000))
+        for (name, stop) in ways {
+            var waits: [Double] = [], right = 0, known = 0
+            for trace in traces {
+                let (at, verdict) = stop(trace), isRight = trace.isRight(at, verdict)
+                if isRight { right += 1 } else if verdict != .ready { known += 1 }
+                if isRight, let ready = trace.readyAt { waits.append(at - ready) }
+                guard name == "her way" else { continue }
+                print(
+                    "  \(isRight ? "ok   " : "early") \(trace.name)\(trace.isKeptOut ? " (kept out)" : ""): results at \(trace.readyAt.map { "\(Int($0)) ms" } ?? "no time"), went on at \(Int(at)) ms, \(verdict)"
+                )
             }
+            waits.sort()
+            print(
+                "\(name): \(right) of \(traces.count) right, \(known) early but told so, then \(Int(waits.isEmpty ? 0 : waits[waits.count / 2])) ms longer than needed typically, \(Int(waits.last ?? 0)) ms at most")
         }
     }
+}
 
-    static func settle(_ way: Way, _ computer: Computer, before: Shade, isTold: Bool) async throws {
-        switch way {
-        case .none: return
-        case .fixed: try await Task.sleep(for: .milliseconds(1_500))
-        case .treeStill: try await quiet(afterChange: false) { try await computer.look().text }
-        case .treeChange: try await quiet(afterChange: true) { try await computer.look().text }
-        case .pictureStill: try await quiet(afterChange: false) { try await computer.photograph(longEdge: 320).jpeg }
-        case .pictureChange: try await quiet(afterChange: true) { try await computer.photograph(longEdge: 320).jpeg }
-        case .fromBefore:
-            let end = ContinuousClock.now + limit, start = ContinuousClock.now
-            var last = before, since = ContinuousClock.now
-            while .now < end {
-                let now = try await Shade(computer.photograph(longEdge: 320).jpeg)
-                let (fromBefore, fromLast) = (now.change(from: before), now.change(from: last))
-                if isTold { print(String(format: "    %4.0f ms: %.4f from before, %.4f from last", (ContinuousClock.now - start).milliseconds, fromBefore, fromLast)) }
-                if fromLast > Shade.still || fromBefore < Shade.moved { since = .now }
-                if .now - since >= Shade.settled { return }
-                last = now
-                try await Task.sleep(for: .milliseconds(100))
-            }
-        }
+extension SearchTrace {
+    var readyAt: Double? {
+        guard !hangs else { return nil }
+        guard let index = looks.lastIndex(where: { $0.toEnd > 0.15 }) else { return 0 }
+        return index + 1 < looks.count ? looks[index + 1].at : nil
     }
 
-    struct Shade {
-        static let moved = 0.015, still = 0.002, settled = Duration.milliseconds(300)
-        let pixels: [UInt8]
-
-        init(_ jpeg: Data) throws {
-            guard let source = CGImageSourceCreateWithData(jpeg as CFData, nil), let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { throw BenchError("The picture can't be read") }
-            var pixels = [UInt8](repeating: 0, count: image.width * image.height)
-            let drawn = pixels.withUnsafeMutableBytes { room in
-                CGContext(data: room.baseAddress, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
-                    .map { $0.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height)); return true } ?? false
-            }
-            guard drawn else { throw BenchError("The picture can't be read") }
-            self.pixels = pixels
-        }
-
-        func change(from other: Shade) -> Double {
-            guard other.pixels.count == pixels.count, !pixels.isEmpty else { return 1 }
-            return Double(zip(pixels, other.pixels).count { abs(Int($0) - Int($1)) > 8 }) / Double(pixels.count)
-        }
+    var live: String {
+        let at = wentOnAt ?? 0, isRight = isRight(at, told == nil ? .ready : .unchanged)
+        return "  \(isRight ? "ok   " : told == nil ? "early" : "told ") \(name): results at \(readyAt.map { "\(Int($0)) ms" } ?? "no time"), went on at \(Int(at)) ms\(told.map { ", told: \($0)" } ?? "")"
     }
 
-    private static func quiet<Seen: Equatable>(afterChange: Bool, _ read: () async throws -> Seen) async throws {
-        let end = ContinuousClock.now + limit
-        var last = try await read(), since = ContinuousClock.now, hasChanged = !afterChange
-        while .now < end {
-            try await Task.sleep(for: .milliseconds(100))
-            let seen = try await read()
-            if seen != last {
-                (last, since, hasChanged) = (seen, .now, true)
-            } else if hasChanged, .now - since >= still {
-                return
-            }
+    private var length: Double { looks.last?.at ?? 0 }
+
+    var stillAfterChange: Double {
+        var movedAt = 0.0
+        for look in looks {
+            if look.fromLast > 0.004 || look.fromBefore < 0.015 { movedAt = look.at }
+            if look.at - movedAt >= 300 { return look.at }
         }
+        return length
+    }
+
+    var loadedAt: Double { reads.first { $0.isLoading == false && $0.new > 4 }.map { $0.at + $0.took } ?? length }
+
+    var settled: (at: Double, verdict: Readiness.Verdict) {
+        var readiness = Readiness(.sure)
+        for look in looks {
+            let read = reads.last { $0.at + $0.took <= look.at }
+            let verdict = readiness.judge(
+                .init(at: look.at, fromBefore: look.fromBefore, fromLast: look.fromLast, flatness: look.flat), hasNewText: { (read?.new ?? 0) >= Readiness.newText },
+                isLoading: { sight in
+                    guard let read else { return false }
+                    return read.isLoading == true || sight.hasChanged && isPage && read.isLoading == nil || sight.isBlank && read.bars > 0
+                })
+            if verdict != .wait { return (look.at, verdict) }
+        }
+        return (length, .wait)
+    }
+
+    func isRight(_ at: Double, _ verdict: Readiness.Verdict) -> Bool {
+        guard let readyAt else { return verdict != .ready }
+        if let read = reads.last(where: { $0.at + $0.took <= at }), read.new >= 10, read.toEnd >= 0.85 { return true }
+        return at >= readyAt - 150 && looks.last { $0.at <= at }?.toEnd ?? 1 <= 0.25
     }
 }

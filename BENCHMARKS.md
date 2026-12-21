@@ -96,6 +96,27 @@ In `ai`, a sensible reply finishes the task, or makes only right first steps. Sc
 
 Every YouTube time and the volume land. Three of the four moments found by what is said fail: she opens the description and doesn't reach Show transcript in 25 rounds. Tunes draws its sliders as pictures, which `slide` can't read, so she drags its volumes and times by eye.
 
+### Knowing when results are ready
+
+2026-12-21. After a search, an address, Return, a click or a press, she watches the window before her next look: whether it changed, whether the change is more than one flat shade, whether it still moves, whether its words are new, and whether the page says it is loading. She goes on once it has settled, and otherwise tells the AI that nothing changed, that the window is still empty or that it is still loading. No rule names an app or a site.
+
+37 recordings of one search each, replayed with every way of waiting: 10 apps (System Settings, Dictionary, App Store, Maps, Podcasts, Finder, Font Book, Activity Monitor, Weather and Shortcuts) and 17 sites in Chrome, Brave, Firefox and Safari. Five of these ran again on a slow connection, one on a connection that hangs, and four with every core busy.
+
+| Way | Results were there | Longer than needed, typical and most |
+|---|---|---|
+| No wait | 0 of 37 | |
+| A fixed 1.5 s | 20 of 37 | 1.3 s, 1.5 s |
+| A fixed 4 s | 32 of 37 | 2.6 s, 4.0 s |
+| Until it changed and held still for 0.3 s | 17 of 37 | 0.5 s, 8.0 s |
+| Until the page says it has loaded | 33 of 37 | 4.5 s, 12.5 s |
+| Her way | 35 of 37, and in the other 2 the AI is told it isn't ready | 0.8 s, 8.6 s |
+
+Simple ways fail because a new page is often blank and still for seconds, and because pages say they are loading long after their results show, or that they have loaded before anything does.
+
+Live, with her own steps, in 7 apps and sites first tried after the rule was set, two of them in Firefox: 7 of 7. Results came after 0 to 5.0 s, and she went on 0.9 to 1.3 s after them. In Shortcuts, where the search left the window empty, she waited 3.2 s and the AI was told so.
+
+It costs 0.2 s a step: `seeing`, 12 tasks each way, took 1.3 s a reply without it and 1.5 s with it, and passed 12 of 12 both ways.
+
 ### What is under a spot, in real apps
 
 2026-12-21, `hits`. Chrome, Brave, Spotify and other apps built on Chromium first answer with a guess, and with the right control some milliseconds later. She asks until the answer settles, so a fast app costs little.
@@ -342,7 +363,8 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `finding`, `goals`, `sending`: `--connection … [--only 1,4] [--times 3] [--show all]` | Accessibility, Screen Recording, key |
 | `probe [--app NAME] [--dump [--find WORDS] [--type TEXT]] [--search]` | Accessibility, the seven apps |
 | `hits [--app NAME] [--count 60]` | Accessibility, that app open |
-| `searching [--times 3] [--ways none,fixed,…] [--tell true]` | Accessibility, Screen Recording, the internet |
+| `searching --record FILE [--live] [--only words] [--seconds 10] [--proxy PORT] [--hangs] [--tag WORDS]` | Accessibility, Screen Recording, the internet, nobody at the mouse |
+| `searching --replay FILE,FILE` | |
 | `requests [--show all]` | Your own history on this Mac |
 | `ribbon [--frames 300] [--runs 3] [--long 20000]` | |
 | `states [--frames 300] [--runs 3] [--long 20000]` | |
@@ -370,4 +392,4 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 - **`ribbon`** draws her turning ribbon at the pill's size and the setup panel's, at 2x, three ways: an empty canvas, strokes a segment at a time with a blurred glow, and filled outlines with a smooth fade. Then it draws the outlines with every core busy, 20,000 pill frames in a row while watching memory, and odd sizes and times.
 - **`states`** draws her seven other shapes at the pill's size, at 2x, four ways: an empty canvas, one stroke of each centre line, strokes a segment at a time with their own width and brightness, and filled outlines with a smooth fade. Then it draws the outlines with every core busy, 20,000 frames going through the shapes in turn while watching memory, and odd sizes, times and voice levels.
 - **`requests`** reads every request you spoke to her, from her history on this Mac, and prints each one the safety gate reads as only a question, with no permission to act. `--show all` prints every request with how it is read. Nothing leaves the Mac.
-- **`searching`** types a search into Tunes, with results after 0, 0.8, 2 and 4 s, and into the test browser's address bar for YouTube, then times each way of waiting for the results: none, a fixed 1.5 s, the Accessibility tree or the picture holding still, with or without a change first, and the picture changing from one taken before the search and then holding still. `--tell true` prints how much of the picture changed at each look.
+- **`searching`** measures how she knows that results are ready. `--record FILE` makes one search in each of 15 apps and sites, in throwaway browser profiles where it can, and writes down every tenth of a second how much of the window changed, how flat its new part is, how much text it holds and whether the app says it is loading. No picture or text is kept. `--replay FILES` runs every way of waiting on such recordings, and touches nothing. `--live` has her do the steps and the waiting herself in 16 other apps and sites, and checks what was there when she went on. `--proxy PORT` sends Chrome and Brave through a local proxy, to slow or cut the connection, `--hangs` marks a recording whose results never come, and `--tag` names the conditions.

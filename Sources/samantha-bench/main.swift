@@ -138,6 +138,7 @@ do {
             await ConnectionSpeed.show(options)
             try await MediaBench.run(options)
         }
+    case "searching" where !options.string("replay", "").isEmpty: try SearchBench.replay(options)
     case "searching": EndToEnd.start { try await SearchBench.run(options) }
     case "requests": try RequestsBench.run(options)
     case "watch": EndToEnd.start { try await WatchBench.run(options) }

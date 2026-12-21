@@ -619,6 +619,7 @@ struct GuardedHands: Hands {
     private func refusal() async -> String? { await missing().map { "Allow \($0.rawValue) in System Settings first." } }
 
     func place() async -> String { await computer.place() }
+    func settle() async -> String? { await computer.settle() }
     func look() async throws -> Snapshot {
         if let refusal = await refusal() { throw Problem(refusal) }
         return try await computer.lookAhead()

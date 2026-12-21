@@ -886,6 +886,8 @@ public actor Session {
         shown = nil
         let started = ContinuousClock.now
         waited = .zero
+        if !now.rounds.isEmpty, let unsettled = await hands.settle() { now.results.append(unsettled) }
+        guard reply?.id == id else { return .gone }
         let place = await hands.place()
         var screen = place + "\n" + Snapshot.unread, picture: Photograph?, failure: String?
         pictured = nil

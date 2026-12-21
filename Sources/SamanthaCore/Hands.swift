@@ -4,6 +4,7 @@ public protocol Hands: Sendable {
     func prepare() async
     func answer() async -> AssistantAnswer?
     func place() async -> String
+    func settle() async -> String?
     func look() async throws -> Snapshot
     func photograph(longEdge: Int) async throws -> Photograph
     func perform(_ command: InstantCommand, for request: UserRequest) async -> ActionOutcome
@@ -12,6 +13,7 @@ public protocol Hands: Sendable {
 
 extension Hands {
     public func prepare() async {}
+    public func settle() async -> String? { nil }
     public func answer() async -> AssistantAnswer? { nil }
 }
 

@@ -185,7 +185,7 @@ enum AppProbe {
         print("find \(words) again:\n\(now)")
     }
 
-    private static func box(_ line: Substring) -> Int? {
+    static func box(_ line: Substring) -> Int? {
         let words = line.split(separator: "\"", maxSplits: 1).first?.split(separator: " ") ?? []
         guard let first = words.first, first.hasPrefix("#"), let number = Int(first.dropFirst()) else { return nil }
         return ActionContext.Target(words.dropFirst().joined(separator: " "), "").isText ? number : nil
@@ -282,7 +282,9 @@ enum AppProbe {
         try shell("/usr/bin/open", "-a", app, folder.appending(path: "page.html").path)
     }
 
-    private static func shell(_ command: String, _ arguments: String...) throws {
+    private static func shell(_ command: String, _ arguments: String...) throws { try shell(command, arguments) }
+
+    static func shell(_ command: String, _ arguments: [String]) throws {
         let process = Process()
         process.executableURL = URL(filePath: command)
         process.arguments = arguments

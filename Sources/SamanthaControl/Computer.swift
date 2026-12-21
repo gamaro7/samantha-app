@@ -56,7 +56,7 @@ public actor Computer: Hands {
 
     var gate = SafetyGate()
     let fingers = Fingers()
-    private var shown: Shown?
+    private(set) var shown: Shown?
     private var found: [AXElement] = []
     private var given: [Int: AXElement] = [:]
     private var sent: (request: UUID, conversations: Set<String>)?
@@ -66,6 +66,7 @@ public actor Computer: Hands {
     private var early: (app: App, at: ContinuousClock.Instant, reading: Task<Shown?, Never>)?
     private var isShownEarly = false
     var watch: AnswerWatch?
+    var expected: Expected?
     let isAssistant: @Sendable (String) -> Bool
     private let draw: @Sendable ([Mark]) async -> Void
     private var numbers: [Mark] = [], lesson: [Mark] = [], target: Mark?
@@ -175,9 +176,9 @@ public actor Computer: Hands {
         try await Task.sleep(for: .milliseconds(400))
     }
 
-    private static func neverLooked(_ app: App) -> Problem { Problem("\(app.name) is an app I never look at.") }
+    static func neverLooked(_ app: App) -> Problem { Problem("\(app.name) is an app I never look at.") }
 
-    private func isNeverSeen(_ app: App) -> Bool {
+    func isNeverSeen(_ app: App) -> Bool {
         ScreenCapture.passwordManagers.union(gate.rules.neverSeen).contains { ScreenCapture.belongs(app.bundle, to: $0) }
     }
 
@@ -281,7 +282,7 @@ public actor Computer: Hands {
 
     package static func wake(_ pid: pid_t) async { if let app = await Desktop.app(pid) { wake(app) } }
 
-    private func frontApp() async throws -> App {
+    func frontApp() async throws -> App {
         guard let app = await Desktop.front else { throw Problem("No app is in front.") }
         return app
     }
@@ -776,6 +777,7 @@ public actor Computer: Hands {
         default: break
         }
         defer { early = nil }
+        await expect(aim, request)
         let sends = gate.sends(aim.action, aim.context), wasOff = Self.isOff(aim.element)
         let box = sends ? messageBox(aim) : Self.takesBox(aim) ? Self.filledBox(typedInto) : nil
         switch aim.action {

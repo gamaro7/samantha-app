@@ -1,0 +1,61 @@
+import SamanthaCore
+import Testing
+
+@Suite struct ReadinessTests {
+    private struct Screen { let from: Double, before: Double, flatness: Double, isMoving: Bool, isLoading: Bool; var hasNewText = false }
+
+    private static func same(_ from: Double, loading: Bool = false) -> Screen { Screen(from: from, before: 0, flatness: 0, isMoving: false, isLoading: loading) }
+    private static func slight(_ from: Double, newText: Bool = false) -> Screen {
+        Screen(from: from, before: 0.03, flatness: 0.6, isMoving: false, isLoading: false, hasNewText: newText)
+    }
+
+    private static func blank(_ from: Double, loading: Bool = false) -> Screen { Screen(from: from, before: 0.95, flatness: 0.96, isMoving: false, isLoading: loading) }
+    private static func full(_ from: Double, moving: Bool = false, loading: Bool = false) -> Screen {
+        Screen(from: from, before: 0.6, flatness: 0.4, isMoving: moving, isLoading: loading)
+    }
+
+    private func ends(_ hope: Readiness.Hope, _ screens: [Screen]) -> (verdict: Readiness.Verdict, at: Double) {
+        var readiness = Readiness(hope), last: Double?
+        for at in stride(from: 0.0, through: 20_000, by: 100) {
+            let index = screens.lastIndex { $0.from <= at }!, now = screens[index]
+            let verdict = readiness.judge(
+                .init(at: at, fromBefore: now.before, fromLast: now.isMoving || last != nil && last != now.from && now.before > 0.04 ? 0.5 : 0, flatness: now.flatness),
+                hasNewText: { now.hasNewText }, isLoading: { _ in now.isLoading })
+            if verdict != .wait { return (verdict, at) }
+            last = now.from
+        }
+        return (.wait, .infinity)
+    }
+
+    @Test(arguments: [100.0, 800, 2_000, 6_000, 9_000]) func goesOnSoonAfterTheResultsAppearHoweverLateTheyAre(_ late: Double) {
+        #expect(ends(.sure, [Self.same(0), Self.blank(100, loading: true), Self.full(late + 100)]) == (.ready, late + 600))
+    }
+
+    @Test func anEmptyPageThatHoldsStillIsNotReady() {
+        #expect(ends(.sure, [Self.blank(0), Self.full(2_500)]) == (.ready, 3_000))
+        #expect(ends(.sure, [Self.blank(0)]) == (.empty, 3_000), "Nothing says it is loading")
+        #expect(ends(.sure, [Self.blank(0, loading: true)]) == (.loading, 10_000), "A connection that hangs ends at a limit")
+    }
+
+    @Test func aPageThatNeverStopsLoadingOrMovingDoesNotHoldHerUp() {
+        #expect(ends(.sure, [Self.full(0, loading: true)]) == (.partial, 1_000), "She goes on, and knows more may come")
+        #expect(ends(.sure, [Self.full(0, moving: true)]) == (.ready, 3_000), "A video plays in it")
+    }
+
+    @Test func aStepThatMayChangeNothingHardlyWaits() {
+        #expect(ends(.maybe, [Self.same(0)]) == (.ready, 300))
+        #expect(ends(.maybe, [Self.same(0, loading: true), Self.full(1_500)]) == (.ready, 1_800), "The page says a link is loading")
+        #expect(ends(.maybe, [Self.same(0, loading: true)]) == (.ready, 3_000))
+    }
+
+    @Test func aSmallChangeCountsOnlyWhenItsWordsAreNew() {
+        #expect(ends(.sure, [Self.slight(0)]) == (.unchanged, 3_000), "Only a toolbar changed, the old page is still there")
+        #expect(ends(.sure, [Self.slight(0), Self.slight(1_200, newText: true)]) == (.ready, 1_200), "A list of small text was filtered")
+        #expect(ends(.maybe, [Self.slight(0)]).verdict == .ready)
+    }
+
+    @Test func aSearchThatShowsNothingIsToldAsUnchanged() {
+        #expect(ends(.sure, [Self.same(0)]) == (.unchanged, 3_000))
+        #expect(ends(.sure, [Self.same(0, loading: true), Self.full(7_000)]) == (.ready, 7_500))
+    }
+}

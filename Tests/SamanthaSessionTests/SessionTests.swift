@@ -102,6 +102,9 @@ private struct Stage {
             return screen
         }
         func cantRead() { canRead = false }
+        private var unsettled: [String?] = []
+        func willSettle(_ notes: [String?]) { unsettled = notes }
+        func settle() -> String? { unsettled.isEmpty ? nil : unsettled.removeFirst() }
         private var isChanging = false, isRewording = false, isFocusing = false
         func changeScreenEachStep() { isChanging = true }
         func changeOnlyTheTextEachStep() { isRewording = true }
@@ -578,6 +581,15 @@ private struct Stage {
             await stage.until("the answer") { await stage.mouth.sentences == ["Made a note."] }
             #expect(await stage.hands.lines == done, "\(script)")
         }
+    }
+
+    @Test func sheIsToldWhenTheScreenIsNotReadyAfterAStep() async {
+        let stage = Stage(["press #1", "wait 10", #"done "Found it.""#])
+        await stage.hands.willSettle(["It is still loading.", nil])
+        await stage.session.typed("Use the button on this page that greets me")
+        await stage.until("the answer") { await stage.mouth.sentences == ["Found it."] }
+        let asked = await stage.script.asked.map(\.text)
+        #expect(asked.count == 3 && !asked[0].contains("still loading") && asked[1].contains("It is still loading."), "Asked before the first step there is nothing to wait for")
     }
 
     @Test func aNearbyClickOrALookOrAWaitInBetweenIsStillARepeat() async {

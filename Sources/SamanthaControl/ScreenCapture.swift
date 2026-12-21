@@ -15,6 +15,7 @@ public enum ScreenCapture {
         ("NordPass", ["com.nordpass.macos.NordPass"]), ("Proton Pass", ["me.proton.pass.electron"]), ("Strongbox", ["com.markmcguill.strongbox.mac"]),
         ("RoboForm", ["com.roboform.roboform-mac"]),
     ]
+    private static let browserBars: CGFloat = 120
     static let passwordManagers = Set(passwordManagerApps.flatMap(\.bundles))
 
     public static var isAllowed: Bool { CGPreflightScreenCaptureAccess() }
@@ -22,6 +23,20 @@ public enum ScreenCapture {
     private static let notAllowed = Problem("I need Screen Recording in System Settings before I can look at the screen.")
 
     package static func belongs(_ bundle: String, to app: String) -> Bool { bundle == app || bundle.hasPrefix(app + ".") }
+
+    package static func shade(of app: pid_t, showing area: CGRect, isBrowser: Bool, longEdge: Int = 320) async throws -> Shade {
+        guard isAllowed else { throw notAllowed }
+        let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
+        let windows = content.windows.filter { $0.owningApplication?.processID == app && $0.windowLayer == 0 }
+        guard let window = windows.first(where: { $0.frame == area }) ?? windows.max(by: { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }) else {
+            throw Problem("There is no window to look at.")
+        }
+        let map = ScreenMap(area: window.frame, scale: 1, longEdge: longEdge), how = SCStreamConfiguration()
+        (how.width, how.height, how.showsCursor) = (map.width, map.height, false)
+        let image = try await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(desktopIndependentWindow: window), configuration: how)
+        let bars = isBrowser ? min(Int(browserBars / window.frame.height * CGFloat(map.height)), map.height / 2) : 0
+        return try Shade(image.cropping(to: CGRect(x: 0, y: bars, width: map.width, height: map.height - bars)) ?? image)
+    }
 
     static func take(showing area: CGRect, longEdge: Int, hidden: Set<String> = []) async throws -> Picture {
         guard isAllowed else { throw notAllowed }

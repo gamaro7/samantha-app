@@ -4,7 +4,7 @@ import SamanthaCore
 
 public struct Reading: Sendable {
     public private(set) var tree = ScreenTree()
-    private(set) var elements: [AXElement] = []
+    package private(set) var elements: [AXElement] = []
     private var indexes: [AXElement: Int] = [:]
     var isWhole: Bool { tree.isWhole }
     var window: AXElement? { tree.nodes.firstIndex { $0.role == kAXWindowRole }.map { elements[$0] } }
