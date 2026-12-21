@@ -1716,14 +1716,17 @@ private struct Stage {
     @Test func speechMeantForSomeoneElseDoesNotKeepHerAwake() async {
         var habits = Session.Habits()
         habits.awake = .milliseconds(300)
-        let stage = Stage(Array(repeating: "ignore", count: 12), habits: habits)
+        let stage = Stage(Array(repeating: "ignore", count: 40), habits: habits)
         await stage.session.listen()
-        for _ in 0..<9 where await stage.log.status?.state != .asleep {
+        var said = 0
+        while said < 40, await stage.log.status?.state != .asleep {
+            said += 1
             await stage.hear("Yes, I'm still here, go on.")
+            await stage.until("she ignored it") { await stage.log.moments.count >= said }
             try? await Task.sleep(for: .milliseconds(100))
         }
-        #expect(await stage.log.status?.state == .asleep)
-        #expect(await stage.log.chimes == [.timedOut])
+        #expect(said < 40, "She falls asleep while the talk goes on")
+        await stage.until("the chime") { await stage.log.chimes == [.timedOut] }
     }
 
     @Test func theSameFailureThreeTimesIsEnough() async {

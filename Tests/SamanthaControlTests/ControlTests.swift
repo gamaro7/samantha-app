@@ -580,8 +580,8 @@ extension Slider.Landing {
         let link = folder.appending(path: "grok")
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: URL(filePath: "/bin/sleep"))
         let script = folder.appending(path: "codex.py")
-        try "import time; time.sleep(30)".write(to: script, atomically: true, encoding: .utf8)
-        for (program, arguments, name) in [(link, ["30"], "grok"), (URL(filePath: "/usr/bin/env"), ["python3", script.path], "codex")] {
+        try "import time; time.sleep(120)".write(to: script, atomically: true, encoding: .utf8)
+        for (program, arguments, name) in [(link, ["120"], "grok"), (URL(filePath: "/usr/bin/env"), ["python3", script.path], "codex")] {
             let process = Process()
             (process.executableURL, process.arguments) = (program, arguments)
             try process.run()
