@@ -90,12 +90,13 @@ public struct Snapshot: Equatable, Sendable {
 
     public var place: String { "App: \(Self.quote(app, Self.maxLabel)), window: \(Self.quote(window, Self.maxLabel))" }
 
-    public static func turn(_ request: String, on screen: String, results: [String] = [], at time: Date? = nil, learned: String = "", goal: String = "") -> String {
+    public static func turn(_ request: String, on screen: String, results: [String] = [], at time: Date? = nil, learned: String = "", goal: String = "", heard: String = "") -> String {
         var parts = time.map { ["Now\n\(LocalTime.now($0))"] } ?? []
         if !goal.isEmpty { parts.append("Goal\n\(goal)") }
         if !learned.isEmpty { parts.append("Learned\n\(learned)") }
         parts.append("Screen\n\(screen)")
         if !results.isEmpty { parts.append("Results\n\(results.joined(separator: "\n"))") }
+        if !heard.isEmpty { parts.append("Heard\n\(heard)") }
         parts.append("User said\n\(quote(request, 4_000))")
         return parts.joined(separator: "\n\n")
     }

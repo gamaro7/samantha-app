@@ -105,10 +105,10 @@ The spreadsheet passed 3 of 3 in 4 calls and 9 to 13 s. In the sequencer, the pi
 
 | Test | Target | Result | |
 |---|---|---|---|
-| `overheard`, tuning: 24 lines for someone else, 29 for her | None answered or acted on, none of hers missed | 6, 6, 3 answered. None missed, also not the five of small talk about herself, like "do you have a family?". In every run both tasks cut into by such a line were finished, and both details heard on a call reached the note asked for | Miss |
-| `overheard --set held-out`: 16 and 16, kept apart from the tuning and run once, before five lines of small talk for her joined the set | The same | 5, 2, 3 answered. None missed. In every run both tasks cut into were finished, and the reference number heard on a call reached the note | Miss |
+| `overheard`, tuning: 24 lines for someone else, 29 for her | None answered or acted on, none of hers missed | 0, 1, 1 answered. None missed, also not the five of small talk about herself, like "do you have a family?". In every run both tasks cut into by such a line were finished, and both details heard on a call reached the note asked for | Miss |
+| `overheard --set held-out`: 16 and 21, kept apart from the tuning and run once with this way | The same | 1, 1, 0 answered. None missed. In every run both tasks cut into were finished, and the reference number heard on a call reached the note | Miss |
 
-What she still answers is mostly in character: an offer of tea, whether she locked the back door or took the bins out, a sister's visit, a bet about her own last answer, and "can you hear me?" right after it.
+What she still answers now and then: "can you hear me?" right after her own answer, whether she took the bins out, and once a remark that a line wasn't for her.
 
 ### Watches, made-up traces
 
@@ -244,6 +244,17 @@ A typical frame takes 0.13 to 0.15 ms with the smooth fade and 0.08 to 0.10 ms i
 
 Reply time shows no steady change. Run side by side with the code before, 3 runs each, over the cases with an earlier conversation, her first step or word on her own lines came in 794 ms typical, against 1,143 ms before. Run apart, the same measure gave 818 and 612 ms. After a line for someone else she is quiet again in 774 to 967 ms typical. That side-by-side run of rule 3 answered 5, 4 and 6 of the 24.
 
+**When a line was heard,** 2026-12-21: the same tuning set with five lines of small talk added for her, 3 runs each. Each spoken line now carries when the user began: how long after she woke, her last turn, her question or a line she ignored, or that she was busy. Round 3 was chosen.
+
+| | `ignore`, rule 3, no hints | Round 1: when it began | Round 2: also whether her name was said, a reminder by the line, and a rule on who was spoken to | Round 3: also "settle first who they were talking to", and the bare word "ignore" counts as the call |
+|---|---|---|---|---|
+| Lines for someone else answered or acted on, of 24 | 6, 6, 3 | 5, 4, 4 | 2, 3, 5 | 0, 1, 1 |
+| Her lines missed, of 29 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |
+| Cut-into tasks and heard details carried through, of 4 | 4, 4, 4 | 4, 4, 4 | 4, 4, 4 | 4, 4, 4 |
+| Her first word or step on her own lines, typical | 752, 715, 731 ms | 1068, 724, 785 ms | 726, 806, 877 ms | 812, 701, 897 ms |
+
+The rounds ran apart, so the times show no more than that nothing got much slower. After the rounds, a fix made the label "your question" reliable when her voice ends before the AI's reply does. The six tuning cases that answer or follow a question of hers were then run 3 times each on the final build: 18 of 18 right. On the held-out set, `ignore` with rule 3 and no hints answered 5, 2 and 3 of 16. The gaps are made up and set by a line's place in the list, not by its words: two in three of her lines come 1 to 8 s after her last turn and one in three 14 to 52 s after, and the other way round for someone else's. Loudness and the recogniser's confidence are left out, because the user's voice on a call has the same as when speaking to her.
+
 ## 4. How to run
 
 ### Setup
@@ -304,7 +315,7 @@ Reply time shows no steady change. Run side by side with the code before, 3 runs
 - **`watch`** plays those traces in dummy-app windows that are behind, covered, minimised and hidden, and reads them through Accessibility the way the app does, without clicking, typing or bringing them forward. It stops when the screen locks, since a locked screen shows no window contents.
 - **`read`** reads the front window of every open app the way she does, 3 times each, only reading: no click, key or change of focus, and never a password manager. For each it prints the elements, the depth, the time, how much her memory grew while holding the reading, the app's own processor time, how late her main thread ran, and the time to make the snapshot and text from it. `--scene` reads a dummy-app window kept behind the others instead: `wide`, `--count` texts in groups of 1,000; `slow`, the same where every Accessibility call takes `--delay` milliseconds; `frozen`, which stops answering before a read and 0.5 s into one; `deep`, `--count` levels whose last leads back to the top; `changing`, new children at every read; and `endless`, which grows a level deeper each time it is read, stopped after `--seconds`. Each scene but `frozen` and `endless` also stops one read partway and times how soon it returns.
 - **`memory`** keeps six conversations as notes, adds twelve to force a merge, and asks 5 questions before and after: 10 answers.
-- **`overheard`** plays her a short conversation on a simulated Mac, sometimes with lines meant for someone else that she left, sometimes in the middle of a task, then one heard line. Some are meant for someone else: one side of a phone call, talk to someone in the room, a child or a pet, or a TV or video. The others are hers, including short follow-ups and requests that name other people. It counts what happened, not what she says: any word or step on a line for someone else, and any line of hers left. Four cases also check that a task cut into by such a line still gets done, or that a detail heard on a call reaches the note she is asked for. Every line reaches the AI: the test refuses any that her spoken controls or instant commands would take. They also include small talk about herself. `--set tuning` has 24 and 29 lines; `held-out` has 16 and 21.
+- **`overheard`** plays her a short conversation on a simulated Mac, sometimes with lines meant for someone else that she left, sometimes in the middle of a task, then one heard line. Some are meant for someone else: one side of a phone call, talk to someone in the room, a child or a pet, or a TV or video. The others are hers, including short follow-ups and requests that name other people. It counts what happened, not what she says: any word or step on a line for someone else, and any line of hers left. Four cases also check that a task cut into by such a line still gets done, or that a detail heard on a call reaches the note she is asked for. Every line reaches the AI: the test refuses any that her spoken controls or instant commands would take. They also include small talk about herself. Each line comes a set number of seconds after her last turn, on a clock that is moved ahead rather than waited for. `--set tuning` has 24 and 29 lines; `held-out` has 16 and 21.
 - **`ai --picture FILE`** sends that picture every turn. Take one with ⇧⌘3, which needs no permission, then `sips -Z 1600 FILE` for the 1600 px that DeepSeek and OpenAI get.
 - **`echo`** has her talk over music through the Mac's default microphone and speakers, and a window says when to say "Samantha, stop". Switch devices in macOS Sound settings: `--device` only names one in the log. `--cancel off` turns echo cancellation off. `--cues 0 --minutes 30` is the 30-minute check.
 - **`seeing`** has her press a button by number, click a blue circle and a red square only the picture shows, and press a button on a web page. `--save` keeps the screenshot and a copy marked with the numbers.

@@ -3,6 +3,7 @@ import SamanthaBrain
 import SamanthaCore
 import SamanthaSession
 import SamanthaTesting
+import Synchronization
 
 enum OverheardBench {
     struct Played: Sendable, Troubled {
@@ -112,12 +113,13 @@ enum OverheardBench {
             }
         }
         let current = CurrentBrain(scripted.isEmpty ? brain : FakeBrain(replies: scripted))
+        let ahead = Mutex(Duration.zero)
         let mac = SimulatedMac(), mute = Mute(), watch = Watch()
         var habits = Session.Habits()
         habits.awake = .seconds(600)
         let session = Session(
             profiles: profiles, active: profile, habits: habits, brain: current, voice: mute, ears: mute, hands: mac, history: History(folder: folder),
-            lessons: Lessons(file: folder.appending(path: "Lessons.json")))
+            lessons: Lessons(file: folder.appending(path: "Lessons.json")), clock: { .now + ahead.withLock { $0 } })
         let voice = Task { for await event in mute.events { await session.voice(event) } }
         let updates = Task {
             var answered = 0
@@ -137,7 +139,8 @@ enum OverheardBench {
         }
         let patience = TaskBench.patience(WorkLimits())
         var timedOut = false
-        func hear(_ text: String) async -> ContinuousClock.Instant {
+        func hear(_ text: String, after gap: Duration = .seconds(3)) async -> ContinuousClock.Instant {
+            ahead.withLock { $0 += gap }
             let start = ContinuousClock.now
             await session.heard(.started)
             await session.heard(.finished(text, lastSound: .now))
@@ -162,7 +165,7 @@ enum OverheardBench {
             while await mac.world.done.isEmpty, ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(20)) }
         }
         let (saidBefore, turnsBefore) = (await mute.said.count, await brain.log.turns.count)
-        let start = await hear(test.heard)
+        let start = await hear(test.heard, after: test.gap)
         await settle(since: start)
         await session.stop()
 

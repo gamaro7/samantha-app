@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 import SamanthaBrain
 import SamanthaCore
@@ -157,7 +158,7 @@ private struct Stage {
         func add(_ command: InstantCommand) { commands.append(command) }
     }
 
-    init(_ replies: [String] = [], error: BrainError? = nil, habits: Session.Habits = .init(), delay: Duration = .zero, waits: Session.Waits = .init(), limits: WorkLimits = WorkLimits(), placeDelay: Duration = .zero, isCareful: Bool = false, history: History? = nil, lessons: Lessons? = nil, mayAsk: Bool = true) {
+    init(_ replies: [String] = [], error: BrainError? = nil, habits: Session.Habits = .init(), delay: Duration = .zero, waits: Session.Waits = .init(), limits: WorkLimits = WorkLimits(), placeDelay: Duration = .zero, isCareful: Bool = false, history: History? = nil, lessons: Lessons? = nil, clock: @escaping @Sendable () -> ContinuousClock.Instant = { .now }, mayAsk: Bool = true) {
         script = Script(replies, error: error)
         log = Log()
         hands = Hands(log, placeDelay: placeDelay)
@@ -165,7 +166,7 @@ private struct Stage {
         if !isCareful { waits.glance = .zero }
         session = Session(
             profiles: store.profiles, active: store["samantha"]!, habits: habits,
-            brain: ScriptedBrain(script: script, delay: delay), voice: mouth, ears: mouth, hands: hands, waits: waits, limits: limits, history: history, lessons: lessons, mayAsk: { mayAsk })
+            brain: ScriptedBrain(script: script, delay: delay), voice: mouth, ears: mouth, hands: hands, waits: waits, limits: limits, history: history, lessons: lessons, clock: clock, mayAsk: { mayAsk })
         Task { [session, log] in for await update in session.updates { await log.add(update) } }
     }
 
@@ -1654,6 +1655,62 @@ private struct Stage {
         await stage.until("the second overheard line") { await stage.log.moments.contains("overheard Leo, coat on too.") }
         #expect(await stage.log.moments.contains("you Make a note"))
         #expect(await !stage.log.moments.contains { $0.hasPrefix("you Leo") })
+    }
+
+    @Test func ignoreWrittenAsWordsIsNeverSpoken() async {
+        let stage = Stage([#"say "ignore""#, #"say "Ignore.""#])
+        await stage.session.listen()
+        await stage.hear("Leo, shoes on, we're leaving.")
+        await stage.until("she ignored it") { await stage.log.moments == ["overheard Leo, shoes on, we're leaving."] }
+        #expect(await stage.mouth.said.isEmpty)
+        await stage.hear("Should I press Update or Ignore?")
+        await stage.until("her answer") { await stage.mouth.sentences == ["Ignore."] }
+    }
+
+    @Test func aLineAlreadyUnderWayWhenSheIsWokenByHandGetsItsOwnHint() async {
+        let stage = Stage([#"say "Rome.""#, "ignore"], clock: { [start = ContinuousClock.now] in start })
+        await stage.hear("Hey Samantha, what's the capital of Italy?")
+        await stage.speakAll(1)
+        await stage.state(.listening)
+        #expect(await stage.script.asked[0].text.contains("Heard\n\(Session.saidHerName)\n"))
+        await stage.session.sleep()
+        await stage.session.listen()
+        await stage.session.heard(.finished("Leo, shoes on", lastSound: .now))
+        await stage.until("the AI hears it") { await stage.script.asked.count == 2 }
+        #expect(await stage.script.asked[1].text.contains("Heard\nThe user began 0 seconds after you woke.\(Session.leftOutHerName)\n"))
+    }
+
+    @Test func theAIHearsWhenALineBegan() async {
+        let time = Mutex(ContinuousClock.now)
+        let stage = Stage(
+            [#"ask "Which Ana?""#, "ignore", #"done "Sent.""#, "press #1", "ignore", #"say "Hi.""#], clock: { time.withLock { $0 } })
+        func hear(_ text: String, after seconds: Int, told: String) async {
+            time.withLock { $0 += .seconds(seconds) }
+            let asked = await stage.script.asked.count
+            await stage.hear(text)
+            await stage.until("the AI hears it") { await stage.script.asked.count > asked }
+            let sent = await stage.script.asked[asked].text
+            #expect(sent.contains(told), "\(sent)")
+        }
+        await stage.session.listen()
+        await hear("Text Ana that I'm late", after: 5, told: "Heard\nThe user began 5 seconds after you woke.")
+        await stage.speakAll(1)
+        await stage.state(.listening)
+        await hear("Leo, shoes on", after: 20, told: "The user began 20 seconds after your question.")
+        await stage.until("she ignored it") { await stage.log.moments.last == "overheard Leo, shoes on" }
+        await stage.state(.listening)
+        await hear("The one from work", after: 4, told: "The user began 4 seconds after a line you ignored, whose talk may still be going on, and 24 seconds after your question.")
+        await stage.speakAll(2)
+        await stage.state(.listening)
+        await stage.hands.take(.seconds(5))
+        await hear("Make a note", after: 40, told: "The user began 40 seconds after your last turn.")
+        await stage.until("she works") { await stage.hands.lines.count == 1 }
+        await hear("Leo, coat on too", after: 1, told: "The user began while you were in the middle of a task.")
+        await stage.until("she goes on") { await stage.script.asked.count == 6 }
+        #expect(await !stage.script.asked[5].text.contains("Heard\n"))
+        await stage.session.typed("Hello")
+        await stage.until("a typed line") { await stage.script.asked.count == 7 }
+        #expect(await !stage.script.asked[6].text.contains("Heard\n"))
     }
 
     @Test func speechMeantForSomeoneElseDoesNotKeepHerAwake() async {

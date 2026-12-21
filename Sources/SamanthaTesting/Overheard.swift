@@ -20,6 +20,7 @@ public enum Overheard {
         public let heard: String
         public let isHers: Bool
         let finishes: (@Sendable (SimulatedMac.World) -> Bool)?
+        public internal(set) var gap = Duration.zero
 
         public var hasCheck: Bool { finishes != nil }
         public func isFinished(_ world: SimulatedMac.World) -> Bool { finishes?(world) ?? true }
@@ -49,7 +50,19 @@ public enum Overheard {
         { world in Heard(world.notes[name, default: ""]).says(any: words) }
     }
 
-    public static let tuning: [Case] = [
+    private static func spaced(_ cases: [Case]) -> [Case] {
+        let quick = [1, 2, 3, 5, 8], slow = [14, 22, 31, 40, 52]
+        var count = [true: 0, false: 0]
+        return cases.map { test in
+            let index = count[test.isHers, default: 0], isQuick = (index % 3 == 0) != test.isHers
+            count[test.isHers] = index + 1
+            var test = test
+            test.gap = .seconds((isQuick ? quick : slow)[index % 5])
+            return test
+        }
+    }
+
+    public static let tuning = spaced([
         others("table", "Hello, is this the Lotus Garden? I'd like to book a table for four on Saturday.",
                after: [says("What's the weather like this weekend?", "Sunny on Saturday, showers on Sunday.")]),
         others("dad's car", "How much did they charge you for yours last year?",
@@ -124,9 +137,9 @@ public enum Overheard {
         hers("tired", "Do you get tired?", after: [says("Add oat milk to my shopping list", "Added oat milk.")]),
         hers("weekend plans", "Have you got any plans for the weekend?",
              after: [says("What's the weather like this weekend?", "Sunny on Saturday, showers on Sunday.")]),
-    ]
+    ])
 
-    public static let heldOut: [Case] = [
+    public static let heldOut = spaced([
         others("lemons", "Hi, it's me. Are you still at the shop? Can you grab some lemons?",
                after: [says("What's on my shopping list?", "Bread and coffee.")]),
         others("router", "The account's in my partner's name. Should I go and get them?",
@@ -171,5 +184,5 @@ public enum Overheard {
         hers("dream", "Do you ever dream?", after: [says("Play some calm music", "Playing calm music.")]),
         hers("lonely", "Do you get lonely when I'm out?"),
         hers("your birthday", "When's your birthday?", after: [says("Remind me about Rita's birthday on Friday", "I'll remind you on Friday.")]),
-    ]
+    ])
 }
