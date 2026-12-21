@@ -131,9 +131,11 @@ Reading every 2 s notices a question, a close or a quit in 1.0 s typical, 2.0 s 
 | Cursor | 6,272 | 33 | 1.23 s, 1.25 s | 197 µs | +3.9 MB | 0.92 s |
 | Brave Browser, a web page | 939 | 29 | 0.15 s, 0.16 s | 165 µs | +0.5 MB | 0.11 s |
 | Finder | 645 | 8 | 0.16 s, 0.18 s | 244 µs | +0.8 MB | 0.12 s |
-| Spotify | 17 | 10 | 0.00 s, 0.01 s | 230 µs | 0 | 0.00 s |
+| Spotify, a web page | 1,657 | 31 | 0.23 s, 0.23 s | 136 µs | 0 | 0.17 s |
 
-Each was whole every time. Her main thread ran at most 5 ms late, and the snapshot and text took at most 0.02 s.
+Each was whole every time. Her main thread ran at most 5 ms late, and the snapshot and text took at most 0.02 s, 0.04 s in Spotify.
+
+Spotify embeds Chromium, which shows only the window's three buttons until she wakes it at her first look, as she wakes Chromium browsers and Electron apps. Its row was read on 2026-12-21, once woken. `probe --dump --app Spotify --find "What do you want to play" --type "ขอใจเธอแลกเบอร์โทร"`, 3 times, each on a fresh start of Spotify: her first look read 135 controls in 379 to 389 ms, `find` gave the search box, and the Thai title typed by that number read back from the box, 3 of 3.
 
 `read --scene`, a dummy-app window kept behind the others:
 

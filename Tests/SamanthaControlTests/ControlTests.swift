@@ -342,6 +342,15 @@ extension Slider.Landing {
         #expect(!Desktop.showsMissionControl(desktop + overlay, dock: nil, displays: [main]))
     }
 
+    @Test func anAppThatEmbedsChromiumIsWokenLikeAChromiumBrowser() {
+        let embedding = ["Chromium Embedded Framework.framework", "Player Helper (GPU).app", "Player Helper (Renderer).app", "Player Helper.app"]
+        #expect(Desktop.isChromium(embedding, isBrowser: false), "Its pages are read only once it is woken")
+        #expect(Desktop.isChromium(["Brave Browser Framework.framework", "Sparkle.framework"], isBrowser: true))
+        #expect(!Desktop.isChromium(["Editor Framework.framework"], isBrowser: false), "A framework named alike in an app that isn't a browser")
+        #expect(!Desktop.isChromium(["Electron Framework.framework", "Squirrel.framework"], isBrowser: false), "Electron is woken its own way")
+        #expect(!Desktop.isChromium(["Sparkle.framework"], isBrowser: false) && !Desktop.isChromium([], isBrowser: true))
+    }
+
     @MainActor @Test func openingMissionControlItselfDoesNotCloseItFirst() {
         let apps = ["Mission Control": URL(filePath: "/System/Applications/Mission Control.app"), "Safari": URL(filePath: "/Applications/Safari.app")]
         #expect(Desktop.isMissionControl(.app("Mission Control"), among: apps))

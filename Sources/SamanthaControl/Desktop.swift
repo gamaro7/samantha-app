@@ -31,9 +31,13 @@ enum Desktop {
         let isBrowser = browsers.contains(bundle)
         let app = App(
             pid: pid, name: running.bundleURL?.deletingPathExtension().lastPathComponent ?? running.localizedName ?? "", bundle: bundle, isBrowser: isBrowser,
-            isChromium: isBrowser && parts.contains { $0.hasSuffix(" Framework.framework") }, isElectron: parts.contains("Electron Framework.framework"))
+            isChromium: isChromium(parts, isBrowser: isBrowser), isElectron: parts.contains("Electron Framework.framework"))
         known[pid] = app
         return app
+    }
+
+    nonisolated static func isChromium(_ frameworks: [String], isBrowser: Bool) -> Bool {
+        frameworks.contains("Chromium Embedded Framework.framework") || isBrowser && frameworks.contains { $0.hasSuffix(" Framework.framework") }
     }
 
     static func app(_ pid: pid_t) -> App? { NSRunningApplication(processIdentifier: pid).map(app) }
