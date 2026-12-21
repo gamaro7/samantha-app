@@ -761,6 +761,7 @@ private struct Stage {
         await stage.session.typed("Finish the report for Amy")
         await stage.until("three steps") { await stage.script.asked.count == 3 }
         #expect(await stage.script.asked.allSatisfy { $0.text.contains("Goal\nSend Amy the report\nLeft: press Send") })
+        await stage.until("the end") { await stage.log.status?.isWorking == false }
     }
 
     @Test func passwordsAreNeverKeptInHistoryOrLearned() async throws {
