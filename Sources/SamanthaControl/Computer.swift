@@ -392,8 +392,10 @@ public actor Computer: Hands {
     }
 
     func aim(_ action: Action, _ request: Request, at point: CGPoint? = nil) async throws -> Aim {
-        if request.origin == .ai, let number = action.control, let shown, !Self.isGiven(number, given, in: shown) {
-            throw Problem("I have no number \(number) for what is there now. Get it with find.")
+        if request.origin == .ai, let number = action.control, var shown, !Self.isGiven(number, given, in: shown) {
+            guard let now = Self.renumber(number, &given, &found, in: &shown) else { throw Problem("I have no number \(number) for what is there now. Get it with find.") }
+            self.shown = shown
+            throw Problem("Number \(number) changed when the window did: “\(shown.reading.tree.label(shown.order[now - 1]))” is #\(now) now.")
         }
         let aim = try await locate(action, request, at: point)
         try allow(action, request, in: aim.app)
@@ -571,6 +573,14 @@ public actor Computer: Hands {
         let (gone, came) = (old.filter { !now.contains($0) }, new.filter { !was.contains($0) })
         let moved = Set(focused + [old.last, new.last].compactMap { $0 })
         return gone.count <= 1 && came.count <= 1 && (gone + came).allSatisfy(moved.contains) && old.filter(now.contains) == new.filter(was.contains)
+    }
+
+    static func renumber(_ number: Int, _ given: inout [Int: AXElement], _ found: inout [AXElement], in shown: inout Shown) -> Int? {
+        guard let element = given[number], let index = shown.reading.index(of: element) else { return nil }
+        if !shown.order.contains(index) { (shown.order, found) = (shown.order + [index], found + [element]) }
+        let now = shown.order.firstIndex(of: index)! + 1
+        (given[number], given[now]) = (nil, element)
+        return now
     }
 
     static func isGiven(_ number: Int, _ given: [Int: AXElement], in shown: Shown) -> Bool {

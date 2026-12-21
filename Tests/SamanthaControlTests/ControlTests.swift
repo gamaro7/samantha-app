@@ -317,6 +317,12 @@ extension Slider.Landing {
         view.subviews.first { ($0 as? NSButton)?.title == moved }?.removeFromSuperview()
         guard let second = await read() else { return #expect(Bool(false), "The window wasn't read") }
         #expect(!Computer.isGiven(2, given, in: second), "Number 2 is another button now")
+        var (renumbered, shown, found) = (given, second, [AXElement]())
+        guard let now = Computer.renumber(2, &renumbered, &found, in: &shown) else { return #expect(Bool(false), "The button is still there") }
+        #expect(now != 2 && shown.reading.elements[shown.order[now - 1]] == given[2] && Computer.isGiven(now, renumbered, in: shown))
+        #expect(renumbered[2] == nil, "The old number is gone")
+        var gone = [1: first.reading.elements[first.order[0]]]
+        #expect(Computer.renumber(1, &gone, &found, in: &shown) == nil, "A removed button gets no new number")
     }
 
     @MainActor @Test func missionControlIsKnownByTheDocksWindowsOverAWholeDisplay() {
