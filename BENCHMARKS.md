@@ -45,7 +45,7 @@
 
 ### `make e2e`
 
-**467 of 467, pass,** 2026-12-21, on v1.2.0's code, on one display with real clicks and keys in `FixtureApp`.
+**491 of 491, pass,** 2026-12-21, on v1.2.1's code, on one display with real clicks and keys in `FixtureApp`.
 
 | Check | Result |
 |---|---|
@@ -67,7 +67,7 @@
 | Esc twice stops her, nothing stays pressed, her Esc never reaches the app | 50 of 50 each |
 | Esc twice to everything halted, target 100 ms typical | 1.2 ms typical, 11.5 ms worst |
 | ⌃⌥ Space reaches her, waiting and working | Yes, with no takeover |
-| A click right after reading ahead | 784 ms |
+| A click right after reading ahead | 151 ms |
 
 ### With DeepSeek
 
