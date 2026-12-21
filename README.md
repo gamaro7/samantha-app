@@ -248,7 +248,7 @@ This is everything that leaves your Mac. Settings, **Privacy** shows a short ver
 - **The conversation.** Everything said and done in it, up to about 160,000 characters, beyond which the oldest part goes. A conversation ends 30 minutes after she goes to sleep.
 - **Goal.** When a task takes more than one step or request, she keeps its goal and what is left until it is done or you ask for something else, also after she sleeps or quits.
 - **Notes.** When a conversation ends, your AI writes a short dated note: what you said about yourself, people and plans, and what is unfinished. Read or forget them one by one in **History**, under **Memories**.
-- **History.** Everything said and done, by day. Ask “What did I tell Ana yesterday?” and she looks it up. **History**, in the menu bar, lets you search it or clear it all.
+- **History.** Everything said and done, by day. What she took as meant for someone else is marked **Overheard**. Ask “What did I tell Ana yesterday?” and she looks it up. **History**, in the menu bar, lets you search it or clear it all.
 - **Learning.** Say “Remember that …”, and when a task works she keeps the steps for next time. Settings, **Learned** lets you edit or forget each, and **Teach Her…** what didn't work. Turning learning off there stops learning from tasks, and what you teach still counts.
 
 <p align="center">

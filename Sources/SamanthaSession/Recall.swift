@@ -34,6 +34,7 @@ public actor Recall {
     public var hasWaiting: Bool { kept.waiting.contains { $0.kind == .you } }
 
     public func add(_ moment: Moment) {
+        guard moment.kind != .overheard else { return }
         kept.waiting.append(moment)
         if kept.waiting.count > Self.waitingLimit { kept.waiting.removeFirst(kept.waiting.count - Self.waitingLimit) }
         store()
@@ -92,6 +93,7 @@ public actor Recall {
             let at = LocalTime.short(moment.at)
             return switch moment.kind {
             case .you: "\(at) The user: \(moment.text)"
+            case .overheard: "\(at) Overheard, not meant for \(name): \(moment.text)"
             case .her: "\(at) \(moment.by ?? name): \(moment.text)"
             case .did: "\(at) \(moment.by ?? name) did: \(moment.text)"
             case .failed: "\(at) \(moment.by ?? name) couldn't: \(moment.text). \(moment.detail ?? "")"

@@ -159,6 +159,7 @@ private struct MomentRow: View {
     private var who: String {
         switch moment.kind {
         case .you: moment.detail == "Typed" ? "You typed" : "You said"
+        case .overheard: "Overheard"
         case .her: moment.by ?? "Reply"
         case .did: "Done"
         case .failed: "Didn’t work"
@@ -170,13 +171,14 @@ private struct MomentRow: View {
         switch moment.kind {
         case .failed: moment.detail
         case .question: moment.detail.map { "You answered \($0)" }
-        case .you, .her, .did: nil
+        case .you, .overheard, .her, .did: nil
         }
     }
 
     private var symbol: String {
         switch moment.kind {
         case .you: "person.wave.2"
+        case .overheard: "ear"
         case .her: "waveform"
         case .did: "checkmark.circle"
         case .failed: "exclamationmark.triangle"
@@ -186,7 +188,7 @@ private struct MomentRow: View {
 
     private var tint: Color {
         switch moment.kind {
-        case .you: .secondary
+        case .you, .overheard: .secondary
         case .her: .accentColor
         case .did: .green
         case .failed: .orange

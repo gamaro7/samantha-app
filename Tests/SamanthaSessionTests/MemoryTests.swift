@@ -295,6 +295,19 @@ private func day(_ day: Int, _ hour: Int = 12, minute: Int = 0) -> Date {
         #expect(await recall.remembered.isEmpty)
     }
 
+    @Test func whatWasMeantForSomeoneElseStaysOutOfHerNotesAndReadsAsOverheard() async throws {
+        let folder = Folder(), recall = Recall(file: folder.url.appending(path: "Memories.json")), writer = Writer(["The user likes jazz."])
+        let overheard = Moment(.overheard, "Leo, shoes on", at: day(2))
+        await recall.add(overheard)
+        #expect(await !recall.hasWaiting)
+        await recall.add(Moment(.you, "I love jazz", at: day(2)))
+        _ = try await recall.settle(with: writer, as: "Samantha")
+        let sent = try #require(await writer.asked.first)
+        #expect(sent.text.contains("I love jazz") && !sent.text.contains("Leo"))
+        #expect(Recall.transcript([overheard], as: "Samantha").hasSuffix("Overheard, not meant for Samantha: Leo, shoes on"))
+        #expect(Moment(.overheard, "My password is tulip42").text == Moment(.you, "My password is tulip42").text)
+    }
+
     @Test func onlyANoteThatBeginsWithNothingCountsAsNothing() {
         #expect(Recall.isNothing("NOTHING"))
         #expect(Recall.isNothing("  nothing."))

@@ -84,7 +84,8 @@ private struct Stage {
         func will(_ outcome: ActionOutcome) { self.outcome = outcome }
         func will(_ outcomes: [ActionOutcome]) { self.outcomes = outcomes }
         func add(_ what: String) { done.append(what) }
-        func take(_ time: Duration) { self.time = time }
+        func take(_ time: Duration, toStop: Duration = .zero) { (self.time, timeToStop) = (time, toStop) }
+        private var timeToStop = Duration.zero
 
         private var placeDelay = Duration.zero
         private let log: Log
@@ -123,7 +124,11 @@ private struct Stage {
             if isRewording { screen.textDigest = lines.count }
             if isFocusing { screen.focused = action.control ?? (screen.focused ?? 0) + 1 }
             requests.append(request)
-            do { try await Task.sleep(for: time) } catch { done.append("stopped"); return .done }
+            do { try await Task.sleep(for: time) } catch {
+                await Task { [timeToStop] in try? await Task.sleep(for: timeToStop) }.value
+                done.append("stopped")
+                return .done
+            }
             return outcomes.isEmpty ? .done : outcomes.removeFirst()
         }
     }
@@ -145,7 +150,7 @@ private struct Stage {
                 status = new
             case .chime(let chime): chimes.append(chime)
             case .used(let usage): used.append(usage)
-            case .happened(let moment): moments.append([moment.kind.rawValue, moment.text, moment.detail, moment.kind == .you ? nil : moment.by.map { "by \($0)" }].compactMap(\.self).joined(separator: " "))
+            case .happened(let moment): moments.append([moment.kind.rawValue, moment.text, moment.detail, moment.by.map { "by \($0)" }].compactMap(\.self).joined(separator: " "))
             case .conversationEnded: conversationsEnded += 1
             }
         }
@@ -1538,6 +1543,24 @@ private struct Stage {
         await stage.until("the question") { await stage.script.asked.count == 4 }
         let history = await stage.script.asked[3].history.map(\.text)
         #expect(history.count == 4 && history[1] == "ignore" && history[2].contains("make two notes"), "The task is remembered once: \(history)")
+    }
+
+    @Test func speechMeantForSomeoneElseIsKeptInHistoryAsOverheard() async {
+        let stage = Stage(["ignore", #"say "Canberra.""#, "press #1", "ignore"], delay: .milliseconds(100))
+        await stage.session.listen()
+        await stage.hear("Leo, shoes on, we're leaving.")
+        await stage.until("the overheard line") { await stage.log.moments == ["overheard Leo, shoes on, we're leaving."] }
+        await stage.hear("What's the capital of Australia?")
+        await stage.speakAll(1)
+        await stage.until("her answer") { await stage.log.moments.count == 3 }
+        #expect(await Array(stage.log.moments.suffix(2)) == ["you What's the capital of Australia?", "her Canberra. by Samantha"])
+        await stage.hands.take(.seconds(5), toStop: .milliseconds(30))
+        await stage.hear("Make a note")
+        await stage.until("she works") { await stage.hands.lines.count == 1 }
+        await stage.hear("Leo, coat on too.")
+        await stage.until("the second overheard line") { await stage.log.moments.contains("overheard Leo, coat on too.") }
+        #expect(await stage.log.moments.contains("you Make a note"))
+        #expect(await !stage.log.moments.contains { $0.hasPrefix("you Leo") })
     }
 
     @Test func speechMeantForSomeoneElseDoesNotKeepHerAwake() async {

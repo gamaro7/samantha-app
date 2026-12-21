@@ -130,6 +130,7 @@ public actor Session {
         let work: Work?
         let held: (work: Work, why: String)?
         let memory: Memory
+        let said: Moment
     }
 
     private struct Reply {
@@ -141,6 +142,7 @@ public actor Session {
         var heard: [String] = []
         var isComplete = false
         var before: Before?
+        var isHers = false
         var spoken: String { heard.joined(separator: " ") }
     }
     private var reply: Reply?
@@ -407,7 +409,13 @@ public actor Session {
 
     private func happened(_ kind: Moment.Kind, _ text: String, detail: String? = nil) {
         let isHidden = work?.isSecret == true && (kind == .her || kind == .question)
-        send.yield(.happened(Moment(kind, isHidden ? Secret.notKept : text, detail: detail, by: kind == .you ? nil : status.profile.name)))
+        send.yield(.happened(Moment(kind, isHidden ? Secret.notKept : text, detail: detail, by: status.profile.name)))
+    }
+
+    private func wasHers() {
+        guard let said = reply?.before?.said, reply?.isHers == false else { return }
+        reply?.isHers = true
+        send.yield(.happened(said))
     }
 
     static let answerLines = 3
@@ -671,7 +679,6 @@ public actor Session {
     }
 
     private func ask(_ text: String, isTyped: Bool, isAnswer: Bool) async {
-        let before = Before(work: work, held: held, memory: memory)
         var next = Work(request: UserRequest(text), limits: limits)
         if let work, work.news.isEmpty, !isTyped, status.state == .thinking, reply?.heard.isEmpty == true, work.steps.isEmpty {
             next.request = UserRequest(work.request.said + " " + text)
@@ -685,7 +692,7 @@ public actor Session {
         next.isSecret = next.isSecret || isAnswer || Secret.isMentioned(in: next.request.said)
         next.isTyped = isTyped
         let isHidden = next.isSecret || Secret.hasCard(next.request.said) && !Secret.hasCard(text)
-        happened(.you, isHidden ? Secret.notKept : text, detail: isTyped ? "Typed" : nil)
+        let before = Before(work: work, held: held, memory: memory, said: Moment(.you, isHidden ? Secret.notKept : text, detail: isTyped ? "Typed" : nil))
         dropAction()
         held = nil
         await endReply()
@@ -757,6 +764,7 @@ public actor Session {
         let heard = reply.map { Snapshot.turn($0.question, on: $0.place, at: .now) }
         (reply, work, status.isWorking, status.heard) = (nil, nil, false, LiveText())
         (memory, held) = (before.memory, before.held)
+        send.yield(.happened(Moment(.overheard, before.said.text, at: before.said.at)))
         if let heard { memory.add(asked: heard, answered: Action.ignore.line) }
         guard var paused = before.work else { return await rest(until: sleepsAt) }
         paused.results.append(Self.spokeToOthers)
@@ -890,6 +898,7 @@ public actor Session {
 
     private func handle(_ event: CommandStream.Event, _ id: Int, _ lines: inout [String], _ isLastSpeech: inout Bool, _ failure: inout String?) async -> Next? {
         func note(_ line: String, _ result: String) { work?.results.append(Snapshot.result(of: line, result)) }
+        if event != .action(.ignore) { wasHers() }
         switch event {
         case .sentence(let sentence):
             await say(sentence, id)
@@ -1122,6 +1131,7 @@ public actor Session {
     }
 
     private func completeReply() async {
+        wasHers()
         remember()
         (reply, work, status.isWorking) = (nil, nil, false)
         if isHeld { await hold(false) }
@@ -1132,6 +1142,7 @@ public actor Session {
         replies += 1
         guard reply != nil else { return }
         asking?.cancel()
+        wasHers()
         if isOver { remember() }
         if isTalking { quietSince = .now }
         (reply, work, ready, isHeld, isVoiceDone, questionsAloud, readingQuestion) = (nil, nil, nil, false, true, [], nil)
