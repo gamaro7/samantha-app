@@ -182,7 +182,7 @@ public struct AXElement: @unchecked Sendable, Hashable {
     }
 
     @discardableResult
-    func perform(_ action: String) -> AXError { answer { AXUIElementPerformAction(raw, action as CFString) } }
+    public func perform(_ action: String) -> AXError { answer { AXUIElementPerformAction(raw, action as CFString) } }
 
     func can(_ action: String) -> Bool {
         var names: CFArray?

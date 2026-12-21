@@ -57,8 +57,9 @@ From the signed developer tool, `make bench-app`. It reads the key saved in Sama
   e2e       [--only "words in section names, …"]                clicks, keys, questions, stop and takeover in a dummy app
   seeing    --connection … [--model …] [--times 2] [--save FOLDER] [--show all]
                                                                 the AI works the dummy app from real screenshots
-  media     --connection … [--temperature 0] [--only 1,4] [--times 3] [--turns N] [--show all]
-                                                                the AI plays, likes, drags and seeks in a music player and on real YouTube
+  media     --connection … [--scenes music,youtube] [--temperature 0] [--only 1,4] [--times 3] [--turns N] [--show all]
+                                                                the AI plays, likes, drags and seeks in a music player and on real YouTube.
+                                                                --scenes spotify plays songs in your own Spotify app instead
   finding   --connection … [--only 1,4] [--times 3] [--show all]
                                                                 write into a box and press its button, both beyond the first 1,000 listed controls of a window
   goals     --connection … [--only 1,4] [--times 3] [--show all]

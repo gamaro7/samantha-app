@@ -43,6 +43,10 @@ enum MediaBench {
         Job("youtube", "watch R6MlUcmOul8", "Go to where the director calls action in this video", near("youtube seek", 292, within: 6), best: 3),
         Job("youtube", "watch R6MlUcmOul8 volume 50", "Turn this video's volume down to 20%", near("youtube volume", 20, within: 5), best: 1),
         Job("youtube", "watch aqz-KE-bpKQ", "Pause this video", last("youtube pause", among: ["youtube pause", "youtube play"]), best: 1),
+        Job("spotify", nil, "Could you play a nice recent song on Spotify, one that you like, please?", { $0.last?.hasPrefix("playing ") == true }, best: 4),
+        Job("spotify", nil, "On Spotify, play a song from the movie Her", { $0.last?.hasPrefix("playing ") == true }, best: 4),
+        Job("spotify", nil, "On Spotify, search for Bohemian Rhapsody by Queen and play it", { $0.last?.contains("Bohemian Rhapsody") == true }, best: 4),
+        Job("spotify", "play", "Pause the music on Spotify", { $0.last == "paused" }, best: 2),
     ]
 
     static func run(_ options: Options) async throws {
@@ -54,22 +58,20 @@ enum MediaBench {
         print("\n\(name)")
 
         var done = 0, runs = 0, seconds: [Double] = [], tokens = Usage(), turns = 0, best = 0
-        for scene in ["music", "youtube"] {
+        for scene in options.string("scenes", "music,youtube").split(separator: ",").map(String.init) {
             let here = chosen.filter { $0.element.scene == scene }
             guard !here.isEmpty else { continue }
-            let fixture = try await EndToEnd.Fixture(scene: scene, isBrowser: scene == "youtube")
-            defer { fixture.end() }
+            let player: any Player = scene == "spotify" ? try await Spotify() : try await EndToEnd.Fixture(scene: scene, isBrowser: scene == "youtube")
+            defer { player.end() }
             for (index, job) in here {
                 for _ in 0..<times {
                     let (talked, seen) = try await Judging.untroubled(job.request, { () async throws -> (TaskBench.Talked, [String]) in
-                        try await fixture.front()
-                        await fixture.tell("clear")
-                        if let setup = job.setup, !(await fixture.tell(setup, within: .seconds(90))) { throw BenchError("The page wasn't ready: \(setup)") }
+                        try await player.prepare(job.setup)
                         let talked = await TaskBench.talk(
                             [job.request], as: samantha, profiles: profiles, brain: WatchedBrain(brain: brain), hands: hands, isLearning: false, past: [],
                             limits: WorkLimits(rounds: options.int("turns", WorkLimits.rounds)))
                         try await Task.sleep(for: .milliseconds(500))
-                        return (talked, fixture.news())
+                        return (talked, await player.heard())
                     }, talked: { $0.0 })
                     let isDone = talked.trouble == nil && job.isDone(seen)
                     runs += 1
@@ -89,7 +91,7 @@ enum MediaBench {
         guard runs > 0 else { throw BenchError("No task matches --only") }
         let median = seconds.sorted()[seconds.count / 2]
         report(
-            "\(name): music and YouTube tasks", done == runs,
+            "\(name): media tasks", done == runs,
             String(
                 format: "%d of %d, median %.1f s, %d turns where %d would do, %.0fk tokens in, %.1fk out", done, runs, median, turns, best,
                 Double(tokens.input) / 1_000, Double(tokens.output) / 1_000))
