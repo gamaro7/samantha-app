@@ -31,6 +31,8 @@
 | `wake --room talk --below 5` | 95 each | 68, 56, 61. Without listening afresh, 5, 4, 5 of 34 | 2026-12-21, `127a174` | Miss |
 | `wake --names invented --calls 20`, 3 runs: Penelope, Leo, André, Juniper, Ольга | 95% | 20, 17, 3 to 4, 19, 0 of 20 | 2026-12-21, `b8daaac` | Miss for Leo, André and Ольга |
 | `falsewakes`, 8 hours, 5,364 to 5,378 utterances, 3 runs | At most 1 per profile, 3 with all on. No look-alike | None | 2026-12-21, `b8daaac` | Pass |
+| `falsewakes --hours 1`, listening afresh at a louder voice, 643 utterances, 1 run | At most 1 per profile. No look-alike, no quoted call | None in the books or on 222 look-alikes. 4, 4, 4 of 300 quoted calls, as without it | 2026-12-21, `127a174` | Miss for quoted calls |
+| `falsewakes --hours 0 --room talk`, 1 run | No look-alike, no quoted call | None on 222 look-alikes. 27, 21, 28 of 300 quoted calls. Without listening afresh, 4, 1, 7 | 2026-12-21, `127a174` | Miss for quoted calls |
 | `falsewakes --names invented`, 3 runs | At most 1 per name in 8 hours. No look-alike | None in the books. 2 of 242 look-alikes, both sentences that open with "Juniper", whose wake phrase is the name alone | 2026-12-21, `b8daaac` | Miss for Juniper |
 | `goodbyes`, 120 goodbyes, 24 look-alikes | 95% caught, no look-alike | 117 of 120, none of 24 | 2026-12-18, `6425418` | Pass |
 | `idle`, 5 minutes of a quiet room | Under 3% of a core | 0.6%, without the microphone itself | 2026-12-18, `7733d22` | Partial |
@@ -43,7 +45,7 @@
 
 ### `make e2e`
 
-**440 of 440, pass,** 2026-12-20, on v1.0.2's code, on one display with real clicks and keys in `FixtureApp`.
+**467 of 467, pass,** 2026-12-21, on v1.2.0's code, on one display with real clicks and keys in `FixtureApp`.
 
 | Check | Result |
 |---|---|
@@ -53,17 +55,17 @@
 | Sliders dragged by the AI, native and web | 2 of 2 |
 | `slide` on six sliders at 0, 4, 23, 71, 97 and 100%: her way and each way alone, within 2%, no false landing | 277 of 277 |
 | An app you exclude: the AI's click, press, typing, key, menu and slide refused, your "Scroll down" works | 8 of 8 |
-| A yes is for one thing only | 9 of 9 |
+| A yes is for one thing only | 11 of 11 |
 | Her own floating panel over a button and the pad: a click by position and by number land under it, the panel gets none and catches clicks again after | 5 of 5, 2026-12-21, v1.1.5 |
 | Her pill while it doesn't wait for you, over a button: your click and her click by position reach the button, the pill gets none | 4 of 4 in each of 3 runs, 2026-12-21 |
-| Her pill asking you something: its window shrinks to what it draws, your click and hers beside it reach the app under it, and on its button her click goes to the app and yours to the pill | 7 of 7 in each of 3 runs, 2026-12-21 |
+| Her pill asking you something: its window shrinks to what it draws, your click and hers beside it reach the app under it, and on its button her click goes to the app and yours to the pill | 8 of 8, 2026-12-21, v1.2.0 |
 | Your click on a button of her pill does what the button says, tried on Dismiss | 1 of 1, 2026-12-21 |
 | A button that moved in the list: its old number names the new one and presses nothing, the new number works | 3 of 3, 2026-12-21, v1.1.5 |
 | `write` into the dummy app, clipboard intact | 10 of 10, intact each time |
 | Esc twice stops her, nothing stays pressed, her Esc never reaches the app | 50 of 50 each |
-| Esc twice to everything halted, target 100 ms typical | 0.8 ms typical, 11.6 ms worst |
+| Esc twice to everything halted, target 100 ms typical | 1.2 ms typical, 11.5 ms worst |
 | ⌃⌥ Space reaches her, waiting and working | Yes, with no takeover |
-| A click right after reading ahead | 139 ms |
+| A click right after reading ahead | 784 ms |
 
 ### With DeepSeek
 
