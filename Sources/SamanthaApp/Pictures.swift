@@ -130,13 +130,33 @@ package enum Pictures {
         .padding(.horizontal, 64)
         .padding(.vertical, 56)
         .frame(width: 720)
-        .background(Canvas { context, size in
-            let area = CGRect(origin: .zero, size: size)
-            Her.ground(context, Path(roundedRect: area, cornerRadius: 28, style: .continuous), area)
-        })
-        .environment(\.colorScheme, .light)
-        .environment(\.isGlassAvailable, false)
-        return png(scene, scale: 2)
+        return onCoral(scene)
+    }
+
+    package static func places(_ profile: Profile) -> Data? {
+        let glass = Color.white.opacity(0.35)
+        let screen = VStack(spacing: 10) {
+            glass.frame(height: 26)
+            ZStack {
+                ForEach(PillPlace.allCases, id: \.self) { place in
+                    PillView(pill: Pill(.speaking, "I’ll be here"), profile: profile).fixedSize().frame(maxWidth: .infinity, maxHeight: .infinity, alignment: place.alignment)
+                }
+            }
+            .padding(.horizontal, 10)
+            RoundedRectangle(cornerRadius: 16, style: .continuous).fill(glass).frame(width: 420, height: 52).padding(.bottom, 6)
+        }
+        .frame(width: 860, height: 480)
+        return onCoral(screen)
+    }
+
+    private static func onCoral(_ scene: some View) -> Data? {
+        let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
+        return png(
+            scene.background(Canvas { context, size in
+                let area = CGRect(origin: .zero, size: size)
+                Her.ground(context, Path(area), area)
+            })
+            .clipShape(shape).environment(\.colorScheme, .light).environment(\.isGlassAvailable, false), scale: 2)
     }
 
     package static func png(_ view: some View, scale: Double) -> Data? {

@@ -127,6 +127,10 @@ You don't need her name again until she sleeps. When what she hears is clearly m
 - **Position:** Top left, Top center, Top right, Bottom left, Bottom center or Bottom right. It starts at the top center.
 - **Size:** Large or Small. It starts large. Small is about two thirds of that.
 
+<p align="center">
+  <img src="docs/images/places.png" width="640" alt="A Mac screen with her pill in all six places: under the menu bar at the left, center and right, and at the same three places at the bottom, above the Dock">
+</p>
+
 After a change, the pill shows “I'll be here” in its new place. It lets every click through to the app under it. Only while it waits for you, with a question, a problem to fix or the box you type in, does the pill itself take your click.
 
 <p align="center">
