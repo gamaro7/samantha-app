@@ -22,6 +22,7 @@ private let builtIn = BuiltInProfiles.folder
         var values = Preferences.Values()
         (values.shortcut, values.minutesAwake, values.historyDays, values.remembers, values.writesIn) = (.controlOptionCommand, 30, 365, false, "Cursor")
         (values.rules.neverSeen, values.rules.onlyApp, values.rules.asksEveryTime) = (["com.example.diary"], "Notes", true)
+        (values.pillPlace, values.pillSize) = (.bottomRight, .small)
         #expect(Preferences.read(try JSONEncoder().encode(values)) == values)
     }
 
@@ -31,6 +32,7 @@ private let builtIn = BuiltInProfiles.folder
         #expect(values.rules.asksEveryTime)
         #expect(values.rules.goesBack)
         #expect(values.shortcut == .controlOption)
+        #expect(values.pillPlace == .top && values.pillSize == .large)
     }
 
     @Test func oneUnreadableValueDoesntCostTheOthers() throws {
@@ -217,24 +219,30 @@ private let builtIn = BuiltInProfiles.folder
 }
 
 @MainActor @Suite struct PillPlaceTests {
-    @Test func itHangs26PointsBelowTheMenuBarInTheMiddle() {
-        let usable = NSRect(x: 0, y: 0, width: 1512, height: 944)
-        let frame = PillWindow.frame(in: usable, below: 944)
-        #expect(frame.maxY - PillWindow.margin == 944 - 26)
-        #expect(frame.midX == usable.midX)
+    private let usable = NSRect(x: 0, y: 70, width: 1512, height: 874)
+    private func drawn(_ place: PillPlace, in usable: NSRect, below notch: CGFloat = 944) -> NSRect {
+        PillWindow.frame(at: place, in: usable, below: notch).insetBy(dx: PillWindow.margin, dy: PillWindow.margin)
+    }
+
+    @Test func itSits10PointsFromTheEdgesItIsSetTo() {
+        for place in PillPlace.allCases {
+            let area = drawn(place, in: usable), name = place.name
+            #expect(place.isTop ? area.maxY == usable.maxY - 10 : area.minY == usable.minY + 10, "\(name)")
+            #expect(place.isTop == name.hasPrefix("Top"), "\(name)")
+            let middle = name.hasSuffix("left") ? usable.minX + 10 + area.width / 2 : name.hasSuffix("right") ? usable.maxX - 10 - area.width / 2 : usable.midX
+            #expect(area.midX == middle, "\(name)")
+        }
     }
 
     @Test func withTheMenuBarHiddenItStaysBelowTheNotch() {
-        let frame = PillWindow.frame(in: NSRect(x: 0, y: 0, width: 1512, height: 982), below: 944)
-        #expect(frame.maxY - PillWindow.margin == 944 - 26)
+        let whole = NSRect(x: 0, y: 0, width: 1512, height: 982)
+        for place in PillPlace.allCases where place.isTop { #expect(drawn(place, in: whole) == drawn(place, in: usable), "\(place.name)") }
     }
 
     @Test func onASecondDisplayItStaysOnThatDisplay() {
-        let usable = NSRect(x: -1920, y: 200, width: 1920, height: 1055)
-        let frame = PillWindow.frame(in: usable, below: 1255)
-        #expect(frame.midX == -960)
-        #expect(frame.maxY - PillWindow.margin == 1255 - 26)
-        #expect(usable.contains(frame))
+        let second = NSRect(x: -1920, y: 200, width: 1920, height: 1055)
+        for place in PillPlace.allCases { #expect(second.contains(drawn(place, in: second, below: 1255)), "\(place.name)") }
+        #expect(drawn(.top, in: second, below: 1255).midX == -960)
     }
 }
 
@@ -242,7 +250,9 @@ private let builtIn = BuiltInProfiles.folder
     @Test func onlyAPillThatWaitsForYouTakesAClickAndOnlyWhereItIsDrawn() async throws {
         NSApplication.shared.setActivationPolicy(.accessory)
         NSApp.finishLaunching()
-        let window = PillWindow(AppModel(try! ProfileStore(builtIn: builtIn)))
+        let model = AppModel(try ProfileStore(builtIn: builtIn)), saved = model.preferences.values
+        defer { model.preferences.values = saved }
+        let window = PillWindow(model)
         window.update(Pill(.thinking, "Thinking"))
         let whole = window.panel.frame
         let message = Question("Send this to Amy in Messages?", detail: "Running late.", yes: "Send", no: "Don’t send")
@@ -265,6 +275,18 @@ private let builtIn = BuiltInProfiles.folder
             #expect(window.panel.ignoresMouseEvents == !takesClicks, "\(name)")
             let size = window.panel.frame.size
             #expect(takesClicks ? size.width < 560 && size.height < 460 : size == NSSize(width: 560, height: 460), "\(name) \(size)")
+        }
+        for place in PillPlace.allCases {
+            model.preferences.values.pillPlace = place
+            window.update(Pill(.problem, "Fix me", button: .dismiss))
+            let screen = try #require(NSScreen.main).visibleFrame, expected = PillWindow.frame(at: place, in: screen, below: screen.maxY).insetBy(dx: PillWindow.margin, dy: PillWindow.margin)
+            func isAtItsEdge() -> Bool {
+                let drawn = window.panel.frame
+                let across = place.alignment.horizontal == .leading ? drawn.minX - expected.minX : place.alignment.horizontal == .trailing ? drawn.maxX - expected.maxX : drawn.midX - expected.midX
+                return abs(across) <= 1 && abs(place.isTop ? drawn.maxY - expected.maxY : drawn.minY - expected.minY) <= 1
+            }
+            for _ in 0..<100 where !isAtItsEdge() { try await Task.sleep(for: .milliseconds(20)) }
+            #expect(isAtItsEdge(), "\(place.name) \(window.panel.frame)")
         }
         window.update(Pill(.speaking, "Done."))
         window.panel.ignoresMouseEvents = false

@@ -17,6 +17,8 @@ final class Preferences {
         var historyDays = 30
         var remembers = true
         var learns = true
+        var pillPlace = PillPlace.top
+        var pillSize = PillSize.large
     }
 
     var values: Values {

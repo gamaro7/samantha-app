@@ -120,7 +120,7 @@ She lives in the menu bar: **Mute** (⌘M), **Type a request** (⌘T), **History
 
 You don't need her name again until she sleeps. When what she hears is clearly meant for someone else, like your side of a phone call or the TV, she usually stays quiet and carries on with what she was doing, and it doesn't keep her awake. You usually don't need headphones either: with the echo cancellation built into macOS, you can talk over her.
 
-Her pill at the top of the screen lets every click through to the app under it. Only while it waits for you, with a question, a problem to fix or the box you type in, does the pill itself take your click.
+Her pill lets every click through to the app under it. Only while it waits for you, with a question, a problem to fix or the box you type in, does the pill itself take your click. Settings, **General** can move it to any corner or the bottom center, or make it smaller.
 
 <p align="center">
   <img src="docs/images/states.png" width="100%" alt="Her states. Asleep turns to Listening when you say “Hey Samantha” or press Control Option Space, and back to Asleep on “Goodbye” or after a quiet spell. In Listening an instant command happens at once. When you pause she is Thinking: an answer goes to Speaking, a task to Acting. While Acting, something risky makes her ask you, and your yes lets her go on. Using the mouse or keys pauses her until you say Continue. When the task is done she speaks, then listens again.">
@@ -272,12 +272,12 @@ Settings, **Privacy** keeps history for a week, a month or a year, or turns hist
 | macOS can't check the app | **Open Anyway** in System Settings, **Privacy & Security**, as in [Install](#install) |
 | No AI after moving to a new Mac | Paste your key again in Settings, **AI** |
 | She doesn't hear you | A line through her menu bar icon means she is muted: choose **Unmute**. Quitting and opening her again also unmutes her. With the wake phrase off in Settings, **Voice**, press ⌃⌥ Space. Choose the microphone in System Settings, **Sound** |
-| She says “I need … to work.” | Click **Allow**, or use the menu bar or Settings, **Permissions**. She needs all three permissions. Screen Recording may need her reopened |
+| She says “I need … to work” | Click **Allow**, or use the menu bar or Settings, **Permissions**. She needs all three permissions. Screen Recording may need her reopened |
 | The shortcut does nothing | Another app or macOS uses it, and she says so. Choose other keys in Settings, **General** |
 | The download stopped | Click **Try again** to resume. She needs 2 GB free |
 | She stops mid-sentence | Her voice reaches the microphone. Lower the volume, use headphones, or turn off **Interrupt by talking** in Settings, **Voice** |
 | She mishears | She understands English only |
-| The AI doesn't answer | The pill at the top of the screen says why. When you can fix it, it has a button, such as **Change key** or **Add credit** |
+| The AI doesn't answer | Her pill says why. When you can fix it, it has a button, such as **Change key** or **Add credit** |
 
 ## Build from source
 

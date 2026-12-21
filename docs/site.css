@@ -49,15 +49,15 @@ button{cursor:pointer}
 .srch em{font-style:normal;position:relative;background:var(--ink);color:var(--win);border-radius:9px;padding:9px 16px;font-size:14.5px;font-weight:600}
 .ring{display:none;position:absolute;inset:-5px;border:3.5px solid var(--mark);border-radius:12px;box-shadow:0 0 0 1.5px #ffffffe6,inset 0 0 0 1.5px #ffffffe6}
 .desk[data-s=point] .ring{display:block}
-.slot{position:absolute;left:0;right:0;top:56px;display:flex;justify-content:center;padding:0 14px;z-index:4}
+.slot{position:absolute;left:0;right:0;top:40px;display:flex;justify-content:center;padding:0 14px;z-index:4}
 .desk[data-s=asleep] .slot{visibility:hidden}
-.pill{display:inline-grid;max-width:min(340px,100%);background:var(--glass);color:var(--glassink);border:1px solid var(--glassline);border-radius:17px;backdrop-filter:blur(26px) saturate(1.5);box-shadow:0 5px 16px #00000038,inset 0 1px 0 #ffffff40;font-size:13px;line-height:1.32;overflow:hidden}
-.pill .top{display:flex;align-items:center;gap:9px;padding:6px 7px 6px 11px;min-height:34px}
-.pill canvas{flex:none;width:44px;height:20px;color:var(--acc)}
-.pill .txt{padding-right:7px}.pill .txt small{display:block;font-size:11px;color:var(--glasssoft)}
+.pill{display:inline-grid;max-width:min(480px,100%);background:var(--glass);color:var(--glassink);border:1px solid var(--glassline);border-radius:24px;backdrop-filter:blur(26px) saturate(1.5);box-shadow:0 10px 34px #0000003d,inset 0 1px 0 #ffffff40;font-size:15.5px;line-height:1.35;overflow:hidden}
+.pill .top{display:flex;align-items:center;gap:12px;padding:8px 10px 8px 14px;min-height:48px}
+.pill canvas{flex:none;width:68px;height:30px;color:var(--acc)}
+.pill .txt{padding-right:8px;text-wrap:pretty}.pill .txt small{display:block;font-size:13px;color:var(--glasssoft)}
 .pill .un{opacity:.5}
-.pill .more{padding:1px 11px 11px;display:grid;gap:8px}
-.pill q{quotes:none;display:block;background:color-mix(in srgb,var(--glassink) 8%,transparent);border-radius:9px;padding:6px 10px;font-size:13px}
+.pill .more{padding:2px 14px 14px;display:grid;gap:12px}
+.pill q{quotes:none;display:block;background:color-mix(in srgb,var(--glassink) 8%,transparent);border-radius:12px;padding:9px 13px;font-size:15.5px}
 .acts{display:flex;gap:8px;flex-wrap:wrap}
 .b{border:0;border-radius:11px;min-height:36px;padding:7px 15px;background:color-mix(in srgb,var(--ink) 11%,transparent);font-size:15px;font-weight:550;white-space:nowrap;flex:none}
 .b.go{background:var(--acc);color:var(--on)}
@@ -67,9 +67,7 @@ button{cursor:pointer}
 .acts .b{flex:1 0 auto}
 .count{height:3px;border-radius:2px;background:color-mix(in srgb,var(--glassink) 14%,transparent);overflow:hidden;max-width:100%}
 .count i{display:block;height:100%;width:64%;background:var(--acc)}
-.pill input{border:0;background:none;outline:0;width:min(210px,48vw);font-size:13px}
-.pill .b{min-height:27px;padding:4px 9px;font-size:13px;border-radius:8px}
-.pill .b.tiny{min-height:22px;padding:2px 9px;font-size:12px;border-radius:11px}
+.pill input{border:0;background:none;outline:0;width:min(290px,48vw);font-size:15.5px}
 .pick{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
 .pick button{border:1px solid var(--fieldline);background:var(--win);border-radius:10px;min-height:40px;padding:7px 14px;font-size:15px}
 .pick button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}

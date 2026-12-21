@@ -142,6 +142,7 @@ package final class AppModel {
             if keys?.use(new.shortcut) == false { problem = .shortcutTaken } else if problem == .shortcutTaken { problem = nil }
             monitor?.hers = new.shortcut.press
         }
+        if (new.pillPlace, new.pillSize) != (old.pillPlace, old.pillSize) { show(Pill(.speaking, "I’ll be here"), for: .seconds(3)) }
         guard let parts else { return }
         let habits = preferences.habits(profiles)
         if new.historyDays != old.historyDays { Task { await keepHistory() } }

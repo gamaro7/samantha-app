@@ -4,11 +4,12 @@ import SwiftUI
 @MainActor
 package final class PillWindow {
     private static let size = NSSize(width: 560, height: 460)
-    static let belowMenuBar = 26.0
+    static let gap = 10.0
     static let margin = 24.0
 
     let panel = Panel(floating: PillWindow.size)
     private let shown: Shown
+    private let preferences: Preferences
     private let host: NSView
     private var whole = NSRect(origin: .zero, size: PillWindow.size)
     private var isShown = false, waits = false
@@ -37,7 +38,7 @@ package final class PillWindow {
     package init(_ model: AppModel) {
         let shown = Shown()
         let host = Host(rootView: PillStage(model: model, shown: shown))
-        (self.shown, self.host) = (shown, host)
+        (self.shown, self.host, preferences) = (shown, host, model.preferences)
         panel.animationBehavior = .none
         panel.title = "Samantha"
         host.sizingOptions = []
@@ -48,6 +49,7 @@ package final class PillWindow {
         shown.drew = { [weak self] in self?.drew($0) }
 
         follow { [weak self] in self?.update(model.pill) }
+        follow { [weak self] in self?.place() }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.place() }
         }
@@ -101,13 +103,18 @@ package final class PillWindow {
 
     private func place() {
         guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
-        whole = Self.frame(in: screen.visibleFrame, below: screen.frame.maxY - screen.safeAreaInsets.top)
+        whole = Self.frame(at: preferences.values.pillPlace, in: screen.visibleFrame, below: screen.frame.maxY - screen.safeAreaInsets.top)
         fit()
     }
 
-    static func frame(in usable: NSRect, below notch: CGFloat) -> NSRect {
-        let top = min(usable.maxY, notch) - belowMenuBar + margin
-        return NSRect(x: usable.midX - size.width / 2, y: top - size.height, width: size.width, height: size.height)
+    static func frame(at place: PillPlace, in usable: NSRect, below notch: CGFloat) -> NSRect {
+        let inset = gap - margin
+        let x = switch place.alignment.horizontal {
+        case .leading: usable.minX + inset
+        case .trailing: usable.maxX - inset - size.width
+        default: usable.midX - size.width / 2
+        }
+        return NSRect(x: x, y: place.isTop ? min(usable.maxY, notch) - inset - size.height : usable.minY + inset, width: size.width, height: size.height)
     }
 }
 
@@ -133,17 +140,18 @@ private struct PillStage: View {
     @Environment(\.accessibilityReduceMotion) private var isStill
 
     var body: some View {
-        VStack {
+        let layout = model.preferences.values
+        ZStack {
             if let pill = shown.pill {
                 PillView(
-                    pill: pill, profile: model.status.profile, level: { model.meter.level }, press: { model.press($0) }, type: { model.type($0) },
+                    pill: pill, profile: model.status.profile, side: layout.pillPlace.alignment.horizontal, level: { model.meter.level }, press: { model.press($0) }, type: { model.type($0) },
                     answer: { model.answer($0, to: $1) }, drew: { shown.drew($0) })
-                    .transition(isStill ? AnyTransition.opacity : .opacity.combined(with: .scale(scale: 0.94, anchor: .top)))
+                    .transition(isStill ? AnyTransition.opacity : .opacity.combined(with: .scale(scale: 0.94, anchor: layout.pillPlace.isTop ? .top : .bottom)))
             }
-            Spacer(minLength: 0)
         }
         .padding(PillWindow.margin)
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: layout.pillPlace.alignment)
+        .environment(\.pillSize, layout.pillSize)
         .animation(isStill ? .easeOut(duration: 0.15) : .smooth(duration: PillView.changeSeconds), value: shown.pill)
         .coordinateSpace(.named(PillView.stage))
     }

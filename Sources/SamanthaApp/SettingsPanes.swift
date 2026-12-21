@@ -26,6 +26,17 @@ struct GeneralPane: View {
                     Text("When \(model.status.profile.pronouns.subject) wakes, sleeps, asks or is stopped")
                 }
             }
+            Section("Pill") {
+                Picker(selection: $preferences.values.pillPlace) {
+                    ForEach(PillPlace.allCases, id: \.self) { Text($0.name).tag($0) }
+                } label: {
+                    Text("Position")
+                    Text("Where \(model.status.profile.pronouns.subject) shows on the screen you are using")
+                }
+                Picker("Size", selection: $preferences.values.pillSize) {
+                    ForEach(PillSize.allCases, id: \.self) { Text($0.name).tag($0) }
+                }
+            }
             Section {
                 LabeledContent {
                     if case .newer(_, let page) = model.updates.state {
