@@ -5,6 +5,8 @@ public struct WakePhrase: Equatable, Sendable {
     let names: Set<String>
     private let longName: [String]?
     private let saysHey: Bool
+    private let greetingSound: [String]
+    private let nameSounds: Set<[String]>
 
     private static let heys = ["hey", "ahey", "okay", "k", "tay", "tai", "a"]
 
@@ -21,12 +23,14 @@ public struct WakePhrase: Equatable, Sendable {
         phrases = Set(spellings.map { $0.joined() } + (saysHey ? Self.heys.flatMap { hey in names.map { hey + $0 } } : []))
         longName = name.joined().count >= 6 ? name.joined().map(String.init) : nil
         self.names = names
+        greetingSound = greeting.flatMap(Words.sound)
+        nameSounds = Set((greeting.isEmpty ? spellings.map { $0.joined() } : Array(names)).map(Words.sound)).filter { $0.count >= 4 }
     }
 
-    public func request(in text: String) -> String? {
+    public func request(in text: String, isUnfinished: Bool = false) -> String? {
         let tokens = Words.tokens(text)
         for i in tokens.indices where i == 0 || text[tokens[i - 1].range.upperBound..<tokens[i].range.lowerBound].contains(where: { ".!?…".contains($0) }) {
-            guard var end = wake(tokens[i...].map(\.word)) else { continue }
+            guard var end = wake(tokens[i...].map(\.word)) ?? soundsLikeWake(tokens[i...], in: text, isUnfinished) else { continue }
             while let again = wake(tokens[(i + end)...].map(\.word)) { end += again }
             return Self.after(text[tokens[i + end - 1].range.upperBound...])
         }
@@ -57,6 +61,24 @@ public struct WakePhrase: Equatable, Sendable {
     private func wake(_ words: [String]) -> Int? {
         if let count = match(words, phrases) { return count }
         return saysHey && words.count > 1 && words[0] == "hey" && isNearlyName(words[1]) ? 2 : nil
+    }
+
+    private func soundsLikeWake(_ tokens: ArraySlice<(word: String, range: Range<String.Index>)>, in text: String, _ isUnfinished: Bool) -> Int? {
+        var words: [[String]] = []
+        for (count, token) in zip(1..., tokens.prefix(4)) {
+            words.append(Words.sound(token.word))
+            let next = tokens.dropFirst(count).first?.range.lowerBound
+            let hasPauseMark = text[token.range.upperBound..<(next ?? text.endIndex)].contains { ",.!?…;:".contains($0) }
+            let isPaused = next == nil ? !isUnfinished : hasPauseMark
+            if isPaused, isCall(words) { return count }
+        }
+        return nil
+    }
+
+    private func isCall(_ words: [[String]]) -> Bool {
+        (greetingSound.isEmpty ? 0..<1 : 1..<words.count).contains { split in
+            nameSounds.contains(Array(words[split...].joined())) && Words.errors(expected: greetingSound, heard: Array(words[..<split].joined())) <= 1
+        }
     }
 
     private func match(_ words: [String], _ phrases: Set<String>) -> Int? {

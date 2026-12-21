@@ -134,7 +134,9 @@ enum HearingBench {
         }
 
         func keepsAwake(_ phrase: WakePhrase) -> Bool { finished.contains { phrase.request(in: $0) != nil } }
-        func wakes(_ phrase: WakePhrase) -> String? { (partials + finished).first { phrase.request(in: $0) != nil } }
+        func wakes(_ phrase: WakePhrase) -> String? {
+            partials.first { phrase.request(in: $0, isUnfinished: true) != nil } ?? finished.first { phrase.request(in: $0) != nil }
+        }
     }
 
     private static func heard(_ options: Options, _ listen: () async throws -> [[Heard]]) async throws -> [[Heard]] {
@@ -205,7 +207,7 @@ enum HearingBench {
                 let end = Double(before + samples.count) / 16_000
                 let woke = try await timed(listener, collector, mixed).first { heard in
                     switch heard.event {
-                    case .partial(let live): phrase.request(in: live.text) != nil
+                    case .partial(let live): phrase.request(in: live.text, isUnfinished: true) != nil
                     case .finished(let text, _): phrase.request(in: text) != nil
                     case .started, .paused, .nothing: false
                     }

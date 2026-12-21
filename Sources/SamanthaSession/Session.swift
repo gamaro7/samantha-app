@@ -284,7 +284,7 @@ public actor Session {
             warmUp()
         case .partial(let live):
             if status.state == .asleep {
-                guard await wakeIfCalled(live.text) else { return }
+                guard await wakeIfCalled(live.text, isUnfinished: true) else { return }
                 isWakeCertain = false
                 warmUp()
             }
@@ -599,15 +599,15 @@ public actor Session {
         status.isWorking = false
     }
 
-    private func caller(_ text: String) -> (profile: Profile, request: String)? {
+    private func caller(_ text: String, isUnfinished: Bool = false) -> (profile: Profile, request: String)? {
         for profile in profiles where profile.id == status.profile.id || habits.answering.contains(profile.id) {
-            if let request = WakePhrase(profile).request(in: text) { return (profile, request) }
+            if let request = WakePhrase(profile).request(in: text, isUnfinished: isUnfinished) { return (profile, request) }
         }
         return nil
     }
 
-    private func wakeIfCalled(_ text: String) async -> Bool {
-        guard habits.wakesByName, let caller = caller(text) else { return false }
+    private func wakeIfCalled(_ text: String, isUnfinished: Bool = false) async -> Bool {
+        guard habits.wakesByName, let caller = caller(text, isUnfinished: isUnfinished) else { return false }
         await use(caller.profile.id)
         await wake()
         return true
@@ -618,7 +618,7 @@ public actor Session {
     }
 
     private func withoutWakePhrase(_ live: LiveText) -> LiveText {
-        guard let request = caller(live.text)?.request else { return live }
+        guard let request = caller(live.text, isUnfinished: true)?.request else { return live }
         return live.dropping(LiveText(final: live.text).settled.count - LiveText(final: request).settled.count)
     }
 

@@ -1954,6 +1954,25 @@ private struct Stage {
         #expect(await stage.mouth.stops == 2)
     }
 
+    @Test func aCallHeardWithAnAccentWakesHerAndKeepsHerAwake() async {
+        let stage = Stage()
+        await stage.session.heard(.started)
+        await stage.session.heard(.partial(LiveText(final: "Ehi Samantha, scroll")))
+        await stage.state(.listening)
+        await stage.session.heard(.finished("Ehi Samantha, scroll down.", lastSound: .now))
+        await stage.until("a command") { await stage.log.commands.count == 1 }
+        await stage.session.sleep()
+        await stage.state(.asleep)
+        let wakes = await stage.log.states.count { $0 == .listening }
+        await stage.hear("Oh Samantha is here.")
+        await stage.session.heard(.started)
+        await stage.session.heard(.partial(LiveText(final: "So Samantha.")))
+        await stage.session.heard(.finished("So Samantha called me back.", lastSound: .now))
+        try? await Task.sleep(for: .milliseconds(20))
+        #expect(await stage.log.commands.count == 1)
+        #expect(await stage.log.states.count { $0 == .listening } == wakes)
+    }
+
     @Test func withoutTheWakePhraseOnlyHandsWakeHer() async {
         var habits = Session.Habits()
         habits.wakesByName = false

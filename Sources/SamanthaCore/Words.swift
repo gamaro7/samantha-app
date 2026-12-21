@@ -48,6 +48,28 @@ public enum Words {
         return row[heard.count]
     }
 
+    static func sound(_ word: String) -> [String] {
+        let letters = Array(word.folding(options: .diacriticInsensitive, locale: nil).lowercased().filter { $0.isASCII && $0.isLetter })
+        var sound: [String] = []
+        func add(_ symbol: String) { if sound.last != symbol { sound.append(symbol) } }
+        for (i, letter) in letters.enumerated() {
+            let next = letters.indices.contains(i + 1) ? letters[i + 1] : nil
+            switch letter {
+            case "a", "e", "i", "o", "u": add("a")
+            case "y", "j": add(next.map { "aeiou".contains($0) } == true ? "j" : "a")
+            case "h": break
+            case "p": add(next == "h" ? "f" : "p")
+            case "c": add(next.map { "eiy".contains($0) } == true ? "s" : "k")
+            case "q": add("k")
+            case "x": add("k"); add("s")
+            case "z": add("s")
+            case "v": add("b")
+            default: add(String(letter))
+            }
+        }
+        return sound
+    }
+
     static func number(_ words: some Sequence<String>) -> Int? {
         var words = Array(words)
         if words.count == 1, let digits = Int(words[0]) { return digits >= 0 ? digits : nil }

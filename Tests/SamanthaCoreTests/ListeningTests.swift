@@ -35,7 +35,52 @@ private let samantha = store["samantha"]!, jarvis = store["jarvis"]!, alfred = s
     @Test func aQuickHeyIsForgiven() {
         let wake = WakePhrase(jarvis)
         for text in ["K. Jarvis, stop", "Kjarvis, stop", "Tay Jarvis, stop", "Hey Jervis, stop", "Okay Jarbis, stop"] { #expect(wake.request(in: text) == "stop", "\(text)") }
-        for text in ["The Jarvis", "Say Jarvis", "Hey Harris", "Hey Travis", "Jarvis, stop"] { #expect(wake.request(in: text) == nil, "\(text)") }
+        for text in ["The Jarvis files are here", "Say Jarvis three times", "Hey Harris", "Hey Travis", "Jarvis, stop"] { #expect(wake.request(in: text) == nil, "\(text)") }
+    }
+
+    private func invented(_ phrase: String, name: String) -> WakePhrase {
+        var profile = jarvis
+        (profile.name, profile.wakePhrase, profile.wakeVariants) = (name, phrase, [])
+        return WakePhrase(profile)
+    }
+
+    @Test func aCallThatSoundsTheSameCounts() {
+        let wake = invented("Hey Tobias", name: "Tobias")
+        for text in ["Ei Tobias, open Mail", "Hei, Tobias, open Mail", "Hej Tobias. Open Mail", "Ehi Tobías, open Mail", "Hey Toubias, open Mail", "Hey Tovias open Mail"] {
+            #expect(wake.request(in: text)?.lowercased() == "open mail", "\(text)")
+        }
+    }
+
+    @Test func aGreetingOneSoundOffCountsWhenAPauseFollowsTheName() {
+        let wake = invented("Hey Tobias", name: "Tobias")
+        for text in ["Rei Tobias, open Mail", "Pay Tobias. Open Mail", "Et Tobias"] { #expect(wake.request(in: text) != nil, "\(text)") }
+        for text in ["Rei Tobias open Mail", "Pay Tobias back", "Oh Tobias is here", "Hello Tobias, open Mail"] { #expect(wake.request(in: text) == nil, "\(text)") }
+    }
+
+    @Test func aSentenceCutOffMidwayIsNotAPause() {
+        let wake = invented("Hey Tobias", name: "Tobias")
+        #expect(wake.request(in: "Rei Tobias.", isUnfinished: true) == nil)
+        #expect(wake.request(in: "So Tobias", isUnfinished: true) == nil)
+        #expect(wake.request(in: "Rei Tobias, open", isUnfinished: true) == "open")
+        #expect(wake.request(in: "Hey Tobias", isUnfinished: true) == "")
+    }
+
+    @Test func aPhraseWithoutAGreetingIsHeardBySoundOnItsOwn() {
+        let wake = invented("Computer", name: "Edwin")
+        #expect(wake.request(in: "Komputer, open Mail") == "open Mail")
+        for text in ["Edwin, open Mail", "Commuter, open Mail", "Komputer science is hard"] { #expect(wake.request(in: text) == nil, "\(text)") }
+    }
+
+    @Test func anotherNameNeverPassesAsAGreetingAndTheName() {
+        #expect(WakePhrase(alfred).request(in: "Hi Wilfred, how are you?") == nil)
+        #expect(invented("Hey Tobias", name: "Tobias").request(in: "Hi Estobias, how are you?") == nil)
+    }
+
+    @Test func soundingAlikeStillNeedsTheGreetingAtTheStart() {
+        let wake = invented("Hey Tobias", name: "Tobias")
+        for text in ["Tobias, open Mail", "Tobias is here", "I said hey Tobias to her", "Hey Toby", "Hey Tamsin", "Obias", "So Tobias called me back"] {
+            #expect(wake.request(in: text) == nil, "\(text)")
+        }
     }
 
     @Test func nameIsTakenOffEitherEnd() {
