@@ -924,7 +924,9 @@ public actor Session {
             content.focused = nil
             return "\(content.text)\n\(content.textDigest)"
         } ?? ""
-        now.doneOnScreen = !read.isEmpty && read == now.screen ? now.doneOnScreen + now.doneNow : []
+        let isSame = !read.isEmpty && read == now.screen
+        if isSame, case .click(_, _, .left)? = now.doneNow.last { now.results.append(Self.nothingChanged) }
+        now.doneOnScreen = isSame ? now.doneOnScreen + now.doneNow : []
         (now.screen, now.doneNow) = (read, [])
 
         let input = TurnInput(
@@ -982,6 +984,8 @@ public actor Session {
     }
 
     static let unchanged = "not done again. You did this already and the screen hasn't changed since, " + alreadyWorked
+    static let nothingChanged = "That click landed, and no text on the screen changed. If a click was all that was asked, it is done. If it was meant to open or play something, "
+        + "check that it did before you say so."
     static let allowedBefore = "not done again. The user said yes to exactly this earlier in this task, and it was done then, " + alreadyWorked
     static func doneBefore(_ why: String) -> String { "not done again. \(why), " + alreadyWorked }
     private static let alreadyWorked = "so it already worked. Go on with the next step, or call done if there is none."
