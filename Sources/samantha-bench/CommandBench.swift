@@ -9,17 +9,17 @@ enum CommandBench {
         let path = options.string("picture", ""), picture = path.isEmpty ? nil : try Photograph(file: path)
         if options.string("connection", "") != "claude" {
             let (brain, name) = try Connections.brain(options)
-            return try await run(brain, name: name, picture: picture)
+            return try await run(brain, name: name, picture: picture, only: options.string("only", ""))
         }
         let modes = options.string("thinking", "both") == "both" ? ["off", "lowEffort"] : [options.string("thinking", "off")]
         let key = try Connections.savedKey(.claude)
         for mode in modes {
             let brain = try Connections.claude(options.with("thinking", mode), key: key)
-            try await run(brain, name: "Claude \(options.string("model", "haiku")), thinking \(mode)", picture: picture)
+            try await run(brain, name: "Claude \(options.string("model", "haiku")), thinking \(mode)", picture: picture, only: options.string("only", ""))
         }
     }
 
-    static func run(_ brain: any Brain, name: String, picture: Photograph?) async throws {
+    static func run(_ brain: any Brain, name: String, picture: Photograph?, only: String = "") async throws {
         let instructions = Instructions.text(for: try Stage.store().profiles[0])
         let image = try DrawnScreen.jpeg()
         try await brain.prepare(instructions: instructions, tools: .mac)
@@ -27,8 +27,9 @@ enum CommandBench {
         var firstWord = Timings(), firstLine = Timings()
         var valid = 0, refused = 0, sensible = 0, doneInOne = 0, images = 0, unjudged = 0
         var usage = Usage()
+        let scenarios = Scenario.all.filter { only.isEmpty || only == $0.name }, pictures = scenarios.count(where: \.image)
         print("\n\(name)")
-        for scenario in Scenario.all {
+        for scenario in scenarios {
             var screen = scenario.screen
             if scenario.image { screen.imageSize = (DrawnScreen.width, DrawnScreen.height) } else if let picture { screen.imageSize = (picture.width, picture.height) }
             let shown = scenario.image ? image : picture?.jpeg
@@ -74,10 +75,10 @@ enum CommandBench {
         print("Tokens in \(usage.input), of which cached \(usage.cachedInput), out \(usage.output)")
         let share = Double(valid) / Double(max(valid + refused, 1)) * 100
         report("\(name), at least 95% of lines valid", share >= 95, String(format: "%d of %d, %.1f%%", valid, valid + refused, share))
-        report("\(name), screenshots accepted", images == 3, "\(images) of 3")
+        report("\(name), screenshots accepted", images == pictures, "\(images) of \(pictures)")
         let limit = picture == nil ? 1.0 : 1.2
         report("\(name), typical first word under \(limit) s\(picture == nil ? "" : " with a picture every turn")", firstWord.typical < limit * 1_000, firstWord.summary)
-        print("Sensible for the request, done or a right first step: \(sensible) of \(Scenario.all.count). Done in one reply: \(doneInOne)")
+        print("Sensible for the request, done or a right first step: \(sensible) of \(scenarios.count). Done in one reply: \(doneInOne)")
         if unjudged > 0 { report("\(name), every request answered", false, "\(unjudged) not judged because the AI or the network kept failing") }
     }
 

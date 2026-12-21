@@ -26,6 +26,7 @@ public actor Computer: Hands {
         var point: CGPoint?
         var end: CGPoint?
         var selection: [AXElement] = []
+        var scrollers: [Scroller] = []
 
         func name(or fallback: String) -> String { context.target.flatMap { $0.label.isEmpty ? nil : "“\($0.label)”" } ?? fallback }
 
@@ -468,18 +469,8 @@ public actor Computer: Hands {
             aim.action = .select(control: number, option: found.label)
             aim.context.destination = .init("menu item", found.label, isWeb: false)
             return aim
-        case .scroll(let number, _, _):
-            var place: CGPoint?
-            var app = try await frontApp()
-            if let number {
-                let found = try control(number)
-                (app, place) = (found.app, found.element.frame.map { CGPoint(x: $0.midX, y: $0.midY) })
-            } else if let frame = window(of: app)?.frame {
-                let pointer = await Desktop.pointer
-                place = frame.contains(pointer) ? pointer : CGPoint(x: frame.midX, y: frame.midY)
-            }
-            guard let place else { throw Problem("\(app.name) has nothing to scroll.") }
-            return Aim(action: action, app: app, context: plain(app, request), point: place)
+        case .scroll(let number, let direction, _): return try await aimToScroll(action, number, isAcross: direction.isAcross, request)
+        case .glide(let number, let glide): return try await aimToScroll(action, number, isAcross: glide.direction.isAcross, request)
         case .hover(let number):
             let (app, element, _) = try control(number)
             guard let frame = element.frame else { throw Problem("It isn't there any more.") }
@@ -533,6 +524,18 @@ public actor Computer: Hands {
             return Aim(action: action, app: app, context: plain(app, request))
         case .look, .say, .ask, .done, .ignore, .resume, .history, .learn, .goal: throw Problem("That isn't done with hands.")
         }
+    }
+
+    private func aimToScroll(_ action: Action, _ number: Int?, isAcross: Bool, _ request: Request) async throws -> Aim {
+        var app = try await frontApp(), places: [Scroller] = []
+        if case .glide = action, !isNeverSeen(app), Self.wake(app) { try await Task.sleep(for: .milliseconds(400)) }
+        if let number {
+            let found = try control(number)
+            app = found.app
+            if let frame = found.element.frame { places = [Scroller(at: CGPoint(x: frame.midX, y: frame.midY), in: app, isAcross: isAcross, mayRead: !isNeverSeen(app))] }
+        } else { places = await scrollers(in: app, isAcross: isAcross) }
+        guard let first = places.first else { throw Problem("\(app.name) has nothing to scroll.") }
+        return Aim(action: action, app: app, context: plain(app, request), point: first.point, scrollers: places)
     }
 
     private func plain(_ app: App, _ request: Request) -> ActionContext {
@@ -822,6 +825,7 @@ public actor Computer: Hands {
             guard let point = aim.point else { break }
             if await Desktop.pointer != point { await fingers.move(to: point) }
             await fingers.scroll(at: point, direction, pixels: pixels)
+        case .glide(_, let glide): try await self.glide(glide, over: aim.scrollers, in: aim.app)
         case .hover: if let point = aim.point { await fingers.move(to: point) }
         case .open:
             if let opening = aim.context.opening { try await open(opening, aim) }

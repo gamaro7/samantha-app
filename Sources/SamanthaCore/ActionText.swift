@@ -15,6 +15,8 @@ extension Action {
         case .type(let control, let text): "type \(number(control))\(quote(text))"
         case .key(let combo): "key \(combo.text)"
         case .scroll(let control, let direction, let pixels): "scroll \(number(control))\(direction.rawValue) \(pixels)"
+        case .glide(let control, let glide):
+            "glide \(number(control))\(glide.direction.rawValue)" + (glide.speed.map { " \($0)" } ?? "") + (glide.goal.map { " to \(Action.percent($0))" } ?? "")
         case .drag(let x, let y, let toX, let toY): "drag \(x) \(y) \(toX) \(toY)"
         case .hover(let control): "hover #\(control)"
         case .select(let control, let option): "select #\(control) \(quote(option))"
@@ -47,11 +49,13 @@ extension Action {
 
     public var control: Int? {
         switch self {
-        case .press(let control, _), .type(let control, _), .scroll(let control, _, _): control
+        case .press(let control, _), .type(let control, _), .scroll(let control, _, _), .glide(let control, _): control
         case .hover(let control), .select(let control, _), .slide(let control, _), .read(let control), .point(let control, _): control
         default: nil
         }
     }
+
+    public var glide: Glide? { if case .glide(_, let glide) = self { glide } else { nil } }
 
     public var isSpoken: Bool {
         switch self {
@@ -106,6 +110,7 @@ extension Action {
         case .type: both("Typing", "Typed")
         case .key(let combo): both("Pressing", "Pressed", combo.text)
         case .scroll(_, let direction, _): both("Scrolling", "Scrolled", direction.rawValue)
+        case .glide(_, let glide): both("Scrolling", "Scrolled", glide.goal.map { "to \(Action.percent($0))" } ?? glide.direction.rawValue + (["", " slowly", " fast"][glide.pace == .steady ? 0 : glide.pace == .slow ? 1 : 2]))
         case .drag: both("Dragging", "Dragged")
         case .hover(let control): both("Pointing at", "Pointed at", name(control))
         case .select(_, let option): both("Choosing", "Chose", option)

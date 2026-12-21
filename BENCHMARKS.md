@@ -163,6 +163,35 @@ With DeepSeek, 6 requests in Safari, Chrome and Firefox, such as “Open Safari 
 
 She waits the full 10 seconds before she loads a page again, so a slow connection isn't cut off. She does it with Return in the address bar, as Safari ignores ⌘R while a page hangs on a script. An address with a # in it gets ⌘R, as Return would only scroll. No rule names a browser.
 
+### Scrolling at a steady pace
+
+2026-12-22, `gliding`, in 11 apps in Low Power Mode, with her own words and steps: “scroll down slowly”, “faster”, “scroll up”, “scroll right slowly”, “go to the middle” and “scroll to 10%”. 82 of 82 checks pass, and all of Spotify's in 3 of 3 runs.
+
+In browsers the page itself records where it is at every step. A long page and a scrolling box inside a page, both full of cards that hide part of their text:
+
+| | Safari | Chrome | Firefox |
+|---|---|---|---|
+| “Scroll down slowly” for 2 s, at 80 px a second | 154 and 156 px | 154 and 156 px | 155 and 155 px |
+| Its largest single step | 5 px | 2 px | 2 px |
+| “Go to the middle” | 50.0% and 48.2% | 50.0% and 50.0% | 50.1% and 50.1% |
+| “Scroll to 10%” | 10.0% and 9.8% | 10.1% and 10.1% | 10.1% and 10.1% |
+| Time to get there | 1.7 to 1.8 s | 1.7 to 1.8 s | 1.7 to 2.5 s |
+
+Other apps are judged by pictures of the window, about 7 a second, and by the scroll bar where there is one:
+
+| App | Moves in every look, and stands still after “stop” | Middle and 10% |
+|---|---|---|
+| TextEdit, also in full screen and in its Open window | Yes | 50.0% and 10.0% |
+| Finder, Preview | Yes | 50.0% and 10.0% |
+| Terminal | Yes | 49.9% and 10.1% |
+| System Settings | Yes | Gets there by its own reading. No scroll bar for the test to check it with |
+| Spotify | Yes | The same |
+| Podcasts, Visual Studio Code | Yes. Visual Studio Code starts up to 0.3 s late | She says she can't tell how long the page is |
+
+Some apps tell their position late, or their length wrongly. So she glides to where the place should be, waits until the reading settles, works out the length from how far she moved, and corrects herself. In simulations she lands within 1.2% of the place with positions told up to 0.6 s late, a length guessed 25 times too short or 3 times too long, and apps that only move by whole lines.
+
+With DeepSeek, `ai --only glide`: asked to “let this page drift down at a calm pace so I can read along”, it chose to glide at once in 8 of 8.
+
 ### Finding, goals and sending, with DeepSeek
 
 2026-12-21, in Low Power Mode, 3 runs of each job. These have no target. Each run counts only by what the dummy app logged. She sees the screenshot and the control with the cursor, and gets the numbers of other controls with `find`. Times, calls and tokens are per task.
@@ -272,6 +301,14 @@ With every core busy, the smooth outlines take 0.67 and 1.54 ms. After 20,000 pi
 | Empty canvas | 0.10 ms |
 
 A typical frame takes 0.13 to 0.15 ms with the smooth fade and 0.08 to 0.10 ms in steps. With every core busy the worst is 0.55 ms. Drawing the seven in turn for 20,000 frames, a frame takes 0.14 ms at the end as at the start, and memory grew 0.06 MB. Zero, 1 × 1 and 4000 × 1800 point areas, held still or at 0, −12.3 s and 1e9 s, and voice levels of 0, 1, −3, 7 and not a number draw without a crash.
+
+**How she scrolls at a steady pace,** 2026-12-21, at 80 px a second in Safari, Chrome, Firefox, TextEdit and Finder. Wheel events were chosen:
+
+| Way | Steps | Works in |
+|---|---|---|
+| Small wheel events, 120 times a second | About 1 px each | All five |
+| Setting the scroll bar's value | As small | Not Chrome, Firefox or a box inside a page, which offer no scroll bar |
+| Dragging the scroll bar's knob | Jumps of 14 px, 5 times a second | Only where there is a scroll bar |
 
 **How her menu bar icon moves,** 2026-12-22: `menubar`, a real icon at 30 frames a second, 4 s a way in each of 3 runs. Handing each drawn frame to a layer inside the icon was chosen. Processor time in percent of one core, lowest and highest run, against a budget of 5% for her:
 
@@ -393,7 +430,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `pictures --to FOLDER`: the pill, the teaching marks and every window, light and dark | |
 | `icon --to FOLDER.iconset`, `dmg-background --to FOLDER`, `readme-pictures --to FOLDER`, all run by `make art` | |
 | `network --connection claude\|deepseek\|openai`: round trip and `networkQuality` | Network |
-| `ai --connection deepseek\|openai [--model fast\|smart] [--picture FILE]` | Key |
+| `ai --connection deepseek\|openai [--model fast\|smart] [--picture FILE] [--only glide]` | Key |
 | `ai --connection claude [--model haiku\|sonnet\|opus] [--thinking both\|off\|lowEffort] [--picture FILE]`, `both` by default | Key |
 | `check --connection claude\|deepseek\|openai`: one small request | Key |
 | `memory`, `hostile`: `--connection … [--model …]` | Key |
@@ -408,6 +445,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `seeing --connection … [--model …] [--times 2] [--save FOLDER] [--show all]` | Accessibility, Screen Recording, key |
 | `media --connection … [--scenes music,youtube,spotify,browser] [--only 1,4] [--times 3] [--turns N] [--show all]` | Accessibility, Screen Recording, key, the internet. `spotify` needs the Spotify app, signed in, and `browser` needs Chrome and Firefox, with no copy of them or of Safari open |
 | `finding`, `goals`, `sending`: `--connection … [--only 1,4] [--times 3] [--show all]` | Accessibility, Screen Recording, key |
+| `gliding [--app "Safari,TextEdit"]`: every way of scrolling at a pace, in 11 apps by default | Accessibility, Screen Recording, those apps, with Firefox closed |
 | `probe [--app NAME] [--dump [--find WORDS] [--type TEXT]] [--search]` | Accessibility, the seven apps |
 | `hits [--app NAME] [--count 60]` | Accessibility, that app open |
 | `tabs [--app "Firefox,Safari"] [--count 3] [--only tabs]` or `tabs --only hanging` | Accessibility, Screen Recording and those browsers. The pages come from a small site in the test app |
@@ -437,6 +475,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 - **`goals`** gives her 6 jobs of 5 requests each in dummy-app forms: an email, a bakery order, a packing list, an event and a help desk ticket. Two small questions come between the first steps and the last, and three jobs restart her before the last request with the same data folder: as in the app, she keeps her history, her goal and the notes written when she starts. A job counts when the button that finishes it was pressed with every field right, once for a send or submit, and she asked nothing with `ask` in the last request. Before the last request the bench says no to her questions, and on the last it says yes, except no to sending something again.
 - **`sending`** gives her 10 requests in a chat, a forum and a help desk form: send, post and submit when told; write but don't send, post or submit; a no to her question about sending or posting; "No, it's not sent yet, click Send" after she only wrote; and "Go ahead and send it" as the answer to her question. Each counts by what the dummy app logged was pressed, and a send she was told to do fails if she asked first. In every dummy-app form, a button that sends or submits is off while its boxes are empty, as in most chat apps. A failed run shows what each number she used was on her screen.
 - **`probe`** opens a test window in Safari, Chrome, Mail, Cursor, Grok Build (Terminal running `grok`), Claude and Grok, writes one marker into each input by direct insert or its own paste, reads it back and deletes it. Claude's and Grok's inputs must be empty. `--dump --app NAME` prints what she reads in that running app, how long her look took, and which menu item each delete key triggers there. `--find WORDS` adds what `find` gives the AI there, and `--type TEXT` types the text by number into the first box found and finds it again. `--search` types into a search box with suggestions in a throwaway Chrome, linked by `aria-controls` or `aria-owns`, with and without one highlighted, and says "press delete" as its own instant command, which must edit the text without asking. Then it types into a command box whose highlighted suggestion is "Delete issue" and presses Return, which must ask, and it types a search, clicks a message in another list with a plain mouse event while the suggestions stay open, and presses Delete, which must ask.
+- **`gliding`** opens a long page, text, folder or PDF in each app, asks for every way of scrolling at a pace in words, and stops her with a cancel. The browsers' pages come from the small site in the test app, which records each step. Other apps are judged by pictures and by their scroll bar.
 - **`hits`** asks a running app what is under random spots of its window, without clicking, and compares its first answer and her settled one with its answer 0.6 s later. A control stands in for a plain group it is drawn in, when the app keeps naming the group.
 - **`ribbon`** draws her turning ribbon at the pill's size and the setup panel's, at 2x, three ways: an empty canvas, strokes a segment at a time with a blurred glow, and filled outlines with a smooth fade. Then it draws the outlines with every core busy, 20,000 pill frames in a row while watching memory, and odd sizes and times.
 - **`states`** draws her seven other shapes at the pill's size, at 2x, four ways: an empty canvas, one stroke of each centre line, strokes a segment at a time with their own width and brightness, and filled outlines with a smooth fade. Then it draws the outlines with every core busy, 20,000 frames going through the shapes in turn while watching memory, and odd sizes, times and voice levels.

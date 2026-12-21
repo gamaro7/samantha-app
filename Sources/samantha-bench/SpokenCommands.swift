@@ -6,6 +6,7 @@ enum SpokenCommands {
         switch InstantCommand.parse(text) {
         case nil: return nil
         case .scroll(let direction, let amount): return "scroll \(direction) \(amount)"
+        case .glide, .steer: return InstantCommand.parse(text)?.resolved(after: .glide(Glide(.down, speed: Glide.Pace.steady.speed)))?.glide.map { Action.glide(control: nil, $0).line }
         case .click(.number(let number), let kind): return "click \(kind) #\(number)"
         case .click(.label(let label), let kind): return "click \(kind) \(plain(label))"
         case .click(.pointer, let kind): return "click \(kind) here"

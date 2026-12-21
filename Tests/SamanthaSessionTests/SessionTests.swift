@@ -964,6 +964,100 @@ private struct Stage {
         #expect(await stage.hands.lines == ["scroll down 500"])
     }
 
+    private static func gliding(_ replies: [String] = []) async -> Stage {
+        let stage = Stage(replies)
+        await stage.hands.take(.seconds(5))
+        await stage.hear("Hey Samantha, scroll down slowly")
+        await stage.until("she says what she does") { await stage.log.status?.doing == "Scrolling down slowly" }
+        return stage
+    }
+    private static let slowly = InstantCommand.glide(Glide(.down, speed: 80))
+
+    @Test func aGlideStopsAndGoesOnWhenToldTo() async {
+        let stage = await Self.gliding()
+        await stage.hear("Stop.")
+        await stage.state(.listening)
+        await stage.until("it stopped") { await stage.hands.done == ["stopped"] }
+        await stage.hear("Continue.")
+        await stage.state(.acting)
+        await stage.hear("Scroll up")
+        await stage.until("up at the same speed") { await stage.log.commands.count == 3 }
+        #expect(await stage.log.commands == [Self.slowly, Self.slowly, .glide(Glide(.up, speed: 80))])
+        #expect(await stage.script.asked.isEmpty)
+    }
+
+    @Test func aGlideChangesSpeedAsItGoes() async {
+        let stage = await Self.gliding()
+        for text in ["Faster.", "Faster.", "A bit slower."] { await stage.hear(text) }
+        #expect(await stage.log.commands == [Self.slowly, .glide(Glide(.down, speed: 128)), .glide(Glide(.down, speed: 205)), .glide(Glide(.down, speed: 164))])
+        #expect(await stage.log.status?.state == .acting)
+        #expect(await stage.script.asked.isEmpty)
+    }
+
+    @Test(arguments: ["Wait", "Pause", "Okay, stop", "Hold on", "Right there"]) func everydayWordsPauseAGlide(text: String) async {
+        let stage = await Self.gliding()
+        await stage.hear(text)
+        await stage.until("it stopped") { await stage.hands.done == ["stopped"] }
+        #expect(await stage.script.asked.isEmpty)
+        await stage.hear("Keep going")
+        #expect(await stage.log.commands == [Self.slowly, Self.slowly])
+    }
+
+    @Test func thoseWordsGoToTheAIWhenNothingGlides() async {
+        let stage = Stage([#"say "Sure.""#])
+        await stage.session.typed("Pause")
+        await stage.until("the AI") { await stage.script.asked.count == 1 }
+    }
+
+    @Test func aGlideTheUsersHandsStoppedGoesOnLater() async {
+        let stage = await Self.gliding()
+        await stage.session.userTookOver()
+        await stage.state(.listening)
+        await stage.hear("Continue")
+        #expect(await stage.log.commands == [Self.slowly, Self.slowly])
+    }
+
+    @Test func theAIsGlideIsSteeredTheSameWay() async {
+        let stage = Stage(["glide down 80", #"done "Read.""#])
+        await stage.hands.take(.seconds(5))
+        await stage.hear("Hey Samantha, move through this article at a calm pace")
+        await stage.until("she glides") { await stage.hands.lines == ["glide down 80"] }
+        await stage.hear("Faster")
+        await stage.until("faster") { await stage.log.commands == [.glide(Glide(.down, speed: 128))] }
+        await stage.hear("Hold on")
+        await stage.state(.listening)
+        await stage.hear("Continue")
+        #expect(await stage.log.commands == [.glide(Glide(.down, speed: 128)), .glide(Glide(.down, speed: 128))])
+        #expect(await stage.script.asked.count == 1)
+    }
+
+    @Test func talkForOthersLeavesAGlideGoing() async {
+        let stage = await Self.gliding(["ignore"])
+        await stage.hear("Leo, dinner's on the table!")
+        await stage.until("it goes on") { await stage.log.commands == [Self.slowly, Self.slowly] }
+        await stage.state(.acting)
+        await stage.hear("Slower")
+        #expect(await stage.log.commands.last == .glide(Glide(.down, speed: 50)))
+    }
+
+    @Test func theAIKnowsAboutAGlideThatWasStopped() async {
+        let stage = await Self.gliding([#"say "Glaciers.""#])
+        await stage.hear("Stop.")
+        await stage.state(.listening)
+        await stage.hear("What was that part about?")
+        await stage.until("the AI") { await stage.script.asked.count == 1 }
+        #expect(await stage.script.asked[0].history.contains { $0.text.contains("Scroll down slowly") })
+    }
+
+    @Test func listeningDoesNotReadTheScreenWhileItGlides() async {
+        let stage = await Self.gliding(), before = await stage.hands.prepared
+        await stage.session.heard(.started)
+        await stage.session.heard(.nothing)
+        try? await Task.sleep(for: .milliseconds(30))
+        #expect(await stage.hands.prepared == before)
+        #expect(await stage.log.status?.state == .acting)
+    }
+
     @Test func aCardNumberIsNeverLearned() async throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "samantha card \(UUID().uuidString)", directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: folder) }

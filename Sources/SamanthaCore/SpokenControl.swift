@@ -56,12 +56,17 @@ public enum SpokenControl: Equatable, Sendable {
         "hey", "oh", "and",
     ]
 
+    static let stopping = [
+        "stop", "stop it", "stop that", "stop talking", "stop stop", "stop scrolling", "stop the scrolling", "stop there", "stop right there", "stop here", "stop now", "be quiet", "quiet", "cancel", "cancel that",
+        "never mind", "nevermind", "enough", "that's enough",
+    ]
+    static let goingOn = ["continue", "carry on", "go on", "keep going", "proceed"]
+
     private static let fixed: [String: SpokenControl] = {
         let groups: [(SpokenControl, [String])] = [
-            (.stop, ["stop", "stop it", "stop that", "stop talking", "stop stop", "be quiet", "quiet", "cancel", "cancel that",
-                     "never mind", "nevermind", "enough", "that's enough"]),
+            (.stop, stopping),
             (.skip, ["skip", "skip that", "skip this", "skip it", "skip here", "skib", "skep", "scape"]),
-            (.carryOn, ["continue", "carry on", "go on", "keep going", "proceed"]),
+            (.carryOn, goingOn),
         ]
         return Dictionary(uniqueKeysWithValues: groups.flatMap { control, phrases in phrases.map { ($0, control) } })
     }()

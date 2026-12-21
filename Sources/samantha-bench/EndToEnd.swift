@@ -259,6 +259,60 @@ enum EndToEnd {
             check("the bottom is far down", (bottom?.split(separator: " ").last.flatMap { Int($0) } ?? 0) > 3_000, bottom ?? "")
         }
 
+        await section("Gliding") {
+            @MainActor func glide(_ text: String, for time: Duration? = nil, _ kind: String = "scrolled") async throws -> (outcome: ActionOutcome, places: [Int], wasStill: Bool) {
+                guard let command = InstantCommand.parse(text)?.resolved(after: last), command.glide != nil else { throw BenchError("“\(text)” doesn't glide") }
+                try await fixture.front()
+                fixture.forget()
+                let gliding = Task { await computer.perform(command, for: UserRequest(text)) }
+                last = command
+                let stopping = Task { if (try? await Task.sleep(for: time ?? .seconds(12))) != nil { gliding.cancel() } }
+                let outcome = await gliding.value
+                stopping.cancel()
+                @MainActor func places() -> [Int] { fixture.news().filter { $0.hasPrefix(kind + " ") }.compactMap { Int($0.dropFirst(kind.count + 1)) } }
+                try await Task.sleep(for: .milliseconds(120))
+                let moved = places()
+                try await Task.sleep(for: .milliseconds(250))
+                return (outcome, moved, places().isEmpty)
+            }
+            @MainActor func pace(_ name: String, _ glide: (outcome: ActionOutcome, places: [Int], wasStill: Bool), _ speed: Double, _ seconds: Double) {
+                let steps = zip(glide.places, glide.places.dropFirst()).map { $1 - $0 }, way = Double((glide.places.last ?? 0) - (glide.places.first ?? 0))
+                let isEven = steps.map(abs).max() ?? 0 <= max(4, Int(abs(speed) / 20)) && steps.allSatisfy { ($0 > 0) == (speed > 0) }
+                check(name, isEven && glide.wasStill && abs(way / seconds / speed - 1) < 0.3, "\(Int(way)) px in \(seconds) s, largest step \(steps.map(abs).max() ?? 0), still after: \(glide.wasStill), \(describe(glide.outcome))")
+            }
+            @MainActor func lands(_ name: String, _ glide: (outcome: ActionOutcome, places: [Int], wasStill: Bool), on share: Double, of length: Int) {
+                let end = Double(glide.places.last ?? 0) / Double(length)
+                check(name, glide.outcome.isDone && glide.wasStill && abs(end - share) < 0.02, "\(end), \(describe(glide.outcome))")
+            }
+            for direction in ["top", "bottom"] { try await say("Scroll to the \(direction).", nil) }
+            try await Task.sleep(for: .milliseconds(300))
+            let length = fixture.news().compactMap { $0.hasPrefix("scrolled") ? Int($0.dropFirst(9)) : nil }.max() ?? 1
+            try await say("Scroll to the top.", nil)
+            for place in ["Rows", "Name"] {
+                guard let control = try await computer.look().controls.first(where: { place == "Name" ? $0.label == "Name" : $0.label.hasPrefix("Row ") }) else { throw BenchError("There is no \(place)") }
+                _ = await computer.perform([.hover(control: control.number)], for: UserRequest(""))
+                last = nil
+                pace("slowly, the pointer over \(place)", try await glide("Scroll down slowly.", for: .seconds(2)), 80, 2)
+            }
+            let before = try await glide("Continue.", for: .seconds(1)), after = try await glide("Continue.", for: .seconds(1))
+            check("continues where it stopped", abs((after.places.first ?? 0) - (before.places.last ?? .max)) <= 2, "\(before.places.suffix(2)) then \(after.places.prefix(2))")
+            pace("faster", try await glide("Faster.", for: .seconds(1.5)), 128, 1.5)
+            pace("faster again", try await glide("Much faster.", for: .seconds(1.5)), 320, 1.5)
+            pace("smoother is slower", try await glide("Smoother.", for: .seconds(1.5)), 200, 1.5)
+            pace("back up", try await glide("Scroll up.", for: .seconds(1)), -200, 1)
+            lands("the middle", try await glide("Go to the middle."), on: 0.5, of: length)
+            lands("a place in between", try await glide("Scroll to 80%."), on: 0.8, of: length)
+            lands("back to a place above", try await glide("Scroll to 20 percent."), on: 0.2, of: length)
+            lands("the end, on its own", try await glide("Scroll down very fast."), on: 1, of: length)
+            let atEnd = try await glide("Scroll down slowly.")
+            check("says when it can't go on", !atEnd.outcome.isDone, describe(atEnd.outcome))
+            pace("to the right", try await glide("Scroll right slowly.", for: .seconds(2), "across"), 80, 2)
+            pace("to the left", try await glide("Scroll left.", for: .seconds(1), "across"), -80, 1)
+            lands("the middle, sideways", try await glide("Halfway.", for: nil, "across"), on: 0.5, of: 6_000 - 480)
+            last = nil
+            try await say("Scroll to the top.", nil)
+        }
+
         await section("Windows") {
             for text in ["Put it on the left.", "Put it on the right.", "Maximize the window."] { try await say(text, "moved") }
             try await say("Minimize the window.", "minimized")

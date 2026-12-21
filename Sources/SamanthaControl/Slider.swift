@@ -24,13 +24,15 @@ struct Slider: Equatable, Sendable {
     }
 
     init(frame: CGRect, knob: CGRect? = nil, values: [String: CFTypeRef]) {
-        func number(_ name: String) -> Double? { (values[name] as? NSNumber)?.doubleValue ?? (values[name] as? String).flatMap { Double($0) } }
+        func number(_ name: String) -> Double? { Self.number(values[name]) }
         let low = number(kAXMinValueAttribute), high = number(kAXMaxValueAttribute)
         let orientation = values[kAXOrientationAttribute] as? String
         self.init(
             frame: frame, knob: knob, isVertical: orientation.map { $0 == kAXVerticalOrientationValue } ?? (frame.height > frame.width), value: number(kAXValueAttribute),
             range: low.flatMap { low in high.flatMap { $0 > low ? low...$0 : nil } }, shown: values[kAXValueDescriptionAttribute] as? String)
     }
+
+    static func number(_ value: CFTypeRef?) -> Double? { (value as? NSNumber)?.doubleValue ?? (value as? String).flatMap { Double($0) } }
 
     init?(_ element: AXElement) {
         let values = element.values([kAXPositionAttribute, kAXSizeAttribute] + Self.attributes)

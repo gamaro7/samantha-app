@@ -11,6 +11,7 @@ public enum ActionOutcome: Sendable {
 
 extension ActionOutcome {
     public static let messageWent = "The message box is empty now, so the message went."
+    public var isDone: Bool { if case .done = self { true } else { false } }
 }
 
 public struct Question: Hashable, Sendable {

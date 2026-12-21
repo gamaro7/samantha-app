@@ -55,9 +55,11 @@ enum Tools {
         Tool(name: "read", about: "Get the full text of a control or page, then end your reply.", fields: [control]),
         Tool(name: "hover", about: "Move the pointer over a control.", fields: [control]),
         Tool(name: "key", about: "Press keys.", fields: [Field(name: "keys", kind: .text, about: "Like cmd+t, return, esc, tab, space, up or f5. Modifiers: cmd, shift, opt, ctrl")]),
-        Tool(name: "scroll", about: "Scroll a control, or the window when no control is given.", fields: [
+        Tool(name: "scroll", about: "Scroll a control, or the page or list in the window when no control is given, with no need to look or find anything first. Give pixels to jump that far, or pace or percent to glide smoothly. Never drag a scroll bar.", fields: [
             Field(name: "direction", kind: .choice(["up", "down", "left", "right"]), about: "Which way"),
-            Field(name: "pixels", kind: .number, about: "How far, like 600"),
+            Field(name: "pixels", kind: .number, about: "How far to jump, like 600", isRequired: false),
+            Field(name: "pace", kind: .choice(Glide.Pace.allCases.map(\.rawValue)), about: "Glide at one pace to the end, for slow, smooth, gentle or constant scrolling. The user can say faster, slower, stop or continue as it goes", isRequired: false),
+            Field(name: "percent", kind: .decimal, about: "Glide to this place, 0 for the top or left, 50 for the middle, 100 for the end", isRequired: false),
             Field(name: "control", kind: .number, about: "The control's number, to scroll only that control", isRequired: false),
         ]),
         Tool(name: "click", about: "Click a point in the screenshot. Only with a screenshot.", fields: point() + [
@@ -160,7 +162,10 @@ enum Tools {
         case "hover": number("control").map(Action.hover)
         case "key": text("keys").flatMap { KeyCombo($0) }.map(Action.key)
         case "scroll":
-            text("direction").flatMap(Action.Direction.init).flatMap { direction in number("pixels").map { .scroll(control: number("control"), direction, pixels: $0) } }
+            text("direction").flatMap(Action.Direction.init).flatMap { direction in
+                let speed = text("pace").map(Glide.speed), goal = decimal("percent")
+                return speed == nil && goal == nil ? number("pixels").map { .scroll(control: number("control"), direction, pixels: $0) } : .glide(control: number("control"), Glide(direction, speed: speed, goal: goal))
+            }
         case "click":
             number("x").flatMap { x in number("y").map { .click(x: x, y: $0, text("button").flatMap(Action.Click.init) ?? .left) } }
         case "drag", "arrow":
@@ -204,6 +209,9 @@ enum Tools {
         case .key(let combo): ("key", ["keys": combo.text])
         case .scroll(let control, let direction, let pixels):
             ("scroll", ["direction": direction.rawValue, "pixels": pixels].merging(control.map { ["control": $0] } ?? [:]) { $1 })
+        case .glide(let control, let glide):
+            ("scroll", ["direction": glide.direction.rawValue].merging(control.map { ["control": $0] } ?? [:]) { $1 }
+                .merging(glide.speed.map { _ in ["pace": glide.pace.rawValue] } ?? [:]) { $1 }.merging(glide.goal.map { ["percent": $0] } ?? [:]) { $1 })
         case .click(let x, let y, let kind): ("click", ["x": x, "y": y, "button": kind.rawValue])
         case .drag(let x, let y, let toX, let toY): ("drag", ["from_x": x, "from_y": y, "to_x": toX, "to_y": toY])
         case .arrow(let x, let y, let toX, let toY): ("arrow", ["from_x": x, "from_y": y, "to_x": toX, "to_y": toY])

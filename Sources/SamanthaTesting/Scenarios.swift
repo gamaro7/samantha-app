@@ -79,6 +79,9 @@ public struct Scenario: Sendable {
         .init(name: "scroll", request: "scroll down a bit", screen: browser) {
             $0.contains { if case .scroll(_, .down, _) = $0 { true } else { false } }
         },
+        .init(name: "glide", request: "let this page drift down at a calm pace so I can read along", screen: browser) {
+            $0.contains { $0.glide.map { $0.direction == .down && $0.pace == .slow && $0.goal == nil } == true }
+        },
         .init(name: "press", request: "choose the evening flight", screen: browser) { $0.contains(.press(control: 16)) },
         .init(
             name: "fill and search", request: "change the destination to Porto, direct flights only, and search", screen: browser,

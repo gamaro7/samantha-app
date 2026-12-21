@@ -10,14 +10,23 @@ extension InstantCommand {
     public func resolved(after last: InstantCommand?) -> InstantCommand? {
         switch self {
         case .again: last
-        case .more(let amount): if case .scroll(let direction, _)? = last { .scroll(direction, amount) } else { amount == .normal ? last : nil }
+        case .more(let amount): if let glide = last?.scrolled, last?.glide == nil || amount != .normal { .scroll(glide.direction, amount) } else { amount == .normal ? last : nil }
+        case .scroll(let direction, .normal): last?.glide.flatMap { Steering(way: .to(direction)).glide(after: $0) }.map(InstantCommand.glide) ?? self
+        case .steer(let steering):
+            steering.glide(after: last?.scrolled).flatMap { glide in
+                guard steering.isOnlyAWay, steering.isFollowUp, last?.glide == nil else { return .glide(glide) }
+                return if case .end = steering.way { nil } else { .scroll(glide.direction, .normal) }
+            }
         default: self
         }
     }
 
+    private var scrolled: Glide? { if case .scroll(let direction, _) = self { Glide(direction) } else { glide } }
+
     public func repeatable(after last: InstantCommand?) -> InstantCommand? {
         switch self {
         case .showNumbers, .hideNumbers: last
+        case .glide(let glide): .glide(Glide(glide.direction, speed: glide.speed))
         default: isByNumber ? nil : self
         }
     }
@@ -25,6 +34,7 @@ extension InstantCommand {
     public func plan(on screen: Snapshot) -> InstantPlan {
         switch self {
         case .scroll(let direction, let amount): return .act([.scroll(control: nil, direction, pixels: amount.pixels)])
+        case .glide(let glide): return .act([.glide(control: nil, glide)])
         case .click(.pointer, let kind): return .act([.press(control: nil, kind)])
         case .click(.number(let number), let kind):
             guard screen.controls.contains(where: { $0.number == number }) else { return .problem("I don't see number \(number).") }
@@ -44,7 +54,7 @@ extension InstantCommand {
         case .arrange(let app, let place): return .act([.window(app: app ?? screen.app, place)])
         case .showNumbers: return .numbers(shown: true)
         case .hideNumbers: return .numbers(shown: false)
-        case .again, .more: return .problem("There is nothing to repeat yet.")
+        case .again, .more, .steer: return .problem("There is nothing to repeat yet.")
         }
     }
 }

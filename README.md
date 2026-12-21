@@ -47,6 +47,7 @@ Say **“Hey Samantha”** and ask: she answers out loud, works in your apps, an
 
 - **Talk or type.** Say “Hey Samantha” or press ⌃⌥ Space, and interrupt her any time.
 - **Instant commands.** “Scroll down”, “open Safari” or “new tab” happen at once, without the AI.
+- **Scrolls as you read.** “Scroll down slowly” glides at one pace. Say “faster”, “slower”, “stop” or “continue” as it goes.
 - **Any app.** She reads the screen, then clicks, types and moves between apps, and waits when one is slow.
 - **Your AI tools.** She writes to Claude Code, Codex, ChatGPT and more, and tells you their answer.
 - **She asks first.** Deleting, paying and other risky steps wait for your yes.
@@ -164,7 +165,8 @@ Instant commands happen at once on your Mac, without the AI or the internet, and
 
 | Say | What happens |
 |---|---|
-| “Scroll down”, “scroll up a bit”, “scroll to the top”, “page down” | Scrolls |
+| “Scroll down”, “scroll up a bit”, “scroll to the top”, “page down” | Scrolls at once |
+| “Scroll down slowly”, “start scrolling”, “scroll to the middle”, “scroll to 30%” | Glides. See [Scrolling as you read](#scrolling-as-you-read) |
 | “More”, “again” | The last scroll, or the last command, again |
 | “Show numbers”, “hide numbers” | Puts a number on every button, field and link, or takes them away |
 | “Click 12”, “double click 4”, “right click 7” | Clicks the control with that number |
@@ -180,6 +182,23 @@ Instant commands happen at once on your Mac, without the AI or the internet, and
 
 </details>
 
+### Scrolling as you read
+
+She can glide through a page, a list or a document at one steady pace, up, down, left or right, in any app that scrolls. You steer with your voice:
+
+| Say | What happens |
+|---|---|
+| “Scroll down slowly”, “start scrolling”, “scroll up quickly” | Glides to the end, or until you stop her |
+| “Faster”, “a bit faster”, “slower”, “smoother”, “too fast” | Changes the speed as it goes |
+| “Stop”, “wait”, “hold on” | Stops right there, so you can read |
+| “Continue”, “keep going”, “resume” | Goes on from there, the same way and at the same speed |
+| “Scroll up”, “the other way”, “scroll right” | Turns, at the same speed |
+| “Scroll to the middle”, “scroll to 30%” | Glides there and stops |
+
+These work in other words too, such as “slow down”, “speed up a little” or “halfway”. Moving the mouse, clicking or scrolling yourself also stops it, and “continue” takes it up again.
+
+Going to a place, such as the middle, needs an app that tells how long its page is. Where one doesn't, she says so, and you can glide and stop her there.
+
 ## Asking for tasks
 
 Anything else goes to your AI, which works out the steps and does them one by one:
@@ -194,7 +213,7 @@ Anything else goes to your AI, which works out the steps and does them one by on
 
 In your apps she can:
 
-- click, double click, right click, drag, scroll and press keys
+- click, double click, right click, drag, scroll or glide at the pace you ask for, and press keys
 - type, choose from lists, copy and paste
 - move a slider to an exact spot, such as the volume, or a time in a song or video
 - use the menu bar, open apps, folders and web pages, and arrange windows

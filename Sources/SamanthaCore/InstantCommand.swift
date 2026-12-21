@@ -7,6 +7,8 @@ public enum InstantCommand: Equatable, Sendable {
     }
 
     case scroll(Action.Direction, Amount)
+    case glide(Glide)
+    case steer(Steering)
     case click(Target, Action.Click)
     case type(String)
     case key(KeyCombo, times: Int)
@@ -39,6 +41,10 @@ public enum InstantCommand: Equatable, Sendable {
         }
     }
 
+    public var isWhole: Bool { if case .steer(let steering) = self { !steering.isOnlyAWay } else { !isOpenEnded } }
+
+    public var glide: Glide? { if case .glide(let glide) = self { glide } else { nil } }
+
     public var isByNumber: Bool { if case .click(.number, _) = self { true } else { false } }
 }
 
@@ -48,7 +54,7 @@ extension InstantCommand {
     private static let fillers: Set<String> = ["uh", "um", "so", "and", "okay", "ok", "well", "oh", "alright", "i"]
     private static let closedWords = Set(fixed.keys.flatMap { $0.split(separator: " ").map(String.init) })
         .union(["scroll", "page", "down", "press", "click", "double", "right", "left", "arrow", "bottom", "window", "enter", "escape", "times", "twice", "number"])
-        .union(Words.numberWords)
+        .union(Words.numberWords).union(Steering.words)
 
     private static func parseLoosely(_ text: String) -> InstantCommand? {
         var words = Words.normalized(text)
@@ -86,8 +92,9 @@ extension InstantCommand {
         let words = tokens.map(\.word)
         guard !holdsTwoRequests(words) else { return nil }
         let phrase = Phrase(words: words, text: text, tokens: Array(tokens))
-        return fixed[words.joined(separator: " ")]
-            ?? scroll(phrase) ?? window(phrase) ?? key(phrase) ?? click(phrase) ?? find(phrase) ?? open(phrase)
+        let whole = String(text[first.range.lowerBound...]).replacing("%", with: " percent")
+        return fixed[words.joined(separator: " ")] ?? scroll(phrase) ?? Steering.parse(Words.normalized(whole)).map(InstantCommand.steer)
+            ?? window(phrase) ?? key(phrase) ?? click(phrase) ?? find(phrase) ?? open(phrase)
     }
 
     private struct Phrase {
@@ -161,7 +168,7 @@ extension InstantCommand {
         var amount: Amount?
         if directions[phrase.words.joined(separator: " ")] == nil {
             amount = (phrase.take(amountPhrases) ?? phrase.takeLast(amountPhrases)).flatMap { amounts[$0] }
-            _ = phrase.take(["back"])
+            if phrase.words.count > 1 { _ = phrase.take(["back"]) }
         }
         guard let (direction, usual) = directions[phrase.words.joined(separator: " ")] else { return nil }
         switch verb {

@@ -911,7 +911,7 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         let refused = Decision.refuse("Settings only let me work in Notes")
         let mail = context(app: "Mail", on: button("Compose"))
         for action in [Action.press(control: 1), .click(x: 1, y: 1, .left), .type(control: 1, text: "a"), .key(KeyCombo("cmd+t")!), .scroll(control: nil, .down, pixels: 9),
-                       .menu(["File", "Save"]), .paste, .copy, .write(app: "Mail", text: "a", send: false), .window(app: "Mail", .left), .run("ls"),
+                       .glide(control: nil, Glide(.down, speed: 80)), .menu(["File", "Save"]), .paste, .copy, .write(app: "Mail", text: "a", send: false), .window(app: "Mail", .left), .run("ls"),
                        .slide(control: 1, percent: 50)] {
             #expect(gate.decide(action, mail) == refused, "\(action)")
         }
@@ -937,7 +937,7 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         ] {
             #expect(gate.decide(action, context(on: action == .press(control: 1) ? button("Compose") : field, focus: field)) == .ask(.anything), "\(action)")
         }
-        for action in [Action.scroll(control: nil, .down, pixels: 9), .copy, .say("a"), .read(control: 1)] {
+        for action in [Action.scroll(control: nil, .down, pixels: 9), .glide(control: 2, Glide(.up, goal: 50)), .copy, .say("a"), .read(control: 1)] {
             #expect(gate.decide(action, context(on: field, focus: field)) == .allow, "\(action)")
         }
         #expect(gate.decide(.press(control: 1), context(on: button("Delete"))) == .ask(.erase))

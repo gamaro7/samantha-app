@@ -3,7 +3,9 @@ import Network
 import Synchronization
 
 final class TestSite: Sendable {
-    private struct Visits { var loads: [String: Int] = [:], held: [NWConnection] = [] }
+    struct Trace: Decodable { let wide: Double, tall: Double, at: [[Double]] }
+
+    private struct Visits { var loads: [String: Int] = [:], held: [NWConnection] = [], traces: [Trace] = [] }
 
     private let listener: NWListener, visits = Mutex(Visits())
     var address: String { "http://localhost:\(listener.port?.rawValue ?? 0)" }
@@ -20,6 +22,13 @@ final class TestSite: Sendable {
 
     func loads(of path: String) -> Int { visits.withLock { $0.loads[path] ?? 0 } }
 
+    func takeTraces() -> [Trace] {
+        visits.withLock { visits in
+            defer { visits.traces = [] }
+            return visits.traces
+        }
+    }
+
     func close() {
         listener.cancel()
         visits.withLock { visits in
@@ -33,11 +42,23 @@ final class TestSite: Sendable {
         connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { [weak self] data, _, _, _ in
             guard let self, let line = data.map({ String(decoding: $0, as: UTF8.self) })?.split(separator: "\r\n").first else { return connection.cancel() }
             let path = String(line.split(separator: " ").dropFirst().first ?? "/")
+            if path == "/trace" { return collect(data!, on: connection) }
             let load = visits.withLock { visits in
                 visits.loads[path, default: 0] += 1
                 return visits.loads[path]!
             }
             reply(to: path, isFirst: load == 1, on: connection)
+        }
+    }
+
+    private func collect(_ data: Data, on connection: NWConnection) {
+        if let start = data.range(of: Data("\r\n\r\n".utf8))?.upperBound, let trace = try? JSONDecoder().decode(Trace.self, from: data[start...]) {
+            visits.withLock { $0.traces.append(trace) }
+            return send("ok", on: connection)
+        }
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 1_000_000) { [weak self] more, _, isOver, _ in
+            guard let more, !isOver || !more.isEmpty else { return connection.cancel() }
+            self?.collect(data + more, on: connection)
         }
     }
 
@@ -48,11 +69,30 @@ final class TestSite: Sendable {
         case "never", "silent" where isFirst: hold(connection)
         case "shell" where isFirst: send("<!doctype html><title>Loading</title><body></body>", on: connection)
         case "script" where isFirst: send("<!doctype html><title>Loading</title><body><script src=/never></script>" + words, on: connection)
+        case "long": send(Self.long(isBox: false), on: connection)
+        case "box": send(Self.long(isBox: true), on: connection)
         case "late": DispatchQueue.global().asyncAfter(deadline: .now() + 6) { self.send(page, on: connection) }
         case "file": send("a file", as: "application/octet-stream\r\nContent-Disposition: attachment; filename=samantha-test.bin", on: connection)
         default: send(page, on: connection)
         }
     }
+
+    private static func long(isBox: Bool) -> String {
+        let card = "<span style='display:block;width:640px;height:120px;overflow:hidden;background:#0003'>\((1...9).map { "Line \($0) of a card that shows only a few of its lines<br>" }.joined())</span>"
+        let parts = (1...60).map { "<p style='height:180px;width:4000px;margin:10px;color:white;background:hsl(\($0 * 23) 60% 35%)'>Part \($0) of 60\(card)</p>" }.joined()
+        let box = "<div id=box style='height:500px;width:700px;overflow:auto'>\(parts)</div>"
+        return "<!doctype html><title>Long page</title><body>\(isBox ? box : parts)</body><script>\(watching)</script>"
+    }
+
+    private static let watching = """
+        let at=[],idle
+        addEventListener('scroll',()=>{
+          const b=document.getElementById('box')||document.scrollingElement
+          at.push([performance.now(),b.scrollLeft,b.scrollTop])
+          clearTimeout(idle)
+          idle=setTimeout(()=>{fetch('/trace',{method:'POST',body:JSON.stringify({wide:b.scrollWidth-b.clientWidth,tall:b.scrollHeight-b.clientHeight,at})});at=[]},500)
+        },true)
+        """
 
     private func hold(_ connection: NWConnection) { visits.withLock { $0.held.append(connection) } }
 

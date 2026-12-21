@@ -19,7 +19,7 @@ extension Action {
 
     var changes: Bool {
         switch self {
-        case .scroll, .copy, .window: false
+        case .scroll, .glide, .copy, .window: false
         default: acts
         }
     }

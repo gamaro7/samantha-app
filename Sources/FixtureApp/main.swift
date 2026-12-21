@@ -169,6 +169,12 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
         NotificationCenter.default.addObserver(self, selector: #selector(scrolled), name: NSView.boundsDidChangeNotification, object: scroll.contentView)
         place.addSubview(scroll)
 
+        let wide = NSScrollView(frame: NSRect(x: 460, y: 380, width: 480, height: 90)), band = NSTextField(labelWithString: (1...200).map { "Stop \($0)" }.joined(separator: "   "))
+        band.frame = NSRect(x: 0, y: 0, width: 6_000, height: 60)
+        (wide.documentView, wide.hasHorizontalScroller, wide.contentView.postsBoundsChangedNotifications) = (band, true, true)
+        NotificationCenter.default.addObserver(self, selector: #selector(movedAcross), name: NSView.boundsDidChangeNotification, object: wide.contentView)
+        place.addSubview(wide)
+
         let bin = Bin(frame: NSRect(x: 320, y: 270, width: 70, height: 70))
         bin.wantsLayer = true
         bin.layer?.backgroundColor = NSColor.systemGray.cgColor
@@ -308,6 +314,7 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
     @objc private func slid(_ slider: NSSlider) { note("\(slider.accessibilityLabel()?.lowercased() ?? "slider") \(slider.integerValue)") }
     @objc private func find() { window.makeFirstResponder(search) }
     @objc private func scrolled(_ change: Notification) { note("scrolled \(Int((change.object as? NSView)?.bounds.minY ?? 0))") }
+    @objc private func movedAcross(_ change: Notification) { note("across \(Int((change.object as? NSView)?.bounds.minX ?? 0))") }
     func controlTextDidChange(_ change: Notification) {
         if let field = change.object as? NSTextField { note("\(field === search ? "search" : "name") \(field.stringValue)") }
     }

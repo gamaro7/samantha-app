@@ -72,6 +72,17 @@ public enum CommandParser {
                 let pixels = number(parts[1]), pixels > 0
             else { return refuse(usage) }
             return .success(.scroll(control: target, direction, pixels: pixels))
+        case "glide":
+            var parts = rest[...], glide: Glide?
+            let target = parts.first.flatMap(control)
+            if target != nil { parts.removeFirst() }
+            if let direction = parts.popFirst().flatMap(word).flatMap(Action.Direction.init) {
+                let speed = parts.first.flatMap(number)
+                if speed != nil { parts.removeFirst() }
+                let goal = parts.count == 2 && parts.first == .word("to") ? parts.last.flatMap(percent) : nil
+                if speed.map(Glide.speeds.contains) != false, speed != nil && parts.isEmpty || goal != nil { glide = Glide(direction, speed: speed, goal: goal) }
+            }
+            return give(glide.map { .glide(control: target, $0) }, "use: glide down 80, glide down to 50%, or glide #3 down 80 to 50%")
         case "open": return give(one(rest, filled).map(Action.open), "use: open \"Safari\"")
         case "menu":
             guard let path = exactly(rest, 1)?.first.flatMap(filled) else { return refuse("use: menu \"File > Export\"") }

@@ -108,18 +108,16 @@ actor Fingers {
     private func scrolling(at point: CGPoint, _ direction: Action.Direction, pixels: Int) async {
         var left = pixels
         while left > 0, !Task.isCancelled {
-            let step = Int32(min(left, max(400, pixels / 12)))
-            left -= Int(step)
-            let (down, across): (Int32, Int32) = switch direction {
-            case .up: (step, 0)
-            case .down: (-step, 0)
-            case .left: (0, step)
-            case .right: (0, -step)
-            }
-            let event = CGEvent(scrollWheelEvent2Source: source, units: .pixel, wheelCount: 2, wheel1: down, wheel2: across, wheel3: 0)
-            event?.location = point
-            post(event)
+            let step = min(left, max(400, pixels / 12))
+            left -= step
+            wheel(direction.isForward ? step : -step, isAcross: direction.isAcross, at: point)
             await pause(8)
         }
+    }
+
+    func wheel(_ step: Int, isAcross: Bool, at point: CGPoint) {
+        let turn = Int32(-step), event = CGEvent(scrollWheelEvent2Source: source, units: .pixel, wheelCount: 2, wheel1: isAcross ? 0 : turn, wheel2: isAcross ? turn : 0, wheel3: 0)
+        event?.location = point
+        post(event)
     }
 }

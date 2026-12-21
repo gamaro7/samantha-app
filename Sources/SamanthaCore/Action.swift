@@ -8,6 +8,7 @@ public enum Action: Equatable, Sendable {
     case type(control: Int?, text: String)
     case key(KeyCombo)
     case scroll(control: Int?, Direction, pixels: Int)
+    case glide(control: Int?, Glide)
     case drag(fromX: Int, fromY: Int, toX: Int, toY: Int)
     case hover(control: Int)
     case select(control: Int, option: String)

@@ -219,7 +219,7 @@ private let samantha = store["samantha"]!, jarvis = store["jarvis"]!, alfred = s
         "Close the window", "Select the second paragraph", "Move the meeting to the afternoon", "Click that one", "Click on a link",
         "Click any button", "Press the last one",
     ])
-    func everythingElseGoesToTheAI(text: String) { #expect(InstantCommand.parse(text) == nil) }
+    func everythingElseGoesToTheAI(text: String) { #expect(InstantCommand.parse(text)?.resolved(after: nil) == nil) }
 
     @Test func nearMissesCountOnlyForClosedCommands() {
         #expect(InstantCommand.parse("Page downs.") == .scroll(.down, .lot))

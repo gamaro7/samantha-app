@@ -139,11 +139,17 @@ public struct AXElement: @unchecked Sendable, Hashable {
     var children: [AXElement] { elements(kAXChildrenAttribute) }
     public var text: String? { string(kAXValueAttribute) }
 
+    func value(_ attribute: String, for given: CFTypeRef) -> CFTypeRef? {
+        answer {
+            var result: CFTypeRef?
+            return AXUIElementCopyParameterizedAttributeValue(raw, attribute as CFString, given, &result) == .success ? result : nil
+        }
+    }
+
     var visibleText: String? {
-        var text: CFTypeRef?
-        guard let range = value(kAXVisibleCharacterRangeAttribute),
-            answer({ AXUIElementCopyParameterizedAttributeValue(raw, kAXStringForRangeParameterizedAttribute as CFString, range, &text) }) == .success
-        else { return self.text.map { String($0.suffix(10_000)) } }
+        guard let range = value(kAXVisibleCharacterRangeAttribute), let text = value(kAXStringForRangeParameterizedAttribute, for: range) else {
+            return self.text.map { String($0.suffix(10_000)) }
+        }
         return text as? String
     }
 

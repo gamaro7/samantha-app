@@ -25,6 +25,7 @@ Without permissions:
                                                                 other people talking for hours, then greetings to 64 other names, mentions of hers
                                                                 and sentences that quote a call. talk: those over people talking 10 dB quieter
   idle      [--room near|talk]                                  processor time while nobody speaks. talk: through 5 minutes of people talking
+  gliding   [--app "Safari,TextEdit"]                           scrolling at a steady pace in very different apps: browsers, documents, lists, terminals
   queue                                                         skipping and changing devices at random moments
   downloads [--all]                                             cut off, damaged, offline and full disk. --all also fetches every model, about 920 MB
   pictures  --to FOLDER                                         the pill in every state, as images
@@ -39,8 +40,8 @@ Without permissions:
                                                                 ways to notice that a watched window has finished, replayed over simulated runs or recorded ones
 
 From the signed developer tool, `make bench-app`. It reads the key saved in Samantha's settings, and needs its own permissions:
-  ai        --connection deepseek|openai [--model fast|smart] [--picture FILE]
-                                                                21 turns with the tools, with a screenshot every turn if given
+  ai        --connection deepseek|openai [--model fast|smart] [--picture FILE] [--only glide]
+                                                                22 turns with the tools, with a screenshot every turn if given
   ai        --connection claude [--model haiku|sonnet|opus] [--thinking both]
   check     --connection claude|deepseek|openai                 one small request, to check the key
   memory    --connection … [--model …]                          six conversations kept as notes, merged, then recalled
@@ -143,6 +144,7 @@ do {
     case "searching" where !options.string("replay", "").isEmpty: try SearchBench.replay(options)
     case "searching": EndToEnd.start { try await SearchBench.run(options) }
     case "tabs": EndToEnd.start { try await TabBench.run(options) }
+    case "gliding": EndToEnd.start { try await GlideBench.run(options) }
     case "requests": try RequestsBench.run(options)
     case "watch": EndToEnd.start { try await WatchBench.run(options) }
     case "read": EndToEnd.start { try await ReadBench.run(options) }

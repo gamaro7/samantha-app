@@ -570,7 +570,7 @@ extension Slider.Landing {
         let anywhere: [Action] = [.open("Notes"), .wait(milliseconds: 500), .window(app: "1Password", .left)]
         let nowhere: [Action] = [
             .key(KeyCombo([.cmd], "c")), .copy, .paste, .menu(["Edit", "Copy"]), .type(control: nil, text: "x"), .write(app: "1Password", text: "x", send: false),
-            .press(control: 1), .click(x: 1, y: 1, .left), .scroll(control: nil, .down, pixels: 100), .drag(fromX: 1, fromY: 1, toX: 2, toY: 2), .hover(control: 1),
+            .press(control: 1), .click(x: 1, y: 1, .left), .scroll(control: nil, .down, pixels: 100), .glide(control: nil, Glide(.down, speed: 80)), .drag(fromX: 1, fromY: 1, toX: 2, toY: 2), .hover(control: 1),
             .select(control: 1, option: "x"), .read(control: 1), .run("ls"), .slide(control: 1, percent: 50),
         ]
         for action in anywhere + nowhere {

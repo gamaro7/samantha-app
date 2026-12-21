@@ -179,6 +179,11 @@ enum Desktop {
 
     static var pointer: CGPoint { CGEvent(source: nil)?.location ?? .zero }
 
+    static func pointer(over app: App) -> CGPoint? {
+        let point = pointer, hers = (NSApp?.windows ?? []).contains { $0.isVisible && $0.level > .normal && !$0.ignoresMouseEvents && flipped($0.frame).contains(point) }
+        return !hers && owner(at: point) == app.pid ? point : nil
+    }
+
     static func owner(at point: CGPoint) -> pid_t? {
         var above = 0
         while true {

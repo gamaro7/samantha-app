@@ -282,7 +282,7 @@ enum AppProbe {
         try shell("/usr/bin/open", "-a", app, folder.appending(path: "page.html").path)
     }
 
-    private static func shell(_ command: String, _ arguments: String...) throws { try shell(command, arguments) }
+    static func shell(_ command: String, _ arguments: String...) throws { try shell(command, arguments) }
 
     static func shell(_ command: String, _ arguments: [String]) throws {
         let process = Process()

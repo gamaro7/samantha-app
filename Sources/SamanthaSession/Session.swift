@@ -136,6 +136,7 @@ public actor Session {
     private struct Before: Sendable {
         let work: Work?
         let held: Held?
+        let glide: InstantCommand?
         let memory: Memory
         let said: Moment
         var stopped: Work? { held?.work ?? work.flatMap { $0.stoppedFor.isEmpty ? nil : $0 } }
@@ -190,7 +191,7 @@ public actor Session {
     public static func isComplete(_ text: String, profiles: [Profile]) -> Bool {
         let spoken = profiles.lazy.compactMap { WakePhrase($0).request(in: text) }.first ?? text
         if profiles.contains(where: { SpokenControl.parse(spoken, active: $0, all: profiles) != nil }) { return true }
-        return InstantCommand.parse(spoken).map { !$0.isOpenEnded } ?? false
+        return InstantCommand.parse(spoken)?.isWhole ?? false
     }
 
     public func listen() async {
@@ -336,7 +337,12 @@ public actor Session {
         return "The user began " + (ignoredAt.map { since($0) + " a line you ignored, whose talk may still be going on, and " } ?? "") + since(turn.at) + " \(turn.was)."
     }
 
-    private func readAhead() { Task { [hands] in await hands.prepare() } }
+    private var isGliding: Bool { isAtWork && lastDone?.glide != nil }
+
+    private func readAhead() {
+        guard !isGliding else { return }
+        Task { [hands] in await hands.prepare() }
+    }
 
     private func finished(_ text: String) async {
         isNamed = caller(text) != nil || WakePhrase(status.profile).isNamed(in: text)
@@ -392,7 +398,8 @@ public actor Session {
         let isAnswer = answers(text)
         status.notice = nil
         status.heard = LiveText(final: text)
-        let profile = status.profile
+        let profile = status.profile, words = WakePhrase(profile).withoutName(text)
+        if isGliding, Glide.isPaused(by: words) { return await stop() }
         switch control(in: text, isForHer: isForHer) {
         case .stop: return await stop()
         case .sleep: return await sleep(because: .goodbye)
@@ -409,7 +416,6 @@ public actor Session {
         case .carryOn, nil: break
         }
 
-        let words = WakePhrase(profile).withoutName(text)
         if let command = InstantCommand.parse(words).flatMap({ $0.resolved(after: lastDone) }) {
             await endReply()
             let saying = isAnswer || Secret.isMentioned(in: words) ? Secret.notKept : words.prefix(1).uppercased() + words.dropFirst()
@@ -428,28 +434,34 @@ public actor Session {
         var isDone: Bool { if case .text = self { true } else { self == .done } }
     }
 
-    private func act(_ command: InstantCommand, _ request: UserRequest, saying words: String, isTyped: Bool, isAnswer: Bool) async {
+    private func act(_ command: InstantCommand, _ request: UserRequest, saying words: String, isTyped: Bool = false, isAnswer: Bool = false) async {
         dropAction()
         sleepTimer?.cancel()
         hasAsked = false
-        let id = acts, turn = replies
+        let id = acts, turn = replies, isKeptInMemory = !words.isEmpty && words != Secret.notKept && !Secret.isPrivate(request.said)
+        if command.glide != nil { lastDone = command }
         let (moment, end) = AsyncStream.makeStream(of: Never.self)
         acting = Task {
             let ending = await self.settle(self.hands.perform(command, for: request))
             if case .problem = ending, command.isNamed {
                 await self.handOver(request, id, isTyped: isTyped, isAnswer: isAnswer)
             } else {
-                self.record(ending, words)
+                if !words.isEmpty { self.record(ending, words) }
                 let isKept = id == self.acts && ending.isDone
                 if isKept, turn == self.replies { self.lastDone = command.repeatable(after: self.lastDone) }
                 await self.acted(ending, id)
-                if isKept, words != Secret.notKept, !Secret.isPrivate(request.said) { await self.remember(instant: request, saying: words) }
+                if isKept, isKeptInMemory, command.glide == nil { await self.remember(instant: request, saying: words) }
             }
             end.finish()
         }
+        if let glide = command.glide {
+            await isStillActing(id, Action.glide(control: nil, glide).doing(on: nil))
+            if isKeptInMemory { await remember(instant: request, saying: words) }
+            return
+        }
         Task {
             try? await Task.sleep(for: .milliseconds(250))
-            await self.isStillActing(id)
+            await self.isStillActing(id, "Working on it")
             end.finish()
         }
         for await _ in moment {}
@@ -506,9 +518,9 @@ public actor Session {
         await rest()
     }
 
-    private func isStillActing(_ id: Int) async {
+    private func isStillActing(_ id: Int, _ doing: String) async {
         guard id == acts, acting != nil, waiting == nil else { return }
-        (status.doing, status.isWorking, status.steps) = ("Working on it", true, [])
+        (status.doing, status.isWorking, status.steps) = (doing, true, [])
         await enter(.acting)
     }
 
@@ -768,7 +780,7 @@ public actor Session {
         next.isTyped = isTyped
         next.heard = isTyped ? "" : isNamed ? Self.saidHerName : began + Self.leftOutHerName
         let isHidden = next.isSecret || Secret.hasCard(next.request.said) && !Secret.hasCard(text)
-        let before = Before(work: work, held: held, memory: memory, said: Moment(.you, isHidden ? Secret.notKept : text, detail: isTyped ? "Typed" : nil))
+        let before = Before(work: work, held: held, glide: acting != nil && isGliding ? lastDone : nil, memory: memory, said: Moment(.you, isHidden ? Secret.notKept : text, detail: isTyped ? "Typed" : nil))
         dropAction()
         if let stopped = before.stopped, stopped.request.id != next.request.id {
             next.results.append(Self.stopped(in: stopped))
@@ -849,6 +861,7 @@ public actor Session {
         (memory, held) = (before.memory, before.held)
         send.yield(.happened(Moment(.overheard, before.said.text, at: before.said.at)))
         if let heard { memory.add(asked: heard, answered: Action.ignore.line) }
+        if let glide = before.glide { return await act(glide, UserRequest(""), saying: "") }
         guard var paused = before.work else { return await rest(until: sleepsAt) }
         paused.results.append(Self.spokeToOthers)
         await start(paused)
@@ -1079,7 +1092,9 @@ public actor Session {
             work?.steps.append(doing)
             if status.state != .speaking { await enter(.acting) }
             guard let request = work?.request else { return .gone }
-            let ending = await settle(hands.perform(action, for: request))
+            if action.acts { lastDone = action.glide.map(InstantCommand.glide) }
+            let began = ContinuousClock.now, ending = await settle(hands.perform(action, for: request))
+            if action.glide != nil { waited += .now - began }
             record(ending, done)
             guard reply?.id == id else { return .gone }
             work?.endings[step] = Self.ended(doing, ending)
