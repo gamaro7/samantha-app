@@ -101,7 +101,7 @@ private struct StatesDiagram: View {
         ("“Hey Samantha”, or ⌃⌥ Space", CGPoint(x: 268, y: 104)), ("“Goodbye”, or quiet", CGPoint(x: 268, y: 196)),
         ("an instant command", CGPoint(x: 456, y: 50)), ("you pause", CGPoint(x: 576, y: 150)), ("a task", CGPoint(x: 740, y: 270)),
         ("an answer", CGPoint(x: 576, y: 270)), ("done", CGPoint(x: 576, y: 390)), ("something risky", CGPoint(x: 878, y: 340)),
-        ("your yes", CGPoint(x: 878, y: 440)), ("you use the mouse or keys", CGPoint(x: 600, y: 480)), ("Continue", CGPoint(x: 822, y: 480)),
+        ("your yes", CGPoint(x: 878, y: 440)), ("you use the mouse or keys", CGPoint(x: 600, y: 480)), ("“Continue”", CGPoint(x: 822, y: 480)),
     ]
 
     private static var arrows: [Arrow] {

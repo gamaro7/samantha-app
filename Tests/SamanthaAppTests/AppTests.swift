@@ -167,18 +167,38 @@ private let builtIn = BuiltInProfiles.folder
     @Test func aTaskStaysOnItsStepsUntilItEnds() throws {
         var status = Session.Status(profile: try #require(try ProfileStore(builtIn: builtIn)["samantha"]))
         status.state = .thinking
-        #expect(Pill(status, isSlow: false) == Pill(.thinking, "Thinking", button: .stop))
+        #expect(Pill(status, isSlow: false)?.text.text == "Thinking")
         (status.state, status.doing, status.steps) = (.acting, "Opening Safari", ["Opening Safari"])
-        #expect(Pill(status, isSlow: false) == Pill(.acting, "Opening Safari", button: .stop))
+        let step = Pill(status, isSlow: false)
+        #expect(step?.form == .acting && step?.text.text == "Opening Safari")
         status.state = .thinking
-        #expect(Pill(status, isSlow: false) == Pill(.acting, "Opening Safari", button: .stop), "No going back to Thinking between steps")
+        #expect(Pill(status, isSlow: false) == step, "No going back to Thinking between steps")
         (status.state, status.doing, status.steps) = (.acting, "Typing in the search field", ["Opening Safari", "Typing in the search field"])
-        #expect(Pill(status, isSlow: false)?.detail == "Step 2")
+        let second = Pill(status, isSlow: false)
         status.state = .thinking
-        #expect(Pill(status, isSlow: false)?.detail == "Step 2")
-        #expect(Pill(status, isSlow: true)?.detail == "Still waiting")
+        #expect(Pill(status, isSlow: false) == second)
         status.doing = "Paused while you use the Mac"
         #expect(Pill(status, isSlow: false)?.text.text == "Typing in the search field", "Going on after a pause shows the step, not the pause")
+    }
+
+    @Test func whileSheIsBusyASecondLineSaysWhatWorks() throws {
+        let steps = ["Opening Safari", "Typing in Search", "Pressing Search"]
+        let cases: [(Session.State, [String], isSlow: Bool, String, whenMuted: String)] = [
+            (.thinking, [], false, "Say “stop”, or Esc twice", "Esc twice to stop"), (.thinking, [], true, "Say “stop”, or Esc twice", "Esc twice to stop"),
+            (.acting, Array(steps.prefix(1)), false, "Say “stop”, or Esc twice", "Esc twice to stop"),
+            (.acting, steps, false, "Step 3 · Say “stop”, or Esc twice", "Step 3 · Esc twice to stop"),
+            (.thinking, steps, false, "Step 3 · Say “stop”, or Esc twice", "Step 3 · Esc twice to stop"),
+            (.thinking, steps, true, "Still waiting · Say “stop”, or Esc twice", "Still waiting · Esc twice to stop"),
+            (.speaking, [], false, "Say “skip”", "Esc twice to stop"), (.paused, steps, false, "Say “continue”", "Type “continue”"),
+        ]
+        var status = Session.Status(profile: try #require(try ProfileStore(builtIn: builtIn)["samantha"]))
+        for (state, steps, isSlow, hint, whenMuted) in cases {
+            for isMuted in [false, true] {
+                (status.state, status.steps, status.isMuted) = (state, steps, isMuted)
+                let pill = try #require(Pill(status, isSlow: isSlow))
+                #expect(pill.detail == (isMuted ? whenMuted : hint) && !pill.waitsForYou, "\(state) \(steps.count) \(isSlow) \(isMuted)")
+            }
+        }
     }
 }
 
@@ -215,9 +235,9 @@ private let builtIn = BuiltInProfiles.folder
             Pill(asking: message), Pill(asking: erase, number: 1, answerBy: .now + 20), .typing,
         ] + [Pill.Button.allow, .retry, .unmute, .connect, .changeKey, .addCredit, .aiSettings, .otherShortcut, .raiseLimit, .dismiss].map { Optional(Pill(.problem, "Fix me", button: $0)) }
         let passing: [Pill?] = [
-            Pill(hearing: LiveText()), Pill(hearing: LiveText(settled: ["Search", "for"], changing: ["trains"])), Pill(.thinking, "Thinking", button: .stop),
-            Pill(.acting, "Opening Safari", detail: "Step 2", button: .stop), Pill(.paused, "Paused while you use the Mac", button: .carryOn),
-            Pill(.speaking, "You have two meetings left.", button: .skip), Pill(.acting, "Downloading my ears and voice", fraction: 0.4),
+            Pill(hearing: LiveText()), Pill(hearing: LiveText(settled: ["Search", "for"], changing: ["trains"])), Pill(.thinking, "Thinking", detail: Pill.Hint.stop),
+            Pill(.acting, "Opening Safari", detail: "Step 2"), Pill(.paused, "Paused while you use the Mac", detail: Pill.Hint.carryOn),
+            Pill(.speaking, "You have two meetings left.", detail: Pill.Hint.skip), Pill(.acting, "Downloading my ears and voice", fraction: 0.4),
             Pill(.speaking, "Today’s limit is now 200,000 tokens. Ask me again."), Pill(.thinking, "Getting ready"), nil,
         ]
         for (pill, takesClicks) in waiting.map({ ($0, true) }) + passing.map({ ($0, false) }) + [(Pill.typing, true), (nil, false)] {
@@ -228,7 +248,7 @@ private let builtIn = BuiltInProfiles.folder
             let size = window.panel.frame.size
             #expect(takesClicks ? size.width < 560 && size.height < 460 : size == NSSize(width: 560, height: 460), "\(name) \(size)")
         }
-        window.update(Pill(.speaking, "Done.", button: .skip))
+        window.update(Pill(.speaking, "Done.", detail: Pill.Hint.skip))
         window.panel.ignoresMouseEvents = false
         #expect(window.panel.ignoresMouseEvents, "Nothing else makes it take clicks while it doesn't wait for you")
     }

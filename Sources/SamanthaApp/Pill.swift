@@ -4,7 +4,11 @@ import SamanthaSession
 import SwiftUI
 
 package struct Pill: Equatable {
-    enum Button: String { case stop = "Stop", skip = "Skip", carryOn = "Continue", raiseLimit = "Raise limit", connect = "Connect", changeKey = "Change key", addCredit = "Add credit", aiSettings = "AI Settings", dismiss = "Dismiss", unmute = "Unmute", retry = "Try again", allow = "Allow", otherShortcut = "Choose another" }
+    enum Hint {
+        static let stop = "Say “stop”, or Esc twice", skip = "Say “skip”", carryOn = "Say “continue”"
+        static let stopWhenMuted = "Esc twice to stop", carryOnWhenMuted = "Type “continue”"
+    }
+    enum Button: String { case raiseLimit = "Raise limit", connect = "Connect", changeKey = "Change key", addCredit = "Add credit", aiSettings = "AI Settings", dismiss = "Dismiss", unmute = "Unmute", retry = "Try again", allow = "Allow", otherShortcut = "Choose another" }
 
     var form: Band.Form
     var text = LiveText()
@@ -23,15 +27,17 @@ package struct Pill: Equatable {
     init(hearing text: LiveText) { (form, self.text) = (.listening, text) }
 
     init?(_ status: Session.Status, isSlow: Bool) {
-        let step = status.steps.count > 1 ? "Step \(status.steps.count)" : nil
+        let progress = isSlow ? "Still waiting" : status.steps.count > 1 ? "Step \(status.steps.count)" : nil
+        let stop = status.isMuted ? Hint.stopWhenMuted : Hint.stop
+        let working = [progress, stop].compactMap { $0 }.joined(separator: " · ")
         switch status.state {
         case .asleep: return nil
         case .listening, .needsYou: self.init(hearing: status.heard)
-        case .thinking where status.steps.isEmpty: self.init(.thinking, isSlow ? "Still waiting" : "Thinking", button: .stop)
-        case .thinking: self.init(.acting, status.steps.last ?? "", detail: isSlow ? "Still waiting" : step, button: .stop)
-        case .acting: self.init(.acting, status.doing, detail: step, button: .stop)
-        case .paused: self.init(.paused, status.doing, button: .carryOn)
-        case .speaking: self.init(.speaking, status.saying, button: .skip)
+        case .thinking where status.steps.isEmpty: self.init(.thinking, isSlow ? "Still waiting" : "Thinking", detail: stop)
+        case .thinking: self.init(.acting, status.steps.last ?? "", detail: working)
+        case .acting: self.init(.acting, status.doing, detail: working)
+        case .paused: self.init(.paused, status.doing, detail: status.isMuted ? Hint.carryOnWhenMuted : Hint.carryOn)
+        case .speaking: self.init(.speaking, status.saying, detail: status.isMuted ? stop : Hint.skip)
         }
     }
 
@@ -54,7 +60,7 @@ package struct Pill: Equatable {
 
     static let typing: Pill = { var pill = Pill(.paused, ""); pill.isTyping = true; return pill }()
 
-    var waitsForYou: Bool { isTyping || question != nil || button.map { ![.stop, .skip, .carryOn].contains($0) } == true }
+    var waitsForYou: Bool { isTyping || question != nil || button != nil }
 }
 
 struct PillView: View {

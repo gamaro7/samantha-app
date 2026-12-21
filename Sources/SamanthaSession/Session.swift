@@ -23,7 +23,7 @@ public actor Session {
         public var heard = LiveText()
         public var saying = ""
         public var notice: Notice?
-        var isMuted = false
+        public var isMuted = false
         public var question: Question?
         public var questions = 0
         public var answerBy: Date?
@@ -211,8 +211,7 @@ public actor Session {
         await rest()
     }
 
-    public func skip() async {
-        guard status.state == .speaking else { return }
+    private func skip() async {
         send.yield(.chime(.skipped))
         await hold(false)
         await voice.skip()
@@ -569,7 +568,7 @@ public actor Session {
         await announce(Self.pausedForYou)
     }
 
-    public func carryOn() async {
+    func carryOn() async {
         guard let work = held?.work else { return }
         held = nil
         status.notice = nil

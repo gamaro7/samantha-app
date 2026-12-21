@@ -503,9 +503,6 @@ package final class AppModel {
     func press(_ button: Pill.Button) {
         let session = parts?.session
         switch button {
-        case .stop: Task { await session?.stop() }
-        case .skip: Task { await session?.skip() }
-        case .carryOn: Task { await session?.carryOn() }
         case .raiseLimit:
             spent.raiseLimit()
             Task { await session?.dismiss() }
