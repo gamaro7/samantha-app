@@ -26,7 +26,7 @@ final class OverlayWindow {
 extension Computer.Mark {
     var area: CGRect {
         switch self {
-        case .number(_, let frame), .target(let frame), .label(_, let frame): frame.insetBy(dx: -4, dy: -4)
+        case .number(_, let frame), .target(let frame): frame.insetBy(dx: -4, dy: -4)
         case .circle(let middle, let radius): CGRect(x: middle.x - radius, y: middle.y - radius, width: radius * 2, height: radius * 2)
         case .arrow(let start, let end): CGRect(x: min(start.x, end.x), y: min(start.y, end.y), width: abs(start.x - end.x) + 1, height: abs(start.y - end.y) + 1)
         }
@@ -45,11 +45,9 @@ struct MarksView: View {
             Color.clear
             ForEach(marks.indices, id: \.self) { i in
                 switch marks[i] {
-                case .number(let number, let frame): tag("\(number)", size: 12).offset(corner(frame))
-                case .target(let frame): ring(frame, 3).opacity(0.85)
-                case .label(let label, let frame):
-                    ring(frame, 4)
-                    if !label.isEmpty { caption(label, for: frame) }
+                case .number(let number, let frame): tag(number).offset(corner(frame))
+                case .target(let frame):
+                    stroke { $0.addRoundedRect(in: frame.insetBy(dx: -4, dy: -4), cornerSize: CGSize(width: 9, height: 9)) }
                 case .circle(let middle, let radius):
                     stroke { $0.addEllipse(in: CGRect(x: middle.x - radius, y: middle.y - radius, width: radius * 2, height: radius * 2)) }
                 case .arrow(let start, let end): stroke { Self.arrow(from: start, to: end, in: &$0) }
@@ -61,10 +59,6 @@ struct MarksView: View {
     }
 
     private func corner(_ frame: CGRect) -> CGSize { CGSize(width: max(0, frame.minX - area.minX - 6), height: max(0, frame.minY - area.minY - 6)) }
-
-    private func ring(_ frame: CGRect, _ gap: CGFloat) -> some View {
-        stroke { $0.addRoundedRect(in: frame.insetBy(dx: -gap, dy: -gap), cornerSize: CGSize(width: 9, height: 9)) }
-    }
 
     private func stroke(_ draw: (inout Path) -> Void) -> some View {
         var path = Path()
@@ -84,23 +78,14 @@ struct MarksView: View {
         })
     }
 
-    private func caption(_ label: String, for frame: CGRect) -> some View {
-        let isAbove = frame.minY - area.minY > 44
-        return tag(label, size: 14)
-            .frame(maxWidth: 320, alignment: .leading)
-            .fixedSize(horizontal: false, vertical: true)
-            .alignmentGuide(.top) { isAbove ? $0.height - (frame.minY - area.minY - 12) : -(frame.maxY - area.minY + 12) }
-            .alignmentGuide(.leading) { size in -min(max(8, frame.midX - area.minX - size.width / 2), area.width - size.width - 8) }
-    }
-
-    private func tag(_ text: String, size: CGFloat) -> some View {
-        Text(verbatim: text)
-            .font(.system(size: size, weight: .semibold).monospacedDigit())
+    private func tag(_ number: Int) -> some View {
+        Text(verbatim: "\(number)")
+            .font(.system(size: 12, weight: .semibold).monospacedDigit())
             .foregroundStyle(.white)
-            .padding(.horizontal, size * 0.45)
-            .padding(.vertical, size > 12 ? 5 : 1.5)
+            .padding(.horizontal, 5.4)
+            .padding(.vertical, 1.5)
             .frame(minWidth: 20)
-            .background(shade, in: .rect(cornerRadius: size * 0.45))
-            .overlay(RoundedRectangle(cornerRadius: size * 0.45).strokeBorder(.white.opacity(0.9), lineWidth: 1))
+            .background(shade, in: .rect(cornerRadius: 5.4))
+            .overlay(RoundedRectangle(cornerRadius: 5.4).strokeBorder(.white.opacity(0.9), lineWidth: 1))
     }
 }

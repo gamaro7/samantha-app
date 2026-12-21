@@ -52,6 +52,8 @@ package struct Pill: Equatable {
 
     static let typing: Pill = { var pill = Pill(.paused, ""); pill.isTyping = true; return pill }()
 
+    var message: String? { form == .listening && !text.isEmpty ? nil : text.text }
+
     var waitsForYou: Bool { isTyping || question != nil || button != nil }
 }
 
@@ -65,15 +67,17 @@ struct PillView: View {
     var drew: (CGRect) -> Void = { _ in }
 
     static let stage = "stage"
+    static let changeSeconds = 0.35
     @State private var typed = ""
     @FocusState private var isFocused: Bool
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var isStill
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 9) {
-                HerLine(form: pill.form, ink: accent, level: level)
-                if pill.isTyping { field } else { words }
+                HerLine(form: pill.form, ink: accent, level: level).id(pill.form).transition(.opacity)
+                if pill.isTyping { field.transition(change) } else { words.id(pill.message).transition(change) }
                 if let button = pill.button {
                     Button(button.rawValue) { press(button) }.buttonStyle(PillButton())
                 }
@@ -81,7 +85,7 @@ struct PillView: View {
             .padding(.init(top: 6, leading: 11, bottom: 6, trailing: pill.button == nil && !pill.isTyping ? 14 : 7))
             .frame(minHeight: 34)
             .fixedSize(horizontal: false, vertical: true)
-            if let question = pill.question { QuestionView(question: question, answerBy: pill.answerBy, accent: accent, answer: { answer($0, pill.number) }).id(pill.number) }
+            if let question = pill.question { QuestionView(question: question, answerBy: pill.answerBy, accent: accent, answer: { answer($0, pill.number) }).id(pill.number).transition(change) }
         }
         .font(.system(size: 13))
         .modifier(Glass())
@@ -92,6 +96,12 @@ struct PillView: View {
     }
 
     private var accent: Color { Color(profile: profile.accentColor, scheme) }
+
+    private var change: AnyTransition {
+        isStill ? .opacity : .asymmetric(
+            insertion: AnyTransition(.blurReplace).animation(.smooth(duration: Self.changeSeconds - 0.1).delay(0.1)),
+            removal: .opacity.animation(.easeOut(duration: 0.1)))
+    }
 
     private var words: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -206,7 +216,7 @@ private struct Glass: ViewModifier {
     private let shape = RoundedRectangle(cornerRadius: 17, style: .continuous)
 
     func body(content: Content) -> some View {
-        let background = Color(nsColor: .windowBackgroundColor)
+        let background = Color(nsColor: .windowBackgroundColor), content = content.clipShape(shape)
         if isTransparencyReduced || !isGlassAvailable {
             content.background(shape.fill(background).shadow(color: .black.opacity(0.24), radius: 14, y: 8)).overlay(shape.strokeBorder(.separator))
         } else if #available(macOS 26, *) {

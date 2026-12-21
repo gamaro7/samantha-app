@@ -122,7 +122,7 @@ extension Action {
         case .wait: both("Waiting a moment", "Waited a moment")
         case .write(let app, _, _): both("Writing in", "Wrote in", app)
         case .run: both("Running a command", "Ran a command")
-        case .point: both("Pointing", "Pointed")
+        case .point(_, let label): both("Showing you", "Showed you", "“\(label.cut(to: 80))”")
         case .circle: both("Circling", "Circled")
         case .arrow: both("Drawing an arrow", "Drew an arrow")
         case .clear: both("Clearing the marks", "Cleared the marks")

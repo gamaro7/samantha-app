@@ -69,7 +69,7 @@ package final class PillWindow {
         }
         if !isShown, wasShown {
             Task {
-                try? await Task.sleep(for: .milliseconds(300))
+                try? await Task.sleep(for: .seconds(PillView.changeSeconds + 0.05))
                 if !isShown { panel.orderOut(nil) }
             }
         }
@@ -84,7 +84,7 @@ package final class PillWindow {
         fit()
         settling?.cancel()
         settling = Task {
-            try? await Task.sleep(for: .milliseconds(300))
+            try? await Task.sleep(for: .seconds(PillView.changeSeconds + 0.05))
             guard !Task.isCancelled else { return }
             leaving = nil
             fit()
@@ -144,7 +144,7 @@ private struct PillStage: View {
         }
         .padding(PillWindow.margin)
         .frame(maxWidth: .infinity)
-        .animation(isStill ? .easeOut(duration: 0.15) : .snappy(duration: 0.25), value: shown.pill)
+        .animation(isStill ? .easeOut(duration: 0.15) : .smooth(duration: PillView.changeSeconds), value: shown.pill)
         .coordinateSpace(.named(PillView.stage))
     }
 }

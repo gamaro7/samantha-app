@@ -50,7 +50,6 @@ public actor Computer: Hands {
     public enum Mark: Equatable, Sendable {
         case number(Int, CGRect)
         case target(CGRect)
-        case label(String, CGRect)
         case circle(CGPoint, radius: CGFloat)
         case arrow(CGPoint, CGPoint)
     }
@@ -161,6 +160,7 @@ public actor Computer: Hands {
     }
 
     private func show(_ aim: Aim) async throws {
+        guard gate.rules.isSlow else { return }
         let frame = aim.point.map { CGRect(x: $0.x - 14, y: $0.y - 14, width: 28, height: 28) } ?? aim.element?.frame
         guard let frame, frame.width < 1_200 || frame.height < 400 else { return }
         targetTimer?.cancel()
@@ -172,7 +172,7 @@ public actor Computer: Hands {
             target = nil
             await drawAll()
         }
-        if gate.rules.isSlow { try await Task.sleep(for: .milliseconds(400)) }
+        try await Task.sleep(for: .milliseconds(400))
     }
 
     private static func neverLooked(_ app: App) -> Problem { Problem("\(app.name) is an app I never look at.") }
@@ -814,9 +814,9 @@ public actor Computer: Hands {
         case .window(_, let place): try await arrange(aim.app, place)
         case .write: try await write(aim)
         case .wait(let milliseconds): try await Task.sleep(for: .milliseconds(min(milliseconds, 10_000)))
-        case .point(_, let label):
+        case .point:
             guard let frame = aim.element?.frame else { throw Problem("It isn't there any more.") }
-            await teach(.label(label, frame), request)
+            await teach(.target(frame), request)
         case .circle(let x, let y, let radius):
             let middle = try place(x, y)
             await teach(.circle(middle, radius: max(12, (picture?.pointsPerPixel ?? 1) * CGFloat(radius))), request)

@@ -107,7 +107,7 @@ package enum Pictures {
     package static func marks(_ profile: Profile, _ scheme: ColorScheme) -> NSImage? {
         let marks: [Computer.Mark] = [
             .number(7, CGRect(x: 30, y: 30, width: 90, height: 26)), .target(CGRect(x: 180, y: 30, width: 110, height: 30)),
-            .label("Press Search to see the trains", CGRect(x: 60, y: 120, width: 120, height: 30)), .circle(CGPoint(x: 400, y: 80), radius: 40),
+            .circle(CGPoint(x: 400, y: 80), radius: 40),
             .arrow(CGPoint(x: 250, y: 200), CGPoint(x: 380, y: 130)),
         ]
         let size = CGSize(width: 520, height: 240)

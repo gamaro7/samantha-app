@@ -179,6 +179,14 @@ private let builtIn = BuiltInProfiles.folder
         #expect(Pill(status, isSlow: false) == second)
     }
 
+    @Test func onlyWordsStillBeingHeardChangeInPlace() {
+        let words = Pill(hearing: LiveText(final: "Search")), more = Pill(hearing: LiveText(final: "Search for trains"))
+        #expect(words.message == more.message)
+        for (one, next) in [(Pill(hearing: LiveText()), words), (Pill(.acting, "Opening Safari"), Pill(.speaking, "Done")), (Pill(.speaking, "One"), Pill(.speaking, "Two"))] {
+            #expect(one.message != next.message)
+        }
+    }
+
     @Test func whileSheIsBusyItSaysOnlyWhatSheIsDoing() throws {
         let steps = ["Opening Safari", "Pressing Search"]
         let cases: [(Session.State, [String], isSlow: Bool, String, whenMuted: String?)] = [
