@@ -42,6 +42,11 @@ public struct WakePhrase: Equatable, Sendable {
         return text
     }
 
+    public func isNamed(in text: String) -> Bool {
+        let words = Words.normalized(text)
+        return words.indices.contains { start in (1...3).contains { start + $0 <= words.count && isName(words[start..<start + $0]) } }
+    }
+
     func isName(_ words: some Sequence<String>) -> Bool { names.contains(words.joined()) || isNearlyName(words.joined()) }
 
     private func isNearlyName(_ word: String) -> Bool {

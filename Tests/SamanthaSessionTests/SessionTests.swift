@@ -436,6 +436,63 @@ private struct Stage {
         #expect(await quick.mouth.attention == .asleep)
     }
 
+    private var longAfter: Session.Waits {
+        var waits = Session.Waits()
+        waits.follows = .zero
+        return waits
+    }
+
+    @Test(arguments: ["Okay, bye Mum.", "Goodnight.", "That's all, thanks.", "Never mind.", "Stop."])
+    func aGoodbyeOrStopSaidToSomeoneElseGoesToTheAI(_ said: String) async {
+        let stage = Stage(["ignore"], waits: longAfter)
+        await stage.session.listen()
+        await stage.hear(said)
+        await stage.until("the AI hears it") { await stage.log.moments == ["overheard \(said)"] }
+        #expect(await stage.log.status?.state == .listening)
+        #expect(await stage.log.chimes.isEmpty)
+    }
+
+    @Test(arguments: ["Samantha, bye.", "Goodbye Samantha.", "Thanks Samantha, bye.", "Hey Samantha, go to sleep."])
+    func aGoodbyeWithHerNameAlwaysWorks(_ said: String) async {
+        let stage = Stage(waits: longAfter)
+        await stage.session.listen()
+        await stage.hear(said)
+        await stage.until("she sleeps") { await stage.log.chimes == [.asleep] }
+        #expect(await stage.script.asked.isEmpty)
+    }
+
+    @Test func aGoodbyeRightAfterHerAnswerWorksButNotAfterSpeechMeantForSomeoneElse() async {
+        let stage = Stage([#"say "Canberra.""#, "ignore", "ignore", #"say "Rome.""#])
+        await stage.session.listen()
+        await stage.hear("What's the capital of Australia?")
+        await stage.speakAll(1)
+        await stage.state(.listening)
+        await stage.hear("Hi Mum, how was the trip?")
+        await stage.until("the call") { await stage.log.moments.last == "overheard Hi Mum, how was the trip?" }
+        await stage.state(.listening)
+        await stage.hear("Okay, bye.")
+        await stage.until("the end of the call") { await stage.log.moments.last == "overheard Okay, bye." }
+        await stage.state(.listening)
+        await stage.hear("What's the capital of Italy?")
+        await stage.speakAll(2)
+        await stage.state(.listening)
+        await stage.hear("Thanks, bye.")
+        await stage.until("she sleeps") { await stage.log.chimes == [.asleep] }
+        #expect(await stage.script.asked.count == 4)
+    }
+
+    @Test(arguments: [true, false]) func stopAlwaysStopsHerWork(isSpoken: Bool) async {
+        let stage = Stage(["press #1\npress #2"], waits: longAfter)
+        await stage.hands.take(.seconds(5))
+        await stage.session.listen()
+        await stage.hear("Make a note")
+        await stage.until("she works") { await stage.hands.lines.count == 1 }
+        if isSpoken { await stage.hear("Stop.") } else { await stage.session.stop() }
+        await stage.until("she stopped") { await stage.log.chimes == [.stopped] }
+        await stage.state(.listening)
+        #expect(await stage.script.asked.count == 1)
+    }
+
     @Test func forgetsAfterALongSleep() async {
         let stage = Stage([#"say "Rome.""#, #"say "Hm?""#], waits: .init(memory: .milliseconds(20)))
         await stage.hear("Hey Samantha, where shall I go?")

@@ -60,6 +60,7 @@ public actor Session {
         public var answer = Duration.seconds(20)
         public var firstWord = Duration.seconds(8)
         var glance = Duration.milliseconds(400)
+        var follows = Duration.seconds(10)
         public init(memory: Duration = .seconds(30 * 60), answer: Duration = .seconds(20), firstWord: Duration = .seconds(8)) {
             (self.memory, self.answer, self.firstWord) = (memory, answer, firstWord)
         }
@@ -156,7 +157,9 @@ public actor Session {
     private var questionsAloud: [(sentence: String, number: Int)] = []
     private var readingQuestion: Int?
     private var quietSince: ContinuousClock.Instant?
+    private var turnedAt: ContinuousClock.Instant?
     private var isOverheard = false
+    private var isFollowingHer = false
     private var isHeld = false
     private var ready: String?
 
@@ -195,11 +198,11 @@ public actor Session {
         guard !text.isEmpty else { return }
         if waiting != nil { return await answered(text, byHand: true) }
         if !isBusy { await wake() }
-        await take(text, isTyped: true)
+        await take(text, isTyped: true, isForHer: true)
     }
 
     public func stop() async {
-        let wasBusy = reply != nil || acting != nil || waiting != nil || held != nil
+        let wasBusy = isAtWork
         watching?.cancel()
         dropAction()
         held = nil
@@ -273,6 +276,7 @@ public actor Session {
         switch event {
         case .started:
             isOverheard = isTalking || quietSince.map { .now - $0 < .milliseconds(500) } ?? false
+            isFollowingHer = isTalking || turnedAt.map { .now - $0 < waits.follows } ?? false
             isHearing = true
             guard status.state != .asleep else { return }
             readAhead()
@@ -334,19 +338,28 @@ public actor Session {
             status.heard = LiveText()
             return await rest()
         }
-        await take(request)
+        await take(request, isForHer: isFollowingHer || WakePhrase(status.profile).isNamed(in: text))
     }
 
     private static let nods: Set<String> = [
         "yeah", "yes", "yep", "ok", "okay", "mm", "mhm", "mm hmm", "mmhmm", "hmm", "hm", "uh huh", "right", "sure", "i see", "oh", "ah", "uh", "um",
     ]
 
-    private func take(_ text: String, isTyped: Bool = false) async {
+    private func control(in text: String, isForHer: Bool) -> SpokenControl? {
+        let control = SpokenControl.parse(text, active: status.profile, all: profiles)
+        return switch control {
+        case .sleep where !isForHer: nil
+        case .stop where !isForHer && !isAtWork: nil
+        default: control
+        }
+    }
+
+    private func take(_ text: String, isTyped: Bool = false, isForHer: Bool) async {
         let isAnswer = answers(text)
         status.notice = nil
         status.heard = LiveText(final: text)
         let profile = status.profile
-        switch SpokenControl.parse(text, active: profile, all: profiles) {
+        switch control(in: text, isForHer: isForHer) {
         case .stop: return await stop()
         case .sleep: return await sleep(because: .goodbye)
         case .skip:
@@ -574,7 +587,7 @@ public actor Session {
         case nil where mayBeHers && (EchoCheck.isEcho(heard: text, of: hers) || Set(words).isSubset(of: Words.normalized(hers))): return
         case nil:
             answer(false)
-            await take(text, isTyped: byHand)
+            await take(text, isTyped: byHand, isForHer: true)
         }
     }
 
@@ -661,11 +674,14 @@ public actor Session {
         await enter(held == nil ? .listening : .paused)
     }
 
+    private var isAtWork: Bool { reply != nil || acting != nil || waiting != nil || held != nil }
+
     private var isTalking: Bool { reply.map { !$0.heard.isEmpty } == true && !isVoiceDone }
 
     private var isBusy: Bool { [.thinking, .speaking].contains(status.state) || status.state == .acting && reply != nil }
 
     private func enter(_ state: State) async {
+        if state != status.state, [.listening, .paused].contains(state) { turnedAt = .now }
         status.state = state
         if state != .speaking { status.saying = "" }
         await ears.attend(state == .asleep ? .asleep : state == .speaking ? .speaking : .awake)
@@ -766,7 +782,11 @@ public actor Session {
         (memory, held) = (before.memory, before.held)
         send.yield(.happened(Moment(.overheard, before.said.text, at: before.said.at)))
         if let heard { memory.add(asked: heard, answered: Action.ignore.line) }
-        guard var paused = before.work else { return await rest(until: sleepsAt) }
+        guard var paused = before.work else {
+            await rest(until: sleepsAt)
+            turnedAt = nil
+            return
+        }
         paused.results.append(Self.spokeToOthers)
         await start(paused)
     }
@@ -1106,7 +1126,7 @@ public actor Session {
             if isHeld, status.state != .speaking { ready = sentence } else { await begin(sentence) }
         case .finished(let count):
             guard count == given else { return }
-            (isVoiceDone, quietSince, questionsAloud, readingQuestion) = (true, .now, [], nil)
+            (isVoiceDone, quietSince, turnedAt, questionsAloud, readingQuestion) = (true, .now, .now, [], nil)
             restartWait(whileReading: false)
             if reply?.isComplete == true { await completeReply() } else if status.state == .speaking { await enter(status.isWorking ? .acting : .thinking) }
         }
