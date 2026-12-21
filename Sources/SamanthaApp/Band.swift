@@ -81,8 +81,8 @@ package enum Band {
         pieces(form, at: seconds, level: level, in: area).flatMap { Ribbon.outlines($0.spots, isClosed: $0.isClosed) }
     }
 
-    package static func draw(in context: GraphicsContext, _ form: Form, at seconds: Double?, level: Double = stillLevel, in area: CGRect, ink: Color, ground: Color? = nil) {
-        Ribbon.paint(shapes(form, at: seconds, level: level, in: area), in: context, ink: ink, ground: ground)
+    package static func draw(in context: GraphicsContext, _ form: Form, at seconds: Double?, level: Double = stillLevel, in area: CGRect, ink: Color) {
+        Ribbon.paint(shapes(form, at: seconds, level: level, in: area), in: context, ink: ink)
     }
 
     typealias Curve = (Double) -> CGPoint

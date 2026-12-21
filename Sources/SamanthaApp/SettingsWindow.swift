@@ -98,6 +98,8 @@ struct TryAgain: View {
 }
 
 extension Color {
-    init(_ shade: Accent.RGB) { self.init(.sRGB, red: shade.red, green: shade.green, blue: shade.blue) }
-    init(profile hex: String, _ scheme: ColorScheme) { self.init(scheme == .dark ? Accent(hex).onDark : Accent(hex).onLight) }
+    init(profile hex: String) {
+        let accent = Accent(hex)
+        self.init(.sRGB, red: accent.red, green: accent.green, blue: accent.blue)
+    }
 }

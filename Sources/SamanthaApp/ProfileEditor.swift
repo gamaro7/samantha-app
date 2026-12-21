@@ -13,7 +13,6 @@ struct ProfileEditor: View {
     @State private var isDeleting = false
     @State private var isResetting = false
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var scheme
 
     init(model: AppModel, original: Profile, isNew: Bool = false, wakePhrase: String? = nil) {
         (self.model, self.original, self.isNew) = (model, original, isNew)
@@ -160,7 +159,7 @@ struct ProfileEditor: View {
             ForEach(Self.colours + own, id: \.1) { name, hex in
                 let isChosen = hex == draft.accentColor
                 Button { draft.accentColor = hex } label: {
-                    Circle().fill(Color(profile: hex, scheme)).frame(width: 20, height: 20)
+                    Circle().fill(Color(profile: hex)).frame(width: 20, height: 20)
                         .overlay { if isChosen { Circle().strokeBorder(.primary, lineWidth: 2).padding(-4) } }
                         .padding(4)
                 }
@@ -186,7 +185,7 @@ struct ProfileEditor: View {
                 HStack(spacing: 6) {
                     ForEach(0..<WakeTrial.times, id: \.self) { number in
                         Image(systemName: number < trial.heard ? "checkmark.circle.fill" : "\(number + 1).circle").font(.title2)
-                            .foregroundStyle(number < trial.heard ? AnyShapeStyle(Color(profile: draft.accentColor, scheme)) : AnyShapeStyle(.secondary))
+                            .foregroundStyle(number < trial.heard ? AnyShapeStyle(Color(profile: draft.accentColor)) : AnyShapeStyle(.secondary))
                     }
                 }
                 .accessibilityHidden(true)

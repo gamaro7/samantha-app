@@ -1,6 +1,6 @@
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],R=document.documentElement;
 const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const SW={Coral:['#d73b23','#ff8c7a'],Blue:['#1d7cb3','#7cc7f2'],Green:['#1f6f54','#36c393'],Gold:['#956f18','#dca423'],Purple:['#8a5fa8','#bda4ce']};
+const SW={Coral:'#d73b23',Blue:'#1d7cb3',Green:'#1f6f54',Gold:'#956f18',Purple:'#8a5fa8'};
 const VOICES=['af_alloy','af_aoede','af_bella','af_heart','af_jessica','af_kore','af_nicole','af_nova','af_river','af_sarah','af_sky','am_adam','am_echo','am_eric','am_fenrir','am_liam','am_michael','am_onyx','am_puck','am_santa','bf_alice','bf_emma','bf_isabella','bf_lily','bm_daniel','bm_fable','bm_george','bm_lewis'].map(id=>({id,n:id[3].toUpperCase()+id.slice(4),b:id[0]==='b',f:id[1]==='f'}));
 const voice=id=>VOICES.find(v=>v.id===id),about=v=>`${v.b?'British':'American'}, ${v.f?'female':'male'}`;
 const P={
@@ -17,9 +17,7 @@ let who='samantha';
 const still=matchMedia('(prefers-reduced-motion:reduce)');
 const she=(k=who)=>voice(P[k].v).f?['she','her','her']:['he','him','his'],cap=s=>s[0].toUpperCase()+s.slice(1);
 
-function tint(){const p=P[who],shade=c=>SW[c][+(R.dataset.look==='dark')];
- R.style.setProperty('--acc',shade(p.c));R.style.setProperty('--mark',SW[p.c][0]);
- for(const k in P)R.style.setProperty('--c-'+k,shade(P[k].c))}
+function tint(){R.style.setProperty('--acc',SW[P[who].c]);for(const k in P)R.style.setProperty('--c-'+k,SW[P[k].c])}
 
 const RB={turn:1.2,fade:.6,offset:.042,twist:3.93,height:.18,blunt:.75,peak:.92,keep:.75,halo:.07},FILM=[207,64,42],CREAM=[234,229,198],RUN_POINTS=8;
 const level=v=>RB.peak*v,smooth=(a,b,x)=>{const u=Math.min(1,Math.max(0,(x-a)/(b-a)));return u*u*(3-2*u)};
@@ -94,8 +92,8 @@ function surface(el,w,h){const cw=el.clientWidth,ch=el.clientHeight,d=devicePixe
  if(el.width!==Math.round(cw*d)||el.height!==Math.round(ch*d)){el.width=Math.round(cw*d);el.height=Math.round(ch*d)}
  const c=el.getContext('2d'),k=Math.min(cw/w,ch/h);c.setTransform(d,0,0,d,0,0);c.clearRect(0,0,cw,ch);c.translate((cw-w*k)/2,(ch-h*k)/2);c.scale(k,k);return c}
 const inkOf=el=>(getComputedStyle(el).color.match(/[\d.]+/g)||[0,0,0]).slice(0,3).map(Number);
-function shape(el,form,t){const c=surface(el,68,30);if(!c)return;const groups=strand(form,still.matches?null:t),dy=CENTRE_SHIFT[form]||0;
- c.translate(0,dy);paint(c,groups,{ink:inkOf(el)})}
+function shape(el,form,t){const c=surface(el,80,36);if(!c)return;const groups=strand(form,still.matches?null:t),dy=CENTRE_SHIFT[form]||0;
+ c.translate(6,3+dy);paint(c,groups,{ink:inkOf(el)})}
 function readying(el,t){const c=surface(el,170,72);if(c)paint(c,ribbon(still.matches?null:t,[.67,0,168.66,72],READY),{ink:CREAM,glow:READY.glow,ground:FILM})}
 const BAR={asleep:{f:'asleep'},awake:{f:'asleep',on:1},listening:{f:'listening',on:1},thinking:{f:'thinking',on:1},acting:{f:'acting',on:1},speaking:{f:'speaking',on:1},needs:{f:'needs',on:1,count:'left'},click:{f:'needs',on:1,count:'left',dot:1},
  paused:{f:'paused',on:1},type:{f:'paused'},muted:{f:'muted'},problem:{f:'problem',on:1,dot:1},allow:{f:'problem',dot:1},retry:{f:'problem',dot:1},download:{f:'acting',count:.23},point:{f:'speaking',on:1}};
@@ -118,7 +116,7 @@ function barStrand(f,t,m){const T=t===null?.4:t,{sin,PI,exp}=Math,wave=h=>u=>[2.
  return[line(poly([[2.5,m],[8,m],[10,m-4.6],[14,m+4.6],[16,m],[21.5,m]]),{twist:1.6,n:60,thin:1.1,thick:1},u=>.78+.22*near(u),u=>1+.15*near(u))]}
 const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
 function barIcon(el,now){const c=surface(el,28,22);if(!c)return;
- const s=BAR[el.dataset.bar],t=still.matches?null:now,dark=R.dataset.look==='dark',tile=s.on?rgb(SW[P[who].c][+dark]):null,plain=inkOf(el),ink=tile?(dark?[20,16,14]:[255,255,255]):plain;
+ const s=BAR[el.dataset.bar],t=still.matches?null:now,tile=s.on?rgb(SW[P[who].c]):null,plain=inkOf(el),ink=tile?[255,255,255]:plain;
  const bar=(width,alpha)=>{c.fillStyle=`rgba(${ink},${alpha})`;c.beginPath();c.roundRect(3,13.4,width,2.2,1.1);c.fill()};
  c.translate(2,2);
  if(tile){c.fillStyle=`rgb(${tile})`;c.beginPath();c.roundRect(0,0,24,18,5);c.fill()}
@@ -195,7 +193,7 @@ const SENT=['What you say, as text, with the date and time','The character in us
 const NEVER=['Your voice','Password fields','Password managers, and apps you exclude'];
 const list=(t,x)=>`<div><b>${t}</b><ul>${x.map(l=>`<li>${l}</li>`).join('')}</ul></div>`;
 const sent=c=>`<div class="group"><div><div class="sent" style="flex:1">${list(`Sent to ${c}`,SENT)}${list('Never sent',NEVER)}</div></div></div>`;
-const whoCards=()=>Object.entries(P).map(([k,p])=>`<button data-v="${k}" aria-pressed="${k===who}"><canvas data-l="speaking" data-still aria-hidden="true" style="color:var(--c-${k})"></canvas><b>${p.n}</b><small>${p.k}</small></button>`).join('');
+const whoCards=()=>Object.entries(P).map(([k,p])=>`<button data-v="${k}" aria-pressed="${k===who}"><canvas data-l="speaking" data-still aria-hidden="true" style="background:var(--c-${k})"></canvas><b>${p.n}</b><small>${p.k}</small></button>`).join('');
 const MANAGERS='Passwords, Keychain Access, 1Password, Bitwarden, Dashlane, LastPass, KeePassXC, Keeper, Enpass, NordPass, Proton Pass, Strongbox and RoboForm';
 const LESSONS=[['text Amy','use WhatsApp','Taught 19 Dec 2026'],['my list','the Shopping note in Notes','Taught 16 Dec 2026'],['Turn on dark mode','Opened System Settings, Pressed Appearance in System Settings, Pressed Dark in System Settings','Learned 18 Dec 2026']];
 function help(inSettings){const p=P[who],[s,o,his]=she(),S1=cap(s);
@@ -225,7 +223,7 @@ function drawPreviews(){const k=still.matches?'speaking':PLAYED[played%PLAYED.le
 const knows=()=>sh(`What ${she()[0]} knows`)+g(...LESSONS.map(([when,how,at])=>r(`“${when}”<br>${how}`,at,two(btn('Edit'),btn('Forget')))));
 const T={
  General:()=>g(r('Shortcut','Tap to talk, hold to push to talk, tap twice to type',pop('⌃⌥ Space')),r('Open at login','Starts again after you restart the Mac',sw(true,'Open at login')),r('Chimes',`When ${she()[0]} wakes, sleeps, asks or is stopped`,sw(true,'Chimes')))+pillRows()
-  +g(r('Version 1.3.0','Up to date. Checked 2 hours ago',btn('Check now'))),
+  +g(r('Version 1.3.1','Up to date. Checked 2 hours ago',btn('Check now'))),
  Profiles:()=>g(...Object.entries(P).map(([k,p])=>{const v=voice(p.v);return r(`<i class="dot" style="background:var(--c-${k})"></i>${p.n}`,`“${p.w}”. ${v.n}, ${about(v)}`,two(k===who?val('In use'):btn('Use',` data-use="${k}"`),btn('Edit')))}))
   +`<div class="acts" style="max-width:360px">${btn('New profile')}${btn('Import…')}<button class="b pop">Export</button></div>`
   +g(r('Let more than one answer','Each answers to its own name. This can wake them by mistake more often',sw(false,'Let more than one answer'))),

@@ -71,11 +71,10 @@ package enum MenuBarIcon {
         let text = CGColor(gray: isDark ? 1 : 0, alpha: 1)
         var ink = text
         if look.isFilled {
-            let shade = isDark ? accent.onDark : accent.onLight
-            cg.setFillColor(CGColor(srgbRed: shade.red, green: shade.green, blue: shade.blue, alpha: 1))
+            cg.setFillColor(CGColor(srgbRed: accent.red, green: accent.green, blue: accent.blue, alpha: 1))
             cg.addPath(CGPath(roundedRect: CGRect(origin: .zero, size: tile.size), cornerWidth: corner, cornerHeight: corner, transform: nil))
             cg.fillPath()
-            ink = isDark ? CGColor(gray: 0, alpha: 0.85) : CGColor(gray: 1, alpha: 1)
+            ink = CGColor(gray: 1, alpha: 1)
         }
         let shapes = pieces(look, at: seconds, level: level).flatMap { Ribbon.outlines($0.spots, isClosed: $0.isClosed) }
         Ribbon.paint(shapes, in: cg, ink: ink, ground: nil)

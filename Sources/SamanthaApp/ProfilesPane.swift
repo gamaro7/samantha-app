@@ -9,7 +9,6 @@ struct ProfilesPane: View {
     @State private var edited: Edited?
     @State private var isImporting = false
     @State private var problem: String?
-    @Environment(\.colorScheme) private var scheme
 
     struct Edited: Identifiable {
         let profile: Profile
@@ -60,7 +59,7 @@ struct ProfilesPane: View {
             }
         } label: {
             HStack(spacing: 8) {
-                Circle().fill(Color(profile: profile.accentColor, scheme)).frame(width: 10, height: 10).accessibilityHidden(true)
+                Circle().fill(Color(profile: profile.accentColor)).frame(width: 10, height: 10).accessibilityHidden(true)
                 Text(profile.name)
             }
             Text("“\(profile.wakePhrase)”. \(SpokenVoice[profile.voice].map { "\($0.name), \($0.about)" } ?? "")").padding(.leading, 18)

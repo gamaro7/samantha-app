@@ -73,7 +73,7 @@
 
 <section class="band" style="padding-top:0"><div class="in">
 <h2>One line, eight shapes</h2>
-<p class="lead">Each state has its own shape, so colour is never the only clue. With Reduce Motion on, the shapes hold still, as they would in a photo.</p>
+<p class="lead">In the pill, her line is white on the profile’s colour, like the icon, in light and dark. Each state has its own shape, so colour is never the only clue. With Reduce Motion on, the shapes hold still, as they would in a photo.</p>
 <div class="lines" id="lines"></div>
 </div></section>
 
@@ -135,7 +135,7 @@
   <label class="fld full"><span>How it speaks</span><textarea class="inp" id="f-rules" style="min-height:90px"></textarea></label>
   <p class="sub full"><span id="f-left"></span><br>A profile changes style only. It can’t change what needs your approval, permissions, the AI or shortcuts.</p></div>
 <div class="foot"><button class="b" id="reset" disabled>Reset to original…</button><span class="acts"><button class="b">Cancel</button><button class="b go" id="save">Save</button></span></div></div></div>
-<div><h2>Menu bar</h2><p class="lead">The icon is her ribbon. It fills with the profile’s colour while she is awake and not muted, and is struck through when muted. The menu follows the state picked at the top. Without the pill, it starts with her words; the two items below only appear when they apply.</p>
+<div><h2>Menu bar</h2><p class="lead">The icon is her ribbon. While she is awake and not muted it is white on the profile’s colour, the same on a light and a dark menu bar. Otherwise it has no colour and follows the menu bar’s text. It is struck through when muted. The menu follows the state picked at the top. Without the pill, it starts with her words; the two items below only appear when they apply.</p>
 <div class="wall" style="margin-top:20px"><div class="menu" id="menu"></div></div>
 <div class="pick" id="menuflags" role="group" aria-label="Menu extras"><button data-f="setup">Setup not finished</button><button data-f="update">Newer version out</button></div></div>
 </div></div></section>
@@ -189,12 +189,12 @@ function trial(){const phrase=$('#f-wake').value,changed=phrase!==P[who].w,box=$
  $('#save').disabled=changed&&heard<3}
 function left(){const n=$('#f-pers').value.length+$('#f-rules').value.length;$('#f-left').textContent=n.toLocaleString('en')+' of 2,000 characters';$('#f-left').style.color=n>2000?'#d92d20':''}
 
-function drawWho(){const p=P[who],dark=R.dataset.look==='dark';tint();
+function drawWho(){const p=P[who];tint();
  $$('#who button,#pickwho button').forEach(e=>e.setAttribute('aria-pressed',e.dataset.v===who));
  $$('#look button').forEach(e=>e.setAttribute('aria-pressed',e.dataset.v===R.dataset.look));
  $('#f-name').value=p.n;$('#f-calls').value=p.y;$('#f-wake').value=p.w;$('#f-pers').value=p.p;$('#f-rules').value=p.r;
  $('#f-voice').innerHTML=[...new Set(VOICES.map(about))].sort().map(a=>`<optgroup label="${a}">${VOICES.filter(v=>about(v)===a).map(v=>`<option ${v.id===p.v?'selected':''}>${v.n}, ${v.b?'British':'American'}</option>`).join('')}</optgroup>`).join('');
- $('#sws').innerHTML=Object.entries(SW).map(([n,c])=>`<i class="${n===p.c?'on':''}" style="background:${c[+dark]}" title="${n}"></i>`).join('');
+ $('#sws').innerHTML=Object.entries(SW).map(([n,c])=>`<i class="${n===p.c?'on':''}" style="background:${c}" title="${n}"></i>`).join('');
  heard=-1;$('#reset').disabled=true;trial();left();
  $('#howto').innerHTML=help(false);
  drawPill();drawLayout();drawHist()}

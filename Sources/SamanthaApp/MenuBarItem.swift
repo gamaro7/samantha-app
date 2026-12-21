@@ -191,7 +191,6 @@ struct MenuHead: View {
     let accentHex: String
     let press: (Pill.Button) -> Void
     let answer: (Bool, Int) -> Void
-    @Environment(\.colorScheme) private var scheme
 
     init?(pill: Pill, accentHex: String, press: @escaping (Pill.Button) -> Void = { _ in }, answer: @escaping (Bool, Int) -> Void = { _, _ in }) {
         guard pill.form != .thinking, !pill.text.isEmpty else { return nil }
@@ -207,7 +206,7 @@ struct MenuHead: View {
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, Self.inset)
             if let question = pill.question {
-                QuestionView(pill: pill, question: question, accent: Color(profile: accentHex, scheme), answer: { answer($0, pill.number) }).padding(.horizontal, Self.inset - 10)
+                QuestionView(pill: pill, question: question, accent: Color(profile: accentHex), answer: { answer($0, pill.number) }).padding(.horizontal, Self.inset - 10)
             } else if let button = pill.button {
                 Button(button.rawValue) { if !Pill.isPressedByHer { press(button) } }.buttonStyle(PillButton()).padding(.horizontal, Self.inset)
             }

@@ -86,14 +86,13 @@ struct PillView: View {
     static let changeSeconds = 0.35
     @State private var typed = ""
     @FocusState private var isFocused: Bool
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var isStill
     @Environment(\.pillSize) private var size
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: size.space(12)) {
-                HerLine(form: pill.form, ink: accent, level: level).id(pill.form).transition(.opacity)
+                HerLine(form: pill.form, accent: accent, level: level).id(pill.form).transition(.opacity)
                 if pill.isTyping { field.transition(change) } else { words.id(pill.message).transition(change) }
                 if let button = pill.button {
                     Button(button.rawValue) { press(button) }.buttonStyle(PillButton())
@@ -112,7 +111,7 @@ struct PillView: View {
         .accessibilityLabel(profile.name)
     }
 
-    private var accent: Color { Color(profile: profile.accentColor, scheme) }
+    private var accent: Color { Color(profile: profile.accentColor) }
 
     private var change: AnyTransition {
         isStill ? .opacity : .asymmetric(
@@ -164,7 +163,6 @@ struct QuestionView: View {
     let accent: Color
     let answer: (Bool) -> Void
 
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.pillSize) private var size
 
     var body: some View {
@@ -184,7 +182,7 @@ struct QuestionView: View {
             }
             HStack(spacing: 8) {
                 button(question.no, false).background(.primary.opacity(0.11), in: .rect(cornerRadius: size.space(11)))
-                button(question.yes, true).foregroundStyle(scheme == .dark ? .black : .white).background(accent, in: .rect(cornerRadius: size.space(11)))
+                button(question.yes, true).foregroundStyle(.white).background(accent, in: .rect(cornerRadius: size.space(11)))
             }
             TimelineView(.animation(minimumInterval: 1 / 30, paused: pill.answerBy == nil)) { timeline in
                 Capsule().fill(.primary.opacity(0.14)).frame(height: 3)

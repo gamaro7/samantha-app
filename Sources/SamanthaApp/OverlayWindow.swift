@@ -38,7 +38,7 @@ struct MarksView: View {
     let area: CGRect
     let profile: Profile
 
-    private var shade: Color { Color(Accent(profile.accentColor).onLight) }
+    private var shade: Color { Color(profile: profile.accentColor) }
 
     var body: some View {
         ZStack(alignment: .topLeading) {

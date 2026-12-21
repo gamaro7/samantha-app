@@ -98,7 +98,7 @@ Setup has five steps.
 4. **Your AI.** Choose one and paste its API key, or skip: instant commands work without it.
 5. **How to talk to her.** A short guide, kept under **Help** in the menu bar.
 
-She lives in the menu bar. Her icon fills with the character's colour while she is awake, and has a line through it while she is muted. It also [moves with what she does](#her-icon). The menu says what she is doing, and has **Go to sleep**, **Mute** (⌘M), **Type a request…** (⌘T), **Profile** to switch character, **History…** (⌘Y), **Settings…** (⌘,), **Help** and **Quit** (⌘Q). Opening Samantha again from Applications shows Settings too.
+She lives in the menu bar. While she is awake, her icon is white on the character's colour, on a light and a dark menu bar. While she is muted, it has a line through it. It also [moves with what she does](#her-icon). The menu says what she is doing, and has **Go to sleep**, **Mute** (⌘M), **Type a request…** (⌘T), **Profile** to switch character, **History…** (⌘Y), **Settings…** (⌘,), **Help** and **Quit** (⌘Q). Opening Samantha again from Applications shows Settings too.
 
 ## Talking to her
 
@@ -138,7 +138,7 @@ In full screen, where macOS hides the menu bar, it drops from the top edge of th
 
 ### Her pill
 
-If you'd rather have her words on the screen as she hears and says them, turn off **Menu bar only** in Settings, **General**. Her pill, a small bar, then floats on the screen you are using, close to the edge: below the menu bar at the top, above the Dock at the bottom. A small screen in Settings shows each choice first:
+If you'd rather have her words on the screen as she hears and says them, turn off **Menu bar only** in Settings, **General**. Her pill, a small bar with her words and the same white line on the character's colour, then floats on the screen you are using, close to the edge: below the menu bar at the top, above the Dock at the bottom. A small screen in Settings shows each choice first:
 
 - **Position:** Top left, Top center, Top right, Bottom left, Bottom center or Bottom right. It starts at the top center.
 - **Size:** Large or Small. It starts large. Small is about two thirds of that.

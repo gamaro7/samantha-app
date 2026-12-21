@@ -370,6 +370,13 @@ private let builtIn = BuiltInProfiles.folder
         }
     }
 
+    @Test func sheIsWhiteOnHerColourOnALightAndADarkMenuBar() throws {
+        for form in [nil] + Band.Form.allCases.map(Optional.some) {
+            let look = MenuBarIcon.Look(form, isFilled: true, count: 0.5)
+            #expect(try pixels(look, at: 0.4, isDark: true) == pixels(look, at: 0.4), "\(String(describing: form))")
+        }
+    }
+
     @Test func theMenuRepeatsWhatThePillWouldSay() {
         for pill in [Pill(.thinking, "Thinking"), Pill(hearing: LiveText()), .typing] { #expect(MenuHead(pill: pill, accentHex: "#D73B23") == nil) }
         for pill in [Pill(.acting, "Opening Safari"), Pill(.speaking, "Done"), Pill(asking: Self.message), AppModel.Problem.shortcutTaken.pill] {

@@ -52,7 +52,6 @@ struct SetupView: View {
     @State private var name = ""
     @State private var problem: String?
     @State private var start: (at: Date, done: Int)?
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -104,18 +103,16 @@ struct SetupView: View {
         return VStack(alignment: .leading, spacing: 20) {
             HStack(spacing: 12) {
                 ForEach(model.profiles) { profile in
-                    let isChosen = profile.id == active.id
+                    let isChosen = profile.id == active.id, accent = Color(profile: profile.accentColor)
                     Button { model.use(profile.id) } label: {
                         VStack(spacing: 6) {
-                            let ink = Color(profile: profile.accentColor, scheme)
-                            Canvas { context, size in Band.draw(in: context, .speaking, at: nil, in: CGRect(origin: .zero, size: size), ink: ink) }
-                                .frame(width: Band.size.width, height: Band.size.height)
+                            HerLine(form: .speaking, accent: accent, moves: false)
                             Text(profile.name).fontWeight(.semibold)
                             Text(Self.characters[profile.id] ?? "Your own").font(.callout).foregroundStyle(.secondary)
                         }
                         .frame(maxWidth: .infinity).padding(.vertical, 16)
                         .background(.background.secondary, in: .rect(cornerRadius: 12))
-                        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(isChosen ? AnyShapeStyle(Color(profile: profile.accentColor, scheme)) : AnyShapeStyle(.separator), lineWidth: isChosen ? 2 : 1) }
+                        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(isChosen ? AnyShapeStyle(accent) : AnyShapeStyle(.separator), lineWidth: isChosen ? 2 : 1) }
                         .contentShape(.rect)
                     }
                     .buttonStyle(.plain)

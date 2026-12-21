@@ -195,11 +195,9 @@ private func folder() -> URL { FileManager.default.temporaryDirectory.appending(
         #expect(throws: ProfileError.unreadable) { try ProfileStore(builtIn: own) }
     }
 
-    @Test func accentsCanBeRead() {
+    @Test func whiteCanBeReadOnEveryAccent() {
         for color in builtIns.profiles.map(\.accentColor) + ["#000000", "#FFFFFF", "#FFFF00", "#808080"] {
-            let accent = Accent(color)
-            #expect(accent.onLight.contrast(with: Accent.lightBackground) >= 4.4, "\(color)")
-            #expect(accent.onDark.contrast(with: Accent.darkBackground) >= 5.9, "\(color)")
+            #expect(Accent(color).contrastWithWhite >= 4.5, "\(color)")
         }
     }
 }

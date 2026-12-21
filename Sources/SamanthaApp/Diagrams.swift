@@ -16,14 +16,8 @@ private struct MarkView: View {
 
     var body: some View {
         switch mark {
-        case .form(.thinking):
-            Canvas { context, size in
-                Ribbon.draw(in: context, at: nil, in: CGRect(origin: .zero, size: size), look: Ribbon.Look(thin: 1, thick: 2.4, tall: 1.35), ink: Her.ember, ground: .white)
-            }
         case .form(let form):
-            Canvas { context, size in
-                Band.draw(in: context, form, at: nil, in: CGRect(origin: .zero, size: size), ink: Her.ember, ground: .white)
-            }
+            HerLine(form: form, accent: Her.ember, moves: false).environment(\.pillSize, .small)
         case .symbol(let name):
             Image(systemName: name).font(.system(size: 19, weight: .semibold)).foregroundStyle(Her.ember)
         }
@@ -131,15 +125,15 @@ private struct StatesDiagram: View {
                 for arrow in Self.arrows { arrow.draw(in: context) }
             }
             ForEach(tags.indices, id: \.self) { Tag(text: tags[$0].0).position(tags[$0].1) }
-            Caption(title: "Her states", text: "The pill on your screen shows each one with its own line.").frame(width: 300).position(x: 196, y: 548)
+            Caption(title: "Her states", text: "Her icon shows each one with its own line.").frame(width: 300).position(x: 196, y: 548)
             ForEach(states.indices, id: \.self) { index in
                 let (mark, name, place) = states[index]
                 HStack(spacing: 12) {
-                    MarkView(mark: mark).frame(width: 46, height: 24)
+                    MarkView(mark: mark).frame(width: 50, height: 24)
                     Text(name).font(.system(size: 18, weight: .semibold)).foregroundStyle(Color(white: 0.13))
                     Spacer(minLength: 0)
                 }
-                .padding(.leading, 16)
+                .padding(.leading, 14)
                 .frame(width: Self.chip.width, height: Self.chip.height)
                 .background(Capsule().fill(.white).shadow(color: Her.ember.opacity(0.45), radius: 12, y: 6))
                 .position(place)
