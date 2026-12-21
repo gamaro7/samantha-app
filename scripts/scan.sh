@@ -59,13 +59,15 @@ check "email address" "$email" ""
 check "home-folder path" "$home" ""
 
 old_repo='github\.com/[A-Za-z0-9-]+/samantha\)'
+account=$(git remote get-url origin 2>/dev/null | sed -E 's#\.git$##; s#.*[:/]([^/]+)/[^/]+$#\1#')
+license="^\./LICENSE:[0-9]+:Copyright \(c\) [0-9]{4} $account\$"
 
 if [ -f scan-terms.local.txt ]; then
   n=0
   while IFS= read -r term || [ -n "$term" ]; do
     [ -n "$term" ] || continue
     n=$((n + 1))
-    hits=$(cd "$export_dir" && grep -rInFi -- "$term" . | grep -v '^\./LICENSE:[0-9]*:Copyright (c)' | grep -vE "^\./README\.md:[0-9]+:.*$old_repo" | cut -d: -f1,2 | sort -u)
+    hits=$(cd "$export_dir" && grep -rInFi -- "$term" . | grep -vE "^\./README\.md:[0-9]+:.*$old_repo" | grep -viE "$license" | cut -d: -f1,2 | sort -u)
     [ -z "$hits" ] || problem "personal term $n in: $(echo $hits)"
     names=$(cd "$export_dir" && find . -iname "*$term*")
     [ -z "$names" ] || problem "personal term $n in a file name"
