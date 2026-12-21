@@ -73,7 +73,7 @@ public actor Computer: Hands {
     private var hasNumbers = false
     private var slidingWays: [SlideWay]?
     private var lessonID: UUID?
-    private var typedInto: AXElement?
+    private var typed: Typed?
     private static let fieldRoles: Set<String> = [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole]
     private var lessonTimer: Task<Void, Never>?, targetTimer: Task<Void, Never>?
 
@@ -594,8 +594,12 @@ public actor Computer: Hands {
 
     static func isOff(_ element: AXElement?) -> Bool { element?.bool(kAXEnabledAttribute) == false }
 
-    static func filledBox(_ element: AXElement?) -> (element: AXElement, node: ScreenTree.Node)? {
-        guard let element, let text = element.text else { return nil }
+    static func filledBox(_ typed: Typed?, in request: UUID) -> (element: AXElement, node: ScreenTree.Node)? {
+        typed.flatMap { $0.request == request ? filledBox($0.box) : nil }
+    }
+
+    private static func filledBox(_ element: AXElement) -> (element: AXElement, node: ScreenTree.Node)? {
+        guard let text = element.text else { return nil }
         let node = Reading.node(element)
         return isEmpty(text, node) ? nil : (element, node)
     }
@@ -769,7 +773,7 @@ public actor Computer: Hands {
 
     private func carryOut(_ aim: Aim, _ request: Request) async throws -> String? {
         try Task.checkCancellation()
-        if Self.typesAgain(aim.action, into: aim.element ?? typedInto, after: went, in: request.words.id) {
+        if Self.typesAgain(aim.action, into: aim.element ?? typed?.box, after: went, in: request.words.id) {
             throw DoneBefore(text: "Its text already went with the press, when the box emptied")
         }
         switch aim.action {
@@ -779,7 +783,7 @@ public actor Computer: Hands {
         defer { early = nil }
         await expect(aim, request)
         let sends = gate.sends(aim.action, aim.context), wasOff = Self.isOff(aim.element)
-        let box = sends ? messageBox(aim) : Self.takesBox(aim) ? Self.filledBox(typedInto) : nil
+        let box = sends ? messageBox(aim) : Self.takesBox(aim) ? Self.filledBox(typed, in: request.words.id) : nil
         switch aim.action {
         case .click(_, _, let kind): if let element = aim.element { try await click(element, kind, aim) }
         case .drag: if let start = aim.point, let end = aim.end { await fingers.drag(from: start, to: end) }
@@ -787,7 +791,7 @@ public actor Computer: Hands {
             if let element = aim.element { try await press(element, kind, aim, byNumber: number != nil) }
         case .type(let number, let text):
             if number != nil, let element = aim.element { try await focus(element, aim) } else { try isStillThere(aim) }
-            try await insert(text, aim, replacing: number != nil && aim.context.target.map { $0.isText && $0.role != "text area" } == true)
+            try await insert(text, aim, in: request.words.id, replacing: number != nil && aim.context.target.map { $0.isText && $0.role != "text area" } == true)
         case .read:
             guard let element = aim.element else { break }
             return Reading.window(element, focus: nil).tree.text(of: 0)
@@ -842,6 +846,10 @@ public actor Computer: Hands {
         return sends ? "The message box is empty now, so the message went." : "The box you typed in is empty now, so its text went with the press."
     }
 
+    struct Typed {
+        let box: AXElement, request: UUID
+    }
+
     struct Went {
         let request: UUID, box: AXElement, text: String
     }
@@ -874,7 +882,7 @@ public actor Computer: Hands {
     }
 
     private func keyboard(_ focus: AXElement?, for action: Action) -> AXElement? {
-        guard let focus, Self.editsText(action), let field = typedInto, focus.bool(kAXSelectedAttribute) == true,
+        guard let focus, Self.editsText(action), let field = typed?.box, focus.bool(kAXSelectedAttribute) == true,
             let list = sequence(first: focus, next: \.parent).prefix(5).first(where: { $0.role == kAXListRole }),
             field.elements(kAXLinkedUIElementsAttribute).contains(list)
         else { return focus }
@@ -1017,9 +1025,9 @@ public actor Computer: Hands {
         return focus == element || Reading.chain(focus).index(of: element) != nil
     }
 
-    private func insert(_ text: String, _ aim: Aim, replacing: Bool) async throws {
+    private func insert(_ text: String, _ aim: Aim, in request: UUID, replacing: Bool) async throws {
         let field = keyboard(aim.app.element.element(kAXFocusedUIElementAttribute), for: aim.action)
-        if let field, Self.fieldRoles.contains(field.role) { typedInto = field }
+        if let field, Self.fieldRoles.contains(field.role) { typed = Typed(box: field, request: request) }
         let isReadable = aim.context.terminalProgram == nil && field?.text != nil
         var before = isReadable ? field?.text ?? "" : ""
         if replacing, !before.isEmpty {

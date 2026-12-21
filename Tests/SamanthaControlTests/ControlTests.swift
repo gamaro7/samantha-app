@@ -268,7 +268,7 @@ extension Slider.Landing {
         #expect(!Computer.typesAgain(.type(control: 3, text: "Swing at 58 percent"), into: box, after: nil, in: request))
     }
 
-    @MainActor @Test func aBoxIsWatchedAfterAPressOnlyWhileItHoldsText() async {
+    @MainActor @Test func aBoxIsWatchedAfterAPressOnlyWhileItHoldsTextOfTheSameRequest() async {
         NSApplication.shared.setActivationPolicy(.accessory)
         NSApp.finishLaunching()
         let window = NSWindow(contentRect: CGRect(x: -20_000, y: -20_000, width: 300, height: 200), styleMask: .borderless, backing: .buffered, defer: false)
@@ -281,10 +281,12 @@ extension Slider.Landing {
         defer { window.orderOut(nil) }
         guard let field = await Task.detached(operation: { AXElement.app(getpid()).firstDescendant { $0.role == kAXTextAreaRole && $0.label == "Watched note" } }).value
         else { return #expect(Bool(false), "No box") }
-        #expect(await Task.detached { Computer.filledBox(field)?.element == field }.value, "It holds text")
+        let request = UUID(), typed = Computer.Typed(box: field, request: request)
+        #expect(await Task.detached { Computer.filledBox(typed, in: request)?.element == field }.value, "It holds text")
+        #expect(await Task.detached { Computer.filledBox(typed, in: UUID()) == nil }.value, "A later request doesn't wait for an earlier one's text")
         input.string = " \n"
-        #expect(await Task.detached { Computer.filledBox(field) == nil }.value, "Nothing to take")
-        #expect(Computer.filledBox(nil) == nil)
+        #expect(await Task.detached { Computer.filledBox(typed, in: request) == nil }.value, "Nothing to take")
+        #expect(Computer.filledBox(nil, in: request) == nil)
     }
 
     @MainActor @Test func aPressOnAButtonThatIsOffSendsNothing() async {
