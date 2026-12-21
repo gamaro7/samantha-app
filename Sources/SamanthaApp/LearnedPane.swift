@@ -35,7 +35,7 @@ struct LearnedPane: View {
             }
             Section {
                 if lessons?.isEmpty != false {
-                    Text("Nothing yet. Say “Remember that my list is the Shopping note in Notes”, or add one here.").foregroundStyle(.secondary)
+                    Text("Nothing yet. Say “Remember that my list is the Shopping note in Notes”, or add one here").foregroundStyle(.secondary)
                 }
                 ForEach(lessons ?? []) { lesson in
                     LabeledContent {
@@ -60,7 +60,7 @@ struct LearnedPane: View {
             }
             Section("Didn’t work lately") {
                 if troubles?.isEmpty != false {
-                    Text("Nothing failed in the last week.").foregroundStyle(.secondary)
+                    Text("Nothing failed in the last week").foregroundStyle(.secondary)
                 }
                 ForEach(troubles ?? []) { trouble in
                     LabeledContent {
@@ -111,7 +111,7 @@ private struct LessonEditor: View {
                 TextField("When you say", text: $when, prompt: Text("text Ana"))
                 TextField("\(pronouns.subject.capitalized) does", text: $how, prompt: Text("use WhatsApp"), axis: .vertical).lineLimit(2...4)
             }
-            Text("A hint for finding the right app and steps. It never changes what \(pronouns.subject) asks you first.").font(.callout).foregroundStyle(.secondary)
+            Text("A hint for finding the right app and steps. It never changes what \(pronouns.subject) asks you first").font(.callout).foregroundStyle(.secondary)
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)

@@ -179,6 +179,16 @@ private let builtIn = BuiltInProfiles.folder
         #expect(Pill(status, isSlow: false) == second)
     }
 
+    @Test func noLineEndsInADot() {
+        let notices = [Session.limitReached, Session.notice(for: URLError(.notConnectedToInternet))]
+        let problems: [AppModel.Problem] = [.notAllowed(.microphone), .noMicrophone, .shortcutTaken, .downloadStopped, .downloadDamaged, .diskFull(gigabytes: 3), .notStarted]
+        let pills = notices.map { Pill($0) } + problems.map(\.pill) + [
+            Pill(hearing: LiveText(settled: ["Scroll"], changing: ["down."])), Pill(.speaking, "Done."),
+            Pill(asking: Question("Close this in Notes? It has unsaved work.", yes: "Close", no: "Keep it open")),
+        ]
+        for pill in pills { #expect(!pill.text.text.hasSuffix("."), "\(pill.text.text)") }
+    }
+
     @Test func onlyWordsStillBeingHeardChangeInPlace() {
         let words = Pill(hearing: LiveText(final: "Search")), more = Pill(hearing: LiveText(final: "Search for trains"))
         #expect(words.message == more.message)
@@ -192,7 +202,7 @@ private let builtIn = BuiltInProfiles.folder
         let cases: [(Session.State, [String], isSlow: Bool, String, whenMuted: String?)] = [
             (.thinking, [], false, "Thinking", nil), (.thinking, [], true, "Still waiting", nil),
             (.acting, steps, false, "Pressing Search", nil), (.thinking, steps, false, "Pressing Search", nil), (.thinking, steps, true, "Still waiting", nil),
-            (.speaking, [], false, "All done.", nil), (.paused, steps, false, "Paused. Say “continue”", "Paused. Type “continue”"),
+            (.speaking, [], false, "All done", nil), (.paused, steps, false, "Paused. Say “continue”", "Paused. Type “continue”"),
         ]
         var status = Session.Status(profile: try #require(try ProfileStore(builtIn: builtIn)["samantha"]))
         (status.doing, status.saying) = ("Pressing Search", "All done.")

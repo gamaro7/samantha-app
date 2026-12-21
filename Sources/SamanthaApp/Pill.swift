@@ -17,10 +17,10 @@ package struct Pill: Equatable {
     var answerBy: Date?
 
     init(_ form: Band.Form, _ text: String, detail: String? = nil, button: Button? = nil, fraction: Double? = nil) {
-        (self.form, self.text, self.detail, self.button, self.fraction) = (form, LiveText(final: text), detail, button, fraction)
+        (self.form, self.text, self.detail, self.button, self.fraction) = (form, LiveText(final: text).withoutLastDot(), detail, button, fraction)
     }
 
-    init(hearing text: LiveText) { (form, self.text) = (.listening, text) }
+    init(hearing text: LiveText) { (form, self.text) = (.listening, text.withoutLastDot()) }
 
     init?(_ status: Session.Status, isSlow: Bool) {
         switch status.state {

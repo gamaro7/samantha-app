@@ -27,5 +27,12 @@ public struct LiveText: Equatable, Sendable {
         return rest
     }
 
+    public func withoutLastDot() -> LiveText {
+        guard let last = changing.last ?? settled.last, last.hasSuffix("."), !last.hasSuffix(".."), last.wholeMatch(of: /(\p{L}\.)+/) == nil else { return self }
+        var rest = self
+        if changing.isEmpty { rest.settled[settled.count - 1].removeLast() } else { rest.changing[changing.count - 1].removeLast() }
+        return rest
+    }
+
     static func words(_ text: String) -> [String] { text.split(whereSeparator: \.isWhitespace).map(String.init) }
 }

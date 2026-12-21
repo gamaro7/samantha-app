@@ -254,6 +254,15 @@ private let samantha = store["samantha"]!, jarvis = store["jarvis"]!, alfred = s
         #expect(live.dropping(2).settled == ["scroll"])
         #expect(live.dropping(9).isEmpty)
     }
+
+    @Test(arguments: [
+        ("Done.", "Done"), ("Sent. She knows.", "Sent. She knows"), ("Send it?", "Send it?"), ("Wait...", "Wait..."), ("Opening…", "Opening…"),
+        ("It starts at 9 a.m.", "It starts at 9 a.m."), ("Version 1.2.", "Version 1.2"), ("Say “go on.”", "Say “go on.”"), ("", ""),
+    ])
+    func onlyTheDotThatEndsALineIsLeftOut(_ line: String, _ shown: String) {
+        #expect(LiveText(final: line).withoutLastDot().text == shown)
+        #expect(LiveText(settled: [], changing: LiveText(final: line).settled).withoutLastDot().text == shown)
+    }
 }
 
 @Suite struct ShortcutGestureTests {
