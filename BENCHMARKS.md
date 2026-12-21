@@ -45,7 +45,7 @@
 
 ### `make e2e`
 
-**491 of 491, pass,** 2026-12-21, on v1.2.1's code, on one display with real clicks and keys in `FixtureApp`. On v1.3.0, 2026-12-22, only the three sections about her icon and her pill ran again, with the checks that run every time: 20 of 20, pass.
+**517 of 517, pass,** 2026-12-22, on v1.4.0's code, on one display with real clicks and keys in `FixtureApp`.
 
 | Check | Result |
 |---|---|
@@ -64,11 +64,12 @@
 | Your click on a button of her pill does what the button says, tried on Dismiss | 1 of 1, 2026-12-21 |
 | With only the menu bar icon: a download shows no pill, a problem drops under the icon and goes back by itself, the open menu takes over from it, and Dismiss works for your click in both places but not for hers in the menu | 7 of 7, 2026-12-22, v1.3.0 |
 | A button that moved in the list: its old number names the new one and presses nothing, the new number works | 3 of 3, 2026-12-21, v1.1.5 |
+| A list and a sideways strip glided through by words: slowly, faster, slower, back, stopped and continued, to the middle, 80% and 20%, to the end, with the pointer over the list or beside it | 19 of 19, 2026-12-22 |
 | `write` into the dummy app, clipboard intact | 10 of 10, intact each time |
 | Esc twice stops her, nothing stays pressed, her Esc never reaches the app | 50 of 50 each |
-| Esc twice to everything halted, target 100 ms typical | 1.2 ms typical, 11.5 ms worst |
+| Esc twice to everything halted, target 100 ms typical | 0.9 ms typical, 11.7 ms worst |
 | ⌃⌥ Space reaches her, waiting and working | Yes, with no takeover |
-| A click right after reading ahead | 151 ms |
+| A click right after reading ahead | 157 ms |
 
 ### With DeepSeek
 
