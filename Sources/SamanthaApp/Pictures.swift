@@ -118,21 +118,6 @@ package enum Pictures {
         return renderer.nsImage
     }
 
-    package static func showcase(_ profile: Profile) -> Data? {
-        let pills: [Pill] = [
-            Pill(hearing: LiveText(final: "Tell Amy I’m running ten minutes late")),
-            Pill(asking: Question("Send this to Amy in Messages?", detail: "Running ten minutes late. Start without me.", yes: "Send", no: "Don’t send")),
-            Pill(.speaking, "Sent. She’ll know before the meeting starts."),
-        ]
-        let scene = VStack(spacing: 18) {
-            ForEach(pills.indices, id: \.self) { PillView(pill: pills[$0], profile: profile) }
-        }
-        .padding(.horizontal, 64)
-        .padding(.vertical, 56)
-        .frame(width: 720)
-        return onCoral(scene)
-    }
-
     package static func places(_ profile: Profile) -> Data? {
         let glass = Color.white.opacity(0.35)
         let screen = VStack(spacing: 10) {

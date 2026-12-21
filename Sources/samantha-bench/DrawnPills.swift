@@ -47,12 +47,11 @@ func drawIcon(to folder: URL) throws {
 @MainActor
 func drawReadmePictures(to folder: URL) throws {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    guard let samantha = try Stage.store().profiles.first(where: { $0.name == "Samantha" }), let showcase = Pictures.showcase(samantha),
-        let places = Pictures.places(samantha), let menuBar = Pictures.menuBarOnly(samantha)
+    guard let samantha = try Stage.store().profiles.first(where: { $0.name == "Samantha" }), let places = Pictures.places(samantha),
+        let menuBar = Pictures.menuBarOnly(samantha)
     else {
         throw BenchError("The pictures weren't drawn")
     }
-    try showcase.write(to: folder.appending(path: "asks-before-sending.png"))
     try places.write(to: folder.appending(path: "places.png"))
     try menuBar.write(to: folder.appending(path: "menu-bar.png"))
     guard let states = Diagrams.states(), let flow = Diagrams.howItWorks() else { throw BenchError("The diagrams weren't drawn") }

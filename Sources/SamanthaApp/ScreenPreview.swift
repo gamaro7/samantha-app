@@ -11,7 +11,6 @@ struct ScreenPreview: View {
     private static let secondsEach = 2.8
     private static let loupe = CGSize(width: 104, height: 92)
     private static let iconFromRight = 138.0
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var isStill
 
     var body: some View {
