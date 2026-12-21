@@ -320,6 +320,7 @@ public actor Computer: Hands {
     }
 
     private func failed(_ error: any Error, _ action: Action) async -> ActionOutcome {
+        if let done = error as? DoneBefore { return .doneBefore(done.text) }
         let app: App? = switch action {
         case .write(let name, _, _), .window(let name, _): await Desktop.running(named: name)
         default: if action.control == nil { await Desktop.front } else { shown?.app }
@@ -755,7 +756,7 @@ public actor Computer: Hands {
     private func carryOut(_ aim: Aim, _ request: Request) async throws -> String? {
         try Task.checkCancellation()
         if Self.typesAgain(aim.action, into: aim.element ?? typedInto, after: went, in: request.words.id) {
-            throw Problem("Its text already went with your press, when the box emptied, so I didn't type it again.")
+            throw DoneBefore(text: "Its text already went with the press, when the box emptied")
         }
         switch aim.action {
         case .press, .click, .select, .slide, .drag, .type(control: _?, _): try await show(aim)
@@ -828,6 +829,10 @@ public actor Computer: Hands {
 
     struct Went {
         let request: UUID, box: AXElement, text: String
+    }
+
+    struct DoneBefore: Error {
+        let text: String
     }
 
     static func typesAgain(_ action: Action, into target: AXElement?, after went: Went?, in request: UUID) -> Bool {

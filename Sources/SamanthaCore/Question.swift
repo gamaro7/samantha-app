@@ -5,6 +5,7 @@ public enum ActionOutcome: Sendable {
     case text(String)
     case problem(String)
     case lost(String)
+    case doneBefore(String)
     case question(Question, go: @Sendable () async -> ActionOutcome)
 }
 

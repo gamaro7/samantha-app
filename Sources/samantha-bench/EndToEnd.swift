@@ -106,6 +106,7 @@ enum EndToEnd {
         case .text(let text): "text: \(text.prefix(60))"
         case .problem(let problem): "problem: \(problem)"
         case .lost(let lost): "lost: \(lost)"
+        case .doneBefore(let why): "done before: \(why)"
         case .question(let question, _): "question: \(question.text)"
         }
     }

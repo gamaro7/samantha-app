@@ -366,7 +366,7 @@ public actor Session {
     }
 
     private enum Ending: Equatable {
-        case done, text(String), problem(String), lost(String), declined, allowedBefore
+        case done, text(String), problem(String), lost(String), declined, allowedBefore, doneBefore(String)
         var isDone: Bool { if case .text = self { true } else { self == .done } }
     }
 
@@ -414,7 +414,7 @@ public actor Session {
         switch ending {
         case .done, .text: happened(.did, done)
         case .problem(let problem), .lost(let problem): happened(.failed, done, detail: problem)
-        case .declined, .allowedBefore: break
+        case .declined, .allowedBefore, .doneBefore: break
         }
     }
 
@@ -435,7 +435,7 @@ public actor Session {
         status.isWorking = false
         switch ending {
         case .problem(let problem), .lost(let problem): status.notice = Notice(problem)
-        case .done, .text, .declined, .allowedBefore: break
+        case .done, .text, .declined, .allowedBefore, .doneBefore: break
         }
         await rest()
     }
@@ -456,6 +456,7 @@ public actor Session {
                 return .done
             case .problem(let problem): return .problem(problem)
             case .lost(let lost): return .lost(lost)
+            case .doneBefore(let why): return .doneBefore(why)
             case .question(let question, let go):
                 guard question.isMessage || work?.allowed.contains(question) != true else { return .allowedBefore }
                 let isAllowed = await isAllowed(question)
@@ -852,6 +853,7 @@ public actor Session {
 
     static let unchanged = "not done again. You did this already and the screen hasn't changed since, " + alreadyWorked
     static let allowedBefore = "not done again. The user said yes to exactly this earlier in this task, and it was done then, " + alreadyWorked
+    static func doneBefore(_ why: String) -> String { "not done again. \(why), " + alreadyWorked }
     private static let alreadyWorked = "so it already worked. Go on with the next step, or call done if there is none."
     static let onlySpoke = "You only spoke, and nothing was done. If the user asked you to do something, do it now with your tools, without repeating what you said. If they only wanted an answer, call done."
 
@@ -932,7 +934,7 @@ public actor Session {
             case .problem(let problem), .lost(let problem):
                 work?.isFailing = true
                 work?.problem = problem
-            case .declined, .allowedBefore: break
+            case .declined, .allowedBefore, .doneBefore: break
             }
             switch ending {
             case .done:
@@ -948,6 +950,15 @@ public actor Session {
             case .allowedBefore:
                 note(action.line, Self.allowedBefore)
                 failure = Self.allowedBefore
+                return .again(isLookAsked: false)
+            case .doneBefore(let why):
+                if work?.told.contains(where: { action.repeats($0, on: shown) }) == true {
+                    if reply?.sentences.count == saidBeforeRound { await say(closing(Self.doneAlready), id) }
+                    return .finished
+                }
+                work?.told.append(action)
+                note(action.line, Self.doneBefore(why))
+                failure = Self.doneBefore(why)
                 return .again(isLookAsked: false)
             case .lost(let lost): return .problem(Notice(lost))
             case .declined: return .declined
@@ -966,7 +977,7 @@ public actor Session {
         case .done, .text: doing
         case .problem(let problem), .lost(let problem): "\(doing) (failed: \(problem))"
         case .declined: "\(doing) (not done: the user said no)"
-        case .allowedBefore: "\(doing) (not done again: it was done earlier)"
+        case .allowedBefore, .doneBefore: "\(doing) (not done again: it was done earlier)"
         }
     }
 

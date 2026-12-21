@@ -1316,6 +1316,18 @@ private struct Stage {
         #expect(await stage.hands.done == ["sent", "sent", "sent"])
     }
 
+    @Test func aStepThatAlreadyHappenedIsNoFailureAndInsistingEndsTheTask() async {
+        let typing = #"type #1 "Swing at 58 percent""#
+        let stage = Stage([typing, typing, typing, #"done "Saved.""#])
+        await stage.hands.will([.done, .doneBefore("Its text already went with the press"), .doneBefore("Its text already went with the press")])
+        await stage.hands.changeOnlyTheTextEachStep()
+        await stage.session.typed("Put swing at 58 percent in the note and save it")
+        await stage.until("the end") { await stage.mouth.sentences == ["Done."] }
+        #expect(await stage.script.asked[2].text.contains("not done again. Its text already went with the press, so it already worked"))
+        #expect(await stage.script.asked.count == 3, "Trying it once more ends the task")
+        #expect(await !stage.log.moments.contains { $0.contains("failed") })
+    }
+
     @Test func whatTheUserAllowedIsNotDoneAgainInTheSameTask() async {
         let stage = Stage(["press #2", "press #3", #"done "Quit.""#, "press #2", #"done "Quit again.""#])
         await stage.hands.will([Self.asking(Self.quitting, stage.hands), Self.asking(Self.quitting, stage.hands), Self.asking(Self.quitting, stage.hands)])
