@@ -5,6 +5,7 @@ public struct WakePhrase: Equatable, Sendable {
     let names: Set<String>
     private let longName: [String]?
     private let saysHey: Bool
+    private let greeting: [String]
     private let greetingSound: [String]
     private let nameSounds: Set<[String]>
 
@@ -19,6 +20,7 @@ public struct WakePhrase: Equatable, Sendable {
             guard !greeting.isEmpty, spelling.starts(with: greeting) else { return nil }
             return spelling.dropFirst(greeting.count).joined()
         } + [name.joined()])
+        self.greeting = greeting
         saysHey = greeting == ["hey"]
         phrases = Set(spellings.map { $0.joined() } + (saysHey ? Self.heys.flatMap { hey in names.map { hey + $0 } } : []))
         longName = name.joined().count >= 6 ? name.joined().map(String.init) : nil
@@ -29,12 +31,25 @@ public struct WakePhrase: Equatable, Sendable {
 
     public func request(in text: String, isUnfinished: Bool = false) -> String? {
         let tokens = Words.tokens(text)
-        for i in tokens.indices where i == 0 || text[tokens[i - 1].range.upperBound..<tokens[i].range.lowerBound].contains(where: { ".!?…".contains($0) }) {
+        for i in tokens.indices where Self.opensSentence(i, tokens, text) {
             guard var end = wake(tokens[i...].map(\.word)) ?? soundsLikeWake(tokens[i...], in: text, isUnfinished) else { continue }
             while let again = wake(tokens[(i + end)...].map(\.word)) { end += again }
             return Self.after(text[tokens[i + end - 1].range.upperBound...])
         }
         return nil
+    }
+
+    public func isQuoted(in text: String) -> Bool {
+        let tokens = Words.tokens(text)
+        return request(in: text) == nil && tokens.indices.contains { i in
+            let rest = tokens[i...], words = rest.map(\.word)
+            guard !Self.opensSentence(i, tokens, text) else { return false }
+            return wake(words) != nil || soundsLikeWake(rest, in: text, true) != nil || !greeting.isEmpty && words.starts(with: greeting)
+        }
+    }
+
+    private static func opensSentence(_ i: Int, _ tokens: [(word: String, range: Range<String.Index>)], _ text: String) -> Bool {
+        i == 0 || text[tokens[i - 1].range.upperBound..<tokens[i].range.lowerBound].contains { ".!?…".contains($0) }
     }
 
     public func withoutName(_ text: String) -> String {

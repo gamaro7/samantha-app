@@ -43,11 +43,15 @@ struct Stage {
         return store
     }
 
+    static func listener(for profiles: [Profile]) async throws -> Listener {
+        try await Listener.load(wakePhrases: { profiles.map(WakePhrase.init) }, isComplete: { Session.isComplete($0, profiles: profiles) })
+    }
+
     init(brain: any Brain) async throws {
         profiles = try Self.store()
         let all = profiles.profiles
         let kokoro = try await KokoroVoice.load(voices: Set(all.map(\.voice)))
-        listener = try await Listener.load { Session.isComplete($0, profiles: all) }
+        listener = try await Self.listener(for: all)
         output = SilentOutput()
         speaker = Speaker(output: output, voice: kokoro)
         session = Session(

@@ -83,6 +83,16 @@ private let samantha = store["samantha"]!, jarvis = store["jarvis"]!, alfred = s
         }
     }
 
+    @Test func aPhraseInsideASentenceIsQuoted() {
+        let wake = invented("Hey Tobias", name: "Tobias")
+        for text in ["I said hey Tobias to her", "And then I said, hey Tobias, how are you?", "It rained. He shouted rei Tobias, wait", "He shouted, Hey Toby"] {
+            #expect(wake.isQuoted(in: text), "\(text)")
+        }
+        for text in ["It rained all day. Hey Tobias, open Mail", "Hey Tobias. I said hey Tobias", "It rained all day. Hey Toby", "It rained all day", "Tobias is here", ""] {
+            #expect(!wake.isQuoted(in: text), "\(text)")
+        }
+    }
+
     @Test func nameIsTakenOffEitherEnd() {
         let wake = WakePhrase(samantha)
         #expect(wake.withoutName("Samantha, stop.") == "stop.")

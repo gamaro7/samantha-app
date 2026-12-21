@@ -58,7 +58,7 @@ enum HearingBench {
         let (voices, suffix) = voices(options)
         let items = SpokenCommands.all.enumerated().map { Recordings.Item(text: $1.say, voice: voices[$0 % voices.count]) }
         let audio = try await Recordings.load("commands" + suffix, items)
-        let listener = try await Listener.load { Session.isComplete($0, profiles: profiles) }
+        let listener = try await Stage.listener(for: profiles)
         let collector = collect(listener)
         await listener.attend(.awake)
         var right = 0
@@ -87,7 +87,7 @@ enum HearingBench {
             }
         }
         let audio = try await Recordings.load("goodbyes", items)
-        let listener = try await Listener.load { Session.isComplete($0, profiles: profiles) }
+        let listener = try await Stage.listener(for: profiles)
         let collector = collect(listener)
         await listener.attend(.awake)
         var caught = 0, slept = 0
@@ -182,10 +182,10 @@ enum HearingBench {
 
     static func wake(_ options: Options) async throws {
         let (profiles, _) = try profiles(options), (voices, suffix) = voices(options), calls = options.int("calls", 100)
-        if options.string("room", "near") == "talk" { return try await wakeOverTalk(options) }
+        if ["talk", "chat"].contains(options.string("room", "near")) { return try await wakeOverTalk(options) }
         let isFar = options.string("room", "near") == "far"
         let heard = try await heard(options) {
-            let listener = try await Listener.load()
+            let listener = try await Stage.listener(for: profiles)
             let collector = collect(listener)
             var all: [[Heard]] = []
             for profile in profiles {
@@ -210,64 +210,144 @@ enum HearingBench {
         }
     }
 
-    private static func wakeOverTalk(_ options: Options) async throws {
-        let (profiles, _) = try profiles(options), (voices, suffix) = voices(options), calls = options.int("calls", 100)
-        func loudness(_ samples: [Float]) -> Float { (samples.reduce(0) { $0 + $1 * $1 } / Float(max(samples.count, 1))).squareRoot() }
-        let heard = try await heard(options) {
-            var talk = try LibriSpeech.clips("test-clean").makeIterator(), background: [Float] = []
-            let listener = try await Listener.load()
-            let collector = collect(listener)
-            var all: [[Heard]] = []
-            for profile in profiles {
-                var inTime: [Heard] = [], later: [Heard] = []
-                for samples in try await spread(Recordings.load("wake-\(profile.id)" + suffix, wakeItems(profile, voices)), over: calls) {
-                    let before = 4 * 16_000, length = before + samples.count + 10 * 16_000
-                    while background.count < length, let clip = talk.next() { background += try Recordings.read(clip.url) }
-                    let under = Array(background.prefix(length))
-                    background.removeFirst(min(length, background.count))
-                    let level = loudness(samples) / max(loudness(under), 1e-6) * pow(10, -0.5)
-                    var mixed = under.map { $0 * level }
-                    for (i, sample) in samples.enumerated() { mixed[before + i] += sample }
-                    let limit = Double(before + samples.count) / 16_000 + 2
-                    let events = try await timed(listener, collector, mixed)
-                    inTime.append(Heard(events.filter { $0.seconds <= limit }.map(\.event)))
-                    later.append(Heard(events.filter { $0.seconds > limit }.map(\.event)))
-                }
-                all += [inTime, later]
-            }
-            return all
-        }
-        for (i, profile) in profiles.enumerated() {
-            let phrase = WakePhrase(profile), woke = zip(heard[2 * i], heard[2 * i + 1]).map { ($0.wakes(phrase) != nil, $1.wakes(phrase) != nil) }
-            let inTime = woke.count { $0.0 }, late = woke.count { !$0.0 && $0.1 }
-            report("\(profile.name): over talk 10 dB quieter, woken within 2 s of the call", inTime * 100 >= woke.count * 95, "\(inTime) of \(woke.count), \(late) later")
+    private struct Talk {
+        private var clips: IndexingIterator<[LibriSpeech.Clip]>
+        private var samples: [Float] = []
+
+        init() throws { clips = try LibriSpeech.clips("test-clean").makeIterator() }
+
+        mutating func next(_ count: Int) throws -> [Float] {
+            while samples.count < count, let clip = clips.next() { samples += try Recordings.read(clip.url) }
+            defer { samples.removeFirst(min(count, samples.count)) }
+            return Array(samples.prefix(count))
         }
     }
 
-    private static func timed(_ listener: Listener, _ collector: Collector, _ samples: [Float]) async throws -> [(seconds: Double, event: HearingEvent)] {
-        let audio = Recordings.inRoom(samples, then: 1.2)
-        var heard: [(seconds: Double, event: HearingEvent)] = []
+    private struct Call {
+        let audio: [Float]
+        let start: Int
+        let end: Int
+    }
+
+    private static func loudness(_ samples: some Collection<Float>) -> Float {
+        (samples.reduce(0) { $0 + $1 * $1 } / Float(max(samples.count, 1))).squareRoot()
+    }
+
+    private static func overTalk(_ samples: [Float], _ talk: inout Talk, decibels: Int) throws -> Call {
+        let before = 4 * 16_000, under = try talk.next(before + samples.count + 4 * 16_000)
+        let level = loudness(samples) / max(loudness(under), 1e-6) * pow(10, -Float(decibels) / 20)
+        var mixed = under.map { $0 * level }
+        for (i, sample) in samples.enumerated() { mixed[before + i] += sample }
+        return Call(audio: mixed, start: before, end: before + samples.count)
+    }
+
+    private static func afterChat(_ samples: [Float], _ chat: [Float], pause seconds: Double) -> Call {
+        let call = samples.dropFirst(Int(Recordings.firstSound(samples, above: 0.1) * 16_000))
+        let before = chat + [Float](repeating: 0, count: Int(seconds * 16_000))
+        return Call(audio: before + call + [Float](repeating: 0, count: 5 * 16_000), start: before.count, end: before.count + call.count)
+    }
+
+    private static func calls(_ options: Options, _ profile: Profile) async throws -> [Call] {
+        let (voices, suffix) = voices(options), count = options.int("calls", 100)
+        let said = try await spread(Recordings.load("wake-\(profile.id)" + suffix, wakeItems(profile, voices)), over: count)
+        if options.string("room", "near") == "chat" {
+            let items = voices.enumerated().flatMap { v, voice in
+                SpokenCommands.chats.enumerated().map { Recordings.Item(text: $1, voice: voice, speed: [1, 1.15, 0.9][(v + $0) % 3], noise: $0 % 2 == 0 ? nil : 20) }
+            }
+            let chats = try await spread(Recordings.load("chats" + suffix, items), over: count)
+            return zip(said, chats).enumerated().map { afterChat($1.0, $1.1, pause: [0.15, 0.3, 0.5][$0 % 3]) }
+        }
+        var talk = try Talk()
+        return try said.map { try overTalk($0, &talk, decibels: options.int("below", 10)) }
+    }
+
+    private struct Outcome {
+        var woke: Double?
+        var sleptAgain = 0
+    }
+
+    private static func outcome(_ call: Call, _ phrase: WakePhrase, _ listener: Listener, _ collector: Collector) async throws -> Outcome {
+        let audio = Recordings.inRoom(call.audio, then: 1.2)
+        var outcome = Outcome(), isAwake = false
         for offset in stride(from: 0, through: audio.count - Stage.frame, by: Stage.frame) {
             try await listener.hear(.init(samples: Array(audio[offset..<offset + Stage.frame]), heard: .now))
             await listener.settle()
             await Task.yield()
-            heard += await collector.take().map { (Double(offset + Stage.frame) / 16_000, $0) }
+            for event in await collector.take() {
+                let heard = Heard([event])
+                if !isAwake, heard.wakes(phrase) != nil {
+                    outcome.woke = Double(offset + Stage.frame) / 16_000
+                    guard heard.finished.isEmpty else { return try await rest(listener, collector, outcome) }
+                    isAwake = true
+                    await listener.attend(.awake)
+                } else if isAwake, !heard.finished.isEmpty {
+                    if heard.keepsAwake(phrase) { return try await rest(listener, collector, outcome) }
+                    print("  slept again on \"\(heard.finished.joined(separator: " "))\"")
+                    (isAwake, outcome) = (false, Outcome(sleptAgain: outcome.sleptAgain + 1))
+                    await listener.attend(.asleep)
+                }
+            }
         }
-        try await Task.sleep(for: .milliseconds(2))
-        return heard + (await collector.take().map { (Double(audio.count) / 16_000, $0) })
+        return try await rest(listener, collector, outcome)
+    }
+
+    private static func rest(_ listener: Listener, _ collector: Collector, _ outcome: Outcome) async throws -> Outcome {
+        await listener.attend(.asleep)
+        try await listener.reset()
+        try await Task.sleep(for: .milliseconds(5))
+        _ = await collector.take()
+        return outcome
+    }
+
+    private static func wakeOverTalk(_ options: Options) async throws {
+        let (profiles, _) = try profiles(options)
+        let listener = try await Stage.listener(for: profiles)
+        let collector = collect(listener)
+        let place = options.string("room", "near") == "chat" ? "after talking to someone" : "over talk \(options.int("below", 10)) dB quieter"
+        for profile in profiles {
+            let phrase = WakePhrase(profile)
+            var inTime = 0, late = 0, early = 0, sleptAgain = 0, total = 0
+            for call in try await calls(options, profile) {
+                let outcome = try await outcome(call, phrase, listener, collector)
+                total += 1
+                sleptAgain += outcome.sleptAgain
+                guard let woke = outcome.woke else { continue }
+                if woke < Double(call.start) / 16_000 { early += 1 } else if woke <= Double(call.end) / 16_000 + 2 { inTime += 1 } else { late += 1 }
+            }
+            report("\(profile.name): \(place), woken within 2 s of the call", inTime * 100 >= total * 95, "\(inTime) of \(total), \(late) later, \(early) before the call, slept again \(sleptAgain) times")
+        }
     }
 
     private static var lookalikes: [String] {
         SpokenCommands.otherNames.flatMap { name in SpokenCommands.greetingsToOthers.map { $0.replacing("OTHER", with: name) } }
     }
 
+    private static func raisedQuotes(_ profile: Profile) async throws -> [[Float]] {
+        let items = Recordings.voices.flatMap { voice in SpokenCommands.quoting.map { Recordings.Item(text: $0, voice: voice) } }
+        let calls = try await Recordings.load("wake-\(profile.id)", wakeItems(profile, Recordings.voices))
+        return try await Recordings.load("quoting", items).enumerated().map { i, before in
+            let call = calls[i / SpokenCommands.quoting.count * endings.count + i % 4], from = Int(Recordings.firstSound(call, above: 0.1) * 16_000)
+            let level = loudness(before) / loudness(call) * pow(10, 0.2)
+            return before + [Float](repeating: 0, count: 1_600) + call[from...].map { $0 * level }
+        }
+    }
+
     static func falseWakes(_ options: Options) async throws {
         let hours = Double(options.string("hours", "8"))!
         let (profiles, suffix) = try profiles(options)
+        let isOverTalk = options.string("room", "near") == "talk"
         let mentions = profiles.flatMap { profile in SpokenCommands.mentions.map { said($0.replacing("NAME", with: profile.name)) } }
+        let quotes = profiles.flatMap { profile in
+            Recordings.voices.enumerated().flatMap { v, voice in
+                SpokenCommands.quotes.enumerated().map { q, text in
+                    let phrase = said(profile.wakePhrase)
+                    return Recordings.Item(text: text.replacing("PHRASE", with: phrase.prefix(1).lowercased() + phrase.dropFirst()), voice: voice, speed: [1, 1.15, 0.9][(v + q) % 3], noise: q % 2 == 0 ? nil : 20)
+                }
+            }
+        }
         let heard = try await heard(options) {
             let clips = try LibriSpeech.clips("test-clean") + LibriSpeech.clips("dev-clean")
-            let listener = try await Listener.load()
+            let listener = try await Stage.listener(for: profiles)
             let collector = collect(listener)
             var books: [Heard] = [], seconds = 0.0
             let start = ContinuousClock.now, processor = clock()
@@ -283,16 +363,23 @@ enum HearingBench {
             let items = (lookalikes + mentions).enumerated().map { n, text in
                 Recordings.Item(text: text, voice: Recordings.voices[n % Recordings.voices.count], speed: [1, 1.15, 0.9][n % 3], noise: n % 2 == 0 ? nil : 20)
             }
-            var others: [Heard] = []
-            for samples in try await Recordings.load("lookalikes" + suffix, items) {
-                try await events(listener, samples)
-                try await Task.sleep(for: .milliseconds(2))
-                others.append(Heard(await collector.take()))
+            func listen(_ samples: [[Float]]) async throws -> [Heard] {
+                var talk = try Talk(), heard: [Heard] = []
+                for samples in samples {
+                    try await events(listener, isOverTalk ? overTalk(samples, &talk, decibels: 10).audio : samples)
+                    try await Task.sleep(for: .milliseconds(2))
+                    heard.append(Heard(await collector.take()))
+                }
+                return heard
             }
-            return [books, others]
+            let others = try await listen(Recordings.load("lookalikes" + suffix, items))
+            var raised: [[Float]] = []
+            for profile in profiles { raised += try await raisedQuotes(profile) }
+            let quoted = try await listen(Recordings.load("quotes" + suffix, quotes) + raised)
+            return [books, others, quoted]
         }
         let phrases = profiles.map(WakePhrase.init)
-        var counts = [Int](repeating: 0, count: profiles.count), alike = counts
+        var counts = [Int](repeating: 0, count: profiles.count), alike = counts, quoted = counts
         let checking = ContinuousClock().measure {
             for (i, phrase) in phrases.enumerated() {
                 for text in heard[0].compactMap({ $0.wakes(phrase) }) {
@@ -303,6 +390,10 @@ enum HearingBench {
                     alike[i] += 1
                     print("  \(profiles[i].name) woke on a look-alike, \"\(text)\"")
                 }
+                for text in heard[2].compactMap({ $0.wakes(phrase) }) {
+                    quoted[i] += 1
+                    print("  \(profiles[i].name) woke on a quoted call, \"\(text)\"")
+                }
             }
         }
         let texts = heard.joined().reduce(0) { $0 + $1.partials.count + $1.finished.count } * phrases.count
@@ -312,14 +403,27 @@ enum HearingBench {
         for (profile, count) in zip(profiles, alike) {
             report("\(profile.name): no wake on \(heard[1].count) greetings to other names and mentions", count == 0, "\(count)")
         }
+        for (profile, count) in zip(profiles, quoted) { report("\(profile.name): no wake on \(heard[2].count) sentences that quote a call", count == 0, "\(count)") }
     }
 
-    static func idle() async throws {
-        let listener = try await Listener.load()
-        let silence = (0..<(16_000 * 300)).map { _ in Float.random(in: -0.001...0.001) }
+    static func idle(_ options: Options) async throws {
+        let listener = try await Stage.listener(for: Stage.store().profiles)
+        let seconds = 300, isOverTalk = options.string("room", "near") == "talk"
+        var talk = try Talk()
+        let audio = isOverTalk ? try talk.next(16_000 * seconds) : (0..<(16_000 * seconds)).map { _ in Float.random(in: -0.001...0.001) }
+        var passes = 0, transcribing = Duration.zero
         let before = clock()
-        try await events(listener, silence)
-        let percent = Double(clock() - before) / Double(CLOCKS_PER_SEC) / 300 * 100
+        for offset in stride(from: 0, through: audio.count - Stage.frame, by: Stage.frame) {
+            try await listener.hear(.init(samples: Array(audio[offset..<offset + Stage.frame]), heard: .now))
+            let spent = await ContinuousClock().measure { await listener.settle() }
+            if spent > .milliseconds(5) { (passes, transcribing) = (passes + 1, transcribing + spent) }
+        }
+        let percent = Double(clock() - before) / Double(CLOCKS_PER_SEC) / Double(seconds) * 100
+        if isOverTalk {
+            return print(String(
+                format: "Asleep through constant talk: %.1f transcriptions a minute, transcribing %.1f%% of the time, %.2f%% of a core",
+                Double(passes) * 60 / Double(seconds), transcribing / .seconds(seconds) * 100, percent))
+        }
         report("Listening to a quiet room, without the microphone itself, under 3% of a core", percent < 3, String(format: "%.2f%%", percent))
     }
 }

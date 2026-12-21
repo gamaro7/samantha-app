@@ -14,15 +14,17 @@ Without permissions:
   commands  [--voices usual|fresh|mac]                          100 spoken commands, understood exactly
   shortcut                                                      tapping it mid-conversation, and holding it
   goodbyes                                                      15 spoken goodbyes in many voices, and look-alikes that must not end it
-  wake      [--voices usual|fresh|mac|accents|more-accents] [--room near|far|talk]
-            [--names usual|invented] [--calls 100] [--save FILE] [--texts FILE]
+  wake      [--voices usual|fresh|mac|accents|more-accents] [--room near|far|talk|chat]
+            [--below 10] [--names usual|invented] [--calls 100] [--save FILE] [--texts FILE]
                                                                 100 wake phrases for each profile. accents: macOS voices of other languages reading English.
-                                                                far: quieter, with a room's echo. talk: over people talking 10 dB quieter, from LibriSpeech.
+                                                                far: quieter, with a room's echo. talk: over people talking, from LibriSpeech, --below dB quieter.
+                                                                chat: just after a sentence to someone else, in the same voice.
                                                                 invented: five made-up profiles with no learned spellings.
-                                                                --save keeps what was heard, --texts checks it again without listening
-  falsewakes [--hours 8] [--names usual|invented] [--save FILE] [--texts FILE]
-                                                                other people talking for hours, then greetings to 64 other names and mentions of hers
-  idle                                                          processor time while nobody speaks
+                                                                --save keeps what was heard near or far, --texts checks it again without listening
+  falsewakes [--hours 8] [--names usual|invented] [--room near|talk] [--save FILE] [--texts FILE]
+                                                                other people talking for hours, then greetings to 64 other names, mentions of hers
+                                                                and sentences that quote a call. talk: those over people talking 10 dB quieter
+  idle      [--room near|talk]                                  processor time while nobody speaks. talk: through 5 minutes of people talking
   queue                                                         skipping and changing devices at random moments
   downloads [--all]                                             cut off, damaged, offline and full disk. --all also fetches every model, about 920 MB
   pictures  --to FOLDER                                         the pill in every state, as images
@@ -96,7 +98,7 @@ do {
     case "goodbyes": try await HearingBench.goodbyes()
     case "wake": try await HearingBench.wake(options)
     case "falsewakes": try await HearingBench.falseWakes(options)
-    case "idle": try await HearingBench.idle()
+    case "idle": try await HearingBench.idle(options)
     case "queue": try await QueueBench.run()
     case "downloads": try await DownloadBench.run(options)
     case "pictures": try drawPictures(to: URL(filePath: options.string("to", ".")))

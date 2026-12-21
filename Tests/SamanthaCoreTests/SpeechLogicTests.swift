@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import SamanthaCore
 
@@ -116,5 +117,66 @@ import Testing
         let controls = [Snapshot.Control(4, "button", "Send"), Snapshot.Control(9, "text area", "Message")]
         #expect(Snapshot.found(controls, of: 3, focused: 9, for: "s") == "#4 button \"Send\"\n#9 text area \"Message\" focused\n1 more match. Use more words.")
         #expect(Snapshot.found([], of: 0, focused: nil, for: "Zorp") == "Nothing in this window matches “Zorp”.")
+    }
+}
+
+@Suite struct NewVoiceTests {
+    private func rises(_ levels: [(decibels: Float, frames: Int)]) -> [Int] {
+        var voice = NewVoice(), found: [Int] = [], count = 0
+        for level in levels {
+            for _ in 0..<level.frames {
+                if voice.add([Float](repeating: pow(10, level.decibels / 20), count: 512)) { found.append(count) }
+                count += 1
+            }
+        }
+        return found
+    }
+
+    @Test func aLouderVoiceOverTalkIsNoticedOnce() {
+        #expect(rises([(-40, 80), (-30, 40)]) == [80])
+        #expect(rises([(-40, 80), (-35, 40)]) == [80])
+    }
+
+    @Test func talkAsLoudAsBeforeIsNotANewVoice() {
+        #expect(rises([(-30, 80), (-29, 40)]) == [])
+        #expect(rises([(-30, 80), (-50, 20), (-30, 40)]) == [])
+    }
+
+    @Test func aVoiceIsComparedWithTheLastTwoSeconds() {
+        #expect(rises([(-20, 40), (-40, 80), (-30, 20)]) == [120])
+        #expect(rises([(-20, 40), (-40, 40), (-30, 20)]) == [])
+    }
+}
+
+@Suite struct WakeChecksTests {
+    private func checks(_ length: Int, voices: [Int: Int] = [:], from: Int = 0) -> [Int: Int] {
+        var checks = WakeChecks(voiceAt: 8_000, from: from), found: [Int: Int] = [:]
+        for count in stride(from: 0, through: length, by: 800) {
+            if let start = voices[count] { checks.add(voiceAt: count, from: start) }
+            if let start = checks.next(at: count) { found[count] = start }
+        }
+        return found
+    }
+
+    @Test func aPhraseIsLookedForFourTimesAfterAVoiceStarts() {
+        #expect(checks(160_000) == [16_000: 0, 22_400: 0, 30_400: 0, 40_000: 0])
+    }
+
+    @Test func aNewVoiceIsCheckedFromWhereItCameIn() {
+        #expect(checks(160_000, voices: [80_000: 78_000]).filter { $0.key > 40_000 } == [88_000: 78_000, 94_400: 78_000, 102_400: 78_000, 112_000: 78_000])
+    }
+
+    @Test func aNewVoiceDoesNotStopTheChecksOfTheOneBefore() {
+        let found = checks(160_000, voices: [80_000: 78_000, 84_000: 82_000])
+        #expect(found.values.count { $0 == 78_000 } == 4)
+        #expect(found.values.count { $0 == 82_000 } == 4)
+    }
+
+    @Test func startsMoveWithTheSoundThatIsDropped() {
+        var checks = WakeChecks(voiceAt: 100_000, from: 98_000)
+        checks.drop(first: 60_000)
+        #expect(checks.next(at: 48_000) == 38_000)
+        checks.drop(first: 50_000)
+        #expect(checks.next(at: 100_000) == nil)
     }
 }

@@ -77,6 +77,24 @@ enum SpokenCommands {
 
     static let greetingsToOthers = ["Hey OTHER, can you come here for a second?", "Hi OTHER, how was your day?", "Okay OTHER, let's go."]
 
+    static let chats = [
+        "I think we should leave a bit earlier tomorrow, the traffic was awful today.", "The soup needs more salt, but the bread turned out really well.",
+        "They moved the meeting to Thursday, so we have two more days to get ready.", "I can't find my keys anywhere, I had them in my hand a minute ago.",
+        "We could paint this wall green and leave the other one white.", "He told me the train was late again and he missed the first half.",
+        "Can you pass me that blue folder? No, the one behind the lamp.", "It rained all weekend, so we stayed in and watched old films.",
+        "My sister is coming on Friday and she wants to see the garden.", "I'll finish this page first, then I'll help you with the boxes.",
+    ]
+
+    static let quotes = [
+        "I was talking to my neighbour and I said PHRASE to her.", "He turned around and shouted PHRASE across the street.",
+        "My friend keeps saying PHRASE every time she walks in.", "All you have to do is say, PHRASE, and it opens.",
+        "So then I said, PHRASE, how are you, and there was no answer.", "The man at the door just said, PHRASE, as if they were old friends.",
+    ]
+
+    static let quoting = [
+        "I was talking to my neighbour and then I said", "He turned around at the door and shouted", "Whenever she comes in she says", "So then the man over there said",
+    ]
+
     static let mentions = [
         "I told NAME about the trip yesterday.", "NAME said she would be late tonight.", "Have you seen NAME today?", "He said hey NAME and walked out.",
         "That's what NAME always says.", "We had dinner with NAME and her brother.", "NAME is coming over later.", "Say thanks to NAME for me.",

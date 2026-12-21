@@ -92,9 +92,9 @@ enum Recordings {
         return Array(samples[..<end])
     }
 
-    static func firstSound(_ samples: [Float]) -> Double {
+    static func firstSound(_ samples: [Float], above level: Float = 0.01) -> Double {
         let peak = samples.reduce(0) { max($0, abs($1)) }
-        return Double((samples.firstIndex { abs($0) > peak * 0.01 } ?? 0) / 160) / 100
+        return Double((samples.firstIndex { abs($0) > peak * level } ?? 0) / 160) / 100
     }
 
     static func inRoom(_ samples: [Float], before: Double = 0, then after: Double) -> [Float] {

@@ -197,7 +197,9 @@ package final class AppModel {
 
     private func load() async throws {
         let profiles = profiles, known = known
-        async let ears = Listener.load { text in Session.isComplete(text, profiles: known.profiles.withLock { $0 }) }
+        async let ears = Listener.load(
+            wakePhrases: { known.profiles.withLock { $0.map(WakePhrase.init) } },
+            isComplete: { text in Session.isComplete(text, profiles: known.profiles.withLock { $0 }) })
         async let helper = try? VoiceHelper.start(voices: Set(profiles.map(\.voice)))
         let listener = try await ears
         let voice = await helper, speaker = Speaker(output: audio, voice: voice)

@@ -7,23 +7,27 @@ public actor Listener: Ears {
     private static let interval = rate / 4
     private static let longest = rate * 14
     private static let draftAfter = 96
-    private static let wakeChecks = [0.5, 0.9, 1.4, 2.0].map { lead + Int($0 * Double(rate)) }
+    private static let newVoiceLead = rate / 8
+    private static let context = rate * 5
 
     public nonisolated let events: AsyncStream<HearingEvent>
     private let send: AsyncStream<HearingEvent>.Continuation
 
     private let detector: VoiceDetector
     private let transcriber: Transcriber
-    private var isComplete: @Sendable (String) -> Bool
+    private let wakePhrases: @Sendable () -> [WakePhrase]
+    private let isComplete: @Sendable (String) -> Bool
 
     private var attention = Attention.asleep
     private var tracker = SpeechTracker(frameMilliseconds: VoiceDetector.frameMilliseconds)
+    private var newVoice = NewVoice()
     private var recent: [Float] = []
 
     private struct Utterance {
         let id: Int
         var samples: [Float]
         var lastSound: ContinuousClock.Instant
+        var checks = WakeChecks(voiceAt: Listener.lead, from: 0)
         var before: [String] = []
         var live = LiveText()
         var covered = 0
@@ -38,15 +42,21 @@ public actor Listener: Ears {
     private var count = 0
     private var passes: [Task<Void, Never>] = []
 
-    public init(detector: sending VoiceDetector, transcriber: Transcriber, isComplete: @escaping @Sendable (String) -> Bool = { _ in false }) {
+    public init(
+        detector: sending VoiceDetector, transcriber: Transcriber, wakePhrases: @escaping @Sendable () -> [WakePhrase] = { [] },
+        isComplete: @escaping @Sendable (String) -> Bool = { _ in false }
+    ) {
         self.detector = detector
         self.transcriber = transcriber
+        self.wakePhrases = wakePhrases
         self.isComplete = isComplete
         (events, send) = AsyncStream.makeStream()
     }
 
-    public static func load(isComplete: @escaping @Sendable (String) -> Bool = { _ in false }) async throws -> Listener {
-        Listener(detector: try await VoiceDetector.load(), transcriber: try await Transcriber.load(), isComplete: isComplete)
+    public static func load(
+        wakePhrases: @escaping @Sendable () -> [WakePhrase] = { [] }, isComplete: @escaping @Sendable (String) -> Bool = { _ in false }
+    ) async throws -> Listener {
+        Listener(detector: try await VoiceDetector.load(), transcriber: try await Transcriber.load(), wakePhrases: wakePhrases, isComplete: isComplete)
     }
 
     public func attend(_ attention: Attention) {
@@ -62,23 +72,26 @@ public actor Listener: Ears {
 
     public func startOver() {
         recent = []
+        if tracker.isSpeaking, let utterance { beginAgain(from: max(utterance.samples.count - Self.rate * 3 / 10, 0)) } else { utterance = nil }
+    }
+
+    private func beginAgain(from start: Int) {
         guard let old = utterance else { return }
-        utterance = nil
-        guard tracker.isSpeaking else { return }
         count += 1
-        utterance = Utterance(id: count, samples: Array(old.samples.suffix(Self.rate * 3 / 10)), lastSound: old.lastSound)
+        utterance = Utterance(id: count, samples: Array(old.samples[start...]), lastSound: old.lastSound)
     }
 
     public func reset() throws {
         if utterance != nil { send.yield(.nothing) }
         (utterance, recent) = (nil, [])
         tracker = SpeechTracker(frameMilliseconds: VoiceDetector.frameMilliseconds)
+        newVoice = NewVoice()
         attend(attention)
         try detector.reset()
     }
 
     public func hear(_ frame: AudioEngine.Frame) throws {
-        let change = tracker.add(try detector.probability(frame.samples))
+        let change = tracker.add(try detector.probability(frame.samples)), isNewVoice = newVoice.add(frame.samples)
         guard utterance != nil else {
             recent += frame.samples
             if change == .started {
@@ -92,10 +105,12 @@ public actor Listener: Ears {
             return
         }
         utterance!.samples += frame.samples
+        let length = utterance!.samples.count
+        if isNewVoice, length > Self.lead + Self.rate / 2 { utterance!.checks.add(voiceAt: length, from: length - Self.newVoiceLead) }
         if tracker.isSpeaking {
             utterance!.lastSound = frame.heard
             if utterance!.draftTurn == utterance!.turn, !utterance!.mustFinish { utterance!.turn += 1; utterance!.draft = nil }
-            if isLivePassDue { startLivePass() }
+            if let start = dueStart() { startLivePass(from: start) }
         }
         if utterance!.mustFinish || (!tracker.isSpeaking && tracker.silence >= Self.draftAfter) { startDraft() }
         finishIfDone()
@@ -105,25 +120,49 @@ public actor Listener: Ears {
         while let pass = passes.popLast() { await pass.value }
     }
 
-    private var isLivePassDue: Bool {
-        guard let utterance, !utterance.isPassRunning else { return false }
+    private func dueStart() -> Int? {
+        guard let utterance, !utterance.isPassRunning else { return nil }
         let length = utterance.samples.count
-        if attention == .asleep {
-            return length >= Self.longest || Self.wakeChecks.contains { utterance.covered < $0 && length >= $0 }
-        }
-        return length - utterance.covered >= Self.interval
+        if attention != .asleep { return length - utterance.covered >= Self.interval ? 0 : nil }
+        return length >= Self.longest ? 0 : self.utterance!.checks.next(at: length)
     }
 
-    private func startLivePass() {
+    private func startLivePass(from start: Int) {
         guard let utterance else { return }
         if passes.count > 8 { passes.removeFirst(4) }
         let samples = utterance.samples, id = utterance.id
         self.utterance!.isPassRunning = true
         self.utterance!.covered = samples.count
         passes.append(Task {
-            let transcript = try? await transcriber.transcribe(samples)
-            livePassEnded(transcript, id, samples.count)
+            if start > 0 { return newVoicePassEnded(await call(in: samples, from: start), id) }
+            livePassEnded(try? await transcriber.transcribe(samples), id, samples.count)
         })
+    }
+
+    private struct Call {
+        let end: Int
+        let phrase: [String]
+        let request: [String]
+    }
+
+    private func call(in samples: [Float], from start: Int) async -> Call? {
+        guard let heard = try? await transcriber.transcribe(Array(samples[start...])) else { return nil }
+        let called = wakePhrases().compactMap { phrase in phrase.request(in: heard.text, isUnfinished: true).map { (phrase, $0) } }
+        guard let request = called.first?.1, let inContext = try? await transcriber.text(Array(samples[max(start - Self.context, 0)...])),
+            !called.contains(where: { $0.0.isQuoted(in: inContext) })
+        else { return nil }
+        let words = LiveText(final: heard.text).settled, asked = LiveText(final: request).settled
+        guard let last = heard.wordEnds.dropFirst(words.count - asked.count - 1).first else { return nil }
+        return Call(end: min(start + Int(last * Double(Self.rate)), samples.count), phrase: words.dropLast(asked.count), request: asked)
+    }
+
+    private func newVoicePassEnded(_ call: Call?, _ id: Int) {
+        guard utterance?.id == id else { return }
+        utterance!.isPassRunning = false
+        guard let call else { return }
+        beginAgain(from: call.end)
+        utterance!.before = call.phrase
+        send.yield(.partial(LiveText(settled: call.phrase, changing: call.request)))
     }
 
     private func livePassEnded(_ transcript: Transcriber.Transcript?, _ id: Int, _ length: Int) {
@@ -147,6 +186,8 @@ public actor Listener: Ears {
             cut = length
         }
         utterance!.samples.removeFirst(min(max(cut, 0), utterance!.samples.count))
+        utterance!.checks.drop(first: max(cut, 0))
+        utterance!.checks.add(voiceAt: Self.lead, from: 0)
         utterance!.live = LiveText()
         utterance!.covered = 0
         utterance!.turn += 1
