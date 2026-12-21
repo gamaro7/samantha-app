@@ -1,6 +1,10 @@
 import AppKit
 import WebKit
 
+private final class AnywhereWindow: NSWindow {
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+}
+
 @MainActor
 final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearchFieldDelegate, NSTextViewDelegate, NSTableViewDataSource, NSTableViewDelegate, WKScriptMessageHandler {
     private let log: FixtureLog
@@ -98,7 +102,7 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = menu
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 980, height: 640), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+        window = AnywhereWindow(contentRect: NSRect(x: 0, y: 0, width: 980, height: 640), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         (window.title, window.delegate, window.isReleasedWhenClosed) = ("Fixture", self, false)
         let place = Place(frame: window.contentLayoutRect)
         window.contentView = place
