@@ -221,6 +221,25 @@ extension Slider.Landing {
         #expect(await Task.detached { await Computer.empties(field, node, within: .milliseconds(300)) }.value == false, "The text stayed")
     }
 
+    @MainActor @Test func herFloatingPanelsLetHerOwnClicksThroughAndThenCatchClicksAgain() {
+        NSApplication.shared.setActivationPolicy(.accessory)
+        NSApp.finishLaunching()
+        let frame = CGRect(x: -20_000, y: -20_000, width: 300, height: 200)
+        func window(_ level: NSWindow.Level, ignoring: Bool = false) -> NSWindow {
+            let window = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+            (window.level, window.ignoresMouseEvents, window.isReleasedWhenClosed, window.animationBehavior) = (level, ignoring, false, .none)
+            window.orderFrontRegardless()
+            return window
+        }
+        let pill = window(.statusBar), marks = window(.statusBar, ignoring: true), settings = window(.normal)
+        defer { [pill, marks, settings].forEach { $0.orderOut(nil) } }
+        let opened = Desktop.letHerClicksThrough()
+        #expect(opened.contains(pill) && !opened.contains(marks) && !opened.contains(settings))
+        #expect(pill.ignoresMouseEvents && marks.ignoresMouseEvents && !settings.ignoresMouseEvents)
+        Desktop.catchClicksAgain(opened)
+        #expect(!pill.ignoresMouseEvents && marks.ignoresMouseEvents && !settings.ignoresMouseEvents, "Each panel is as it was")
+    }
+
     @Test func textThatWentWithAnEmptiedBoxIsNotTypedIntoItAgain() {
         let box = AXElement.app(getpid()), other = AXElement.app(1), request = UUID()
         let went = Computer.Went(request: request, box: box, text: "Swing at 58 percent")

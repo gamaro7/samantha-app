@@ -607,8 +607,7 @@ public actor Computer: Hands {
     }
 
     private func under(_ point: CGPoint) async throws -> (App, AXElement) {
-        guard let owner = await Desktop.owner(at: point), let app = await Desktop.app(owner.pid) else { throw Problem("There is nothing there.") }
-        if app.isSamantha, owner.layer != 0 { throw Problem("My own panel is in the way there.") }
+        guard let owner = await Desktop.owner(at: point), let app = await Desktop.app(owner) else { throw Problem("There is nothing there.") }
         guard !isNeverSeen(app) else { throw Self.neverLooked(app) }
         guard let element = app.element.element(at: point) else { throw Problem("\(app.name) isn't responding.") }
         return (app, named(at: point, under: element, in: app) ?? element)
@@ -915,7 +914,7 @@ public actor Computer: Hands {
     private func reachable(_ element: AXElement, _ aim: Aim, among spots: () -> [CGPoint]) async throws -> CGPoint {
         for attempt in 0..<3 {
             for point in aim.point.map({ [$0] }) ?? spots() {
-                guard await Desktop.owner(at: point)?.pid == aim.app.pid, let there = aim.app.element.element(at: point),
+                guard await Desktop.owner(at: point) == aim.app.pid, let there = aim.app.element.element(at: point),
                     isPart(there, of: element) || aim.point != nil && named(at: point, under: there, in: aim.app) == element
                 else { continue }
                 return point

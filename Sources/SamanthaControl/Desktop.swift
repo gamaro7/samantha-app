@@ -159,12 +159,26 @@ enum Desktop {
 
     static var pointer: CGPoint { CGEvent(source: nil)?.location ?? .zero }
 
-    static func owner(at point: CGPoint) -> (pid: pid_t, layer: Int)? {
-        let number = NSWindow.windowNumber(at: CGPoint(x: point.x, y: mainHeight - point.y), belowWindowWithWindowNumber: 0)
-        guard number > 0, let window = (CGWindowListCopyWindowInfo(.optionIncludingWindow, CGWindowID(number)) as? [[String: Any]])?.first,
-            let pid = window[kCGWindowOwnerPID as String] as? pid_t
-        else { return nil }
-        return (pid, window[kCGWindowLayer as String] as? Int ?? 0)
+    static func owner(at point: CGPoint) -> pid_t? {
+        var above = 0
+        while true {
+            let number = NSWindow.windowNumber(at: CGPoint(x: point.x, y: mainHeight - point.y), belowWindowWithWindowNumber: above)
+            guard number > 0, let window = (CGWindowListCopyWindowInfo(.optionIncludingWindow, CGWindowID(number)) as? [[String: Any]])?.first,
+                let pid = window[kCGWindowOwnerPID as String] as? pid_t
+            else { return nil }
+            guard pid == getpid(), window[kCGWindowLayer as String] as? Int ?? 0 != 0 else { return pid }
+            above = number
+        }
+    }
+
+    static func letHerClicksThrough() -> [NSWindow] {
+        let panels = (NSApp?.windows ?? []).filter { $0.isVisible && $0.level > .normal && !$0.ignoresMouseEvents }
+        for panel in panels { panel.ignoresMouseEvents = true }
+        return panels
+    }
+
+    static func catchClicksAgain(_ panels: [NSWindow]) {
+        for panel in panels { panel.ignoresMouseEvents = false }
     }
 
     struct Display: Sendable { let id: CGDirectDisplayID, frame: CGRect, usable: CGRect, scale: CGFloat }

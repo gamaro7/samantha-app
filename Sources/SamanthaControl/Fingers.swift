@@ -50,13 +50,23 @@ actor Fingers {
         }
     }
 
-    func move(to point: CGPoint) async {
+    private func pastHerPanels(_ hand: () async -> Void) async {
+        let panels = await MainActor.run { Desktop.letHerClicksThrough() }
+        await hand()
+        await MainActor.run { Desktop.catchClicksAgain(panels) }
+    }
+
+    func move(to point: CGPoint) async { await pastHerPanels { await moving(to: point) } }
+
+    private func moving(to point: CGPoint) async {
         post(CGEvent(mouseEventSource: source, mouseType: .mouseMoved, mouseCursorPosition: point, mouseButton: .left))
         await pause(10)
     }
 
-    func click(_ point: CGPoint, _ kind: Action.Click) async {
-        await move(to: point)
+    func click(_ point: CGPoint, _ kind: Action.Click) async { await pastHerPanels { await clicking(point, kind) } }
+
+    private func clicking(_ point: CGPoint, _ kind: Action.Click) async {
+        await moving(to: point)
         let (down, up, button): (CGEventType, CGEventType, CGMouseButton) = kind == .right ? (.rightMouseDown, .rightMouseUp, .right) : (.leftMouseDown, .leftMouseUp, .left)
         for count in 1...(kind == .double ? 2 : 1) {
             for type in [down, up] {
@@ -68,8 +78,10 @@ actor Fingers {
         }
     }
 
-    func drag(from start: CGPoint, to end: CGPoint) async {
-        await move(to: start)
+    func drag(from start: CGPoint, to end: CGPoint) async { await pastHerPanels { await dragging(from: start, to: end) } }
+
+    private func dragging(from start: CGPoint, to end: CGPoint) async {
+        await moving(to: start)
         heldButton = start
         post(CGEvent(mouseEventSource: source, mouseType: .leftMouseDown, mouseCursorPosition: start, mouseButton: .left))
         await pause(60)
@@ -91,7 +103,9 @@ actor Fingers {
         post(CGEvent(mouseEventSource: source, mouseType: .leftMouseUp, mouseCursorPosition: point, mouseButton: .left))
     }
 
-    func scroll(at point: CGPoint, _ direction: Action.Direction, pixels: Int) async {
+    func scroll(at point: CGPoint, _ direction: Action.Direction, pixels: Int) async { await pastHerPanels { await scrolling(at: point, direction, pixels: pixels) } }
+
+    private func scrolling(at point: CGPoint, _ direction: Action.Direction, pixels: Int) async {
         var left = pixels
         while left > 0, !Task.isCancelled {
             let step = Int32(min(left, max(400, pixels / 12)))
