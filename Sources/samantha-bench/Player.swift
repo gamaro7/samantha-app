@@ -66,6 +66,10 @@ final class Browsers: Player {
         try await browser?.close()
         browser = nil
         let opened = try await TestBrowser(setup ?? "Safari")
+        guard opened.isAlone else {
+            try await opened.close()
+            throw BenchError("your own \(opened.name) is open")
+        }
         (browser, tabs) = (opened, opened.tabs)
     }
 

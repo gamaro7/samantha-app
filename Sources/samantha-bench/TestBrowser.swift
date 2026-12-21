@@ -33,6 +33,7 @@ struct TestBrowser {
     }
 
     var tabs: Int { max(Self.window(of: app)?.outsidePages.count { $0.subrole == "AXTabButton" } ?? 0, 1) }
+    var looseTabs: Int { Self.window(of: app).map(Self.loose) ?? 0 }
     var page: String? { Self.window(of: app)?.firstDescendant { $0.role == "AXWebArea" }?.value(kAXURLAttribute).map { "\($0)" } }
 
     func press(_ combo: KeyCombo) async throws {
@@ -41,12 +42,21 @@ struct TestBrowser {
         try await Task.sleep(for: .milliseconds(900))
     }
 
+    func closeWindow() async throws -> Bool {
+        let windows = AXElement.app(app.processIdentifier).elements(kAXWindowsAttribute)
+        guard isAlone, windows.allSatisfy({ name != "Safari" || $0 == ours || Self.loose($0) <= 1 }) else { return false }
+        for _ in windows { try await press(KeyCombo([.cmd, .shift], "w")) }
+        return AXElement.app(app.processIdentifier).elements(kAXWindowsAttribute).isEmpty
+    }
+
     func close() async throws {
         while let ours, Self.window(of: app) == ours { try await press(KeyCombo([.cmd], "w")) }
         if name != "Safari" || isAlone { app.terminate() }
         for _ in 0..<50 where !app.isTerminated && (name != "Safari" || isAlone) { try await Task.sleep(for: .milliseconds(100)) }
         profile.remove()
     }
+
+    private static func loose(_ window: AXElement) -> Int { window.outsidePages.count { $0.subrole == "AXTabButton" && ($0.frame?.width ?? 0) > 60 } }
 
     private static func window(of app: NSRunningApplication) -> AXElement? {
         let root = AXElement.app(app.processIdentifier)

@@ -51,7 +51,9 @@ enum MediaBench {
         Job("spotify", "play", "Pause the music on Spotify", { $0.last == "paused" }, best: 2),
         Job("browser", "Firefox", "Open Firefox and go to wikipedia dot org", inOneTab("wikipedia.org"), best: 2),
         Job("browser", "Google Chrome", "Find me flights from Oslo to Rome", inOneTab("http"), best: 1),
-        Job("browser", "Brave Browser", "Search YouTube for piano music", inOneTab("youtube.com/results"), best: 1),
+        Job("browser", "Safari", "Open Safari and go to YouTube", inOneTab("youtube.com"), best: 2),
+        Job("browser", "Safari", "Search YouTube for piano music", inOneTab("youtube.com/results"), best: 1),
+        Job("browser", "Safari", "Open two tabs in Safari, one with wikipedia dot org and one with example dot com", { $0.first == "new tabs 1" }, best: 3),
         Job("browser", "Safari", "Open Safari and look up the weather in Oslo", inOneTab("http"), best: 2),
     ]
 

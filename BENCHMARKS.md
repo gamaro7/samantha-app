@@ -142,9 +142,9 @@ It costs 0.2 s a step: `seeing`, 12 tasks each way, took 1.3 s a reply without i
 
 She pastes, also when the AI types an address itself. A tab counts as blank when its address bar is empty and it shows no web page, so a page and a half typed search stay. No rule names a browser.
 
-17 of 17 checks pass in each of 3 rounds, one with every core busy: the tab a browser opens with, asked for the moment it opens, a new blank tab, an open page, a half typed search, and an address typed in the bar. Right after a browser opens it takes 0.9 to 2.9 s, while the browser gets ready to be read.
+The tab a browser opens with, asked for the moment it opens, a new blank tab, an open page, a half typed search and an address typed in the bar: every check right in each of 3 rounds, one with every core busy. Also right: a blank tab behind another app, in Safari, Chrome and Firefox, and a browser whose window was closed, 3 of 3 in Safari and in Chrome. Right after a browser opens it takes 0.9 to 2.9 s, while the browser gets ready to be read. In a half typed tab Safari itself replaces the search, whichever app opens the page.
 
-With DeepSeek, one request in each browser, from “Open Firefox and go to wikipedia dot org” to “Find me flights from Oslo to Rome”: 4 of 4 end in the tab that was open, and she never opens another.
+With DeepSeek, 6 requests in Safari, Chrome and Firefox, such as “Open Safari and go to YouTube” and “Find me flights from Oslo to Rome”: 6 of 6 leave no blank tab behind, and “Open two tabs in Safari” adds one.
 
 ### Finding, goals and sending, with DeepSeek
 
@@ -378,7 +378,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `echo [--device LABEL] [--cancel on\|off] [--cues 20] [--minutes 10]` | Microphone, a person |
 | `e2e`, through `make e2e` | Accessibility |
 | `seeing --connection … [--model …] [--times 2] [--save FOLDER] [--show all]` | Accessibility, Screen Recording, key |
-| `media --connection … [--scenes music,youtube,spotify,browser] [--only 1,4] [--times 3] [--turns N] [--show all]` | Accessibility, Screen Recording, key, the internet. `spotify` needs the Spotify app, signed in, and `browser` needs Chrome, Brave and Firefox |
+| `media --connection … [--scenes music,youtube,spotify,browser] [--only 1,4] [--times 3] [--turns N] [--show all]` | Accessibility, Screen Recording, key, the internet. `spotify` needs the Spotify app, signed in, and `browser` needs Chrome and Firefox, with no copy of them or of Safari open |
 | `finding`, `goals`, `sending`: `--connection … [--only 1,4] [--times 3] [--show all]` | Accessibility, Screen Recording, key |
 | `probe [--app NAME] [--dump [--find WORDS] [--type TEXT]] [--search]` | Accessibility, the seven apps |
 | `hits [--app NAME] [--count 60]` | Accessibility, that app open |

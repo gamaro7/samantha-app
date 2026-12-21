@@ -33,11 +33,27 @@ enum TabBench {
         }
         let newTab = KeyCombo([.cmd], "t"), typed = [Action.key(KeyCombo([.cmd], "l")), .type(control: nil, text: "\(site)/ab"), .key(KeyCombo([], "return"))]
         try await go("the blank tab it opens with", "\(site)/ab/cd", addsTab: false)
+        try await browser.press(newTab)
+        NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first?.activate()
+        try await Task.sleep(for: .milliseconds(700))
+        try await go("a blank tab behind another app", "\(site)/gh", addsTab: false)
         if browser.isAlone { try await go("a page is open", "\(site)/ef", addsTab: true) }
         if browser.isAlone, browser.name != "Safari" {
             try await browser.press(newTab)
             _ = await computer.perform([.type(control: nil, text: "best pizza in")], for: UserRequest("type best pizza in"))
             try await go("a half typed search stays", "\(site)/ef", addsTab: true)
+        }
+        for round in 0..<runs {
+            guard try await browser.closeWindow() else {
+                print("  \(browser.name), its window was closed: left out, a window stays open")
+                break
+            }
+            let link = "\(site)/round\(round)"
+            _ = await computer.perform([.open(browser.name)], for: UserRequest("Open \(browser.name)"))
+            _ = await computer.perform([.open(link)], for: UserRequest("Go to \(link) in \(browser.name)"))
+            for _ in 0..<100 where browser.page != link { try await Task.sleep(for: .milliseconds(50)) }
+            let loose = browser.looseTabs
+            report("\(browser.name), its window was closed", browser.page == link && loose <= 1, "\(browser.page ?? "no page"), \(loose) tabs besides the pinned ones")
         }
         for _ in 0..<runs {
             try await browser.press(newTab)

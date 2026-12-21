@@ -10,7 +10,7 @@ struct BrowserProfile {
         guard app == "Firefox" else { return }
         let settings = [
             "browser.aboutwelcome.enabled": false, "browser.preonboarding.enabled": false, "datareporting.policy.dataSubmissionEnabled": false,
-            "browser.shell.checkDefaultBrowser": false, "termsofuse.bypassNotification": true,
+            "browser.shell.checkDefaultBrowser": false, "termsofuse.bypassNotification": true, "browser.tabs.warnOnClose": false,
         ]
         try Data(settings.map { "user_pref(\"\($0)\", \($1));" }.joined(separator: "\n").utf8).write(to: folder.appending(path: "user.js"))
     }
