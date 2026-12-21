@@ -112,7 +112,7 @@ She lives in the menu bar: **Mute** (⌘M), **Type a request** (⌘T), **History
 | Add to a task | Start with “also”, “then”, “and then”, “after that” or “oh, and”. Anything else is a new request, and replaces the task |
 | Stop her | Say “Stop” or “never mind”, click **Stop**, or press Esc twice. While she is busy, Esc goes only to her |
 | Skip | Say or click **Skip** to go to her next sentence |
-| Take over | Use the mouse or keyboard. She pauses until you say or click **Continue** |
+| Take over | Use the mouse or keyboard. She says she has paused, and waits until you say or click **Continue** |
 | Switch character | “Switch to Jarvis”, “Let me talk to Alfred” |
 | Send her to sleep | Say “Goodbye Samantha”, or just “Thanks, bye” right after she answers. A goodbye to someone else, without her name, doesn’t count. She also sleeps after a minute of quiet, or 5 or 30 if set in Settings, **Voice**, and keeps the conversation for 30 minutes after |
 | Teach her | “Remember that my list is the Shopping note in Notes” |

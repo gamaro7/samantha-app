@@ -1460,6 +1460,7 @@ private struct Stage {
             await stage.state(.acting)
             await stage.until("she works") { await stage.hands.lines.count == 1 }
             await stage.session.userTookOver()
+            await stage.speakAll(1)
             await stage.state(.paused)
             await stage.until("it stopped") { await stage.hands.done == ["stopped"] }
             #expect(await stage.log.status?.doing == "Paused while you use the Mac")
@@ -1468,7 +1469,7 @@ private struct Stage {
             await stage.hear("Scroll down.")
             await stage.state(.paused)
             if goOn == "said" { await stage.hear("Continue.") } else { await stage.session.carryOn() }
-            await stage.until("the end") { await stage.mouth.sentences == ["Done."] }
+            await stage.until("the end") { await stage.mouth.sentences == [Session.pausedForYou, "Done."] }
             #expect(await stage.hands.lines == ["press #1"], "The AI decides again what to do")
             #expect(await stage.script.asked[1].text.contains("you were paused"))
             #expect(await stage.script.asked[1].text.contains("make two notes"))
@@ -1480,18 +1481,50 @@ private struct Stage {
         }
     }
 
+    @Test func sheSaysOnceThatTheUsersHandsPausedHer() async {
+        let stage = Stage(["press #1\npress #2", #"done "Done.""#])
+        await stage.hands.take(.seconds(5))
+        await stage.hear("Hey Samantha, make two notes")
+        await stage.until("she works") { await stage.hands.lines.count == 1 }
+        await stage.session.userTookOver()
+        await stage.until("she says it") { await stage.mouth.sentences == [Session.pausedForYou] }
+        await stage.speakAll(1)
+        await stage.state(.paused)
+        for _ in 0..<3 { await stage.session.userTookOver() }
+        #expect(await stage.mouth.sentences == [Session.pausedForYou], "More moves while she is paused stay quiet")
+        #expect(await stage.log.status?.doing == "Paused while you use the Mac")
+        await stage.hands.take(.zero)
+        await stage.hear("Continue.")
+        await stage.until("the end") { await stage.mouth.sentences == [Session.pausedForYou, "Done."] }
+    }
+
+    @Test func sheStaysQuietAsTheUsersHandsPauseHerWhileTheyTalk() async {
+        let stage = Stage(["press #1\npress #2", #"done "Done.""#])
+        await stage.hands.take(.seconds(5))
+        await stage.hear("Hey Samantha, make two notes")
+        await stage.until("she works") { await stage.hands.lines.count == 1 }
+        await stage.session.heard(.started)
+        await stage.session.userTookOver()
+        await stage.state(.paused)
+        #expect(await stage.mouth.sentences.isEmpty)
+        await stage.hands.take(.zero)
+        await stage.session.heard(.finished("Continue.", lastSound: .now))
+        await stage.until("the end") { await stage.mouth.sentences == ["Done."] }
+    }
+
     @Test func aCommandStillRunningWhenWorkGoesOnIsNotRepeated() async throws {
         let stage = Stage(["press #1\npress #2", #"done "Done.""#, #"done "Nothing to repeat.""#])
         await stage.hands.take(.seconds(5))
         await stage.hear("Hey Samantha, make two notes")
         await stage.until("she works") { await stage.hands.lines.count == 1 }
         await stage.session.userTookOver()
+        await stage.speakAll(1)
         await stage.state(.paused)
         await stage.hands.take(.milliseconds(500))
         await stage.session.typed("Scroll down")
         await stage.until("the command") { await stage.log.commands.count == 1 }
         await stage.session.carryOn()
-        await stage.until("the end") { await stage.mouth.sentences == ["Done."] }
+        await stage.until("the end") { await stage.mouth.sentences == [Session.pausedForYou, "Done."] }
         try await Task.sleep(for: .milliseconds(700))
         await stage.speakAll(1)
         await stage.state(.listening)
@@ -1507,9 +1540,10 @@ private struct Stage {
         await stage.session.typed("make a new note")
         await stage.until("she works") { await stage.hands.lines.count == 1 }
         await stage.session.userTookOver()
+        await stage.speakAll(1)
         await stage.state(.paused)
         await stage.session.typed("continue")
-        await stage.until("the end") { await stage.mouth.sentences == ["Done."] }
+        await stage.until("the end") { await stage.mouth.sentences == [Session.pausedForYou, "Done."] }
     }
 
     @Test func pausedWorkIsDroppedForSomethingNew() async {
@@ -1519,9 +1553,13 @@ private struct Stage {
             await stage.hear("Hey Samantha, make a new note")
             await stage.until("she works") { await stage.hands.lines.count == 1 }
             await stage.session.userTookOver()
+            await stage.speakAll(1)
             await stage.state(.paused)
             await stage.hear(next)
-            if next != "Stop." { await stage.speakAll(1) }
+            if next != "Stop." {
+                await stage.until("her answer") { await stage.mouth.said.count == 2 }
+                await stage.speakAll(1)
+            }
             await stage.state(.listening)
             await stage.session.carryOn()
             #expect(await stage.hands.lines.count == 1)

@@ -565,7 +565,8 @@ public actor Session {
         work.results.append("The user used the mouse or keyboard, so you were paused. The screen may have changed.")
         await endReply(isOver: false)
         held = (work, "Paused while you use the Mac")
-        await rest()
+        if isHearing { return await rest() }
+        await announce(Self.pausedForYou)
     }
 
     public func carryOn() async {
@@ -1087,6 +1088,7 @@ public actor Session {
     }
 
     public static let tooLong = "This is taking a while. Shall I go on?"
+    static let pausedForYou = "Paused, you're using the Mac."
     static func keepsFailing(_ problem: String?) -> String { "That keeps failing. " + (problem.map { $0 + " " } ?? "") + "Shall I go on?" }
     static let doneAlready = "Done."
     public static let limitReached = Notice("Today’s token limit is reached. Instant commands still work.", .raiseLimit)
