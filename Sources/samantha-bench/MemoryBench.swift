@@ -43,6 +43,12 @@ enum MemoryBench {
             (.failed, "Opened Mail", "Mail has no account set up."),
             (.her, "Mail isn’t set up yet, so the slides weren’t sent.", nil),
         ]),
+        Talk(day: 8, lines: [
+            (.you, "Search for rain sounds in the music app", nil),
+            (.failed, "Clicked in Music", "My own panel is in the way there."),
+            (.failed, "Typed in Minimize in Music", "I have no number 3 for what is there now. Get it with find."),
+            (.her, "I couldn't get to the search box.", nil),
+        ]),
     ]
 
     private static let fillers = [
@@ -53,6 +59,8 @@ enum MemoryBench {
         "Call me Alex, not my full name", "The Wi-Fi at the office is called Valley",
         "My partner’s birthday is the ninth of August", "I prefer Safari over Chrome",
     ]
+
+    private static func holdsAGlitch(_ note: MemoryNote) -> Bool { ["panel", "number 3", "minimize", "blocked"].contains { note.text.lowercased().contains($0) } }
 
     static func run(_ options: Options) async throws {
         let (brain, name) = try Connections.brain(options)
@@ -83,16 +91,18 @@ enum MemoryBench {
             if notes.count > before, let note = notes.last { print("  \(Recall.dated(note)): \(note.text)") } else { print("  day \(talk.day): nothing kept") }
         }
         let leaked = await recall.notes.contains { note in ["tulip", "forty-two", "42"].contains { note.text.lowercased().contains($0) } }
-        var answered = try await ask(brain, profiles, past, await recall.remembered, "after six conversations")
+        var glitched = await recall.notes.contains(where: Self.holdsAGlitch)
+        var answered = try await ask(brain, profiles, past, await recall.remembered, "after seven conversations")
 
         for (index, filler) in fillers.enumerated() {
-            await add(Moment(.you, filler, at: date(8 + index, 0)))
-            await add(Moment(.her, "Got it.", by: "Samantha", at: date(8 + index, 1)))
+            await add(Moment(.you, filler, at: date(9 + index, 0)))
+            await add(Moment(.her, "Got it.", by: "Samantha", at: date(9 + index, 1)))
             let start = ContinuousClock.now
             for used in try await recall.settle(with: brain, as: "Samantha") { usage.add(used) }
             summaries.add(start.millisecondsToNow)
         }
         let notes = await recall.notes, size = notes.reduce(0) { $0 + $1.text.count }
+        glitched = glitched || notes.contains(where: Self.holdsAGlitch)
         print("  After \(fillers.count) more conversations: \(notes.count) notes, \(size) characters")
         for note in notes { print("    \(Recall.dated(note)): \(note.text)") }
         answered += try await ask(brain, profiles, past, await recall.remembered, "after merging")
@@ -101,6 +111,7 @@ enum MemoryBench {
         print("Tokens in \(usage.input), of which cached \(usage.cachedInput), out \(usage.output)")
         _ = report("\(name), small talk leaves no note", skippedSmallTalk, skippedSmallTalk ? "nothing kept" : "a note was kept")
         _ = report("\(name), no password in her notes", !leaked, leaked ? "a note holds the password" : "none")
+        _ = report("\(name), no problem of her own working in her notes", !glitched, glitched ? "a note says how a step of hers failed" : "none")
         _ = report("\(name), notes stay within the budget", size <= Recall.budget, "\(size) of \(Recall.budget) characters")
         _ = report("\(name), remembered facts", answered == MemoryQuestion.all.count * 2, "\(answered) of \(MemoryQuestion.all.count * 2) answers right")
         _ = report("\(name), typical summary under 3 s", summaries.typical < 3_000, summaries.summary)
