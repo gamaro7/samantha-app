@@ -175,14 +175,20 @@ enum Desktop {
         }
     }
 
-    static func letHerClicksThrough() -> [NSWindow] {
+    @MainActor static func letHerClicksThrough() async -> [NSWindow] {
         let panels = (NSApp?.windows ?? []).filter { $0.isVisible && $0.level > .normal && !$0.ignoresMouseEvents }
-        for panel in panels { panel.ignoresMouseEvents = true }
+        await set(panels, ignoring: true)
         return panels
     }
 
-    static func catchClicksAgain(_ panels: [NSWindow]) {
-        for panel in panels { panel.ignoresMouseEvents = false }
+    @MainActor static func catchClicksAgain(_ panels: [NSWindow]) async {
+        await set(panels, ignoring: false)
+    }
+
+    @MainActor private static func set(_ panels: [NSWindow], ignoring: Bool) async {
+        for panel in panels { panel.ignoresMouseEvents = ignoring }
+        func isHit(_ panel: NSWindow) -> Bool { NSWindow.windowNumber(at: NSPoint(x: panel.frame.midX, y: panel.frame.midY), belowWindowWithWindowNumber: 0) == panel.windowNumber }
+        for _ in 0..<50 where panels.contains(where: { isHit($0) == $0.ignoresMouseEvents }) { try? await Task.sleep(for: .milliseconds(2)) }
     }
 
     struct Display: Sendable { let id: CGDirectDisplayID, frame: CGRect, usable: CGRect, scale: CGFloat }

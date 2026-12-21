@@ -51,9 +51,9 @@ actor Fingers {
     }
 
     private func pastHerPanels(_ hand: () async -> Void) async {
-        let panels = await MainActor.run { Desktop.letHerClicksThrough() }
+        let panels = await Desktop.letHerClicksThrough()
         await hand()
-        await MainActor.run { Desktop.catchClicksAgain(panels) }
+        await Desktop.catchClicksAgain(panels)
     }
 
     func move(to point: CGPoint) async { await pastHerPanels { await moving(to: point) } }

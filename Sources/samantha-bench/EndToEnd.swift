@@ -2,6 +2,7 @@ import AppKit
 import SamanthaApp
 import SamanthaControl
 import SamanthaCore
+import SamanthaSpeech
 
 @MainActor
 enum EndToEnd {
@@ -94,17 +95,35 @@ enum EndToEnd {
             found = find()
         }
         guard let frame = found?.frame else { return false }
-        for type in [CGEventType.leftMouseDown, .leftMouseUp] {
-            CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: CGPoint(x: frame.midX, y: frame.midY), mouseButton: .left)?.post(tap: .cghidEventTap)
-        }
+        clickByHand(at: CGPoint(x: frame.midX, y: frame.midY))
         try await Task.sleep(for: .milliseconds(500))
         return true
+    }
+
+    static func clickByHand(at point: CGPoint) {
+        for type in [CGEventType.leftMouseDown, .leftMouseUp] {
+            CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)?.post(tap: .cghidEventTap)
+        }
     }
 
     final class Catcher: NSView {
         private(set) var downs = 0
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
         override func mouseDown(with event: NSEvent) { downs += 1 }
+    }
+
+    @MainActor final class Felt {
+        private(set) var downs = 0
+        private var monitor: Any?
+
+        init(by title: String) {
+            monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
+                MainActor.assumeIsolated { if event.window?.title == title { self?.downs += 1 } }
+                return event
+            }
+        }
+
+        isolated deinit { monitor.map(NSEvent.removeMonitor) }
     }
 
     nonisolated static func describe(_ outcome: ActionOutcome) -> String {
@@ -469,6 +488,94 @@ enum EndToEnd {
             check("a click by number lands under the panel", await fixture.saw("pad right"), "\(describe(clicked)) \(fixture.news().suffix(4))")
             check("the panel felt no click", catcher.downs == 0, "\(catcher.downs)")
             check("the panel catches clicks again after", !panel.ignoresMouseEvents)
+        }
+
+        let fixtureRoot = AXElement.app(fixture.app.processIdentifier), own = AXElement.app(getpid())
+        func hello() -> CGRect? { fixtureRoot.firstDescendant { $0.label == "Say hello" }?.frame }
+        func moveFixture(to origin: CGPoint) async throws {
+            var origin = origin
+            fixtureRoot.element(kAXMainWindowAttribute)?.set(kAXPositionAttribute, AXValueCreate(.cgPoint, &origin)!)
+            try await Task.sleep(for: .milliseconds(300))
+        }
+        func putHello(at point: CGPoint) async throws -> CGPoint? {
+            guard let start = fixtureRoot.element(kAXMainWindowAttribute)?.frame, let now = hello() else { return nil }
+            try await moveFixture(to: CGPoint(x: start.minX + point.x - now.midX, y: start.minY + point.y - now.midY))
+            return hello().map { CGPoint(x: $0.midX, y: $0.midY) }
+        }
+        func herClick(at point: CGPoint) async -> String {
+            guard let pixel = map.pixel(point) else { return "off screen" }
+            return describe(await computer.perform([.click(x: pixel.x, y: pixel.y, .left)], for: UserRequest("Say hello")))
+        }
+        func drawnPill() -> CGRect? { own.firstDescendant { $0.role == "AXGroup" && $0.label == "Samantha" }?.frame }
+        func pillWindow() -> CGRect? { own.firstDescendant { $0.role == "AXWindow" && $0.label == "Samantha" }?.frame }
+
+        await section("Her pill lets every click through while it doesn't wait for you") {
+            try await fixture.front()
+            await fixture.tell("clear")
+            let home = fixtureRoot.element(kAXMainWindowAttribute)?.frame?.origin
+            let model = AppModel(try Stage.store())
+            model.download = ModelStore.Progress(done: 212_000_000, total: 920_000_000, hearing: 0)
+            let pill = PillWindow(model), felt = Felt(by: "Samantha")
+            try await Task.sleep(for: .milliseconds(600))
+            if let drawn = drawnPill(), let at = try await putHello(at: CGPoint(x: drawn.midX, y: drawn.midY)) {
+                check("the drawn pill covers Say hello", drawn.insetBy(dx: 24, dy: 4).contains(at), "pill \(drawn), button at \(at)")
+                fixture.forget()
+                Self.clickByHand(at: at)
+                check("your click reaches the button under it", await fixture.saw("pressed Say hello"), "\(fixture.news().suffix(4))")
+                fixture.forget()
+                let her = await herClick(at: at)
+                check("her click reaches it too", await fixture.saw("pressed Say hello"), "\(her) \(fixture.news().suffix(4))")
+                check("the pill felt no click", felt.downs == 0, "\(felt.downs)")
+            } else {
+                check("the pill and Say hello are on screen", false, "pill \(String(describing: drawnPill()))")
+            }
+            if let home { try await moveFixture(to: home) }
+            model.download = nil
+            try await Task.sleep(for: .milliseconds(600))
+            withExtendedLifetime(pill) {}
+        }
+
+        await section("While her pill waits for you, only what it draws takes your click, and never hers") {
+            try await fixture.front()
+            await fixture.tell("clear")
+            let home = fixtureRoot.element(kAXMainWindowAttribute)?.frame?.origin
+            let model = AppModel(try Stage.store()), felt = Felt(by: "Samantha")
+            model.download = ModelStore.Progress(done: 212_000_000, total: 920_000_000, hearing: 0)
+            let pill = PillWindow(model)
+            try await Task.sleep(for: .milliseconds(600))
+            let whole = pillWindow()
+            model.download = nil
+            try await Task.sleep(for: .milliseconds(600))
+            pill.update(Pill(asking: Question("Delete “Taxes”?", yes: "Delete", no: "Keep it", needsHand: true)))
+            try await Task.sleep(for: .milliseconds(800))
+            let window = pillWindow(), yes = own.firstDescendant { $0.role == "AXButton" && $0.label == "Delete" }?.frame
+            if let whole, let window, let yes {
+                check("the window shrinks to the drawn pill", whole.contains(window) && window.width <= 480 && window.height < 300 && window.contains(yes), "whole \(whole), window \(window)")
+                if let at = try await putHello(at: CGPoint(x: whole.midX, y: window.maxY + 80)) {
+                    check("Say hello is under the clear part", whole.contains(at) && !window.insetBy(dx: -8, dy: -8).contains(at), "whole \(whole), window \(window), button at \(at)")
+                    fixture.forget()
+                    Self.clickByHand(at: at)
+                    check("your click on the clear part reaches the app", await fixture.saw("pressed Say hello"), "\(fixture.news().suffix(4))")
+                    fixture.forget()
+                    let her = await herClick(at: at)
+                    check("her click there reaches it too", await fixture.saw("pressed Say hello"), "\(her) \(fixture.news().suffix(4))")
+                }
+                if let at = try await putHello(at: CGPoint(x: yes.midX, y: yes.midY)) {
+                    check("Say hello is under Delete", yes.insetBy(dx: 4, dy: 4).contains(at), "Delete \(yes), button at \(at)")
+                    fixture.forget()
+                    let her = await herClick(at: at)
+                    check("her click on Delete goes to the app, not her pill", await fixture.saw("pressed Say hello") && felt.downs == 0, "\(her), \(felt.downs) \(fixture.news().suffix(4))")
+                    fixture.forget()
+                    Self.clickByHand(at: at)
+                    try await Task.sleep(for: .milliseconds(500))
+                    check("your click on Delete reaches the pill, not the app", felt.downs == 1 && !fixture.news().contains("pressed Say hello"), "\(felt.downs) \(fixture.news().suffix(4))")
+                }
+            } else {
+                check("the question is on screen", false, "whole \(String(describing: whole)), window \(String(describing: window)), Delete \(String(describing: yes))")
+            }
+            if let home { try await moveFixture(to: home) }
+            pill.update(nil)
+            try await Task.sleep(for: .milliseconds(600))
         }
 
         await section("A control that moved in the list gets its new number") {

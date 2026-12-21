@@ -11,7 +11,7 @@ let log = Logger.samantha("app")
 
 @MainActor
 @Observable
-final class AppModel {
+package final class AppModel {
     enum Problem: Equatable {
         case notAllowed(Permission), noMicrophone, shortcutTaken
         case downloadStopped, downloadDamaged, diskFull(gigabytes: Int), notStarted
@@ -49,7 +49,7 @@ final class AppModel {
     private(set) var status: Session.Status
     var problem: Problem?
     private(set) var isTyping = false
-    var download: ModelStore.Progress?
+    package var download: ModelStore.Progress?
     private var brief: Pill?
     private var isSlow = false
     var trial: WakeTrial?
@@ -86,7 +86,7 @@ final class AppModel {
     @ObservationIgnored var openHistory: (HistoryTab) -> Void = { _ in }
     @ObservationIgnored private var keys: Shortcut?
 
-    init(_ store: ProfileStore) {
+    package init(_ store: ProfileStore) {
         self.store = store
         known = Known(store.profiles)
         let saved = UserDefaults.standard.string(forKey: "profile") ?? ProfileStore.standard

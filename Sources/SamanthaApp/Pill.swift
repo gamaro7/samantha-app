@@ -3,7 +3,7 @@ import SamanthaCore
 import SamanthaSession
 import SwiftUI
 
-struct Pill: Equatable {
+package struct Pill: Equatable {
     enum Button: String { case stop = "Stop", skip = "Skip", carryOn = "Continue", raiseLimit = "Raise limit", connect = "Connect", changeKey = "Change key", addCredit = "Add credit", aiSettings = "AI Settings", dismiss = "Dismiss", unmute = "Unmute", retry = "Try again", allow = "Allow", otherShortcut = "Choose another" }
 
     var form: Band.Form
@@ -35,7 +35,7 @@ struct Pill: Equatable {
         }
     }
 
-    init(asking question: Question, number: Int = 0, answerBy: Date? = nil) {
+    package init(asking question: Question, number: Int = 0, answerBy: Date? = nil) {
         self.init(.needsYou, question.text, detail: question.needsHand ? "A spoken yes isn’t enough for this" : nil)
         (self.question, self.number, self.answerBy) = (question, number, answerBy)
     }
@@ -53,6 +53,8 @@ struct Pill: Equatable {
     }
 
     static let typing: Pill = { var pill = Pill(.paused, ""); pill.isTyping = true; return pill }()
+
+    var waitsForYou: Bool { isTyping || question != nil || button.map { ![.stop, .skip, .carryOn].contains($0) } == true }
 }
 
 struct PillView: View {
@@ -62,7 +64,9 @@ struct PillView: View {
     var press: (Pill.Button) -> Void = { _ in }
     var type: (String?) -> Void = { _ in }
     var answer: (Bool, Int) -> Void = { _, _ in }
+    var drew: (CGRect) -> Void = { _ in }
 
+    static let stage = "stage"
     @State private var typed = ""
     @FocusState private var isFocused: Bool
     @Environment(\.colorScheme) private var scheme
@@ -82,6 +86,7 @@ struct PillView: View {
         }
         .font(.system(size: 15.5))
         .modifier(Glass())
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.stage)) } action: { drew($0) }
         .frame(maxWidth: 480)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(profile.name)

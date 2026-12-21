@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import SamanthaControl
 import SamanthaCore
@@ -200,6 +201,36 @@ private let builtIn = BuiltInProfiles.folder
         #expect(frame.midX == -960)
         #expect(frame.maxY - PillWindow.margin == 1255 - 26)
         #expect(usable.contains(frame))
+    }
+}
+
+@MainActor @Suite struct PillWindowTests {
+    @Test func onlyAPillThatWaitsForYouTakesAClickAndOnlyWhereItIsDrawn() async throws {
+        NSApplication.shared.setActivationPolicy(.accessory)
+        NSApp.finishLaunching()
+        let window = PillWindow(AppModel(try! ProfileStore(builtIn: builtIn)))
+        let message = Question("Send this to Amy in Messages?", detail: "Running late.", yes: "Send", no: "Don’t send")
+        let erase = Question("Delete “Taxes”?", yes: "Delete", no: "Keep it", needsHand: true)
+        let waiting: [Pill?] = [
+            Pill(asking: message), Pill(asking: erase, number: 1, answerBy: .now + 20), .typing,
+        ] + [Pill.Button.allow, .retry, .unmute, .connect, .changeKey, .addCredit, .aiSettings, .otherShortcut, .raiseLimit, .dismiss].map { Optional(Pill(.problem, "Fix me", button: $0)) }
+        let passing: [Pill?] = [
+            Pill(hearing: LiveText()), Pill(hearing: LiveText(settled: ["Search", "for"], changing: ["trains"])), Pill(.thinking, "Thinking", button: .stop),
+            Pill(.acting, "Opening Safari", detail: "Step 2", button: .stop), Pill(.paused, "Paused while you use the Mac", button: .carryOn),
+            Pill(.speaking, "You have two meetings left.", button: .skip), Pill(.acting, "Downloading my ears and voice", fraction: 0.4),
+            Pill(.speaking, "Today’s limit is now 200,000 tokens. Ask me again."), Pill(.thinking, "Getting ready"), nil,
+        ]
+        for (pill, takesClicks) in waiting.map({ ($0, true) }) + passing.map({ ($0, false) }) + [(Pill.typing, true), (nil, false)] {
+            window.update(pill)
+            for _ in 0..<100 where takesClicks && window.panel.ignoresMouseEvents { try await Task.sleep(for: .milliseconds(20)) }
+            let name = pill.map { "\($0.form) \($0.text.text) \(String(describing: $0.button))" } ?? "hidden"
+            #expect(window.panel.ignoresMouseEvents == !takesClicks, "\(name)")
+            let size = window.panel.frame.size
+            #expect(takesClicks ? size.width < 560 && size.height < 460 : size == NSSize(width: 560, height: 460), "\(name) \(size)")
+        }
+        window.update(Pill(.speaking, "Done.", button: .skip))
+        window.panel.ignoresMouseEvents = false
+        #expect(window.panel.ignoresMouseEvents, "Nothing else makes it take clicks while it doesn't wait for you")
     }
 }
 

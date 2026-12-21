@@ -2,18 +2,28 @@ import AppKit
 import SwiftUI
 
 @MainActor
-final class PillWindow {
+package final class PillWindow {
     private static let size = NSSize(width: 560, height: 460)
     static let belowMenuBar = 26.0
     static let margin = 24.0
 
-    private let panel = Panel(floating: PillWindow.size)
-    private var isShown = false
+    let panel = Panel(floating: PillWindow.size)
+    private let shown: Shown
+    private let host: NSView
+    private var whole = NSRect(origin: .zero, size: PillWindow.size)
+    private var isShown = false, waits = false
+    private var drawn: CGRect?, leaving: CGRect?
+    private var settling: Task<Void, Never>?
 
-    private final class Panel: NSPanel {
+    final class Panel: NSPanel {
         var takesKeyboard = false
+        var takesClicks = false { didSet { ignoresMouseEvents = !takesClicks } }
         var lostKeyboard: () -> Void = {}
         override var canBecomeKey: Bool { takesKeyboard }
+        override var ignoresMouseEvents: Bool {
+            get { super.ignoresMouseEvents }
+            set { super.ignoresMouseEvents = newValue || !takesClicks }
+        }
         override func resignKey() {
             super.resignKey()
             lostKeyboard()
@@ -24,13 +34,18 @@ final class PillWindow {
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     }
 
-    init(_ model: AppModel) {
+    package init(_ model: AppModel) {
+        let shown = Shown()
+        let host = Host(rootView: PillStage(model: model, shown: shown))
+        (self.shown, self.host) = (shown, host)
         panel.animationBehavior = .none
         panel.title = "Samantha"
-        let host = Host(rootView: PillStage(model: model))
         host.sizingOptions = []
-        panel.contentView = host
+        host.frame = NSRect(origin: .zero, size: Self.size)
+        panel.contentView = NSView()
+        panel.contentView?.addSubview(host)
         panel.lostKeyboard = { [model] in if model.isTyping { model.type(nil) } }
+        shown.drew = { [weak self] in self?.drew($0) }
 
         follow { [weak self] in self?.update(model.pill) }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
@@ -41,13 +56,18 @@ final class PillWindow {
         }
     }
 
-    private func update(_ pill: Pill?) {
+    package func update(_ pill: Pill?) {
+        shown.pill = pill
+        waits = pill?.waitsForYou == true
         let wasShown = isShown
         isShown = pill != nil
         if isShown, !wasShown {
             place()
             panel.orderFrontRegardless()
-        } else if !isShown, wasShown {
+        } else {
+            fit()
+        }
+        if !isShown, wasShown {
             Task {
                 try? await Task.sleep(for: .milliseconds(300))
                 if !isShown { panel.orderOut(nil) }
@@ -59,9 +79,30 @@ final class PillWindow {
         if isTyping { panel.makeKey() } else if panel.isKeyWindow { panel.orderOut(nil); if isShown { panel.orderFrontRegardless() } }
     }
 
+    private func drew(_ rect: CGRect) {
+        (leaving, drawn) = (drawn, rect)
+        fit()
+        settling?.cancel()
+        settling = Task {
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            leaving = nil
+            fit()
+        }
+    }
+
+    private func fit() {
+        let area = waits ? [drawn, leaving].compactMap { $0 }.reduce(CGRect.null) { $0.union($1) } : .null
+        let frame = area.isNull ? whole : NSRect(x: whole.minX + area.minX, y: whole.maxY - area.maxY, width: area.width, height: area.height)
+        if panel.frame != frame { panel.setFrame(frame, display: true) }
+        host.setFrameOrigin(NSPoint(x: whole.minX - frame.minX, y: whole.minY - frame.minY))
+        panel.takesClicks = !area.isNull
+    }
+
     private func place() {
         guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
-        panel.setFrame(Self.frame(in: screen.visibleFrame, below: screen.frame.maxY - screen.safeAreaInsets.top), display: true)
+        whole = Self.frame(in: screen.visibleFrame, below: screen.frame.maxY - screen.safeAreaInsets.top)
+        fit()
     }
 
     static func frame(in usable: NSRect, below notch: CGFloat) -> NSRect {
@@ -76,24 +117,34 @@ extension NSPanel {
         level = .statusBar
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         (isOpaque, backgroundColor, hasShadow) = (false, .clear, false)
-        (hidesOnDeactivate, isReleasedWhenClosed) = (false, false)
+        (hidesOnDeactivate, isReleasedWhenClosed, ignoresMouseEvents) = (false, false, true)
     }
+}
+
+@MainActor @Observable
+private final class Shown {
+    var pill: Pill?
+    @ObservationIgnored var drew: (CGRect) -> Void = { _ in }
 }
 
 private struct PillStage: View {
     let model: AppModel
+    let shown: Shown
     @Environment(\.accessibilityReduceMotion) private var isStill
 
     var body: some View {
         VStack {
-            if let pill = model.pill {
-                PillView(pill: pill, profile: model.status.profile, level: { model.meter.level }, press: { model.press($0) }, type: { model.type($0) }, answer: { model.answer($0, to: $1) })
+            if let pill = shown.pill {
+                PillView(
+                    pill: pill, profile: model.status.profile, level: { model.meter.level }, press: { model.press($0) }, type: { model.type($0) },
+                    answer: { model.answer($0, to: $1) }, drew: { shown.drew($0) })
                     .transition(isStill ? AnyTransition.opacity : .opacity.combined(with: .scale(scale: 0.94, anchor: .top)))
             }
             Spacer(minLength: 0)
         }
         .padding(PillWindow.margin)
         .frame(maxWidth: .infinity)
-        .animation(isStill ? .easeOut(duration: 0.15) : .snappy(duration: 0.25), value: model.pill)
+        .animation(isStill ? .easeOut(duration: 0.15) : .snappy(duration: 0.25), value: shown.pill)
+        .coordinateSpace(.named(PillView.stage))
     }
 }

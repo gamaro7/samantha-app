@@ -110,14 +110,16 @@ She lives in the menu bar: **Mute** (⌘M), **Type a request** (⌘T), **History
 | Push to talk | Hold ⌃⌥ Space while you speak |
 | Type | Tap ⌃⌥ Space twice. While she is muted, tap once |
 | Add to a task | Start with “also”, “then”, “and then”, “after that” or “oh, and”. Anything else is a new request, and replaces the task |
-| Stop her | Say “Stop” or “never mind”, click **Stop**, or press Esc twice. While she is busy, Esc goes only to her |
-| Skip | Say or click **Skip** to go to her next sentence |
-| Take over | Use the mouse or keyboard. She says she has paused, and waits until you say or click **Continue** |
+| Stop her | Say “Stop” or “never mind”, or press Esc twice. While she is busy, Esc goes only to her |
+| Skip | Say “Skip” to go to her next sentence |
+| Take over | Use the mouse or keyboard. She says she has paused, and waits until you say “Continue” |
 | Switch character | “Switch to Jarvis”, “Let me talk to Alfred” |
 | Send her to sleep | Say “Goodbye Samantha”, or just “Thanks, bye” right after she answers. A goodbye to someone else, without her name, doesn’t count. She also sleeps after a minute of quiet, or 5 or 30 if set in Settings, **Voice**, and keeps the conversation for 30 minutes after |
 | Teach her | “Remember that my list is the Shopping note in Notes” |
 
 You don't need her name again until she sleeps. When what she hears is clearly meant for someone else, like your side of a phone call or the TV, she usually stays quiet and carries on with what she was doing, and it doesn't keep her awake. You usually don't need headphones either: with the echo cancellation built into macOS, you can talk over her.
+
+Her pill at the top of the screen lets every click through to the app under it. Only while it waits for you, with a question, a problem to fix or the box you type in, does the pill itself take your click.
 
 <p align="center">
   <img src="docs/images/states.png" width="100%" alt="Her states. Asleep turns to Listening when you say “Hey Samantha” or press Control Option Space, and back to Asleep on “Goodbye” or after a quiet spell. In Listening an instant command happens at once. When you pause she is Thinking: an answer goes to Speaking, a task to Acting. While Acting, something risky makes her ask you, and your yes lets her go on. Using the mouse or keys pauses her until you say Continue. When the task is done she speaks, then listens again.">

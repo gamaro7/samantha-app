@@ -48,6 +48,8 @@
 | An app you exclude: the AI's click, press, typing, key, menu and slide refused, your "Scroll down" works | 8 of 8 |
 | A yes is for one thing only | 9 of 9 |
 | Her own floating panel over a button and the pad: a click by position and by number land under it, the panel gets none and catches clicks again after | 5 of 5, 2026-12-21, v1.1.5 |
+| Her pill while it doesn't wait for you, over a button: your click and her click by position reach the button, the pill gets none | 4 of 4 in each of 3 runs, 2026-12-21 |
+| Her pill asking you something: its window shrinks to what it draws, your click and hers beside it reach the app under it, and on its button her click goes to the app and yours to the pill | 7 of 7 in each of 3 runs, 2026-12-21 |
 | A button that moved in the list: its old number names the new one and presses nothing, the new number works | 3 of 3, 2026-12-21, v1.1.5 |
 | `write` into the dummy app, clipboard intact | 10 of 10, intact each time |
 | Esc twice stops her, nothing stays pressed, her Esc never reaches the app | 50 of 50 each |
@@ -179,6 +181,17 @@ With every core busy, the smooth outlines take 0.67 and 1.54 ms. After 20,000 pi
 | Empty canvas | 0.10 ms |
 
 A typical frame takes 0.13 to 0.15 ms with the smooth fade and 0.08 to 0.10 ms in steps. With every core busy the worst is 0.55 ms. Drawing the seven in turn for 20,000 frames, a frame takes 0.14 ms at the end as at the start, and memory grew 0.06 MB. Zero, 1 × 1 and 4000 × 1800 point areas, held still or at 0, −12.3 s and 1e9 s, and voice levels of 0, 1, −3, 7 and not a number draw without a crash.
+
+**How only the drawn pill takes a click while it waits for you,** 2026-12-21: macOS lets a click through a window's clear part only if the window's mouse setting was never touched. Your click on the clear part reached the app under it 3 of 3 times with the setting untouched, 0 of 3 with it set to take clicks, and 0 of 3 with it set to ignore clicks and then to take them. So the window is cut down to the drawn pill instead.
+
+**How her click waits for her pill to let it through,** 2026-12-21: her click by position on Delete while her pill asks, 10 clicks a way in each of 3 runs. macOS takes a moment to act on the setting that lets clicks through the pill. Waiting until macOS no longer finds the pill at its middle was chosen, and she waits the same way when the pill takes clicks again.
+
+| | Caught by the pill | Wait |
+|---|---|---|
+| No wait | 17 of 30 | none |
+| Finish drawing first | 1 of 30 | 0.2 to 12.3 ms |
+| A 20 ms pause | 0 of 30 | 21 ms |
+| Until macOS lets it through | 0 of 30 | 8 to 23 ms, typically 16 |
 
 **Tool calls or text commands,** 2026-12-18, `e3e09e5`: 17 requests, 68 tasks each way. Tool calls were chosen.
 

@@ -14,18 +14,12 @@ final class OverlayWindow {
             let area = CGRect(x: screen.frame.minX, y: top - screen.frame.maxY, width: screen.frame.width, height: screen.frame.height)
             let here = marks.filter { $0.area.intersects(area) }
             guard !here.isEmpty else { panels[screen]?.orderOut(nil); continue }
-            let panel = panels[screen] ?? Self.panel()
+            let panel = panels[screen] ?? NSPanel(floating: .zero)
             panels[screen] = panel
             panel.contentView = NSHostingView(rootView: MarksView(marks: here, area: area, profile: profile))
             panel.setFrame(screen.frame, display: true)
             panel.orderFrontRegardless()
         }
-    }
-
-    private static func panel() -> NSPanel {
-        let panel = NSPanel(floating: .zero)
-        panel.ignoresMouseEvents = true
-        return panel
     }
 }
 

@@ -221,7 +221,7 @@ extension Slider.Landing {
         #expect(await Task.detached { await Computer.empties(field, node, within: .milliseconds(300)) }.value == false, "The text stayed")
     }
 
-    @MainActor @Test func herFloatingPanelsLetHerOwnClicksThroughAndThenCatchClicksAgain() {
+    @MainActor @Test func herFloatingPanelsLetHerOwnClicksThroughAndThenCatchClicksAgain() async {
         NSApplication.shared.setActivationPolicy(.accessory)
         NSApp.finishLaunching()
         let frame = CGRect(x: -20_000, y: -20_000, width: 300, height: 200)
@@ -233,10 +233,10 @@ extension Slider.Landing {
         }
         let pill = window(.statusBar), marks = window(.statusBar, ignoring: true), settings = window(.normal)
         defer { [pill, marks, settings].forEach { $0.orderOut(nil) } }
-        let opened = Desktop.letHerClicksThrough()
+        let opened = await Desktop.letHerClicksThrough()
         #expect(opened.contains(pill) && !opened.contains(marks) && !opened.contains(settings))
         #expect(pill.ignoresMouseEvents && marks.ignoresMouseEvents && !settings.ignoresMouseEvents)
-        Desktop.catchClicksAgain(opened)
+        await Desktop.catchClicksAgain(opened)
         #expect(!pill.ignoresMouseEvents && marks.ignoresMouseEvents && !settings.ignoresMouseEvents, "Each panel is as it was")
     }
 
