@@ -14,11 +14,14 @@ Without permissions:
   commands  [--voices usual|fresh|mac]                          100 spoken commands, understood exactly
   shortcut                                                      tapping it mid-conversation, and holding it
   goodbyes                                                      15 spoken goodbyes in many voices, and look-alikes that must not end it
-  wake      [--voices usual|fresh|mac|accents|more-accents] [--room near|far|talk] [--save FILE] [--texts FILE]
+  wake      [--voices usual|fresh|mac|accents|more-accents] [--room near|far|talk]
+            [--names usual|invented] [--calls 100] [--save FILE] [--texts FILE]
                                                                 100 wake phrases for each profile. accents: macOS voices of other languages reading English.
                                                                 far: quieter, with a room's echo. talk: over people talking 10 dB quieter, from LibriSpeech.
+                                                                invented: five made-up profiles with no learned spellings.
                                                                 --save keeps what was heard, --texts checks it again without listening
-  falsewakes [--hours 8] [--save FILE] [--texts FILE]           other people talking for hours, then greetings to 64 other names and mentions of hers
+  falsewakes [--hours 8] [--names usual|invented] [--save FILE] [--texts FILE]
+                                                                other people talking for hours, then greetings to 64 other names and mentions of hers
   idle                                                          processor time while nobody speaks
   queue                                                         skipping and changing devices at random moments
   downloads [--all]                                             cut off, damaged, offline and full disk. --all also fetches every model, about 920 MB

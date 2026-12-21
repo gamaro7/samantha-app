@@ -22,9 +22,14 @@
 | `interrupt` | 19 of 20, quiet in 300 ms typical, 500 ms slow | 20 of 20. Quiet in 187 and 283 ms in `c79975a` | 2026-12-18, `400ff1a` | Pass |
 | `commands`, 100 spoken commands | 95 | 96 | 2026-12-18, `c79975a` | Pass |
 | `commands --voices fresh`, `mac` | 95 | 91, 94 | 2026-12-18, `c79975a` | Miss |
-| `wake`, 100 per profile | 95 each | 100, 100, 100 | 2026-12-18, `c79975a` | Pass |
-| `wake --voices fresh`, `mac`: Samantha, Jarvis, Alfred | 95% | 100, 99, 100 of 100. 58, **51**, 59 of 60 | 2026-12-18, `c79975a` | Miss for Jarvis |
-| `falsewakes`, 8 hours, 5,376 utterances | At most 1 per profile, 3 with all on | None | 2026-12-18, `4e08213` | Pass |
+| `wake`, 100 per profile, 3 runs | 95 each | 100, 100, 100 in every run | 2026-12-21, `b98b93e` | Pass |
+| `wake --voices fresh`, `mac`, 3 runs: Samantha, Jarvis, Alfred | 95% | 100, 98, 100 of 100. 60, **51**, 57 of 60. The same in every run | 2026-12-21, `b98b93e` | Miss for Jarvis |
+| `wake --voices accents`, 3 runs | 95 each | 62 to 66, 55 to 59, 66 to 68 | 2026-12-21, `b98b93e` | Miss |
+| `wake --voices more-accents`, 3 runs | 95 each | 53 to 58, 40, 61 to 62 | 2026-12-21, `b98b93e` | Miss |
+| `wake --room far`, 3 runs | 95 each | 95 to 97, 94 to 95, 96 | 2026-12-21, `b98b93e` | Miss for Jarvis in 2 runs |
+| `wake --names invented --calls 20`, 3 runs: Penelope, Leo, André, Juniper, Ольга | 95% | 20, 17, 3 to 4, 19, 0 of 20 | 2026-12-21, `b98b93e` | Miss for Leo, André and Ольга |
+| `falsewakes`, 8 hours, 5,364 to 5,378 utterances, 3 runs | At most 1 per profile, 3 with all on. No look-alike | None | 2026-12-21, `b98b93e` | Pass |
+| `falsewakes --names invented`, 3 runs | At most 1 per name in 8 hours. No look-alike | None in the books. 2 of 242 look-alikes, both sentences that open with "Juniper", whose wake phrase is the name alone | 2026-12-21, `b98b93e` | Miss for Juniper |
 | `goodbyes`, 120 goodbyes, 24 look-alikes | 95% caught, no look-alike | 117 of 120, none of 24 | 2026-12-18, `e3e09e5` | Pass |
 | `idle`, 5 minutes of a quiet room | Under 3% of a core | 0.6%, without the microphone itself | 2026-12-18, `c79975a` | Partial |
 | `queue`, 400 rounds | Nothing lost or out of order, the macOS voice when Kokoro fails, text shown long enough with no voice | All hold | 2026-12-18, `c79975a` | Pass |
@@ -298,8 +303,8 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `talk [--connection fake\|claude\|deepseek\|openai] [--runs 3] [--model …] [--thinking off\|lowEffort]` | A key and paid calls, unless `fake`, the default |
 | `interrupt`, `switch`, `shortcut`, `goodbyes`, `idle`, `queue` | |
 | `commands [--voices usual\|fresh\|mac]` | |
-| `wake [--voices usual\|fresh\|mac\|accents\|more-accents] [--room near\|far\|talk] [--save FILE] [--texts FILE]` | LibriSpeech for `talk` |
-| `falsewakes [--hours 8] [--save FILE] [--texts FILE]` | LibriSpeech |
+| `wake [--voices usual\|fresh\|mac\|accents\|more-accents] [--room near\|far\|talk] [--names usual\|invented] [--calls 100] [--save FILE] [--texts FILE]` | LibriSpeech for `talk` |
+| `falsewakes [--hours 8] [--names usual\|invented] [--save FILE] [--texts FILE]` | LibriSpeech |
 | `downloads [--all]`: `--all` fetches every model, about 920 MB | Network |
 | `pictures --to FOLDER`: the pill, the teaching marks and every window, light and dark | |
 | `icon --to FOLDER.iconset`, `dmg-background --to FOLDER`, `readme-pictures --to FOLDER`, all run by `make art` | |
@@ -325,7 +330,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `ribbon [--frames 300] [--runs 3] [--long 20000]` | |
 | `states [--frames 300] [--runs 3] [--long 20000]` | |
 
-- **`wake`** says each profile's wake phrase 100 times, alone or before a request, and counts it caught when the whole sentence wakes her. `accents` and `more-accents` are ten macOS voices each of other languages reading English, and `more-accents` is kept out of tuning. `far` is 20 dB quieter with half a second of room echo. `talk` puts the call 4 s into people talking 10 dB quieter, and counts it only if she wakes within 2 s of its end. `--save` keeps what was heard and `--texts` checks it again, so a change to the matching is compared on the same transcripts.
+- **`wake`** says each profile's wake phrase 100 times, alone or before a request, and counts it caught when the whole sentence wakes her. `accents` and `more-accents` are ten macOS voices each of other languages reading English, and `more-accents` is kept out of tuning. `far` is 20 dB quieter with half a second of room echo. `talk` puts the call 4 s into people talking 10 dB quieter, and counts it only if she wakes within 2 s of its end. `--names invented` uses five made-up profiles with no learned spellings, kept out of tuning: a long name, a short one, one with an accent, a phrase with no greeting, and a name in another alphabet, spoken as "Olga". `--calls` says how many calls each gets, spread over the voices. `--save` keeps what was heard and `--texts` checks it again, so a change to the matching is compared on the same transcripts.
 - **`falsewakes`** listens to 8 hours of LibriSpeech, then to 192 greetings to 64 other names, such as "Hey Amanda", and 30 mentions of the profiles' names that are not calls.
 - **`talk`** asks 30 spoken questions and times last sound to her first sound, and her own share. The stand-in answers in 0.6 s. `--thinking` is for Claude.
 - **`tasks`** gives her 21 requests on a simulated Mac with WhatsApp, Messages, Safari, System Settings, Notes and Finder, after a week of history and three lessons. `--as both`, the default, is Samantha and Jarvis. `--spoken on` says each request aloud to her instead of typing it, so it carries the hints on who it was meant for. `--context long` adds the long conversation and 4 requests only it answers, 25 in all.

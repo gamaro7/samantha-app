@@ -24,6 +24,25 @@ enum HearingBench {
         return collector
     }
 
+    private static let invented = [
+        (id: "penelope", name: "Penelope", phrase: "Hey Penelope"), (id: "leo", name: "Leo", phrase: "Hey Leo"),
+        (id: "andre", name: "André", phrase: "Hey André"), (id: "juniper", name: "Juniper", phrase: "Juniper"),
+        (id: "olga", name: "Ольга", phrase: "Hey Ольга"),
+    ]
+
+    private static func said(_ text: String) -> String { text.replacing("Ольга", with: "Olga") }
+
+    private static func profiles(_ options: Options) throws -> ([Profile], String) {
+        let own = try Stage.store().profiles
+        guard options.string("names", "usual") == "invented" else { return (own, "") }
+        return (try invented.map { new in
+            var profile = own[0]
+            (profile.id, profile.name, profile.wakePhrase, profile.wakeVariants) = (new.id, new.name, new.phrase, [])
+            try profile.validate()
+            return profile
+        }, "-invented")
+    }
+
     private static func voices(_ options: Options) -> ([String], String) {
         switch options.string("voices", "usual") {
         case "fresh": (Recordings.freshVoices, "-fresh")
@@ -152,15 +171,18 @@ enum HearingBench {
         voices.enumerated().flatMap { v, voice in
             endings.enumerated().map { e, ending in
                 let text = ending.isEmpty ? "\(profile.wakePhrase)." : "\(profile.wakePhrase), \(ending.prefix(1).lowercased() + ending.dropFirst())"
-                return Recordings.Item(text: text, voice: voice, speed: [1, 1.15, 0.9][(v + e) % 3], noise: e % 2 == 0 ? nil : 20)
+                return Recordings.Item(text: said(text), voice: voice, speed: [1, 1.15, 0.9][(v + e) % 3], noise: e % 2 == 0 ? nil : 20)
             }
         }
     }
 
+    private static func spread(_ audio: [[Float]], over calls: Int) -> [[Float]] {
+        stride(from: 0, to: audio.count, by: max(audio.count / max(calls, 1), 1)).map { audio[$0] }
+    }
+
     static func wake(_ options: Options) async throws {
-        let profiles = try Stage.store().profiles
-        let (voices, suffix) = voices(options)
-        if options.string("room", "near") == "talk" { return try await wakeOverTalk(profiles, voices, suffix) }
+        let (profiles, _) = try profiles(options), (voices, suffix) = voices(options), calls = options.int("calls", 100)
+        if options.string("room", "near") == "talk" { return try await wakeOverTalk(options) }
         let isFar = options.string("room", "near") == "far"
         let heard = try await heard(options) {
             let listener = try await Listener.load()
@@ -168,7 +190,7 @@ enum HearingBench {
             var all: [[Heard]] = []
             for profile in profiles {
                 var each: [Heard] = []
-                for samples in try await Recordings.load("wake-\(profile.id)" + suffix, wakeItems(profile, voices)) {
+                for samples in try await spread(Recordings.load("wake-\(profile.id)" + suffix, wakeItems(profile, voices)), over: calls) {
                     try await events(listener, isFar ? Recordings.acrossTheRoom(samples) : samples)
                     try await Task.sleep(for: .milliseconds(2))
                     each.append(Heard(await collector.take()))
@@ -188,33 +210,37 @@ enum HearingBench {
         }
     }
 
-    private static func wakeOverTalk(_ profiles: [Profile], _ voices: [String], _ suffix: String) async throws {
-        var talk = try LibriSpeech.clips("test-clean").makeIterator(), background: [Float] = []
-        let listener = try await Listener.load()
-        let collector = collect(listener)
+    private static func wakeOverTalk(_ options: Options) async throws {
+        let (profiles, _) = try profiles(options), (voices, suffix) = voices(options), calls = options.int("calls", 100)
         func loudness(_ samples: [Float]) -> Float { (samples.reduce(0) { $0 + $1 * $1 } / Float(max(samples.count, 1))).squareRoot() }
-        for profile in profiles {
-            let phrase = WakePhrase(profile), audio = try await Recordings.load("wake-\(profile.id)" + suffix, wakeItems(profile, voices))
-            var onTime = 0, late = 0
-            for samples in audio {
-                let before = 4 * 16_000, length = before + samples.count + 10 * 16_000
-                while background.count < length, let clip = talk.next() { background += try Recordings.read(clip.url) }
-                let under = Array(background.prefix(length))
-                background.removeFirst(min(length, background.count))
-                let level = loudness(samples) / max(loudness(under), 1e-6) * pow(10, -0.5)
-                var mixed = under.map { $0 * level }
-                for (i, sample) in samples.enumerated() { mixed[before + i] += sample }
-                let end = Double(before + samples.count) / 16_000
-                let woke = try await timed(listener, collector, mixed).first { heard in
-                    switch heard.event {
-                    case .partial(let live): phrase.request(in: live.text, isUnfinished: true) != nil
-                    case .finished(let text, _): phrase.request(in: text) != nil
-                    case .started, .paused, .nothing: false
-                    }
-                }?.seconds
-                if let woke, woke <= end + 2 { onTime += 1 } else if woke != nil { late += 1 }
+        let heard = try await heard(options) {
+            var talk = try LibriSpeech.clips("test-clean").makeIterator(), background: [Float] = []
+            let listener = try await Listener.load()
+            let collector = collect(listener)
+            var all: [[Heard]] = []
+            for profile in profiles {
+                var inTime: [Heard] = [], later: [Heard] = []
+                for samples in try await spread(Recordings.load("wake-\(profile.id)" + suffix, wakeItems(profile, voices)), over: calls) {
+                    let before = 4 * 16_000, length = before + samples.count + 10 * 16_000
+                    while background.count < length, let clip = talk.next() { background += try Recordings.read(clip.url) }
+                    let under = Array(background.prefix(length))
+                    background.removeFirst(min(length, background.count))
+                    let level = loudness(samples) / max(loudness(under), 1e-6) * pow(10, -0.5)
+                    var mixed = under.map { $0 * level }
+                    for (i, sample) in samples.enumerated() { mixed[before + i] += sample }
+                    let limit = Double(before + samples.count) / 16_000 + 2
+                    let events = try await timed(listener, collector, mixed)
+                    inTime.append(Heard(events.filter { $0.seconds <= limit }.map(\.event)))
+                    later.append(Heard(events.filter { $0.seconds > limit }.map(\.event)))
+                }
+                all += [inTime, later]
             }
-            report("\(profile.name): over talk 10 dB quieter, woken within 2 s of the call", onTime * 100 >= audio.count * 95, "\(onTime) of \(audio.count), \(late) later")
+            return all
+        }
+        for (i, profile) in profiles.enumerated() {
+            let phrase = WakePhrase(profile), woke = zip(heard[2 * i], heard[2 * i + 1]).map { ($0.wakes(phrase) != nil, $1.wakes(phrase) != nil) }
+            let inTime = woke.count { $0.0 }, late = woke.count { !$0.0 && $0.1 }
+            report("\(profile.name): over talk 10 dB quieter, woken within 2 s of the call", inTime * 100 >= woke.count * 95, "\(inTime) of \(woke.count), \(late) later")
         }
     }
 
@@ -237,8 +263,8 @@ enum HearingBench {
 
     static func falseWakes(_ options: Options) async throws {
         let hours = Double(options.string("hours", "8"))!
-        let profiles = try Stage.store().profiles
-        let mentions = profiles.flatMap { profile in SpokenCommands.mentions.map { $0.replacing("NAME", with: profile.name) } }
+        let (profiles, suffix) = try profiles(options)
+        let mentions = profiles.flatMap { profile in SpokenCommands.mentions.map { said($0.replacing("NAME", with: profile.name)) } }
         let heard = try await heard(options) {
             let clips = try LibriSpeech.clips("test-clean") + LibriSpeech.clips("dev-clean")
             let listener = try await Listener.load()
@@ -258,7 +284,7 @@ enum HearingBench {
                 Recordings.Item(text: text, voice: Recordings.voices[n % Recordings.voices.count], speed: [1, 1.15, 0.9][n % 3], noise: n % 2 == 0 ? nil : 20)
             }
             var others: [Heard] = []
-            for samples in try await Recordings.load("lookalikes", items) {
+            for samples in try await Recordings.load("lookalikes" + suffix, items) {
                 try await events(listener, samples)
                 try await Task.sleep(for: .milliseconds(2))
                 others.append(Heard(await collector.take()))
@@ -280,11 +306,11 @@ enum HearingBench {
             }
         }
         let texts = heard.joined().reduce(0) { $0 + $1.partials.count + $1.finished.count } * phrases.count
-        print(String(format: "%d utterances of books. Checking took %.1f µs a sentence", heard[0].reduce(0) { $0 + $1.utterances }, Double(checking.components.attoseconds) / 1e12 / Double(max(texts, 1))))
+        print(String(format: "%d utterances of books. Checking took %.1f µs a sentence", heard[0].reduce(0) { $0 + $1.utterances }, checking / .microseconds(1) / Double(max(texts, 1))))
         for (profile, count) in zip(profiles, counts) { report("\(profile.name): at most 1 false wake in \(Int(hours)) h", count <= 1, "\(count)") }
-        report("All three on: at most 3 false wakes", counts.reduce(0, +) <= 3, "\(counts.reduce(0, +))")
+        report("All on: at most 3 false wakes", counts.reduce(0, +) <= 3, "\(counts.reduce(0, +))")
         for (profile, count) in zip(profiles, alike) {
-            report("\(profile.name): no wake on \(lookalikes.count) greetings to other names or \(mentions.count) mentions", count == 0, "\(count)")
+            report("\(profile.name): no wake on \(heard[1].count) greetings to other names and mentions", count == 0, "\(count)")
         }
     }
 
