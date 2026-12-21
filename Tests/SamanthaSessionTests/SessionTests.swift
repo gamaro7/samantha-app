@@ -852,11 +852,12 @@ private struct Stage {
 
     @Test func aCommandStoppedByANewRequestIsNotRepeated() async {
         let stage = Stage([#"done "Searching.""#, #"done "Again what?""#])
-        await stage.hands.take(.milliseconds(400))
+        await stage.hands.take(.seconds(30))
         await stage.session.typed("Open Safari")
         await stage.until("the command") { await stage.log.commands.count == 1 }
         await stage.session.typed("Search for trains to Florence")
         await stage.until("the AI") { await stage.script.asked.count == 1 }
+        #expect(await stage.hands.done == ["stopped"])
         await stage.speakAll(1)
         await stage.state(.listening)
         try? await Task.sleep(for: .milliseconds(500))
