@@ -455,7 +455,7 @@ public actor Session {
     }
 
     private func happened(_ kind: Moment.Kind, _ text: String, detail: String? = nil) {
-        let isHidden = work?.isSecret == true && (kind == .her || kind == .question)
+        let isHidden = work?.isSecret == true && (kind == .reply || kind == .question)
         send.yield(.happened(Moment(kind, isHidden ? Secret.notKept : text, detail: detail, by: status.profile.name)))
     }
 
@@ -1277,7 +1277,7 @@ public actor Session {
         if let steps = work?.ended, !steps.isEmpty { lines.append("done \(Snapshot.quote(steps.joined(separator: ", "), 8_000))") }
         if !reply.heard.isEmpty { lines.append("say \(Snapshot.quote(reply.spoken, 4_000))") }
         guard !lines.isEmpty else { return }
-        if !reply.spoken.isEmpty { happened(.her, reply.spoken) }
+        if !reply.spoken.isEmpty { happened(.reply, reply.spoken) }
         memory.add(asked: Snapshot.turn(reply.question, on: reply.place, results: reply.news, at: .now), answered: lines.joined(separator: "\n"))
     }
 }

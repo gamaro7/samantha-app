@@ -64,14 +64,14 @@ package enum Pictures {
         func at(_ hour: Int, _ minute: Int, daysAgo: Int = 0) -> Date { today.addingTimeInterval(Double(((hour - daysAgo * 24) * 60 + minute) * 60)) }
         let days = [
             History.Day(date: today, moments: [
-                Moment(.her, "Done. Amy has it.", by: "Jarvis", at: at(9, 42)),
+                Moment(.reply, "Done. Amy has it.", by: "Jarvis", at: at(9, 42)),
                 Moment(.did, "Sent a message in Messages", by: "Jarvis", at: at(9, 42)),
                 Moment(.question, "Send the message to Amy in Messages?", detail: "Yes", by: "Jarvis", at: at(9, 41)),
                 Moment(.you, "Tell Amy I’m running ten minutes late", at: at(9, 41)),
                 Moment(.did, "Opened Safari", at: at(9, 12)),
             ]),
             History.Day(date: today.addingTimeInterval(-86_400), moments: [
-                Moment(.her, "The shop is closed until eight, so I couldn’t order it.", by: "Samantha", at: at(18, 5, daysAgo: 1)),
+                Moment(.reply, "The shop is closed until eight, so I couldn’t order it.", by: "Samantha", at: at(18, 5, daysAgo: 1)),
                 Moment(.failed, "Pressed Order", detail: "The shop is closed until eight.", by: "Samantha", at: at(18, 5, daysAgo: 1)),
                 Moment(.you, "Order my usual coffee", detail: "Typed", at: at(18, 4, daysAgo: 1)),
             ]),

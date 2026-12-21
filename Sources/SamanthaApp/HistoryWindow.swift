@@ -160,7 +160,7 @@ private struct MomentRow: View {
         switch moment.kind {
         case .you: moment.detail == "Typed" ? "You typed" : "You said"
         case .overheard: "Overheard"
-        case .her: moment.by ?? "Reply"
+        case .reply: moment.by ?? "Reply"
         case .did: "Done"
         case .failed: "Didn’t work"
         case .question: moment.by.map { "\($0) asked" } ?? "Question"
@@ -171,7 +171,7 @@ private struct MomentRow: View {
         switch moment.kind {
         case .failed: moment.detail
         case .question: moment.detail.map { "You answered \($0)" }
-        case .you, .overheard, .her, .did: nil
+        case .you, .overheard, .reply, .did: nil
         }
     }
 
@@ -179,7 +179,7 @@ private struct MomentRow: View {
         switch moment.kind {
         case .you: "person.wave.2"
         case .overheard: "ear"
-        case .her: "waveform"
+        case .reply: "waveform"
         case .did: "checkmark.circle"
         case .failed: "exclamationmark.triangle"
         case .question: "questionmark.bubble"
@@ -189,7 +189,7 @@ private struct MomentRow: View {
     private var tint: Color {
         switch moment.kind {
         case .you, .overheard: .secondary
-        case .her: .accentColor
+        case .reply: .accentColor
         case .did: .green
         case .failed: .orange
         case .question: .blue

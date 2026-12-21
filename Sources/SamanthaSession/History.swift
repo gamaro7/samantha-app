@@ -2,7 +2,7 @@ import Foundation
 import SamanthaCore
 
 public struct Moment: Codable, Equatable, Hashable, Identifiable, Sendable {
-    public enum Kind: String, Codable, Sendable { case you, overheard, her, did, failed, question }
+    public enum Kind: String, Codable, Sendable { case you, overheard, reply = "her", did, failed, question }
 
     public var id = UUID()
     public let at: Date
@@ -12,7 +12,7 @@ public struct Moment: Codable, Equatable, Hashable, Identifiable, Sendable {
     public var by: String?
 
     public init(_ kind: Kind, _ text: String, detail: String? = nil, by: String? = nil, at: Date = .now) {
-        let isSaid = [.you, .overheard, .her, .question].contains(kind)
+        let isSaid = [.you, .overheard, .reply, .question].contains(kind)
         (self.kind, self.text, self.by, self.at) = (kind, Secret.kept(text, isSaid: isSaid), by, at)
         self.detail = detail.map { Secret.kept($0, isSaid: false) }
     }

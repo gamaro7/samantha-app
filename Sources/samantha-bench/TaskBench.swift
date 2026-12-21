@@ -87,7 +87,7 @@ enum TaskBench {
         let earlier = max(calendar.startOfDay(for: now), now.addingTimeInterval(-7_200))
         let talk: [(Date, Moment.Kind, String, String?)] = [
             (at(6, 9, 10), .you, "Good morning, what's the weather like?", nil),
-            (at(6, 9, 10), .her, "Sunny and nineteen degrees.", nil),
+            (at(6, 9, 10), .reply, "Sunny and nineteen degrees.", nil),
             (at(5, 12, 30), .you, "Send Pedro a WhatsApp saying see you at eight", nil),
             (at(5, 12, 31), .did, "Sent a message in WhatsApp", "To Pedro"),
             (at(4, 18, 20), .you, "Put oat milk and coffee on my shopping list", nil),
@@ -95,11 +95,11 @@ enum TaskBench {
             (at(4, 18, 21), .did, "Typed in Note in Notes", nil),
             (at(3, 10, 5), .you, "Email Dana the slides for the Porto trip", nil),
             (at(3, 10, 6), .failed, "Opened Mail", "Mail has no account set up."),
-            (at(3, 10, 6), .her, "Mail isn't set up yet, so the slides weren't sent.", nil),
+            (at(3, 10, 6), .reply, "Mail isn't set up yet, so the slides weren't sent.", nil),
             (at(2, 21, 40), .you, "We're going to Vienna in June, I can't wait", nil),
-            (at(2, 21, 40), .her, "Vienna in June sounds lovely. The concerts in the park start then.", nil),
+            (at(2, 21, 40), .reply, "Vienna in June sounds lovely. The concerts in the park start then.", nil),
             (at(2, 21, 42), .you, "Any tips for the opera?", nil),
-            (at(2, 21, 42), .her, "Standing tickets go on sale ninety minutes before, and they're cheap.", nil),
+            (at(2, 21, 42), .reply, "Standing tickets go on sale ninety minutes before, and they're cheap.", nil),
             (at(1, 8, 15), .you, "Tell Amy on WhatsApp I'll be at the station at six", nil),
             (at(1, 8, 16), .did, "Opened WhatsApp", nil),
             (at(1, 8, 16), .did, "Pressed Amy in WhatsApp", nil),
@@ -110,7 +110,7 @@ enum TaskBench {
             (at(1, 19, 45), .did, "Chose Dark", nil),
             (earlier, .you, "Search for trains to Porto on Saturday", nil),
             (earlier.addingTimeInterval(20), .did, "Typed in Safari", nil),
-            (earlier.addingTimeInterval(40), .her, "The first train leaves at 7:05 and takes three hours.", nil),
+            (earlier.addingTimeInterval(40), .reply, "The first train leaves at 7:05 and takes three hours.", nil),
         ]
         return talk.map { Moment($0.1, $0.2, detail: $0.3, by: $0.1 == .you ? nil : "Samantha", at: $0.0) }
     }

@@ -47,6 +47,14 @@ private func day(_ day: Int, _ hour: Int = 12, minute: Int = 0) -> Date {
 }
 
 @Suite struct LessonsTests {
+    @Test func aReplySavedByAnEarlierVersionStillOpens() throws {
+        let line = #"{"id":"6D8E62D1-0308-46C1-A811-4F814091FC9F","at":"2026-12-21T00:53:46Z","kind":"her","by":"Jarvis","text":"On my way."}"#
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let moment = try decoder.decode(Moment.self, from: Data(line.utf8))
+        #expect(moment.kind == .reply && moment.by == "Jarvis")
+    }
+
     @Test func whatWorkedIsKeptOnceAndWhatWasTaughtWins() async throws {
         let folder = Folder(), lessons = Lessons(file: folder.url.appending(path: "Lessons.json"))
         await lessons.learn(from: "Tell Amy on WhatsApp I'm late", steps: ["Opened WhatsApp", "Pressed Amy in WhatsApp", "Pressed Send in WhatsApp"], at: day(2))
@@ -90,7 +98,7 @@ private func day(_ day: Int, _ hour: Int = 12, minute: Int = 0) -> Date {
         try await history.add(Moment(.you, "Open WhatsApp", at: day(2, 9)))
         try await history.add(Moment(.did, "Opened WhatsApp", at: day(2, 9, minute: 1)))
         try await history.add(Moment(.you, "What time is it?", at: day(3, 23, minute: 59)))
-        try await history.add(Moment(.her, "It’s midnight.", by: "Alfred", at: day(4, 0)))
+        try await history.add(Moment(.reply, "It’s midnight.", by: "Alfred", at: day(4, 0)))
         let days = await history.days()
         #expect(days.map { calendar.component(.day, from: $0.date) } == [4, 3, 2])
         #expect(days[2].moments.map(\.text) == ["Opened WhatsApp", "Open WhatsApp"])
@@ -195,7 +203,7 @@ private func day(_ day: Int, _ hour: Int = 12, minute: Int = 0) -> Date {
             (.you, "The gate code is four eight two one"),
             (.you, "My code: 5-3-1-7"),
             (.you, "the alarm code is 66 21"),
-            (.her, "What's the password for the router?"),
+            (.reply, "What's the password for the router?"),
             (.you, "My passwords are hunter2 and swordfish"),
             (.you, "Pay with 4111 1111 1111 1111 please"),
             (.you, "my card is 4111111111111111 123"),
@@ -243,8 +251,8 @@ private func day(_ day: Int, _ hour: Int = 12, minute: Int = 0) -> Date {
 
     @Test func searchFindsWhoSpoke() async throws {
         let folder = Folder(), history = History(folder: folder.url, calendar: calendar)
-        try await history.add(Moment(.her, "On my way.", by: "Jarvis", at: day(2)))
-        try await history.add(Moment(.her, "Hello.", by: "Samantha", at: day(2, 1)))
+        try await history.add(Moment(.reply, "On my way.", by: "Jarvis", at: day(2)))
+        try await history.add(Moment(.reply, "Hello.", by: "Samantha", at: day(2, 1)))
         #expect(await history.days(matching: "jarvis").flatMap(\.moments).map(\.text) == ["On my way."])
     }
 
@@ -261,7 +269,7 @@ private func day(_ day: Int, _ hour: Int = 12, minute: Int = 0) -> Date {
 @Suite struct RecallTests {
     private func conversation(_ recall: Recall, on date: Int) async {
         await recall.add(Moment(.you, "My sister Amy lands at six, remind me to leave at five", at: day(date, 14)))
-        await recall.add(Moment(.her, "I’ll remind you at five.", by: "Samantha", at: day(date, 14, minute: 1)))
+        await recall.add(Moment(.reply, "I’ll remind you at five.", by: "Samantha", at: day(date, 14, minute: 1)))
         await recall.add(Moment(.question, "Add “Leave for Amy” to Reminders?", detail: "Yes", at: day(date, 14, minute: 1)))
         await recall.add(Moment(.did, "Typed in Reminders", at: day(date, 14, minute: 2)))
     }
@@ -288,7 +296,7 @@ private func day(_ day: Int, _ hour: Int = 12, minute: Int = 0) -> Date {
     @Test func smallTalkLeavesNoNote() async throws {
         let folder = Folder(), recall = Recall(file: folder.url.appending(path: "Memories.json"))
         await recall.add(Moment(.you, "Hey, how are you?", at: day(2)))
-        await recall.add(Moment(.her, "Good, thanks!", at: day(2)))
+        await recall.add(Moment(.reply, "Good, thanks!", at: day(2)))
         _ = try await recall.settle(with: Writer(["Nothing worth remembering in this one, just a greeting."]), as: "Samantha")
         #expect(await recall.notes.isEmpty)
         #expect(await !recall.hasWaiting)
@@ -317,7 +325,7 @@ private func day(_ day: Int, _ hour: Int = 12, minute: Int = 0) -> Date {
 
     @Test func herOwnWordsAloneAreNotWorthAsking() async throws {
         let folder = Folder(), recall = Recall(file: folder.url.appending(path: "Memories.json")), writer = Writer([])
-        await recall.add(Moment(.her, "Hi, I’m Samantha.", at: day(2)))
+        await recall.add(Moment(.reply, "Hi, I’m Samantha.", at: day(2)))
         #expect(try await recall.settle(with: writer, as: "Samantha").isEmpty)
         #expect(await writer.asked.isEmpty)
     }

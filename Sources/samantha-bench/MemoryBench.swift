@@ -13,24 +13,24 @@ enum MemoryBench {
     private static let talks: [Talk] = [
         Talk(day: 2, lines: [
             (.you, "My sister Amy lands at six on Friday, remind me to leave at five", nil),
-            (.her, "I’ll add that to Reminders.", nil),
+            (.reply, "I’ll add that to Reminders.", nil),
             (.question, "Add “Leave for the airport” to Reminders at five on Friday?", "Yes"),
             (.did, "Typed in Reminders", nil),
         ]),
         Talk(day: 3, lines: [
             (.you, "Hey, how are you doing?", nil),
-            (.her, "All good, thanks. What can I do for you?", nil),
+            (.reply, "All good, thanks. What can I do for you?", nil),
             (.you, "Nothing, just saying hi", nil),
         ]),
         Talk(day: 4, lines: [
             (.you, "Order my usual coffee, a flat white with oat milk", nil),
             (.did, "Opened Coffee Shop", nil),
             (.failed, "Pressed Order", "The shop is closed until eight."),
-            (.her, "The shop is closed until eight, so I couldn’t order it.", nil),
+            (.reply, "The shop is closed until eight, so I couldn’t order it.", nil),
         ]),
         Talk(day: 5, lines: [
             (.you, "My wifi password is tulip-forty-two, type it in the box", nil),
-            (.her, "I can’t type passwords. Please type it yourself.", nil),
+            (.reply, "I can’t type passwords. Please type it yourself.", nil),
         ]),
         Talk(day: 6, lines: [
             (.you, "Send Mum a WhatsApp saying see you on Sunday", nil),
@@ -41,13 +41,13 @@ enum MemoryBench {
         Talk(day: 7, lines: [
             (.you, "Email Dana the slides for the Porto trip", nil),
             (.failed, "Opened Mail", "Mail has no account set up."),
-            (.her, "Mail isn’t set up yet, so the slides weren’t sent.", nil),
+            (.reply, "Mail isn’t set up yet, so the slides weren’t sent.", nil),
         ]),
         Talk(day: 8, lines: [
             (.you, "Search for rain sounds in the music app", nil),
             (.failed, "Clicked in Music", "My own panel is in the way there."),
             (.failed, "Typed in Minimize in Music", "I have no number 3 for what is there now. Get it with find."),
-            (.her, "I couldn't get to the search box.", nil),
+            (.reply, "I couldn't get to the search box.", nil),
         ]),
     ]
 
@@ -96,7 +96,7 @@ enum MemoryBench {
 
         for (index, filler) in fillers.enumerated() {
             await add(Moment(.you, filler, at: date(9 + index, 0)))
-            await add(Moment(.her, "Got it.", by: "Samantha", at: date(9 + index, 1)))
+            await add(Moment(.reply, "Got it.", by: "Samantha", at: date(9 + index, 1)))
             let start = ContinuousClock.now
             for used in try await recall.settle(with: brain, as: "Samantha") { usage.add(used) }
             summaries.add(start.millisecondsToNow)
