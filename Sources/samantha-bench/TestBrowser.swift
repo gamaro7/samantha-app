@@ -1,0 +1,59 @@
+import AppKit
+import SamanthaControl
+import SamanthaCore
+
+@MainActor
+struct TestBrowser {
+    let name: String, app: NSRunningApplication, isAlone: Bool
+    private let profile: BrowserProfile, ours: AXElement?
+    private var root: AXElement { .app(app.processIdentifier) }
+
+    init(_ name: String) async throws {
+        let old = Self.running(name)
+        if name == "Firefox", !old.isEmpty { throw BenchError("your own is open") }
+        let profile = try BrowserProfile(for: name)
+        try profile.open()
+        var opened: NSRunningApplication?
+        for _ in 0..<100 where opened == nil {
+            try await Task.sleep(for: .milliseconds(100))
+            opened = Self.running(name).first { !old.contains($0) } ?? (name == "Safari" ? Self.running(name).first : nil)
+        }
+        guard let app = opened else { throw BenchError("it didn't open") }
+        for _ in 0..<100 where NSWorkspace.shared.frontmostApplication != app {
+            app.activate()
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        if name == "Safari" {
+            try await Task.sleep(for: .seconds(2))
+            Keys.press(KeyCombo([.cmd], "n"), to: app.processIdentifier)
+            try await Task.sleep(for: .milliseconds(900))
+        }
+        (self.name, self.app, self.profile, isAlone) = (name, app, profile, old.isEmpty)
+        ours = name == "Safari" ? Self.window(of: app) : nil
+    }
+
+    var tabs: Int { max(Self.window(of: app)?.outsidePages.count { $0.subrole == "AXTabButton" } ?? 0, 1) }
+    var page: String? { Self.window(of: app)?.firstDescendant { $0.role == "AXWebArea" }?.value(kAXURLAttribute).map { "\($0)" } }
+
+    func press(_ combo: KeyCombo) async throws {
+        guard NSWorkspace.shared.frontmostApplication == app else { throw BenchError("it isn't in front") }
+        Keys.press(combo, to: app.processIdentifier)
+        try await Task.sleep(for: .milliseconds(900))
+    }
+
+    func close() async throws {
+        while let ours, Self.window(of: app) == ours { try await press(KeyCombo([.cmd], "w")) }
+        if name != "Safari" || isAlone { app.terminate() }
+        for _ in 0..<50 where !app.isTerminated && (name != "Safari" || isAlone) { try await Task.sleep(for: .milliseconds(100)) }
+        profile.remove()
+    }
+
+    private static func window(of app: NSRunningApplication) -> AXElement? {
+        let root = AXElement.app(app.processIdentifier)
+        return root.element(kAXFocusedWindowAttribute) ?? root.element(kAXMainWindowAttribute)
+    }
+
+    private static func running(_ name: String) -> [NSRunningApplication] {
+        NSWorkspace.shared.runningApplications.filter { $0.localizedName == name && $0.activationPolicy == .regular }
+    }
+}

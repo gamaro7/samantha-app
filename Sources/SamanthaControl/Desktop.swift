@@ -17,13 +17,25 @@ struct App: Sendable, Equatable {
 @MainActor
 enum Desktop {
     private static var known: [pid_t: App] = [:]
-    private static let browserApps = NSWorkspace.shared.urlsForApplications(toOpen: URL(string: "https://example.com")!)
+    private static let anyPage = URL(string: "https://example.com")!
+    private static let browserApps = NSWorkspace.shared.urlsForApplications(toOpen: anyPage)
     private static let browsers = Set(browserApps.compactMap { Bundle(url: $0)?.bundleIdentifier })
 
     static func browser(for said: String, front: App) -> URL? {
         let named = NamedApp.mentioned(in: said, among: browserApps.map { $0.deletingPathExtension().lastPathComponent })
         if let named { return browserApps.first { $0.deletingPathExtension().lastPathComponent == named } }
         return front.isBrowser ? NSRunningApplication(processIdentifier: front.pid)?.bundleURL : nil
+    }
+
+    static func running(browser: URL?) -> App? {
+        let browser = browser ?? NSWorkspace.shared.urlForApplication(toOpen: anyPage)
+        guard let bundle = browser.flatMap({ Bundle(url: $0)?.bundleIdentifier }) else { return nil }
+        let running = NSRunningApplication.runningApplications(withBundleIdentifier: bundle)
+        return (running.first(where: \.isActive) ?? running.first).map(app)
+    }
+
+    static func isOpening(_ app: App) -> Bool {
+        NSRunningApplication(processIdentifier: app.pid)?.launchDate.map { $0.timeIntervalSinceNow > -5 } ?? false
     }
 
     static func app(_ running: NSRunningApplication) -> App {

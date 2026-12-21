@@ -57,3 +57,25 @@ struct Spotify: Player {
         return isTrue()
     }
 }
+
+@MainActor
+final class Browsers: Player {
+    private var browser: TestBrowser?, tabs = 0
+
+    func prepare(_ setup: String?) async throws {
+        try await browser?.close()
+        browser = nil
+        let opened = try await TestBrowser(setup ?? "Safari")
+        (browser, tabs) = (opened, opened.tabs)
+    }
+
+    func heard() async -> [String] {
+        guard let browser else { return [] }
+        let found = ["new tabs \(browser.tabs - tabs)", "page \(browser.page ?? "none")"]
+        try? await browser.close()
+        self.browser = nil
+        return found
+    }
+
+    func end() {}
+}

@@ -274,10 +274,12 @@ public actor Computer: Hands {
         return shown.reading.tree.snapshot(app: shown.app.name, window: window?.title ?? "", area: window?.frame ?? .infinite, map: picture).snapshot
     }
 
-    static func wake(_ app: App) {
-        guard let engine = app.engine else { return }
-        let name = engine == .electron ? "AXManualAccessibility" : "AXEnhancedUserInterface"
-        if app.element.bool(name) != true { app.element.set(name, kCFBooleanTrue) }
+    @discardableResult
+    static func wake(_ app: App) -> Bool {
+        guard let engine = app.engine else { return false }
+        let name = engine == .electron ? "AXManualAccessibility" : "AXEnhancedUserInterface", wasAwake = app.element.bool(name) == true
+        if !wasAwake { app.element.set(name, kCFBooleanTrue) }
+        return !wasAwake
     }
 
     package static func wake(_ pid: pid_t) async { if let app = await Desktop.app(pid) { wake(app) } }
@@ -819,7 +821,7 @@ public actor Computer: Hands {
             await fingers.scroll(at: point, direction, pixels: pixels)
         case .hover: if let point = aim.point { await fingers.move(to: point) }
         case .open:
-            if let opening = aim.context.opening { try await Desktop.open(opening, in: await Desktop.browser(for: aim.context.said, front: aim.app)) }
+            if let opening = aim.context.opening { try await open(opening, aim) }
         case .menu: aim.element?.perform(kAXPressAction)
         case .window(_, let place): try await arrange(aim.app, place)
         case .write: try await write(aim)
@@ -1036,7 +1038,7 @@ public actor Computer: Hands {
             if text.isEmpty { return try await key(KeyCombo([], "delete")) }
             before = ""
         }
-        if text.count <= 400, !text.contains(where: { $0.isNewline || $0 == "\t" }) {
+        if text.count <= 400, !Self.isAddressBar(aim), !text.contains(where: { $0.isNewline || $0 == "\t" }) {
             await fingers.type(text)
             try Task.checkCancellation()
             if isReadable { try await wait(for: "The text didn't arrive.", 800) { Self.holds(field?.text, text, since: before) } }

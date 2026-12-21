@@ -13,7 +13,7 @@ extension Computer {
         case .type: return target?.role == "search field" ? .sure : nil
         case .key(let combo):
             guard ["return", "enter"].contains(combo.key) else { return combo.modifiers.contains(.cmd) ? .maybe : nil }
-            return aim.app.isBrowser && target?.isText == true && target?.isWeb == false || target?.role == "search field" ? .sure : .maybe
+            return isAddressBar(aim) || target?.role == "search field" ? .sure : .maybe
         case .press(_, let kind), .click(_, _, let kind): return kind == .right ? nil : .maybe
         case .select, .menu: return .maybe
         default: return nil

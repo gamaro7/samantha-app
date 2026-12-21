@@ -22,6 +22,8 @@ enum MediaBench {
         { news in news.last { $0.hasPrefix(kind + " ") }.flatMap { Int($0.dropFirst(kind.count + 1)) }.map { abs($0 - target) <= slack } ?? false }
     }
 
+    private static func inOneTab(_ address: String) -> ([String]) -> Bool { { $0.first == "new tabs 0" && $0.last?.contains(address) == true } }
+
     private static let jobs = [
         Job("music", nil, "In Tunes, play Blue Coast from my Road Trip playlist", last("music play Blue Coast", among: ["music play"]), best: 2),
         Job("music", nil, "In Tunes, search for Deep Work and play it", last("music play Deep Work", among: ["music play"]), best: 2),
@@ -47,6 +49,10 @@ enum MediaBench {
         Job("spotify", nil, "On Spotify, play a song from the movie Her", { $0.last?.hasPrefix("playing ") == true }, best: 4),
         Job("spotify", nil, "On Spotify, search for Bohemian Rhapsody by Queen and play it", { $0.last?.contains("Bohemian Rhapsody") == true }, best: 4),
         Job("spotify", "play", "Pause the music on Spotify", { $0.last == "paused" }, best: 2),
+        Job("browser", "Firefox", "Open Firefox and go to wikipedia dot org", inOneTab("wikipedia.org"), best: 2),
+        Job("browser", "Google Chrome", "Find me flights from Oslo to Rome", inOneTab("http"), best: 1),
+        Job("browser", "Brave Browser", "Search YouTube for piano music", inOneTab("youtube.com/results"), best: 1),
+        Job("browser", "Safari", "Open Safari and look up the weather in Oslo", inOneTab("http"), best: 2),
     ]
 
     static func run(_ options: Options) async throws {
@@ -61,7 +67,12 @@ enum MediaBench {
         for scene in options.string("scenes", "music,youtube").split(separator: ",").map(String.init) {
             let here = chosen.filter { $0.element.scene == scene }
             guard !here.isEmpty else { continue }
-            let player: any Player = scene == "spotify" ? try await Spotify() : try await EndToEnd.Fixture(scene: scene, isBrowser: scene == "youtube")
+            let player: any Player =
+                switch scene {
+                case "spotify": try await Spotify()
+                case "browser": Browsers()
+                default: try await EndToEnd.Fixture(scene: scene, isBrowser: scene == "youtube")
+                }
             defer { player.end() }
             for (index, job) in here {
                 for _ in 0..<times {

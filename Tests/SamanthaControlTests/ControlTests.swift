@@ -592,6 +592,40 @@ extension Slider.Landing {
         #expect(!aim(page: "BTCUSD 44,431.02 ▲ +0.1%", nearby: "44,431.02", label: "Gmail").isSame(as: asked))
     }
 
+    @Test func onlyATabWithNoAddressAndNoPageCountsAsBlank() {
+        let bar = ScreenTree.Node("AXTextField", description: "Address and search bar", placeholder: "Search or enter address")
+        #expect(Computer.isBlankTab("", bar, page: URL(string: "chrome://newtab/")))
+        #expect(Computer.isBlankTab("Search or enter address", bar, page: URL(string: "about:home")), "A browser may give its hint as the text")
+        #expect(Computer.isBlankTab("", bar, page: nil), "A start page may be no page at all")
+        #expect(!Computer.isBlankTab("best pizza in", bar, page: URL(string: "chrome://newtab/")), "What you were typing stays")
+        #expect(!Computer.isBlankTab("chrome://settings", bar, page: URL(string: "chrome://settings/")))
+        #expect(!Computer.isBlankTab("example.com", bar, page: URL(string: "https://example.com/")))
+        #expect(!Computer.isBlankTab("", bar, page: URL(string: "https://example.com/")), "You cleared the bar of an open page")
+        #expect(!Computer.isBlankTab("", bar, page: URL(string: "FILE:///tmp/a.html")))
+    }
+
+    @Test func aBarThatCompletedTheAddressDoesNotHoldIt() {
+        #expect(Computer.holdsOnly("https://example.com/a", "https://example.com/a"))
+        #expect(!Computer.holdsOnly("https://example.com/a", "https://example.com/a/longer"))
+        #expect(!Computer.holdsOnly("https://example.com/a", nil))
+    }
+
+    @Test func onlyTheBrowsersOwnBoxIsItsAddressBar() {
+        func aim(isBrowser: Bool, _ target: ActionContext.Target?, focus: ActionContext.Target? = nil) -> Computer.Aim {
+            let app = App(pid: 1, name: "Any", bundle: "any", isBrowser: isBrowser, engine: nil)
+            var context = ActionContext(.ai, said: "go to example.com", app: app.name)
+            (context.target, context.focus) = (target, focus)
+            return Computer.Aim(action: .type(control: nil, text: "example.com"), app: app, context: context)
+        }
+        let bar = ActionContext.Target("text field", "Address", isWeb: false), box = ActionContext.Target("text field", "Name", isWeb: true)
+        #expect(Computer.isAddressBar(aim(isBrowser: true, nil, focus: bar)))
+        #expect(Computer.isAddressBar(aim(isBrowser: true, bar, focus: box)))
+        #expect(!Computer.isAddressBar(aim(isBrowser: true, box, focus: bar)))
+        #expect(!Computer.isAddressBar(aim(isBrowser: false, bar)))
+        #expect(!Computer.isAddressBar(aim(isBrowser: true, ActionContext.Target("button", "Reload", isWeb: false))))
+        #expect(!Computer.isAddressBar(aim(isBrowser: true, nil)))
+    }
+
     @Test func aProgramGoesByTheNameItWasStartedWith() async throws {
         let folder = URL.temporaryDirectory.appending(path: "samantha-\(UUID())", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

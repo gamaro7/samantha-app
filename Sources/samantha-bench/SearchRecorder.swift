@@ -35,32 +35,22 @@ enum SearchRecorder {
     }
 
     private static func one(_ target: SearchTarget, _ name: String, _ length: Double, _ proxy: String, hangs: Bool) async throws -> SearchTrace {
-        let profile = URL.temporaryDirectory.appending(path: "samantha-search-\(UUID())", directoryHint: .isDirectory)
         for _ in 0..<50 where closing?.isTerminated == false { try await Task.sleep(for: .milliseconds(100)) }
         let old = Set(NSWorkspace.shared.runningApplications.filter { $0.localizedName == target.app }.map(\.processIdentifier))
         func mine() -> NSRunningApplication? {
             let running = NSWorkspace.shared.runningApplications.filter { $0.localizedName == target.app && $0.activationPolicy == .regular }
             return running.first { !old.contains($0.processIdentifier) } ?? running.first
         }
+        let profile = try BrowserProfile(for: target.app)
+        defer { profile.remove() }
         func open(_ link: String?) throws {
-            var how = ["-a", target.app]
-            if target.isPage, target.app != "Safari", target.app != "Firefox" || mine() == nil {
-                let own = target.app == "Firefox" ? ["-profile", profile.path]
-                    : ["--user-data-dir=\(profile.path)", "--no-first-run", "--no-default-browser-check"] + (proxy.isEmpty ? [] : ["--proxy-server=127.0.0.1:\(proxy)"])
-                how = ["-na", target.app, "--args"] + own
+            if target.isPage, target.app != "Firefox" || mine() == nil {
+                try profile.open(link, proxy.isEmpty || target.app == "Firefox" ? [] : ["--proxy-server=127.0.0.1:\(proxy)"])
+            } else {
+                try AppProbe.shell("/usr/bin/open", ["-a", target.app] + (link.map { [$0] } ?? []))
             }
-            try AppProbe.shell("/usr/bin/open", how + (link.map { [$0] } ?? []))
         }
-        try FileManager.default.createDirectory(at: profile, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: profile) }
-        if target.app == "Firefox" {
-            guard old.isEmpty else { throw BenchError("your own Firefox is open") }
-            let settings = [
-                "browser.aboutwelcome.enabled": false, "browser.preonboarding.enabled": false, "datareporting.policy.dataSubmissionEnabled": false,
-                "browser.shell.checkDefaultBrowser": false, "termsofuse.bypassNotification": true,
-            ]
-            try Data(settings.map { "user_pref(\"\($0)\", \($1));" }.joined(separator: "\n").utf8).write(to: profile.appending(path: "user.js"))
-        }
+        if target.app == "Firefox", !old.isEmpty { throw BenchError("your own Firefox is open") }
         try open(target.home ?? (target.isPage ? "about:blank" : nil))
         try await Task.sleep(for: .seconds(target.isPage ? 5 : 3))
         guard let app = mine() else { throw BenchError("it didn't open") }

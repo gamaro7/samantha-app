@@ -128,6 +128,23 @@ It costs 0.2 s a step: `seeing`, 12 tasks each way, took 1.3 s a reply without i
 | Brave | 10 | 0 | 60, 74, 297 ms |
 | Claude | 34 | 0 | 69, 306, 352 ms |
 
+### A page in the browser's blank tab
+
+2026-12-21, `tabs`. Ways to open a page while a blank tab is in front, 3 times each in Chrome, Brave, Firefox and Safari. A longer address of the same site was in each browser's history.
+
+| Way | Right page | Tabs added | Time |
+|---|---|---|---|
+| macOS opens it, not tried in Brave | 9 of 9 | 7 in 9 | 0.1 to 0.5 s |
+| Set the address bar's text, then Return | 3 of 12 | 0 | 0.2 s |
+| Type it, then Return | 6 of 12. Chrome and Brave completed it to the longer address each time | 0 | 0.1 to 0.2 s |
+| Paste it, check the bar, then Return | 12 of 12 | 0 | 0.3 to 0.5 s |
+
+She pastes, also when the AI types an address itself. A tab counts as blank when its address bar is empty and it shows no web page, so a page and a half typed search stay. No rule names a browser.
+
+17 of 17 checks pass in each of 3 rounds, one with every core busy: the tab a browser opens with, asked for the moment it opens, a new blank tab, an open page, a half typed search, and an address typed in the bar. Right after a browser opens it takes 0.9 to 2.9 s, while the browser gets ready to be read.
+
+With DeepSeek, one request in each browser, from “Open Firefox and go to wikipedia dot org” to “Find me flights from Oslo to Rome”: 4 of 4 end in the tab that was open, and she never opens another.
+
 ### Finding, goals and sending, with DeepSeek
 
 2026-12-21, in Low Power Mode, 3 runs of each job. These have no target. Each run counts only by what the dummy app logged. She sees the screenshot and the control with the cursor, and gets the numbers of other controls with `find`. Times, calls and tokens are per task.
@@ -360,10 +377,11 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `echo [--device LABEL] [--cancel on\|off] [--cues 20] [--minutes 10]` | Microphone, a person |
 | `e2e`, through `make e2e` | Accessibility |
 | `seeing --connection … [--model …] [--times 2] [--save FOLDER] [--show all]` | Accessibility, Screen Recording, key |
-| `media --connection … [--scenes music,youtube,spotify] [--only 1,4] [--times 3] [--turns N] [--show all]` | Accessibility, Screen Recording, key, the internet. `spotify` needs the Spotify app, signed in |
+| `media --connection … [--scenes music,youtube,spotify,browser] [--only 1,4] [--times 3] [--turns N] [--show all]` | Accessibility, Screen Recording, key, the internet. `spotify` needs the Spotify app, signed in, and `browser` needs Chrome, Brave and Firefox |
 | `finding`, `goals`, `sending`: `--connection … [--only 1,4] [--times 3] [--show all]` | Accessibility, Screen Recording, key |
 | `probe [--app NAME] [--dump [--find WORDS] [--type TEXT]] [--search]` | Accessibility, the seven apps |
 | `hits [--app NAME] [--count 60]` | Accessibility, that app open |
+| `tabs [--app "Firefox,Safari"] [--count 3] [--port 8931]` | Accessibility, those browsers, and a web server on that port that answers every address with a page |
 | `searching --record FILE [--live] [--only words] [--seconds 10] [--proxy PORT] [--hangs] [--tag WORDS]` | Accessibility, Screen Recording, the internet, nobody at the mouse |
 | `searching --replay FILE,FILE` | |
 | `requests [--show all]` | Your own history on this Mac |

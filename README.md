@@ -179,7 +179,7 @@ In your apps she can:
 - read a long page, or find a moment in a video from its transcript
 - show you where something is, with a ring, a circle or an arrow on the screen. The marks let clicks through, and go after 45 seconds or at your next request
 
-She works in browsers too, such as Safari, Chrome and Firefox. A page opens in the browser you name, or else in the one in front, or else in your usual one.
+She works in browsers too, such as Safari, Chrome and Firefox. A page opens in the browser you name, or else in the one in front, or else in your usual one, and uses its blank tab when it shows one.
 
 After each step she waits until the app shows the result, up to 10 seconds, and tells you when a page still hasn't loaded. When a task takes long, or a step keeps failing, she asks “Shall I go on?”
 
