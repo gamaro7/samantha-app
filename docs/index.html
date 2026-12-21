@@ -48,6 +48,7 @@
       <h2 id="talk">Talk or type</h2>
       <p>Say “Hey Samantha” and ask in your own words. She answers out loud.</p>
       <p>Or press <kbd>⌃⌥ Space</kbd>: tap or hold to talk, tap twice to type. Talk over her to interrupt.</p>
+      <p>When you talk to someone else, she usually stays quiet.</p>
     </div>
     <figure role="img" aria-label="Four states of her pill. Listening, with your words appearing as you say them. Thinking. Speaking, with her reply. Typing, with a field that says Ask Samantha.">
       <div class="screen" inert aria-hidden="true">
@@ -66,7 +67,7 @@
     <div class="duo">
       <h2 id="apps">She uses your apps</h2>
       <div class="copy">
-        <p>She reads the screen, then clicks and types for you.</p>
+        <p>She reads the screen, then clicks and types for you, in Mac apps and in browsers such as Safari, Chrome and Firefox. When an app or a page is slow, she waits for it.</p>
         <p>She asks Claude Code or ChatGPT for you, and tells you when they answer.</p>
         <p>Ask how, and she points instead.</p>
       </div>
@@ -81,6 +82,23 @@
             <div class="srch"><span>Rome to Florence, Friday</span><em>Search<b class="ring"></b></em></div>
             <div class="fake" style="width:72%"></div><div class="fake" style="width:88%"></div><div class="fake" style="width:54%"></div></div></div>
         <div class="slot"><div class="pill" data-pill="point"></div></div>
+      </div>
+    </figure>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="charge">
+  <div class="in split">
+    <div class="copy">
+      <h2 id="charge">You stay in charge</h2>
+      <p>Use the mouse or keyboard and she pauses. Say “continue”, or tell her in your own words what to do next. “Stop” ends it.</p>
+      <p>In Settings you can make her ask before every action, keep her to one app, slow her down, or set a daily limit for your AI.</p>
+    </div>
+    <figure role="img" aria-label="Two states of her pill during a task. Working: Pressing Search. Then paused: Paused. Say “continue”.">
+      <div class="screen" inert aria-hidden="true">
+        <svg class="hills" viewBox="0 250 1000 350" preserveAspectRatio="none" aria-hidden="true"><use href="#hills"/></svg>
+        <div class="pill" data-pill="acting"></div>
+        <div class="pill" data-pill="paused"></div>
       </div>
     </figure>
   </div>
@@ -133,11 +151,37 @@
   </div>
 </section>
 
+<section class="sec" aria-labelledby="place">
+  <div class="in split">
+    <div class="copy">
+      <h2 id="place">Where you want her</h2>
+      <p>Her pill, the small bar that shows what she is doing, floats at the top center of your screen. Settings can move it to any corner or the bottom center, and make it smaller.</p>
+      <p>Clicks go through it to the app below, unless she is waiting for you.</p>
+    </div>
+    <figure role="img" aria-label="A Mac screen with her pill in all six places you can choose: top left, top center, top right, bottom left, bottom center and bottom right.">
+      <div class="desk places" inert aria-hidden="true" data-fill="places"></div>
+    </figure>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="learns">
+  <div class="in split flip">
+    <div class="copy">
+      <h2 id="learns">She remembers and learns</h2>
+      <p>She picks up where you left off, and looks things up in your history when you ask about earlier.</p>
+      <p>Teach her how you like things done, or let her keep the steps that worked. You can edit or forget each one.</p>
+    </div>
+    <figure role="img" aria-label="What she knows, in Settings. “text Ana”: use WhatsApp. “my list”: the Shopping note in Notes. “Turn on dark mode”: the steps she took in System Settings. Each has an Edit and a Forget button.">
+      <div class="win" inert aria-hidden="true"><header><div class="lights"><i></i><i></i><i></i></div><span class="ttl">Learned</span></header><div class="body" data-fill="knows"></div></div>
+    </figure>
+  </div>
+</section>
+
 <section class="sec" aria-labelledby="privacy">
   <div class="in">
     <div class="copy mid">
       <h2 id="privacy">Your voice stays on your Mac</h2>
-      <p>What you say goes to your AI as text, and the screen only during a task. No telemetry.</p>
+      <p>She thinks with Claude, DeepSeek or OpenAI, using your own API key. What you say goes to your AI as text, and the screen only during a task. No telemetry.</p>
     </div>
     <figure class="diagram"><a href="images/how-it-works.png" title="Open full size"><img src="images/how-it-works.png" width="2280" height="1320" loading="lazy" alt="On your Mac, the microphone, a voice detector and Parakeet turn your speech into text, and your voice never leaves it. A whole instant command goes straight to the safety gate and your apps. Anything else goes to your AI as text, with the app in front and her notes, and during a task the screen goes too: a picture, and the controls she looks up. Your AI sends back steps to take, which pass the safety gate before they reach your apps, and words to say, which Kokoro speaks."></a></figure>
   </div>
@@ -205,7 +249,7 @@
   <div class="in every">
     <div class="copy">
       <h2 id="every">Every screen</h2>
-      <p>Her pill in every state, setup, settings, the menu and History, as built.</p>
+      <p>Her pill in every state, place and size, setup, settings, the menu and History, as built.</p>
       <p><a href="mockups.html">See every screen</a></p>
     </div>
     <figure role="img" aria-label="Her line takes eight shapes: listening, thinking, acting, speaking, needs you, paused, muted and problem.">
@@ -231,7 +275,7 @@
 <script>
 {
 $$('[data-pill]').forEach(e=>{const[state,k]=e.dataset.pill.split(' ');e.innerHTML=S[state].h(k);e.querySelector('canvas').dataset.l=S[state].f;if(k)e.style.setProperty('--acc',`var(--c-${k})`)});
-const fills={who:whoCards,perms:setupPermissions,help:()=>help(false),shapes};
+const fills={who:whoCards,perms:setupPermissions,help:()=>help(false),shapes,places,knows};
 $$('[data-fill]').forEach(e=>e.innerHTML=fills[e.dataset.fill]());
 $$('.mic').forEach(e=>e.innerHTML=icon(false));
 const owner=location.hostname.match(/^([a-z0-9-]+)\.github\.io$/i),repo=location.pathname.split('/')[1];

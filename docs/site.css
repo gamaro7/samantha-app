@@ -58,6 +58,11 @@ button{cursor:pointer}
 .pill .un{opacity:.5}
 .pill .more{padding:2px 14px 14px;display:grid;gap:12px}
 .pill q{quotes:none;display:block;background:color-mix(in srgb,var(--glassink) 8%,transparent);border-radius:12px;padding:9px 13px;font-size:15.5px}
+.pill.small{max-width:min(340px,100%);border-radius:17px;font-size:13px}
+.pill.small .top{gap:9px;padding:6px 7px 6px 10px;min-height:34px}
+.pill.small canvas{width:48px;height:21px}
+.pill.small .txt{padding-right:6px}
+.places{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;align-content:space-between;height:auto;aspect-ratio:16/10;margin:0;padding:40px 10px 10px;zoom:.6}
 .acts{display:flex;gap:8px;flex-wrap:wrap}
 .b{border:0;border-radius:11px;min-height:36px;padding:7px 15px;background:color-mix(in srgb,var(--ink) 11%,transparent);font-size:15px;font-weight:550;white-space:nowrap;flex:none}
 .b.go{background:var(--acc);color:var(--on)}
@@ -143,7 +148,7 @@ textarea.inp{min-height:132px;resize:vertical;line-height:1.45}
 .mo.mm{grid-template-columns:minmax(0,1fr) auto;padding:10px 16px;align-items:center}
 .mo.mm+.mo.mm{border-top:1px solid var(--line)}
 .hf{border-top:1px solid var(--line);padding:12px 16px}
-@media(max-width:640px){.set{grid-template-columns:1fr}.set nav{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}.set nav .lights{display:none}.set nav button{flex:none}.menubar .hide{display:none}.seg button{padding:8px 11px}}
+@media(max-width:640px){.set{grid-template-columns:1fr}.set nav{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}.set nav .lights{display:none}.set nav button{flex:none}.menubar .hide{display:none}.seg button{padding:8px 11px}.places{zoom:.5}}
 @media(prefers-reduced-transparency:reduce){.pill,.menu,.menubar{background:var(--win);backdrop-filter:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .defs{position:absolute;width:0;height:0;overflow:hidden}
@@ -163,7 +168,7 @@ figure{margin:0}
 .btn.go{background:var(--acc);color:var(--on);border-color:transparent}
 @media(hover:hover){.btn:hover{box-shadow:0 0 0 1px var(--acc),0 4px 14px #0000001f}}
 .needs{margin-top:20px;font-size:15px;max-width:none}
-.hero>figure{position:relative;display:flex;justify-content:center;padding:26px 14px 0;z-index:1}
+.hero>figure{position:relative;display:flex;justify-content:center;padding:10px 14px 0;z-index:1}
 .ground{position:relative;flex:1;min-height:clamp(230px,36vh,400px)}
 .ground>.hills,.screen>.hills{position:absolute;left:0;bottom:0;width:100%;height:100%}
 .sec{padding:clamp(72px,10vw,144px) max(4vw,16px) 0}

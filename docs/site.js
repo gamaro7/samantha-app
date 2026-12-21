@@ -128,6 +128,7 @@ const IC={gear:'M9 6.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6ZM9 1.5v2M9 14.5v2
  check:'M9 1.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15ZM5.8 9.2l2.2 2.2 4.2-4.6',
  warn:'M9 2 1.8 15h14.4ZM9 7v4M9 13.2v.01',
  bubble:'M3 3h12a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 15 13H8l-4 3v-3H3a1.5 1.5 0 0 1-1.5-1.5v-7A1.5 1.5 0 0 1 3 3ZM7.2 6.6a1.8 1.8 0 1 1 2.5 1.7c-.5.2-.7.6-.7 1.1M9 11v.01',
+ ear:'M5 7.5a4 4 0 0 1 8 0c0 3-2.6 3.4-2.6 6a2.2 2.2 0 0 1-4.2.9M7.2 7.6a1.8 1.8 0 0 1 3.6 0c0 1.3-1.4 1.5-1.4 2.9',
  search:'M7.5 2.5a5 5 0 1 0 0 10 5 5 0 0 0 0-10ZM11 11l4.5 4.5'};
 const ic=(k,c)=>`<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${c?` style="color:${c};flex:none"`:''}><path d="${IC[k]}"/></svg>`;
 
@@ -158,7 +159,7 @@ const sh=t=>`<p class="sh">${t}</p>`,note=t=>`<p class="sub">${t}</p>`,quiet=t=>
 const hr=(k,t,d)=>`<div><span class="ic">${ic(k)}</span><span style="flex:1">${t}<small>${d}</small></span></div>`;
 const PERMS=[['Microphone','To hear you.'],['Accessibility','To press buttons and type for you.'],['Screen Recording','To see the screen at each step of a task. macOS may ask to reopen the app.']];
 const setupPermissions=()=>g(...PERMS.map(([n,w],i)=>r(n,w,i?btn('Allow',` aria-label="Allow ${n}"`):ok('Allowed'))));
-const SENT=['What you say, as text, with the date and time','The character in use, and what it calls you','The name of the app and window in front','Its buttons and text, when you give a task','A picture of the screen, at each step of a task','Notes from past conversations, when memory is on','The part of your history looked up, when you ask about earlier','What was learned that fits your request'];
+const SENT=['What you say, as text, with the date and time','The character in use, and what it calls you','The name of the app and window in front','A picture of the screen, at each step of a task','The control with the cursor, and the ones looked up by name','The goal of a task in progress, and what is left','Notes from past conversations, when memory is on','The part of your history looked up, when you ask about earlier','What was learned that fits your request'];
 const NEVER=['Your voice','Password fields','Password managers, and apps you exclude'];
 const list=(t,x)=>`<div><b>${t}</b><ul>${x.map(l=>`<li>${l}</li>`).join('')}</ul></div>`;
 const sent=c=>`<div class="group"><div><div class="sent" style="flex:1">${list(`Sent to ${c}`,SENT)}${list('Never sent',NEVER)}</div></div></div>`;
@@ -170,9 +171,14 @@ function help(inSettings){const p=P[who],[s,o,his]=she(),S1=cap(s);
  +sh(`While ${s} works`)+g(hr('hand','Say “Stop”, or press Esc twice',`${S1} stops whatever ${s} is doing. While ${s} is busy, Esc only goes to ${o}.`),hr('shield',`${S1} asks first`,'Deleting, paying and every message wait for your yes.'),hr('bulb',`Teach ${o}`,`Say “Remember that my list is the Shopping note in Notes”. Settings, Learned shows what ${s} knows.`))
  +g(hr('lock','Your voice stays on this Mac',`Your words go to your AI as text, with the app in front and ${his} notes. During a task, the screen goes too. Settings, Privacy lists it all.`),hr('clock',`${S1} remembers`,`Ask “What did I tell Ana yesterday?” and ${s} looks it up. History, in the menu bar, shows it all. Clear it, or forget any note.`),hr('bar',`Find ${o} in the menu bar`,`Mute ${o}, type a request, or open Settings.`))
  +(inSettings?g(r('More help','Every voice command, setup, AI choices and privacy, on GitHub','<span class="lnk">Open the guide</span>')):'')}
+const PLACES=['Top left','Top center','Top right','Bottom left','Bottom center','Bottom right'],SIZES=['Small','Large'];
+const places=(size='large')=>`<svg class="hills" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMax slice"><use href="#hills"/></svg><div class="menubar"><b>Finder</b><span class="hide">File</span><span class="hide">Edit</span><span class="hide">View</span><div class="r"><span class="mic on">${icon(false)}</span><span>Sat 14:20</span></div></div>`
+ +PLACES.map(()=>`<div class="pill ${size}"><div class="top"><canvas data-l="speaking" data-still aria-hidden="true"></canvas><div class="txt">I’ll be here</div></div></div>`).join('');
+const pillRows=()=>sh('Pill')+g(r('Position',`Where ${she()[0]} shows on the screen you are using`,pop('Top center')),r('Size','',pop('Large')));
+const knows=()=>sh(`What ${she()[0]} knows`)+g(...LESSONS.map(([when,how,at])=>r(`“${when}”<br>${how}`,at,two(btn('Edit'),btn('Forget')))));
 const T={
- General:()=>g(r('Shortcut','Tap to talk, hold to push to talk, tap twice to type',pop('⌃⌥ Space')),r('Open at login','Starts again after you restart the Mac',sw(true,'Open at login')),r('Chimes',`When ${she()[0]} wakes, sleeps, asks or is stopped`,sw(true,'Chimes')))+sh('Pill')+g(r('Position',`Where ${she()[0]} shows on the screen you are using`,pop('Top center')),r('Size','',pop('Large')))
-  +g(r('Version 1.0.5','Up to date. Checked 2 hours ago',btn('Check now'))),
+ General:()=>g(r('Shortcut','Tap to talk, hold to push to talk, tap twice to type',pop('⌃⌥ Space')),r('Open at login','Starts again after you restart the Mac',sw(true,'Open at login')),r('Chimes',`When ${she()[0]} wakes, sleeps, asks or is stopped`,sw(true,'Chimes')))+pillRows()
+  +g(r('Version 1.2.1','Up to date. Checked 2 hours ago',btn('Check now'))),
  Profiles:()=>g(...Object.entries(P).map(([k,p])=>{const v=voice(p.v);return r(`<i class="dot" style="background:var(--c-${k})"></i>${p.n}`,`“${p.w}”. ${v.n}, ${about(v)}`,two(k===who?val('In use'):btn('Use',` data-use="${k}"`),btn('Edit')))}))
   +`<div class="acts" style="max-width:360px">${btn('New profile')}${btn('Import…')}<button class="b pop">Export</button></div>`
   +g(r('Let more than one answer','Each answers to its own name. This can wake them by mistake more often',sw(false,'Let more than one answer'))),
@@ -186,7 +192,7 @@ const T={
  Control:()=>{const[s]=she();return g(r('Ask before','Deleting, paying and passwords always ask, and need a click',pop('Risky actions')),r('Work in',`With one app chosen, ${s} does nothing in the others`,pop('Any app')),r('Pace',`Slow shows each place for a moment before ${s} acts there`,pop('Normal')),r('Write messages in','With one app chosen, you don’t have to name it',pop('The app you name')),r('Return to your app',`After ${s} wrote in another one`,sw(true,'Return to your app')),r('Terminal commands',`${cap(s)} shows the command and always asks first`,sw(false,'Terminal commands')))
   +sh(`Apps ${s} never looks at`)+g(r('Password managers',MANAGERS,val('Always')),`<div>${btn('Add app…')}</div>`)},
  Learned:()=>{const[s,o]=she();return g(r(`Learn from what ${s} does`,`When a task works, ${s} keeps the steps, so next time ${s} knows which app and which way you mean`,sw(true,'Learn')))
-  +sh(`What ${s} knows`)+g(...LESSONS.map(([when,how,at])=>r(`“${when}”<br>${how}`,at,two(btn('Edit'),btn('Forget')))))
+  +knows()
   +`<div class="lr">${btn('Add…')}${btn('Forget All…')}</div>`
   +sh('Didn’t work lately')+g(r('“Order my usual coffee”','Pressed Order in Coffee Shop: The shop is closed until eight.<br>18 Dec 2026 at 18:05',btn(`Teach ${cap(o)}…`)))},
  Permissions:()=>g(...PERMS.map(([n,w])=>r(n,w,ok('Allowed'))))+note('I work only with all three allowed.')

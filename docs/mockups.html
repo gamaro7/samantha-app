@@ -4,11 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Samantha app mockups</title>
-<meta name="claude:search" content="Interactive mockups of Samantha, a voice agent for the Mac, mirroring the app as built. Shows the floating pill in every state on a Mac desktop, her eight line shapes, five setup screens, nine settings panes, the profile editor, the menu bar menu and the History window. A reviewer switches profile and light or dark appearance and clicks through states. Also called a UI prototype or design review page.">
+<meta name="claude:search" content="Interactive mockups of Samantha, a voice agent for the Mac, mirroring the app as built. Shows the floating pill in every state on a Mac desktop, its six places and two sizes, her eight line shapes, five setup screens, nine settings panes, the profile editor, the menu bar menu and the History window. A reviewer switches profile and light or dark appearance and clicks through states. Also called a UI prototype or design review page.">
 <link rel="icon" href="favicon.png">
 <link rel="stylesheet" href="site.css">
 </head>
 <body>
+<svg class="defs" aria-hidden="true"><defs><g id="hills">
+  <path fill="var(--h1)" d="M0 330C160 250 300 300 450 330S760 250 1000 300V600H0Z"/>
+  <path fill="var(--h2)" d="M0 410C200 340 330 400 520 400S820 330 1000 390V600H0Z"/>
+  <path fill="var(--h3)" d="M0 480C150 440 380 500 560 470S860 440 1000 480V600H0Z"/>
+  <path fill="var(--h4)" d="M0 550C240 500 400 560 640 535S900 520 1000 545V600H0Z"/>
+</g></defs></svg>
 <div class="band" style="padding-bottom:20px"><div class="in">
 <h1>Samantha app mockups</h1>
 <p class="lead">These mockups mirror the app as built: every text, step, row and button here matches the app’s code. She is one line. It ripples when you talk, turns as a ribbon while she thinks, reaches out when she acts and swells when she speaks. Everything else stays out of the way. Names, messages and steps below are samples.</p>
@@ -20,14 +26,9 @@
 
 <section class="band"><div class="in">
 <h2>The pill</h2>
-<p class="lead">It floats 10 points from the edge of the active display: at the top center under the menu bar, or in a corner or at the bottom center, as chosen in Settings, General. It grows only when there is something to read or answer. Pick a state.</p>
+<p class="lead">It floats at the top center of the screen you are using, unless you choose another place. It grows only when there is something to read or answer. Pick a state.</p>
 <div class="desk" id="desk" data-s="listening">
-  <svg class="hills" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-    <path fill="var(--h1)" d="M0 330C160 250 300 300 450 330S760 250 1000 300V600H0Z"/>
-    <path fill="var(--h2)" d="M0 410C200 340 330 400 520 400S820 330 1000 390V600H0Z"/>
-    <path fill="var(--h3)" d="M0 480C150 440 380 500 560 470S860 440 1000 480V600H0Z"/>
-    <path fill="var(--h4)" d="M0 550C240 500 400 560 640 535S900 520 1000 545V600H0Z"/>
-  </svg>
+  <svg class="hills" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><use href="#hills"/></svg>
   <div class="menubar"><b>Safari</b><span class="hide">File</span><span class="hide">Edit</span><span class="hide">View</span>
     <div class="r"><span class="mic" id="mic"></span><span>Sat 14:20</span></div></div>
   <div class="app"><header><div class="lights"><i></i><i></i><i></i></div><div class="url">trains.example.com</div></header>
@@ -39,6 +40,27 @@
 <div class="pick" id="states" role="group" aria-label="State"></div>
 <p class="why" id="why"></p>
 </div></section>
+
+<section class="band" style="padding-top:0"><div class="in">
+<h2>Six places, two sizes</h2>
+<p class="lead">Settings, General sets where the pill sits and how big it is. It keeps 10 points from the menu bar or notch, the Dock and the sides of the screen. After a change it says “I’ll be here” there for three seconds. Here the pill and its distances are to scale, on a smaller screen.</p>
+<div class="two">
+<figure role="img" aria-label="A Mac screen with the large pill in all six places: top left, top center, top right, bottom left, bottom center and bottom right. Each says: I’ll be here.">
+  <div class="desk places" inert aria-hidden="true" data-places="large"></div>
+  <figcaption class="sub" style="margin-top:12px">Large, up to 480 points wide</figcaption>
+</figure>
+<figure role="img" aria-label="The same screen with the small pill in all six places. It is about two thirds as wide and as tall as the large one.">
+  <div class="desk places" inert aria-hidden="true" data-places="small"></div>
+  <figcaption class="sub" style="margin-top:12px">Small, up to 340 points wide</figcaption>
+</figure>
+</div>
+<div class="two">
+<div class="win"><header><div class="lights"><i></i><i></i><i></i></div><span class="ttl">General</span></header><div class="body" id="pillrows"></div></div>
+<div class="wall"><div class="two" style="margin:0;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))">
+  <div class="menu" id="placemenu" role="img"></div>
+  <div class="menu" id="sizemenu" role="img"></div>
+</div></div>
+</div></div></section>
 
 <section class="band" style="padding-top:0"><div class="in">
 <h2>One line, eight shapes</h2>
@@ -134,16 +156,16 @@ function drawMenu(){const p=P[who],s=S[state],it=(t,k='',off)=>`<div${off?' clas
   +(s.broken?it('Try again'):s.missing?it(`Allow ${s.missing}…`):it(mic(s),'',1))+'<hr>'
   +(s.awake?it('Go to sleep'):'')+it(s.muted?'Unmute':'Mute','⌘M')+it('Type a request…','⌘T',s.notReady||s.broken)
   +`<div class="h"><span>Profile</span><span>›</span><div class="menu sm">${Object.values(P).map(x=>`<div><span><b class="ck">${x===p?'✓':''}</b>${x.n}</span></div>`).join('')}</div></div><hr>`
-  +it('History…','⌘Y')+it('Settings…','⌘,')+it('Help')+(flags.update?it('Version 1.1.0 is available…'):'')+it('Quit','⌘Q');
+  +it('History…','⌘Y')+it('Settings…','⌘,')+it('Help')+(flags.update?it('Version 1.3.0 is available…'):'')+it('Quit','⌘Q');
  $$('#menuflags button').forEach(e=>e.setAttribute('aria-pressed',flags[e.dataset.f]))}
 
 const NAV={General:'gear',Profiles:'people',Voice:'wave',AI:'spark',Control:'cursor',Learned:'bulb',Permissions:'lockshield',Privacy:'hand',Help:'question'};
 function drawPane(){$('#tabs').innerHTML='<div class="lights"><i></i><i></i><i></i></div>'+Object.keys(T).map(k=>`<button data-t="${k}" aria-pressed="${k===tab}">${ic(NAV[k])}${k}</button>`).join('');$('#pane').innerHTML=`<h3>${tab}</h3>`+T[tab]()}
 
-const DAYS=[['Today',[['09:42','her','Jarvis','Done. Ana has it.'],['09:42','did','Done','Sent a message in Messages'],['09:41','question','Jarvis asked','Send the message to Ana in Messages?','You answered Yes'],['09:41','you','You said','Tell Ana I’m running ten minutes late'],['09:12','did','Done','Opened Safari']]],
+const DAYS=[['Today',[['09:42','her','Jarvis','Done. Ana has it.'],['09:42','did','Done','Sent a message in Messages'],['09:41','question','Jarvis asked','Send the message to Ana in Messages?','You answered Yes'],['09:41','you','You said','Tell Ana I’m running ten minutes late'],['09:20','overheard','Overheard','I’ll call you back after lunch'],['09:12','did','Done','Opened Safari']]],
  ['Yesterday',[['18:05','her','Samantha','The shop is closed until eight, so I couldn’t order it.'],['18:05','failed','Didn’t work','Pressed Order','The shop is closed until eight.'],['18:04','you','You typed','Order my usual coffee']]]];
 const NOTES=[['18 Dec 2026','The user’s usual coffee is a flat white with oat milk. The order failed because the shop was closed until eight.'],['13 Dec 2026','The user’s sister Ana lands at six on Friday. Added a reminder to leave at five.']];
-const KIND={you:['person','var(--soft)'],her:['wave','var(--tint)'],did:['check','var(--ok)'],failed:['warn','var(--warn)'],question:['bubble','var(--tint)']};
+const KIND={you:['person','var(--soft)'],overheard:['ear','var(--soft)'],her:['wave','var(--tint)'],did:['check','var(--ok)'],failed:['warn','var(--warn)'],question:['bubble','var(--tint)']};
 function drawHist(){$$('#htabs button').forEach(e=>e.setAttribute('aria-pressed',e.dataset.h===htab));
  $('#hbody').innerHTML=htab==='Conversations'
   ?`<div class="hl">${DAYS.map(([d,ms])=>`<p class="day">${d}</p>`+ms.map(([at,k,by,t,n])=>`<div class="mo"><time>${at}</time>${ic(...KIND[k])}<span><small>${by}</small>${t}${n?`<small${k==='failed'?' style="color:var(--warn)"':''}>${n}</small>`:''}</span></div>`).join('')).join('')}</div><div class="lr hf"><span class="sub">Kept for a month, on this Mac only</span>${btn('Clear History…')}</div>`
@@ -163,6 +185,7 @@ function drawWho(){const p=P[who],dark=R.dataset.look==='dark';tint();
  $('#sws').innerHTML=Object.entries(SW).map(([n,c])=>`<i class="${n===p.c?'on':''}" style="background:${c[+dark]}" title="${n}"></i>`).join('');
  heard=-1;$('#reset').disabled=true;trial();left();
  $('#howto').innerHTML=help(false);
+ $('#pillrows').innerHTML=pillRows();
  drawPill();drawPane();drawHist()}
 
 const dot=k=>`<i class="dot" style="background:var(--c-${k})"></i>`;
@@ -170,6 +193,10 @@ $('#who').innerHTML=Object.entries(P).map(([k,p])=>`<button data-v="${k}">${dot(
 $('#pickwho').innerHTML=whoCards();
 $('#states').innerHTML=Object.entries(S).map(([k,s])=>`<button data-v="${k}">${s.l}</button>`).join('');
 $('#lines').innerHTML=shapes();
+$$('[data-places]').forEach(e=>{e.innerHTML=places(e.dataset.places)});
+for(const [id,name,choices,chosen] of [['#placemenu','Position',PLACES,'Top center'],['#sizemenu','Size',SIZES,'Large']]){
+ $(id).innerHTML=choices.map(c=>`<div><span><b class="ck">${c===chosen?'✓':''}</b>${c}</span></div>`).join('');
+ $(id).setAttribute('aria-label',`The choices for ${name}: ${choices.join(', ')}. ${chosen} is chosen from the start.`)}
 $('#perms').innerHTML=setupPermissions();
 $('#sent4').innerHTML=sent('Anthropic');
 $('#hsearch').innerHTML=ic('search')+'Search history';

@@ -41,6 +41,7 @@ Say **“Hey Samantha”** and ask: she answers out loud, works in your apps, an
 - [Characters](#characters)
 - [Choosing an AI](#choosing-an-ai)
 - [Privacy and memory](#privacy-and-memory)
+- [Settings](#settings)
 - [Troubleshooting](#troubleshooting)
 - [Build from source](#build-from-source)
 - [Where she started](#where-she-started)
@@ -50,10 +51,11 @@ Say **“Hey Samantha”** and ask: she answers out loud, works in your apps, an
 
 - **Talk or type.** Say “Hey Samantha” or press ⌃⌥ Space, and interrupt her any time.
 - **Instant commands.** “Scroll down”, “open Safari” or “new tab” happen at once, without the AI.
-- **Any app.** She reads the screen, then clicks, types and moves between apps.
+- **Any app.** She reads the screen, then clicks, types and moves between apps, and waits when one is slow.
 - **Your AI tools.** She writes to Claude Code, Codex, ChatGPT and more, and tells you their answer.
 - **She asks first.** Deleting, paying and other risky steps wait for your yes.
 - **She remembers and learns.** Notes of past conversations, your history, and how you like things done.
+- **Out of your way.** Her pill, the small bar that shows what she is doing, has six places on the screen and two sizes.
 - **Three characters.** Samantha, Jarvis and Alfred, or one you make.
 
 ## Install
@@ -95,12 +97,12 @@ Setup has five steps.
 </p>
 
 1. **Character.** Choose Samantha, Jarvis or Alfred, and tell her your name.
-2. **Permissions.** Microphone, Accessibility and Screen Recording. Setup waits until all three are allowed. Screen Recording may need her reopened.
+2. **Permissions.** Microphone, Accessibility and Screen Recording. Setup waits until all three are allowed. Screen Recording may need her reopened. Turn on **Open at login** here if you want her back after a restart.
 3. **Ears and voice.** About 920 MB, downloaded once. The first start takes a few minutes.
 4. **Your AI.** Choose one and paste its API key, or skip: instant commands work without it.
 5. **How to talk to her.** A short guide, kept under **Help** in the menu bar.
 
-She lives in the menu bar: **Mute** (⌘M), **Type a request** (⌘T), **History** (⌘Y), **Settings** (⌘,) and **Quit** (⌘Q).
+She lives in the menu bar. Her icon fills with the character's colour while she is awake, and has a line through it while she is muted. The menu says what she is doing, and has **Go to sleep**, **Mute** (⌘M), **Type a request…** (⌘T), **Profile** to switch character, **History…** (⌘Y), **Settings…** (⌘,), **Help** and **Quit** (⌘Q). Opening Samantha again from Applications shows Settings too.
 
 ## Talking to her
 
@@ -115,12 +117,17 @@ She lives in the menu bar: **Mute** (⌘M), **Type a request** (⌘T), **History
 | Take over | Use the mouse or keyboard. She says she has paused, and waits. Say “Continue”, or tell her in your own words to go on, change the task or leave it |
 | Answer her | Say yes or no, or reply in your own words. After “Yes, but make it twenty minutes” she changes the message and asks again |
 | Switch character | “Switch to Jarvis”, “Let me talk to Alfred” |
-| Send her to sleep | Say “Goodbye Samantha”, or just “Thanks, bye” right after she answers. A goodbye to someone else, without her name, doesn’t count. She also sleeps after a minute of quiet, or 5 or 30 if set in Settings, **Voice**, and keeps the conversation for 30 minutes after |
+| Send her to sleep | Say “Goodbye Samantha”, or just “Thanks, bye” right after she answers. A goodbye to someone else, without her name, doesn’t count. She also sleeps when your screen locks, and after a minute of quiet, or 5 or 30 if set in Settings, **Voice**. She keeps the conversation for 30 minutes after |
 | Teach her | “Remember that my list is the Shopping note in Notes” |
 
-You don't need her name again until she sleeps. When what she hears is clearly meant for someone else, like your side of a phone call or the TV, she usually stays quiet and carries on with what she was doing, and it doesn't keep her awake. You usually don't need headphones either: with the echo cancellation built into macOS, you can talk over her.
+You don't need her name again until she sleeps. When what she hears is clearly meant for someone else, like your side of a phone call or the TV, she usually stays quiet and carries on with what she was doing, and it doesn't keep her awake. You usually don't need headphones either: with the echo cancellation built into macOS, you can talk over her. She can hear her name while other people talk, when you are louder than they are.
 
-Her pill lets every click through to the app under it. Only while it waits for you, with a question, a problem to fix or the box you type in, does the pill itself take your click. Settings, **General** can move it to any corner or the bottom center, or make it smaller.
+**Her pill** is the small bar that shows what she hears, does and says. It floats on the screen you are using, close to the edge: below the menu bar at the top, above the Dock at the bottom. Settings, **General** sets where it sits and how big it is:
+
+- **Position:** Top left, Top center, Top right, Bottom left, Bottom center or Bottom right. It starts at the top center.
+- **Size:** Large or Small. It starts large. Small is about two thirds of that.
+
+After a change, the pill shows “I'll be here” in its new place. It lets every click through to the app under it. Only while it waits for you, with a question, a problem to fix or the box you type in, does the pill itself take your click.
 
 <p align="center">
   <img src="docs/images/states.png" width="100%" alt="Her states. Asleep turns to Listening when you say “Hey Samantha” or press Control Option Space, and back to Asleep on “Goodbye” or after a quiet spell. In Listening an instant command happens at once. When you pause she is Thinking: an answer goes to Speaking, a task to Acting. While Acting, something risky makes her ask you, and your yes lets her go on. Using the mouse or keys pauses her until you say Continue. When the task is done she speaks, then listens again.">
@@ -146,7 +153,7 @@ Instant commands happen at once on your Mac, without the AI or the internet, and
 | “Copy”, “paste”, “cut”, “undo”, “redo”, “select all”, “save”, “find” | ⌘C, ⌘V, ⌘X, ⌘Z, ⇧⌘Z, ⌘A, ⌘S, ⌘F |
 | “New tab”, “new window”, “close tab”, “reopen tab”, “next tab”, “previous tab” | ⌘T, ⌘N, ⌘W, ⇧⌘T, ⌃Tab, ⌃⇧Tab |
 | “Go back”, “go forward”, “reload”, “zoom in”, “zoom out”, “actual size” | ⌘[, ⌘], ⌘R, ⌘+, ⌘−, ⌘0 |
-| “Open Safari”, “open example.com”, “switch to Mail” | Opens the app or page, or brings the app forward |
+| “Open Safari”, “open example.com”, “open Downloads”, “switch to Mail” | Opens the app, page or folder, or brings the app forward |
 | “Move Safari to the left”, “full screen”, “minimise this window” | Arranges the window |
 
 </details>
@@ -163,15 +170,28 @@ Anything else goes to your AI, which works out the steps and does them one by on
 >
 > “Where do I click to share this note? Don't click it.”
 
+In your apps she can:
+
+- click, double click, right click, drag, scroll and press keys
+- type, choose from lists, copy and paste
+- move a slider to an exact spot, such as the volume, or a time in a song or video
+- use the menu bar, open apps, folders and web pages, and arrange windows
+- read a long page, or find a moment in a video from its transcript
+- show you where something is, with a ring, a circle or an arrow on the screen. The marks let clicks through, and go after 45 seconds or at your next request
+
+She works in browsers too, such as Safari, Chrome and Firefox. A page opens in the browser you name, or else in the one in front, or else in your usual one.
+
+After each step she waits until the app shows the result, up to 10 seconds, and tells you when a page still hasn't loaded. When a task takes long, or a step keeps failing, she asks “Shall I go on?”
+
 If she needs something, she asks, and you answer in your own words. Asking for the very step is a yes too, such as “Post it”, or “No, it isn't up yet, click Post” when she thinks it's done.
 
-She writes in any app with a text field, and takes extra care with AI tools, telling you when they answer:
+She writes in any app with a text field, and takes extra care with these AI tools. If they answer within 20 minutes, she tells you, even when she has gone to sleep:
 
 - **AI programs in a terminal:** Grok Build, Claude Code, Codex, Gemini CLI, OpenCode, Aider, Cursor Agent, Copilot CLI and Amp.
-- **Terminals:** Terminal, iTerm2, Warp, Ghostty, kitty, Alacritty, WezTerm and Hyper, and the terminals in Cursor, VS Code, VSCodium, Windsurf and Nova.
+- **Terminals:** Terminal, iTerm2, Warp, Ghostty, kitty, Alacritty, WezTerm and Hyper.
 - **AI apps:** ChatGPT, Claude, Codex, Cursor, Windsurf, Gemini, Perplexity, DeepSeek, Copilot, Grok, Kimi, Antigravity, Conductor, LM Studio, Ollama and Poe.
 
-She sends only when you say send, tell, message, text or reply, so “Write in Claude Code that the build fails, but don't send it” leaves the text for you. She pastes in one piece, so line breaks don't send early, and puts your clipboard back. Zed shows nothing to macOS, so she can't write in it.
+She sends only when you say send, tell, message, text or reply, so “Write in Claude Code that the build fails, but don't send it” leaves the text for you. She pastes in one piece, so line breaks don't send early, and puts your clipboard back. If the message box already has something in it when she is about to send, she leaves it alone and tells you. Zed shows nothing to macOS, so she can't write in it.
 
 ## She asks first
 
@@ -184,7 +204,7 @@ She sends only when you say send, tell, message, text or reply, so “Write in C
 - **Your clipboard** is pasted by the AI only after the same task copied something, or when your words ask for it, like “Paste it here” or “Put what I copied in the note”.
 - **Terminal commands** from the AI are off until you turn them on in Settings, **Control**. Then each one asks, as your own do.
 
-Settings, **Control** can also make her ask before every action, keep to one app, or slow down.
+[Settings](#settings), **Control** can also make her ask before every action, keep to one app, or slow down.
 
 ## Characters
 
@@ -199,7 +219,7 @@ Characters change how she talks, never what she may do. Each one's wake phrase i
 
 Switch with “Switch to Jarvis”, or **Use** in Settings, **Profiles**. Only the character in use answers, unless you turn on **Let more than one answer** there.
 
-**To make your own,** choose **New profile** or **Edit** in Settings, **Profiles**. Give it a name and a wake phrase, which **Start** checks she hears. English names work best. Write any other name in English letters, Olga rather than Ольга: she listens for English only and never writes down another alphabet. **Start** has you say the phrase three times and learns how she hears it, so a name like André works too. Pick one of 28 American and British voices, and hear it with **Play**. Three come with the download, and the rest download when first used. Add what she calls you, a personality and how it speaks, in your own words, together up to 2,000 characters. **Export** and **Import…** share characters as files, which can't change what needs your yes, the permissions, the AI or the shortcut.
+**To make your own,** choose **New profile** or **Edit** in Settings, **Profiles**. Give it a name and a wake phrase of up to five words, which **Start** checks she hears. English names work best. Write any other name in English letters, Olga rather than Ольга: she listens for English only and never writes down another alphabet. **Start** has you say the phrase three times and learns how she hears it, so a name like André works too. Pick one of 28 American and British voices, and hear it with **Play**. Three come with the download, and the rest download when first used. Pick a colour: Coral, Blue, Green, Gold or Purple. Add what she calls you, with a comma between two names, then a personality and how it speaks, in your own words, together up to 2,000 characters. **Export** and **Import…** share characters as files, which can't change what needs your yes, the permissions, the AI or the shortcut. In **Edit**, **Reset to original…** undoes your changes to Samantha, Jarvis or Alfred, and **Delete…** removes a character you made.
 
 ## Choosing an AI
 
@@ -211,7 +231,9 @@ Switch with “Switch to Jarvis”, or **Use** in Settings, **Profiles**. Only t
 
 Fast suits most requests. After two failed steps in a task, she uses Smart for the rest of it. You can choose Smart for everything in Settings, **AI**. Claude then moves up to Claude Opus 5.5 after two failed steps.
 
-You pay your provider for what you use. Settings, **AI** shows today's tokens, sets a daily limit and links to **Billing**. Instant commands never use the AI, so they work without a key, offline and past the limit.
+You can save a key for each, and **Use** switches between them. The **⋯** button has **Change key…**, **Billing** and **Remove key…**.
+
+You pay your provider for what you use. Settings, **AI** shows today's tokens and can set a **Daily limit**, from 100,000 to 2,500,000 tokens. When you reach it, **Raise limit** in her pill adds the same amount again for today. Instant commands never use the AI, so they work without a key, offline and past the limit.
 
 ## Privacy and memory
 
@@ -230,6 +252,9 @@ This is everything that leaves your Mac. Settings, **Privacy** shows a short ver
 - What you say, as text, with the date, the time and the name of the app and window in front, and the instant commands she just carried out, so “more” makes sense.
 - The character in use, with the name it calls you.
 - During a task, a picture of the screen at each step, the control with the cursor, and the controls she looks up by name.
+- The text of a page or box, when a task needs her to read it.
+- The answer of an AI tool she wrote to, so she can tell you about it.
+- What a terminal command prints, if you turned those on and said yes to it.
 - The goal of a task she is in the middle of, and what is left.
 - Notes from past conversations, when memory is on.
 - What she learned that fits your request.
@@ -251,8 +276,8 @@ This is everything that leaves your Mac. Settings, **Privacy** shows a short ver
 - **The conversation.** Everything said and done in it, up to about 160,000 characters, beyond which the oldest part goes. A conversation ends 30 minutes after she goes to sleep.
 - **Goal.** When a task takes more than one step or request, she keeps its goal and what is left until it is done or you ask for something else, also after she sleeps or quits.
 - **Notes.** When a conversation ends, your AI writes a short dated note: what you said about yourself, people and plans, and what is unfinished. Read or forget them one by one in **History**, under **Memories**.
-- **History.** Everything said and done, by day. What she took as meant for someone else is marked **Overheard**. Ask “What did I tell Ana yesterday?” and she looks it up. **History**, in the menu bar, lets you search it or clear it all.
-- **Learning.** Say “Remember that …”, and when a task works she keeps the steps for next time. Settings, **Learned** lets you edit or forget each, and **Teach Her…** what didn't work. Turning learning off there stops learning from tasks, and what you teach still counts.
+- **History.** Everything said and done, by day. What she took as meant for someone else is marked **Overheard**. Ask “What did I tell Ana yesterday?” and she looks it up. **History…**, in the menu bar, lets you search it or clear it all.
+- **Learning.** Say “Remember that …”, and when a task works she keeps the steps for next time. Settings, **Learned** lets you add your own, edit or forget each, and **Teach Her…** what didn't work in the last 7 days. Turning learning off there stops learning from tasks, and what you teach still counts.
 
 <p align="center">
   <picture>
@@ -261,9 +286,43 @@ This is everything that leaves your Mac. Settings, **Privacy** shows a short ver
   </picture>
 </p>
 
-Settings, **Privacy** keeps history for a week, a month or a year, or turns history or memory off. Anything said about a password or code is left out of history, notes and learning, and card numbers are hidden.
+Settings, **Privacy** sets how long history is kept, and can turn history or memory off. Anything said about a password or code is left out of history, notes and learning, and card numbers are hidden.
 
 **Delete my data,** in Settings, **Privacy**, removes your keys, settings, the login item, the speech models, caches, history, notes, what she learned and your own characters, then quits.
+
+## Settings
+
+Open them from the menu bar. The first choice listed is the one she starts with.
+
+| Where | Setting | What it does |
+|---|---|---|
+| **General** | **Shortcut** | The keys to talk or type: ⌃⌥ Space, ⌃⌥⌘ Space, ⌃⇧⌘ Space or ⌥⇧⌘ Space |
+| | **Open at login** | Off or on. Starts her again after you restart the Mac |
+| | **Chimes** | On or off. Sounds when she wakes, sleeps, asks or is stopped |
+| | **Position** | Where her pill sits: Top center, Top left, Top right, Bottom left, Bottom center or Bottom right |
+| | **Size** | How big her pill is: Large or Small |
+| | **Version** | **Check now** looks for a new version, and **Download** opens it |
+| **Profiles** | **Let more than one answer** | Off or on. Each character answers to its own name. The rest of this pane is under [Characters](#characters) |
+| **Voice** | **Wake phrase** | On or off. When off, she wakes only by the shortcut or the menu bar |
+| | **Stay awake for** | 1, 5 or 30 minutes after you stop talking |
+| | **Interrupt by talking** | On or off. When off, only words like “Stop” and “Skip”, her name or the shortcut cut her short |
+| | **Microphone** and **Speaker** | The ones macOS uses, also when they change. **Sound Settings…** opens the place to choose others |
+| **AI** | **Add key** and **Use** | Connects Claude, DeepSeek or OpenAI, as in [Choosing an AI](#choosing-an-ai) |
+| | **Fast or smart** | The model she thinks with: Fast or Smart. She moves to Smart by herself after two failed steps |
+| | **Daily limit** | Off, 100,000, 250,000, 500,000, 1,000,000 or 2,500,000 tokens |
+| **Control** | **Ask before** | Risky actions or Every action. Deleting, paying and passwords need a click or a typed yes either way |
+| | **Work in** | Any app, or one. With one chosen, she does nothing in the others |
+| | **Pace** | Normal or Slow. Slow shows each place for a moment before she acts there |
+| | **Write messages in** | The app you name, or one app you choose, so you don't have to name it |
+| | **Return to your app** | On or off. Goes back to where you were after she wrote in another app |
+| | **Terminal commands** | Off or on. She shows each command and always asks first |
+| | **Apps she never looks at** | Password managers, always, and any you add with **Add app…** |
+| **Learned** | **Learn from what she does** | On or off. Keeps the steps of a task that worked |
+| **Permissions** | | Shows the three permissions, with **Allow** for any that is missing |
+| **Privacy** | **Keep history** | A month, a week, a year or Off |
+| | **Remember past conversations** | On or off. Keeps a short note of each conversation |
+| | **Delete my data** | Removes everything she keeps, then quits |
+| **Help** | | How to talk to her, and **Open the guide** |
 
 ## Troubleshooting
 
@@ -277,7 +336,7 @@ Settings, **Privacy** keeps history for a week, a month or a year, or turns hist
 | The download stopped | Click **Try again** to resume. She needs 2 GB free |
 | She stops mid-sentence | Her voice reaches the microphone. Lower the volume, use headphones, or turn off **Interrupt by talking** in Settings, **Voice** |
 | She mishears | She understands English only |
-| The AI doesn't answer | Her pill says why. When you can fix it, it has a button, such as **Change key** or **Add credit** |
+| The AI doesn't answer | Her pill says why. When you can fix it, it has a button, such as **Change key**, **Add credit** or **Raise limit** |
 
 ## Build from source
 
