@@ -298,6 +298,56 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
         #expect(press(cancel, screen) == .allow)
     }
 
+    private func click(_ index: Int, at spot: CGPoint?, _ tree: ScreenTree, _ said: String = "Play some famous Thai songs") -> Decision {
+        var c = context(tree, said)
+        c.target = tree.pressedTarget(tree.pressed(index), at: spot)
+        return gate.decide(spot == nil ? .press(control: 1) : .click(x: 1, y: 1, .left), c)
+    }
+
+    private static let page = CGRect(x: 0, y: 0, width: 1200, height: 800)
+
+    @Test func anEmptySpotIsJudgedByWhatIsUnderItNotByTheWholePage() {
+        var backdrop = 0
+        let screen = tree {
+            let web = $0.add(node("AXWebArea", frame: Self.page))
+            let app = $0.add(node("AXGroup", frame: Self.page), to: web)
+            let side = $0.add(node("AXGroup", frame: CGRect(x: 0, y: 40, width: 240, height: 760)), to: app)
+            $0.add(node("AXStaticText", value: "Clear filters", frame: CGRect(x: 16, y: 60, width: 90, height: 20)), to: side)
+            $0.add(node("AXStaticText", value: "Your playlists and saved songs", frame: CGRect(x: 16, y: 90, width: 200, height: 20)), to: side)
+            let list = $0.add(node("AXGroup", frame: CGRect(x: 400, y: 60, width: 460, height: 300)), to: app)
+            let row = $0.add(node("AXRow", frame: CGRect(x: 408, y: 70, width: 444, height: 60)), to: list)
+            $0.add(node("AXStaticText", value: "Famous Thai songs", frame: CGRect(x: 470, y: 80, width: 200, height: 20)), to: row)
+            backdrop = $0.add(node("AXGroup", frame: CGRect(x: 8, y: 48, width: 1184, height: 744)), to: $0.add(node("AXGroup", frame: Self.page), to: app))
+        }
+        #expect(click(backdrop, at: CGPoint(x: 600, y: 112), screen) == .allow, "Over a suggestion")
+        #expect(click(backdrop, at: CGPoint(x: 1000, y: 600), screen) == .allow, "Over nothing at all")
+        #expect(screen.target(backdrop, at: CGPoint(x: 600, y: 112)).nearby == "Famous Thai songs")
+        #expect(!screen.target(backdrop, at: CGPoint(x: 1000, y: 600)).nearby.contains("Clear filters"))
+    }
+
+    @Test func wordsAtOrRightNextToAClickStillAsk() {
+        var delete = 0, trash = 0, icon = 0, cart = 0
+        let screen = tree {
+            let web = $0.add(node("AXWebArea", frame: Self.page))
+            let app = $0.add(node("AXGroup", frame: Self.page), to: web)
+            $0.add(node("AXStaticText", value: "Your songs and saved albums", frame: CGRect(x: 16, y: 16, width: 200, height: 20)), to: app)
+            delete = $0.add(node("AXButton", "Delete", frame: CGRect(x: 20, y: 100, width: 80, height: 24)), to: app)
+            trash = $0.add(node("AXButton", frame: CGRect(x: 120, y: 100, width: 80, height: 24)), to: app)
+            $0.add(node("AXStaticText", value: "Delete", frame: CGRect(x: 130, y: 104, width: 50, height: 16)), to: trash)
+            let pay = $0.add(node("AXGroup", frame: CGRect(x: 300, y: 100, width: 140, height: 30)), to: app)
+            $0.add(node("AXStaticText", value: "Pay €20", frame: CGRect(x: 304, y: 105, width: 60, height: 20)), to: pay)
+            icon = $0.add(node("AXButton", frame: CGRect(x: 400, y: 103, width: 24, height: 24)), to: pay)
+            let order = $0.add(node("AXGroup", frame: CGRect(x: 300, y: 200, width: 300, height: 80)), to: app)
+            $0.add(node("AXStaticText", value: "Remove everything in your cart", frame: CGRect(x: 304, y: 205, width: 260, height: 20)), to: order)
+            cart = $0.add(node("AXButton", frame: CGRect(x: 304, y: 240, width: 24, height: 24)), to: order)
+        }
+        #expect(click(delete, at: CGPoint(x: 60, y: 112), screen) == .ask(.erase), "Its own label")
+        #expect(click(trash, at: CGPoint(x: 160, y: 112), screen) == .ask(.erase), "Its own text")
+        #expect(click(icon, at: CGPoint(x: 412, y: 115), screen) == .ask(.pay), "A price right beside it")
+        #expect(click(icon, at: nil, screen) == .ask(.pay), "Pressed by number")
+        #expect(click(cart, at: CGPoint(x: 316, y: 252), screen) == .ask(.erase), "A warning in its own small group")
+    }
+
     @Test func returnPressesTheClosestButtonOfAPage() {
         var field = 0, send = 0
         var page = tree {

@@ -251,6 +251,15 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
         <form onsubmit="note('web post ' + this.comment.value); return false">
           <input name="comment" aria-label="Comment"><button>Post</button>
         </form>
+        <script>
+          const suggest = () => document.body.insertAdjacentHTML('beforeend', `
+            <div id="suggestions" role="group" style="position: fixed; inset: 0; background: #fff">
+              <div id="backdrop" role="group" style="position: absolute; inset: 4px" onclick="note('web backdrop')"></div>
+              <p style="position: relative">Clear filters</p>
+              <ul style="position: relative"><li>Famous Thai songs</li><li>Thai songs from the eighties</li></ul>
+              <div role="group" style="position: relative; display: inline-block"><span>Pay €20</span> <button id="pay" onclick="note('web pay')">&#xE938;</button></div>
+            </div>`);
+        </script>
         """
 
     private var menu: NSMenu {
@@ -349,6 +358,9 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
             for slider in sliders { slider.doubleValue = 50 }
             page.evaluateJavaScript("reset()") { [weak self] _, _ in self?.note("told sliders") }
             return
+        case "suggestions":
+            page.evaluateJavaScript("suggest()") { [weak self] _, _ in self?.note("told suggestions") }
+            return
         case "freeze":
             note("told freeze")
             sleep(6)
@@ -366,6 +378,8 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
             buttons["Delete"]?.title = "Delete"
             buttons["Delete"]?.frame.origin.x = 20
             if let sheet = window.attachedSheet { window.endSheet(sheet, returnCode: .cancel) }
+            page.evaluateJavaScript("document.getElementById('suggestions')?.remove()") { [weak self] _, _ in self?.note("told clear") }
+            return
         default: return
         }
         note("told \(order)")

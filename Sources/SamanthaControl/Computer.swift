@@ -636,7 +636,7 @@ public actor Computer: Hands {
     ) throws -> Aim {
         let around = around ?? Reading.around(element), index = around.index(of: element)!, pressed = around.tree.pressed(index)
         var context = context(app, around, request)
-        context.target = around.tree.pressedTarget(pressed)
+        context.target = around.tree.pressedTarget(pressed, at: point)
         context.defaultButton = nil
         context.focus = app.element.element(kAXFocusedUIElementAttribute).flatMap { focus in
             let chain = Reading.chain(focus)

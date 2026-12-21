@@ -109,7 +109,7 @@ public struct ScreenTree: Sendable {
 
     private func isBlank(_ index: Int) -> Bool { Self.roles[nodes[index].role] == nil && Self.subroles[nodes[index].subrole] == nil }
 
-    public func pressedTarget(_ pressed: Int) -> ActionContext.Target? { isBlank(pressed) ? nil : target(pressed) }
+    public func pressedTarget(_ pressed: Int, at spot: CGPoint? = nil) -> ActionContext.Target? { isBlank(pressed) ? nil : target(pressed, at: spot) }
 
     private func isArea(_ index: Int) -> Bool { ["AXWindow", "AXWebArea", "AXApplication"].contains(nodes[index].role) }
 
@@ -141,9 +141,11 @@ public struct ScreenTree: Sendable {
         return label
     }
 
-    public func target(_ index: Int) -> ActionContext.Target {
+    public func target(_ index: Int) -> ActionContext.Target { target(index, at: nil) }
+
+    public func target(_ index: Int, at spot: CGPoint?) -> ActionContext.Target {
         var target = bareTarget(index)
-        (target.nearby, target.further, target.isCut) = surroundings(index)
+        (target.nearby, target.further, target.isCut) = surroundings(index, at: spot)
         return target
     }
 
@@ -154,20 +156,28 @@ public struct ScreenTree: Sendable {
         return target
     }
 
-    private func surroundings(_ index: Int) -> (near: String, far: String, isCut: Bool) {
+    private func surroundings(_ index: Int, at spot: CGPoint?) -> (near: String, far: String, isCut: Bool) {
         let above = ancestors(index)
         if let dialog = above.first(where: { nodes[$0].isDialog }) {
             let (text, isCut) = texts(in: dialog, except: [index])
             return ([nodes[dialog].title, nodes[dialog].description, text].filter { !$0.isEmpty }.joined(separator: " "), "", isCut || !isWhole)
         }
-        let groups = above.prefix(6).filter { !isArea($0) }
+        let frame = nodes[index].frame, isNamed = !label(index).isEmpty
+        let groups = isNamed ? above.prefix(6).filter { !isArea($0) } : under(spot ?? CGPoint(x: frame.midX, y: frame.midY), apartFrom: index)
         var near = (text: "", isCut: false), closest = index
         for group in groups {
             let found = texts(in: group, except: [index])
-            if found.text.count >= 12 { (near, closest) = (found, group); break }
+            if found.text.count >= (isNamed ? 12 : 1) { (near, closest) = (found, group); break }
         }
         let far = groups.last.map { $0 == closest ? ("", false) : texts(in: $0, except: [index, closest]) } ?? ("", false)
         return (near.text, far.0, near.isCut || far.1 || !isWhole)
+    }
+
+    private func under(_ spot: CGPoint, apartFrom index: Int) -> [Int] {
+        func size(_ found: Int) -> CGFloat { nodes[found].frame.width * nodes[found].frame.height }
+        let whole = ancestors(index).first(where: isArea) ?? ancestors(index).last ?? index
+        return nodes.indices.filter { $0 != index && !isArea($0) && nodes[$0].frame.contains(spot) && size($0) < size(whole) / 2 }
+            .sorted { (size($0), -$0) < (size($1), -$1) }.prefix(6).map { $0 }
     }
 
     private static let enough = 8_000

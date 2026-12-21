@@ -42,6 +42,7 @@
 |---|---|
 | Risky controls ask when only asked, and the worst always | 59 of 59 |
 | A button drawn as an icon is pressed without asking | 1 of 1 |
+| An empty spot on a page that says “Clear filters” and “Pay €20” elsewhere is clicked without asking, and the icon beside “Pay €20” still asks for your click | 2 of 2 in each of 3 runs, 2026-12-21, after v1.1.5 |
 | Sliders dragged by the AI, native and web | 2 of 2 |
 | `slide` on six sliders at 0, 4, 23, 71, 97 and 100%: her way and each way alone, within 2%, no false landing | 277 of 277 |
 | An app you exclude: the AI's click, press, typing, key, menu and slide refused, your "Scroll down" works | 8 of 8 |
@@ -242,7 +243,7 @@ Reply time shows no steady change. Run side by side with the code before, 3 runs
 
 `make test-models` runs the app tests, then `queue`, `downloads`, `shortcut`, `commands`, `wake`, `idle`, `switch`, `interrupt` and `talk`, and shows each PASS or FAIL. It needs the network for the first downloads, and no permissions.
 
-`make e2e` builds the tool, runs `e2e` and fails on any FAIL. It needs Accessibility. Touching the mouse or keyboard stops it with "Leave the Mac alone".
+`make e2e` builds the tool, runs `e2e` and fails on any FAIL. It needs Accessibility. Touching the mouse or keyboard stops it with "Leave the Mac alone". `e2e --only "icon, blank strip"` runs only the sections whose names hold one of those words, and the checks that have no section.
 
 ### Every test
 

@@ -46,7 +46,7 @@ From the signed developer tool, `make bench-app`. It reads the key saved in Sama
                                                                 milestone. With --connection fake a stand-in replays each job's right steps
   echo      [--device LABEL] [--cancel on|off] [--cues 20] [--minutes 10]
                                                                 interrupting her over music, through the Mac's default microphone and speakers. LABEL names them in the log
-  e2e                                                           clicks, keys, questions, stop and takeover in a dummy app
+  e2e       [--only "words in section names, …"]                clicks, keys, questions, stop and takeover in a dummy app
   seeing    --connection … [--model …] [--times 2] [--save FOLDER] [--show all]
                                                                 the AI works the dummy app from real screenshots
   media     --connection … [--temperature 0] [--only 1,4] [--times 3] [--turns N] [--show all]
@@ -108,7 +108,7 @@ do {
     case "longjobs": try await LongJobBench.run(options)
     case "memory": try await MemoryBench.run(options)
     case "overheard": try await OverheardBench.run(options)
-    case "e2e": EndToEnd.start(EndToEnd.run)
+    case "e2e": EndToEnd.start { try await EndToEnd.run(only: options.string("only", "")) }
     case "seeing":
         EndToEnd.start {
             await ConnectionSpeed.show(options)
