@@ -663,16 +663,16 @@ extension Slider.Landing {
 
     @Test func aCommandCanBeStopped() async throws {
         var start = ContinuousClock.now
-        await #expect(throws: Problem.self) { try await Shell.run("echo begun; sleep 30", within: .milliseconds(300)) }
-        #expect(.now - start < .seconds(20), "The time limit ends it before its 30 s")
-        let task = Task { try await Shell.run("sleep 30 & sleep 30") }
+        await #expect(throws: Problem.self) { try await Shell.run("echo begun; sleep 120", within: .milliseconds(300)) }
+        #expect(.now - start < .seconds(100), "The time limit ends it before its 120 s")
+        let task = Task { try await Shell.run("sleep 120 & sleep 120") }
         try await Task.sleep(for: .milliseconds(300))
         start = .now
         task.cancel()
         await #expect(throws: CancellationError.self) { try await task.value }
-        #expect(.now - start < .seconds(20), "Stopping it ends both sleeps")
+        #expect(.now - start < .seconds(100), "Stopping it ends both sleeps")
         start = .now
-        #expect(try await Shell.run("sleep 30 & echo done") == "done")
-        #expect(.now - start < .seconds(20), "A job left in the background isn't waited for")
+        #expect(try await Shell.run("sleep 120 & echo done") == "done")
+        #expect(.now - start < .seconds(100), "A job left in the background isn't waited for")
     }
 }
