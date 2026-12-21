@@ -12,7 +12,7 @@ let log = Logger.samantha("app")
 @MainActor
 @Observable
 package final class AppModel {
-    enum Problem: Equatable {
+    package enum Problem: Equatable {
         case notAllowed(Permission), noMicrophone, shortcutTaken
         case downloadStopped, downloadDamaged, diskFull(gigabytes: Int), notStarted
 
@@ -47,7 +47,7 @@ package final class AppModel {
     var profiles: [Profile] { store.profiles }
     @ObservationIgnored private let known: Known
     private(set) var status: Session.Status
-    var problem: Problem?
+    package var problem: Problem?
     private(set) var isTyping = false
     package var download: ModelStore.Progress?
     private var brief: Pill?

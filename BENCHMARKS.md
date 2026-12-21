@@ -50,6 +50,7 @@
 | Her own floating panel over a button and the pad: a click by position and by number land under it, the panel gets none and catches clicks again after | 5 of 5, 2026-12-21, v1.1.5 |
 | Her pill while it doesn't wait for you, over a button: your click and her click by position reach the button, the pill gets none | 4 of 4 in each of 3 runs, 2026-12-21 |
 | Her pill asking you something: its window shrinks to what it draws, your click and hers beside it reach the app under it, and on its button her click goes to the app and yours to the pill | 7 of 7 in each of 3 runs, 2026-12-21 |
+| Your click on a button of her pill does what the button says, tried on Dismiss | 1 of 1, 2026-12-21 |
 | A button that moved in the list: its old number names the new one and presses nothing, the new number works | 3 of 3, 2026-12-21, v1.1.5 |
 | `write` into the dummy app, clipboard intact | 10 of 10, intact each time |
 | Esc twice stops her, nothing stays pressed, her Esc never reaches the app | 50 of 50 each |

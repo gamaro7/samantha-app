@@ -3,7 +3,7 @@ import SamanthaControl
 import SamanthaSpeech
 import SwiftUI
 
-enum Permission: String, CaseIterable {
+package enum Permission: String, CaseIterable {
     case microphone = "Microphone", accessibility = "Accessibility", screenRecording = "Screen Recording"
 
     var why: String {

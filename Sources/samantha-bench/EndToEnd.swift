@@ -576,6 +576,17 @@ enum EndToEnd {
             if let home { try await moveFixture(to: home) }
             pill.update(nil)
             try await Task.sleep(for: .milliseconds(600))
+            model.problem = .noMicrophone
+            try await Task.sleep(for: .milliseconds(800))
+            if let dismiss = own.firstDescendant(where: { $0.role == "AXButton" && $0.label == "Dismiss" })?.frame {
+                Self.clickByHand(at: CGPoint(x: dismiss.midX, y: dismiss.midY))
+                try await Task.sleep(for: .milliseconds(500))
+                check("your click on Dismiss does what the button says", model.problem == nil, "Dismiss \(dismiss)")
+            } else {
+                check("the Dismiss button is on screen", false, "\(String(describing: pillWindow()))")
+            }
+            model.problem = nil
+            try await Task.sleep(for: .milliseconds(600))
         }
 
         await section("A control that moved in the list gets its new number") {
