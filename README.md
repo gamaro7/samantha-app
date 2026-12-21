@@ -198,7 +198,7 @@ Characters change how she talks, never what she may do. Each one's wake phrase i
 
 Switch with “Switch to Jarvis”, or **Use** in Settings, **Profiles**. Only the character in use answers, unless you turn on **Let more than one answer** there.
 
-**To make your own,** choose **New profile** or **Edit** in Settings, **Profiles**. Give it a name and a wake phrase, which **Start** checks she hears. Pick one of 28 American and British voices, and hear it with **Play**. Three come with the download, and the rest download when first used. Add what she calls you, a personality and how it speaks, in your own words, together up to 2,000 characters. **Export** and **Import…** share characters as files, which can't change what needs your yes, the permissions, the AI or the shortcut.
+**To make your own,** choose **New profile** or **Edit** in Settings, **Profiles**. Give it a name and a wake phrase, which **Start** checks she hears. English names work best. Write any other name in English letters, Olga rather than Ольга: she listens for English only and never writes down another alphabet. **Start** has you say the phrase three times and learns how she hears it, so a name like André works too. Pick one of 28 American and British voices, and hear it with **Play**. Three come with the download, and the rest download when first used. Add what she calls you, a personality and how it speaks, in your own words, together up to 2,000 characters. **Export** and **Import…** share characters as files, which can't change what needs your yes, the permissions, the AI or the shortcut.
 
 ## Choosing an AI
 
