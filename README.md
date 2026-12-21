@@ -117,7 +117,7 @@ She lives in the menu bar: **Mute** (⌘M), **Type a request** (⌘T), **History
 | Send her to sleep | Say “Goodbye Samantha” or “Thanks, bye”. She also sleeps after a minute of quiet, or 5 or 30 if set in Settings, **Voice**, and keeps the conversation for 30 minutes after |
 | Teach her | “Remember that my list is the Shopping note in Notes” |
 
-You don't need her name again until she sleeps. When what she hears is clearly meant for someone else, like your side of a phone call or the TV, she usually stays quiet and carries on with what she was doing. You usually don't need headphones either: with the echo cancellation built into macOS, you can talk over her.
+You don't need her name again until she sleeps. When what she hears is clearly meant for someone else, like your side of a phone call or the TV, she usually stays quiet and carries on with what she was doing, and it doesn't keep her awake. You usually don't need headphones either: with the echo cancellation built into macOS, you can talk over her.
 
 <p align="center">
   <img src="docs/images/states.png" width="100%" alt="Her states. Asleep turns to Listening when you say “Hey Samantha” or press Control Option Space, and back to Asleep on “Goodbye” or after a quiet spell. In Listening an instant command happens at once. When you pause she is Thinking: an answer goes to Speaking, a task to Acting. While Acting, something risky makes her ask you, and your yes lets her go on. Using the mouse or keys pauses her until you say Continue. When the task is done she speaks, then listens again.">

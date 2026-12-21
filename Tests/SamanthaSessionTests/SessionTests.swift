@@ -1540,6 +1540,19 @@ private struct Stage {
         #expect(history.count == 4 && history[1] == "ignore" && history[2].contains("make two notes"), "The task is remembered once: \(history)")
     }
 
+    @Test func speechMeantForSomeoneElseDoesNotKeepHerAwake() async {
+        var habits = Session.Habits()
+        habits.awake = .milliseconds(300)
+        let stage = Stage(Array(repeating: "ignore", count: 12), habits: habits)
+        await stage.session.listen()
+        for _ in 0..<9 where await stage.log.status?.state != .asleep {
+            await stage.hear("Yes, I'm still here, go on.")
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        #expect(await stage.log.status?.state == .asleep)
+        #expect(await stage.log.chimes == [.timedOut])
+    }
+
     @Test func theSameFailureThreeTimesIsEnough() async {
         let stage = Stage(Array(repeating: "press #1", count: 4) + [#"done "Done.""#])
         await stage.hands.will(Array(repeating: .problem("It's gone."), count: 3))

@@ -86,6 +86,7 @@ public actor Session {
     private var memory = Memory()
     private var lastDone: InstantCommand?
     private var sleepTimer: Task<Void, Never>?
+    private var sleepsAt: ContinuousClock.Instant?
     private var memoryTimer: Task<Void, Never>?
     private var isWakeCertain = true
 
@@ -634,18 +635,20 @@ public actor Session {
         send.yield(.conversationEnded)
     }
 
-    private func keepAwake() {
+    private func keepAwake(until deadline: ContinuousClock.Instant? = nil) {
         sleepTimer?.cancel()
-        sleepTimer = Task { [habits] in
-            try? await Task.sleep(for: habits.awake)
+        let sleepsAt = deadline ?? .now + habits.awake
+        self.sleepsAt = sleepsAt
+        sleepTimer = Task {
+            try? await Task.sleep(until: sleepsAt)
             if !Task.isCancelled { await self.sleep(.timedOut, because: .timedOut) }
         }
     }
 
-    private func rest() async {
+    private func rest(until deadline: ContinuousClock.Instant? = nil) async {
         guard reply == nil, status.state != .asleep else { return }
         if status.isMuted, held == nil { return await sleep(nil, because: .muted) }
-        keepAwake()
+        keepAwake(until: deadline)
         if let held { status.doing = held.why }
         await enter(held == nil ? .listening : .paused)
     }
@@ -755,7 +758,7 @@ public actor Session {
         (reply, work, status.isWorking, status.heard) = (nil, nil, false, LiveText())
         (memory, held) = (before.memory, before.held)
         if let heard { memory.add(asked: heard, answered: Action.ignore.line) }
-        guard var paused = before.work else { return await rest() }
+        guard var paused = before.work else { return await rest(until: sleepsAt) }
         paused.results.append(Self.spokeToOthers)
         await start(paused)
     }
