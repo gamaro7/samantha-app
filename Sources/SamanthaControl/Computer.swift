@@ -301,7 +301,7 @@ public actor Computer: Hands {
         throw Problem("My own panel is in the way.")
     }
 
-    static func describe(_ error: any Error) -> String { (error as? Problem)?.text ?? "That didn't work." }
+    package static func describe(_ error: any Error) -> String { (error as? Problem)?.text ?? "That didn't work." }
 
     func run(_ actions: ArraySlice<Action>, _ request: Request) async -> ActionOutcome {
         var rest = actions, moves = 0
@@ -336,10 +336,12 @@ public actor Computer: Hands {
         return .problem(Self.describe(error))
     }
 
+    static func isRunning(_ pid: pid_t) -> Bool { kill(pid, 0) == 0 || errno == EPERM }
+
     private func lost(_ app: App) async -> String? {
         let end = ContinuousClock.now + .seconds(3)
         repeat {
-            guard await Desktop.app(app.pid) != nil else { return "\(app.name) was closed." }
+            guard Self.isRunning(app.pid) else { return "\(app.name) was closed." }
             if app.element.answers { return nil }
             try? await Task.sleep(for: .milliseconds(200))
         } while .now < end && !Task.isCancelled

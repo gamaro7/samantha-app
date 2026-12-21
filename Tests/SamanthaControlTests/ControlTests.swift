@@ -628,6 +628,18 @@ extension Slider.Landing {
         #expect(!Computer.isAddressBar(aim(isBrowser: true, nil)))
     }
 
+    @Test func anAppCountsAsClosedOnlyWhenItsProcessIsGone() throws {
+        let process = Process()
+        (process.executableURL, process.arguments) = (URL(filePath: "/bin/sleep"), ["60"])
+        try process.run()
+        #expect(NSRunningApplication(processIdentifier: process.processIdentifier) == nil, "macOS doesn't list it")
+        #expect(Computer.isRunning(process.processIdentifier))
+        process.terminate()
+        process.waitUntilExit()
+        #expect(!Computer.isRunning(process.processIdentifier))
+        #expect(Computer.isRunning(1), "Another user's process")
+    }
+
     @Test func aProgramGoesByTheNameItWasStartedWith() async throws {
         let folder = URL.temporaryDirectory.appending(path: "samantha-\(UUID())", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
