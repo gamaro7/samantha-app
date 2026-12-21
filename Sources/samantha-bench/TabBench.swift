@@ -6,13 +6,42 @@ import SamanthaCore
 enum TabBench {
     static func run(_ options: Options) async throws {
         try EndToEnd.needAccessibility()
-        let site = "http://localhost:\(options.int("port", 8931))"
+        let site = try await TestSite(), only = options.string("only", "")
+        defer { site.close() }
         for name in options.string("app", "Google Chrome,Brave Browser,Firefox,Safari").split(separator: ",").map(String.init) {
             do {
                 let browser = try await TestBrowser(name)
-                do { try await check(browser, site, options.int("count", 3)) } catch { report(name, false, "\(error)") }
+                do {
+                    if only != "hanging" { try await check(browser, site.address, options.int("count", 3)) }
+                    if only != "tabs" { try await checkHanging(browser, site) }
+                } catch { report(name, false, "\(error)") }
                 try await browser.close()
             } catch { report(name, false, "\(error)") }
+        }
+    }
+
+    private static func checkHanging(_ browser: TestBrowser, _ site: TestSite) async throws {
+        let computer = Computer()
+        for (kind, what, loads) in [
+            ("silent", "a site that doesn't answer once", 2), ("shell", "a page that stays empty once", 2), ("shell#part", "a part of a page that stays empty once", 2), ("script", "a page that hangs on a script once", 2),
+            ("late", "a page that takes 6 seconds", 1), ("file", "a download", 1),
+        ] where kind != "file" || browser.name != "Safari" {
+            let parts = kind.split(separator: "#"), path = "/\(parts[0])/\(UUID().uuidString.prefix(6))"
+            let link = site.address + path + (parts.count > 1 ? "#\(parts[1])" : "")
+            try await browser.press(KeyCombo([.cmd], "t"))
+            let before = browser.tabs, start = ContinuousClock.now
+            let outcome = await computer.perform([.open(link)], for: UserRequest("Go to \(link) in \(browser.name)"))
+            guard case .done = outcome else { throw BenchError("\(what): \(EndToEnd.describe(outcome))") }
+            var told = await computer.settle()
+            if kind == "silent", told != nil {
+                _ = await computer.perform([.open(link)], for: UserRequest("Go to \(link) in \(browser.name)"))
+                told = await computer.settle()
+            }
+            let took = Int(start.millisecondsToNow), isShown = told == nil && browser.page == link && browser.isShowing("This is \(path)")
+            report(
+                "\(browser.name), \(what)", isShown == (kind != "file") && site.loads(of: path) == loads && browser.tabs <= before && took < 30_000,
+                "loaded \(site.loads(of: path)) times in \(took) ms, \(before) tabs, then \(browser.tabs)\(told.map { ". She was told: \($0)" } ?? "")")
+            if kind == "file" { try await browser.press(KeyCombo([], "esc")) }
         }
     }
 
@@ -33,11 +62,13 @@ enum TabBench {
         }
         let newTab = KeyCombo([.cmd], "t"), typed = [Action.key(KeyCombo([.cmd], "l")), .type(control: nil, text: "\(site)/ab"), .key(KeyCombo([], "return"))]
         try await go("the blank tab it opens with", "\(site)/ab/cd", addsTab: false)
-        try await browser.press(newTab)
-        NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first?.activate()
-        try await Task.sleep(for: .milliseconds(700))
-        try await go("a blank tab behind another app", "\(site)/gh", addsTab: false)
-        if browser.isAlone { try await go("a page is open", "\(site)/ef", addsTab: true) }
+        if browser.isAlone {
+            try await browser.press(newTab)
+            NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first?.activate()
+            try await Task.sleep(for: .milliseconds(700))
+            try await go("a blank tab behind another app", "\(site)/gh", addsTab: false)
+            try await go("a page is open", "\(site)/ef", addsTab: true)
+        }
         if browser.isAlone, browser.name != "Safari" {
             try await browser.press(newTab)
             _ = await computer.perform([.type(control: nil, text: "best pizza in")], for: UserRequest("type best pizza in"))

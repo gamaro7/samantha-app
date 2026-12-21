@@ -144,7 +144,23 @@ She pastes, also when the AI types an address itself. A tab counts as blank when
 
 The tab a browser opens with, asked for the moment it opens, a new blank tab, an open page, a half typed search and an address typed in the bar: every check right in each of 3 rounds, one with every core busy. Also right: a blank tab behind another app, in Safari, Chrome and Firefox, and a browser whose window was closed, 3 of 3 in Safari and in Chrome. Right after a browser opens it takes 0.9 to 2.9 s, while the browser gets ready to be read. In a half typed tab Safari itself replaces the search, whichever app opens the page.
 
-With DeepSeek, 6 requests in Safari, Chrome and Firefox, such as “Open Safari and go to YouTube” and “Find me flights from Oslo to Rome”: 6 of 6 leave no blank tab behind, and “Open two tabs in Safari” adds one.
+With DeepSeek, 6 requests in Safari, Chrome and Firefox, such as “Open Safari and go to YouTube” and “Find me flights from Oslo to Rome”: in the last round 5 of 6 used no more tabs than needed. The sixth, “Search YouTube for piano music”, looked it up on Google first and opened the results in a second tab. Asked 3 more times it used one tab each time, in 6.5 to 8.6 s. A run over 45 s counts as failed.
+
+### A page that stays empty
+
+2026-12-21, `tabs --only hanging`, in Safari, Chrome, Firefox and Brave. The test's own site leaves each address hanging the first time it is asked for, and answers the second time. The target is the page on the screen, in the same tab, with no more loads than needed.
+
+| What the site does | Right in | Loads | Time |
+|---|---|---|---|
+| Doesn't answer. The AI is told, and opens the address again | 4 of 4 browsers | 2 | 11.7 to 12.1 s |
+| Sends an empty page | 4 of 4 | 2 | 11.2 to 11.8 s |
+| Sends an empty page, for an address with a # in it | 4 of 4 | 2 | 11.1 to 11.2 s |
+| Sends a page that hangs on a script | 4 of 4 | 2 | 11.3 to 11.4 s |
+| Takes 6 seconds | 4 of 4 | 1 | 7.0 to 7.4 s |
+| Sends a download, in Chrome and Firefox | 2 of 2 | 1 | 10.6 s |
+| Sends a download that opens a Save window over a folder of 3,000 files, in Brave | 1 of 1 | 1 | 2.8 s |
+
+She waits the full 10 seconds before she loads a page again, so a slow connection isn't cut off. She does it with Return in the address bar, as Safari ignores ⌘R while a page hangs on a script. An address with a # in it gets ⌘R, as Return would only scroll. No rule names a browser.
 
 ### Finding, goals and sending, with DeepSeek
 
@@ -382,7 +398,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `finding`, `goals`, `sending`: `--connection … [--only 1,4] [--times 3] [--show all]` | Accessibility, Screen Recording, key |
 | `probe [--app NAME] [--dump [--find WORDS] [--type TEXT]] [--search]` | Accessibility, the seven apps |
 | `hits [--app NAME] [--count 60]` | Accessibility, that app open |
-| `tabs [--app "Firefox,Safari"] [--count 3] [--port 8931]` | Accessibility, those browsers, and a web server on that port that answers every address with a page |
+| `tabs [--app "Firefox,Safari"] [--count 3] [--only tabs]` or `tabs --only hanging` | Accessibility, Screen Recording and those browsers. The pages come from a small site in the test app |
 | `searching --record FILE [--live] [--only words] [--seconds 10] [--proxy PORT] [--hangs] [--tag WORDS]` | Accessibility, Screen Recording, the internet, nobody at the mouse |
 | `searching --replay FILE,FILE` | |
 | `requests [--show all]` | Your own history on this Mac |

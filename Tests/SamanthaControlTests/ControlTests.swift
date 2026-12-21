@@ -612,6 +612,23 @@ extension Slider.Landing {
         #expect(!Computer.holdsOnly("https://example.com/a", nil))
     }
 
+    @Test func aPageIsOnItsWayWhileTheBarHoldsItsAddressAndTheTabDoesNotShowIt() {
+        let link = "https://www.example.com/results?search_query=piano+music", old = URL(string: "https://example.org/form")!
+        func stage(_ page: String?, _ bar: String?, from before: URL? = nil, to address: String? = link) -> Visit.Stage {
+            Visit(address: address, before: before).stage(page: page.flatMap { URL(string: $0) }, bar: bar)
+        }
+        for bar in [link, "example.com/results?search_query=piano+music", "example.com"] {
+            #expect(stage("chrome://newtab/", bar) == .onItsWay && stage(nil, bar) == .onItsWay, "\(bar)")
+            #expect(stage(old.absoluteString, bar, from: old) == .onItsWay, "The page before it is still there")
+            #expect(stage(link, bar) == .there)
+        }
+        #expect(stage("https://consent.example.net/", "consent.example.net", from: old) == .there, "The site sent her on")
+        #expect(stage("https://example.com/", "example.com", from: URL(string: "https://example.com/"), to: "https://www.example.com") == .there, "It was open already")
+        #expect(stage("chrome://newtab/", "") == .unknown && stage(nil, nil) == .unknown, "It was a download, or you emptied the bar")
+        #expect(stage("chrome://newtab/", "Search or enter address") == .unknown && stage("chrome://newtab/", "best pizza in") == .unknown)
+        #expect(stage(old.absoluteString, "piano music", from: old, to: nil) == .unknown, "Words to search for are no address")
+    }
+
     @Test func onlyTheBrowsersOwnBoxIsItsAddressBar() {
         func aim(isBrowser: Bool, _ target: ActionContext.Target?, focus: ActionContext.Target? = nil) -> Computer.Aim {
             let app = App(pid: 1, name: "Any", bundle: "any", isBrowser: isBrowser, engine: nil)

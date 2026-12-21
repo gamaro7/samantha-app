@@ -185,7 +185,7 @@ In your apps she can:
 
 She works in browsers too, such as Safari, Chrome and Firefox. A page opens in the browser you name, or else in the one in front, or else in your usual one, and uses its blank tab when it shows one.
 
-After each step she waits until the app shows the result, up to 10 seconds, and tells you when a page still hasn't loaded. When a task takes long, or a step keeps failing, she asks “Shall I go on?”
+After each step she waits until the app shows the result, up to 10 seconds. When a page she opened stays empty that long, she loads it once more, and tells you if it still doesn't come. When a task takes long, or a step keeps failing, she asks “Shall I go on?”
 
 If she needs something, she asks, and you answer in your own words. Asking for the very step is a yes too, such as “Post it”, or “No, it isn't up yet, click Post” when she thinks it's done.
 

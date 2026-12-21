@@ -213,9 +213,3 @@ public struct AXElement: @unchecked Sendable, Hashable {
         return found
     }
 }
-
-extension AXElement {
-    var firstPage: URL? {
-        firstDescendant { $0.role == "AXWebArea" }?.value(kAXURLAttribute) as? URL
-    }
-}

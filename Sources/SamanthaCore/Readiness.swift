@@ -3,12 +3,12 @@ public struct Readiness: Sendable {
     public enum Verdict: Equatable, Sendable { case wait, ready, partial, unchanged, empty, loading }
 
     public struct Sight: Sendable {
-        let at: Double, fromBefore: Double, fromLast: Double, flatness: Double
+        let at: Double, fromBefore: Double, fromLast: Double, flatness: Double, isOnItsWay: Bool
         public fileprivate(set) var hasChanged = false
         public var isBlank: Bool { hasChanged && flatness >= 0.9 }
 
-        public init(at: Double, fromBefore: Double, fromLast: Double, flatness: Double) {
-            (self.at, self.fromBefore, self.fromLast, self.flatness) = (at, fromBefore, fromLast, flatness)
+        public init(at: Double, fromBefore: Double, fromLast: Double, flatness: Double, isOnItsWay: Bool = false) {
+            (self.at, self.fromBefore, self.fromLast, self.flatness, self.isOnItsWay) = (at, fromBefore, fromLast, flatness, isOnItsWay)
         }
     }
 
@@ -22,13 +22,15 @@ public struct Readiness: Sendable {
 
     public mutating func judge(_ now: Sight, hasNewText: () -> Bool, isLoading: (Sight) -> Bool) -> Verdict {
         var sight = now
-        sight.hasChanged = sight.fromBefore >= (hope == .sure ? 0.04 : 0.015)
-        if sight.fromLast > 0.02 { movedAt = sight.at }
+        sight.hasChanged = !sight.isOnItsWay && sight.fromBefore >= (hope == .sure ? 0.04 : 0.015)
+        if sight.isOnItsWay || sight.fromLast > 0.02 { movedAt = sight.at }
         let still = sight.at - movedAt, settled = hope == .sure ? 500.0 : 300
         guard sight.hasChanged else {
             if hope == .maybe { return still < 250 || sight.at < Self.patience && isLoading(sight) ? .wait : .ready }
-            if still >= settled, hasNewText(), !isLoading(sight) { return .ready }
-            return still < Self.patience || sight.at < Self.limit && isLoading(sight) ? .wait : .unchanged
+            if !sight.isOnItsWay, still >= settled, hasNewText(), !isLoading(sight) { return .ready }
+            if sight.at < Self.limit, still < Self.patience { return .wait }
+            guard sight.isOnItsWay || isLoading(sight) else { return .unchanged }
+            return sight.at < Self.limit ? .wait : .loading
         }
         if sight.isBlank {
             filledAt = nil

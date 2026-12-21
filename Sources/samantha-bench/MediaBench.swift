@@ -86,7 +86,7 @@ enum MediaBench {
                         try await Task.sleep(for: .milliseconds(500))
                         return (talked, await player.heard())
                     }, talked: { $0.0 })
-                    let isDone = talked.trouble == nil && job.isDone(seen)
+                    let isDone = talked.trouble == nil && job.isDone(seen) && (scene != "browser" || talked.seconds < 45)
                     runs += 1
                     if isDone { (done, turns, best) = (done + 1, turns + talked.replies.count, best + job.best) }
                     seconds.append(talked.seconds)

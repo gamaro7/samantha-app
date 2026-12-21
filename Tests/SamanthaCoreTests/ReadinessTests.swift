@@ -2,7 +2,7 @@ import SamanthaCore
 import Testing
 
 @Suite struct ReadinessTests {
-    private struct Screen { let from: Double, before: Double, flatness: Double, isMoving: Bool, isLoading: Bool; var hasNewText = false }
+    private struct Screen { let from: Double, before: Double, flatness: Double, isMoving: Bool, isLoading: Bool; var hasNewText = false, isOnItsWay = false }
 
     private static func same(_ from: Double, loading: Bool = false) -> Screen { Screen(from: from, before: 0, flatness: 0, isMoving: false, isLoading: loading) }
     private static func slight(_ from: Double, newText: Bool = false) -> Screen {
@@ -10,6 +10,9 @@ import Testing
     }
 
     private static func blank(_ from: Double, loading: Bool = false) -> Screen { Screen(from: from, before: 0.95, flatness: 0.96, isMoving: false, isLoading: loading) }
+    private static func onItsWay(_ from: Double, before: Double = 0) -> Screen {
+        Screen(from: from, before: before, flatness: 0.4, isMoving: false, isLoading: false, hasNewText: true, isOnItsWay: true)
+    }
     private static func full(_ from: Double, moving: Bool = false, loading: Bool = false) -> Screen {
         Screen(from: from, before: 0.6, flatness: 0.4, isMoving: moving, isLoading: loading)
     }
@@ -19,7 +22,7 @@ import Testing
         for at in stride(from: 0.0, through: 20_000, by: 100) {
             let index = screens.lastIndex { $0.from <= at }!, now = screens[index]
             let verdict = readiness.judge(
-                .init(at: at, fromBefore: now.before, fromLast: now.isMoving || last != nil && last != now.from && now.before > 0.04 ? 0.5 : 0, flatness: now.flatness),
+                .init(at: at, fromBefore: now.before, fromLast: now.isMoving || last != nil && last != now.from && now.before > 0.04 ? 0.5 : 0, flatness: now.flatness, isOnItsWay: now.isOnItsWay),
                 hasNewText: { now.hasNewText }, isLoading: { _ in now.isLoading })
             if verdict != .wait { return (verdict, at) }
             last = now.from
@@ -54,8 +57,22 @@ import Testing
         #expect(ends(.maybe, [Self.slight(0)]).verdict == .ready)
     }
 
+    @Test func whatShowsBeforeThePageOnItsWayIsNotThePage() {
+        #expect(ends(.sure, [Self.onItsWay(0), Self.full(6_000)]) == (.ready, 6_500), "The blank tab stays until the site answers")
+        #expect(ends(.sure, [Self.onItsWay(0, before: 1), Self.full(4_000)]) == (.ready, 4_500), "The browser came forward, still without the page")
+        #expect(ends(.sure, [Self.onItsWay(0)]) == (.loading, 10_000))
+        #expect(ends(.sure, [Self.onItsWay(0), Self.same(6_000), Self.full(6_600)]) == (.ready, 7_100), "It came, and the browser hasn't drawn it yet")
+    }
+
+    @Test func aSmallThingThatKeepsMovingDoesNotHoldHerUp() {
+        var clock = Self.same(0)
+        clock = Screen(from: 0, before: clock.before, flatness: 0, isMoving: true, isLoading: false)
+        #expect(ends(.sure, [clock]) == (.unchanged, 10_000))
+    }
+
     @Test func aSearchThatShowsNothingIsToldAsUnchanged() {
         #expect(ends(.sure, [Self.same(0)]) == (.unchanged, 3_000))
         #expect(ends(.sure, [Self.same(0, loading: true), Self.full(7_000)]) == (.ready, 7_500))
+        #expect(ends(.sure, [Self.same(0, loading: true)]) == (.loading, 10_000))
     }
 }

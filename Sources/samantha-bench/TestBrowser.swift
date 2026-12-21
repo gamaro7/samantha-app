@@ -34,7 +34,11 @@ struct TestBrowser {
 
     var tabs: Int { max(Self.window(of: app)?.outsidePages.count { $0.subrole == "AXTabButton" } ?? 0, 1) }
     var looseTabs: Int { Self.window(of: app).map(Self.loose) ?? 0 }
-    var page: String? { Self.window(of: app)?.firstDescendant { $0.role == "AXWebArea" }?.value(kAXURLAttribute).map { "\($0)" } }
+    var page: String? { Self.window(of: app)?.outsidePages.first { $0.role == "AXWebArea" }?.value(kAXURLAttribute).map { "\($0)" } }
+
+    func isShowing(_ words: String) -> Bool {
+        Self.window(of: app)?.firstDescendant { $0.role == kAXStaticTextRole && ($0.value(kAXValueAttribute) as? String)?.contains(words) == true } != nil
+    }
 
     func press(_ combo: KeyCombo) async throws {
         guard NSWorkspace.shared.frontmostApplication == app else { throw BenchError("it isn't in front") }
@@ -53,6 +57,7 @@ struct TestBrowser {
         while let ours, Self.window(of: app) == ours { try await press(KeyCombo([.cmd], "w")) }
         if name != "Safari" || isAlone { app.terminate() }
         for _ in 0..<50 where !app.isTerminated && (name != "Safari" || isAlone) { try await Task.sleep(for: .milliseconds(100)) }
+        if name != "Safari", !app.isTerminated { app.forceTerminate() }
         profile.remove()
     }
 
