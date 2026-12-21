@@ -34,6 +34,7 @@ Without permissions:
   network   --connection claude|deepseek|openai                 the round trip to the AI and the connection's speed. Every test that uses an AI starts with it
   ribbon    [--frames 300] [--runs 3] [--long 20000]           ways to draw her ribbon, frame by frame, also with every core busy and over a long run
   states    [--frames 300] [--runs 3] [--long 20000]           ways to draw her other pill states, frame by frame, also with every core busy and over a long run
+  menubar   [--seconds 4] [--runs 3] [--rate 30] [--long 20000] ways to animate her menu bar icon, on a real icon, with the time macOS spends on the menu bar
   watch-traces [--runs 1000] [--seed 1] [--recorded FILE] [--show all]
                                                                 ways to notice that a watched window has finished, replayed over simulated runs or recorded ones
 
@@ -148,6 +149,7 @@ do {
     case "watch-traces": try await WatchTraceBench.run(options)
     case "ribbon": try RibbonBench.run(options)
     case "states": try StatesBench.run(options)
+    case "menubar": try await MenuBarBench.run(options)
     case "echo":
         CueWindow.open { cue in
             do {

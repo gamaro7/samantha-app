@@ -15,6 +15,7 @@ package struct Pill: Equatable {
     var question: Question?
     var number = 0
     var answerBy: Date?
+    var isAloud = true
 
     init(_ form: Band.Form, _ text: String, detail: String? = nil, button: Button? = nil, fraction: Double? = nil) {
         (self.form, self.text, self.detail, self.button, self.fraction) = (form, LiveText(final: text).withoutLastDot(), detail, button, fraction)
@@ -33,9 +34,9 @@ package struct Pill: Equatable {
         }
     }
 
-    package init(asking question: Question, number: Int = 0, answerBy: Date? = nil) {
+    package init(asking question: Question, number: Int = 0, answerBy: Date? = nil, isAloud: Bool = true) {
         self.init(.needsYou, question.text, detail: question.needsHand ? "A spoken yes isn’t enough for this" : nil)
-        (self.question, self.number, self.answerBy) = (question, number, answerBy)
+        (self.question, self.number, self.answerBy, self.isAloud) = (question, number, answerBy, isAloud)
     }
 
     init(_ notice: Session.Notice) {
@@ -55,12 +56,26 @@ package struct Pill: Equatable {
     var message: String? { form == .listening && !text.isEmpty ? nil : text.text }
 
     var waitsForYou: Bool { isTyping || question != nil || button != nil }
+
+    var mustShow: Bool {
+        if let question { return question.needsHand || !question.isReadWhole || !isAloud }
+        return isTyping || form == .problem || (button != nil && button != .unmute)
+    }
+
+    var leavesByItself: Bool { mustShow && question == nil && !isTyping }
+
+    private static let answerSeconds = Session.Waits().answer.milliseconds / 1_000
+
+    func timeLeft(at date: Date) -> Double { answerBy.map { min(1, max(0, $0.timeIntervalSince(date) / Self.answerSeconds)) } ?? 1 }
+
+    @MainActor static var isPressedByHer: Bool { NSApp.currentEvent?.cgEvent?.getIntegerValueField(.eventSourceUserData) == OwnInput.mark }
 }
 
 struct PillView: View {
     let pill: Pill
     let profile: Profile
     var side = HorizontalAlignment.center
+    var hangsAt: Double?
     var level: () -> Double = { 0.7 }
     var press: (Pill.Button) -> Void = { _ in }
     var type: (String?) -> Void = { _ in }
@@ -87,12 +102,12 @@ struct PillView: View {
             .padding(.init(top: size.space(8), leading: size.space(14), bottom: size.space(8), trailing: size.space(pill.button == nil && !pill.isTyping ? 18 : 10)))
             .frame(minHeight: size.space(48))
             .fixedSize(horizontal: false, vertical: true)
-            if let question = pill.question { QuestionView(question: question, answerBy: pill.answerBy, accent: accent, answer: { answer($0, pill.number) }).id(pill.number).transition(change) }
+            if let question = pill.question { QuestionView(pill: pill, question: question, accent: accent, answer: { answer($0, pill.number) }).id(pill.number).transition(change) }
         }
         .font(.system(size: size.text(15.5)))
         .modifier(Glass())
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.stage)) } action: { drew($0) }
-        .frame(maxWidth: size.space(480), alignment: Alignment(horizontal: side, vertical: .center))
+        .modifier(Seat(widest: size.space(480), side: side, hangsAt: hangsAt))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(profile.name)
     }
@@ -143,13 +158,12 @@ struct PillView: View {
     }
 }
 
-private struct QuestionView: View {
+struct QuestionView: View {
+    let pill: Pill
     let question: Question
-    let answerBy: Date?
     let accent: Color
     let answer: (Bool) -> Void
 
-    private static let answerTime = Session.Waits().answer.milliseconds / 1_000
     @Environment(\.colorScheme) private var scheme
     @Environment(\.pillSize) private var size
 
@@ -172,10 +186,9 @@ private struct QuestionView: View {
                 button(question.no, false).background(.primary.opacity(0.11), in: .rect(cornerRadius: size.space(11)))
                 button(question.yes, true).foregroundStyle(scheme == .dark ? .black : .white).background(accent, in: .rect(cornerRadius: size.space(11)))
             }
-            TimelineView(.animation(minimumInterval: 1 / 30, paused: answerBy == nil)) { timeline in
-                let left = answerBy.map { min(1, max(0, $0.timeIntervalSince(timeline.date) / Self.answerTime)) } ?? 1
+            TimelineView(.animation(minimumInterval: 1 / 30, paused: pill.answerBy == nil)) { timeline in
                 Capsule().fill(.primary.opacity(0.14)).frame(height: 3)
-                    .overlay { Capsule().fill(accent).scaleEffect(x: left, anchor: .leading) }
+                    .overlay { Capsule().fill(accent).scaleEffect(x: pill.timeLeft(at: timeline.date), anchor: .leading) }
                     .clipShape(.capsule)
             }
             .accessibilityHidden(true)
@@ -185,7 +198,7 @@ private struct QuestionView: View {
 
     private func button(_ title: String, _ yes: Bool) -> some View {
         Button {
-            guard NSApp.currentEvent?.cgEvent?.getIntegerValueField(.eventSourceUserData) != OwnInput.mark else { return }
+            guard !Pill.isPressedByHer else { return }
             answer(yes)
         } label: {
             Text(title).fontWeight(.medium).lineLimit(1).frame(maxWidth: .infinity, minHeight: size.space(36)).contentShape(.rect)
@@ -194,7 +207,7 @@ private struct QuestionView: View {
     }
 }
 
-private struct PillButton: ButtonStyle {
+struct PillButton: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.pillSize) private var size
 
@@ -209,6 +222,37 @@ private struct PillButton: ButtonStyle {
             .opacity(isEnabled ? 1 : 0.5)
             .contentShape(.capsule)
     }
+}
+
+private struct Seat: ViewModifier {
+    let widest: Double
+    let side: HorizontalAlignment
+    let hangsAt: Double?
+
+    func body(content: Content) -> some View {
+        if let hangsAt { Hang(at: hangsAt, widest: widest) { content } } else { content.frame(maxWidth: widest, alignment: Alignment(horizontal: side, vertical: .center)) }
+    }
+}
+
+struct Hang: Layout {
+    let at: Double
+    let widest: Double
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? widest
+        return CGSize(width: width, height: subviews.map { $0.sizeThatFits(room(width)).height }.max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for subview in subviews {
+            let size = subview.sizeThatFits(room(bounds.width))
+            subview.place(at: CGPoint(x: bounds.minX + Self.start(of: size.width, under: at, in: bounds.width), y: bounds.minY), proposal: ProposedViewSize(size))
+        }
+    }
+
+    private func room(_ width: Double) -> ProposedViewSize { ProposedViewSize(width: min(widest, width), height: nil) }
+
+    static func start(of width: Double, under at: Double, in room: Double) -> Double { max(0, min(at - width / 2, room - width)) }
 }
 
 extension EnvironmentValues {

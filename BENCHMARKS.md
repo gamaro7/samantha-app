@@ -62,6 +62,7 @@
 | An app that says what is under a spot 0, 10, 25, 120 or 600 ms late, or never: the click lands, a click on Delete asks first, and she waits no longer than it needs | 22 of 22, 2026-12-21. A click takes 120, 147, 183, 312 and 800 ms |
 | A message written and sent in one step: she says that it went, and the same text isn't typed or sent again for that request | 7 of 7, 2026-12-21 |
 | Your click on a button of her pill does what the button says, tried on Dismiss | 1 of 1, 2026-12-21 |
+| With only the menu bar icon: a download shows no pill, a problem drops under the icon and goes back by itself, the open menu takes over from it, and Dismiss works for your click in both places but not for hers in the menu | 7 of 7, 2026-12-22, v1.3.0 |
 | A button that moved in the list: its old number names the new one and presses nothing, the new number works | 3 of 3, 2026-12-21, v1.1.5 |
 | `write` into the dummy app, clipboard intact | 10 of 10, intact each time |
 | Esc twice stops her, nothing stays pressed, her Esc never reaches the app | 50 of 50 each |
@@ -272,6 +273,17 @@ With every core busy, the smooth outlines take 0.67 and 1.54 ms. After 20,000 pi
 
 A typical frame takes 0.13 to 0.15 ms with the smooth fade and 0.08 to 0.10 ms in steps. With every core busy the worst is 0.55 ms. Drawing the seven in turn for 20,000 frames, a frame takes 0.14 ms at the end as at the start, and memory grew 0.06 MB. Zero, 1 × 1 and 4000 × 1800 point areas, held still or at 0, −12.3 s and 1e9 s, and voice levels of 0, 1, −3, 7 and not a number draw without a crash.
 
+**How her menu bar icon moves,** 2026-12-22: `menubar`, a real icon at 30 frames a second, 4 s a way in each of 3 runs. Handing each drawn frame to a layer inside the icon was chosen. Processor time in percent of one core, lowest and highest run, against a budget of 5% for her:
+
+| | Hers | WindowServer and Control Center |
+|---|---|---|
+| Still icon | 0.18 to 0.20 | 35.8 to 39.2 |
+| Each frame as a layer's picture | 1.49 to 1.52 | 41.7 to 47.2 |
+| Each frame as the button's image | 4.25 to 4.33 | 51.0 to 60.0 |
+| A SwiftUI view in the button | 98.2 to 98.7 | 58.2 to 60.0 |
+
+With every core busy the layer drew 120 of 120 frames. After 20,000 frames a frame takes 0.14 ms, as in the first thousand, and memory did not grow.
+
 **How only the drawn pill takes a click while it waits for you,** 2026-12-21: macOS lets a click through a window's clear part only if the window's mouse setting was never touched. Your click on the clear part reached the app under it 3 of 3 times with the setting untouched, 0 of 3 with it set to take clicks, and 0 of 3 with it set to ignore clicks and then to take them. So the window is cut down to the drawn pill instead.
 
 **How her click waits for her pill to let it through,** 2026-12-21: her click by position on Delete while her pill asks, 10 clicks a way in each of 3 runs. macOS takes a moment to act on the setting that lets clicks through the pill. Waiting until macOS no longer finds the pill at its middle was chosen, and she waits the same way when the pill takes clicks again.
@@ -404,6 +416,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `requests [--show all]` | Your own history on this Mac |
 | `ribbon [--frames 300] [--runs 3] [--long 20000]` | |
 | `states [--frames 300] [--runs 3] [--long 20000]` | |
+| `menubar [--seconds 4] [--runs 3] [--rate 30] [--long 20000]` | |
 
 - **`wake`** says each profile's wake phrase 100 times, alone or before a request, and counts it caught when the whole sentence wakes her. `accents` and `more-accents` are ten macOS voices each of other languages reading English, and `more-accents` is kept out of tuning. `far` is 20 dB quieter with half a second of room echo. `talk` puts the call 4 s into people talking `--below` dB quieter, and `chat` a short pause after a sentence to someone else in the same voice. Both count it only if she wakes within 2 s of its end and stays awake. `--names invented` uses five made-up profiles with no learned spellings, kept out of tuning: a long name, a short one, one with an accent, a phrase with no greeting, and a name in another alphabet, spoken as "Olga". `--calls` says how many calls each gets, spread over the voices. `--save` keeps what was heard near or far and `--texts` checks it again, so a change to the matching is compared on the same transcripts.
 - **`falsewakes`** listens to 8 hours of LibriSpeech, then to 192 greetings to 64 other names, such as "Hey Amanda", 30 mentions of the profiles' names that are not calls, and 300 sentences that quote a call, such as "I said hey Samantha to her". In 120 of those the quoted call is 4 dB louder. `--room talk` plays all but the books over people talking 10 dB quieter.
@@ -427,5 +440,6 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 - **`hits`** asks a running app what is under random spots of its window, without clicking, and compares its first answer and her settled one with its answer 0.6 s later. A control stands in for a plain group it is drawn in, when the app keeps naming the group.
 - **`ribbon`** draws her turning ribbon at the pill's size and the setup panel's, at 2x, three ways: an empty canvas, strokes a segment at a time with a blurred glow, and filled outlines with a smooth fade. Then it draws the outlines with every core busy, 20,000 pill frames in a row while watching memory, and odd sizes and times.
 - **`states`** draws her seven other shapes at the pill's size, at 2x, four ways: an empty canvas, one stroke of each centre line, strokes a segment at a time with their own width and brightness, and filled outlines with a smooth fade. Then it draws the outlines with every core busy, 20,000 frames going through the shapes in turn while watching memory, and odd sizes, times and voice levels.
+- **`menubar`** puts a real icon in the menu bar and moves it four ways: not at all, as the button's image, as the picture of a layer, and as a SwiftUI view. It counts her processor time, and that of WindowServer and Control Center, which draw the menu bar. Then it moves the layer with every core busy, and draws 20,000 frames in a row while watching memory.
 - **`requests`** reads every request you spoke to her, from her history on this Mac, and prints each one the safety gate reads as only a question, with no permission to act. `--show all` prints every request with how it is read. Nothing leaves the Mac.
 - **`searching`** measures how she knows that results are ready. `--record FILE` makes one search in each of 15 apps and sites, in throwaway browser profiles where it can, and writes down every tenth of a second how much of the window changed, how flat its new part is, how much text it holds and whether the app says it is loading. No picture or text is kept. `--replay FILES` runs every way of waiting on such recordings, and touches nothing. `--live` has her do the steps and the waiting herself in 16 other apps and sites, and checks what was there when she went on. `--proxy PORT` sends Chrome and Brave through a local proxy, to slow or cut the connection, `--hangs` marks a recording whose results never come, and `--tag` names the conditions.

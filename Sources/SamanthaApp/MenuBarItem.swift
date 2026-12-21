@@ -1,58 +1,116 @@
 import AppKit
 import SamanthaCore
+import SwiftUI
 
 @MainActor
-final class MenuBarItem: NSObject, NSMenuDelegate {
+package final class MenuBarItem: NSObject, NSMenuDelegate {
+    private static let framesPerSecond = 30.0
+    private static let headWidth = 300.0
+
     private let model: AppModel
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    private let moving = MovingIcon(frame: NSRect(origin: .zero, size: MenuBarIcon.size))
+    private let menu = NSMenu()
+    private var look = MenuBarIcon.Look(nil), pill: Pill?, inMenu: Pill?, lastFromRight: Double?
+    private var accent = Accent("")
+    private var timer: Timer?
 
-    init(_ model: AppModel) {
+    package init(_ model: AppModel) {
         self.model = model
         super.init()
-        let menu = NSMenu()
         menu.delegate = self
         menu.autoenablesItems = false
         item.menu = menu
-        item.button?.imagePosition = .imageOnly
-        follow { [weak self] in self?.draw(model.status.profile, isMuted: model.isMuted, isAwake: model.status.state != .asleep) }
-    }
-
-    private func draw(_ profile: Profile, isMuted: Bool, isAwake: Bool) {
-        item.button?.image = Self.icon(Accent(profile.accentColor), isMuted: isMuted, isFilled: isAwake && !isMuted)
-        item.button?.setAccessibilityLabel("\(profile.name), \(model.microphone)")
-        item.button?.toolTip = "\(profile.name): \(model.microphone)"
-    }
-
-    static func icon(_ accent: Accent, isMuted: Bool, isFilled: Bool) -> NSImage {
-        let image = NSImage(size: NSSize(width: 24, height: 18), flipped: true) { area in
-            var ink = NSColor.black
-            if isFilled {
-                let isDark = NSAppearance.currentDrawing().bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-                let shade = isDark ? accent.onDark : accent.onLight
-                NSColor(srgbRed: shade.red, green: shade.green, blue: shade.blue, alpha: 1).setFill()
-                NSBezierPath(roundedRect: area, xRadius: 5, yRadius: 5).fill()
-                ink = isDark ? NSColor(white: 0, alpha: 0.85) : .white
-            }
-            let look = Ribbon.Look(thin: 1.1, thick: 1.3, tall: 2.2, depth: 0.25), reach = Ribbon.reach(look)
-            if let cg = NSGraphicsContext.current?.cgContext {
-                Ribbon.paint(Ribbon.shapes(at: nil, in: CGRect(x: 2 - reach, y: 0, width: 20 + 2 * reach, height: 18), look: look), in: cg, ink: ink.cgColor, ground: nil)
-            }
-            if isMuted {
-                let strike = NSBezierPath()
-                strike.move(to: NSPoint(x: 6, y: 16))
-                strike.line(to: NSPoint(x: 18, y: 2))
-                ink.setStroke()
-                strike.lineWidth = 1.9
-                strike.lineCapStyle = .round
-                strike.stroke()
-            }
-            return true
+        if let button = item.button {
+            button.imagePosition = .imageOnly
+            moving.setFrameOrigin(NSPoint(x: (button.bounds.width - moving.frame.width) / 2, y: (button.bounds.height - moving.frame.height) / 2))
+            button.addSubview(moving)
         }
-        image.isTemplate = !isFilled
-        return image
+        moving.changedLook = { [weak self] in self?.draw() }
+        model.iconFromRight = { [weak self] in self?.findFromRight() }
+        follow { [weak self] in self?.update() }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.update() }
+        }
     }
 
-    func menuNeedsUpdate(_ menu: NSMenu) {
+    private var isStill: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+
+    private func update() {
+        let isAwake = model.status.state != .asleep, name = model.status.profile.name, isAlone = model.preferences.values.isMenuBarOnly
+        pill = isAlone ? model.pill : nil
+        accent = Accent(model.status.profile.accentColor)
+        look = MenuBarIcon.Look(pill, isAwake: isAwake, isMuted: model.isMuted, at: .now)
+        let title = isAlone ? "\(model.doing), \(model.microphone)" : "\(name), \(model.microphone)"
+        item.button?.setAccessibilityLabel(title)
+        item.button?.toolTip = title
+        if let inMenu, inMenu.question != nil, pill?.question == nil || pill?.number != inMenu.number { menu.cancelTracking() }
+        let isSettled = pill.map(model.isPutAway) ?? false, rate = isStill || isSettled ? 1 : Self.framesPerSecond
+        let isMoving = look.moves && !isSettled && (!isStill || pill?.question != nil)
+        if !isMoving || timer?.timeInterval != 1 / rate {
+            timer?.invalidate()
+            timer = nil
+        }
+        if isMoving, timer == nil {
+            let new = Timer(timeInterval: 1 / rate, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.draw() } }
+            RunLoop.main.add(new, forMode: .common)
+            timer = new
+        }
+        draw()
+    }
+
+    private func draw() {
+        guard let button = item.button else { return }
+        guard timer != nil else {
+            moving.layer?.contents = nil
+            button.image = MenuBarIcon.image(look, accent)
+            return
+        }
+        if button.image !== MenuBarIcon.room { button.image = MenuBarIcon.room }
+        if let pill, pill.question != nil { look.count = pill.timeLeft(at: .now) }
+        let isDark = button.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        let seconds = isStill ? nil : Date.now.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3_600)
+        moving.layer?.contents = MenuBarIcon.bitmap(look, accent, isDark: isDark, at: seconds, level: model.meter.level, scale: button.window.map { Double($0.backingScaleFactor) } ?? 2)
+    }
+
+    private func findFromRight() -> Double? {
+        guard let button = item.button, let window = button.window, let screen = window.screen else { return lastFromRight }
+        let middle = Double(window.convertToScreen(button.convert(button.bounds, to: nil)).midX)
+        let notch = screen.auxiliaryTopLeftArea.flatMap { left in screen.auxiliaryTopRightArea.map { Double(left.maxX)...Double(max(left.maxX, $0.minX)) } }
+        lastFromRight = Self.fromRight(middle, of: screen.frame, notch: notch) ?? lastFromRight
+        return lastFromRight
+    }
+
+    static func fromRight(_ middle: Double, of screen: NSRect, notch: ClosedRange<Double>?) -> Double? {
+        screen.minX < middle && middle < screen.maxX && notch?.contains(middle) != true ? screen.maxX - middle : nil
+    }
+
+    package func menuWillOpen(_ menu: NSMenu) { model.isMenuOpen = true }
+
+    package func menuDidClose(_ menu: NSMenu) {
+        if let inMenu, inMenu.leavesByItself { model.putAway(inMenu) }
+        inMenu = nil
+        model.isMenuOpen = false
+    }
+
+    private func addHead(to menu: NSMenu) {
+        guard let pill, let head = MenuHead(pill: pill, accentHex: model.status.profile.accentColor, press: { [model, menu] in
+            menu.cancelTracking()
+            model.press($0)
+        }, answer: { [model, menu] in
+            menu.cancelTracking()
+            model.answer($0, to: $1)
+        }) else { return }
+        inMenu = pill
+        let host = NSHostingView(rootView: head.frame(width: Self.headWidth, alignment: .leading))
+        host.frame = NSRect(origin: .zero, size: host.fittingSize)
+        let top = NSMenuItem()
+        top.view = host
+        menu.addItem(top)
+        menu.addItem(.separator())
+    }
+
+    package func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         func add(_ title: String, key: String = "", in menu: NSMenu = menu, _ act: (() -> Void)? = nil) -> NSMenuItem {
             let item = MenuAction(title, key, act)
@@ -60,6 +118,7 @@ final class MenuBarItem: NSObject, NSMenuDelegate {
             return item
         }
         let model = model
+        addHead(to: menu)
         if !SetupWindow.isDone {
             _ = add("Finish setting up…") { model.openSetup() }
             menu.addItem(.separator())
@@ -104,4 +163,57 @@ final class MenuAction: NSMenuItem {
     required init(coder: NSCoder) { fatalError("Menus are made in code") }
 
     @objc private func run() { act?() }
+}
+
+private final class MovingIcon: NSView {
+    var changedLook: () -> Void = {}
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        autoresizingMask = [.minXMargin, .maxXMargin, .minYMargin, .maxYMargin]
+    }
+
+    required init?(coder: NSCoder) { fatalError("Views are made in code") }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        changedLook()
+    }
+}
+
+struct MenuHead: View {
+    private static let inset = 16.0
+
+    let pill: Pill
+    let accentHex: String
+    let press: (Pill.Button) -> Void
+    let answer: (Bool, Int) -> Void
+    @Environment(\.colorScheme) private var scheme
+
+    init?(pill: Pill, accentHex: String, press: @escaping (Pill.Button) -> Void = { _ in }, answer: @escaping (Bool, Int) -> Void = { _, _ in }) {
+        guard pill.form != .thinking, !pill.text.isEmpty else { return nil }
+        (self.pill, self.accentHex, self.press, self.answer) = (pill, accentHex, press, answer)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(pill.text.text).fontWeight(pill.waitsForYou ? .semibold : .regular)
+                if let detail = pill.detail { Text(detail).font(.system(size: 12)).foregroundStyle(.secondary) }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, Self.inset)
+            if let question = pill.question {
+                QuestionView(pill: pill, question: question, accent: Color(profile: accentHex, scheme), answer: { answer($0, pill.number) }).padding(.horizontal, Self.inset - 10)
+            } else if let button = pill.button {
+                Button(button.rawValue) { if !Pill.isPressedByHer { press(button) } }.buttonStyle(PillButton()).padding(.horizontal, Self.inset)
+            }
+        }
+        .font(.system(size: 13))
+        .padding(.vertical, 6)
+        .environment(\.pillSize, .small)
+    }
 }

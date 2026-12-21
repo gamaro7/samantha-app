@@ -218,6 +218,166 @@ private let builtIn = BuiltInProfiles.folder
     }
 }
 
+@MainActor @Suite struct MenuBarOnlyTests {
+    private static let message = Question("Send this to Amy in Messages?", detail: "Running late.", yes: "Send", no: "Don’t send")
+    private static let long = Question("Send this to Amy in Messages?", detail: String(repeating: "very late ", count: 40), yes: "Send", no: "Don’t send")
+    private static let erase = Question("Delete “Taxes”?", yes: "Delete", no: "Keep it", needsHand: true)
+    private static let accent = Accent("#D73B23")
+
+    private func alone() throws -> AppModel {
+        let name = "samantha test \(UUID().uuidString)", store = try #require(UserDefaults(suiteName: name))
+        defer { store.removePersistentDomain(forName: name) }
+        return AppModel(try ProfileStore(builtIn: builtIn), Preferences(store))
+    }
+
+    @Test func onlyTheIconMovesUntilThePillIsChosen() throws {
+        #expect(try alone().preferences.values.isMenuBarOnly)
+        #expect(Preferences.read(Data(#"{"pillPlace": "bottomLeft"}"#.utf8))?.isMenuBarOnly == true)
+        #expect(Preferences.read(Data(#"{"isMenuBarOnly": false}"#.utf8))?.isMenuBarOnly == false)
+    }
+
+    @Test func onlyWhatTheIconAndHerVoiceCannotSayComesOut() {
+        let out = [
+            Pill.typing, Pill(asking: Self.erase), Pill(asking: Self.long), Pill(asking: Self.message, isAloud: false), Pill(.problem, "My voice didn’t load"),
+            AppModel.Problem.notAllowed(.microphone).pill, AppModel.Problem.noMicrophone.pill, AppModel.Problem.shortcutTaken.pill, AppModel.Problem.downloadStopped.pill, Pill(Session.limitReached),
+        ]
+        let kept = [
+            Pill(hearing: LiveText()), Pill(hearing: LiveText(final: "Search")), Pill(.thinking, "Thinking"), Pill(.acting, "Opening Safari"), Pill(.speaking, "Done"),
+            Pill(.paused, "Paused"), Pill(asking: Self.message), Pill(.muted, "Microphone off", button: .unmute), Pill(.acting, "Downloading", fraction: 0.4),
+        ]
+        for pill in out { #expect(pill.mustShow, "\(pill.text.text)") }
+        for pill in kept { #expect(!pill.mustShow, "\(pill.text.text)") }
+        for pill in out.prefix(4) { #expect(!pill.leavesByItself, "\(pill.text.text) waits for the user") }
+        for pill in out.dropFirst(4) { #expect(pill.leavesByItself, "\(pill.text.text)") }
+    }
+
+    @Test func aProblemComesOutOnceAndLeavesItsDot() throws {
+        let model = try alone()
+        #expect(model.floating == nil)
+        model.download = .init(done: 212_000_000, total: 920_000_000, hearing: 0)
+        #expect(model.pill != nil && model.floating == nil, "The icon counts a download by itself")
+        model.download = nil
+        model.problem = .shortcutTaken
+        let pill = try #require(model.floating)
+        model.putAway(pill)
+        model.forgetWhatIsOver()
+        #expect(model.floating == nil && model.pill == pill, "It went back in, and the menu still has it")
+        #expect(MenuBarIcon.Look(model.pill, isAwake: false, isMuted: false, at: .now).hasDot)
+        model.problem = .diskFull(gigabytes: 2)
+        #expect(model.floating != nil, "Another problem comes out")
+        model.forgetWhatIsOver()
+        model.problem = .shortcutTaken
+        #expect(model.floating == pill, "The same problem comes out again once it had gone")
+        model.preferences.values.isMenuBarOnly = false
+        model.putAway(pill)
+        #expect(model.floating == pill, "With the pill on, nothing is put away")
+    }
+
+    @Test func theOpenMenuTakesOverFromTheDrop() throws {
+        let model = try alone(), menu = NSMenu(), problem = AppModel.Problem.shortcutTaken.pill
+        model.problem = .shortcutTaken
+        #expect(model.floating == problem)
+        let item = MenuBarItem(model)
+        func open() {
+            item.menuNeedsUpdate(menu)
+            item.menuWillOpen(menu)
+        }
+        open()
+        #expect(model.floating == nil && model.pill == problem, "The menu shows it, so the drop doesn’t")
+        item.menuDidClose(menu)
+        #expect(model.isPutAway(problem) && model.floating == nil, "It was seen in the menu")
+        open()
+        model.problem = .diskFull(gigabytes: 2)
+        #expect(model.floating == nil)
+        item.menuDidClose(menu)
+        #expect(model.floating == AppModel.Problem.diskFull(gigabytes: 2).pill, "What the menu didn’t show comes out once it is closed")
+    }
+
+    @Test func itGoesBackIntoTheIconByItselfButAQuestionStays() async throws {
+        NSApplication.shared.setActivationPolicy(.accessory)
+        NSApp.finishLaunching()
+        let model = try alone(), window = PillWindow(model), problem = AppModel.Problem.shortcutTaken.pill
+        window.stay = .milliseconds(150)
+        model.problem = .shortcutTaken
+        for _ in 0..<100 where !model.isPutAway(problem) { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(model.isPutAway(problem) && model.floating == nil)
+        for pill in [Pill(asking: Self.erase), .typing] {
+            window.update(pill)
+            try await Task.sleep(for: .milliseconds(400))
+            #expect(!model.isPutAway(pill) && window.panel.isVisible, "\(pill.text.text)")
+        }
+        window.update(nil)
+    }
+
+    @Test func itHangsUnderTheIconAndStaysOnTheScreen() {
+        let usable = NSRect(x: 0, y: 70, width: 1512, height: 874), margin = PillWindow.margin
+        for icon in [40.0, 700, 1300, 1500, 1512] {
+            let frame = PillWindow.frame(under: icon, in: usable, below: 944), drawn = frame.insetBy(dx: margin, dy: margin)
+            #expect(usable.contains(drawn) && drawn.maxY == usable.maxY - PillWindow.gap, "\(icon)")
+            for width in [120.0, 340] {
+                let left = drawn.minX + Hang.start(of: width, under: icon - drawn.minX, in: drawn.width)
+                let middle = min(max(icon, usable.minX + PillWindow.gap + width / 2), usable.maxX - PillWindow.gap - width / 2)
+                #expect(abs(left + width / 2 - middle) < 0.001, "\(width) wide under \(icon)")
+            }
+        }
+        let whole = NSRect(x: 0, y: 0, width: 1512, height: 982)
+        #expect(PillWindow.frame(under: 1300, in: whole, below: 944) == PillWindow.frame(under: 1300, in: usable, below: 944), "In full screen it comes from the top edge")
+    }
+
+    @Test func anIconNobodyCanSeeHasNoPlace() {
+        let screen = NSRect(x: 0, y: 0, width: 1512, height: 982), notch = 663.0...849.0
+        #expect(MenuBarItem.fromRight(1300, of: screen, notch: notch) == 212)
+        for hidden in [700.0, -40, 1600] { #expect(MenuBarItem.fromRight(hidden, of: screen, notch: notch) == nil, "\(hidden)") }
+        #expect(MenuBarItem.fromRight(700, of: screen, notch: nil) == 812)
+    }
+
+    @Test func theIconSaysWhatThePillWould() {
+        func look(_ pill: Pill?, awake: Bool = true, muted: Bool = false) -> MenuBarIcon.Look { MenuBarIcon.Look(pill, isAwake: awake, isMuted: muted, at: .now) }
+        #expect(look(nil, awake: false) == MenuBarIcon.Look(nil))
+        #expect(look(nil, awake: false, muted: true) == MenuBarIcon.Look(.muted))
+        #expect(look(Pill(.thinking, "Thinking")) == MenuBarIcon.Look(.thinking, isFilled: true))
+        #expect(look(Pill(.acting, "Working"), muted: true) == MenuBarIcon.Look(.acting), "Colour means the microphone is on")
+        #expect(look(Pill(.acting, "Downloading", fraction: 0.23), awake: false) == MenuBarIcon.Look(.acting, count: 0.23))
+        #expect(look(Pill(asking: Self.message)) == MenuBarIcon.Look(.needsYou, isFilled: true, count: 1))
+        #expect(look(Pill(asking: Self.erase)).hasDot && look(AppModel.Problem.noMicrophone.pill).hasDot && !look(.typing).hasDot)
+        let half = look(Pill(asking: Self.message, answerBy: .now + 10)).count ?? 0
+        #expect(abs(half - 0.5) < 0.01)
+    }
+
+    private func pixels(_ look: MenuBarIcon.Look, at seconds: Double?, isDark: Bool = false) throws -> [UInt8] {
+        let image = try #require(MenuBarIcon.bitmap(look, Self.accent, isDark: isDark, at: seconds, level: 0.7))
+        return Array(try #require(image.dataProvider?.data) as Data)
+    }
+
+    @Test func everyIconIsDrawnInsideItsRoomAndLooksLikeNoOther() throws {
+        let looks = [nil] + Band.Form.allCases.map(Optional.some)
+        var seen: [[UInt8]] = []
+        for form in looks {
+            for isFilled in [false, true] {
+                let look = MenuBarIcon.Look(form, isFilled: isFilled), still = try pixels(look, at: nil)
+                #expect(still.contains { $0 != 0 } && (form == .thinking || !seen.contains(still)), "\(String(describing: form)) \(isFilled)")
+                seen.append(still)
+                #expect(try (pixels(look, at: 0.2) != pixels(look, at: 1.1)) == look.moves, "\(String(describing: form))")
+            }
+            for count in [nil, 0, 0.5, 1, 7, -1, .nan] as [Double?] {
+                for seconds in [nil, 0, 0.31, 2.2, 41.7, -12.3, 1e9] as [Double?] {
+                    let tile = CGRect(origin: .zero, size: MenuBarIcon.tile.size)
+                    for piece in MenuBarIcon.pieces(MenuBarIcon.Look(form, count: count), at: seconds, level: 1) {
+                        for spot in piece.spots { #expect(tile.contains(CGPoint(x: spot.x, y: spot.y)), "\(String(describing: form)) \(spot.x) \(spot.y)") }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test func theMenuRepeatsWhatThePillWouldSay() {
+        for pill in [Pill(.thinking, "Thinking"), Pill(hearing: LiveText()), .typing] { #expect(MenuHead(pill: pill, accentHex: "#D73B23") == nil) }
+        for pill in [Pill(.acting, "Opening Safari"), Pill(.speaking, "Done"), Pill(asking: Self.message), AppModel.Problem.shortcutTaken.pill] {
+            #expect(MenuHead(pill: pill, accentHex: "#D73B23") != nil, "\(pill.text.text)")
+        }
+    }
+}
+
 @MainActor @Suite struct PillPlaceTests {
     private let usable = NSRect(x: 0, y: 70, width: 1512, height: 874)
     private func drawn(_ place: PillPlace, in usable: NSRect, below notch: CGFloat = 944) -> NSRect {
@@ -252,6 +412,7 @@ private let builtIn = BuiltInProfiles.folder
         NSApp.finishLaunching()
         let model = AppModel(try ProfileStore(builtIn: builtIn)), saved = model.preferences.values
         defer { model.preferences.values = saved }
+        model.preferences.values.isMenuBarOnly = false
         let window = PillWindow(model)
         window.update(Pill(.thinking, "Thinking"))
         let whole = window.panel.frame

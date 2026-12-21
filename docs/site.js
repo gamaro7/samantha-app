@@ -97,14 +97,42 @@ const inkOf=el=>(getComputedStyle(el).color.match(/[\d.]+/g)||[0,0,0]).slice(0,3
 function shape(el,form,t){const c=surface(el,68,30);if(!c)return;const groups=strand(form,still.matches?null:t),dy=CENTRE_SHIFT[form]||0;
  c.translate(0,dy);paint(c,groups,{ink:inkOf(el)})}
 function readying(el,t){const c=surface(el,170,72);if(c)paint(c,ribbon(still.matches?null:t,[.67,0,168.66,72],READY),{ink:CREAM,glow:READY.glow,ground:FILM})}
-function menuIcon(el){const c=surface(el,24,18);if(!c)return;const ink=inkOf(el);paint(c,ribbon(null,[.8,0,22.4,18],MENU),{ink});
- if(el.dataset.icon==='muted'){c.strokeStyle=`rgb(${ink})`;c.lineWidth=1.9;c.lineCap='round';c.beginPath();c.moveTo(6,16);c.lineTo(18,2);c.stroke()}}
+const BAR={asleep:{f:'asleep'},awake:{f:'asleep',on:1},listening:{f:'listening',on:1},thinking:{f:'thinking',on:1},acting:{f:'acting',on:1},speaking:{f:'speaking',on:1},needs:{f:'needs',on:1,count:'left'},click:{f:'needs',on:1,count:'left',dot:1},
+ paused:{f:'paused',on:1},type:{f:'paused'},muted:{f:'muted'},problem:{f:'problem',on:1,dot:1},allow:{f:'problem',dot:1},retry:{f:'problem',dot:1},download:{f:'acting',count:.23},point:{f:'speaking',on:1}};
+const DROPS=['click','type','problem','allow','retry'],ANSWER_SECONDS=20;
+function barStrand(f,t,m){const T=t===null?.4:t,{sin,PI,exp}=Math,wave=h=>u=>[2.5+19*u,m+h(u)];
+ const line=(path,look,light,swell)=>{const l={thin:1.2,thick:1.3,ends:.45,turn:0,...look},pts=band(path,l,T,light,swell);
+  pts.forEach((p,i)=>{p.level=level((light?light(i/l.n):l.bright??1)*(.72+.28*p.front))});return[pts,false]};
+ if(f==='asleep'||f==='muted')return ribbon(null,[.8,m-9,22.4,18],MENU);
+ if(f==='thinking')return ribbon(t,[.8,m-9,22.4,18],{...MENU,floor:.6});
+ if(f==='listening'){const lv=t===null?STILL_LEVEL:.55+.3*sin(t*2.1)*sin(t*.7);
+  return[line(wave(u=>sin(PI*u)*(4.6*sin(u*17+T*4.5)+1.9*sin(u*24-T*6))*(.3+.75*lv)),{twist:2.6,turn:1.4,n:56})]}
+ if(f==='speaking')return[line(wave(u=>sin(PI*u)*6.8*sin(u*8-T*5)*(.75+.25*sin(T*2.3))),{twist:2.2,turn:-2.4,n:48})];
+ if(f==='needs')return[line(wave(u=>-7.2*exp(-((u-.5)**2)/.017)*(.85+.15*sin(T*2.6))),{twist:2.6,turn:2.6,n:56})];
+ if(f==='acting'){const k=t===null?1:Math.min(1,((T*.7)%1)*1.5),e=6+8.6*k,hit=smooth(.85,1,k);
+  return[line(flat(2.5,e,m),{twist:.9,turn:-1.4,n:24}),[solid(poly([[e-3.4,m-3.4],[e,m],[e-3.4,m+3.4]]),{n:14,w:2,ends:.6}),false],
+   [solid(u=>[19.4+2.1*Math.cos(2*PI*u),m+2.1*sin(2*PI*u)],{n:24,w:1.5+.7*hit,closed:true,bright:.7+.3*hit}),true]]}
+ if(f==='paused'){const breath=t===null?1:cycle(t,PAUSED_BREATH_SECONDS),away=.7*(1-breath),look={twist:.5,n:20,thin:1.3,thick:1.1,ends:.7,bright:.65+.35*breath};
+  return[line(flat(2.7-away,10.2-away,m),look),line(flat(13.8+away,21.3+away,m),look)]}
+ const pulse=t===null?1:cycle(t,PROBLEM_PULSE_SECONDS),near=u=>pulse*exp(-(((u-.5)/.2)**2));
+ return[line(poly([[2.5,m],[8,m],[10,m-4.6],[14,m+4.6],[16,m],[21.5,m]]),{twist:1.6,n:60,thin:1.1,thick:1},u=>.78+.22*near(u),u=>1+.15*near(u))]}
+const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
+function barIcon(el,now){const c=surface(el,28,22);if(!c)return;
+ const s=BAR[el.dataset.bar],t=still.matches?null:now,dark=R.dataset.look==='dark',tile=s.on?rgb(SW[P[who].c][+dark]):null,plain=inkOf(el),ink=tile?(dark?[20,16,14]:[255,255,255]):plain;
+ const bar=(width,alpha)=>{c.fillStyle=`rgba(${ink},${alpha})`;c.beginPath();c.roundRect(3,13.4,width,2.2,1.1);c.fill()};
+ c.translate(2,2);
+ if(tile){c.fillStyle=`rgb(${tile})`;c.beginPath();c.roundRect(0,0,24,18,5);c.fill()}
+ paint(c,barStrand(s.f,t,s.count?(s.f==='needs'?10:7):9),{ink,ground:tile});
+ if(s.f==='muted'){c.strokeStyle=`rgb(${ink})`;c.lineWidth=1.9;c.lineCap='round';c.beginPath();c.moveTo(6,16);c.lineTo(18,2);c.stroke()}
+ if(s.count){bar(18,.32);bar(Math.max(2.2,18*(s.count==='left'?(t===null?.64:1-(t%ANSWER_SECONDS)/ANSWER_SECONDS):s.count)),1)}
+ if(s.dot){c.globalCompositeOperation='destination-out';c.beginPath();c.arc(22.4,1.6,4.6,0,7);c.fill();c.globalCompositeOperation='source-over';
+  c.fillStyle=`rgb(${plain})`;c.beginPath();c.arc(22.4,1.6,3.2,0,7);c.fill()}}
 
 const mark='<canvas aria-hidden="true"></canvas>';
-const icon=muted=>`<canvas data-icon="${muted?'muted':''}" aria-hidden="true"></canvas>`;
+const icon=k=>`<canvas data-bar="${k}" aria-hidden="true"></canvas>`;
 const shapes=()=>[['listening','Listening','Quick ripples that follow your voice'],['thinking','Thinking','A ribbon, turning'],['acting','Acting','An arrow reaching its target'],['speaking','Speaking','A slow, full swell'],['needs','Needs you','One raised point'],['paused','Paused','A gap'],['muted','Muted','Struck through'],['problem','Problem','A break']].map(x=>`<div><canvas data-l="${x[0]}" aria-hidden="true"></canvas><b>${x[1]}</b><span>${x[2]}</span></div>`).join('');
 function drawLines(t){$$('canvas[data-l]').forEach(e=>shape(e,e.dataset.l,'still' in e.dataset?null:t));
- $$('.ready canvas').forEach(e=>readying(e,t));$$('canvas[data-icon]').forEach(menuIcon)}
+ $$('.ready canvas').forEach(e=>readying(e,t));$$('canvas[data-bar]').forEach(e=>barIcon(e,t))}
 function tick(draw){const t0=performance.now();
  const frame=now=>{draw(still.matches?.4:(now-t0)/1000);requestAnimationFrame(frame)};requestAnimationFrame(frame)}
 
@@ -151,6 +179,10 @@ const S={
  download:{l:'Downloading',f:'acting',st:'is getting ready',notReady:1,h:()=>row('Downloading my ears and voice<small>212 of 920 MB, once only</small><div class="count" style="width:260px;height:5px;margin-top:5px"><i style="width:23%"></i></div>'),w:()=>'If setup is closed before the download ends, the pill shows it. Then “Getting ready” shows while they load, the first time only.'},
  point:{l:'Pointing',f:'speaking',st:'is speaking',awake:1,h:()=>row('It’s the Search button, on the right'),w:()=>{const[s]=she();return`When you ask how to do something, ${s} rings the place instead of clicking, and says in the pill what to do. The marks float above every app, let clicks through, and clear at your next request or after 45 seconds.`}}};
 
+const head=k=>{const box=document.createElement('div');box.innerHTML=S[k].h();const words=box.querySelector('.txt'),part=q=>box.querySelector(q)?.outerHTML??'';
+ return ['asleep','thinking','type'].includes(k)?'':`<div class="head"><span>${DROPS.includes(k)||S[k].f==='needs'?`<b>${words.innerHTML}</b>`:words.innerHTML}</span>${part('.more')}${part('.top>.b')}</div>`};
+const scene=text=>{const[top,...tiles]=text.split('|').map(x=>x.split(':'));return`<svg class="hills" viewBox="0 250 1000 350" preserveAspectRatio="none"><use href="#hills"/></svg><div class="menubar"><b>Safari</b><span class="hide">File</span><span class="hide">Edit</span><div class="r"><span class="mic">${icon(top[0])}</span><span>Sat 14:20</span></div></div>`
+ +(DROPS.includes(top[0])?`<div class="pill small">${S[top[0]].h()}</div>`:'')+`<div class="glyphs">${tiles.map(([k,words])=>`<div>${icon(k)}<span>${words??S[k].l}</span></div>`).join('')}</div>`};
 const sw=(on,l)=>`<button class="sw" role="switch" aria-checked="${on}" aria-label="${l}"></button>`;
 const r=(t,s,v)=>`<div><span>${t}${s?`<small>${s}</small>`:''}</span>${v}</div>`,g=(...x)=>`<div class="group">${x.join('')}</div>`;
 const val=t=>`<span class="val">${t}</span>`,pop=t=>`<span class="val pop">${t}</span>`,ok=t=>`<span class="ok">✓ ${t}</span>`;
@@ -169,12 +201,27 @@ const LESSONS=[['text Amy','use WhatsApp','Taught 19 Dec 2026'],['my list','the 
 function help(inSettings){const p=P[who],[s,o,his]=she(),S1=cap(s);
  return sh(`Talking to ${p.n}`)+g(hr('wave',`Say “${p.w}”`,`Then ask in English, in your own words. ${p.n} listens until you pause.`),hr('keys','Or press ⌃⌥ Space','Tap to talk, hold while you speak, or tap twice to type. While muted, a tap types.'),hr('moon',`Say “Goodbye ${p.n}”`,`${S1} goes back to sleep, and also sleeps after a minute of quiet.`),hr('bolt','Instant commands','Said on their own, “scroll down”, “open Safari” or “new tab” happen at once on this Mac. Anything more goes to your AI.'))
  +sh(`While ${s} works`)+g(hr('hand','Say “Stop”, or press Esc twice',`${S1} stops whatever ${s} is doing. While ${s} is busy, Esc only goes to ${o}.`),hr('shield',`${S1} asks first`,'Deleting, paying and every message wait for your yes.'),hr('bulb',`Teach ${o}`,`Say “Remember that my list is the Shopping note in Notes”. Settings, Learned shows what ${s} knows.`))
- +g(hr('lock','Your voice stays on this Mac',`Your words go to your AI as text, with the app in front and ${his} notes. During a task, the screen goes too. Settings, Privacy lists it all.`),hr('clock',`${S1} remembers`,`Ask “What did I tell Amy yesterday?” and ${s} looks it up. History, in the menu bar, shows it all. Clear it, or forget any note.`),hr('bar',`Find ${o} in the menu bar`,`Mute ${o}, type a request, or open Settings.`))
+ +g(hr('lock','Your voice stays on this Mac',`Your words go to your AI as text, with the app in front and ${his} notes. During a task, the screen goes too. Settings, Privacy lists it all.`),hr('clock',`${S1} remembers`,`Ask “What did I tell Amy yesterday?” and ${s} looks it up. History, in the menu bar, shows it all. Clear it, or forget any note.`),hr('bar',`Find ${o} in the menu bar`,`The icon moves with what ${s} does. Click it to read the words, mute ${o}, type a request or open Settings. For a pill on the screen instead, turn off Menu bar only in Settings, General.`))
  +(inSettings?g(r('More help','Every voice command, setup, AI choices and privacy, on GitHub','<span class="lnk">Open the guide</span>')):'')}
 const PLACES=['Top left','Top center','Top right','Bottom left','Bottom center','Bottom right'],SIZES=['Small','Large'];
-const places=(size='large')=>`<svg class="hills" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMax slice"><use href="#hills"/></svg><div class="menubar"><b>Finder</b><span class="hide">File</span><span class="hide">Edit</span><span class="hide">View</span><div class="r"><span class="mic on">${icon(false)}</span><span>Sat 14:20</span></div></div>`
+const places=(size='large')=>`<svg class="hills" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMax slice"><use href="#hills"/></svg><div class="menubar"><b>Finder</b><span class="hide">File</span><span class="hide">Edit</span><span class="hide">View</span><div class="r"><span class="mic">${icon('awake')}</span><span>Sat 14:20</span></div></div>`
  +PLACES.map(()=>`<div class="pill ${size}"><div class="top"><canvas data-l="speaking" data-still aria-hidden="true"></canvas><div class="txt">I’ll be here</div></div></div>`).join('');
-const pillRows=()=>sh('Pill')+g(r('Position',`Where ${she()[0]} shows on the screen you are using`,pop('Top center')),r('Size','',pop('Large')));
+const layout={place:'Top center',size:'Large',isBar:true},PLAYED=['listening','thinking','acting','speaking'];let played=0;
+const WIFI='<svg width="18" height="14" viewBox="0 0 18 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M1.5 5a11 11 0 0 1 15 0M4.3 8a7 7 0 0 1 9.4 0"/><circle cx="9" cy="11.4" r=".9" fill="currentColor"/></svg>';
+const BATTERY='<svg width="26" height="13" viewBox="0 0 26 13" fill="none" stroke="currentColor" aria-hidden="true"><rect x=".5" y=".5" width="22" height="12" rx="3.6" opacity=".5"/><rect x="2" y="2" width="15" height="9" rx="2.2" fill="currentColor" stroke="none"/><path d="M24.5 4.5v4" stroke-width="1.6" stroke-linecap="round" opacity=".5"/></svg>';
+const choice=(name,key,all)=>`<select data-layout="${key}" aria-label="${name}"${layout.isBar?' disabled':''}>${all.map(x=>`<option${x===layout[key]?' selected':''}>${x}</option>`).join('')}</select>`;
+const pillRows=()=>{const off=layout.isBar?' class="off"':'';return sh('Pill')+`<div class="group"><div class="pv"><div class="prev" role="img"></div></div>`
+ +r('Menu bar only','No pill. The icon moves, and a click shows the words',`<button class="sw" data-only role="switch" aria-checked="${layout.isBar}" aria-label="Menu bar only"></button>`)
+ +`<div${off}><span>Position<small>Where ${she()[0]} shows on the screen you are using</small></span>${choice('Position','place',PLACES)}</div><div${off}><span>Size</span>${choice('Size','size',SIZES)}</div></div>`};
+function seat(slot,pill,isDrop){const[y,x]=layout.place.split(' ');slot.style.alignItems=isDrop||y==='Top'?'flex-start':'flex-end';slot.style.justifyContent=isDrop?'flex-end':{left:'flex-start',center:'center',right:'flex-end'}[x];
+ pill.classList.toggle('small',isDrop||layout.size==='Small');pill.classList.toggle('drop',isDrop)}
+function drawPreviews(){const k=still.matches?'speaking':PLAYED[played%PLAYED.length],on=layout.isBar;
+ $$('.prev').forEach(e=>{
+  e.setAttribute('aria-label',on?'Preview: the menu bar icon, enlarged. No pill shows.':`Preview: the ${layout.size.toLowerCase()} pill at the ${layout.place.toLowerCase()} of a screen.`);
+  e.innerHTML=`<svg class="hills" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMax slice"><use href="#hills"/></svg><div class="scaled"><div class="menubar"><b>Safari</b><span class="hide">File</span><span class="hide">Edit</span><span class="hide">View</span><div class="r"><span class="mic">${icon(on?k:'awake')}</span>${WIFI}${BATTERY}<span>14:20</span></div></div><div class="app"><header><div class="lights"><i></i><i></i><i></i></div></header><div class="page"><div class="fake" style="width:70%"></div><div class="fake" style="width:88%"></div><div class="fake" style="width:50%"></div></div></div>${on?'':'<div class="slot"><div class="pill"></div></div>'}</div>`;
+  if(!on){const pill=e.querySelector('.pill');pill.innerHTML=k==='speaking'?row('I’ll be here'):S[k].h();pill.querySelector('canvas').dataset.l=k;seat(e.querySelector('.slot'),pill,false);return}
+  const box=e.getBoundingClientRect(),at=e.querySelector('.mic').getBoundingClientRect(),middle=at.left+at.width/2-box.left,left=Math.min(middle-56,box.width-120);
+  e.insertAdjacentHTML('beforeend',`<div class="loupe" style="left:${left}px;--at:${middle-left}px">${icon(k)}<span>${S[k].l}</span></div>`)})}
 const knows=()=>sh(`What ${she()[0]} knows`)+g(...LESSONS.map(([when,how,at])=>r(`“${when}”<br>${how}`,at,two(btn('Edit'),btn('Forget')))));
 const T={
  General:()=>g(r('Shortcut','Tap to talk, hold to push to talk, tap twice to type',pop('⌃⌥ Space')),r('Open at login','Starts again after you restart the Mac',sw(true,'Open at login')),r('Chimes',`When ${she()[0]} wakes, sleeps, asks or is stopped`,sw(true,'Chimes')))+pillRows()

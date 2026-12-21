@@ -29,11 +29,11 @@ package enum Pictures {
                 yes: "Send", no: "Don’t send")),
             .typing,
         ]
+        let icons = [MenuBarIcon.Look(nil), MenuBarIcon.Look(nil, isFilled: true), MenuBarIcon.Look(.muted)]
+            + pills.map { MenuBarIcon.Look($0, isAwake: $0.form != .muted, isMuted: false, at: .now) }.reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
         let sheet = VStack(spacing: 14) {
             HStack(spacing: 12) {
-                Image(nsImage: MenuBarItem.icon(Accent(profile.accentColor), isMuted: false, isFilled: false))
-                Image(nsImage: MenuBarItem.icon(Accent(profile.accentColor), isMuted: false, isFilled: true))
-                Image(nsImage: MenuBarItem.icon(Accent(profile.accentColor), isMuted: true, isFilled: false))
+                ForEach(icons.indices, id: \.self) { Image(nsImage: MenuBarIcon.image(icons[$0], Accent(profile.accentColor))) }
             }
             ForEach(pills.indices, id: \.self) { PillView(pill: pills[$0], profile: profile) }
         }
@@ -146,6 +146,35 @@ package enum Pictures {
             RoundedRectangle(cornerRadius: 16, style: .continuous).fill(glass).frame(width: 420, height: 52).padding(.bottom, 6)
         }
         .frame(width: 860, height: 480)
+        return onCoral(screen)
+    }
+
+    package static func menuBarOnly(_ profile: Profile) -> Data? {
+        let glass = Color.white.opacity(0.35), problem = Pill(Session.notice(for: URLError(.notConnectedToInternet))), middle = 128.0
+        func icon(_ look: MenuBarIcon.Look, _ scale: Double) -> some View { MovingLook(look: look, accent: profile.accentColor, isStill: true, scale: scale) }
+        let forms: [[Band.Form]] = [[.listening, .thinking, .acting, .speaking], [.needsYou, .paused, .muted, .problem]]
+        let screen = VStack(spacing: PillWindow.gap) {
+            glass.frame(height: 26)
+                .overlay(alignment: .trailing) { icon(MenuBarIcon.Look(problem, isAwake: true, isMuted: false, at: .now), 1).padding(.trailing, middle - MenuBarIcon.size.width / 2) }
+                .overlay(alignment: .trailing) { Text("14:20").font(.system(size: 13, weight: .medium)).padding(.trailing, 16) }
+            PillView(pill: problem, profile: profile, side: .trailing).environment(\.pillSize, .small).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .trailing).padding(.trailing, PillWindow.gap)
+            VStack(spacing: 20) {
+                ForEach(forms, id: \.self) { row in
+                    HStack(spacing: 20) {
+                        ForEach(row, id: \.self) { form in
+                            VStack(spacing: 6) {
+                                icon(MenuBarIcon.Look(form, isFilled: form != .muted), 3.4)
+                                Text(form.name).font(.system(size: 14, weight: .medium))
+                            }
+                            .frame(width: 150, height: 128)
+                            .background(.white.opacity(0.82), in: .rect(cornerRadius: 20))
+                        }
+                    }
+                }
+            }
+            .frame(maxHeight: .infinity)
+        }
+        .frame(width: 860, height: 460)
         return onCoral(screen)
     }
 

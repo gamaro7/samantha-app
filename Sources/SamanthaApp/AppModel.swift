@@ -51,6 +51,8 @@ package final class AppModel {
     private(set) var isTyping = false
     package var download: ModelStore.Progress?
     private var brief: Pill?
+    private var putAway: Pill?
+    var isMenuOpen = false
     private var isSlow = false
     var trial: WakeTrial?
     var isReady: Bool { parts != nil }
@@ -75,7 +77,7 @@ package final class AppModel {
     @ObservationIgnored private var monitor: InputMonitor?
     let spent = Spent()
     let ai = AISettings()
-    let preferences = Preferences()
+    let preferences: Preferences
     let updates = Updates()
     let history = History(folder: OwnData.history)
     let recall = Recall(file: OwnData.memories)
@@ -83,11 +85,14 @@ package final class AppModel {
     private(set) var pastChanged = 0
     @ObservationIgnored var openSettings: (SettingsPane?) -> Void = { _ in }
     @ObservationIgnored var openSetup: () -> Void = {}
+    @ObservationIgnored var iconFromRight: () -> Double? = { nil }
     @ObservationIgnored var openHistory: (HistoryTab) -> Void = { _ in }
     @ObservationIgnored private var keys: Shortcut?
 
-    package init(_ store: ProfileStore) {
-        self.store = store
+    package convenience init(_ store: ProfileStore) { self.init(store, Preferences()) }
+
+    init(_ store: ProfileStore, _ preferences: Preferences) {
+        (self.store, self.preferences) = (store, preferences)
         known = Known(store.profiles)
         let saved = UserDefaults.standard.string(forKey: "profile") ?? ProfileStore.standard
         status = Session.Status(profile: store[saved] ?? store.profiles[0])
@@ -142,7 +147,7 @@ package final class AppModel {
             if keys?.use(new.shortcut) == false { problem = .shortcutTaken } else if problem == .shortcutTaken { problem = nil }
             monitor?.hers = new.shortcut.press
         }
-        if (new.pillPlace, new.pillSize) != (old.pillPlace, old.pillSize) { show(Pill(.speaking, "I’ll be here"), for: .seconds(3)) }
+        if (new.pillPlace, new.pillSize, new.isMenuBarOnly) != (old.pillPlace, old.pillSize, old.isMenuBarOnly) { show(Pill(.speaking, "I’ll be here"), for: .seconds(3)) }
         guard let parts else { return }
         let habits = preferences.habits(profiles)
         if new.historyDays != old.historyDays { Task { await keepHistory() } }
@@ -547,7 +552,7 @@ package final class AppModel {
 
     var pill: Pill? {
         if isTyping { return .typing }
-        if status.state == .needsYou, let question = status.question { return Pill(asking: question, number: status.questions, answerBy: status.answerBy) }
+        if status.state == .needsYou, let question = status.question { return Pill(asking: question, number: status.questions, answerBy: status.answerBy, isAloud: status.isAskingAloud) }
         let isBusy = [.thinking, .acting, .speaking].contains(status.state)
         if let problem, !isBusy { return problem.pill }
         if let download, !isSettingUp {
@@ -559,6 +564,19 @@ package final class AppModel {
         if let notice = status.notice { return Pill(notice) }
         if let brief, !isBusy { return brief }
         return Pill(status, isSlow: isSlow)
+    }
+
+    var floating: Pill? {
+        guard preferences.values.isMenuBarOnly else { return pill }
+        return pill.flatMap { $0.mustShow && !isMenuOpen && !isPutAway($0) ? $0 : nil }
+    }
+
+    func isPutAway(_ pill: Pill) -> Bool { pill == putAway }
+
+    func putAway(_ pill: Pill) { putAway = pill }
+
+    func forgetWhatIsOver() {
+        if let putAway, ![problem?.pill, status.notice.map { Pill($0) }, brief].contains(putAway) { self.putAway = nil }
     }
 
     var doing: String {

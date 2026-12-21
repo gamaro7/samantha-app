@@ -25,7 +25,7 @@ Commit with your GitHub noreply address. The scan refuses any other.
 | Folder | What it holds |
 |---|---|
 | `Sources/Samantha` | The app's launcher, which starts `SamanthaApp` |
-| `Sources/SamanthaApp` | The menu bar, the pill, setup, Settings and History |
+| `Sources/SamanthaApp` | The menu bar and its moving icon, the pill, setup, Settings and History |
 | `Sources/SamanthaCore` | Commands, the safety gate, profiles and the rules for what she may do |
 | `Sources/SamanthaSpeech` | Listening with Parakeet, speaking with Kokoro, the audio engine and the model downloads |
 | `Sources/samantha-voice` | The small helper her voice runs in |
@@ -49,5 +49,6 @@ Commit with your GitHub noreply address. The scan refuses any other.
 - **Thinking.** The AI gets the request, the screen and the conversation, and answers with tool calls: find, read, press, type, select, slide, scroll, drag, open, use a menu, arrange a window, write to another app, point, look back in history, learn, set a goal, or ignore talk meant for someone else. The instructions and tools come first in every request, so the providers can cache them and each step costs less.
 - **Acting.** Every action, including instant commands, passes `SafetyGate` before it happens. Clicks and keys reach the app through macOS, as if you made them. Her own input is marked, so she can tell it from yours.
 - **Waiting.** After a step she watches the window until it has changed and settled, for up to 10 seconds, before the next one. The AI is told when nothing changed, or when something is still loading.
+- **Showing.** Every state has a shape, drawn twice: for the pill in `Band` and `Ribbon`, and for the size of a menu bar icon in `MenuBarIcon`. A new state needs both. The icon is what people see from the start, and `Pill.mustShow` decides what drops out of it. The pill shows everything, once **Menu bar only** is turned off.
 - **Speaking.** Kokoro speaks each sentence as soon as the AI writes it, in a separate helper process, `samantha-voice`, so a problem with the voice can't take the app down. If the helper stops, the app starts it again and the Mac's own voice fills in.
 - **Files.** The speech models are pinned by commit and checked by SHA-256 as they download, into `~/Library/Application Support/Samantha/Models`. History, notes, what she learned and your own profiles live beside them in `~/Library/Application Support/Samantha`. Core ML keeps compiled models in `~/Library/Caches`, under the app's bundle identifier and the helper's name. **Delete my data** removes all of it.

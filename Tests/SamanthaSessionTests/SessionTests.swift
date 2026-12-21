@@ -1036,6 +1036,7 @@ private struct Stage {
         await stage.hear("Click send.")
         await stage.until("a question") { await stage.log.questions == ["Really?"] }
         await stage.until("a chime") { await stage.log.chimes.contains(.question) }
+        #expect(await stage.log.status?.isAskingAloud == false, "A question about the user's own instant command only shows")
         return stage
     }
 
@@ -1270,6 +1271,7 @@ private struct Stage {
         await stage.hear("Hey Samantha, make two notes")
         await stage.until("she reads the question") { await stage.mouth.sentences == ["Really?"] }
         #expect(await stage.log.status?.answerBy == nil, "The countdown waits for her to read it")
+        #expect(await stage.log.status?.isAskingAloud == true)
         await stage.session.voice(.began("Really?"))
         try? await Task.sleep(for: .milliseconds(600))
         #expect(await stage.log.status?.question != nil, "Reading for longer than the wait doesn't use it up")

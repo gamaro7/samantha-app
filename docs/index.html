@@ -23,9 +23,9 @@
 
 <header class="hero">
   <div class="menubar" aria-hidden="true"><b>Finder</b><span class="hide">File</span><span class="hide">Edit</span><span class="hide">View</span><span class="hide">Go</span>
-    <div class="r"><span class="mic on"></span><span>Sat 14:20</span></div></div>
-  <figure role="img" aria-label="Her pill, floating at the top of the screen under the menu bar, as she says: You have two meetings left, Theodore. Nothing scary. Her ribbon is lit in the menu bar.">
-    <div class="pill" inert aria-hidden="true" data-pill="speaking"></div>
+    <div class="r"><span class="mic" id="here"></span><span>Sat 14:20</span></div></div>
+  <figure role="img" aria-label="Her icon in the menu bar, enlarged, moving as she listens, thinks, acts and speaks.">
+    <div class="loupe" id="hero" inert aria-hidden="true"></div>
   </figure>
   <div class="intro">
     <h1>Samantha</h1>
@@ -50,14 +50,8 @@
       <p>Or press <kbd>⌃⌥ Space</kbd>: tap or hold to talk, tap twice to type. Talk over her to interrupt.</p>
       <p>When you talk to someone else, she usually stays quiet.</p>
     </div>
-    <figure role="img" aria-label="Four states of her pill. Listening, with your words appearing as you say them. Thinking. Speaking, with her reply. Typing, with a field that says Ask Samantha.">
-      <div class="screen" inert aria-hidden="true">
-        <svg class="hills" viewBox="0 250 1000 350" preserveAspectRatio="none" aria-hidden="true"><use href="#hills"/></svg>
-        <div class="pill" data-pill="listening"></div>
-        <div class="pill" data-pill="thinking"></div>
-        <div class="pill" data-pill="speaking"></div>
-        <div class="pill" data-pill="type"></div>
-      </div>
+    <figure role="img" aria-label="A field to type in, which says Ask Samantha, has dropped from her menu bar icon. Below, the icon enlarged while she listens and while she speaks.">
+      <div class="screen barred" inert aria-hidden="true" data-scene="type|listening|speaking"></div>
     </figure>
   </div>
 </section>
@@ -72,16 +66,15 @@
         <p>Ask how, and she points instead.</p>
       </div>
     </div>
-    <figure role="img" aria-label="A Safari window on a train booking page. Samantha has drawn a ring around the Search button, and her pill says: It’s the Search button, on the right">
+    <figure role="img" aria-label="A Safari window on a train booking page. Samantha has drawn a ring around the Search button, and her menu bar icon moves as she says: It’s the Search button, on the right">
       <div class="desk" data-s="point" inert aria-hidden="true">
         <svg class="hills" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><use href="#hills"/></svg>
         <div class="menubar"><b>Safari</b><span class="hide">File</span><span class="hide">Edit</span><span class="hide">View</span>
-          <div class="r"><span class="mic on"></span><span>Sat 14:20</span></div></div>
+          <div class="r"><span class="mic" data-bar-state="point"></span><span>Sat 14:20</span></div></div>
         <div class="app"><header><div class="lights"><i></i><i></i><i></i></div><div class="url">trains.example.com</div></header>
           <div class="page"><h3>Where to?</h3>
             <div class="srch"><span>Rome to Florence, Friday</span><em>Search<b class="ring"></b></em></div>
             <div class="fake" style="width:72%"></div><div class="fake" style="width:88%"></div><div class="fake" style="width:54%"></div></div></div>
-        <div class="slot"><div class="pill" data-pill="point"></div></div>
       </div>
     </figure>
   </div>
@@ -94,12 +87,8 @@
       <p>Use the mouse or keyboard and she pauses. Say “continue”, or tell her in your own words what to do next. “Stop” ends it.</p>
       <p>In Settings you can make her ask before every action, keep her to one app, slow her down, or set a daily limit for your AI.</p>
     </div>
-    <figure role="img" aria-label="Two states of her pill during a task. Working: Pressing Search. Then paused: Paused. Say “continue”.">
-      <div class="screen" inert aria-hidden="true">
-        <svg class="hills" viewBox="0 250 1000 350" preserveAspectRatio="none" aria-hidden="true"><use href="#hills"/></svg>
-        <div class="pill" data-pill="acting"></div>
-        <div class="pill" data-pill="paused"></div>
-      </div>
+    <figure role="img" aria-label="Her menu bar icon during a task, enlarged. An arrow reaching its target while she is pressing Search, then a gap in the line while she is paused.">
+      <div class="screen barred" inert aria-hidden="true" data-scene="acting|acting:Pressing Search|paused"></div>
     </figure>
   </div>
 </section>
@@ -110,12 +99,9 @@
       <h2 id="asks">She asks first</h2>
       <p>She does what you ask. When you say “send it”, that is the yes. Any other message waits for your yes: she reads it to you first, and sends nothing after a no. Deleting and paying need a click, not just a word.</p>
     </div>
-    <figure role="img" aria-label="Two questions in her pill. Send this to Amy in Messages? It shows the message, Running ten minutes late. Start without me, with Don’t send and Send buttons and a bar counting down 20 seconds. Delete Budget 2025.xlsx? A spoken yes isn’t enough for this, with Keep it and Delete buttons.">
-      <div class="screen" inert aria-hidden="true">
-        <svg class="hills" viewBox="0 250 1000 350" preserveAspectRatio="none" aria-hidden="true"><use href="#hills"/></svg>
-        <div class="pill" data-pill="needs"></div>
-        <div class="pill" data-pill="click"></div>
-      </div>
+    <figure role="img" aria-label="Two questions. Delete Budget 2025.xlsx? A spoken yes isn’t enough for this, with Keep it and Delete buttons, in a small pill that dropped from her menu bar icon. And in her menu: Send this to Amy in Messages? It shows the message, Running ten minutes late. Start without me, with Don’t send and Send buttons and a bar counting down 20 seconds.">
+      <div class="screen barred" inert aria-hidden="true" data-scene="click"></div>
+      <div class="menu asking" inert aria-hidden="true" data-head="needs"></div>
     </figure>
   </div>
 </section>
@@ -151,11 +137,24 @@
   </div>
 </section>
 
-<section class="sec" aria-labelledby="place">
+<section class="sec" aria-labelledby="bar">
   <div class="in split">
     <div class="copy">
-      <h2 id="place">Where you want her</h2>
-      <p>Her pill, the small bar that shows what she is doing, floats at the top center of your screen. Settings can move it to any corner or the bottom center, and make it smaller.</p>
+      <h2 id="bar">She lives in your menu bar</h2>
+      <p>Her icon moves with what she does. It ripples while you talk, turns while she thinks, shows an arrow while she acts and swells while she speaks. A click shows the words.</p>
+      <p>When the icon and her voice aren’t enough, a small pill drops out of it. A problem slips back in after a few seconds, and leaves a dot.</p>
+    </div>
+    <figure role="img" aria-label="A menu bar with her icon, a broken line with a dot. A small pill has dropped from it: No internet. Instant commands still work, with a Dismiss button. Below, her icon enlarged in four states: listening, thinking, acting and speaking.">
+      <div class="screen barred" inert aria-hidden="true" data-scene="problem|listening|thinking|acting|speaking"></div>
+    </figure>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="place">
+  <div class="in split flip">
+    <div class="copy">
+      <h2 id="place">Or where you want her</h2>
+      <p>Would you rather see her words as she hears and says them? Turn off Menu bar only in Settings, and her pill, a small bar, floats at the top center of your screen. Move it to any corner or the bottom center, or make it smaller, and a preview shows each choice.</p>
       <p>Clicks go through it to the app below, unless she is waiting for you.</p>
     </div>
     <figure role="img" aria-label="A Mac screen with her pill in all six places you can choose: top left, top center, top right, bottom left, bottom center and bottom right.">
@@ -165,7 +164,7 @@
 </section>
 
 <section class="sec" aria-labelledby="learns">
-  <div class="in split flip">
+  <div class="in split">
     <div class="copy">
       <h2 id="learns">She remembers and learns</h2>
       <p>She picks up where you left off, and looks things up in your history when you ask about earlier.</p>
@@ -249,7 +248,7 @@
   <div class="in every">
     <div class="copy">
       <h2 id="every">Every screen</h2>
-      <p>Her pill in every state, place and size, setup, settings, the menu and History, as built.</p>
+      <p>Her icon in every state, the pill in every place and size, setup, settings, the menu and History, as built.</p>
       <p><a href="mockups.html">See every screen</a></p>
     </div>
     <figure role="img" aria-label="Her line takes eight shapes: listening, thinking, acting, speaking, needs you, paused, muted and problem.">
@@ -277,7 +276,11 @@
 $$('[data-pill]').forEach(e=>{const[state,k]=e.dataset.pill.split(' ');e.innerHTML=S[state].h(k);e.querySelector('canvas').dataset.l=S[state].f;if(k)e.style.setProperty('--acc',`var(--c-${k})`)});
 const fills={who:whoCards,perms:setupPermissions,help:()=>help(false),shapes,places,knows};
 $$('[data-fill]').forEach(e=>e.innerHTML=fills[e.dataset.fill]());
-$$('.mic').forEach(e=>e.innerHTML=icon(false));
+$$('[data-bar-state]').forEach(e=>e.innerHTML=icon(e.dataset.barState));
+$$('[data-scene]').forEach(e=>{e.innerHTML=scene(e.dataset.scene);const line=e.querySelector('.pill canvas');if(line)line.dataset.l=S[e.dataset.scene.split('|')[0]].f});
+$$('[data-head]').forEach(e=>e.innerHTML=head(e.dataset.head));
+const playHero=()=>{const k=still.matches?'speaking':PLAYED[played++%PLAYED.length];$('#here').innerHTML=icon(k);$('#hero').innerHTML=icon(k)+`<span>${S[k].l}</span>`};
+playHero();setInterval(()=>{if(!still.matches)playHero()},2800);
 const owner=location.hostname.match(/^([a-z0-9-]+)\.github\.io$/i),repo=location.pathname.split('/')[1];
 if(owner&&repo)$$('a[data-gh]').forEach(a=>{const path=a.dataset.gh;a.href=`https://github.com/${owner[1]}/${path.startsWith('../')?path.slice(3):repo+path}`});
 tick(drawLines);

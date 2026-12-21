@@ -13,6 +13,7 @@ package enum Band {
         var thick: Double
         var ends = 0.35
         var bright = 1.0
+        var depth = 0.5
     }
 
     struct Solid: Sendable {
@@ -84,7 +85,7 @@ package enum Band {
         Ribbon.paint(shapes(form, at: seconds, level: level, in: area), in: context, ink: ink, ground: ground)
     }
 
-    private typealias Curve = (Double) -> CGPoint
+    typealias Curve = (Double) -> CGPoint
 
     private static func unitPieces(_ form: Form, at seconds: Double?, level: Double) -> [([Ribbon.Spot], Bool)] {
         let t = seconds ?? still, voice = seconds == nil ? stillLevel : min(1, max(0, level.isFinite ? level : stillLevel))
@@ -131,19 +132,19 @@ package enum Band {
         }
     }
 
-    private static func cycle(_ t: Double, _ seconds: Double) -> Double { (1 - cos(2 * .pi * t / seconds)) / 2 }
+    static func cycle(_ t: Double, _ seconds: Double) -> Double { (1 - cos(2 * .pi * t / seconds)) / 2 }
 
-    private static func band(_ curve: Curve, _ strand: Strand, at t: Double, bright: ((Double) -> Double)? = nil, swell: (Double) -> Double = { _ in 1 }) -> [Ribbon.Spot] {
+    static func band(_ curve: Curve, _ strand: Strand, at t: Double, bright: ((Double) -> Double)? = nil, swell: (Double) -> Double = { _ in 1 }) -> [Ribbon.Spot] {
         let spin = strand.turn == 0 ? 0 : 2 * .pi * t / strand.turn
         return (0...strand.points).map { i in
             let u = Double(i) / Double(strand.points), point = curve(u)
             let face = abs(cos(strand.twist * (2 * u - 1) + spin)), taper = strand.ends + (1 - strand.ends) * sin(.pi * u).squareRoot()
             return Ribbon.Spot(x: point.x, y: point.y, front: face, width: (strand.thin + strand.thick * pow(face, 1.5)) * taper * swell(u),
-                               level: Ribbon.level((bright?(u) ?? strand.bright) * (0.5 + 0.5 * face)))
+                               level: Ribbon.level((bright?(u) ?? strand.bright) * (1 - strand.depth + strand.depth * face)))
         }
     }
 
-    private static func solid(_ curve: Curve, _ solid: Solid, isClosed: Bool = false, bright: Double = 1) -> [Ribbon.Spot] {
+    static func solid(_ curve: Curve, _ solid: Solid, isClosed: Bool = false, bright: Double = 1) -> [Ribbon.Spot] {
         (0...(isClosed ? solid.points - 1 : solid.points)).map { i in
             let u = Double(i) / Double(solid.points), point = curve(u)
             let taper = isClosed ? 1 : solid.ends + (1 - solid.ends) * sin(.pi * u).squareRoot()
@@ -151,11 +152,11 @@ package enum Band {
         }
     }
 
-    private static func line(_ from: CGPoint, _ to: CGPoint) -> Curve {
+    static func line(_ from: CGPoint, _ to: CGPoint) -> Curve {
         { u in CGPoint(x: from.x + (to.x - from.x) * u, y: from.y + (to.y - from.y) * u) }
     }
 
-    private static func polyline(_ corners: [CGPoint]) -> Curve {
+    static func polyline(_ corners: [CGPoint]) -> Curve {
         let lengths = zip(corners, corners.dropFirst()).map { hypot($1.x - $0.x, $1.y - $0.y) }, total = lengths.reduce(0, +)
         return { u in
             var left = u * total

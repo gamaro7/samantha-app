@@ -100,6 +100,10 @@ enum EndToEnd {
         return true
     }
 
+    private static func turnPill(on isOn: Bool) {
+        UserDefaults.standard.set(isOn ? Data(#"{"isMenuBarOnly": false}"#.utf8) : nil, forKey: "preferences")
+    }
+
     static func clickByHand(at point: CGPoint) {
         for type in [CGEventType.leftMouseDown, .leftMouseUp] {
             CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)?.post(tap: .cghidEventTap)
@@ -540,6 +544,8 @@ enum EndToEnd {
             try await fixture.front()
             await fixture.tell("clear")
             let home = fixtureRoot.element(kAXMainWindowAttribute)?.frame?.origin
+            Self.turnPill(on: true)
+            defer { Self.turnPill(on: false) }
             let model = AppModel(try Stage.store())
             model.download = ModelStore.Progress(done: 212_000_000, total: 920_000_000, hearing: 0)
             let pill = PillWindow(model), felt = Felt(by: "Samantha")
@@ -566,6 +572,8 @@ enum EndToEnd {
             try await fixture.front()
             await fixture.tell("clear")
             let home = fixtureRoot.element(kAXMainWindowAttribute)?.frame?.origin
+            Self.turnPill(on: true)
+            defer { Self.turnPill(on: false) }
             let model = AppModel(try Stage.store()), felt = Felt(by: "Samantha")
             model.download = ModelStore.Progress(done: 212_000_000, total: 920_000_000, hearing: 0)
             let pill = PillWindow(model)
@@ -611,6 +619,68 @@ enum EndToEnd {
                 check("your click on Dismiss does what the button says", model.problem == nil, "Dismiss \(dismiss)")
             } else {
                 check("the Dismiss button is on screen", false, "\(String(describing: pillWindow()))")
+            }
+            model.problem = nil
+            try await Task.sleep(for: .milliseconds(600))
+        }
+
+        await section("With only the menu bar icon, a problem drops from it and the menu keeps it") {
+            try await fixture.front()
+            let model = AppModel(try Stage.store()), item = MenuBarItem(model), pill = PillWindow(model)
+            defer { withExtendedLifetime((item, pill)) {} }
+            func button(_ name: String) -> CGRect? { own.firstDescendant { $0.role == "AXButton" && $0.label == name }?.frame }
+            func icon() -> CGRect? { own.element("AXExtrasMenuBar")?.firstDescendant { $0.role == "AXMenuBarItem" }?.frame }
+            func dismissInMenu() -> CGRect? { own.element("AXExtrasMenuBar")?.firstDescendant { $0.role == "AXButton" && $0.label == "Dismiss" && $0.frame?.isEmpty == false }?.frame }
+            func middle(_ frame: CGRect) -> CGPoint { CGPoint(x: frame.midX, y: frame.midY) }
+            model.download = ModelStore.Progress(done: 212_000_000, total: 920_000_000, hearing: 0)
+            try await Task.sleep(for: .milliseconds(800))
+            check("a download shows no pill", drawnPill() == nil, "\(String(describing: drawnPill()))")
+            model.download = nil
+            model.problem = .noMicrophone
+            try await Task.sleep(for: .milliseconds(900))
+            if let icon = icon(), let drop = drawnPill(), let dismiss = button("Dismiss") {
+                check("the drop hangs under the icon", drop.minX <= icon.midX && icon.midX <= drop.maxX && drop.minY >= icon.midY && drop.minY < icon.maxY + 30, "icon \(icon), drop \(drop)")
+                Self.clickByHand(at: middle(dismiss))
+                try await Task.sleep(for: .milliseconds(600))
+                check("your click on its Dismiss ends the problem", model.problem == nil && drawnPill() == nil, "\(String(describing: drawnPill()))")
+            } else {
+                check("the icon and its drop are on screen", false, "icon \(String(describing: icon())), drop \(String(describing: drawnPill()))")
+            }
+            CGEvent(mouseEventSource: CGEventSource(stateID: .hidSystemState), mouseType: .mouseMoved, mouseCursorPosition: CGPoint(x: 300, y: 600), mouseButton: .left)?.post(tap: .cghidEventTap)
+            model.problem = .noMicrophone
+            try await Task.sleep(for: .seconds(9.5))
+            check("the drop goes back into the icon by itself", drawnPill() == nil && model.problem == .noMicrophone, "\(String(describing: drawnPill()))")
+            model.problem = nil
+            try await Task.sleep(for: .milliseconds(200))
+            model.problem = .noMicrophone
+            try await Task.sleep(for: .milliseconds(900))
+            if let icon = icon() {
+                let before = drawnPill()
+                Self.clickByHand(at: middle(icon))
+                try await Task.sleep(for: .milliseconds(900))
+                if let dismiss = dismissInMenu() {
+                    check("the open menu takes over from the drop", before != nil && drawnPill() == nil, "\(String(describing: before)), then \(String(describing: drawnPill()))")
+                    let source = CGEventSource(stateID: .hidSystemState)
+                    for type in [CGEventType.leftMouseDown, .leftMouseUp] {
+                        let event = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: middle(dismiss), mouseButton: .left)
+                        event?.setIntegerValueField(.eventSourceUserData, value: OwnInput.mark)
+                        event?.post(tap: .cghidEventTap)
+                        try await Task.sleep(for: .milliseconds(80))
+                    }
+                    try await Task.sleep(for: .milliseconds(400))
+                    check("her click on Dismiss in the menu does nothing", model.problem == .noMicrophone)
+                    if dismissInMenu() == nil {
+                        Self.clickByHand(at: middle(icon))
+                        try await Task.sleep(for: .milliseconds(900))
+                    }
+                    if let dismiss = dismissInMenu() { Self.clickByHand(at: middle(dismiss)) }
+                    try await Task.sleep(for: .milliseconds(600))
+                    check("your click on Dismiss in the menu ends the problem and closes the menu", model.problem == nil && dismissInMenu() == nil)
+                } else {
+                    check("the menu shows the problem with its Dismiss button", false)
+                    CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: true)?.post(tap: .cghidEventTap)
+                    CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: false)?.post(tap: .cghidEventTap)
+                }
             }
             model.problem = nil
             try await Task.sleep(for: .milliseconds(600))

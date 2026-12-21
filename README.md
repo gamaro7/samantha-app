@@ -55,7 +55,7 @@ Say **“Hey Samantha”** and ask: she answers out loud, works in your apps, an
 - **Your AI tools.** She writes to Claude Code, Codex, ChatGPT and more, and tells you their answer.
 - **She asks first.** Deleting, paying and other risky steps wait for your yes.
 - **She remembers and learns.** Notes of past conversations, your history, and how you like things done.
-- **Out of your way.** Her pill, the small bar that shows what she is doing, has six places on the screen and two sizes.
+- **Out of your way.** She lives in the menu bar, where her icon moves with what she does. Or give her a pill, a small bar on the screen, in six places and two sizes.
 - **Three characters.** Samantha, Jarvis and Alfred, or one you make.
 
 ## Install
@@ -102,7 +102,7 @@ Setup has five steps.
 4. **Your AI.** Choose one and paste its API key, or skip: instant commands work without it.
 5. **How to talk to her.** A short guide, kept under **Help** in the menu bar.
 
-She lives in the menu bar. Her icon fills with the character's colour while she is awake, and has a line through it while she is muted. The menu says what she is doing, and has **Go to sleep**, **Mute** (⌘M), **Type a request…** (⌘T), **Profile** to switch character, **History…** (⌘Y), **Settings…** (⌘,), **Help** and **Quit** (⌘Q). Opening Samantha again from Applications shows Settings too.
+She lives in the menu bar. Her icon fills with the character's colour while she is awake, and has a line through it while she is muted. It also [moves with what she does](#her-icon). The menu says what she is doing, and has **Go to sleep**, **Mute** (⌘M), **Type a request…** (⌘T), **Profile** to switch character, **History…** (⌘Y), **Settings…** (⌘,), **Help** and **Quit** (⌘Q). Opening Samantha again from Applications shows Settings too.
 
 ## Talking to her
 
@@ -122,7 +122,27 @@ She lives in the menu bar. Her icon fills with the character's colour while she 
 
 You don't need her name again until she sleeps. When what she hears is clearly meant for someone else, like your side of a phone call or the TV, she usually stays quiet and carries on with what she was doing, and it doesn't keep her awake. You usually don't need headphones either: with the echo cancellation built into macOS, you can talk over her. She can hear her name while other people talk, when you are louder than they are.
 
-**Her pill** is the small bar that shows what she hears, does and says. It floats on the screen you are using, close to the edge: below the menu bar at the top, above the Dock at the bottom. Settings, **General** sets where it sits and how big it is:
+### Her icon
+
+Her icon in the menu bar shows what she is doing: it ripples while you talk, turns while she thinks, shows an arrow while she acts and swells while she speaks. A bar under it counts a download, or the time you have left to answer. Click it to read the words, at the top of the menu.
+
+<p align="center">
+  <img src="docs/images/menu-bar.png" width="640" alt="Her icon in the menu bar with a dot, and a small pill dropped from it with a problem and its button. Below, her icon enlarged in eight states: listening, thinking, acting, speaking, needs you, paused, muted and problem">
+</p>
+
+When the icon and her voice aren't enough, a small pill drops out of the icon:
+
+| What | How long it stays |
+|---|---|
+| A problem, or a missing permission | 8 seconds, or while your mouse rests on it. The icon keeps a dot, and the menu keeps the words and the button |
+| A question that needs a click, a message too long to read out whole, or a question she can't say aloud | Until you answer, or your time to answer is over |
+| The box you type in | Until you send, or press Esc |
+
+In full screen, where macOS hides the menu bar, it drops from the top edge of the screen.
+
+### Her pill
+
+If you'd rather have her words on the screen as she hears and says them, turn off **Menu bar only** in Settings, **General**. Her pill, a small bar, then floats on the screen you are using, close to the edge: below the menu bar at the top, above the Dock at the bottom. A small screen in Settings shows each choice first:
 
 - **Position:** Top left, Top center, Top right, Bottom left, Bottom center or Bottom right. It starts at the top center.
 - **Size:** Large or Small. It starts large. Small is about two thirds of that.
@@ -132,6 +152,8 @@ You don't need her name again until she sleeps. When what she hears is clearly m
 </p>
 
 After a change, the pill shows “I'll be here” in its new place. It lets every click through to the app under it. Only while it waits for you, with a question, a problem to fix or the box you type in, does the pill itself take your click.
+
+### Her states
 
 <p align="center">
   <img src="docs/images/states.png" width="100%" alt="Her states. Asleep turns to Listening when you say “Hey Samantha” or press Control Option Space, and back to Asleep on “Goodbye” or after a quiet spell. In Listening an instant command happens at once. When you pause she is Thinking: an answer goes to Speaking, a task to Acting. While Acting, something risky makes her ask you, and your yes lets her go on. Using the mouse or keys pauses her until you say Continue. When the task is done she speaks, then listens again.">
@@ -237,7 +259,7 @@ Fast suits most requests. After two failed steps in a task, she uses Smart for t
 
 You can save a key for each, and **Use** switches between them. The **⋯** button has **Change key…**, **Billing** and **Remove key…**.
 
-You pay your provider for what you use. Settings, **AI** shows today's tokens and can set a **Daily limit**, from 100,000 to 2,500,000 tokens. When you reach it, **Raise limit** in her pill adds the same amount again for today. Instant commands never use the AI, so they work without a key, offline and past the limit.
+You pay your provider for what you use. Settings, **AI** shows today's tokens and can set a **Daily limit**, from 100,000 to 2,500,000 tokens. When you reach it, she offers **Raise limit**, which adds the same amount again for today. Instant commands never use the AI, so they work without a key, offline and past the limit.
 
 ## Privacy and memory
 
@@ -303,6 +325,7 @@ Open them from the menu bar. The first choice listed is the one she starts with.
 | **General** | **Shortcut** | The keys to talk or type: ⌃⌥ Space, ⌃⌥⌘ Space, ⌃⇧⌘ Space or ⌥⇧⌘ Space |
 | | **Open at login** | Off or on. Starts her again after you restart the Mac |
 | | **Chimes** | On or off. Sounds when she wakes, sleeps, asks or is stopped |
+| | **Menu bar only** | On or off. When off, [her pill](#her-pill) floats on the screen |
 | | **Position** | Where her pill sits: Top center, Top left, Top right, Bottom left, Bottom center or Bottom right |
 | | **Size** | How big her pill is: Large or Small |
 | | **Version** | **Check now** looks for a new version, and **Download** opens it |
@@ -340,7 +363,9 @@ Open them from the menu bar. The first choice listed is the one she starts with.
 | The download stopped | Click **Try again** to resume. She needs 2 GB free |
 | She stops mid-sentence | Her voice reaches the microphone. Lower the volume, use headphones, or turn off **Interrupt by talking** in Settings, **Voice** |
 | She mishears | She understands English only |
-| The AI doesn't answer | Her pill says why. When you can fix it, it has a button, such as **Change key**, **Add credit** or **Raise limit** |
+| Her icon isn't in the menu bar | macOS hides icons that don't fit, for example beside the notch. Quit other menu bar apps to make room. Or open Samantha again from Applications, and turn off **Menu bar only** in Settings, **General**, to have her pill |
+| You want her words on the screen | Turn off **Menu bar only** in Settings, **General** |
+| The AI doesn't answer | A small pill under her icon says why, and so does the menu. When you can fix it, it has a button, such as **Change key**, **Add credit** or **Raise limit** |
 
 ## Build from source
 

@@ -19,6 +19,7 @@ final class Preferences {
         var learns = true
         var pillPlace = PillPlace.top
         var pillSize = PillSize.large
+        var isMenuBarOnly = true
     }
 
     var values: Values {

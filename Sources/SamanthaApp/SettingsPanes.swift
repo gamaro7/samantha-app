@@ -27,15 +27,22 @@ struct GeneralPane: View {
                 }
             }
             Section("Pill") {
+                ScreenPreview(profile: model.status.profile, layout: preferences.values).listRowInsets(.init(top: 7, leading: 7, bottom: 7, trailing: 7))
+                Toggle(isOn: $preferences.values.isMenuBarOnly) {
+                    Text("Menu bar only")
+                    Text("No pill. The icon moves, and a click shows the words")
+                }
                 Picker(selection: $preferences.values.pillPlace) {
                     ForEach(PillPlace.allCases, id: \.self) { Text($0.name).tag($0) }
                 } label: {
                     Text("Position")
                     Text("Where \(model.status.profile.pronouns.subject) shows on the screen you are using")
                 }
+                .disabled(preferences.values.isMenuBarOnly)
                 Picker("Size", selection: $preferences.values.pillSize) {
                     ForEach(PillSize.allCases, id: \.self) { Text($0.name).tag($0) }
                 }
+                .disabled(preferences.values.isMenuBarOnly)
             }
             Section {
                 LabeledContent {

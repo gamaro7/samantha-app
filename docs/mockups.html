@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Samantha app mockups</title>
-<meta name="claude:search" content="Interactive mockups of Samantha, a voice agent for the Mac, mirroring the app as built. Shows the floating pill in every state on a Mac desktop, its six places and two sizes, her eight line shapes, five setup screens, nine settings panes, the profile editor, the menu bar menu and the History window. A reviewer switches profile and light or dark appearance and clicks through states. Also called a UI prototype or design review page.">
+<meta name="claude:search" content="Interactive mockups of Samantha, a voice agent for the Mac, mirroring the app as built. Shows her menu bar icon moving in every state on a Mac desktop, the small pill that drops out of it, the setting with its live preview, the optional floating pill in six places and two sizes, her eight line shapes, five setup screens, nine settings panes, the profile editor, the menu bar menu and the History window. A reviewer switches profile and light or dark appearance and clicks through states. Also called a UI prototype or design review page.">
 <link rel="icon" href="favicon.png">
 <link rel="stylesheet" href="site.css">
 </head>
@@ -21,12 +21,13 @@
 </div></div>
 <div class="bar"><div class="in">
 <div class="seg" id="who" role="group" aria-label="Profile"></div>
+<div class="seg" id="where" role="group" aria-label="Where she shows"><button data-v="only">Menu bar only</button><button data-v="">With the pill</button></div>
 <div class="seg" id="look" role="group" aria-label="Appearance"><button data-v="light">Light</button><button data-v="dark">Dark</button></div>
 </div></div>
 
 <section class="band"><div class="in">
-<h2>The pill</h2>
-<p class="lead">It floats at the top center of the screen you are using, unless you choose another place. It grows only when there is something to read or answer. Pick a state.</p>
+<h2>On the desktop</h2>
+<p class="lead">From the start, only her icon in the menu bar moves, and a small pill drops out of it when the icon and her voice aren’t enough. With the pill turned on, it floats at the top center of the screen you are using, and grows only when there is something to read or answer. Pick a state.</p>
 <div class="desk" id="desk" data-s="listening">
   <svg class="hills" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><use href="#hills"/></svg>
   <div class="menubar"><b>Safari</b><span class="hide">File</span><span class="hide">Edit</span><span class="hide">View</span>
@@ -42,8 +43,22 @@
 </div></section>
 
 <section class="band" style="padding-top:0"><div class="in">
-<h2>Six places, two sizes</h2>
-<p class="lead">Settings, General sets where the pill sits and how big it is. It keeps 10 points from the menu bar or notch, the Dock and the sides of the screen. After a change it says “I’ll be here” there for three seconds. Here the pill and its distances are to scale, on a smaller screen.</p>
+<h2>Her icon</h2>
+<p class="lead">Every state in the menu bar, which is how she starts. Colour means awake. A dot means that only a click or a typed word will do. A bar under the line counts: a download filling, or your time to answer running out. With Reduce Motion on, the shapes hold still.</p>
+<div class="icons" id="icons"></div>
+<div class="two">
+<div class="win"><header><div class="lights"><i></i><i></i><i></i></div><span class="ttl">General</span></header><div class="body" id="pillrows"></div></div>
+<div style="display:grid;gap:14px">
+<p><b>The preview</b> in Settings, General follows every choice at once. It plays listening, thinking, acting and speaking in turn, and enlarges the icon, which is too small to judge on a picture of a screen.</p>
+<p><b>The words</b> are one click away, at the top of the menu, with the buttons of a question or a problem.</p>
+<p><b>The drop.</b> A small pill springs out of the icon for a problem, for typing, and for a question your voice can’t settle: one that needs a click, a message too long to read out whole, or one she can’t say aloud. A problem slips back in after eight seconds, unless the mouse rests on it, and its dot stays. A question and the typing field stay until they are done.</p>
+<p><b>In full screen,</b> where macOS hides the menu bar, the drop comes from the top edge, at the place of the icon.</p>
+</div>
+</div></div></section>
+
+<section class="band" style="padding-top:0"><div class="in">
+<h2>The pill: six places, two sizes</h2>
+<p class="lead">It shows once Menu bar only is turned off. Settings, General sets where it sits and how big it is. It keeps 10 points from the menu bar or notch, the Dock and the sides of the screen. After a change it says “I’ll be here” there for three seconds. Here the pill and its distances are to scale, on a smaller screen.</p>
 <div class="two">
 <figure role="img" aria-label="A Mac screen with the large pill in all six places: top left, top center, top right, bottom left, bottom center and bottom right. Each says: I’ll be here.">
   <div class="desk places" inert aria-hidden="true" data-places="large"></div>
@@ -54,13 +69,7 @@
   <figcaption class="sub" style="margin-top:12px">Small, up to 340 points wide</figcaption>
 </figure>
 </div>
-<div class="two">
-<div class="win"><header><div class="lights"><i></i><i></i><i></i></div><span class="ttl">General</span></header><div class="body" id="pillrows"></div></div>
-<div class="wall"><div class="two" style="margin:0;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))">
-  <div class="menu" id="placemenu" role="img"></div>
-  <div class="menu" id="sizemenu" role="img"></div>
-</div></div>
-</div></div></section>
+</div></section>
 
 <section class="band" style="padding-top:0"><div class="in">
 <h2>One line, eight shapes</h2>
@@ -126,7 +135,7 @@
   <label class="fld full"><span>How it speaks</span><textarea class="inp" id="f-rules" style="min-height:90px"></textarea></label>
   <p class="sub full"><span id="f-left"></span><br>A profile changes style only. It can’t change what needs your approval, permissions, the AI or shortcuts.</p></div>
 <div class="foot"><button class="b" id="reset" disabled>Reset to original…</button><span class="acts"><button class="b">Cancel</button><button class="b go" id="save">Save</button></span></div></div></div>
-<div><h2>Menu bar</h2><p class="lead">The icon is her ribbon. It fills with the profile’s colour while she is awake and not muted, and is struck through when muted. The menu follows the state picked in the pill above; the two items below only appear when they apply.</p>
+<div><h2>Menu bar</h2><p class="lead">The icon is her ribbon. It fills with the profile’s colour while she is awake and not muted, and is struck through when muted. The menu follows the state picked at the top. Without the pill, it starts with her words; the two items below only appear when they apply.</p>
 <div class="wall" style="margin-top:20px"><div class="menu" id="menu"></div></div>
 <div class="pick" id="menuflags" role="group" aria-label="Menu extras"><button data-f="setup">Setup not finished</button><button data-f="update">Newer version out</button></div></div>
 </div></div></section>
@@ -146,13 +155,16 @@ let state='listening',tab='General',htab='Conversations',heard=-1;
 const flags={setup:false,update:false};
 
 const mic=s=>s.muted?'Microphone off':s.notReady||s.broken?`Microphone off until ${P[who].n} is ready`:s.awake?'Microphone on':`Waiting for “${P[who].w}”`;
-function drawPill(){const s=S[state];$('#pill').innerHTML=s.h();$('#desk').dataset.s=state;$('#why').textContent=s.w();
- $('#mic').className='mic'+(s.awake&&!s.muted?' on':'');$('#mic').innerHTML=icon(s.muted);$('#mic').title=`${P[who].n}: ${mic(s)}`;
+const ICONS={asleep:'The ribbon, outlined and still',listening:'Quick ripples that follow your voice',thinking:'The ribbon turns',acting:'An arrow reaches its target, again and again',speaking:'A slow, full swell',needs:'One raised point, over a bar that runs out in 20 seconds',click:'The same raised point, with a dot. It drops, as a spoken yes isn’t enough',
+ paused:'A gap in the line, breathing slowly',type:'The same gap, without colour. The field drops from it',muted:'Struck through and still',problem:'A break in the line that pulses, with a dot. It drops for eight seconds',allow:'The same break without colour, as she can’t work without the permission. It drops too',retry:'The same break without colour, as she isn’t ready. It drops too',download:'The arrow without colour, over a bar that fills',point:'The swell of speaking. The ring on the page still shows'};
+function drawPill(){const s=S[state],isDrop=layout.isBar&&DROPS.includes(state);$('#pill').innerHTML=layout.isBar&&!isDrop?'':s.h();$('#desk .slot').hidden=layout.isBar&&!isDrop;seat($('#desk .slot'),$('#pill'),isDrop);
+ $('#desk').dataset.s=state;$('#why').textContent=layout.isBar?ICONS[state]+'.':s.w();
+ $('#mic').innerHTML=icon(layout.isBar?state:s.muted?'muted':s.awake?'awake':'asleep');$('#mic').title=layout.isBar?`${P[who].n} ${s.st}, ${mic(s)}`:`${P[who].n}, ${mic(s)}`;
  $$('#states button').forEach(e=>e.setAttribute('aria-pressed',e.dataset.v===state));
  const ask=$('#ask');if(ask)ask.addEventListener('input',()=>{ask.closest('.top').querySelector('button').disabled=!ask.value.trim()});
  drawMenu()}
 function drawMenu(){const p=P[who],s=S[state],it=(t,k='',off)=>`<div${off?' class="n"':''}><span>${t}</span>${k?`<span class="n">${k}</span>`:''}</div>`;
- $('#menu').innerHTML=(flags.setup?it('Finish setting up…')+'<hr>':'')+it(`${p.n} ${s.st}`,'',1)
+ $('#menu').innerHTML=(layout.isBar&&head(state)?head(state)+'<hr>':'')+(flags.setup?it('Finish setting up…')+'<hr>':'')+it(`${p.n} ${s.st}`,'',1)
   +(s.broken?it('Try again'):s.missing?it(`Allow ${s.missing}…`):it(mic(s),'',1))+'<hr>'
   +(s.awake?it('Go to sleep'):'')+it(s.muted?'Unmute':'Mute','⌘M')+it('Type a request…','⌘T',s.notReady||s.broken)
   +`<div class="h"><span>Profile</span><span>›</span><div class="menu sm">${Object.values(P).map(x=>`<div><span><b class="ck">${x===p?'✓':''}</b>${x.n}</span></div>`).join('')}</div></div><hr>`
@@ -185,8 +197,8 @@ function drawWho(){const p=P[who],dark=R.dataset.look==='dark';tint();
  $('#sws').innerHTML=Object.entries(SW).map(([n,c])=>`<i class="${n===p.c?'on':''}" style="background:${c[+dark]}" title="${n}"></i>`).join('');
  heard=-1;$('#reset').disabled=true;trial();left();
  $('#howto').innerHTML=help(false);
- $('#pillrows').innerHTML=pillRows();
- drawPill();drawPane();drawHist()}
+ drawPill();drawLayout();drawHist()}
+function drawLayout(){$$('#where button').forEach(e=>e.setAttribute('aria-pressed',!!e.dataset.v===layout.isBar));$('#pillrows').innerHTML=pillRows();drawPane();drawPreviews()}
 
 const dot=k=>`<i class="dot" style="background:var(--c-${k})"></i>`;
 $('#who').innerHTML=Object.entries(P).map(([k,p])=>`<button data-v="${k}">${dot(k)}${p.n}</button>`).join('');
@@ -194,9 +206,7 @@ $('#pickwho').innerHTML=whoCards();
 $('#states').innerHTML=Object.entries(S).map(([k,s])=>`<button data-v="${k}">${s.l}</button>`).join('');
 $('#lines').innerHTML=shapes();
 $$('[data-places]').forEach(e=>{e.innerHTML=places(e.dataset.places)});
-for(const [id,name,choices,chosen] of [['#placemenu','Position',PLACES,'Top center'],['#sizemenu','Size',SIZES,'Large']]){
- $(id).innerHTML=choices.map(c=>`<div><span><b class="ck">${c===chosen?'✓':''}</b>${c}</span></div>`).join('');
- $(id).setAttribute('aria-label',`The choices for ${name}: ${choices.join(', ')}. ${chosen} is chosen from the start.`)}
+$('#icons').innerHTML=Object.keys(S).map(k=>`<div><div class="plate"><div class="menubar"><span class="mic">${icon(k)}</span>${BATTERY}<span>14:20</span></div>${icon(k)}</div><b>${S[k].l}</b><p>${ICONS[k]}</p></div>`).join('');
 $('#perms').innerHTML=setupPermissions();
 $('#sent4').innerHTML=sent('Anthropic');
 $('#hsearch').innerHTML=ic('search')+'Search history';
@@ -206,16 +216,20 @@ document.addEventListener('click',e=>{const x=e.target.closest('button');if(!x)r
  else if(x.dataset.use){who=x.dataset.use;drawWho()}
  else if(x.closest('#look')){R.dataset.look=x.dataset.v;drawWho()}
  else if(x.closest('#states')){state=x.dataset.v;drawPill()}
- else if(x.dataset.t){tab=x.dataset.t;drawPane()}
+ else if(x.closest('#where')||'only' in x.dataset){layout.isBar=x.dataset.v===undefined?!layout.isBar:!!x.dataset.v;const at='only' in x.dataset&&(x.closest('#pane')?'#pane':'#pillrows');drawPill();drawLayout();if(at)$(at+' [data-only]').focus()}
+ else if(x.dataset.t){tab=x.dataset.t;drawPane();drawPreviews()}
  else if(x.dataset.h){htab=x.dataset.h;drawHist();if(x.closest('#pane'))$('#history').scrollIntoView({behavior:'smooth'})}
  else if(x.dataset.f){flags[x.dataset.f]=!flags[x.dataset.f];drawMenu()}
  else if(x.id==='start'){heard=2;trial()}
  else if(x.matches('.sw'))x.setAttribute('aria-checked',x.getAttribute('aria-checked')!=='true')});
+document.addEventListener('change',e=>{const key=e.target.dataset.layout;if(!key)return;const at=e.target.closest('#pane')?'#pane':'#pillrows';layout[key]=e.target.value;played=PLAYED.length-1;drawPill();drawLayout();$(`${at} [data-layout=${key}]`).focus()});
+setInterval(()=>{if(!still.matches){played++;drawPreviews()}},2800);
+addEventListener('resize',drawPreviews);
 $('.ed').addEventListener('input',e=>{$('#reset').disabled=false;if(e.target.id==='f-wake'){heard=-1;trial()}left()});
 $('.ed').addEventListener('change',()=>{$('#reset').disabled=false});
 
 R.dataset.look=R.dataset.theme||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');
-drawWho();tick(t=>{const p=$('#pill canvas');if(p)shape(p,S[state].f,t);drawLines(t)});
+drawWho();tick(t=>{const p=$('#pill canvas');if(p)p.dataset.l=S[state].f;drawLines(t)});
 }
 </script>
 </body>

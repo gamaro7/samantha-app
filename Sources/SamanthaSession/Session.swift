@@ -27,6 +27,7 @@ public actor Session {
         public var question: Question?
         public var questions = 0
         public var answerBy: Date?
+        public var isAskingAloud = false
         public var doing = ""
         public var steps: [String] = []
         public var isWorking = false
@@ -541,7 +542,7 @@ public actor Session {
         status.questions += 1
         return await withCheckedContinuation { answer in
             waiting = (answer, waitForAnswer(whileReading: reply != nil), asked)
-            (status.question, status.saying, status.state) = (question, "", .needsYou)
+            (status.question, status.isAskingAloud, status.saying, status.state) = (question, reply != nil, "", .needsYou)
             send.yield(.chime(.question))
             Task { [ears] in await ears.attend(.awake) }
             Task { await self.ask(aloud: question) }

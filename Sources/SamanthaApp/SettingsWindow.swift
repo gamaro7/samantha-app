@@ -74,7 +74,7 @@ struct SettingsView: View {
             }
             .navigationTitle(place.pane.rawValue)
         }
-        .frame(width: 720, height: 520)
+        .frame(width: 720, height: 670)
     }
 }
 

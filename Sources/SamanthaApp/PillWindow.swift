@@ -3,18 +3,19 @@ import SwiftUI
 
 @MainActor
 package final class PillWindow {
-    private static let size = NSSize(width: 560, height: 460)
+    fileprivate static let size = NSSize(width: 560, height: 460)
     static let gap = 10.0
     static let margin = 24.0
 
     let panel = Panel(floating: PillWindow.size)
+    var stay = Duration.seconds(8)
     private let shown: Shown
-    private let preferences: Preferences
+    private let model: AppModel
     private let host: NSView
     private var whole = NSRect(origin: .zero, size: PillWindow.size)
-    private var isShown = false, waits = false
+    private var isShown = false, waits = false, showing: Pill?
     private var drawn: CGRect?, leaving: CGRect?
-    private var settling: Task<Void, Never>?
+    private var settling: Task<Void, Never>?, leavingItself: Task<Void, Never>?
 
     final class Panel: NSPanel {
         var takesKeyboard = false
@@ -38,7 +39,7 @@ package final class PillWindow {
     package init(_ model: AppModel) {
         let shown = Shown()
         let host = Host(rootView: PillStage(model: model, shown: shown))
-        (self.shown, self.host, preferences) = (shown, host, model.preferences)
+        (self.shown, self.host, self.model) = (shown, host, model)
         panel.animationBehavior = .none
         panel.title = "Samantha"
         host.sizingOptions = []
@@ -48,7 +49,14 @@ package final class PillWindow {
         panel.lostKeyboard = { [model] in if model.isTyping { model.type(nil) } }
         shown.drew = { [weak self] in self?.drew($0) }
 
-        follow { [weak self] in self?.update(model.pill) }
+        var last: Pill?
+        follow { [weak self] in
+            let now = model.floating
+            guard now != last else { return }
+            last = now
+            self?.update(now)
+        }
+        follow { model.forgetWhatIsOver() }
         follow { [weak self] in self?.place() }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.place() }
@@ -59,6 +67,8 @@ package final class PillWindow {
     }
 
     package func update(_ pill: Pill?) {
+        if pill != showing { leaveSoon(pill) }
+        showing = pill
         shown.pill = pill
         waits = pill?.waitsForYou == true
         let wasShown = isShown
@@ -79,6 +89,16 @@ package final class PillWindow {
         guard isTyping != panel.takesKeyboard else { return }
         panel.takesKeyboard = isTyping
         if isTyping { panel.makeKey() } else if panel.isKeyWindow { panel.orderOut(nil); if isShown { panel.orderFrontRegardless() } }
+    }
+
+    private func leaveSoon(_ pill: Pill?) {
+        leavingItself?.cancel()
+        guard model.preferences.values.isMenuBarOnly, let pill, pill.leavesByItself else { return }
+        leavingItself = Task {
+            try? await Task.sleep(for: stay)
+            while !Task.isCancelled, panel.frame.contains(NSEvent.mouseLocation) { try? await Task.sleep(for: .seconds(1)) }
+            if !Task.isCancelled { model.putAway(pill) }
+        }
     }
 
     private func drew(_ rect: CGRect) {
@@ -103,8 +123,22 @@ package final class PillWindow {
 
     private func place() {
         guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
-        whole = Self.frame(at: preferences.values.pillPlace, in: screen.visibleFrame, below: screen.frame.maxY - screen.safeAreaInsets.top)
+        let notch = screen.frame.maxY - screen.safeAreaInsets.top, layout = model.preferences.values
+        if layout.isMenuBarOnly {
+            let icon = screen.frame.maxX - (model.iconFromRight() ?? 0)
+            whole = Self.frame(under: icon, in: screen.visibleFrame, below: notch)
+            shown.hangsAt = icon - whole.minX - Self.margin
+        } else {
+            whole = Self.frame(at: layout.pillPlace, in: screen.visibleFrame, below: notch)
+            shown.hangsAt = nil
+        }
         fit()
+    }
+
+    static func frame(under icon: Double, in usable: NSRect, below notch: CGFloat) -> NSRect {
+        var frame = frame(at: .topRight, in: usable, below: notch)
+        frame.origin.x = max(usable.minX + gap - margin, min(icon - frame.width / 2, frame.minX))
+        return frame
     }
 
     static func frame(at place: PillPlace, in usable: NSRect, below notch: CGFloat) -> NSRect {
@@ -131,6 +165,7 @@ extension NSPanel {
 @MainActor @Observable
 private final class Shown {
     var pill: Pill?
+    var hangsAt: Double?
     @ObservationIgnored var drew: (CGRect) -> Void = { _ in }
 }
 
@@ -144,15 +179,33 @@ private struct PillStage: View {
         ZStack {
             if let pill = shown.pill {
                 PillView(
-                    pill: pill, profile: model.status.profile, side: layout.pillPlace.alignment.horizontal, level: { model.meter.level }, press: { model.press($0) }, type: { model.type($0) },
+                    pill: pill, profile: model.status.profile, side: layout.pillPlace.alignment.horizontal, hangsAt: shown.hangsAt, level: { model.meter.level }, press: { model.press($0) }, type: { model.type($0) },
                     answer: { model.answer($0, to: $1) }, drew: { shown.drew($0) })
-                    .transition(isStill ? AnyTransition.opacity : .opacity.combined(with: .scale(scale: 0.94, anchor: layout.pillPlace.isTop ? .top : .bottom)))
+                    .transition(isStill ? .opacity : arrival(layout.pillPlace))
             }
         }
         .padding(PillWindow.margin)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: layout.pillPlace.alignment)
-        .environment(\.pillSize, layout.pillSize)
-        .animation(isStill ? .easeOut(duration: 0.15) : .smooth(duration: PillView.changeSeconds), value: shown.pill)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: shown.hangsAt == nil ? layout.pillPlace.alignment : .top)
+        .environment(\.pillSize, shown.hangsAt == nil ? layout.pillSize : .small)
+        .animation(isStill ? .easeOut(duration: 0.15) : shown.hangsAt == nil ? .smooth(duration: PillView.changeSeconds) : .spring(duration: PillView.changeSeconds, bounce: 0.25), value: shown.pill)
         .coordinateSpace(.named(PillView.stage))
+    }
+
+    private func arrival(_ place: PillPlace) -> AnyTransition {
+        guard let hangsAt = shown.hangsAt else { return .opacity.combined(with: .scale(scale: 0.94, anchor: place.isTop ? .top : .bottom)) }
+        let room = PillWindow.size.width - 2 * PillWindow.margin
+        return .opacity.combined(with: .modifier(active: Drip(done: 0, from: hangsAt / room), identity: Drip(done: 1, from: hangsAt / room)))
+    }
+}
+
+private struct Drip: ViewModifier {
+    private static let start = (width: 0.06, height: 0.3, above: PillWindow.gap + MenuBarIcon.size.height / 2)
+    let done: Double
+    let from: Double
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(x: Self.start.width + (1 - Self.start.width) * done, y: Self.start.height + (1 - Self.start.height) * done, anchor: UnitPoint(x: from, y: 0))
+            .offset(y: -Self.start.above * (1 - done))
     }
 }
