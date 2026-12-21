@@ -1500,6 +1500,46 @@ private struct Stage {
         #expect(await stage.hands.requests.last?.said == "Yes, open the calendar.")
     }
 
+    @Test func speechMeantForSomeoneElseGetsNoWordNoStepAndNoChime() async {
+        let stage = Stage(["ignore", #"say "Canberra.""#, "ignore"])
+        await stage.session.listen()
+        await stage.hear("Leo, shoes on, we're leaving.")
+        await stage.until("she is quiet again") { await stage.log.states.suffix(2) == [.thinking, .listening] }
+        #expect(await stage.mouth.said.isEmpty)
+        #expect(await stage.hands.lines.isEmpty)
+        #expect(await stage.log.chimes.isEmpty)
+        #expect(await stage.log.status?.notice == nil)
+        #expect(await stage.log.status?.heard == LiveText())
+        await stage.hear("What's the capital of Australia?")
+        await stage.speakAll(1)
+        await stage.state(.listening)
+        let history = await stage.script.asked[1].history.map(\.text)
+        #expect(history.count == 2 && history[0].contains("Leo, shoes on") && history[1] == "ignore", "Kept as context, with no turn of hers: \(history)")
+        await stage.session.typed("Leo, shoes on")
+        await stage.until("a typed line is never left") { await stage.log.status?.notice == Session.noAnswer }
+    }
+
+    @Test func sheGoesOnWithHerTaskAfterSpeechMeantForSomeoneElse() async {
+        let stage = Stage(["press #1\npress #2", "ignore", #"done "Both done.""#, #"say "Sure.""#])
+        await stage.hands.take(.seconds(5))
+        await stage.hear("Hey Samantha, make two notes")
+        await stage.until("she works") { await stage.hands.lines.count == 1 }
+        await stage.hands.take(.zero)
+        await stage.hear("Leo, shoes on, we're leaving.")
+        await stage.until("the end") { await stage.mouth.sentences == ["Both done."] }
+        #expect(await stage.log.chimes.isEmpty)
+        let asked = await stage.script.asked
+        #expect(asked[1].text.contains("Leo, shoes on"))
+        #expect(asked[2].text.contains("make two notes") && asked[2].text.contains(Session.spokeToOthers))
+        #expect(!asked[2].text.contains("Leo") && asked[2].history.map(\.text).last == "ignore")
+        await stage.speakAll(1)
+        await stage.state(.listening)
+        await stage.hear("What did you do?")
+        await stage.until("the question") { await stage.script.asked.count == 4 }
+        let history = await stage.script.asked[3].history.map(\.text)
+        #expect(history.count == 4 && history[1] == "ignore" && history[2].contains("make two notes"), "The task is remembered once: \(history)")
+    }
+
     @Test func theSameFailureThreeTimesIsEnough() async {
         let stage = Stage(Array(repeating: "press #1", count: 4) + [#"done "Done.""#])
         await stage.hands.will(Array(repeating: .problem("It's gone."), count: 3))

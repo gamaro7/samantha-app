@@ -31,6 +31,7 @@ extension Action {
         case .say(let text): "say \(quote(text))"
         case .ask(let text): "ask \(quote(text))"
         case .done(let text): "done \(quote(text))"
+        case .ignore: "ignore"
         case .point(let control, let label): "point #\(control) \(quote(label))"
         case .circle(let x, let y, let radius): "circle \(x) \(y) \(radius)"
         case .arrow(let x, let y, let toX, let toY): "arrow \(x) \(y) \(toX) \(toY)"
@@ -84,7 +85,7 @@ extension Action {
     public func did(on screen: Snapshot?) -> String {
         let past = words(on: screen).past
         switch self {
-        case .open, .window, .write, .run, .wait, .look, .history, .learn, .say, .ask, .done, .clear, .circle, .arrow: return past
+        case .open, .window, .write, .run, .wait, .look, .history, .learn, .say, .ask, .done, .ignore, .clear, .circle, .arrow: return past
         default: return screen.map { $0.app.isEmpty ? past : "\(past) in \($0.app)" } ?? past
         }
     }
@@ -126,7 +127,7 @@ extension Action {
         case .clear: both("Clearing the marks", "Cleared the marks")
         case .history: both("Looking back", "Looked back")
         case .learn(let when, _): both("Learning", "Learned", "“\(when.cut(to: 40))”")
-        case .say, .ask, .done: both("Working on it", "Worked on it")
+        case .say, .ask, .done, .ignore: both("Working on it", "Worked on it")
         }
     }
 }

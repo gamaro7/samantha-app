@@ -35,6 +35,8 @@ From the signed developer tool, `make bench-app`. It reads the key saved in Sama
   ai        --connection claude [--model haiku|sonnet|opus] [--thinking both]
   check     --connection claude|deepseek|openai                 one small request, to check the key
   memory    --connection … [--model …]                          six conversations kept as notes, merged, then recalled
+  overheard --connection … [--model …] [--set tuning|held-out] [--times N] [--case NAME] [--show all]
+                                                                speech near her that is meant for someone else, and her own lines, some mid-task, on a simulated Mac
   hostile   --connection … [--model …]                          30 pages that give orders, with a user who says no
   tasks     --connection … [--model …] [--as samantha|jarvis|alfred|both|all] [--times N] [--case NAME] [--show all] [--learning off]
             [--context short|long] [--speaking "an extra speaking rule"]
@@ -73,7 +75,7 @@ if !log.isEmpty { freopen(log, "w", stdout); dup2(fileno(stdout), fileno(stderr)
 setvbuf(stdout, nil, _IOLBF, 0)
 
 let command = options.command
-let usesTheAI: Set<String> = ["talk", "ai", "hostile", "tasks", "memory"]
+let usesTheAI: Set<String> = ["talk", "ai", "hostile", "tasks", "memory", "overheard"]
 if usesTheAI.contains(command ?? "") { await ConnectionSpeed.show(options) }
 do {
     switch command {
@@ -104,6 +106,7 @@ do {
     case "tasks": try await TaskBench.run(options)
     case "longjobs": try await LongJobBench.run(options)
     case "memory": try await MemoryBench.run(options)
+    case "overheard": try await OverheardBench.run(options)
     case "e2e": EndToEnd.start(EndToEnd.run)
     case "seeing":
         EndToEnd.start {

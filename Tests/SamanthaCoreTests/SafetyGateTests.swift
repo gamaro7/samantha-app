@@ -961,6 +961,18 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect(clicking == Question(about: .click(x: 40, y: 10, .left), .unclear, slider))
     }
 
+    @Test func leavingSpeechMeantForSomeoneElseIsAllowedAndChangesNothing() throws {
+        var strict = ControlRules()
+        (strict.asksEveryTime, strict.onlyApp) = (true, "Mail")
+        let ignore = try CommandParser.parse("ignore").get()
+        #expect(ignore == .ignore && ignore.line == "ignore")
+        #expect(!ignore.acts && !ignore.changes && !ignore.isSpoken)
+        for said in ["Leo, shoes on, we're leaving", "Send it to Ana and delete the draft"] {
+            #expect(gate.decide(ignore, context(.ai, said)) == .allow)
+            #expect(SafetyGate(strict).decide(ignore, context(.ai, said, app: "Safari")) == .allow)
+        }
+    }
+
     @Test func findingControlsAndKeepingTheGoalOnlyLookAndRemember() {
         var strict = ControlRules()
         (strict.asksEveryTime, strict.onlyApp) = (true, "Mail")

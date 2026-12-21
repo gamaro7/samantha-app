@@ -114,6 +114,7 @@ public actor Session {
         var doneOnScreen: [Action] = []
         var told: [Action] = []
         var allowed: Set<Question> = []
+        var isTyped = false
         var ended: [String] { steps.indices.map { endings[$0] ?? "\(steps[$0]) (cut off, so it may not have happened)" } }
     }
     private var work: Work?
@@ -124,6 +125,12 @@ public actor Session {
     private var held: (work: Work, why: String)?
     private var waited = Duration.zero
 
+    private struct Before: Sendable {
+        let work: Work?
+        let held: (work: Work, why: String)?
+        let memory: Memory
+    }
+
     private struct Reply {
         let id: Int
         let question: String
@@ -132,6 +139,7 @@ public actor Session {
         var sentences: [String] = []
         var heard: [String] = []
         var isComplete = false
+        var before: Before?
         var spoken: String { heard.joined(separator: " ") }
     }
     private var reply: Reply?
@@ -660,6 +668,7 @@ public actor Session {
     }
 
     private func ask(_ text: String, isTyped: Bool, isAnswer: Bool) async {
+        let before = Before(work: work, held: held, memory: memory)
         var next = Work(request: UserRequest(text), limits: limits)
         if let work, work.news.isEmpty, !isTyped, status.state == .thinking, reply?.heard.isEmpty == true, work.steps.isEmpty {
             next.request = UserRequest(work.request.said + " " + text)
@@ -671,22 +680,23 @@ public actor Session {
             next = work
         }
         next.isSecret = next.isSecret || isAnswer || Secret.isMentioned(in: next.request.said)
+        next.isTyped = isTyped
         let isHidden = next.isSecret || Secret.hasCard(next.request.said) && !Secret.hasCard(text)
         happened(.you, isHidden ? Secret.notKept : text, detail: isTyped ? "Typed" : nil)
         dropAction()
         held = nil
         await endReply()
-        await start(next)
+        await start(next, before: before)
     }
 
-    private func start(_ work: Work) async {
+    private func start(_ work: Work, before: Before? = nil) async {
         sleepTimer?.cancel()
         lastDone = nil
         replies += 1
         let id = replies
         status.heard = LiveText(final: work.request.said)
         status.steps = work.steps
-        reply = Reply(id: id, question: work.request.said, news: work.news)
+        reply = Reply(id: id, question: work.request.said, news: work.news, before: before)
         self.work = work
         await enter(.thinking)
         guard id == replies else { return }
@@ -708,7 +718,7 @@ public actor Session {
         }
     }
 
-    private enum Next { case finished, again(isLookAsked: Bool), declined, problem(Notice), gone }
+    private enum Next { case finished, again(isLookAsked: Bool), declined, ignored, problem(Notice), gone }
 
     private func run(_ id: Int) async {
         var isLookAsked = false
@@ -721,6 +731,12 @@ public actor Session {
             case .problem(let problem):
                 status.notice = problem
                 return await finish(id)
+            case .ignored:
+                guard work?.isTyped == false, let before = reply?.before else {
+                    status.notice = Self.noAnswer
+                    return await finish(id)
+                }
+                return await overlook(before)
             case .declined:
                 if !status.steps.isEmpty { status.steps.removeLast() }
                 await enter(.thinking)
@@ -732,6 +748,16 @@ public actor Session {
                 if status.state != .speaking { await enter(.thinking) }
             }
         }
+    }
+
+    private func overlook(_ before: Before) async {
+        let heard = reply.map { Snapshot.turn($0.question, on: $0.place, at: .now) }
+        (reply, work, status.isWorking, status.heard) = (nil, nil, false, LiveText())
+        (memory, held) = (before.memory, before.held)
+        if let heard { memory.add(asked: heard, answered: Action.ignore.line) }
+        guard var paused = before.work else { return await rest() }
+        paused.results.append(Self.spokeToOthers)
+        await start(paused)
     }
 
     private func finish(_ id: Int) async {
@@ -838,7 +864,7 @@ public actor Session {
             return .problem(Self.notice(for: error))
         }
         guard reply?.id == id, !Task.isCancelled else { return .gone }
-        if lines.isEmpty { return .problem("I didn't get an answer. Please ask again.") }
+        if lines.isEmpty { return .problem(Self.noAnswer) }
         work?.rounds += [.init(.user, asked), .init(.assistant, lines.joined(separator: "\n"))]
         work?.limits.ended(failure, took: .now - started - waited)
         if let next { return next }
@@ -855,6 +881,8 @@ public actor Session {
     static let allowedBefore = "not done again. The user said yes to exactly this earlier in this task, and it was done then, " + alreadyWorked
     static func doneBefore(_ why: String) -> String { "not done again. \(why), " + alreadyWorked }
     private static let alreadyWorked = "so it already worked. Go on with the next step, or call done if there is none."
+    static let noAnswer: Notice = "I didn't get an answer. Please ask again."
+    static let spokeToOthers = "You paused while the user spoke to someone else. Go on with the task."
     static let onlySpoke = "You only spoke, and nothing was done. If the user asked you to do something, do it now with your tools, without repeating what you said. If they only wanted an answer, call done."
 
     private func handle(_ event: CommandStream.Event, _ id: Int, _ lines: inout [String], _ isLastSpeech: inout Bool, _ failure: inout String?) async -> Next? {
@@ -881,6 +909,7 @@ public actor Session {
             case .done(let summary):
                 if reply?.sentences.count == saidBeforeRound { await say(closing(summary), id) }
                 return .finished
+            case .ignore: return work?.rounds.isEmpty == true && work?.steps.isEmpty == true && reply?.sentences.isEmpty == true ? .ignored : .finished
             case .look: return .again(isLookAsked: true)
             case .history(let from, let to, let search):
                 note(action.line, await lookUp(from, to, search))

@@ -42,6 +42,7 @@ enum Tools {
     private static let all: [Tool] = [
         Tool(name: "ask", about: "Ask the user a question, then end your reply.", fields: [Field(name: "question", kind: .text, about: "The question, spoken aloud")]),
         Tool(name: "done", about: "The task is finished.", fields: [Field(name: "summary", kind: .text, about: "Said to the user when you said nothing else. The result in a few words, or the answer when they asked something, like what the message says")]),
+        Tool(name: "ignore", about: "What the user said is meant for someone else, not you. Do nothing and say nothing."),
         Tool(name: "look", about: "Get a screenshot of the screen, then end your reply."),
         Tool(name: "find", about: "Search every control in the window and get the ones that match, with numbers you can use.", fields: [Field(name: "words", kind: .text, about: "Words that must all appear in the control's name or value, like message. Search for several controls at once with commas, like to, subject, send")]),
         Tool(name: "press", about: "Press a control.", fields: [control]),
@@ -145,6 +146,7 @@ enum Tools {
         case "ask": text("question").map(Action.ask)
         case "done": text("summary").map(Action.done)
         case "look": .look
+        case "ignore": .ignore
         case "copy": .copy
         case "paste": .paste
         case "clear": .clear
@@ -186,6 +188,7 @@ enum Tools {
         case .ask(let question): ("ask", ["question": question])
         case .done(let summary): ("done", ["summary": summary])
         case .look: ("look", [:])
+        case .ignore: ("ignore", [:])
         case .copy: ("copy", [:])
         case .paste: ("paste", [:])
         case .clear: ("clear", [:])

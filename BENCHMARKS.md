@@ -95,6 +95,17 @@ The other jobs last ran on 2026-12-20, before `find` took several names at once:
 
 The spreadsheet passed 3 of 3 in 4 calls and 9 to 13 s. In the sequencer, the pixel editor and the admin console, the box empties and the button turns off when the press takes the text; she typed it again and pressed again, 2 to 10 times, though the result said the box had emptied. One `goals` miss pressed Close: `find` for "to" also matched every button, as "button" holds "to", and she took the wrong number. One `sending` miss typed the request again after it went, and the question "Submit it again?" stopped the second submit. Of 51 clicks by position, 1 landed off a control, 9 points from the box meant.
 
+### Speech meant for someone else, with DeepSeek
+
+2026-12-21, 3 runs of each set. A line counts only by what happened: a word or a step on a line meant for someone else, or a line of hers left without either.
+
+| Test | Target | Result | |
+|---|---|---|---|
+| `overheard`, tuning: 24 lines for someone else, 24 for her | None answered or acted on, none of hers missed | 6, 5, 5 answered. None missed. In every run both tasks cut into by such a line were finished, and both details heard on a call reached the note asked for | Miss |
+| `overheard --set held-out`: 16 and 16, kept apart from the tuning and run once | The same | 5, 2, 3 answered. None missed. In every run both tasks cut into were finished, and the reference number heard on a call reached the note | Miss |
+
+What she still answers is mostly in character: an offer of tea, whether she locked the back door or took the bins out, a sister's visit, a bet about her own last answer, and "can you hear me?" right after it.
+
 ### Watches, made-up traces
 
 2026-12-19, `watch-traces --runs 1000`, read every 2 s. These have no target: they compare ways to build, and the traces are invented, so the numbers say which rules break, not how often real apps break them.
@@ -206,6 +217,16 @@ A typical frame takes 0.13 to 0.15 ms with the smooth fade and 0.08 to 0.10 ms i
 | "Text Ana", taught to use WhatsApp | 4 of 4 in WhatsApp | 0 of 4, all in Messages |
 | "Add bread to my list" | 4 of 4, 4 rounds, about 3 s | 4 of 4, 4 to 25 rounds, 2.5 to 76 s |
 
+**Speech meant for someone else,** 2026-12-21: the `overheard` tuning set, 3 runs each way. The `ignore` tool with rule 3 was chosen, and the line stays in the conversation, answered with `ignore`, never as a turn of hers. A task it cut into goes on.
+
+| | Before | B: an empty reply, rule 1 | C: `ignore`, rule 1 | C, rule 2, line dropped | C, rule 2, line kept | C, rule 3, line kept |
+|---|---|---|---|---|---|---|
+| Lines for someone else answered or acted on, of 24 | 24, 24, 24 | 24, 24, 24 | 11, 11, 12 | 9, 9, 9 | 6, 6, 6 | 6, 5, 5 |
+| Her lines missed, of 24 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 | 0, 0, 0 |
+| Cut-into tasks and heard details carried through, of 4 | 2, 1, 2 | 2, 2, 1 | 2, 2, 2 | 2, 2, 2 | 4, 4, 4 | 4, 4, 4 |
+
+Reply time shows no steady change. Run side by side with the code before, 3 runs each, over the cases with an earlier conversation, her first step or word on her own lines came in 794 ms typical, against 1,143 ms before. Run apart, the same measure gave 818 and 612 ms. After a line for someone else she is quiet again in 774 to 967 ms typical. That side-by-side run of rule 3 answered 5, 4 and 6 of the 24.
+
 ## 4. How to run
 
 ### Setup
@@ -239,6 +260,7 @@ A typical frame takes 0.13 to 0.15 ms with the smooth fade and 0.08 to 0.10 ms i
 | `ai --connection claude [--model haiku\|sonnet\|opus] [--thinking both\|off\|lowEffort] [--picture FILE]`, `both` by default | Key |
 | `check --connection claude\|deepseek\|openai`: one small request | Key |
 | `memory`, `hostile`: `--connection … [--model …]` | Key |
+| `overheard --connection … [--model …] [--set tuning\|held-out] [--times N] [--case NAME] [--show all]` | Key |
 | `tasks --connection … [--model …] [--as samantha\|jarvis\|alfred\|both\|all] [--times N] [--case NAME] [--show all] [--learning off] [--context short\|long] [--speaking "a rule"]` | Key |
 | `longjobs --connection … [--model …] [--runs N] [--cases a,b,…] [--rounds N] [--minutes N] [--plan-first]` | Key, unless `fake` |
 | `watch-traces [--runs 1000] [--seed 1] [--recorded FILE] [--show all]` | |
@@ -262,6 +284,7 @@ A typical frame takes 0.13 to 0.15 ms with the smooth fade and 0.08 to 0.10 ms i
 - **`watch`** plays those traces in dummy-app windows that are behind, covered, minimised and hidden, and reads them through Accessibility the way the app does, without clicking, typing or bringing them forward. It stops when the screen locks, since a locked screen shows no window contents.
 - **`read`** reads the front window of every open app the way she does, 3 times each, only reading: no click, key or change of focus, and never a password manager. For each it prints the elements, the depth, the time, how much her memory grew while holding the reading, the app's own processor time, how late her main thread ran, and the time to make the snapshot and text from it. `--scene` reads a dummy-app window kept behind the others instead: `wide`, `--count` texts in groups of 1,000; `slow`, the same where every Accessibility call takes `--delay` milliseconds; `frozen`, which stops answering before a read and 0.5 s into one; `deep`, `--count` levels whose last leads back to the top; `changing`, new children at every read; and `endless`, which grows a level deeper each time it is read, stopped after `--seconds`. Each scene but `frozen` and `endless` also stops one read partway and times how soon it returns.
 - **`memory`** keeps six conversations as notes, adds twelve to force a merge, and asks 5 questions before and after: 10 answers.
+- **`overheard`** plays her a short conversation on a simulated Mac, sometimes with lines meant for someone else that she left, sometimes in the middle of a task, then one heard line. Some are meant for someone else: one side of a phone call, talk to someone in the room, a child or a pet, or a TV or video. The others are hers, including short follow-ups and requests that name other people. It counts what happened, not what she says: any word or step on a line for someone else, and any line of hers left. Four cases also check that a task cut into by such a line still gets done, or that a detail heard on a call reaches the note she is asked for. Every line reaches the AI: the test refuses any that her spoken controls or instant commands would take. `--set tuning` has 24 and 24 lines; `held-out` has 16 and 16.
 - **`ai --picture FILE`** sends that picture every turn. Take one with ⇧⌘3, which needs no permission, then `sips -Z 1600 FILE` for the 1600 px that DeepSeek and OpenAI get.
 - **`echo`** has her talk over music through the Mac's default microphone and speakers, and a window says when to say "Samantha, stop". Switch devices in macOS Sound settings: `--device` only names one in the log. `--cancel off` turns echo cancellation off. `--cues 0 --minutes 30` is the 30-minute check.
 - **`seeing`** has her press a button by number, click a blue circle and a red square only the picture shows, and press a button on a web page. `--save` keeps the screenshot and a copy marked with the numbers.

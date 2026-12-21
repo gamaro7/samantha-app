@@ -25,6 +25,7 @@ public enum Action: Equatable, Sendable {
     case say(String)
     case ask(String)
     case done(String)
+    case ignore
     case point(control: Int, label: String)
     case circle(x: Int, y: Int, radius: Int)
     case arrow(fromX: Int, fromY: Int, toX: Int, toY: Int)

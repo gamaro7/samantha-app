@@ -12,7 +12,7 @@ public struct ControlRules: Codable, Equatable, Sendable {
 extension Action {
     public var acts: Bool {
         switch self {
-        case .say, .ask, .done, .look, .find, .wait, .point, .circle, .arrow, .clear, .read, .hover, .history, .learn, .goal: false
+        case .say, .ask, .done, .ignore, .look, .find, .wait, .point, .circle, .arrow, .clear, .read, .hover, .history, .learn, .goal: false
         default: true
         }
     }

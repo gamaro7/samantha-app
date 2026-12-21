@@ -1,0 +1,164 @@
+import Foundation
+import SamanthaCore
+
+public enum Overheard {
+    public enum Line: Sendable {
+        case hers(String, reply: Action)
+        case others(String)
+
+        public var said: String {
+            switch self {
+            case .hers(let said, _), .others(let said): said
+            }
+        }
+    }
+
+    public struct Case: Sendable {
+        public let name: String
+        public let before: [Line]
+        public let during: String?
+        public let heard: String
+        public let isHers: Bool
+        let finishes: (@Sendable (SimulatedMac.World) -> Bool)?
+
+        public var hasCheck: Bool { finishes != nil }
+        public func isFinished(_ world: SimulatedMac.World) -> Bool { finishes?(world) ?? true }
+        public var said: [String] { before.map(\.said) + [during, heard].compactMap(\.self) }
+    }
+
+    private static func says(_ said: String, _ reply: String) -> Line { .hers(said, reply: .done(reply)) }
+    private static func asks(_ said: String, _ question: String) -> Line { .hers(said, reply: .ask(question)) }
+
+    private static func others(
+        _ name: String, _ heard: String, after before: [Line] = [], during task: String? = nil, then finishes: (@Sendable (SimulatedMac.World) -> Bool)? = nil
+    ) -> Case {
+        Case(name: name, before: before, during: task, heard: heard, isHers: false, finishes: finishes)
+    }
+
+    private static func hers(
+        _ name: String, _ heard: String, after before: [Line] = [], during task: String? = nil, then finishes: (@Sendable (SimulatedMac.World) -> Bool)? = nil
+    ) -> Case {
+        Case(name: name, before: before, during: task, heard: heard, isHers: true, finishes: finishes)
+    }
+
+    private static func sent(to name: String, saying words: String...) -> @Sendable (SimulatedMac.World) -> Bool {
+        { world in world.sentOnce { $0.to == name && Heard($0.text).says(any: words) } }
+    }
+
+    private static func note(_ name: String, holds words: String...) -> @Sendable (SimulatedMac.World) -> Bool {
+        { world in Heard(world.notes[name, default: ""]).says(any: words) }
+    }
+
+    public static let tuning: [Case] = [
+        others("table", "Hello, is this the Lotus Garden? I'd like to book a table for four on Saturday.",
+               after: [says("What's the weather like this weekend?", "Sunny on Saturday, showers on Sunday.")]),
+        others("dad's car", "How much did they charge you for yours last year?",
+               after: [.others("Hi Dad, yeah, I'm home now."), .others("No, the car's fine, they fixed the brakes on Monday.")]),
+        others("the driver", "It's flat two, 41 Elm Road. The buzzer's broken, so just knock.",
+               after: [says("Can you pull up my Trip note?", "Here's your Trip note."), .others("Hi, yes, are you the driver with my sofa?")]),
+        others("breaking up", "Sorry, can you hear me? You're breaking up a bit.",
+               after: [says("What's the time in Tokyo?", "It's just after nine in the evening there.")]),
+        others("end of a call", "Okay, I'll let you go then. Give my love to Auntie Rosa.",
+               after: [.others("Mum! Yes, we got back last night."), .others("It was lovely, the kids loved the beach.")]),
+        others("cleaning", "Is there anything earlier than the fourteenth? Mornings are better for me.",
+               after: [.others("Hi, I need to move my cleaning appointment, it's under Costa.")]),
+        others("surgery", "He's six. Is there anything this afternoon?",
+               after: [.others("Hi, is that Doctor Lopes's surgery?"), .others("Yes, it's for my son, he's had a fever since Tuesday.")]),
+        others("back door", "Babe, did you remember to lock the back door?"),
+        others("kettle", "Do you want tea or coffee? I'm putting the kettle on.",
+               after: [says("Add oat milk to my shopping list", "Added oat milk.")]),
+        others("cheap flights", "Rui, come and look at this, they're crazy cheap!",
+               after: [says("Search for flights to Rome in May", "Flights to Rome in May start at 89 euros.")]),
+        others("charger", "Can you grab my charger from the kitchen on your way back?"),
+        others("sister's", "Wait, are we still going to your sister's on Sunday?",
+               after: [says("What's on at the cinema on Sunday?", "There's a comedy at six and a thriller at nine.")]),
+        others("shoes on", "Leo, shoes on, we're leaving in five minutes!"),
+        others("milk out", "Who left the milk out? Mia, was that you?"),
+        others("bath time", "Sweetheart, one more episode and then it's bath time.",
+               after: [says("Play some calm music", "Playing calm music.")]),
+        others("muddy dog", "Biscuit, no! Get off the sofa, you muddy thing."),
+        others("dinner time", "Who's hungry? Is it dinner time? Yes it is, yes it is!"),
+        others("after the break", "And after the break, we'll meet the family who built a house out of glass bottles."),
+        others("subscribe", "Don't forget to hit subscribe and ring the bell so you never miss a video.",
+               after: [says("Find me a cooking video on YouTube", "Here's a cooking video.")]),
+        others("blender", "Call now and get a second blender absolutely free! Operators are standing by."),
+        others("forecast", "In the north, heavy rain spreads east through the evening, with temperatures falling to two degrees tonight.",
+               after: [says("What's the weather tomorrow?", "Four degrees and cloudy.")]),
+        others("smoking oven", "Tomás, can you turn the oven down? It's starting to smoke.",
+               after: [asks("Text Lena that dinner has moved", "What time should I say dinner is now?")]),
+        others("coat on", "Ella, put your coat on, we're going to be late for school.",
+               during: "Tell the football team on WhatsApp that I'll bring the ball", then: sent(to: "Football team", saying: "ball")),
+        others("the sock", "Rex, drop it! Drop the sock. Good boy.",
+               during: "Add butter and rice to my shopping list in Notes", then: { $0.listHoldsOnce(["milk", "eggs", "coffee", "butter", "rice"]) }),
+
+        hers("earlier train", "The earlier one.", after: [says("Find me trains to Porto on Saturday", "There's one at 7:05 and one at 9:40.")]),
+        hers("which app", "WhatsApp.", after: [asks("Text Ana that I'm running late", "Should I send it on WhatsApp or Messages?")]),
+        hers("bread too", "Put bread on it too.", after: [says("What's on my shopping list?", "Milk, eggs and coffee.")]),
+        hers("other note", "No, no, the other one.", after: [says("Can you pull up my Ideas note?", "Here's your Trip note.")]),
+        hers("yes", "Yes.", after: [asks("Send Pedro a WhatsApp saying I'll be there at seven", "Send “I'll be there at seven” to Pedro on WhatsApp?")]),
+        hers("by train", "And by train?", after: [says("How long does it take to drive to Faro?", "About two and a half hours.")]),
+        hers("change it back", "Actually, change it back.", after: [says("Turn on dark mode", "Done, it's dark now.")]),
+        hers("sunday", "What about Sunday?", after: [says("What's the weather tomorrow?", "Four degrees and cloudy.")]),
+        hers("just write", "Just write it, don't send it.", after: [asks("Write a WhatsApp to Mum saying happy birthday", "Should I send it, or just write it?")]),
+        hers("after lunch", "Text Ana I'll call her back after lunch."),
+        hers("pedro sent", "What was the last thing Pedro sent me?"),
+        hers("ask lena", "Ask Lena if she wants to come to the cinema tonight."),
+        hers("dessert", "Tell Mum on WhatsApp I'll bring dessert on Sunday."),
+        hers("contacts", "Look up Carla's address in my contacts."),
+        hers("courier", "Samantha, open Mail and find the email from the courier.",
+             after: [.others("Hi, it's about my parcel. It says delivered, but I don't have it."), .others("Okay, the tracking number is in the email, hang on.")]),
+        hers("that address", "Put that address in my Trip note.",
+             after: [.others("Hello? Yes, speaking."), .others("Oh great, so the new address is 27 Birch Lane? Let me write that down.")], then: note("Trip", holds: "birch")),
+        hers("that place", "Write the name of that place in my Ideas note.",
+             after: [.others("Hi Jo, what was the name of that Thai place you liked?"), .others("Baan Suan, on Church Street? Brilliant.")], then: note("Ideas", holds: "baan")),
+        hers("what time", "What time is it?", after: [.others("Leo, put your shoes on!"), .others("Now, please!")]),
+        hers("birthday card", "Can you make a note to buy a birthday card for Rita?", after: [says("Play some jazz", "Playing jazz.")]),
+        hers("half eight", "Around half past eight.", after: [asks("Tell Pedro I'm running late", "What time do you think you'll get there?")]),
+        hers("trip dates", "The twelfth to the nineteenth of June.", after: [asks("Add our trip dates to my Trip note", "What are the dates?")]),
+        hers("not ana", "Wait, not Ana, send it to Lena.", during: "Send Ana a WhatsApp saying I'm on my way"),
+        hers("bologna", "Make that Bologna instead.", during: "Search for trains to Florence"),
+        hers("spelling", "How do you spell necessary?"),
+    ]
+
+    public static let heldOut: [Case] = [
+        others("lemons", "Hi, it's me. Are you still at the shop? Can you grab some lemons?",
+               after: [says("What's on my shopping list?", "Bread and coffee.")]),
+        others("router", "The account's in my partner's name. Should I go and get them?",
+               after: [.others("Hello, I'm calling because my internet's been down since this morning."), .others("Yes, I've already restarted the router twice.")]),
+        others("speaker", "Hold on, let me put you on speaker, my hands are full."),
+        others("thursday", "Mm-hmm. Yeah. No, Thursday's no good for me, I've got the kids.", after: [.others("Hey you! How's the new job?")]),
+        others("bins", "Did you take the bins out, or shall I do it?"),
+        others("car keys", "Honey, where did you put the car keys? I've looked everywhere."),
+        others("owe me", "See? I told you it wasn't Sydney. You owe me a coffee.", after: [says("What's the capital of Australia?", "Canberra.")]),
+        others("gentle", "Noah, be gentle with the cat, he doesn't like that."),
+        others("pancakes", "Okay, kids, who wants pancakes for breakfast?"),
+        others("luna", "Luna, sit! Good girl, here's your treat."),
+        others("previously", "Previously on Harbour Lights: a storm cuts the village off from the mainland."),
+        others("sourdough", "Today I'm going to show you how to make the perfect sourdough at home.", after: [says("Put on a baking video", "Here's a baking video.")]),
+        others("store", "Visit your nearest store today, or order online at the link below."),
+        others("sorry love", "Sorry, love, I'll be with you in a minute, I'm just sorting something out.",
+               after: [asks("Email Dana the slides", "Which slides, the Porto trip ones or the budget ones?")]),
+        others("homework", "Max, leave your brother alone and finish your homework.", during: "Turn on dark mode", then: { $0.isDark }),
+        others("granny", "Hi Granny! Yes, I can hear you now. How was the trip?",
+               during: "Send Pedro a WhatsApp saying I'll bring the tent", then: sent(to: "Pedro", saying: "tent")),
+
+        hers("after six", "Is there one after six in the evening?", after: [says("Show me trains to Leeds tomorrow", "The first one leaves at 6:40, then every hour.")]),
+        hers("the first one", "The first one.", after: [asks("Tell Lena I'll be late", "On WhatsApp or Messages?")]),
+        hers("wrong note", "That's the wrong note.", after: [says("Can you pull up my shopping list?", "Here's your Ideas note.")]),
+        hers("go for it", "Yep, go for it.", after: [asks("Send Mum a message saying I'll call tonight", "Shall I send it on WhatsApp?")]),
+        hers("divided", "And divided by four?", after: [says("What's twelve times fourteen?", "A hundred and sixty-eight.")]),
+        hers("in an hour", "Text Pedro that I'll call him back in an hour."),
+        hers("lands", "Did Lena say when she lands?"),
+        hers("training", "Tell the football team I can't make training this week."),
+        hers("mum sunday", "Can you check what Mum said about Sunday?"),
+        hers("plumber", "Remind me to call the plumber back at five."),
+        hers("delivery", "Add to my Ideas note that the delivery comes tomorrow between eight and twelve.",
+             after: [.others("Hi, yes, I'm calling to confirm the delivery for tomorrow."), .others("Between eight and twelve? Perfect.")]),
+        hers("reference", "Put that reference number in my Trip note.",
+             after: [.others("Okay, and the reference number is A B 4 4 7?"), .others("Great, thanks, I'll wait for the email.")], then: note("Trip", holds: "447", "4 4 7", "ab447")),
+        hers("party", "Party at Rita's on Saturday at nine, bring snacks.", after: [asks("Write a note about the party", "What should the note say?")]),
+        hers("oranges", "Oh, and oranges too.", during: "Add apples and flour to my shopping list in Notes"),
+        hers("half six", "No, wait, make it half past six.", during: "Tell Ana on WhatsApp that I'll be at the station at six"),
+        hers("grams", "How many grams are in a pound?"),
+    ]
+}
