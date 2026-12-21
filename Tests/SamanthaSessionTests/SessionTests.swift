@@ -1983,6 +1983,14 @@ private struct Stage {
 
     private static let telling = [#"write "Grok Build" "Fix the test." send"#, #"done "Sent.""#].joined(separator: "\n")
 
+    @Test func sheWaitsForAnAnswerWhenTheMessageIsSeenToGo() async {
+        let stage = Stage([Self.telling, #"done "Sent.""#, #"say "Grok fixed it.""#])
+        await stage.hands.will([.text(ActionOutcome.messageWent)])
+        await stage.hands.willAnswer("All 12 tests pass now.")
+        await stage.hear("Hey Samantha, tell Grok to fix the test and send it")
+        await stage.until("the answer is asked for") { await stage.hands.hasAnswered }
+    }
+
     @Test func sheTellsWhatAnotherAIAnswered() async {
         let stage = Stage([Self.telling, #"say "Grok fixed it.""#, #"say "Sure.""#])
         await stage.hands.willAnswer("All 12 tests pass now.")

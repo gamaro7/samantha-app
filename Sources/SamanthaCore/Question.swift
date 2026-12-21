@@ -9,6 +9,10 @@ public enum ActionOutcome: Sendable {
     case question(Question, go: @Sendable () async -> ActionOutcome)
 }
 
+extension ActionOutcome {
+    public static let messageWent = "The message box is empty now, so the message went."
+}
+
 public struct Question: Hashable, Sendable {
     public let text: String
     public let detail: String?

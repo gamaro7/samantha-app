@@ -1088,6 +1088,7 @@ public actor Session {
                 work?.did.append(done)
                 work?.doneNow.append(action)
                 if action.acts { work?.hasActed = true }
+                if case .write(_, _, true) = action { watch() }
             case .problem(let problem), .lost(let problem):
                 work?.isFailing = true
                 work?.problem = problem
@@ -1096,7 +1097,6 @@ public actor Session {
             switch ending {
             case .done:
                 note(action.line, "done")
-                if case .write(_, _, true) = action { watch() }
             case .text(let text):
                 note(action.line, Snapshot.quote(text, 8_000))
                 return .again(isLookAsked: false)

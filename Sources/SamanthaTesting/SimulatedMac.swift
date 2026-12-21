@@ -323,7 +323,7 @@ public actor SimulatedMac: Hands {
         world.record(.messaged(message))
         world.chats[chat, default: []].append("You: \(world.draft)")
         world.draft = ""
-        return .done
+        return .text(ActionOutcome.messageWent)
     }
 
     private func matches(_ chat: String) -> Bool { world.search.isEmpty || chat.localizedCaseInsensitiveContains(world.search) }

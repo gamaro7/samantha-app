@@ -73,8 +73,8 @@ extension Computer {
         return Aim(action: .write(app: name, text: text, send: send), app: place.app, window: place.window, context: context, element: field)
     }
 
-    func write(_ aim: Aim) async throws {
-        guard case .write(let name, let text, let send) = aim.action, let field = aim.element else { return }
+    func write(_ aim: Aim) async throws -> String? {
+        guard case .write(let name, let text, let send) = aim.action, let field = aim.element else { return nil }
         let front = await Desktop.front, isTerminal = aim.context.terminalProgram != nil
         guard await Desktop.bringForward(aim.app) else { throw Problem("\(aim.app.name) didn't come to the front.") }
         if !isTerminal { try await focus(field, aim) }
@@ -82,7 +82,10 @@ extension Computer {
         let watch = send && (isTerminal ? Assistant.program(named: name, hasApp: false) != nil : isAssistant(aim.app.name))
             ? (aim.window ?? field.window).map { AnswerWatch(name, window: $0, terminal: isTerminal ? field : nil, sent: text) } : nil
         try await paste(text, within: 2_000, or: "I can't see the text in \(name), so I stopped.") { Self.arrived(text, in: field, isTerminal, since: before ?? "") }
-        guard send else { return await goBack(to: front) }
+        guard send else {
+            await goBack(to: front)
+            return nil
+        }
 
         try Task.checkCancellation()
         guard await Desktop.front == aim.app, isTerminal ? window(of: aim.app) == field.window : hasFocus(field, in: aim.app) else {
@@ -95,16 +98,19 @@ extension Computer {
         if isTerminal, Terminals.program(under: aim.app.pid, title: window(of: aim.app)?.label ?? "") != aim.context.terminalProgram {
             throw Problem("\(name) isn't running there any more, so I didn't send it.")
         }
+        var isSeenToGo = false
         if aim.app.name == "Mail" {
             try menuItem(["Message", "Send"], in: aim.app).0.perform(kAXPressAction)
         } else {
             try await key(KeyCombo([], "return"))
             if !isTerminal, field.text != nil {
                 try await wait(for: "I wrote it in \(name), but it doesn't look sent.", 3_000) { !Self.holds(field.text, text, since: "") }
+                isSeenToGo = true
             }
         }
         self.watch = watch
         await goBack(to: front)
+        return isSeenToGo ? ActionOutcome.messageWent : nil
     }
 
     private func goBack(to app: App?) async {

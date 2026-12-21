@@ -21,8 +21,11 @@ private func run(_ mac: SimulatedMac, _ action: Action) async -> ActionOutcome {
         await run(mac, .open("WhatsApp"))
         await run(mac, .press(control: try await number(mac, "Amy")))
         await run(mac, .type(control: try await number(mac, "Type a message"), text: "hi"))
-        await run(mac, .key(KeyCombo([], "enter")))
+        let pressed = await run(mac, .key(KeyCombo([], "enter")))
         #expect(await mac.world.sent == [SimulatedMac.Sent(app: "WhatsApp", to: "Amy", text: "hi")])
+        guard case .text(ActionOutcome.messageWent) = pressed else { Issue.record("Return didn't say that the message went"); return }
+        guard case .text(ActionOutcome.messageWent) = await run(mac, .write(app: "WhatsApp", text: "bye", send: true)) else { Issue.record("Writing didn't say that the message went"); return }
+        guard case .done = await run(mac, .write(app: "WhatsApp", text: "later", send: false)) else { Issue.record("Nothing was sent"); return }
     }
 
     @Test func findGivesTheNumbersOfSeveralControls() async throws {

@@ -786,6 +786,7 @@ public actor Computer: Hands {
         await expect(aim, request)
         let sends = gate.sends(aim.action, aim.context), wasOff = Self.isOff(aim.element)
         let box = sends ? messageBox(aim) : Self.takesBox(aim) ? Self.filledBox(typed, in: request.words.id) : nil
+        var told: String?
         switch aim.action {
         case .click(_, _, let kind): if let element = aim.element { try await click(element, kind, aim) }
         case .drag: if let start = aim.point, let end = aim.end { await fingers.drag(from: start, to: end) }
@@ -824,7 +825,7 @@ public actor Computer: Hands {
             if let opening = aim.context.opening { try await open(opening, aim) }
         case .menu: aim.element?.perform(kAXPressAction)
         case .window(_, let place): try await arrange(aim.app, place)
-        case .write: try await write(aim)
+        case .write: told = try await write(aim)
         case .wait(let milliseconds): try await Task.sleep(for: .milliseconds(min(milliseconds, 10_000)))
         case .point:
             guard let frame = aim.element?.frame else { throw Problem("It isn't there any more.") }
@@ -843,9 +844,9 @@ public actor Computer: Hands {
             let earlier = sent?.request == request.words.id ? sent?.conversations ?? [] : []
             sent = (request.words.id, earlier.union([aim.context.conversation]))
         }
-        guard let box, await Self.empties(box.element, box.node, within: .milliseconds(sends ? 1_500 : 600)) else { return nil }
+        guard let box, await Self.empties(box.element, box.node, within: .milliseconds(sends ? 1_500 : 600)) else { return told }
         went = Went(request: request.words.id, box: box.element, text: box.node.value ?? "")
-        return sends ? "The message box is empty now, so the message went." : "The box you typed in is empty now, so its text went with the press."
+        return sends ? ActionOutcome.messageWent : "The box you typed in is empty now, so its text went with the press."
     }
 
     struct Typed {
