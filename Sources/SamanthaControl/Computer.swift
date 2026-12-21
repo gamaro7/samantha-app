@@ -300,7 +300,7 @@ public actor Computer: Hands {
     static func describe(_ error: any Error) -> String { (error as? Problem)?.text ?? "That didn't work." }
 
     func run(_ actions: ArraySlice<Action>, _ request: Request) async -> ActionOutcome {
-        var rest = actions
+        var rest = actions, moves = 0
         while let action = rest.popFirst() {
             do {
                 try Task.checkCancellation()
@@ -314,7 +314,10 @@ public actor Computer: Hands {
                     let (asked, rest) = (aim, rest)
                     return .question(Question(about: aim.action, risk, aim.context)) { await self.goOn(asked, risk, rest, request) }
                 }
-            } catch is CancellationError { return .done } catch { return await failed(error, action) }
+            } catch is CancellationError { return .done } catch let problem as Problem where problem == .moved && moves < 3 {
+                moves += 1
+                rest = [action] + rest
+            } catch { return await failed(error, action) }
         }
         return .done
     }
@@ -619,7 +622,7 @@ public actor Computer: Hands {
     private func under(_ point: CGPoint) async throws -> (App, AXElement) {
         guard let owner = await Desktop.owner(at: point), let app = await Desktop.app(owner) else { throw Problem("There is nothing there.") }
         guard !isNeverSeen(app) else { throw Self.neverLooked(app) }
-        guard let element = app.element.element(at: point) else { throw Problem("\(app.name) isn't responding.") }
+        guard let element = try await app.element.exactElement(at: point) else { throw Problem("\(app.name) isn't saying what is at that spot, so I left it.") }
         return (app, named(at: point, under: element, in: app) ?? element)
     }
 
@@ -922,14 +925,14 @@ public actor Computer: Hands {
     }
 
     private func reachable(_ element: AXElement, _ aim: Aim, among spots: () -> [CGPoint]) async throws -> CGPoint {
-        for attempt in 0..<3 {
-            for point in aim.point.map({ [$0] }) ?? spots() {
-                guard await Desktop.owner(at: point) == aim.app.pid, let there = aim.app.element.element(at: point),
-                    isPart(there, of: element) || aim.point != nil && named(at: point, under: there, in: aim.app) == element
-                else { continue }
-                return point
+        if let point = aim.point, await Desktop.owner(at: point) == aim.app.pid {
+            guard try await lands(on: element, at: point, aim) else { throw Problem.moved }
+            return point
+        }
+        for attempt in 0..<3 where aim.point == nil {
+            for point in spots() where await Desktop.owner(at: point) == aim.app.pid {
+                if try await lands(on: element, at: point, aim) { return point }
             }
-            guard aim.point == nil else { break }
             if attempt == 0 { _ = await Desktop.bringForward(aim.app); window(of: aim.app)?.perform(kAXRaiseAction) } else { element.perform("AXScrollToVisible") }
             try await Task.sleep(for: .milliseconds(150))
         }
@@ -975,6 +978,15 @@ public actor Computer: Hands {
             try await Task.sleep(for: .milliseconds(300))
             if let now = element.frame, min(now.width, now.height) >= 4 { return }
         }
+    }
+
+    private func lands(on element: AXElement, at point: CGPoint, _ aim: Aim) async throws -> Bool {
+        func isIt(_ there: AXElement?) -> Bool {
+            guard let there else { return false }
+            return isPart(there, of: element) || aim.point != nil && named(at: point, under: there, in: aim.app) == element
+        }
+        if isIt(aim.app.element.element(at: point)) { return true }
+        return isIt(try await aim.app.element.exactElement(at: point))
     }
 
     private func isPart(_ there: AXElement, of element: AXElement) -> Bool {

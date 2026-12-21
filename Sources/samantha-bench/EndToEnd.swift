@@ -329,9 +329,12 @@ enum EndToEnd {
             try await fixture.front()
             await fixture.tell("clear")
             fixture.forget()
-            guard let icon = try await computer.look().controls.drop(while: { $0.label != "Buy now" }).first(where: { $0.role == "button" && $0.label.isEmpty }) else {
-                return check("it is listed with no name", false)
+            var icon: Snapshot.Control?
+            for _ in 0..<20 where icon == nil {
+                try await Task.sleep(for: .milliseconds(100))
+                icon = try await computer.look().controls.drop(while: { $0.label != "Buy now" }).first { $0.role == "button" && $0.label.isEmpty }
             }
+            guard let icon else { return check("it is listed with no name", false) }
             guard let at = icon.at else { return check("it has a place on the screen", false) }
             let outcome = await computer.perform([.click(x: at.x, y: at.y, .left)], for: UserRequest("Search for a lamp"))
             check("the AI presses it without asking", await fixture.saw("web search"), "#\(icon.number) at \(at.x),\(at.y): \(describe(outcome)) \(fixture.news().suffix(4))")
@@ -438,6 +441,30 @@ enum EndToEnd {
             let at = try await spot("Inbox tab")
             let outcome = await computer.perform([.click(x: at.x, y: at.y, .left)], for: UserRequest("Open the inbox tab"))
             check("presses the tab under it", await fixture.saw("pressed Inbox tab"), "\(describe(outcome)) \(fixture.news().suffix(4))")
+        }
+
+        await section("An app that is slow to say what is under a spot") {
+            try await fixture.front()
+            await fixture.tell("clear")
+            let hello = try await spot("Say hello"), delete = try await spot("Delete")
+            for delay in [0, 10, 25, 120, 600] {
+                check("takes the order", await fixture.tell("late \(delay)"))
+                let start = ContinuousClock.now
+                let pressed = await computer.perform([.click(x: hello.x, y: hello.y, .left)], for: UserRequest("Say hello"))
+                let took = Int(start.millisecondsToNow)
+                check("\(delay) ms late, the click lands", await fixture.saw("pressed Say hello"), "\(describe(pressed)) \(fixture.news().suffix(4))")
+                check("\(delay) ms late, it waits no longer than it needs", took < 2 * delay + 700, "\(took) ms")
+                print("  \(delay) ms late: \(took) ms")
+                await fixture.tell("late \(delay)")
+                let asked = await computer.perform([.click(x: delete.x, y: delete.y, .left)], for: UserRequest("Click there"))
+                check("\(delay) ms late, a click on Delete still asks", describe(asked).hasPrefix("question") && fixture.news().isEmpty, "\(describe(asked)) \(fixture.news())")
+            }
+            await fixture.tell("late 60000")
+            let asked = await computer.perform([.click(x: delete.x, y: delete.y, .left)], for: UserRequest("Click there"))
+            check("never told, a click on Delete still asks", describe(asked).hasPrefix("question") && fixture.news().isEmpty, "\(describe(asked)) \(fixture.news())")
+            let pressed = await computer.perform([.click(x: hello.x, y: hello.y, .left)], for: UserRequest("Say hello"))
+            check("never told, the click lands", await fixture.saw("pressed Say hello"), "\(describe(pressed)) \(fixture.news().suffix(4))")
+            await fixture.tell("clear")
         }
 
         await section("An app you exclude") {

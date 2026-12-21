@@ -115,6 +115,12 @@ public struct Reading: Sendable {
         kAXIncrementorRole, kAXTextAreaRole,
     ]
 
+    static func isControl(_ element: AXElement) -> Bool {
+        var tree = ScreenTree()
+        let index = tree.add(node(element))
+        return tree.isControl(index)
+    }
+
     static func node(_ element: AXElement) -> ScreenTree.Node {
         let values = element.values(attributes)
         func text(_ name: String) -> String { values[name] as? String ?? "" }

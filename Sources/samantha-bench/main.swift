@@ -67,7 +67,11 @@ From the signed developer tool, `make bench-app`. It reads the key saved in Sama
                                                                 send, post and submit when told, keep it unsent when told not to or after a no
   probe     [--app NAME] [--dump [--find WORDS] [--type TEXT]] [--search]
                                                                 find, fill and check the input of other apps, and Delete and Return in a search box
-  searching [--times 3] [--ways none,fixed] [--tell true]       ways to wait for search results in Tunes and on real YouTube
+  hits      [--app NAME] [--count 60]                           what a running app says is under a spot, at first and once settled, without clicking
+  searching --record FILE [--live] [--only words] [--seconds 10] [--proxy PORT] [--hangs] [--tag WORDS]
+                                                                one search in each of many apps and sites, to see when results are ready.
+                                                                --live has her wait for them herself, in apps not used to set the rule
+  searching --replay FILE,FILE                                  every way of waiting, on such recordings
   requests [--show all]                                        how the gate reads every request spoken in your own history
   read      [--runs 3] [--scene wide|slow|frozen|deep|changing|endless] [--count N] [--delay 100-200] [--seconds 20]
                                                                 reads the front window of every open app, only reading. --scene reads a dummy-app window instead
@@ -127,6 +131,7 @@ do {
             await ConnectionSpeed.show(options)
             try await FormBench.run(options, command ?? "")
         }
+    case "hits": try await HitsProbe.run(options)
     case "probe": try await AppProbe.run(options)
     case "media":
         EndToEnd.start {

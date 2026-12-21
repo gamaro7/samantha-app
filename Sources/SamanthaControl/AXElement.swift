@@ -90,6 +90,50 @@ public struct AXElement: @unchecked Sendable, Hashable {
 
     var parent: AXElement? { element(kAXParentAttribute) }
 
+    public func exactElement(at point: CGPoint) async throws -> AXElement? {
+        guard let answer = try await Self.settled(ask: { element(at: point) }, needed: { $0.answersNeeded(at: point) }) else { return nil }
+        guard answer.isPlain, let control = answer.contents(at: point).control else { return answer }
+        let chain = Reading.chain(answer)
+        return chain.index(of: answer).map { chain.tree.isControl(chain.tree.pressed($0)) } == true ? answer : control
+    }
+
+    static func settled<Answer: Equatable>(
+        within limit: Duration = .seconds(5), every pause: Duration = .milliseconds(15), ask: () -> Answer?, needed: (Answer) -> Int
+    ) async throws -> Answer? {
+        let end = ContinuousClock.now + limit
+        var answer = ask(), times = 1, enough = sure
+        while times < enough {
+            try await Task.sleep(for: pause)
+            let next = ask()
+            if next != answer, .now >= end { return nil }
+            (answer, times, enough) = next == answer ? (answer, times + 1, enough) : (next, 1, sure)
+            if times == sure, enough == sure { enough = answer.map(needed) ?? sure }
+        }
+        return answer
+    }
+
+    private static let sure = 4, unsure = 16, doubtful = 100
+
+    private func answersNeeded(at point: CGPoint) -> Int {
+        guard isPlain else { return Self.sure }
+        let (control, isEmpty) = contents(at: point)
+        return control != nil ? Self.doubtful : isEmpty ? Self.sure : Self.unsure
+    }
+
+    private var isPlain: Bool { [kAXGroupRole, kAXScrollAreaRole, "AXWebArea"].contains(role) }
+
+    private func contents(at point: CGPoint) -> (control: AXElement?, isEmpty: Bool) {
+        var isEmpty = true, inside = [self]
+        while let next = inside.popLast() {
+            for child in next.children where child.frame?.contains(point) == true {
+                if Reading.isControl(child) { return (child, false) }
+                isEmpty = false
+                inside.append(child)
+            }
+        }
+        return (nil, isEmpty)
+    }
+
     public var role: String { string(kAXRoleAttribute) ?? "" }
     public var subrole: String { string(kAXSubroleAttribute) ?? "" }
     var children: [AXElement] { elements(kAXChildrenAttribute) }

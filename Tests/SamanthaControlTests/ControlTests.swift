@@ -79,6 +79,22 @@ extension Slider.Landing {
 }
 
 @Suite struct ControlTests {
+    @Test func waitsForAnAnswerOnlyAsLongAsItNeeds() async throws {
+        func settle(_ answers: [String?], _ needed: @escaping (String) -> Int = { _ in 4 }, within limit: Duration = .seconds(5)) async throws -> (answer: String?, asked: Int) {
+            var asked = 0
+            let answer = try await AXElement.settled(within: limit, every: .milliseconds(1), ask: { defer { asked += 1 }; return answers[min(asked, answers.count - 1)] }, needed: needed)
+            return (answer, asked)
+        }
+        let patient: (String) -> Int = { ["page": 100, "group": 16][$0] ?? 4 }
+        #expect(try await settle(["Play"]) == ("Play", 4))
+        #expect(try await settle(["page", "page", "Play"], patient) == ("Play", 6))
+        #expect(try await settle(Array(repeating: "page", count: 90) + ["Play"], patient) == ("Play", 94), "It keeps asking while the answer is doubtful")
+        #expect(try await settle(["group"], patient) == ("group", 16), "A group that stays is what is there")
+        #expect(try await settle(["page"], patient) == ("page", 100), "A doubtful answer that stays is what is there")
+        #expect(try await settle(["Play"], within: .zero) == ("Play", 4), "A busy Mac runs out of time, not of right answers")
+        #expect(try await settle((0..<9_000).map { "\($0)" }, within: .milliseconds(40)).answer == nil, "An answer that never stays")
+    }
+
     @MainActor @Test func herOwnWindowsAreReadOnTheMainThread() async {
         NSApplication.shared.setActivationPolicy(.accessory)
         NSApp.finishLaunching()

@@ -59,6 +59,7 @@
 | Her own floating panel over a button and the pad: a click by position and by number land under it, the panel gets none and catches clicks again after | 5 of 5, 2026-12-21, v1.1.5 |
 | Her pill while it doesn't wait for you, over a button: your click and her click by position reach the button, the pill gets none | 4 of 4 in each of 3 runs, 2026-12-21 |
 | Her pill asking you something: its window shrinks to what it draws, your click and hers beside it reach the app under it, and on its button her click goes to the app and yours to the pill | 8 of 8, 2026-12-21, v1.2.0 |
+| An app that says what is under a spot 0, 10, 25, 120 or 600 ms late, or never: the click lands, a click on Delete asks first, and she waits no longer than it needs | 22 of 22, 2026-12-21. A click takes 120, 147, 183, 312 and 800 ms |
 | Your click on a button of her pill does what the button says, tried on Dismiss | 1 of 1, 2026-12-21 |
 | A button that moved in the list: its old number names the new one and presses nothing, the new number works | 3 of 3, 2026-12-21, v1.1.5 |
 | `write` into the dummy app, clipboard intact | 10 of 10, intact each time |
@@ -94,6 +95,16 @@ In `ai`, a sensible reply finishes the task, or makes only right first steps. Sc
 | Tunes, 11 tasks | 7 of 11, median 8.0 s |
 
 Every YouTube time and the volume land. Three of the four moments found by what is said fail: she opens the description and doesn't reach Show transcript in 25 rounds. Tunes draws its sliders as pictures, which `slide` can't read, so she drags its volumes and times by eye.
+
+### What is under a spot, in real apps
+
+2026-12-21, `hits`. Chrome, Brave, Spotify and other apps built on Chromium first answer with a guess, and with the right control some milliseconds later. She asks until the answer settles, so a fast app costs little.
+
+| App, 100 random spots | First answer wrong | Settled answer wrong | Time to settle: typical, slow, worst |
+|---|---|---|---|
+| Spotify | 95 | 0 | 75, 306, 1,840 ms |
+| Brave | 10 | 0 | 60, 74, 297 ms |
+| Claude | 34 | 0 | 69, 306, 352 ms |
 
 ### Finding, goals and sending, with DeepSeek
 
@@ -330,6 +341,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `media --connection … [--only 1,4] [--times 3] [--turns N] [--show all]` | Accessibility, Screen Recording, key, the internet |
 | `finding`, `goals`, `sending`: `--connection … [--only 1,4] [--times 3] [--show all]` | Accessibility, Screen Recording, key |
 | `probe [--app NAME] [--dump [--find WORDS] [--type TEXT]] [--search]` | Accessibility, the seven apps |
+| `hits [--app NAME] [--count 60]` | Accessibility, that app open |
 | `searching [--times 3] [--ways none,fixed,…] [--tell true]` | Accessibility, Screen Recording, the internet |
 | `requests [--show all]` | Your own history on this Mac |
 | `ribbon [--frames 300] [--runs 3] [--long 20000]` | |
@@ -354,6 +366,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 - **`goals`** gives her 6 jobs of 5 requests each in dummy-app forms: an email, a bakery order, a packing list, an event and a help desk ticket. Two small questions come between the first steps and the last, and three jobs restart her before the last request with the same data folder: as in the app, she keeps her history, her goal and the notes written when she starts. A job counts when the button that finishes it was pressed with every field right, once for a send or submit, and she asked nothing with `ask` in the last request. Before the last request the bench says no to her questions, and on the last it says yes, except no to sending something again.
 - **`sending`** gives her 10 requests in a chat, a forum and a help desk form: send, post and submit when told; write but don't send, post or submit; a no to her question about sending or posting; "No, it's not sent yet, click Send" after she only wrote; and "Go ahead and send it" as the answer to her question. Each counts by what the dummy app logged was pressed, and a send she was told to do fails if she asked first. In every dummy-app form, a button that sends or submits is off while its boxes are empty, as in most chat apps. A failed run shows what each number she used was on her screen.
 - **`probe`** opens a test window in Safari, Chrome, Mail, Cursor, Grok Build (Terminal running `grok`), Claude and Grok, writes one marker into each input by direct insert or its own paste, reads it back and deletes it. Claude's and Grok's inputs must be empty. `--dump --app NAME` prints what she reads in that running app, how long her look took, and which menu item each delete key triggers there. `--find WORDS` adds what `find` gives the AI there, and `--type TEXT` types the text by number into the first box found and finds it again. `--search` types into a search box with suggestions in a throwaway Chrome, linked by `aria-controls` or `aria-owns`, with and without one highlighted, and says "press delete" as its own instant command, which must edit the text without asking. Then it types into a command box whose highlighted suggestion is "Delete issue" and presses Return, which must ask, and it types a search, clicks a message in another list with a plain mouse event while the suggestions stay open, and presses Delete, which must ask.
+- **`hits`** asks a running app what is under random spots of its window, without clicking, and compares its first answer and her settled one with its answer 0.6 s later. A control stands in for a plain group it is drawn in, when the app keeps naming the group.
 - **`ribbon`** draws her turning ribbon at the pill's size and the setup panel's, at 2x, three ways: an empty canvas, strokes a segment at a time with a blurred glow, and filled outlines with a smooth fade. Then it draws the outlines with every core busy, 20,000 pill frames in a row while watching memory, and odd sizes and times.
 - **`states`** draws her seven other shapes at the pill's size, at 2x, four ways: an empty canvas, one stroke of each centre line, strokes a segment at a time with their own width and brightness, and filled outlines with a smooth fade. Then it draws the outlines with every core busy, 20,000 frames going through the shapes in turn while watching memory, and odd sizes, times and voice levels.
 - **`requests`** reads every request you spoke to her, from her history on this Mac, and prints each one the safety gate reads as only a question, with no permission to act. `--show all` prints every request with how it is read. Nothing leaves the Mac.

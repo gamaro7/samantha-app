@@ -2,13 +2,22 @@ import AppKit
 import WebKit
 
 private final class AnywhereWindow: NSWindow {
+    var late: Duration? { didSet { asked = nil } }
+    var strip: NSView?
+    private var asked: (point: NSPoint, at: ContinuousClock.Instant)?
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+    override func accessibilityHitTest(_ point: NSPoint) -> Any? {
+        if let strip, strip.convert(strip.bounds, to: nil).contains(convertPoint(fromScreen: point)) { return strip }
+        guard let late else { return super.accessibilityHitTest(point) }
+        if asked?.point != point { asked = (point, .now) }
+        return asked.map { .now - $0.at < late } == true ? contentView : super.accessibilityHitTest(point)
+    }
 }
 
 @MainActor
 final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearchFieldDelegate, NSTextViewDelegate, NSTableViewDataSource, NSTableViewDelegate, WKScriptMessageHandler {
     private let log: FixtureLog
-    private var window: NSWindow!
+    private var window: AnywhereWindow!
     private var second: NSWindow?
     private var buttons: [String: NSButton] = [:]
     private var list: NSTableView!
@@ -25,12 +34,9 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
     private func note(_ what: String) { log.note(what) }
 
     private final class Place: NSView {
-        var strip: NSView?
         override var isFlipped: Bool { true }
-        override func accessibilityHitTest(_ point: NSPoint) -> Any? {
-            if let strip, let window, strip.frame.contains(convert(window.convertPoint(fromScreen: point), from: nil)) { return strip }
-            return super.accessibilityHitTest(point)
-        }
+        override func isAccessibilityElement() -> Bool { (window as? AnywhereWindow)?.late != nil }
+        override func accessibilityRole() -> NSAccessibility.Role? { .group }
     }
 
     private final class Strip: NSView {
@@ -114,7 +120,7 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
         place.addSubview(button("Inbox tab", 690, 321))
         let strip = Strip(frame: NSRect(x: 690, y: 320, width: 240, height: 30))
         place.addSubview(strip)
-        place.strip = strip
+        window.strip = strip
         let pad = Pad(title: "Pad", target: nil, action: nil)
         (pad.frame, pad.clicked) = (NSRect(x: 100, y: 240, width: 70, height: 28), { [weak self] in self?.note("pad \($0)") })
         place.addSubview(pad)
@@ -352,6 +358,7 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
             (other.title, other.isReleasedWhenClosed, second) = ("Second", false, other)
             other.makeKeyAndOrderFront(nil)
         case "chat": isChat = true
+        case let order where order.hasPrefix("late "): window.late = Int(order.dropFirst(5)).map { .milliseconds($0) }
         case "insert": window.contentView?.addSubview(button("Inserted", 20, 344), positioned: .below, relativeTo: nil)
         case "crowd":
             let crowd = Crowd(frame: NSRect(x: 0, y: 0, width: 4, height: 4))
@@ -370,6 +377,7 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
             sleep(6)
             return note("thawed")
         case "clear":
+            window.late = nil
             message.string = ""
             list.deselectAll(nil)
             list.scrollRowToVisible(0)

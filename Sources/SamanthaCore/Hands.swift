@@ -48,5 +48,6 @@ public struct Problem: Error, Equatable, Sendable {
     public let text: String
     public init(_ text: String) { self.text = text }
 
+    public static let moved = Problem("What is at that spot keeps changing, so I left it.")
     public static func notASlider(_ number: Int) -> Problem { Problem("#\(number) isn't a slider. Press or drag it instead.") }
 }
