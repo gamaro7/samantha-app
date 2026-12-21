@@ -265,6 +265,8 @@ extension Slider.Landing {
         #expect(!Computer.typesAgain(.type(control: 3, text: "Swing at 58 percent"), into: other, after: went, in: request))
         #expect(!Computer.typesAgain(.type(control: 3, text: "Swing at 58 percent"), into: box, after: went, in: UUID()), "A new request may type it again")
         #expect(!Computer.typesAgain(.press(control: 3), into: box, after: went, in: request))
+        #expect(Computer.typesAgain(.write(app: "Any", text: "Swing at 58 percent", send: true), into: box, after: went, in: request))
+        #expect(!Computer.typesAgain(.write(app: "Any", text: "Swing at 60 percent", send: true), into: box, after: went, in: request))
         #expect(!Computer.typesAgain(.type(control: 3, text: "Swing at 58 percent"), into: box, after: nil, in: request))
     }
 

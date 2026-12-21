@@ -60,6 +60,7 @@
 | Her pill while it doesn't wait for you, over a button: your click and her click by position reach the button, the pill gets none | 4 of 4 in each of 3 runs, 2026-12-21 |
 | Her pill asking you something: its window shrinks to what it draws, your click and hers beside it reach the app under it, and on its button her click goes to the app and yours to the pill | 8 of 8, 2026-12-21, v1.2.0 |
 | An app that says what is under a spot 0, 10, 25, 120 or 600 ms late, or never: the click lands, a click on Delete asks first, and she waits no longer than it needs | 22 of 22, 2026-12-21. A click takes 120, 147, 183, 312 and 800 ms |
+| A message written and sent in one step: she says that it went, and the same text isn't typed or sent again for that request | 7 of 7, 2026-12-21 |
 | Your click on a button of her pill does what the button says, tried on Dismiss | 1 of 1, 2026-12-21 |
 | A button that moved in the list: its old number names the new one and presses nothing, the new number works | 3 of 3, 2026-12-21, v1.1.5 |
 | `write` into the dummy app, clipboard intact | 10 of 10, intact each time |

@@ -776,7 +776,7 @@ public actor Computer: Hands {
     private func carryOut(_ aim: Aim, _ request: Request) async throws -> String? {
         try Task.checkCancellation()
         if Self.typesAgain(aim.action, into: aim.element ?? typed?.box, after: went, in: request.words.id) {
-            throw DoneBefore(text: "Its text already went with the press, when the box emptied")
+            throw DoneBefore(text: "Its text already went, when the box emptied")
         }
         switch aim.action {
         case .press, .click, .select, .slide, .drag, .type(control: _?, _): try await show(aim)
@@ -825,7 +825,9 @@ public actor Computer: Hands {
             if let opening = aim.context.opening { try await open(opening, aim) }
         case .menu: aim.element?.perform(kAXPressAction)
         case .window(_, let place): try await arrange(aim.app, place)
-        case .write: told = try await write(aim)
+        case .write(_, let text, _):
+            told = try await write(aim)
+            if told != nil, let box = aim.element { went = Went(request: request.words.id, box: box, text: text) }
         case .wait(let milliseconds): try await Task.sleep(for: .milliseconds(min(milliseconds, 10_000)))
         case .point:
             guard let frame = aim.element?.frame else { throw Problem("It isn't there any more.") }
@@ -862,7 +864,7 @@ public actor Computer: Hands {
     }
 
     static func typesAgain(_ action: Action, into target: AXElement?, after went: Went?, in request: UUID) -> Bool {
-        guard case .type(_, let text) = action, let went, let target, went.request == request, went.box == target else { return false }
+        guard let text = action.typedText, let went, let target, went.request == request, went.box == target else { return false }
         return !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && Words.normalized(text) == Words.normalized(went.text)
     }
 
@@ -1091,5 +1093,14 @@ public actor Computer: Hands {
         window.set(kAXSizeAttribute, extent)
         guard window.set(kAXPositionAttribute, position) == .success else { throw Problem("This window can't be moved.") }
         window.set(kAXSizeAttribute, extent)
+    }
+}
+
+private extension Action {
+    var typedText: String? {
+        switch self {
+        case .type(_, let text), .write(_, let text, _): text
+        default: nil
+        }
     }
 }

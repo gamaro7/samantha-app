@@ -787,12 +787,16 @@ enum EndToEnd {
         await section("Hearing the answer of another AI") {
             await fixture.tell("clear")
             await fixture.tell("chat")
-            let asked = await computer.perform([.write(app: "FixtureApp", text: "Fix the failing test", send: true)], for: UserRequest("Tell FixtureApp to fix the failing test"))
+            let request = UserRequest("Tell FixtureApp to fix the failing test")
+            let asked = await computer.perform([.write(app: "FixtureApp", text: "Fix the failing test", send: true)], for: request)
             guard case .question(let question, let go) = asked else { return check("asks before sending", false, describe(asked)) }
             check("asks with the message", question.detail == "Fix the failing test", question.text)
             check("writes nothing before the yes", !fixture.news().contains { $0.contains("Fix the failing test") })
             let outcome = await go()
             check("sent", await fixture.saw("sent Fix the failing test"), describe(outcome))
+            if case .text(ActionOutcome.messageWent) = outcome { check("says that it went", true) } else { check("says that it went", false, describe(outcome)) }
+            let again = await computer.perform([.type(control: nil, text: "Fix the failing test")], for: request)
+            if case .doneBefore = again { check("isn't typed again", true) } else { check("isn't typed again", false, describe(again)) }
             let answer = await computer.answer()
             check("only the answer is read", answer?.text == "All 12 tests pass now.", "\(answer?.text ?? "nothing")")
             check("once", await computer.answer() == nil)
