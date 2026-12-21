@@ -12,16 +12,16 @@ package enum Pictures {
             Pill(hearing: LiveText()),
             Pill(hearing: LiveText(settled: ["Search", "for", "trains", "to", "Florence"], changing: ["on", "fri"])),
             Pill(hearing: LiveText(final: "I would like to know whether there is any direct train from Rome to Florence on Friday morning, and if not, what the fastest way is to get there before noon")),
-            Pill(.thinking, "Thinking", detail: Pill.Hint.stop),
-            Pill(.speaking, "You have two meetings left, Theodore. Nothing scary.", detail: Pill.Hint.skip),
+            Pill(.thinking, "Thinking"),
+            Pill(.speaking, "You have two meetings left, Theodore. Nothing scary."),
             Pill(.muted, "Microphone off", button: .unmute),
             Pill(.problem, "No internet. Instant commands still work.", button: .dismiss),
             Pill(.acting, "Downloading my ears and voice", detail: "212 of 920 MB, once only", fraction: 0.23),
             AppModel.Problem.notAllowed(.microphone).pill,
             Pill(asking: Question("Send this to Amy in Messages?", detail: "Running ten minutes late. Start without me.", yes: "Send", no: "Don’t send")),
             Pill(asking: Question("Delete “Budget 2025.xlsx”?", yes: "Delete", no: "Keep it", needsHand: true)),
-            Pill(.acting, "Typing in Search", detail: "Step 3 · \(Pill.Hint.stop)"),
-            Pill(.paused, "Paused while you use the Mac", detail: Pill.Hint.carryOn),
+            Pill(.acting, "Typing in Search"),
+            Pill(.paused, "Paused. Say “continue”"),
             Pill(Session.limitReached),
             Pill(Session.Notice("Your AI didn’t accept the key.", .changeKey)),
             Pill(asking: Question(
@@ -122,7 +122,7 @@ package enum Pictures {
         let pills: [Pill] = [
             Pill(hearing: LiveText(final: "Tell Amy I’m running ten minutes late")),
             Pill(asking: Question("Send this to Amy in Messages?", detail: "Running ten minutes late. Start without me.", yes: "Send", no: "Don’t send")),
-            Pill(.speaking, "Sent. She’ll know before the meeting starts.", detail: Pill.Hint.skip),
+            Pill(.speaking, "Sent. She’ll know before the meeting starts."),
         ]
         let scene = VStack(spacing: 18) {
             ForEach(pills.indices, id: \.self) { PillView(pill: pills[$0], profile: profile) }

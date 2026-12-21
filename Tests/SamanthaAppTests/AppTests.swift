@@ -179,22 +179,20 @@ private let builtIn = BuiltInProfiles.folder
         #expect(Pill(status, isSlow: false) == second)
     }
 
-    @Test func whileSheIsBusyASecondLineSaysWhatWorks() throws {
-        let steps = ["Opening Safari", "Typing in Search", "Pressing Search"]
-        let cases: [(Session.State, [String], isSlow: Bool, String, whenMuted: String)] = [
-            (.thinking, [], false, "Say “stop”, or Esc twice", "Esc twice to stop"), (.thinking, [], true, "Say “stop”, or Esc twice", "Esc twice to stop"),
-            (.acting, Array(steps.prefix(1)), false, "Say “stop”, or Esc twice", "Esc twice to stop"),
-            (.acting, steps, false, "Step 3 · Say “stop”, or Esc twice", "Step 3 · Esc twice to stop"),
-            (.thinking, steps, false, "Step 3 · Say “stop”, or Esc twice", "Step 3 · Esc twice to stop"),
-            (.thinking, steps, true, "Still waiting · Say “stop”, or Esc twice", "Still waiting · Esc twice to stop"),
-            (.speaking, [], false, "Say “skip”", "Esc twice to stop"), (.paused, steps, false, "Say “continue”", "Type “continue”"),
+    @Test func whileSheIsBusyItSaysOnlyWhatSheIsDoing() throws {
+        let steps = ["Opening Safari", "Pressing Search"]
+        let cases: [(Session.State, [String], isSlow: Bool, String, whenMuted: String?)] = [
+            (.thinking, [], false, "Thinking", nil), (.thinking, [], true, "Still waiting", nil),
+            (.acting, steps, false, "Pressing Search", nil), (.thinking, steps, false, "Pressing Search", nil), (.thinking, steps, true, "Still waiting", nil),
+            (.speaking, [], false, "All done.", nil), (.paused, steps, false, "Paused. Say “continue”", "Paused. Type “continue”"),
         ]
         var status = Session.Status(profile: try #require(try ProfileStore(builtIn: builtIn)["samantha"]))
-        for (state, steps, isSlow, hint, whenMuted) in cases {
+        (status.doing, status.saying) = ("Pressing Search", "All done.")
+        for (state, steps, isSlow, text, whenMuted) in cases {
             for isMuted in [false, true] {
                 (status.state, status.steps, status.isMuted) = (state, steps, isMuted)
                 let pill = try #require(Pill(status, isSlow: isSlow))
-                #expect(pill.detail == (isMuted ? whenMuted : hint) && !pill.waitsForYou, "\(state) \(steps.count) \(isSlow) \(isMuted)")
+                #expect(pill.text.text == (isMuted ? whenMuted ?? text : text) && pill.detail == nil && !pill.waitsForYou, "\(state) \(steps.count) \(isSlow) \(isMuted)")
             }
         }
     }
@@ -233,9 +231,9 @@ private let builtIn = BuiltInProfiles.folder
             Pill(asking: message), Pill(asking: erase, number: 1, answerBy: .now + 20), .typing,
         ] + [Pill.Button.allow, .retry, .unmute, .connect, .changeKey, .addCredit, .aiSettings, .otherShortcut, .raiseLimit, .dismiss].map { Optional(Pill(.problem, "Fix me", button: $0)) }
         let passing: [Pill?] = [
-            Pill(hearing: LiveText()), Pill(hearing: LiveText(settled: ["Search", "for"], changing: ["trains"])), Pill(.thinking, "Thinking", detail: Pill.Hint.stop),
-            Pill(.acting, "Opening Safari", detail: "Step 2"), Pill(.paused, "Paused", detail: Pill.Hint.carryOn),
-            Pill(.speaking, "You have two meetings left.", detail: Pill.Hint.skip), Pill(.acting, "Downloading my ears and voice", fraction: 0.4),
+            Pill(hearing: LiveText()), Pill(hearing: LiveText(settled: ["Search", "for"], changing: ["trains"])), Pill(.thinking, "Thinking"),
+            Pill(.acting, "Opening Safari"), Pill(.paused, "Paused. Say “continue”"),
+            Pill(.speaking, "You have two meetings left."), Pill(.acting, "Downloading my ears and voice", fraction: 0.4),
             Pill(.speaking, "Today’s limit is now 200,000 tokens. Ask me again."), Pill(.thinking, "Getting ready"), nil,
         ]
         for (pill, takesClicks) in waiting.map({ ($0, true) }) + passing.map({ ($0, false) }) + [(Pill.typing, true), (nil, false)] {
@@ -246,7 +244,7 @@ private let builtIn = BuiltInProfiles.folder
             let size = window.panel.frame.size
             #expect(takesClicks ? size.width < 560 && size.height < 460 : size == NSSize(width: 560, height: 460), "\(name) \(size)")
         }
-        window.update(Pill(.speaking, "Done.", detail: Pill.Hint.skip))
+        window.update(Pill(.speaking, "Done."))
         window.panel.ignoresMouseEvents = false
         #expect(window.panel.ignoresMouseEvents, "Nothing else makes it take clicks while it doesn't wait for you")
     }

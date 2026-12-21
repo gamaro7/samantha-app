@@ -4,10 +4,6 @@ import SamanthaSession
 import SwiftUI
 
 package struct Pill: Equatable {
-    enum Hint {
-        static let stop = "Say “stop”, or Esc twice", skip = "Say “skip”", carryOn = "Say “continue”"
-        static let stopWhenMuted = "Esc twice to stop", carryOnWhenMuted = "Type “continue”"
-    }
     enum Button: String { case raiseLimit = "Raise limit", connect = "Connect", changeKey = "Change key", addCredit = "Add credit", aiSettings = "AI Settings", dismiss = "Dismiss", unmute = "Unmute", retry = "Try again", allow = "Allow", otherShortcut = "Choose another" }
 
     var form: Band.Form
@@ -27,17 +23,13 @@ package struct Pill: Equatable {
     init(hearing text: LiveText) { (form, self.text) = (.listening, text) }
 
     init?(_ status: Session.Status, isSlow: Bool) {
-        let progress = isSlow ? "Still waiting" : status.steps.count > 1 ? "Step \(status.steps.count)" : nil
-        let stop = status.isMuted ? Hint.stopWhenMuted : Hint.stop
-        let working = [progress, stop].compactMap { $0 }.joined(separator: " · ")
         switch status.state {
         case .asleep: return nil
         case .listening, .needsYou: self.init(hearing: status.heard)
-        case .thinking where status.steps.isEmpty: self.init(.thinking, isSlow ? "Still waiting" : "Thinking", detail: stop)
-        case .thinking: self.init(.acting, status.steps.last ?? "", detail: working)
-        case .acting: self.init(.acting, status.doing, detail: working)
-        case .paused: self.init(.paused, "Paused", detail: status.isMuted ? Hint.carryOnWhenMuted : Hint.carryOn)
-        case .speaking: self.init(.speaking, status.saying, detail: status.isMuted ? stop : Hint.skip)
+        case .thinking: self.init(status.steps.isEmpty ? .thinking : .acting, isSlow ? "Still waiting" : status.steps.last ?? "Thinking")
+        case .acting: self.init(.acting, status.doing)
+        case .paused: self.init(.paused, "Paused. \(status.isMuted ? "Type" : "Say") “continue”")
+        case .speaking: self.init(.speaking, status.saying)
         }
     }
 
@@ -79,21 +71,22 @@ struct PillView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 12) {
+            HStack(spacing: 9) {
                 HerLine(form: pill.form, ink: accent, level: level)
                 if pill.isTyping { field } else { words }
                 if let button = pill.button {
                     Button(button.rawValue) { press(button) }.buttonStyle(PillButton())
                 }
             }
-            .padding(.init(top: 8, leading: 14, bottom: 8, trailing: pill.button == nil && !pill.isTyping ? 18 : 10))
-            .frame(minHeight: 48)
+            .padding(.init(top: 6, leading: 11, bottom: 6, trailing: pill.button == nil && !pill.isTyping ? 14 : 7))
+            .frame(minHeight: 34)
+            .fixedSize(horizontal: false, vertical: true)
             if let question = pill.question { QuestionView(question: question, answerBy: pill.answerBy, accent: accent, answer: { answer($0, pill.number) }).id(pill.number) }
         }
-        .font(.system(size: 15.5))
+        .font(.system(size: 13))
         .modifier(Glass())
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.stage)) } action: { drew($0) }
-        .frame(maxWidth: 480)
+        .frame(maxWidth: 340)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(profile.name)
     }
@@ -111,11 +104,11 @@ struct PillView: View {
                     .truncationMode(.head)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if let detail = pill.detail { Text(detail).font(.system(size: 13)).foregroundStyle(.secondary) }
+            if let detail = pill.detail { Text(detail).font(.system(size: 11)).foregroundStyle(.secondary) }
             if let fraction = pill.fraction {
-                Capsule().fill(.primary.opacity(0.14)).frame(width: 260, height: 5)
-                    .overlay(alignment: .leading) { Capsule().fill(accent).frame(width: max(5, 260 * min(fraction, 1))) }
-                    .padding(.top, 5)
+                Capsule().fill(.primary.opacity(0.14)).frame(width: 200, height: 4)
+                    .overlay(alignment: .leading) { Capsule().fill(accent).frame(width: max(4, 200 * min(fraction, 1))) }
+                    .padding(.top, 4)
                     .accessibilityElement()
                     .accessibilityLabel("Downloaded")
                     .accessibilityValue(Text(fraction, format: .percent.precision(.fractionLength(0))))
@@ -127,8 +120,7 @@ struct PillView: View {
         HStack(spacing: 8) {
             TextField("Ask \(profile.name)", text: $typed)
                 .textFieldStyle(.plain)
-                .font(.system(size: 16))
-                .frame(width: 290)
+                .frame(width: 210)
                 .focused($isFocused)
                 .onSubmit { type(typed) }
                 .onExitCommand { type(nil) }
@@ -148,12 +140,11 @@ private struct QuestionView: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 8) {
             if let detail = question.detail {
                 let text = Text(detail)
-                    .font(.system(size: 15))
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.init(top: 9, leading: 13, bottom: 9, trailing: 13))
+                    .padding(.init(top: 6, leading: 10, bottom: 6, trailing: 10))
                     .frame(maxWidth: .infinity, alignment: .leading)
                 ViewThatFits(in: .vertical) {
                     text
@@ -161,11 +152,11 @@ private struct QuestionView: View {
                 }
                     .frame(maxHeight: 220)
                     .fixedSize(horizontal: false, vertical: true)
-                    .background(.primary.opacity(0.08), in: .rect(cornerRadius: 12))
+                    .background(.primary.opacity(0.08), in: .rect(cornerRadius: 9))
             }
             HStack(spacing: 8) {
-                button(question.no, false).background(.primary.opacity(0.11), in: .rect(cornerRadius: 11))
-                button(question.yes, true).foregroundStyle(scheme == .dark ? .black : .white).background(accent, in: .rect(cornerRadius: 11))
+                button(question.no, false).background(.primary.opacity(0.11), in: .rect(cornerRadius: 8))
+                button(question.yes, true).foregroundStyle(scheme == .dark ? .black : .white).background(accent, in: .rect(cornerRadius: 8))
             }
             TimelineView(.animation(minimumInterval: 1 / 30, paused: answerBy == nil)) { timeline in
                 let left = answerBy.map { min(1, max(0, $0.timeIntervalSince(timeline.date) / Self.answerTime)) } ?? 1
@@ -175,7 +166,7 @@ private struct QuestionView: View {
             }
             .accessibilityHidden(true)
         }
-        .padding(.init(top: 2, leading: 14, bottom: 14, trailing: 14))
+        .padding(.init(top: 1, leading: 11, bottom: 11, trailing: 11))
     }
 
     private func button(_ title: String, _ yes: Bool) -> some View {
@@ -183,7 +174,7 @@ private struct QuestionView: View {
             guard NSApp.currentEvent?.cgEvent?.getIntegerValueField(.eventSourceUserData) != OwnInput.mark else { return }
             answer(yes)
         } label: {
-            Text(title).font(.system(size: 15, weight: .medium)).lineLimit(1).frame(maxWidth: .infinity, minHeight: 36).contentShape(.rect)
+            Text(title).fontWeight(.medium).lineLimit(1).frame(maxWidth: .infinity, minHeight: 27).contentShape(.rect)
         }
         .buttonStyle(.plain)
     }
@@ -194,11 +185,11 @@ private struct PillButton: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 14, weight: .medium))
+            .font(.system(size: 12, weight: .medium))
             .lineLimit(1)
             .fixedSize()
-            .padding(.horizontal, 12)
-            .frame(minHeight: 32)
+            .padding(.horizontal, 9)
+            .frame(minHeight: 22)
             .background(.primary.opacity(configuration.isPressed ? 0.2 : 0.11), in: .capsule)
             .opacity(isEnabled ? 1 : 0.5)
             .contentShape(.capsule)
@@ -212,7 +203,7 @@ extension EnvironmentValues {
 private struct Glass: ViewModifier {
     @Environment(\.accessibilityReduceTransparency) private var isTransparencyReduced
     @Environment(\.isGlassAvailable) private var isGlassAvailable
-    private let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+    private let shape = RoundedRectangle(cornerRadius: 17, style: .continuous)
 
     func body(content: Content) -> some View {
         let background = Color(nsColor: .windowBackgroundColor)

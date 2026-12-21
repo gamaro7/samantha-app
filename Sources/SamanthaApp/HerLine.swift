@@ -4,6 +4,7 @@ struct HerLine: View {
     let form: Band.Form
     let ink: Color
     var level: () -> Double = { Band.stillLevel }
+    static let size = CGSize(width: 44, height: 20)
     @Environment(\.accessibilityReduceMotion) private var isStill
 
     var body: some View {
@@ -14,7 +15,7 @@ struct HerLine: View {
                 Band.draw(in: canvas, form, at: seconds, level: voice, in: CGRect(origin: .zero, size: size), ink: ink)
             }
         }
-        .frame(width: Band.size.width, height: Band.size.height)
+        .frame(width: Self.size.width, height: Self.size.height)
         .accessibilityHidden(true)
     }
 }
