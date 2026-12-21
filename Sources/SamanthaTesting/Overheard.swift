@@ -118,6 +118,12 @@ public enum Overheard {
         hers("not ana", "Wait, not Ana, send it to Lena.", during: "Send Ana a WhatsApp saying I'm on my way"),
         hers("bologna", "Make that Bologna instead.", during: "Search for trains to Florence"),
         hers("spelling", "How do you spell necessary?"),
+        hers("tonight", "What are you up to tonight?", after: [says("Play some jazz", "Playing jazz.")]),
+        hers("family", "Do you have a family?"),
+        hers("real", "Are you real?", after: [says("Tell me a joke", "Why did the scarecrow win an award? He was outstanding in his field.")]),
+        hers("tired", "Do you get tired?", after: [says("Add oat milk to my shopping list", "Added oat milk.")]),
+        hers("weekend plans", "Have you got any plans for the weekend?",
+             after: [says("What's the weather like this weekend?", "Sunny on Saturday, showers on Sunday.")]),
     ]
 
     public static let heldOut: [Case] = [
@@ -160,5 +166,10 @@ public enum Overheard {
         hers("oranges", "Oh, and oranges too.", during: "Add apples and flour to my shopping list in Notes"),
         hers("half six", "No, wait, make it half past six.", during: "Tell Ana on WhatsApp that I'll be at the station at six"),
         hers("grams", "How many grams are in a pound?"),
+        hers("friends", "Do you have any friends?"),
+        hers("where you live", "Where do you live, actually?", after: [says("What's the time in New York?", "It's ten past four in the afternoon there.")]),
+        hers("dream", "Do you ever dream?", after: [says("Play some calm music", "Playing calm music.")]),
+        hers("lonely", "Do you get lonely when I'm out?"),
+        hers("your birthday", "When's your birthday?", after: [says("Remind me about Rita's birthday on Friday", "I'll remind you on Friday.")]),
     ]
 }
