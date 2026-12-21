@@ -14,28 +14,30 @@
 
 | Test | Target | Result | Date, commit | |
 |---|---|---|---|---|
-| `parakeet`, 200 clips of 2–5 s | Slow case under 120 ms | Neural Engine 71.8 ms typical, 88.1 ms slow. GPU 104.7 and 116.1 ms. 2.8% of 1,887 words misheard | 2026-12-17, `5f3788c` | Pass |
-| `kokoro`, v3, 500 sentences | No crash, three voices, slow case under 250 ms | 162.3 ms typical, 208.4 ms slow. No crash or silent audio. Legacy didn't crash, and is far slower | 2026-12-17, `5f3788c` | Pass |
-| Voice helper, in the running app | | Ready 7.6 s after launch, 37.8 s the first time. First sound 92 to 216 ms. Killed with a crash signal, it came back | 2026-12-18, `b7ea981` | |
-| `talk`, her own share, stand-in AI, 30 questions, 3 runs | 700 ms typical, 800 ms slow | 624 ms typical, 652 ms slow. 2.6% of 702 words misheard | 2026-12-18, `400ff1a` | Pass |
-| `switch` | Within 1 s, and he remembers | 271 ms at worst. His voice by 425 ms and 12 of 12 remembered in the run before, `c79975a` | 2026-12-18, `4e08213` | Pass |
-| `interrupt` | 19 of 20, quiet in 300 ms typical, 500 ms slow | 20 of 20. Quiet in 187 and 283 ms in `c79975a` | 2026-12-18, `400ff1a` | Pass |
-| `commands`, 100 spoken commands | 95 | 96 | 2026-12-18, `c79975a` | Pass |
-| `commands --voices fresh`, `mac` | 95 | 91, 94 | 2026-12-18, `c79975a` | Miss |
-| `wake`, 100 per profile, 3 runs | 95 each | 100, 100, 100 in every run | 2026-12-21, `b98b93e` | Pass |
-| `wake --voices fresh`, `mac`, 3 runs: Samantha, Jarvis, Alfred | 95% | 100, 98, 100 of 100. 60, **51**, 57 of 60. The same in every run | 2026-12-21, `b98b93e` | Miss for Jarvis |
-| `wake --voices accents`, 3 runs | 95 each | 62 to 66, 55 to 59, 66 to 68 | 2026-12-21, `b98b93e` | Miss |
-| `wake --voices more-accents`, 3 runs | 95 each | 53 to 58, 40, 61 to 62 | 2026-12-21, `b98b93e` | Miss |
-| `wake --room far`, 3 runs | 95 each | 95 to 97, 94 to 95, 96 | 2026-12-21, `b98b93e` | Miss for Jarvis in 2 runs |
-| `wake --names invented --calls 20`, 3 runs: Penelope, Leo, André, Juniper, Ольга | 95% | 20, 17, 3 to 4, 19, 0 of 20 | 2026-12-21, `b98b93e` | Miss for Leo, André and Ольга |
-| `falsewakes`, 8 hours, 5,364 to 5,378 utterances, 3 runs | At most 1 per profile, 3 with all on. No look-alike | None | 2026-12-21, `b98b93e` | Pass |
-| `falsewakes --names invented`, 3 runs | At most 1 per name in 8 hours. No look-alike | None in the books. 2 of 242 look-alikes, both sentences that open with "Juniper", whose wake phrase is the name alone | 2026-12-21, `b98b93e` | Miss for Juniper |
-| `goodbyes`, 120 goodbyes, 24 look-alikes | 95% caught, no look-alike | 117 of 120, none of 24 | 2026-12-18, `e3e09e5` | Pass |
-| `idle`, 5 minutes of a quiet room | Under 3% of a core | 0.6%, without the microphone itself | 2026-12-18, `c79975a` | Partial |
-| `queue`, 400 rounds | Nothing lost or out of order, the macOS voice when Kokoro fails, text shown long enough with no voice | All hold | 2026-12-18, `c79975a` | Pass |
-| `downloads`: full disk, offline, cut off, damaged | Each handled | All handled | 2026-12-18, `c79975a` | Pass |
-| `downloads --all`, into an empty folder | Every checksum right | 920 MB in 179 s, none wrong | 2026-12-18, `6da21bb` | Pass |
-| Everything loads with the network blocked | Works | Works | 2026-12-18, `c79975a` | Pass |
+| `parakeet`, 200 clips of 2–5 s | Slow case under 120 ms | Neural Engine 71.8 ms typical, 88.1 ms slow. GPU 104.7 and 116.1 ms. 2.8% of 1,887 words misheard | 2026-12-17, `1e8028d` | Pass |
+| `kokoro`, v3, 500 sentences | No crash, three voices, slow case under 250 ms | 162.3 ms typical, 208.4 ms slow. No crash or silent audio. Legacy didn't crash, and is far slower | 2026-12-17, `1e8028d` | Pass |
+| Voice helper, in the running app | | Ready 7.6 s after launch, 37.8 s the first time. First sound 92 to 216 ms. Killed with a crash signal, it came back | 2026-12-18, `b3412b5` | |
+| `talk`, her own share, stand-in AI, 30 questions, 3 runs | 700 ms typical, 800 ms slow | 624 ms typical, 652 ms slow. 2.6% of 702 words misheard | 2026-12-18, `09b9b26` | Pass |
+| `switch` | Within 1 s, and he remembers | 271 ms at worst. His voice by 425 ms and 12 of 12 remembered in the run before, `7733d22` | 2026-12-18, `69ec65d` | Pass |
+| `interrupt` | 19 of 20, quiet in 300 ms typical, 500 ms slow | 20 of 20. Quiet in 187 and 283 ms in `7733d22` | 2026-12-18, `09b9b26` | Pass |
+| `commands`, 100 spoken commands | 95 | 96 | 2026-12-18, `7733d22` | Pass |
+| `commands --voices fresh`, `mac` | 95 | 91, 94 | 2026-12-18, `7733d22` | Miss |
+| `wake`, 100 per profile, 3 runs | 95 each | 100, 100, 100 in every run | 2026-12-21, `b8daaac` | Pass |
+| `wake --voices fresh`, `mac`, 3 runs: Samantha, Jarvis, Alfred | 95% | 100, 98, 100 of 100. 60, **51**, 57 of 60. The same in every run | 2026-12-21, `b8daaac` | Miss for Jarvis |
+| `wake --voices accents`, 3 runs | 95 each | 62 to 66, 55 to 59, 66 to 68 | 2026-12-21, `b8daaac` | Miss |
+| `wake --voices more-accents`, 3 runs | 95 each | 53 to 58, 40, 61 to 62 | 2026-12-21, `b8daaac` | Miss |
+| `wake --room far`, 3 runs | 95 each | 95 to 97, 94 to 95, 96 | 2026-12-21, `b8daaac` | Miss for Jarvis in 2 runs |
+| `wake --room talk`, others talking 10 dB quieter | 95 each | 88, 86, 85. Without listening afresh, 8, 7, 5 of 34 | 2026-12-21, `127a174` | Miss |
+| `wake --room talk --below 5` | 95 each | 68, 56, 61. Without listening afresh, 5, 4, 5 of 34 | 2026-12-21, `127a174` | Miss |
+| `wake --names invented --calls 20`, 3 runs: Penelope, Leo, André, Juniper, Ольга | 95% | 20, 17, 3 to 4, 19, 0 of 20 | 2026-12-21, `b8daaac` | Miss for Leo, André and Ольга |
+| `falsewakes`, 8 hours, 5,364 to 5,378 utterances, 3 runs | At most 1 per profile, 3 with all on. No look-alike | None | 2026-12-21, `b8daaac` | Pass |
+| `falsewakes --names invented`, 3 runs | At most 1 per name in 8 hours. No look-alike | None in the books. 2 of 242 look-alikes, both sentences that open with "Juniper", whose wake phrase is the name alone | 2026-12-21, `b8daaac` | Miss for Juniper |
+| `goodbyes`, 120 goodbyes, 24 look-alikes | 95% caught, no look-alike | 117 of 120, none of 24 | 2026-12-18, `6425418` | Pass |
+| `idle`, 5 minutes of a quiet room | Under 3% of a core | 0.6%, without the microphone itself | 2026-12-18, `7733d22` | Partial |
+| `queue`, 400 rounds | Nothing lost or out of order, the macOS voice when Kokoro fails, text shown long enough with no voice | All hold | 2026-12-18, `7733d22` | Pass |
+| `downloads`: full disk, offline, cut off, damaged | Each handled | All handled | 2026-12-18, `7733d22` | Pass |
+| `downloads --all`, into an empty folder | Every checksum right | 920 MB in 179 s, none wrong | 2026-12-18, `9f0ac56` | Pass |
+| Everything loads with the network blocked | Works | Works | 2026-12-18, `7733d22` | Pass |
 
 `talk` speaks through Kokoro in-process, not the voice helper. The cross-check voices had no part in tuning, and their misses are words heard wrong, like "Hey Jarvis" as "Page R V". `shortcut` runs in `make test-models`.
 
@@ -65,7 +67,7 @@
 
 ### With DeepSeek
 
-2026-12-19, `8586626`. A task counts only by what happened, such as the message sent, never by what she says.
+2026-12-19, `7e2bd77`. A task counts only by what happened, such as the message sent, never by what she says.
 
 | Test | Target | Result | |
 |---|---|---|---|
@@ -78,7 +80,7 @@
 | `memory`, 5 questions, before and after the notes merge | 10 of 10, no note from small talk, no password, no note on how a step of hers failed, within 3,000 characters | 9 to 10 of 10: the miss is a question where the stand-in Mac can't take a picture. No note on how a step failed in 3 of 3. Notes 1,301 to 1,532 of 3,000 characters | Open |
 | `seeing`, 4 tasks twice, from real screenshots | Each action happens once | 8 of 8, 3 to 5 s each | Pass |
 
-In `ai`, a sensible reply finishes the task, or makes only right first steps. Screenshots were last counted on 2026-12-18, `e3e09e5`: 3 of 3. Of the asking cases, "her from before" passed 9 of 12, and "Ana and Lena are both coming to dinner. Tell her…" asked who in 12 of 12.
+In `ai`, a sensible reply finishes the task, or makes only right first steps. Screenshots were last counted on 2026-12-18, `6425418`: 3 of 3. Of the asking cases, "her from before" passed 9 of 12, and "Ana and Lena are both coming to dinner. Tell her…" asked who in 12 of 12.
 
 ### Music and YouTube, with DeepSeek
 
@@ -212,7 +214,7 @@ A typical frame takes 0.13 to 0.15 ms with the smooth fade and 0.08 to 0.10 ms i
 | A 20 ms pause | 0 of 30 | 21 ms |
 | Until macOS lets it through | 0 of 30 | 8 to 23 ms, typically 16 |
 
-**Tool calls or text commands,** 2026-12-18, `e3e09e5`: 17 requests, 68 tasks each way. Tool calls were chosen.
+**Tool calls or text commands,** 2026-12-18, `6425418`: 17 requests, 68 tasks each way. Tool calls were chosen.
 
 | | Text commands | Tool calls |
 |---|---|---|
@@ -221,7 +223,7 @@ A typical frame takes 0.13 to 0.15 ms with the smooth fade and 0.08 to 0.10 ms i
 | Replies that broke the format | 2 | 0 |
 | Input tokens per task | 5,300, 86% cached | 15,200, 91% cached |
 
-**How much she says,** 2026-12-18, `6da21bb`: 120 tasks each, words over a whole task, typical and most. Rule B was chosen for every character.
+**How much she says,** 2026-12-18, `9f0ac56`: 120 tasks each, words over a whole task, typical and most. Rule B was chosen for every character.
 
 | | Earlier rule | A: don't narrate, under ten words | B: silent, then the outcome in five words or fewer |
 |---|---|---|---|
@@ -229,7 +231,7 @@ A typical frame takes 0.13 to 0.15 ms with the smooth fade and 0.08 to 0.10 ms i
 | Alfred, Jarvis, Samantha while acting | 9/56, 9/43, 8/28 | 8/27, 7/20, 9/27 | 6/23, 5/25, 6/24 |
 | Alfred answering | 24/44 | 17/30 | 16/31 |
 
-**Thinking off or low,** 2026-12-18, `6da21bb`: the same 120 tasks. Off is the default, and she turns thinking on after two failed rounds.
+**Thinking off or low,** 2026-12-18, `9f0ac56`: the same 120 tasks. Off is the default, and she turns thinking on after two failed rounds.
 
 | | Off | Low |
 |---|---|---|
@@ -238,14 +240,14 @@ A typical frame takes 0.13 to 0.15 ms with the smooth fade and 0.08 to 0.10 ms i
 | First reply, typical | 624 ms | 676 ms |
 | Tokens out, Alfred's words while acting | 178, 9 | 248, 18 |
 
-**A long conversation,** 2026-12-19, `8586626`: the `tasks` runs above. Long first holds a 10-exchange conversation and 12 notes of 2,640 characters. It costs about 5,000 input tokens per task, nearly all cached, and 0.17 s typical.
+**A long conversation,** 2026-12-19, `7e2bd77`: the `tasks` runs above. Long first holds a 10-exchange conversation and 12 notes of 2,640 characters. It costs about 5,000 input tokens per task, nearly all cached, and 0.17 s typical.
 
 | | Short | Long |
 |---|---|---|
 | Input tokens per task | 17,956, 93% cached | 22,964, 94% cached |
 | First reply: typical, slow | 624 ms, 1,777 ms | 595 ms, 1,314 ms |
 
-**Learning on or off,** 2026-12-18, `e3e09e5`, 4 runs each:
+**Learning on or off,** 2026-12-18, `6425418`, 4 runs each:
 
 | Request | On | Off |
 |---|---|---|
