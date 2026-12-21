@@ -30,9 +30,7 @@ enum TaskBench {
         func show(_ details: [String]) {
             print("         said: \(said.joined(separator: " "))")
             for detail in details { print("         \(detail)") }
-            for (index, reply) in replies.enumerated() {
-                print("         reply \(index + 1): \(reply.trimmingCharacters(in: .whitespacesAndNewlines).replacing("\n", with: " | "))")
-            }
+            Judging.show(replies)
         }
 
         let said: [String]
@@ -279,8 +277,7 @@ enum TaskBench {
             func say(_ turn: String, _ index: Int) async {
                 await watch.begin(index)
                 if isSpoken {
-                    await session.heard(.started)
-                    await session.heard(.finished(turn, lastSound: .now))
+                    await session.hear(turn)
                 } else {
                     await session.typed(turn)
                 }

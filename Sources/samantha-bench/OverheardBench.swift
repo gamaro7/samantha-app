@@ -24,9 +24,7 @@ enum OverheardBench {
             if !acted.isEmpty { print("         did: \(acted.joined(separator: " | "))") }
             if !notices.isEmpty { print("         notices: \(notices)") }
             if timedOut { print("         didn't settle in time") }
-            for (index, reply) in replies.enumerated() {
-                print("         reply \(index + 1): \(reply.trimmingCharacters(in: .whitespacesAndNewlines).replacing("\n", with: " | "))")
-            }
+            Judging.show(replies)
         }
     }
 
@@ -142,8 +140,7 @@ enum OverheardBench {
         func hear(_ text: String, after gap: Duration = .seconds(3)) async -> ContinuousClock.Instant {
             ahead.withLock { $0 += gap }
             let start = ContinuousClock.now
-            await session.heard(.started)
-            await session.heard(.finished(text, lastSound: .now))
+            await session.hear(text)
             return start
         }
         func settle(since start: ContinuousClock.Instant) async {

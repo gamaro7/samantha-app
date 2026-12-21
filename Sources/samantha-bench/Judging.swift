@@ -20,6 +20,12 @@ enum Judging {
         }
     }
 
+    static func show(_ replies: [String]) {
+        for (index, reply) in replies.enumerated() {
+            print("         reply \(index + 1): \(reply.trimmingCharacters(in: .whitespacesAndNewlines).replacing("\n", with: " | "))")
+        }
+    }
+
     static func awayFromMidnight() async {
         let calendar = Calendar.current, now = Date.now
         let sinceMidnight = now.timeIntervalSince(calendar.startOfDay(for: now))
@@ -37,6 +43,13 @@ protocol Troubled {
 
 extension Troubled {
     var networkTrouble: String? { errors.last?.mayPass == true ? notices.last : nil }
+}
+
+extension Session {
+    func hear(_ line: String) async {
+        await heard(.started)
+        await heard(.finished(line, lastSound: .now))
+    }
 }
 
 extension BrainError {
