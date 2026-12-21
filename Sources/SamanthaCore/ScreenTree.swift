@@ -67,7 +67,13 @@ public struct ScreenTree: Sendable {
     public func role(_ index: Int) -> String {
         let node = nodes[index]
         if node.role == "AXWebArea" { return Snapshot.page }
+        if ["AXTextField", "AXComboBox"].contains(node.role), node.subrole.isEmpty, isInSearchArea(index) { return "search field" }
         return Self.subroles[node.subrole] ?? Self.roles[node.role] ?? node.role.replacing("AX", with: "").lowercased()
+    }
+
+    private func isInSearchArea(_ index: Int) -> Bool {
+        let above = ancestors(index).prefix(8).prefix { !isArea($0) && !nodes[$0].isDialog }
+        return above.contains { nodes[$0].subrole == "AXLandmarkSearch" }
     }
 
     private static let pressable: Set<String> = [
@@ -213,10 +219,11 @@ public struct ScreenTree: Sendable {
 
     public func defaultButton(from index: Int?) -> Int? {
         if let defaultButton { return defaultButton }
-        guard let index, isWeb(index) else { return nil }
+        guard let index, isWeb(index), submits(index) || isInDialog(index) else { return nil }
         let words = Words.normalized(label(index))
         let isAlone = ["text area", "search field"].contains(role(index)) || ["search", "find", "filter"].contains(words.first) || !Self.messageWords.isDisjoint(with: words)
         var seen: [Int] = []
+        let above = Set(ancestors(index))
         for group in ancestors(index).prefix(8) where nodes[group].role != "AXWindow" {
             let buttons = inside(group).filter { role($0) == "button" && nodes[$0].isEnabled }
             let risks = buttons.filter { !seen.contains($0) }.map { (button: $0, risk: Risk.of(label: tellingLabel($0), nearby: "")) }
@@ -226,8 +233,13 @@ public struct ScreenTree: Sendable {
             seen = buttons
             if isAlone, !seen.isEmpty { break }
         }
-        return seen.count == 1 ? seen[0] : nil
+        let own = seen.filter { button in !ancestors(button).contains { nodes[$0].role == "AXRow" && !above.contains($0) } }
+        return own.count == 1 ? own[0] : nil
     }
+
+    private func submits(_ index: Int) -> Bool { Self.fields.union(["checkbox", "switch", "radio button", "pop-up button"]).contains(role(index)) }
+
+    private func isInDialog(_ index: Int) -> Bool { nodes[index].isDialog || ancestors(index).prefix { !isArea($0) }.contains { nodes[$0].isDialog } }
 
     private func inside(_ group: Int) -> [Int] {
         var found: [Int] = [], queue = nodes[group].children[...]
@@ -288,7 +300,7 @@ public struct ScreenTree: Sendable {
         return nodes.indices.filter { index in
             let role = role(index)
             guard Self.pressable.contains(role) || Self.fields.contains(role) || ["row", "cell", "image", Snapshot.page].contains(role) && !label(index).isEmpty else { return false }
-            return Self.matches(wanted, [label(index), shown(index) ?? ""])
+            return Self.matches(wanted, [label(index), shown(index) ?? "", role == "search field" ? role : ""])
         }
     }
 

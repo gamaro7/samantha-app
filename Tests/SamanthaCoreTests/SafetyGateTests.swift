@@ -444,6 +444,16 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect(key("return", context(.ai, "Tell Bruno I'm late", app: "Beeper", focus: Target("text field", "Search messages"))) == .allow)
         #expect(key("return", context(.user, "Press return", app: "Beeper", focus: Target("text field", "Message Bruno"))) == .allow)
     }
+    @Test func aReturnThatMayDeleteSaysWhatItPresses() {
+        var c = context(.ai, "Do it", app: "Safari", site: "example.com", focus: Target("text field", "Name", isWeb: true))
+        c.defaultButton = Target("button", "Delete project", isWeb: true)
+        #expect(key("return", c) == .ask(.erase))
+        #expect(Question(about: .key(KeyCombo("return")!), .erase, c).text == "Press Return on example.com? It may press “Delete project”.")
+        c.defaultButton = nil
+        #expect(Question(about: .key(KeyCombo("return")!), .erase, c).text == "Press Return on example.com? It may delete something.")
+        #expect(Question(about: .key(KeyCombo("delete")!), .erase, c).text == "Delete what is selected on example.com?")
+    }
+
     @Test func aRecipientSheCantReadIsSaidSo() {
         var c = context(.ai, "Tell Ana I'm late", app: "Messages", on: Target("text area", "Message"))
         c.recipients = ["Ana", ActionContext.unreadable]

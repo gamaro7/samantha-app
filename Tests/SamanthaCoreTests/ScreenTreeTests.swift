@@ -180,6 +180,13 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
         #expect(screen.controls(matching: "nothing like it").isEmpty && screen.controls(matching: " ").isEmpty)
         #expect(screen.controls(matching: "to").isEmpty, "Words match from their start, never inside another word or the role")
         #expect(screen.controls(matching: "mess inp").map(screen.label) == ["Message input"])
+        let music = tree {
+            let bar = $0.add(node("AXGroup", subrole: "AXLandmarkSearch"), to: $0.add(node("AXWebArea", frame: window)))
+            $0.add(node("AXButton", "Search"), to: bar)
+            $0.add(node("AXComboBox", "What do you want to play?"), to: bar)
+            $0.add(node("AXTextField", "Name"))
+        }
+        #expect(music.controls(matching: "search").map(music.label) == ["Search", "What do you want to play?"], "A search box is found whatever its label")
     }
 
     @Test func aWindowReadOnlyInPartSaysSo() {
@@ -361,6 +368,74 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
         page.focused = field
         #expect(page.defaultButton(from: field) == send)
         #expect(gate.decide(.key(KeyCombo("return")!), context(page)) == .ask(.send))
+    }
+
+    @Test func returnInASearchAreaIgnoresTheRestOfThePage() {
+        func search(_ box: String, _ area: String = "AXLandmarkSearch", beside buttons: [String] = ["Search", "Clear search field", "Browse"], inDialog: Bool = false) -> (page: ScreenTree, box: Int) {
+            var found = 0
+            var page = tree {
+                let web = $0.add(node("AXWebArea", frame: window))
+                let main = $0.add(node("AXGroup"), to: web)
+                $0.add(node("AXButton", "Remove Sounds of the Ocean from Your Library"), to: $0.add(node("AXGroup"), to: main))
+                var bar = $0.add(node("AXGroup", subrole: area), to: $0.add(node("AXGroup"), to: main))
+                if inDialog { bar = $0.add(node("AXGroup", subrole: "AXApplicationDialog"), to: bar) }
+                found = $0.add(node(box, "What do you want to play?", value: "Moon Song"), to: bar)
+                for button in buttons { $0.add(node("AXButton", button), to: $0.add(node("AXGroup"), to: bar)) }
+            }
+            page.focused = found
+            return (page, found)
+        }
+        func press(_ found: (page: ScreenTree, box: Int)) -> Decision {
+            gate.decide(.key(KeyCombo("return")!), context(found.page, "Play a recent song", app: "Spotify", isBrowser: false))
+        }
+        for box in ["AXComboBox", "AXTextField"] {
+            #expect(search(box).page.role(search(box).box) == "search field")
+            #expect(press(search(box)) == .allow, "\(box)")
+            #expect(press(search(box, beside: ["Delete all songs"])) == .ask(.erase), "\(box) with a deleting button in its own area")
+            #expect(press(search(box, "")) == .ask(.erase), "\(box) outside a search area")
+        }
+        #expect(search("AXTextArea").page.role(search("AXTextArea").box) == "text area")
+        #expect(search("AXComboBox", inDialog: true).page.role(search("AXComboBox", inDialog: true).box) == "combo box", "A dialog inside it is not a search")
+        let secret = tree { $0.add(node("AXTextField", "Password", subrole: "AXSecureTextField"), to: $0.add(node("AXGroup", subrole: "AXLandmarkSearch"))) }
+        #expect(secret.role(1) == "text field" && secret.target(1).isSecure)
+    }
+
+    @Test func returnOnASuggestionChoosesItAndNothingElse() {
+        func press(_ role: String, _ title: String, among other: String = "Remove Sounds of the Ocean from Your Library", inDialog: Bool = false) -> Decision {
+            let page = tree {
+                let web = $0.add(node("AXWebArea", frame: window))
+                let main = $0.add(node("AXGroup", subrole: inDialog ? "AXApplicationDialog" : ""), to: web)
+                $0.add(node("AXButton", other), to: $0.add(node("AXGroup"), to: main))
+                let list = $0.add(node("AXList"), to: $0.add(node("AXGroup"), to: main))
+                $0.focused = $0.add(node(role, title, value: role == "AXStaticText" ? title : nil), to: list)
+            }
+            return gate.decide(.key(KeyCombo("return")!), context(page, "Play a recent song", app: "Spotify", isBrowser: false))
+        }
+        for role in ["AXStaticText", "AXRow", "AXLink", "AXButton"] {
+            #expect(press(role, "The Moon Song") == .allow, "\(role)")
+            #expect(press(role, "Delete issue") == .ask(.erase), "\(role) that deletes")
+        }
+        #expect(press("AXGroup", "", among: "Delete account", inDialog: true) == .ask(.erase), "A dialog may press its button from anywhere in it")
+        for role in ["AXTextField", "AXCheckBox", "AXPopUpButton"] {
+            #expect(press(role, "Name", among: "Delete account") == .ask(.erase), "\(role) of a form")
+        }
+    }
+
+    @Test func returnInASearchBoxNeverPressesTheButtonOfASuggestion() {
+        func press(_ button: String, near text: String, inARow: Bool) -> Decision {
+            let page = tree {
+                let web = $0.add(node("AXWebArea", frame: window))
+                let area = $0.add(node("AXGroup", subrole: "AXLandmarkSearch"), to: web)
+                $0.focused = $0.add(node("AXComboBox", "What are you looking for?"), to: area)
+                let place = inARow ? $0.add(node("AXRow"), to: $0.add(node("AXTable"), to: $0.add(node("AXList"), to: area))) : area
+                $0.add(node("AXStaticText", text, value: text), to: place)
+                $0.add(node("AXButton", button), to: inARow ? $0.add(node("AXCell"), to: place) : place)
+            }
+            return gate.decide(.key(KeyCombo("return")!), context(page, "Look for a song", app: "Songs", isBrowser: false))
+        }
+        #expect(press("OK", near: "Delete all your songs", inARow: true) == .allow, "It belongs to a suggestion")
+        #expect(press("OK", near: "Delete all your songs", inARow: false) == .ask(.erase), "It may be the form's own button")
+        #expect(press("Delete all songs", near: "", inARow: true) == .ask(.erase), "A button that says it deletes always counts")
     }
 
     @Test func theSiteIsTheOuterPage() {
