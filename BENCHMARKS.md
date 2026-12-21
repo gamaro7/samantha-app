@@ -266,8 +266,9 @@ Reply time shows no steady change. Run side by side with the code before, 3 runs
 | `kokoro [--version v3\|legacy] [--count 500] [--split off]` | |
 | `talk [--connection fake\|claude\|deepseek\|openai] [--runs 3] [--model …] [--thinking off\|lowEffort]` | A key and paid calls, unless `fake`, the default |
 | `interrupt`, `switch`, `shortcut`, `goodbyes`, `idle`, `queue` | |
-| `commands [--voices usual\|fresh\|mac]`, `wake [--voices usual\|fresh\|mac]` | |
-| `falsewakes [--hours 8]` | LibriSpeech |
+| `commands [--voices usual\|fresh\|mac]` | |
+| `wake [--voices usual\|fresh\|mac\|accents\|more-accents] [--room near\|far\|talk] [--save FILE] [--texts FILE]` | LibriSpeech for `talk` |
+| `falsewakes [--hours 8] [--save FILE] [--texts FILE]` | LibriSpeech |
 | `downloads [--all]`: `--all` fetches every model, about 920 MB | Network |
 | `pictures --to FOLDER`: the pill, the teaching marks and every window, light and dark | |
 | `icon --to FOLDER.iconset`, `dmg-background --to FOLDER`, `readme-pictures --to FOLDER`, all run by `make art` | |
@@ -293,6 +294,8 @@ Reply time shows no steady change. Run side by side with the code before, 3 runs
 | `ribbon [--frames 300] [--runs 3] [--long 20000]` | |
 | `states [--frames 300] [--runs 3] [--long 20000]` | |
 
+- **`wake`** says each profile's wake phrase 100 times, alone or before a request, and counts it caught when the whole sentence wakes her. `accents` and `more-accents` are ten macOS voices each of other languages reading English, and `more-accents` is kept out of tuning. `far` is 20 dB quieter with half a second of room echo. `talk` puts the call 4 s into people talking 10 dB quieter, and counts it only if she wakes within 2 s of its end. `--save` keeps what was heard and `--texts` checks it again, so a change to the matching is compared on the same transcripts.
+- **`falsewakes`** listens to 8 hours of LibriSpeech, then to 192 greetings to 64 other names, such as "Hey Amanda", and 30 mentions of the profiles' names that are not calls.
 - **`talk`** asks 30 spoken questions and times last sound to her first sound, and her own share. The stand-in answers in 0.6 s. `--thinking` is for Claude.
 - **`tasks`** gives her 21 requests on a simulated Mac with WhatsApp, Messages, Safari, System Settings, Notes and Finder, after a week of history and three lessons. `--as both`, the default, is Samantha and Jarvis. `--context long` adds the long conversation and 4 requests only it answers, 25 in all.
 - **`longjobs`** gives her 11 jobs of many steps across Mail, TextEdit, Finder and Notes on a simulated Mac, and checks each milestone by what happened: a document written, saved and emailed with the file attached, newsletters archived, an invoice found and sent, three replies, a note copied into a document, dates gathered from emails, and 12 newsletters deleted, also with a bank email named like one, the user in the list, and one arriving or vanishing midway. It counts rounds, AI calls, tokens, seconds, questions and any risky step without a yes. `--rounds` and `--minutes` lift her limits of 25 rounds and 5 minutes, and `--plan-first` asks her to state the steps first. With `--connection fake` a stand-in replays each job's right steps, which checks the bench itself.

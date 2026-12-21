@@ -66,4 +66,20 @@ enum SpokenCommands {
     static let notGoodbyes = [
         "Tell Ana I said bye.", "Say goodbye to the team on Slack.", "Buy milk on the way home.", "What's the time?", "Open WhatsApp.", "Bye the way, what's the weather?",
     ]
+
+    static let otherNames = [
+        "Amanda", "Samuel", "Sam", "Santa", "Martha", "Susanna", "Diana", "Tamara", "Hannah", "Anna", "Mandy", "Matthew", "Thomas", "Travis",
+        "Harris", "Marvin", "Jarrod", "Alfie", "Albert", "Alfonso", "Wilfred", "Frederick", "Alex", "Sarah", "Emma", "Sophia", "Olivia", "Ava",
+        "Mia", "Charlotte", "Amelia", "James", "John", "Robert", "Michael", "David", "Daniel", "Joseph", "Chris", "Andrew", "Ryan", "Jason",
+        "Kevin", "Brian", "George", "Edward", "Henry", "Jack", "Oliver", "Lucas", "Isabella", "Natasha", "Vanessa", "Rebecca", "Jessica",
+        "Angela", "Monica", "Patricia", "Jennifer", "Carlos", "Maria", "Pedro", "Luis", "Marta",
+    ]
+
+    static let greetingsToOthers = ["Hey OTHER, can you come here for a second?", "Hi OTHER, how was your day?", "Okay OTHER, let's go."]
+
+    static let mentions = [
+        "I told NAME about the trip yesterday.", "NAME said she would be late tonight.", "Have you seen NAME today?", "He said hey NAME and walked out.",
+        "That's what NAME always says.", "We had dinner with NAME and her brother.", "NAME is coming over later.", "Say thanks to NAME for me.",
+        "Oh, NAME is here already.", "So NAME called me back.",
+    ]
 }

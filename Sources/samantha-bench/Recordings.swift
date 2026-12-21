@@ -1,3 +1,4 @@
+import Accelerate
 import AVFoundation
 import Foundation
 import SamanthaCore
@@ -20,6 +21,14 @@ enum Recordings {
     ]
 
     static let macVoices = ["mac:Samantha", "mac:Daniel", "mac:Karen", "mac:Moira", "mac:Tessa", "mac:Rishi"]
+
+    static let accentVoices = [
+        "mac:Joana", "mac:Luciana", "mac:Mónica", "mac:Paulina", "mac:Thomas", "mac:Anna", "mac:Alice", "mac:Zosia", "mac:Milena", "mac:Lekha",
+    ]
+
+    static let moreAccentVoices = [
+        "mac:Xander", "mac:Yelda", "mac:Ioana", "mac:Sara", "mac:Satu", "mac:Tünde", "mac:Kyoko", "mac:Damayanti", "mac:Jacques", "mac:Montse",
+    ]
 
     static func load(_ set: String, _ items: [Item]) async throws -> [[Float]] {
         let folder = Samantha.folder.appending(path: "Bench/\(set)", directoryHint: .isDirectory)
@@ -95,6 +104,22 @@ enum Recordings {
         for i in 0..<fade { audio[lead.count + samples.count - 1 - i] *= Float(i) / Float(fade) }
         for i in audio.indices { audio[i] += Float.random(in: -0.001...0.001) }
         return audio
+    }
+
+    static func acrossTheRoom(_ samples: [Float]) -> [Float] {
+        var seed: UInt64 = 7
+        let length = 8_000
+        var echo = (0..<length).map { i -> Float in
+            seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+            return (Float(seed >> 40) / Float(1 << 23) - 1) * 0.07 * exp(-6.9 * Float(i) / Float(length))
+        }
+        echo[0] = 1
+        let padded = [Float](repeating: 0, count: length - 1) + samples
+        var heard = [Float](repeating: 0, count: samples.count)
+        echo.withUnsafeBufferPointer { kernel in
+            vDSP_conv(padded, 1, kernel.baseAddress! + length - 1, -1, &heard, 1, vDSP_Length(samples.count), vDSP_Length(length))
+        }
+        return heard.map { $0 * 0.1 }
     }
 
     private struct Hiss {

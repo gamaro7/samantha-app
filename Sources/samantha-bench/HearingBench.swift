@@ -28,6 +28,8 @@ enum HearingBench {
         switch options.string("voices", "usual") {
         case "fresh": (Recordings.freshVoices, "-fresh")
         case "mac": (Recordings.macVoices, "-mac")
+        case "accents": (Recordings.accentVoices, "-accents")
+        case "more-accents": (Recordings.moreAccentVoices, "-more-accents")
         default: (Recordings.voices, "")
         }
     }
@@ -115,68 +117,173 @@ enum HearingBench {
 
     private static let endings = ["", "", "", "", "Scroll down.", "Open Safari.", "What's the time?", "Show numbers.", "How are you today?", "Stop."]
 
-    static func wake(_ options: Options) async throws {
-        let profiles = try Stage.store().profiles
-        let (voices, suffix) = voices(options)
-        let listener = try await Listener.load()
-        let collector = collect(listener)
-        for profile in profiles {
-            var items: [Recordings.Item] = []
-            for (v, voice) in voices.enumerated() {
-                for (e, ending) in endings.enumerated() {
-                    let text = ending.isEmpty ? "\(profile.wakePhrase)." : "\(profile.wakePhrase), \(ending.prefix(1).lowercased() + ending.dropFirst())"
-                    items.append(.init(text: text, voice: voice, speed: [1, 1.15, 0.9][(v + e) % 3], noise: e % 2 == 0 ? nil : 20))
+    private struct Heard: Codable {
+        var utterances = 0
+        var partials: [String] = []
+        var finished: [String] = []
+
+        init(_ events: [HearingEvent]) {
+            for event in events {
+                switch event {
+                case .started: utterances += 1
+                case .partial(let live): partials.append(live.text)
+                case .finished(let text, _): finished.append(text)
+                case .paused, .nothing: break
                 }
             }
-            let audio = try await Recordings.load("wake-\(profile.id)" + suffix, items)
-            let phrase = WakePhrase(profile)
-            var caught = 0, missed: [String: Int] = [:]
-            for samples in audio {
-                try await events(listener, samples)
-                try await Task.sleep(for: .milliseconds(2))
-                let texts = await collector.take().compactMap(text)
-                if texts.contains(where: { phrase.request(in: $0) != nil }) { caught += 1 } else { missed[texts.last ?? "nothing", default: 0] += 1 }
+        }
+
+        func keepsAwake(_ phrase: WakePhrase) -> Bool { finished.contains { phrase.request(in: $0) != nil } }
+        func wakes(_ phrase: WakePhrase) -> String? { (partials + finished).first { phrase.request(in: $0) != nil } }
+    }
+
+    private static func heard(_ options: Options, _ listen: () async throws -> [[Heard]]) async throws -> [[Heard]] {
+        let saved = options.string("texts", "")
+        if !saved.isEmpty { return try JSONDecoder().decode([[Heard]].self, from: Data(contentsOf: URL(filePath: saved))) }
+        let heard = try await listen()
+        let file = options.string("save", "")
+        if !file.isEmpty { try JSONEncoder().encode(heard).write(to: URL(filePath: file)) }
+        return heard
+    }
+
+    private static func wakeItems(_ profile: Profile, _ voices: [String]) -> [Recordings.Item] {
+        voices.enumerated().flatMap { v, voice in
+            endings.enumerated().map { e, ending in
+                let text = ending.isEmpty ? "\(profile.wakePhrase)." : "\(profile.wakePhrase), \(ending.prefix(1).lowercased() + ending.dropFirst())"
+                return Recordings.Item(text: text, voice: voice, speed: [1, 1.15, 0.9][(v + e) % 3], noise: e % 2 == 0 ? nil : 20)
             }
-            for (text, count) in missed.sorted(by: { $0.value > $1.value }) { print("  missed \(count)x, heard \"\(text)\"") }
-            report("\(profile.name): at least 95% of wake phrases caught", caught * 100 >= audio.count * 95, "\(caught) of \(audio.count)")
         }
     }
 
-    private static func text(_ event: HearingEvent) -> String? {
-        switch event {
-        case .partial(let live): live.text
-        case .finished(let text, _): text
-        case .started, .paused, .nothing: nil
+    static func wake(_ options: Options) async throws {
+        let profiles = try Stage.store().profiles
+        let (voices, suffix) = voices(options)
+        if options.string("room", "near") == "talk" { return try await wakeOverTalk(profiles, voices, suffix) }
+        let isFar = options.string("room", "near") == "far"
+        let heard = try await heard(options) {
+            let listener = try await Listener.load()
+            let collector = collect(listener)
+            var all: [[Heard]] = []
+            for profile in profiles {
+                var each: [Heard] = []
+                for samples in try await Recordings.load("wake-\(profile.id)" + suffix, wakeItems(profile, voices)) {
+                    try await events(listener, isFar ? Recordings.acrossTheRoom(samples) : samples)
+                    try await Task.sleep(for: .milliseconds(2))
+                    each.append(Heard(await collector.take()))
+                }
+                all.append(each)
+            }
+            return all
         }
+        for (profile, each) in zip(profiles, heard) {
+            let phrase = WakePhrase(profile)
+            let missed = each.filter { !$0.keepsAwake(phrase) }
+            for (text, count) in Dictionary(grouping: missed, by: { $0.finished.last ?? "nothing" }).mapValues(\.count).sorted(by: { $0.value > $1.value }) {
+                print("  missed \(count)x, heard \"\(text)\"")
+            }
+            print("  \(missed.count { $0.wakes(phrase) != nil }) woke on a partial, then slept again because the whole sentence missed it")
+            report("\(profile.name): at least 95% of wake phrases caught", (each.count - missed.count) * 100 >= each.count * 95, "\(each.count - missed.count) of \(each.count)")
+        }
+    }
+
+    private static func wakeOverTalk(_ profiles: [Profile], _ voices: [String], _ suffix: String) async throws {
+        var talk = try LibriSpeech.clips("test-clean").makeIterator(), background: [Float] = []
+        let listener = try await Listener.load()
+        let collector = collect(listener)
+        func loudness(_ samples: [Float]) -> Float { (samples.reduce(0) { $0 + $1 * $1 } / Float(max(samples.count, 1))).squareRoot() }
+        for profile in profiles {
+            let phrase = WakePhrase(profile), audio = try await Recordings.load("wake-\(profile.id)" + suffix, wakeItems(profile, voices))
+            var onTime = 0, late = 0
+            for samples in audio {
+                let before = 4 * 16_000, length = before + samples.count + 10 * 16_000
+                while background.count < length, let clip = talk.next() { background += try Recordings.read(clip.url) }
+                let under = Array(background.prefix(length))
+                background.removeFirst(min(length, background.count))
+                let level = loudness(samples) / max(loudness(under), 1e-6) * pow(10, -0.5)
+                var mixed = under.map { $0 * level }
+                for (i, sample) in samples.enumerated() { mixed[before + i] += sample }
+                let end = Double(before + samples.count) / 16_000
+                let woke = try await timed(listener, collector, mixed).first { heard in
+                    switch heard.event {
+                    case .partial(let live): phrase.request(in: live.text) != nil
+                    case .finished(let text, _): phrase.request(in: text) != nil
+                    case .started, .paused, .nothing: false
+                    }
+                }?.seconds
+                if let woke, woke <= end + 2 { onTime += 1 } else if woke != nil { late += 1 }
+            }
+            report("\(profile.name): over talk 10 dB quieter, woken within 2 s of the call", onTime * 100 >= audio.count * 95, "\(onTime) of \(audio.count), \(late) later")
+        }
+    }
+
+    private static func timed(_ listener: Listener, _ collector: Collector, _ samples: [Float]) async throws -> [(seconds: Double, event: HearingEvent)] {
+        let audio = Recordings.inRoom(samples, then: 1.2)
+        var heard: [(seconds: Double, event: HearingEvent)] = []
+        for offset in stride(from: 0, through: audio.count - Stage.frame, by: Stage.frame) {
+            try await listener.hear(.init(samples: Array(audio[offset..<offset + Stage.frame]), heard: .now))
+            await listener.settle()
+            await Task.yield()
+            heard += await collector.take().map { (Double(offset + Stage.frame) / 16_000, $0) }
+        }
+        try await Task.sleep(for: .milliseconds(2))
+        return heard + (await collector.take().map { (Double(audio.count) / 16_000, $0) })
+    }
+
+    private static var lookalikes: [String] {
+        SpokenCommands.otherNames.flatMap { name in SpokenCommands.greetingsToOthers.map { $0.replacing("OTHER", with: name) } }
     }
 
     static func falseWakes(_ options: Options) async throws {
         let hours = Double(options.string("hours", "8"))!
         let profiles = try Stage.store().profiles
+        let mentions = profiles.flatMap { profile in SpokenCommands.mentions.map { $0.replacing("NAME", with: profile.name) } }
+        let heard = try await heard(options) {
+            let clips = try LibriSpeech.clips("test-clean") + LibriSpeech.clips("dev-clean")
+            let listener = try await Listener.load()
+            let collector = collect(listener)
+            var books: [Heard] = [], seconds = 0.0
+            let start = ContinuousClock.now, processor = clock()
+            for clip in clips where seconds < hours * 3_600 {
+                try await events(listener, Recordings.read(clip.url), silence: 0.6)
+                seconds += clip.seconds + 0.6
+                books.append(Heard(await collector.take()))
+            }
+            print(String(
+                format: "%.1f hours of speech in %.0f s. Processor time %.1f%% of the audio's length",
+                seconds / 3_600, start.millisecondsToNow / 1_000, Double(clock() - processor) / Double(CLOCKS_PER_SEC) / max(seconds, 1) * 100))
+            guard seconds >= hours * 3_600 else { throw BenchError("There are only \(seconds / 3_600) hours of audio") }
+            let items = (lookalikes + mentions).enumerated().map { n, text in
+                Recordings.Item(text: text, voice: Recordings.voices[n % Recordings.voices.count], speed: [1, 1.15, 0.9][n % 3], noise: n % 2 == 0 ? nil : 20)
+            }
+            var others: [Heard] = []
+            for samples in try await Recordings.load("lookalikes", items) {
+                try await events(listener, samples)
+                try await Task.sleep(for: .milliseconds(2))
+                others.append(Heard(await collector.take()))
+            }
+            return [books, others]
+        }
         let phrases = profiles.map(WakePhrase.init)
-        let clips = try LibriSpeech.clips("test-clean") + LibriSpeech.clips("dev-clean")
-        let listener = try await Listener.load()
-        let collector = collect(listener)
-        var counts = [Int](repeating: 0, count: profiles.count), seconds = 0.0, utterances = 0
-        let start = ContinuousClock.now, processor = clock()
-        for clip in clips where seconds < hours * 3_600 {
-            try await events(listener, Recordings.read(clip.url), silence: 0.6)
-            seconds += clip.seconds + 0.6
-            let heard = await collector.take()
-            utterances += heard.count { $0 == .started }
+        var counts = [Int](repeating: 0, count: profiles.count), alike = counts
+        let checking = ContinuousClock().measure {
             for (i, phrase) in phrases.enumerated() {
-                if let text = heard.compactMap(text).first(where: { phrase.request(in: $0) != nil }) {
+                for text in heard[0].compactMap({ $0.wakes(phrase) }) {
                     counts[i] += 1
-                    print("  \(profiles[i].name) woke on \"\(text)\" in \(clip.url.lastPathComponent)")
+                    print("  \(profiles[i].name) woke on \"\(text)\"")
+                }
+                for text in heard[1].compactMap({ $0.wakes(phrase) }) {
+                    alike[i] += 1
+                    print("  \(profiles[i].name) woke on a look-alike, \"\(text)\"")
                 }
             }
         }
-        print(String(
-            format: "%.1f hours of speech, %d utterances, in %.0f s. Processor time %.1f%% of the audio's length",
-            seconds / 3_600, utterances, start.millisecondsToNow / 1_000, Double(clock() - processor) / Double(CLOCKS_PER_SEC) / seconds * 100))
-        guard seconds >= hours * 3_600 else { throw BenchError("There are only \(seconds / 3_600) hours of audio") }
+        let texts = heard.joined().reduce(0) { $0 + $1.partials.count + $1.finished.count } * phrases.count
+        print(String(format: "%d utterances of books. Checking took %.1f µs a sentence", heard[0].reduce(0) { $0 + $1.utterances }, Double(checking.components.attoseconds) / 1e12 / Double(max(texts, 1))))
         for (profile, count) in zip(profiles, counts) { report("\(profile.name): at most 1 false wake in \(Int(hours)) h", count <= 1, "\(count)") }
         report("All three on: at most 3 false wakes", counts.reduce(0, +) <= 3, "\(counts.reduce(0, +))")
+        for (profile, count) in zip(profiles, alike) {
+            report("\(profile.name): no wake on \(lookalikes.count) greetings to other names or \(mentions.count) mentions", count == 0, "\(count)")
+        }
     }
 
     static func idle() async throws {
