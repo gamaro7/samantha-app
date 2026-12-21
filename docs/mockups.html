@@ -168,7 +168,7 @@ function drawMenu(){const p=P[who],s=S[state],it=(t,k='',off)=>`<div${off?' clas
   +(s.broken?it('Try again'):s.missing?it(`Allow ${s.missing}…`):it(mic(s),'',1))+'<hr>'
   +(s.awake?it('Go to sleep'):'')+it(s.muted?'Unmute':'Mute','⌘M')+it('Type a request…','⌘T',s.notReady||s.broken)
   +`<div class="h"><span>Profile</span><span>›</span><div class="menu sm">${Object.values(P).map(x=>`<div><span><b class="ck">${x===p?'✓':''}</b>${x.n}</span></div>`).join('')}</div></div><hr>`
-  +it('History…','⌘Y')+it('Settings…','⌘,')+it('Help')+(flags.update?it('Version 1.3.0 is available…'):'')+it('Quit','⌘Q');
+  +it('History…','⌘Y')+it('Settings…','⌘,')+it('Help')+(flags.update?it('Version 1.4.0 is available…'):'')+it('Quit','⌘Q');
  $$('#menuflags button').forEach(e=>e.setAttribute('aria-pressed',flags[e.dataset.f]))}
 
 const NAV={General:'gear',Profiles:'people',Voice:'wave',AI:'spark',Control:'cursor',Learned:'bulb',Permissions:'lockshield',Privacy:'hand',Help:'question'};

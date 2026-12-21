@@ -45,7 +45,7 @@
 
 ### `make e2e`
 
-**491 of 491, pass,** 2026-12-21, on v1.2.1's code, on one display with real clicks and keys in `FixtureApp`.
+**491 of 491, pass,** 2026-12-21, on v1.2.1's code, on one display with real clicks and keys in `FixtureApp`. On v1.3.0, 2026-12-22, only the three sections about her icon and her pill ran again, with the checks that run every time: 20 of 20, pass.
 
 | Check | Result |
 |---|---|
