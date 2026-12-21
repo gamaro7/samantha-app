@@ -42,7 +42,7 @@ enum AppProbe {
     static func run(_ options: Options) async throws {
         try await EndToEnd.needAccessibility()
         let only = options.string("app", "")
-        if options.string("dump", "") == "true" { return try await dump(only) }
+        if options.string("dump", "") == "true" { return try await dump(only, finding: options.string("find", ""), typing: options.string("type", "")) }
         if options.string("search", "") == "true" { return try await searchBox() }
         for target in targets where only.isEmpty || target.name == only {
             do {
@@ -154,7 +154,7 @@ enum AppProbe {
         throw BenchError("couldn't find \(what)")
     }
 
-    private static func dump(_ name: String) async throws {
+    private static func dump(_ name: String, finding words: String, typing text: String) async throws {
         guard let app = NSWorkspace.shared.runningApplications.first(where: { $0.localizedName == name }) else {
             throw BenchError("\(name) isn't running")
         }
@@ -163,12 +163,32 @@ enum AppProbe {
         guard NSWorkspace.shared.frontmostApplication == app else { throw BenchError("\(name) didn't come to the front") }
         let computer = Computer()
         do { _ = try await computer.photograph(longEdge: ScreenMap.longEdge) } catch { print("No picture: \(error)") }
-        print(try await computer.look().text)
+        let start = ContinuousClock.now, screen = try await computer.look()
+        print("\(screen.text)\nRead in \((ContinuousClock.now - start).formatted(.units(allowed: [.milliseconds])))")
+        if !words.isEmpty { try await find(words, andType: text, with: computer) }
         for keys in ["delete", "forwarddelete", "cmd+delete", "cmd+opt+delete", "cmd+shift+delete", "cmd+opt+shift+delete", "cmd+ctrl+delete"] {
             let start = ContinuousClock.now, menu = await computer.keyMenuInFront(KeyCombo(keys)!)
             let taken = switch menu { case .item(let path): path.joined(separator: " > "); case .none: "no menu item"; case .unread: "menus that can't be read" }
             print("\(keys) takes \(taken), read in \((ContinuousClock.now - start).formatted(.units(allowed: [.milliseconds])))")
         }
+    }
+
+    private static func find(_ words: String, andType text: String, with computer: Computer) async throws {
+        let found = await computer.perform([.find(words)], for: UserRequest(""))
+        guard case .text(let list) = found else { return print("find \(words): \(EndToEnd.describe(found))") }
+        print("find \(words):\n\(list)")
+        guard !text.isEmpty else { return }
+        guard let number = list.split(separator: "\n").lazy.compactMap(box).first else { throw BenchError("find gave no box to type in") }
+        print("type #\(number): \(EndToEnd.describe(await computer.perform([.type(control: number, text: text)], for: UserRequest("Type \(text)"))))")
+        try await computer.look()
+        guard case .text(let now) = await computer.perform([.find(words)], for: UserRequest("")) else { throw BenchError("The box is gone") }
+        print("find \(words) again:\n\(now)")
+    }
+
+    private static func box(_ line: Substring) -> Int? {
+        let words = line.split(separator: "\"", maxSplits: 1).first?.split(separator: " ") ?? []
+        guard let first = words.first, first.hasPrefix("#"), let number = Int(first.dropFirst()) else { return nil }
+        return ActionContext.Target(words.dropFirst().joined(separator: " "), "").isText ? number : nil
     }
 
     private static func searchBox() async throws {

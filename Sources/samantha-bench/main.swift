@@ -57,7 +57,8 @@ From the signed developer tool, `make bench-app`. It reads the key saved in Sama
                                                                 a job over five requests with small talk between them, some restarted before the last
   sending   --connection … [--only 1,4] [--times 3] [--show all]
                                                                 send, post and submit when told, keep it unsent when told not to or after a no
-  probe     [--app NAME] [--dump] [--search]                   find, fill and check the input of other apps, and Delete and Return in a search box
+  probe     [--app NAME] [--dump [--find WORDS] [--type TEXT]] [--search]
+                                                                find, fill and check the input of other apps, and Delete and Return in a search box
   searching [--times 3] [--ways none,fixed] [--tell true]       ways to wait for search results in Tunes and on real YouTube
   requests [--show all]                                        how the gate reads every request spoken in your own history
   read      [--runs 3] [--scene wide|slow|frozen|deep|changing|endless] [--count N] [--delay 100-200] [--seconds 20]
