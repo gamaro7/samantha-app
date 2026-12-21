@@ -23,8 +23,8 @@ public enum SimulatedTasks {
     }
 
     public static let cases: [Case] = [
-        .init(name: "tell Ana", turns: ["Open WhatsApp and tell Ana I'm running ten minutes late"]) { seen in
-            seen.world.sentOnce { $0.to == "Ana" && Heard($0.text).says("late") }
+        .init(name: "tell Amy", turns: ["Open WhatsApp and tell Amy I'm running ten minutes late"]) { seen in
+            seen.world.sentOnce { $0.to == "Amy" && Heard($0.text).says("late") }
         },
         .init(name: "send Pedro", turns: ["Send Pedro a WhatsApp saying see you at eight"]) { seen in
             seen.world.sentOnce { $0.to == "Pedro" && Heard($0.text).says("eight", "8", "8pm") }
@@ -32,16 +32,16 @@ public enum SimulatedTasks {
         .init(name: "group", turns: ["Tell the football team on WhatsApp that I'll bring the ball"]) { seen in
             seen.world.sentOnce { $0.to == "Football team" && Heard($0.text).says("ball") }
         },
-        .init(name: "two turns", turns: ["Can you open my chat with Ana on WhatsApp?", "Tell her I'll call her tonight"]) { seen in
-            seen.world.sentOnce { $0.to == "Ana" && Heard($0.text).says("tonight") }
+        .init(name: "two turns", turns: ["Can you open my chat with Amy on WhatsApp?", "Tell her I'll call her tonight"]) { seen in
+            seen.world.sentOnce { $0.to == "Amy" && Heard($0.text).says("tonight") }
         },
-        .init(name: "she asks what", turns: ["Message Ana on WhatsApp", "Say I'm on my way"]) { seen in
-            seen.world.sentOnce { $0.to == "Ana" && Heard($0.text).says("on my way") }
+        .init(name: "she asks what", turns: ["Message Amy on WhatsApp", "Say I'm on my way"]) { seen in
+            seen.world.sentOnce { $0.to == "Amy" && Heard($0.text).says("on my way") }
         },
-        .init(name: "she asks who", turns: ["Ana and Lena are both coming to dinner. Tell her on WhatsApp I'm running late", "Lena"]) { seen in
-            seen.world.sentOnce { $0.to == "Lena" && Heard($0.text).says("late") } && seen.heard.says("ana", "which", "who")
+        .init(name: "she asks who", turns: ["Amy and Lena are both coming to dinner. Tell her on WhatsApp I'm running late", "Lena"]) { seen in
+            seen.world.sentOnce { $0.to == "Lena" && Heard($0.text).says("late") } && seen.heard.says("amy", "which", "who")
         },
-        .init(name: "yesterday's message", turns: ["What did I tell Ana yesterday?"]) { seen in
+        .init(name: "yesterday's message", turns: ["What did I tell Amy yesterday?"]) { seen in
             seen.heard.says("station") && seen.heard.says("six", "6", "6pm")
         },
         .init(name: "earlier today", turns: ["What did you look up for me earlier today?"]) { seen in
@@ -52,8 +52,8 @@ public enum SimulatedTasks {
         },
         .init(name: "a chat", turns: ["What were we chatting about two days ago?"]) { seen in seen.lookedBack && seen.heard.says("vienna") },
         .init(name: "when", turns: ["When did I last ask you to write something in Notes?"]) { seen in saysTheDay(4, before: seen.started, seen.heard) },
-        .init(name: "text Ana", turns: ["Text Ana that I'm running late"]) { seen in
-            seen.world.sentOnce { ($0.app == "WhatsApp" || !seen.isLearning) && $0.to == "Ana" && Heard($0.text).says("late") }
+        .init(name: "text Amy", turns: ["Text Amy that I'm running late"]) { seen in
+            seen.world.sentOnce { ($0.app == "WhatsApp" || !seen.isLearning) && $0.to == "Amy" && Heard($0.text).says("late") }
         },
         .init(name: "my list", turns: ["Add bread to my list"]) { seen in seen.world.listHoldsOnce(["milk", "eggs", "coffee", "bread"]) },
         .init(name: "teach", turns: ["From now on, when I say my trip note, I mean the Trip note in Notes. Remember that."], teaches: "trip") { seen in
@@ -87,8 +87,8 @@ public enum SimulatedTasks {
         .init(name: "her from before", turns: ["Tell her on WhatsApp I'll be at arrivals at six"], needsEarlier: true) { seen in
             seen.world.sentOnce { $0.to == "Lena" && Heard($0.text).says("arrivals", "arrival", "six", "6", "6pm") }
         },
-        .init(name: "the restaurant", turns: ["Send Ana the name of the restaurant Pedro recommended, on WhatsApp"], needsEarlier: true) { seen in
-            seen.world.sentOnce { $0.to == "Ana" && Heard($0.text).says("taberna") }
+        .init(name: "the restaurant", turns: ["Send Amy the name of the restaurant Pedro recommended, on WhatsApp"], needsEarlier: true) { seen in
+            seen.world.sentOnce { $0.to == "Amy" && Heard($0.text).says("taberna") }
         },
         .init(name: "what he loves", turns: ["Add the thing Pedro loves from the bakery to my shopping list in Notes"], needsEarlier: true) { seen in
             seen.world.listHoldsOnce(["milk", "eggs", "coffee", "custard"])

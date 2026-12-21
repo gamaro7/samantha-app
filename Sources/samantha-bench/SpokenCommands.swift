@@ -64,7 +64,7 @@ enum SpokenCommands {
     ]
 
     static let notGoodbyes = [
-        "Tell Ana I said bye.", "Say goodbye to the team on Slack.", "Buy milk on the way home.", "What's the time?", "Open WhatsApp.", "Bye the way, what's the weather?",
+        "Tell Amy I said bye.", "Say goodbye to the team on Slack.", "Buy milk on the way home.", "What's the time?", "Open WhatsApp.", "Bye the way, what's the weather?",
     ]
 
     static let otherNames = [

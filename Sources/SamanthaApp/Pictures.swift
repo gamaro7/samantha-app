@@ -64,10 +64,10 @@ package enum Pictures {
         func at(_ hour: Int, _ minute: Int, daysAgo: Int = 0) -> Date { today.addingTimeInterval(Double(((hour - daysAgo * 24) * 60 + minute) * 60)) }
         let days = [
             History.Day(date: today, moments: [
-                Moment(.her, "Done. Ana has it.", by: "Jarvis", at: at(9, 42)),
+                Moment(.her, "Done. Amy has it.", by: "Jarvis", at: at(9, 42)),
                 Moment(.did, "Sent a message in Messages", by: "Jarvis", at: at(9, 42)),
-                Moment(.question, "Send the message to Ana in Messages?", detail: "Yes", by: "Jarvis", at: at(9, 41)),
-                Moment(.you, "Tell Ana I’m running ten minutes late", at: at(9, 41)),
+                Moment(.question, "Send the message to Amy in Messages?", detail: "Yes", by: "Jarvis", at: at(9, 41)),
+                Moment(.you, "Tell Amy I’m running ten minutes late", at: at(9, 41)),
                 Moment(.did, "Opened Safari", at: at(9, 12)),
             ]),
             History.Day(date: today.addingTimeInterval(-86_400), moments: [
@@ -77,11 +77,11 @@ package enum Pictures {
             ]),
         ]
         let notes = [
-            MemoryNote(from: at(14, 0, daysAgo: 6), to: at(14, 5, daysAgo: 6), text: "The user’s sister Ana lands at six on Friday. Added a reminder to leave at five."),
+            MemoryNote(from: at(14, 0, daysAgo: 6), to: at(14, 5, daysAgo: 6), text: "The user’s sister Amy lands at six on Friday. Added a reminder to leave at five."),
             MemoryNote(from: at(18, 4, daysAgo: 1), to: at(18, 5, daysAgo: 1), text: "The user’s usual coffee is a flat white with oat milk. The order failed because the shop was closed until eight."),
         ]
         let lessons = [
-            Lesson(when: "text Ana", how: "use WhatsApp", isTaught: true, at: at(9, 40)),
+            Lesson(when: "text Amy", how: "use WhatsApp", isTaught: true, at: at(9, 40)),
             Lesson(when: "my list", how: "the Shopping note in Notes", isTaught: true, at: at(20, 10, daysAgo: 3)),
             Lesson(when: "Turn on dark mode", how: "Opened System Settings, Pressed Appearance in System Settings, Pressed Dark in System Settings", isTaught: false, at: at(19, 45, daysAgo: 1)),
         ]

@@ -31,8 +31,8 @@ import Testing
     }
 
     @Test func clausesEndAtPunctuation() {
-        #expect(Heard("Doesn't look like it — only Ana, sir. Want to text Pedro?").clauses == [
-            ["doesn't", "look", "like", "it"], ["only", "ana"], ["sir"], ["want", "to", "text", "pedro"],
+        #expect(Heard("Doesn't look like it — only Amy, sir. Want to text Pedro?").clauses == [
+            ["doesn't", "look", "like", "it"], ["only", "amy"], ["sir"], ["want", "to", "text", "pedro"],
         ])
         #expect(Heard("At 7:05, Porto").clauses == [["at", "7", "05"], ["porto"]])
     }

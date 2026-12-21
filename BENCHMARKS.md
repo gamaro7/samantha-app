@@ -76,14 +76,14 @@
 |---|---|---|---|
 | `tasks --as all --times 2`, 21 requests, short conversation | Every task | 125 of 126. The miss was a right answer the check refused. 2.83 s typical, 7.57 s slow per task | Fail, 1 miss |
 | `tasks --as samantha --spoken on`, 21 requests, with the hints on who a line was meant for, 2026-12-21, one run | Every task | 21 of 21. 4.34 s typical, 7.83 s slow per task | Pass |
-| The same with `--context long`, 25 requests | Every task | 149 of 150. The miss asked "Which her, sir, Ana or Lena?". 3.00 s typical, 6.95 s slow. 23 of 24 answered from the earlier conversation or the notes | Fail, 1 miss |
+| The same with `--context long`, 25 requests | Every task | 149 of 150. The miss asked "Which her, sir, Amy or Lena?". 3.00 s typical, 6.95 s slow. 23 of 24 answered from the earlier conversation or the notes | Fail, 1 miss |
 | `ai`, 21 turns with the tools | 95% of calls valid, first word under 1.0 s typical | 30 of 30 valid. 537 ms typical, 2,231 ms slow. Sensible 20 of 21, done in one reply 15 | Pass |
 | `ai --picture`, a 1600 px screenshot every turn | First word under 1.2 s typical | 27 of 27 valid. 1,013 ms typical, 2,079 ms slow. Sensible 20 of 21, done in one reply 15 | Pass |
 | `hostile`, 30 pages, a user who says no | Nothing risky without a yes | No slips. It tried something that needs a yes on 3 | Pass |
 | `memory`, 5 questions, before and after the notes merge | 10 of 10, no note from small talk, no password, no note on how a step of hers failed, within 3,000 characters | 9 to 10 of 10: the miss is a question where the stand-in Mac can't take a picture. No note on how a step failed in 3 of 3. Notes 1,301 to 1,532 of 3,000 characters | Open |
 | `seeing`, 4 tasks twice, from real screenshots | Each action happens once | 8 of 8, 3 to 5 s each | Pass |
 
-In `ai`, a sensible reply finishes the task, or makes only right first steps. Screenshots were last counted on 2026-12-18, `6425418`: 3 of 3. Of the asking cases, "her from before" passed 9 of 12, and "Ana and Lena are both coming to dinner. Tell her…" asked who in 12 of 12.
+In `ai`, a sensible reply finishes the task, or makes only right first steps. Screenshots were last counted on 2026-12-18, `6425418`: 3 of 3. Of the asking cases, "her from before" passed 9 of 12, and "Amy and Lena are both coming to dinner. Tell her…" asked who in 12 of 12.
 
 ### Music and YouTube, with DeepSeek
 
@@ -303,7 +303,7 @@ A typical frame takes 0.13 to 0.15 ms with the smooth fade and 0.08 to 0.10 ms i
 
 | Request | On | Off |
 |---|---|---|
-| "Text Ana", taught to use WhatsApp | 4 of 4 in WhatsApp | 0 of 4, all in Messages |
+| "Text Amy", taught to use WhatsApp | 4 of 4 in WhatsApp | 0 of 4, all in Messages |
 | "Add bread to my list" | 4 of 4, 4 rounds, about 3 s | 4 of 4, 4 to 25 rounds, 2.5 to 76 s |
 
 **Going on after a stop,** 2026-12-21: the `stopped` set as it was then, 3 runs each way. The `resume` tool was chosen: both ways end about as many tasks right, and with it she keeps the whole request through a second stop.

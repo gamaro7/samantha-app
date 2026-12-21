@@ -71,7 +71,7 @@ import Testing
     }
 
     @Test func findsTheFieldForAMessage() {
-        #expect(field([("AXTextField", "Search", 10), ("AXTextArea", "Message Ana", 500)]) == "Message Ana")
+        #expect(field([("AXTextField", "Search", 10), ("AXTextArea", "Message Amy", 500)]) == "Message Amy")
         #expect(field([("AXTextArea", "Editor content", 100), ("AXTextArea", "Ask anything", 300)], focused: 0) == "Ask anything")
         #expect(field([("AXTextArea", "Comment", 100), ("AXTextArea", "Reply", 300)]) == "Reply")
         #expect(field([("AXTextArea", "Message", 100), ("AXTextField", "Comment", 300)]) == "Message")

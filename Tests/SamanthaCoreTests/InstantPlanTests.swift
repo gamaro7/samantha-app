@@ -98,7 +98,7 @@ import Testing
         c.window = "Re: Grout colour"
         #expect(Question(about: .press(control: 3), .send, c) != first, "A reply in another window is another step")
         c.focus?.value = "See you at eight."
-        c.window = "Ana"
+        c.window = "Amy"
         #expect(Question(about: .key(KeyCombo("return")!), .send, c).detail == "See you at eight.")
     }
 
@@ -109,8 +109,8 @@ import Testing
             return Question(about: .press(control: 3), .send, c)
         }
         for (app, before, after) in [
-            ("Slack", "general (Channel) - Acme - Slack", "* general (Channel) - Acme - Slack"), ("Discord", "Ana - Discord", "(3) Ana - Discord"),
-            ("Microsoft Teams", "Chat | Ana | Microsoft Teams", "(12) Chat | Ana | Microsoft Teams"), ("Terminal", "⠋ Claude Code", "✳ Claude Code"),
+            ("Slack", "general (Channel) - Acme - Slack", "* general (Channel) - Acme - Slack"), ("Discord", "Amy - Discord", "(3) Amy - Discord"),
+            ("Microsoft Teams", "Chat | Amy | Microsoft Teams", "(12) Chat | Amy | Microsoft Teams"), ("Terminal", "⠋ Claude Code", "✳ Claude Code"),
         ] {
             #expect(question(app, before) == question(app, after), "\(app)")
         }

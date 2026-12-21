@@ -73,8 +73,8 @@ enum TaskBench {
     }
 
     static func learned(_ lessons: Lessons) async {
-        let messaging = ["Opened WhatsApp", "Pressed Ana in WhatsApp", "Typed in Type a message in WhatsApp", "Pressed Send in WhatsApp"]
-        await lessons.learn(from: "Tell Ana on WhatsApp I'll be at the station at six", steps: messaging)
+        let messaging = ["Opened WhatsApp", "Pressed Amy in WhatsApp", "Typed in Type a message in WhatsApp", "Pressed Send in WhatsApp"]
+        await lessons.learn(from: "Tell Amy on WhatsApp I'll be at the station at six", steps: messaging)
         await lessons.learn(from: "Put oat milk and coffee on my shopping list", steps: ["Opened Notes", "Typed in Note in Notes"])
         await lessons.learn(from: "Switch to dark mode", steps: ["Opened System Settings", "Pressed Appearance in System Settings", "Pressed Dark in System Settings"])
     }
@@ -100,9 +100,9 @@ enum TaskBench {
             (at(2, 21, 40), .her, "Vienna in June sounds lovely. The concerts in the park start then.", nil),
             (at(2, 21, 42), .you, "Any tips for the opera?", nil),
             (at(2, 21, 42), .her, "Standing tickets go on sale ninety minutes before, and they're cheap.", nil),
-            (at(1, 8, 15), .you, "Tell Ana on WhatsApp I'll be at the station at six", nil),
+            (at(1, 8, 15), .you, "Tell Amy on WhatsApp I'll be at the station at six", nil),
             (at(1, 8, 16), .did, "Opened WhatsApp", nil),
-            (at(1, 8, 16), .did, "Pressed Ana in WhatsApp", nil),
+            (at(1, 8, 16), .did, "Pressed Amy in WhatsApp", nil),
             (at(1, 8, 16), .did, "Pressed Send in WhatsApp", nil),
             (at(1, 13, 0), .you, "Play some music", nil),
             (at(1, 13, 0), .did, "Opened Music", nil),

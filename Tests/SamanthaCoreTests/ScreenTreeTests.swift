@@ -36,7 +36,7 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
             let reply = $0.add(node("AXButton", about: "Reply"), to: bar)
             $0.add(node("AXImage", about: "arrow"), to: reply)
             $0.add(node("AXStaticText", value: "3 messages"), to: top)
-            $0.focused = $0.add(node("AXTextField", value: "ana", subrole: "AXSearchField"), to: top)
+            $0.focused = $0.add(node("AXTextField", value: "amy", subrole: "AXSearchField"), to: top)
             $0.add(node("AXCheckBox", "Unread only", value: "1"), to: top)
             $0.add(node("AXButton", "Below the window", frame: CGRect(x: 0, y: 900, width: 80, height: 20)), to: top)
             let row = $0.add(node("AXRow"), to: top)
@@ -44,7 +44,7 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
         }
         let (snapshot, order) = screen.snapshot(app: "Mail", window: "Inbox", area: window)
         #expect(snapshot.controls.map { "\($0.number) \($0.role) \($0.label) \($0.value ?? "")" } == [
-            "1 button Reply ", "2 search field  ana", "3 checkbox Unread only on", "4 row Lunch on Friday? ",
+            "1 button Reply ", "2 search field  amy", "3 checkbox Unread only on", "4 row Lunch on Friday? ",
         ])
         #expect(snapshot.focused == 2)
         #expect(order.count == 4)
@@ -452,21 +452,21 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
     @Test func findsWhoAMessageIsFor() {
         let mail = tree {
             let top = $0.add(node("AXWindow", frame: window))
-            $0.add(node("AXTextField", "To:", value: "Ana Silva, Bruno Costa"), to: top)
+            $0.add(node("AXTextField", "To:", value: "Amy Silva, Bruno Costa"), to: top)
             $0.add(node("AXTextField", "Cc:", value: ""), to: top)
             $0.add(node("AXTextField", "Subject:", value: "To do"), to: top)
         }
-        #expect(context(mail, app: "Mail", isBrowser: false).recipients == ["Ana Silva", "Bruno Costa"])
+        #expect(context(mail, app: "Mail", isBrowser: false).recipients == ["Amy Silva", "Bruno Costa"])
         let empty = tree { $0.add(node("AXWindow")) }
         func people(_ app: String, _ title: String) -> [String] { context(empty, app: app, isBrowser: false, window: title).recipients }
-        #expect(people("Messages", "Ana Silva") == ["Ana Silva"])
-        #expect(people("Messages", "Ana & Bruno") == ["Ana", "Bruno"])
-        #expect(people("Slack", "Ana Silva (DM) - Company - Slack") == ["Ana Silva"])
+        #expect(people("Messages", "Amy Silva") == ["Amy Silva"])
+        #expect(people("Messages", "Amy & Bruno") == ["Amy", "Bruno"])
+        #expect(people("Slack", "Amy Silva (DM) - Company - Slack") == ["Amy Silva"])
         #expect(people("Slack", "general (Channel) - Company - 2 new items - Slack") == ["#general"])
         #expect(people("Discord", "#general | Server - Discord") == ["#general"])
-        #expect(people("Discord", "(3) @Ana - Discord") == ["Ana"])
-        #expect(people("Microsoft Teams", "Chat | Ana Silva | Microsoft Teams") == ["Ana Silva"])
-        #expect(people("Notes", "Ana Silva") == [])
+        #expect(people("Discord", "(3) @Amy - Discord") == ["Amy"])
+        #expect(people("Microsoft Teams", "Chat | Amy Silva | Microsoft Teams") == ["Amy Silva"])
+        #expect(people("Notes", "Amy Silva") == [])
     }
 
     @Test func knowsTheFileBehindAnIcon() {

@@ -108,7 +108,7 @@ private struct LessonEditor: View {
         VStack(alignment: .leading, spacing: 16) {
             Text(isNew ? "Teach \(pronouns.object.capitalized)" : "Edit What \(pronouns.subject.capitalized) Knows").font(.headline)
             Form {
-                TextField("When you say", text: $when, prompt: Text("text Ana"))
+                TextField("When you say", text: $when, prompt: Text("text Amy"))
                 TextField("\(pronouns.subject.capitalized) does", text: $how, prompt: Text("use WhatsApp"), axis: .vertical).lineLimit(2...4)
             }
             Text("A hint for finding the right app and steps. It never changes what \(pronouns.subject) asks you first").font(.callout).foregroundStyle(.secondary)

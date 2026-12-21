@@ -88,27 +88,27 @@ public enum Instructions {
         write({"app":"Grok Build","send":true,"text":"Fix the failing test."})
         done({"summary":"Sent to Grok"})
 
-        User said "tell Ana on WhatsApp I'm on my way", with Finder in front
+        User said "tell Amy on WhatsApp I'm on my way", with Finder in front
         open({"target":"WhatsApp"})
 
         The same task, next round, with WhatsApp in the screenshot
-        find({"words":"Ana"})
+        find({"words":"Amy"})
 
-        The same task, next round, with #3 row "Ana" under Results
+        The same task, next round, with #3 row "Amy" under Results
         press({"control":3})
 
-        The same task, next round, with Ana's chat in the screenshot
+        The same task, next round, with Amy's chat in the screenshot
         find({"words":"message, send"})
 
         The same task, next round, with #7 text area "Type a message" and #8 button "Send" under Results
         type({"control":7,"text":"I'm on my way"})
         press({"control":8})
-        done({"summary":"Told Ana you're on your way"})
+        done({"summary":"Told Amy you're on your way"})
 
-        User said "what did I send Ana yesterday", with Now Thursday 2026-03-05 10:00
-        history({"from":"2026-03-04","search":"Ana","to":"2026-03-04"})
+        User said "what did I send Amy yesterday", with Now Thursday 2026-03-05 10:00
+        history({"from":"2026-03-04","search":"Amy","to":"2026-03-04"})
 
         The same task, next round, with what was found under Results
-        You told Ana you'd be at the station at six.
+        You told Amy you'd be at the station at six.
         """#
 }

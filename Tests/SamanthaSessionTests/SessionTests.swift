@@ -512,10 +512,10 @@ private struct Stage {
 
     @Test func notesFromEarlierGoWithEveryRequest() async {
         let stage = Stage([#"say "Have a good trip.""#])
-        await stage.session.remember("Notes you kept from earlier conversations.\n- 2 Mar 2026: Ana lands at six.")
+        await stage.session.remember("Notes you kept from earlier conversations.\n- 2 Mar 2026: Amy lands at six.")
         await stage.hear("Hey Samantha, I'm off to the airport.")
         await stage.until("the request") { await stage.script.asked.count == 1 }
-        #expect(await stage.script.asked[0].instructions.hasSuffix("- 2 Mar 2026: Ana lands at six."))
+        #expect(await stage.script.asked[0].instructions.hasSuffix("- 2 Mar 2026: Amy lands at six."))
     }
 
     @Test func instantCommandsAreRecordedAsDone() async {
@@ -687,16 +687,16 @@ private struct Stage {
         let folder = FileManager.default.temporaryDirectory.appending(path: "samantha history \(UUID().uuidString)", directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: folder) }
         let history = History(folder: folder), yesterday = try #require(Calendar.current.date(byAdding: .day, value: -1, to: .now))
-        try await history.add(Moment(.you, "Tell Ana I'll be at the station at six", at: yesterday))
+        try await history.add(Moment(.you, "Tell Amy I'll be at the station at six", at: yesterday))
         try await history.add(Moment(.did, "Sent a message in WhatsApp", at: yesterday.addingTimeInterval(30)))
         let day = LocalTime.short(yesterday).prefix(10)
-        let stage = Stage(["history \(day) \(day) \"Pedro\"", "history \(day) \(day) \"Ana\"", #"say "You told Ana six.""#], history: history)
-        await stage.session.typed("What did I tell Ana yesterday?")
-        await stage.until("the answer") { await stage.mouth.sentences == ["You told Ana six."] }
+        let stage = Stage(["history \(day) \(day) \"Pedro\"", "history \(day) \(day) \"Amy\"", #"say "You told Amy six.""#], history: history)
+        await stage.session.typed("What did I tell Amy yesterday?")
+        await stage.until("the answer") { await stage.mouth.sentences == ["You told Amy six."] }
         let asked = await stage.script.asked
         #expect(asked[0].text.hasPrefix("Now\n"))
         #expect(asked[1].text.contains("\"Pedro\": nothing found"))
-        #expect(asked[2].text.contains("The user: Tell Ana I'll be at the station at six") && !asked[2].text.contains("WhatsApp"))
+        #expect(asked[2].text.contains("The user: Tell Amy I'll be at the station at six") && !asked[2].text.contains("WhatsApp"))
         await stage.speakAll(1)
         await stage.state(.listening)
     }
@@ -706,20 +706,20 @@ private struct Stage {
         let folder = FileManager.default.temporaryDirectory.appending(path: "samantha lessons \(UUID().uuidString)", directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: folder) }
         let lessons = Lessons(file: folder.appending(path: "Lessons.json"))
-        await lessons.teach(when: "text Ana", how: "use WhatsApp")
+        await lessons.teach(when: "text Amy", how: "use WhatsApp")
         var habits = Session.Habits()
         habits.learns = learns
         let task = [#"learn "my list" "the Shopping note in Notes""#, #"open "WhatsApp""#, "press #1", #"done "Told her""#].joined(separator: "\n")
         let stage = Stage([task, #"say "Fine, thanks.""#], habits: habits, lessons: lessons)
-        await stage.session.typed("Text Ana that I'm running late")
+        await stage.session.typed("Text Amy that I'm running late")
         await stage.until("the task") { await stage.log.moments.contains { $0.hasPrefix("did Pressed New Note") } }
         await stage.until("the end") { await stage.log.status?.isWorking == false }
-        #expect(await stage.script.asked[0].text.contains("Learned\n\"text Ana\": use WhatsApp (taught by the user)"))
+        #expect(await stage.script.asked[0].text.contains("Learned\n\"text Amy\": use WhatsApp (taught by the user)"))
         #expect(await stage.hands.looks == 1, "A request that fits what she learned reads the screen at once")
         #expect(await stage.log.moments.contains("did Learned “my list” the Shopping note in Notes by Samantha"))
         let kept = await lessons.all.map { "\($0.when): \($0.how)" }
         #expect(kept.contains("my list: the Shopping note in Notes"))
-        #expect(kept.contains("Text Ana that I'm running late: Opened WhatsApp, Pressed New Note in Notes") == learns)
+        #expect(kept.contains("Text Amy that I'm running late: Opened WhatsApp, Pressed New Note in Notes") == learns)
         await stage.speakAll(1)
         await stage.state(.listening)
         await stage.session.typed("How are you?")
@@ -731,19 +731,19 @@ private struct Stage {
         let folder = FileManager.default.temporaryDirectory.appending(path: "samantha goal \(UUID().uuidString)", directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: folder) }
         let file = folder.appending(path: "Lessons.json"), lessons = Lessons(file: file)
-        let first = [#"goal "Send Ana the report" "attach the file, then press Send""#, #"done "Written""#].joined(separator: "\n")
-        let last = [#"goal "Send Ana the report" """#, #"done "Sent""#].joined(separator: "\n")
+        let first = [#"goal "Send Amy the report" "attach the file, then press Send""#, #"done "Written""#].joined(separator: "\n")
+        let last = [#"goal "Send Amy the report" """#, #"done "Sent""#].joined(separator: "\n")
         let stage = Stage([first, #"done "Attached""#, last], lessons: lessons)
-        await stage.session.typed("Write the report to Ana")
+        await stage.session.typed("Write the report to Amy")
         await stage.until("the goal") { await lessons.goal != nil }
         await stage.until("the end") { await stage.log.status?.isWorking == false }
-        #expect(await Lessons(file: file).goal == Goal(goal: "Send Ana the report", left: "attach the file, then press Send"))
+        #expect(await Lessons(file: file).goal == Goal(goal: "Send Amy the report", left: "attach the file, then press Send"))
         await stage.until("the first words") { await stage.mouth.said.count == 1 }
         await stage.speakAll(1)
         await stage.state(.listening)
         await stage.session.typed("Attach the file")
         await stage.until("the second request") { await stage.script.asked.count == 2 }
-        #expect(await stage.script.asked[1].text.contains("Goal\nSend Ana the report\nLeft: attach the file, then press Send"))
+        #expect(await stage.script.asked[1].text.contains("Goal\nSend Amy the report\nLeft: attach the file, then press Send"))
         await stage.until("the second words") { await stage.mouth.said.count == 2 }
         await stage.speakAll(1)
         await stage.state(.listening)
@@ -756,11 +756,11 @@ private struct Stage {
         let folder = FileManager.default.temporaryDirectory.appending(path: "samantha goal steps \(UUID().uuidString)", directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: folder) }
         let lessons = Lessons(file: folder.appending(path: "Lessons.json"))
-        await lessons.keep(goal: "Send Ana the report", left: "press Send")
+        await lessons.keep(goal: "Send Amy the report", left: "press Send")
         let stage = Stage(["press #1", "press #2", #"done "Sent""#], lessons: lessons)
-        await stage.session.typed("Finish the report for Ana")
+        await stage.session.typed("Finish the report for Amy")
         await stage.until("three steps") { await stage.script.asked.count == 3 }
-        #expect(await stage.script.asked.allSatisfy { $0.text.contains("Goal\nSend Ana the report\nLeft: press Send") })
+        #expect(await stage.script.asked.allSatisfy { $0.text.contains("Goal\nSend Amy the report\nLeft: press Send") })
     }
 
     @Test func passwordsAreNeverKeptInHistoryOrLearned() async throws {
@@ -1108,7 +1108,7 @@ private struct Stage {
     }
 
     @Test func aReplyAskingForTheVeryStepIsItsYes() async {
-        var mail = ActionContext(.ai, said: "Tell Ana I'm late", app: "Mail")
+        var mail = ActionContext(.ai, said: "Tell Amy I'm late", app: "Mail")
         mail.target = .init("button", "Send")
         let stage = Stage(), hands = stage.hands
         await hands.will(.question(Question(about: .press(control: 1), .send, mail)) {
@@ -1670,18 +1670,18 @@ private struct Stage {
     @Test func aYesWhileSheWorksStaysPartOfTheRequest() async {
         let stage = Stage(["press #1", "press #1", #"done "Sent.""#])
         await stage.hands.take(.seconds(5))
-        await stage.hear("Hey Samantha, write hi to Ana and send it")
+        await stage.hear("Hey Samantha, write hi to Amy and send it")
         await stage.until("she works") { await stage.hands.lines.count == 1 }
         await stage.hands.take(.zero)
         await stage.hear("Yes, go ahead.")
         await stage.until("the end") { await stage.mouth.sentences == ["Sent."] }
-        #expect(await stage.hands.requests.map(\.said) == ["write hi to Ana and send it", "write hi to Ana and send it\nYes, go ahead."])
+        #expect(await stage.hands.requests.map(\.said) == ["write hi to Amy and send it", "write hi to Amy and send it\nYes, go ahead."])
     }
 
     @Test func somethingNewWhileSheWorksIsANewRequest() async {
         let stage = Stage(["press #1", "press #1", #"done "Opened.""#])
         await stage.hands.take(.seconds(5))
-        await stage.hear("Hey Samantha, write hi to Ana and send it")
+        await stage.hear("Hey Samantha, write hi to Amy and send it")
         await stage.until("she works") { await stage.hands.lines.count == 1 }
         await stage.hands.take(.zero)
         await stage.hear("Yes, open the calendar.")
@@ -1773,7 +1773,7 @@ private struct Stage {
     @Test func theAIHearsWhenALineBegan() async {
         let time = Mutex(ContinuousClock.now)
         let stage = Stage(
-            [#"ask "Which Ana?""#, "ignore", #"done "Sent.""#, "press #1", "ignore", #"say "Hi.""#], clock: { time.withLock { $0 } })
+            [#"ask "Which Amy?""#, "ignore", #"done "Sent.""#, "press #1", "ignore", #"say "Hi.""#], clock: { time.withLock { $0 } })
         func hear(_ text: String, after seconds: Int, told: String) async {
             time.withLock { $0 += .seconds(seconds) }
             let asked = await stage.script.asked.count
@@ -1783,7 +1783,7 @@ private struct Stage {
             #expect(sent.contains(told), "\(sent)")
         }
         await stage.session.listen()
-        await hear("Text Ana that I'm late", after: 5, told: "Heard\nThe user began 5 seconds after you woke.")
+        await hear("Text Amy that I'm late", after: 5, told: "Heard\nThe user began 5 seconds after you woke.")
         await stage.speakAll(1)
         await stage.state(.listening)
         await hear("Leo, shoes on", after: 20, told: "The user began 20 seconds after your question.")

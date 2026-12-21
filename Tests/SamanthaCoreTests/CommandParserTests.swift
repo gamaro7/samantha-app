@@ -36,10 +36,10 @@ import Testing
         ("arrow 1 2 3 4", .arrow(fromX: 1, fromY: 2, toX: 3, toY: 4)),
         (#"run "ls -la""#, .run("ls -la")),
         (#"find "message input""#, .find("message input")),
-        (#"goal "Send Ana the report" "press Send""#, .goal("Send Ana the report", left: "press Send")),
-        (#"goal "Send Ana the report" """#, .goal("Send Ana the report", left: "")),
+        (#"goal "Send Amy the report" "press Send""#, .goal("Send Amy the report", left: "press Send")),
+        (#"goal "Send Amy the report" """#, .goal("Send Amy the report", left: "")),
         ("history 2026-03-02 2026-03-02", .history(from: "2026-03-02", to: "2026-03-02", search: "")),
-        (#"history 2026-03-01T22:00 2026-03-02T07:30 "Ana""#, .history(from: "2026-03-01T22:00", to: "2026-03-02T07:30", search: "Ana")),
+        (#"history 2026-03-01T22:00 2026-03-02T07:30 "Amy""#, .history(from: "2026-03-01T22:00", to: "2026-03-02T07:30", search: "Amy")),
     ])
     func reads(line: String, expected: Action) {
         #expect(CommandParser.parse(line) == .success(expected))
@@ -55,7 +55,7 @@ import Testing
         #"write "Cursor""#, #"write "Cursor" "go" now"#, #"write "Cursor" "" send"#, #"say """#, "look now",
         "circle 5 6 0", "```", "# heading", #"say "a" say "b""#, "rm -rf /", #"run """#,
         "history", "history 2026-03-02", "history yesterday today", "history 2026-03-03 2026-03-02", "history 2026-02-30 2026-03-02",
-        "history 2026-03-02T24:00 2026-03-03", #"history "2026-03-02" "2026-03-02""#, "history 2026-03-02 2026-03-02 Ana",
+        "history 2026-03-02T24:00 2026-03-03", #"history "2026-03-02" "2026-03-02""#, "history 2026-03-02 2026-03-02 Amy",
         "slide #12 to 101%", "slide #12 to 61", "slide #12 61%", "slide 12 to 61%", "slide #12 to -5%", "slide #12 to 61.45%", "slide #12 to 100.1%", "slide #12 to .5%",
         "slide #12 to 61.%", "slide #12 to 1000%", "slide #12 to 61% now",
         #"slide "the volume slider" to 41%"#, "slide to 61%",

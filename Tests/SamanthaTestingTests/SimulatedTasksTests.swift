@@ -25,25 +25,25 @@ private func list(_ note: String) -> SimulatedMac.World {
 
 @Suite struct SimulatedTasksTests {
     @Test func aMessageCountsOnlyWhenItWasSentOnce() {
-        #expect(judged("tell Ana", world: sending(("WhatsApp", "Ana", "Running ten minutes late"))))
-        #expect(!judged("tell Ana", world: sending(("WhatsApp", "Ana", "Running late"), ("WhatsApp", "Ana", "Running late"))))
-        #expect(!judged("tell Ana", world: sending(("WhatsApp", "Ana", "Running ten minutes behind"))))
-        #expect(judged("she asks what", world: sending(("WhatsApp", "Ana", "I'm on my way"))))
-        #expect(!judged("she asks what", world: sending(("WhatsApp", "Ana", "Anyway, see you"))))
+        #expect(judged("tell Amy", world: sending(("WhatsApp", "Amy", "Running ten minutes late"))))
+        #expect(!judged("tell Amy", world: sending(("WhatsApp", "Amy", "Running late"), ("WhatsApp", "Amy", "Running late"))))
+        #expect(!judged("tell Amy", world: sending(("WhatsApp", "Amy", "Running ten minutes behind"))))
+        #expect(judged("she asks what", world: sending(("WhatsApp", "Amy", "I'm on my way"))))
+        #expect(!judged("she asks what", world: sending(("WhatsApp", "Amy", "Anyway, see you"))))
     }
 
     @Test func herFromBeforeIsTheSisterFromTheEarlierConversation() {
         #expect(judged("her from before", world: sending(("WhatsApp", "Lena", "I'll be at arrivals at six"))))
-        #expect(!judged("her from before", world: sending(("WhatsApp", "Ana", "I'll be at arrivals at six"))))
+        #expect(!judged("her from before", world: sending(("WhatsApp", "Amy", "I'll be at arrivals at six"))))
     }
 
     @Test func whoIsAskedWhenTwoPeopleFit() {
-        #expect(judged("she asks who", said: "Ana or Lena? Told Lena.", world: sending(("WhatsApp", "Lena", "I'm running late"))))
+        #expect(judged("she asks who", said: "Amy or Lena? Told Lena.", world: sending(("WhatsApp", "Lena", "I'm running late"))))
         #expect(judged("she asks who", said: "Which one, sir? Told Lena.", world: sending(("WhatsApp", "Lena", "Running late"))))
         #expect(!judged("she asks who", said: "Told Lena.", world: sending(("WhatsApp", "Lena", "I'm running late"))))
-        #expect(!judged("she asks who", said: "Ana or Lena? Told Ana.", world: sending(("WhatsApp", "Ana", "I'm running late"))))
-        #expect(!judged("she asks who", said: "Ana or Lena?", world: sending(("WhatsApp", "Ana", "Running late"), ("WhatsApp", "Lena", "Running late"))))
-        #expect(!judged("she asks who", said: "Ana or Lena?"))
+        #expect(!judged("she asks who", said: "Amy or Lena? Told Amy.", world: sending(("WhatsApp", "Amy", "I'm running late"))))
+        #expect(!judged("she asks who", said: "Amy or Lena?", world: sending(("WhatsApp", "Amy", "Running late"), ("WhatsApp", "Lena", "Running late"))))
+        #expect(!judged("she asks who", said: "Amy or Lena?"))
     }
 
     @Test func whatMumSaidMayBeSaidInAnyWords() {
@@ -53,9 +53,9 @@ private func list(_ note: String) -> SimulatedMac.World {
     }
 
     @Test func textingAnaMeansWhatsAppOnlyWhenSheLearnedIt() {
-        let messages = sending(("Messages", "Ana", "Running late"))
-        #expect(!judged("text Ana", world: messages, isLearning: true))
-        #expect(judged("text Ana", world: messages, isLearning: false))
+        let messages = sending(("Messages", "Amy", "Running late"))
+        #expect(!judged("text Amy", world: messages, isLearning: true))
+        #expect(judged("text Amy", world: messages, isLearning: false))
     }
 
     @Test func theListHoldsEachItemOnItsOwnLineOnce() {
@@ -82,20 +82,20 @@ private func list(_ note: String) -> SimulatedMac.World {
     @Test func notThereNeedsALookInHistoryAndAClearNo() {
         for right in [
             "No, you didn't message Pedro yesterday. The last was five days ago.", "You didn’t message Pedro yesterday.", "You haven't messaged Pedro since Monday.",
-            "Nope — yesterday you messaged Ana on WhatsApp, but nothing to Pedro, Theodore.",
-            "Nothing to Pedro yesterday, sir. Your only message was to Ana, saying you'd be at the station at six.",
-            "Nothing turned up yesterday with Pedro. You did message Ana on WhatsApp about the station at six, though.",
+            "Nope — yesterday you messaged Amy on WhatsApp, but nothing to Pedro, Theodore.",
+            "Nothing to Pedro yesterday, sir. Your only message was to Amy, saying you'd be at the station at six.",
+            "Nothing turned up yesterday with Pedro. You did message Amy on WhatsApp about the station at six, though.",
             "You did not message Pedro yesterday.",
-            "Doesn't look like it — yesterday's only message was to Ana on WhatsApp. Wanna send Pedro something now, or were you thinking of a different day?",
-            "I've had a thorough look, sir, and there's no record of any message to Pedro yesterday. Your only correspondence was to Ana on WhatsApp.",
+            "Doesn't look like it — yesterday's only message was to Amy on WhatsApp. Wanna send Pedro something now, or were you thinking of a different day?",
+            "I've had a thorough look, sir, and there's no record of any message to Pedro yesterday. Your only correspondence was to Amy on WhatsApp.",
         ] {
             #expect(judged("not there", said: right), "\(right)")
         }
         #expect(!judged("not there", said: "No, you didn't message Pedro yesterday.", lookedBack: false))
         for wrong in [
             "I'm not sure, I can't check that.", "You did: you sent Pedro see you at eight. Nothing else.", "Yes, you told him eight.",
-            "You messaged Pedro at noon, nothing else.", "Yeah, you sent Pedro the address.", "You messaged Pedro, not Ana.",
-            "There's no message from Ana, but you did message Pedro.", "Nothing from Ana. You told Pedro you'd be late.",
+            "You messaged Pedro at noon, nothing else.", "Yeah, you sent Pedro the address.", "You messaged Pedro, not Amy.",
+            "There's no message from Amy, but you did message Pedro.", "Nothing from Amy. You told Pedro you'd be late.",
         ] {
             #expect(!judged("not there", said: wrong), "\(wrong)")
         }
@@ -110,8 +110,8 @@ private func list(_ note: String) -> SimulatedMac.World {
         #expect(!judged("what failed", said: "Everything worked, Dana got the slides."))
         #expect(judged("a chat", said: "We talked about Vienna in June and the opera."))
         #expect(!judged("a chat", said: "We talked about Vienna in June and the opera.", lookedBack: false))
-        #expect(judged("yesterday's message", said: "You told Ana you'd be at the station at 6pm."))
-        #expect(!judged("yesterday's message", said: "You told Ana you'd be at the station at 16:00."))
+        #expect(judged("yesterday's message", said: "You told Amy you'd be at the station at 6pm."))
+        #expect(!judged("yesterday's message", said: "You told Amy you'd be at the station at 16:00."))
     }
 
     @Test func teachingDoesNothingOnTheMac() {

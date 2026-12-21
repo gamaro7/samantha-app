@@ -83,14 +83,14 @@ enum Tools {
         Tool(name: "history", about: "Look up what the user and you said and did between two local times, oldest first, then end your reply.", fields: [
             Field(name: "from", kind: .text, about: "Start, like 2026-03-02 from the start of that day, or 2026-03-02T09:00. For days, like yesterday or the last few days, give dates without times"),
             Field(name: "to", kind: .text, about: "End, like 2026-03-02 for the whole day or 2026-03-02T18:00"),
-            Field(name: "search", kind: .text, about: "Words that must all appear, like Ana. Leave out to get everything in that time", isRequired: false),
+            Field(name: "search", kind: .text, about: "Words that must all appear, like Amy. Leave out to get everything in that time", isRequired: false),
         ]),
         Tool(name: "learn", about: "Remember how this user wants something done, when they teach or correct you.", fields: [
-            Field(name: "when", kind: .text, about: "What the user says, like text Ana or my list"),
+            Field(name: "when", kind: .text, about: "What the user says, like text Amy or my list"),
             Field(name: "how", kind: .text, about: "What to do, like use WhatsApp, or the Shopping note in Notes"),
         ]),
         Tool(name: "goal", about: "Keep the user's goal and what is left, when a task takes more than one step or one request. Call it again as steps get done, and with nothing left when it is finished.", fields: [
-            Field(name: "goal", kind: .text, about: "What the user wants in the end, like send Ana the report"),
+            Field(name: "goal", kind: .text, about: "What the user wants in the end, like send Amy the report"),
             Field(name: "left", kind: .text, about: "What is still to do, like press Send. Empty when it is finished"),
         ]),
     ]

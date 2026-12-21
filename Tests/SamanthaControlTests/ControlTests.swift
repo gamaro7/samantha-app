@@ -702,7 +702,7 @@ extension Slider.Landing {
     @Test func seesWhenAFieldIsEmpty() {
         let field = ScreenTree.Node("AXTextArea", description: "Reply to Claude", placeholder: "How can I help you today?")
         #expect(Computer.isEmpty("How can I help you today?", field) && Computer.isEmpty(" \n\u{FEFF}", field) && Computer.isEmpty("Reply to Claude", field))
-        #expect(!Computer.isEmpty("Dear Ana", field))
+        #expect(!Computer.isEmpty("Dear Amy", field))
     }
 
     @Test func aCommandGivesBackWhatItPrinted() async throws {

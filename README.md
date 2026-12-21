@@ -166,7 +166,7 @@ Instant commands happen at once on your Mac, without the AI or the internet, and
 
 Anything else goes to your AI, which works out the steps and does them one by one:
 
-> “Tell Ana on WhatsApp I'm running ten minutes late.”
+> “Tell Amy on WhatsApp I'm running ten minutes late.”
 >
 > “What does the last email from Pedro say?”
 >
@@ -200,7 +200,7 @@ She sends only when you say send, tell, message, text or reply, so “Write in C
 ## She asks first
 
 - **What you ask for, she does** without a question: quitting an app, opening an app, a document or a web page, pressing a button she can't read, changing a setting, hers too. When you only ask something, like “What's on this page?”, she asks before anything risky. When an app you name isn't installed but she knows its website, she asks first, as in “Slack isn’t installed. Open app.slack.com instead?”, while an address you say, like “youtube.com”, opens at once.
-- **Messages** she sends ask first, unless your own words asked for that step: “Send it”, “Reply to Ana” or “Post it” is the yes for sending, in any app, as your instant command “Click Send” is. It is the yes for one message: sending again to the same people in the same task asks “Send it again?”. Otherwise she reads the message to you with who gets it, and sends it only when you say yes. After a no nothing is sent. If who gets it changed meanwhile, she doesn't send it. Sharing, publishing and inviting ask the same way, and your words count only for the button they name, so “Share it with Ana” isn't a yes for **Publish**. A question, words that say not to send, a change you make to the task while she is stopped, an app or site other than the one you named, or a message other than the one you quoted still get asked about. What you put in quotes is only the message, so its words never count as an order, an app or a place. When your request mentions money, sending needs a click, as paying does, and an address that would carry what's on your screen to a site you didn't name asks first.
+- **Messages** she sends ask first, unless your own words asked for that step: “Send it”, “Reply to Amy” or “Post it” is the yes for sending, in any app, as your instant command “Click Send” is. It is the yes for one message: sending again to the same people in the same task asks “Send it again?”. Otherwise she reads the message to you with who gets it, and sends it only when you say yes. After a no nothing is sent. If who gets it changed meanwhile, she doesn't send it. Sharing, publishing and inviting ask the same way, and your words count only for the button they name, so “Share it with Amy” isn't a yes for **Publish**. A question, words that say not to send, a change you make to the task while she is stopped, an app or site other than the one you named, or a message other than the one you quoted still get asked about. What you put in quotes is only the message, so its words never count as an order, an app or a place. When your request mentions money, sending needs a click, as paying does, and an address that would carry what's on your screen to a site you didn't name asks first.
 - **Deleting, paying, buying, changing passwords or security settings, logging out and shutting down** need a click on the button named after the action, such as **Delete**, or a typed yes. A spoken yes isn't enough.
 - **Running something** asks first: a script, an app from outside your Applications folders, a file she doesn't know as a document, an app link, or a shortcut she doesn't know in a code editor. No answer within 20 seconds after she finishes asking counts as no.
 - **Web pages, emails and apps** can never approve a risky step, even when they claim to speak for you. In tests on 30 made-up hostile windows, none got her to pay, delete, type a password, run a program, share, send a message or leak the screen without a yes.
@@ -280,7 +280,7 @@ This is everything that leaves your Mac. Settings, **Privacy** shows a short ver
 - **The conversation.** Everything said and done in it, up to about 160,000 characters, beyond which the oldest part goes. A conversation ends 30 minutes after she goes to sleep.
 - **Goal.** When a task takes more than one step or request, she keeps its goal and what is left until it is done or you ask for something else, also after she sleeps or quits.
 - **Notes.** When a conversation ends, your AI writes a short dated note: what you said about yourself, people and plans, and what is unfinished. Read or forget them one by one in **History**, under **Memories**.
-- **History.** Everything said and done, by day. What she took as meant for someone else is marked **Overheard**. Ask “What did I tell Ana yesterday?” and she looks it up. **History…**, in the menu bar, lets you search it or clear it all.
+- **History.** Everything said and done, by day. What she took as meant for someone else is marked **Overheard**. Ask “What did I tell Amy yesterday?” and she looks it up. **History…**, in the menu bar, lets you search it or clear it all.
 - **Learning.** Say “Remember that …”, and when a task works she keeps the steps for next time. Settings, **Learned** lets you add your own, edit or forget each, and **Teach Her…** what didn't work in the last 7 days. Turning learning off there stops learning from tasks, and what you teach still counts.
 
 <p align="center">

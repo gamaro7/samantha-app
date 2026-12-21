@@ -25,7 +25,7 @@ struct HowItWorks: View {
             }
             Section {
                 row("lock", "Your voice stays on this Mac", "Your words go to your AI as text, with the app in front and \(profile.pronouns.possessive) notes. During a task, the screen goes too. Settings, Privacy lists it all.")
-                row("clock", "\(she.capitalized) remembers", "Ask “What did I tell Ana yesterday?” and \(she) looks it up. History, in the menu bar, shows it all. Clear it, or forget any note.")
+                row("clock", "\(she.capitalized) remembers", "Ask “What did I tell Amy yesterday?” and \(she) looks it up. History, in the menu bar, shows it all. Clear it, or forget any note.")
                 row("menubar.rectangle", "Find \(her) in the menu bar", "Mute \(her), type a request, or open Settings.")
             }
             if isInSettings, let repository = Updates.repository, let guide = URL(string: "https://github.com/\(repository)#readme") {

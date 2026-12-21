@@ -36,7 +36,7 @@ import Testing
         ("done", #"{"summary": "Sent"}"#, #"done "Sent""#),
         ("look", "{}", "look"),
         ("look", "", "look"),
-        ("history", #"{"from": "2026-03-02", "to": "2026-03-04T18:30", "search": "Ana"}"#, #"history 2026-03-02 2026-03-04T18:30 "Ana""#),
+        ("history", #"{"from": "2026-03-02", "to": "2026-03-04T18:30", "search": "Amy"}"#, #"history 2026-03-02 2026-03-04T18:30 "Amy""#),
         ("history", #"{"from": "2026-03-02", "to": "2026-03-02"}"#, "history 2026-03-02 2026-03-02"),
     ])
     func callsBecomeActions(name: String, arguments: String, line: String) throws {
@@ -104,35 +104,35 @@ import Testing
 
     @Test func pastRoundsBecomeToolCallsAndTheirResultsLeaveTheText() throws {
         let history: [TurnInput.Message] = [
-            .init(.user, "Screen\nApp: \"Finder\"\n\nUser said\n\"tell Ana\""),
+            .init(.user, "Screen\nApp: \"Finder\"\n\nUser said\n\"tell Amy\""),
             .init(.assistant, "say \"On it.\"\nopen \"WhatsApp\""),
-            .init(.user, "Screen\nApp: \"WhatsApp\"\n\nResults\nopen \"WhatsApp\": done\n\nUser said\n\"tell Ana\""),
+            .init(.user, "Screen\nApp: \"WhatsApp\"\n\nResults\nopen \"WhatsApp\": done\n\nUser said\n\"tell Amy\""),
             .init(.assistant, "press #3"),
         ]
-        let turns = Tools.turns(history, then: "Screen\nx\n\nResults\npress #3: failed. It's off\n\nUser said\n\"tell Ana\"", offering: .mac)
+        let turns = Tools.turns(history, then: "Screen\nx\n\nResults\npress #3: failed. It's off\n\nUser said\n\"tell Amy\"", offering: .mac)
         #expect(turns.count == 5)
         let first = try #require(assistant(turns[1]))
         #expect(first.spoken == "On it." && first.uses.map(\.name) == ["open"] && Tools.json(first.uses[0].input) == #"{"target":"WhatsApp"}"#)
         let second = try #require(user(turns[2]))
         #expect(second.answers == [.init(id: first.uses[0].id, result: "done")])
-        #expect(second.text == "Screen\nApp: \"WhatsApp\"\n\nUser said\n\"tell Ana\"")
+        #expect(second.text == "Screen\nApp: \"WhatsApp\"\n\nUser said\n\"tell Amy\"")
         let last = try #require(user(turns[4]))
-        #expect(last.answers.map(\.result) == ["failed. It's off"] && last.text == "Screen\nx\n\nUser said\n\"tell Ana\"")
+        #expect(last.answers.map(\.result) == ["failed. It's off"] && last.text == "Screen\nx\n\nUser said\n\"tell Amy\"")
         #expect(first.uses[0].id != (try #require(assistant(turns[3]))).uses[0].id)
     }
 
     @Test func aResultOverSeveralLinesStaysWithItsCall() throws {
         let history: [TurnInput.Message] = [
-            .init(.user, "Screen\nx\n\nUser said\n\"what did I tell Ana\""),
-            .init(.assistant, #"history 2026-03-04 2026-03-04 "Ana""#),
+            .init(.user, "Screen\nx\n\nUser said\n\"what did I tell Amy\""),
+            .init(.assistant, #"history 2026-03-04 2026-03-04 "Amy""#),
         ]
-        let found = "2026-03-04 09:00 The user: tell Ana I'm late\n\n2026-03-04 09:01 Samantha did: Sent a message in WhatsApp"
+        let found = "2026-03-04 09:00 The user: tell Amy I'm late\n\n2026-03-04 09:01 Samantha did: Sent a message in WhatsApp"
         let paused = "The user used the mouse or keyboard, so you were paused."
-        let results = [Snapshot.result(of: #"history 2026-03-04 2026-03-04 "Ana""#, "\n" + found), paused]
-        let text = Snapshot.turn("what did I tell Ana", on: "x", results: results)
+        let results = [Snapshot.result(of: #"history 2026-03-04 2026-03-04 "Amy""#, "\n" + found), paused]
+        let text = Snapshot.turn("what did I tell Amy", on: "x", results: results)
         let last = try #require(user(Tools.turns(history, then: text, offering: .mac)[2]))
         #expect(last.answers.map(\.result) == [found])
-        #expect(last.text == Snapshot.turn("what did I tell Ana", on: "x", results: [paused]))
+        #expect(last.text == Snapshot.turn("what did I tell Amy", on: "x", results: [paused]))
     }
 
     @Test func aLongCallIsFoundByItsShortenedLine() throws {
@@ -169,7 +169,7 @@ import Testing
 
     @Test func aFinishedTaskIsAnsweredSoTheNextRequestCanFollow() throws {
         let history: [TurnInput.Message] = [
-            .init(.user, "Screen\nx\n\nUser said\n\"text Ana\""), .init(.assistant, "done \"Opened WhatsApp, Pressed Ana\"\nsay \"Sent.\""),
+            .init(.user, "Screen\nx\n\nUser said\n\"text Amy\""), .init(.assistant, "done \"Opened WhatsApp, Pressed Amy\"\nsay \"Sent.\""),
         ]
         let turns = Tools.turns(history, then: "Screen\nx\n\nUser said\n\"thanks\"", offering: .mac)
         let done = try #require(assistant(turns[1]))

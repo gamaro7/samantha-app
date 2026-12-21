@@ -2,7 +2,7 @@ import SamanthaCore
 import Testing
 @testable import SamanthaTesting
 
-private let request = UserRequest("Tell Ana hi on WhatsApp and add bread to my shopping list")
+private let request = UserRequest("Tell Amy hi on WhatsApp and add bread to my shopping list")
 
 private func number(_ mac: SimulatedMac, _ label: String) async throws -> Int {
     try #require(await mac.look().controls.first { $0.label == label }).number
@@ -19,30 +19,30 @@ private func run(_ mac: SimulatedMac, _ action: Action) async -> ActionOutcome {
     @Test func enterSendsLikeReturn() async throws {
         let mac = SimulatedMac()
         await run(mac, .open("WhatsApp"))
-        await run(mac, .press(control: try await number(mac, "Ana")))
+        await run(mac, .press(control: try await number(mac, "Amy")))
         await run(mac, .type(control: try await number(mac, "Type a message"), text: "hi"))
         await run(mac, .key(KeyCombo([], "enter")))
-        #expect(await mac.world.sent == [SimulatedMac.Sent(app: "WhatsApp", to: "Ana", text: "hi")])
+        #expect(await mac.world.sent == [SimulatedMac.Sent(app: "WhatsApp", to: "Amy", text: "hi")])
     }
 
     @Test func findGivesTheNumbersOfSeveralControls() async throws {
         let mac = SimulatedMac()
         await run(mac, .open("WhatsApp"))
-        await run(mac, .press(control: try await number(mac, "Ana")))
-        let (box, ana) = (try await number(mac, "Type a message"), try await number(mac, "Ana"))
-        guard case .text(let found) = await run(mac, .find("message, ana, zorp")) else {
+        await run(mac, .press(control: try await number(mac, "Amy")))
+        let (box, amy) = (try await number(mac, "Type a message"), try await number(mac, "Amy"))
+        guard case .text(let found) = await run(mac, .find("message, amy, zorp")) else {
             Issue.record("find gave no text")
             return
         }
         let lines = found.split(separator: "\n").map(String.init)
-        #expect(lines.contains { $0.hasPrefix("#\(box) text area \"Type a message\"") } && lines.contains { $0.hasPrefix("#\(ana) row \"Ana\"") })
+        #expect(lines.contains { $0.hasPrefix("#\(box) text area \"Type a message\"") } && lines.contains { $0.hasPrefix("#\(amy) row \"Amy\"") })
         #expect(lines.last == "Nothing in this window matches “zorp”.")
     }
 
     @Test func onlyASliderSlides() async throws {
         let mac = SimulatedMac()
         await run(mac, .open("WhatsApp"))
-        let outcome = await run(mac, .slide(control: try await number(mac, "Ana"), percent: 50)), done = await mac.world.done
+        let outcome = await run(mac, .slide(control: try await number(mac, "Amy"), percent: 50)), done = await mac.world.done
         guard case .problem(let problem) = outcome else {
             Issue.record("Slid a chat row")
             return

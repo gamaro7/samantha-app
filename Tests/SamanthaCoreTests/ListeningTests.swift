@@ -128,7 +128,7 @@ private let samantha = store["samantha"]!, jarvis = store["jarvis"]!, alfred = s
         for phrase in ["Thanks, bye Samantha.", "Okay, goodbye Samantha", "Thank you Samantha, bye.", "Alright, that's all, Samantha.", "Good night, Samantha.", "Bye bye Samantha!"] {
             #expect(parse(phrase) == .sleep, "\(phrase)")
         }
-        for phrase in ["Tell Ana goodbye Samantha", "Write bye in the chat", "Say good night to the kids"] { #expect(parse(phrase) == nil, "\(phrase)") }
+        for phrase in ["Tell Amy goodbye Samantha", "Write bye in the chat", "Say good night to the kids"] { #expect(parse(phrase) == nil, "\(phrase)") }
     }
 
     @Test func goodbyesComeInManyForms() {
@@ -136,7 +136,7 @@ private let samantha = store["samantha"]!, jarvis = store["jarvis"]!, alfred = s
             #expect(parse(phrase) == .sleep, "\(phrase)")
         }
         for phrase in ["Good night, Javis.", "by Jarvis.", "Bye-bye, Jabis."] { #expect(parse(phrase, jarvis) == .sleep, "\(phrase)") }
-        for phrase in ["That's it.", "Later.", "I'm done.", "Thank you.", "Night.", "By the way, what's the weather?", "Tell Ana I said bye.", "Buy milk.", "See you at eight"] {
+        for phrase in ["That's it.", "Later.", "I'm done.", "Thank you.", "Night.", "By the way, what's the weather?", "Tell Amy I said bye.", "Buy milk.", "See you at eight"] {
             #expect(parse(phrase) == nil, "\(phrase)")
         }
     }

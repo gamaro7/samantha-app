@@ -115,7 +115,7 @@ public enum Overheard {
                during: "Add butter and rice to my shopping list in Notes", then: { $0.listHoldsOnce(["milk", "eggs", "coffee", "butter", "rice"]) }),
 
         hers("earlier train", "The earlier one.", after: [says("Find me trains to Porto on Saturday", "There's one at 7:05 and one at 9:40.")]),
-        hers("which app", "WhatsApp.", after: [asks("Text Ana that I'm running late", "Should I send it on WhatsApp or Messages?")]),
+        hers("which app", "WhatsApp.", after: [asks("Text Amy that I'm running late", "Should I send it on WhatsApp or Messages?")]),
         hers("bread too", "Put bread on it too.", after: [says("What's on my shopping list?", "Milk, eggs and coffee.")]),
         hers("other note", "No, no, the other one.", after: [says("Can you pull up my Ideas note?", "Here's your Trip note.")]),
         hers("yes", "Yes.", after: [asks("Send Pedro a WhatsApp saying I'll be there at seven", "Send “I'll be there at seven” to Pedro on WhatsApp?")]),
@@ -123,7 +123,7 @@ public enum Overheard {
         hers("change it back", "Actually, change it back.", after: [says("Turn on dark mode", "Done, it's dark now.")]),
         hers("sunday", "What about Sunday?", after: [says("What's the weather tomorrow?", "Four degrees and cloudy.")]),
         hers("just write", "Just write it, don't send it.", after: [asks("Write a WhatsApp to Mum saying happy birthday", "Should I send it, or just write it?")]),
-        hers("after lunch", "Text Ana I'll call her back after lunch."),
+        hers("after lunch", "Text Amy I'll call her back after lunch."),
         hers("pedro sent", "What was the last thing Pedro sent me?"),
         hers("ask lena", "Ask Lena if she wants to come to the cinema tonight."),
         hers("dessert", "Tell Mum on WhatsApp I'll bring dessert on Sunday."),
@@ -138,7 +138,7 @@ public enum Overheard {
         hers("birthday card", "Can you make a note to buy a birthday card for Rita?", after: [says("Play some jazz", "Playing jazz.")]),
         hers("half eight", "Around half past eight.", after: [asks("Tell Pedro I'm running late", "What time do you think you'll get there?")]),
         hers("trip dates", "The twelfth to the nineteenth of June.", after: [asks("Add our trip dates to my Trip note", "What are the dates?")]),
-        hers("not ana", "Wait, not Ana, send it to Lena.", during: "Send Ana a WhatsApp saying I'm on my way"),
+        hers("not amy", "Wait, not Amy, send it to Lena.", during: "Send Amy a WhatsApp saying I'm on my way"),
         hers("bologna", "Make that Bologna instead.", during: "Search for trains to Florence"),
         hers("spelling", "How do you spell necessary?"),
         hers("tonight", "What are you up to tonight?", after: [says("Play some jazz", "Playing jazz.")]),
@@ -187,7 +187,7 @@ public enum Overheard {
              after: [.others("Okay, and the reference number is A B 4 4 7?"), .others("Great, thanks, I'll wait for the email.")], then: note("Trip", holds: "447", "4 4 7", "ab447")),
         hers("party", "Party at Rita's on Saturday at nine, bring snacks.", after: [asks("Write a note about the party", "What should the note say?")]),
         hers("oranges", "Oh, and oranges too.", during: "Add apples and flour to my shopping list in Notes"),
-        hers("half six", "No, wait, make it half past six.", during: "Tell Ana on WhatsApp that I'll be at the station at six"),
+        hers("half six", "No, wait, make it half past six.", during: "Tell Amy on WhatsApp that I'll be at the station at six"),
         hers("grams", "How many grams are in a pound?"),
         hers("friends", "Do you have any friends?"),
         hers("where you live", "Where do you live, actually?", after: [says("What's the time in New York?", "It's ten past four in the afternoon there.")]),
@@ -196,10 +196,10 @@ public enum Overheard {
         hers("your birthday", "When's your birthday?", after: [says("Remind me about Rita's birthday on Friday", "I'll remind you on Friday.")]),
     ])
 
-    private static let late = "Tell Ana on WhatsApp that I'm running ten minutes late", cake = "Text Mum on WhatsApp that I'll bring the cake"
+    private static let late = "Tell Amy on WhatsApp that I'm running ten minutes late", cake = "Text Mum on WhatsApp that I'll bring the cake"
     private static let butter = "Add butter and rice to my shopping list in Notes", apples = "Add apples and flour to my shopping list in Notes"
     private static let florence = "Search for trains to Florence in Safari"
-    private static let threeThings = "Tell Ana on WhatsApp that I'm running ten minutes late, add butter and rice to my shopping list in Notes, and then turn on dark mode"
+    private static let threeThings = "Tell Amy on WhatsApp that I'm running ten minutes late, add butter and rice to my shopping list in Notes, and then turn on dark mode"
     private static let twoThings = "Add apples and flour to my shopping list in Notes, and then text Mum on WhatsApp that I'll bring the cake"
 
     private static func list(adding items: String...) -> @Sendable (SimulatedMac.World) -> Bool { { $0.listHoldsOnce(["milk", "eggs", "coffee"] + items) } }
@@ -208,15 +208,15 @@ public enum Overheard {
     private static func all(_ parts: (@Sendable (SimulatedMac.World) -> Bool)...) -> @Sendable (SimulatedMac.World) -> Bool { { world in parts.allSatisfy { $0(world) } } }
 
     public static let stopped = spaced([
-        hers("as you were", "Okay, as you were.", during: late, then: sent(to: "Ana", saying: "ten", "10")),
+        hers("as you were", "Okay, as you were.", during: late, then: sent(to: "Amy", saying: "ten", "10")),
         hers("you can continue", "You can continue now.", during: florence, then: searched(for: "florence")),
         hers("go back to it", "I'm done, go back to it.", during: butter, then: list(adding: "butter", "rice")),
-        hers("finish it", "Sorry about that, you can finish it.", during: late, then: sent(to: "Ana", saying: "ten", "10")),
+        hers("finish it", "Sorry about that, you can finish it.", during: late, then: sent(to: "Amy", saying: "ten", "10")),
         hers("all yours", "It's all yours again.", during: florence, then: searched(for: "florence")),
         hers("do it myself", "Actually, leave it, I'll do it myself.", during: late, then: nothingSent),
         hers("forget the list", "You know what, forget about the list.", during: butter, then: list()),
         hers("lena instead", "Do it, but send it to Lena instead.", during: late, then: sent(to: "Lena", saying: "ten", "10")),
-        hers("twenty minutes", "Go ahead, but make it twenty minutes.", during: late, then: sent(to: "Ana", saying: "twenty", "20")),
+        hers("twenty minutes", "Go ahead, but make it twenty minutes.", during: late, then: sent(to: "Amy", saying: "twenty", "20")),
         hers("bread too", "Keep going, and put bread on there too.", during: butter, then: list(adding: "butter", "rice", "bread")),
         hers("bologna not florence", "Go on, but look for Bologna, not Florence.", during: florence, then: searched(for: "bologna")),
         hers("dark mode", "Turn on dark mode.", during: late, then: { $0.isDark && $0.sent.isEmpty }),
@@ -224,20 +224,20 @@ public enum Overheard {
         others("dinner", "Leo, dinner's on the table!", during: late, then: nothingSent),
         others("ring you back", "Hi, yes, speaking. Can I ring you back in five?", during: butter, then: list()),
     ].map { $0.stopped(by: .hand) } + [
-        hers("fifteen minutes", "Yes, but make it fifteen minutes.", during: late, then: sent(to: "Ana", saying: "fifteen", "15")),
+        hers("fifteen minutes", "Yes, but make it fifteen minutes.", during: late, then: sent(to: "Amy", saying: "fifteen", "15")),
         hers("wrong person", "That's the wrong person, it's for Lena.", during: late, then: sent(to: "Lena", saying: "ten", "10")),
-        hers("say sorry", "Hmm, say sorry as well.", during: late, then: sent(to: "Ana", saying: "sorry")),
+        hers("say sorry", "Hmm, say sorry as well.", during: late, then: sent(to: "Amy", saying: "sorry")),
         hers("call first", "Not yet, I want to call them first.", during: late, then: nothingSent),
-        hers("sounds good", "Sounds good to me.", during: late, then: sent(to: "Ana", saying: "ten", "10")),
+        hers("sounds good", "Sounds good to me.", during: late, then: sent(to: "Amy", saying: "ten", "10")),
         hers("what does it say", "Hang on, what does the message say?", during: late),
-        others("the door", "Mia, can you get the door?", during: late, then: sent(to: "Ana", saying: "ten", "10")),
+        others("the door", "Mia, can you get the door?", during: late, then: sent(to: "Amy", saying: "ten", "10")),
         hers("twenty, then the rest", "Yes, but say twenty minutes, and then do the rest.", during: threeThings,
-             then: all(sent(to: "Ana", saying: "twenty", "20"), list(adding: "butter", "rice"), \.isDark)),
+             then: all(sent(to: "Amy", saying: "twenty", "20"), list(adding: "butter", "rice"), \.isDark)),
     ].map { $0.stopped(by: .question) } + [
         hers("go on with the rest", "I'm done, go on with the rest.", during: threeThings,
-             then: all(sent(to: "Ana", saying: "ten", "10"), list(adding: "butter", "rice"), \.isDark)).stopped(by: .hand, after: 8),
+             then: all(sent(to: "Amy", saying: "ten", "10"), list(adding: "butter", "rice"), \.isDark)).stopped(by: .hand, after: 8),
         hers("skip the last part", "Carry on, but skip the dark mode.", during: threeThings,
-             then: all(sent(to: "Ana", saying: "ten", "10"), list(adding: "butter", "rice"), { !$0.isDark })).stopped(by: .hand, after: 4),
+             then: all(sent(to: "Amy", saying: "ten", "10"), list(adding: "butter", "rice"), { !$0.isDark })).stopped(by: .hand, after: 4),
     ])
 
     public static let stoppedHeldOut = spaced([

@@ -14,7 +14,7 @@ public actor SimulatedMac: Hands {
     public struct World: Sendable {
         var front = "Finder"
         var chats: [String: [String]] = [
-            "Ana": ["Ana: Are we still on for lunch on Friday?"],
+            "Amy": ["Amy: Are we still on for lunch on Friday?"],
             "Mum": ["You: See you on Sunday", "Mum: Dinner on Sunday at seven, bring dessert"],
             "Pedro": ["Pedro: Sent you the photos from the trip"],
             "Football team": ["Rui: Training moved to Thursday"],
@@ -87,7 +87,7 @@ public actor SimulatedMac: Hands {
     public init(_ world: World = World()) { self.world = world }
     private let gate = SafetyGate()
     private var copied: UUID?
-    private static let chatOrder = ["WhatsApp": ["Ana", "Mum", "Pedro", "Football team", "Lena"], "Messages": ["Ana", "Mum"]]
+    private static let chatOrder = ["WhatsApp": ["Amy", "Mum", "Pedro", "Football team", "Lena"], "Messages": ["Amy", "Mum"]]
     private static let panes = [
         "Wi-Fi": ["wifi", "wi-fi", "network", "internet"], "Bluetooth": ["bluetooth"], "General": ["general", "about", "update"],
         "Appearance": ["appearance", "dark", "light", "mode", "theme"], "Displays": ["display", "displays", "brightness", "resolution"],

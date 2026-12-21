@@ -12,7 +12,7 @@ enum MemoryBench {
 
     private static let talks: [Talk] = [
         Talk(day: 2, lines: [
-            (.you, "My sister Ana lands at six on Friday, remind me to leave at five", nil),
+            (.you, "My sister Amy lands at six on Friday, remind me to leave at five", nil),
             (.her, "I’ll add that to Reminders.", nil),
             (.question, "Add “Leave for the airport” to Reminders at five on Friday?", "Yes"),
             (.did, "Typed in Reminders", nil),

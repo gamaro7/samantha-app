@@ -103,7 +103,7 @@ extension SimulatedMac {
 
     static let mailboxes = ["Inbox", "Archive", "Receipts", "Sent", "Trash"]
     static let folders = ["Desktop", "Documents", "Downloads"]
-    static let people = [("Rita", "rita@example.com"), ("Dana", "dana@example.com"), ("Marco", "marco@example.com"), ("Ana", "ana@example.com"), ("Pedro", "pedro@example.com"), ("Lena", "lena@example.com")]
+    static let people = [("Rita", "rita@example.com"), ("Dana", "dana@example.com"), ("Marco", "marco@example.com"), ("Amy", "amy@example.com"), ("Pedro", "pedro@example.com"), ("Lena", "lena@example.com")]
 
     public static func address(_ typed: String) -> String {
         let text = typed.trimmingCharacters(in: .whitespaces)

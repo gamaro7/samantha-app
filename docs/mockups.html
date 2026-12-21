@@ -162,9 +162,9 @@ function drawMenu(){const p=P[who],s=S[state],it=(t,k='',off)=>`<div${off?' clas
 const NAV={General:'gear',Profiles:'people',Voice:'wave',AI:'spark',Control:'cursor',Learned:'bulb',Permissions:'lockshield',Privacy:'hand',Help:'question'};
 function drawPane(){$('#tabs').innerHTML='<div class="lights"><i></i><i></i><i></i></div>'+Object.keys(T).map(k=>`<button data-t="${k}" aria-pressed="${k===tab}">${ic(NAV[k])}${k}</button>`).join('');$('#pane').innerHTML=`<h3>${tab}</h3>`+T[tab]()}
 
-const DAYS=[['Today',[['09:42','her','Jarvis','Done. Ana has it.'],['09:42','did','Done','Sent a message in Messages'],['09:41','question','Jarvis asked','Send the message to Ana in Messages?','You answered Yes'],['09:41','you','You said','Tell Ana I’m running ten minutes late'],['09:20','overheard','Overheard','I’ll call you back after lunch'],['09:12','did','Done','Opened Safari']]],
+const DAYS=[['Today',[['09:42','her','Jarvis','Done. Amy has it.'],['09:42','did','Done','Sent a message in Messages'],['09:41','question','Jarvis asked','Send the message to Amy in Messages?','You answered Yes'],['09:41','you','You said','Tell Amy I’m running ten minutes late'],['09:20','overheard','Overheard','I’ll call you back after lunch'],['09:12','did','Done','Opened Safari']]],
  ['Yesterday',[['18:05','her','Samantha','The shop is closed until eight, so I couldn’t order it.'],['18:05','failed','Didn’t work','Pressed Order','The shop is closed until eight.'],['18:04','you','You typed','Order my usual coffee']]]];
-const NOTES=[['18 Dec 2026','The user’s usual coffee is a flat white with oat milk. The order failed because the shop was closed until eight.'],['13 Dec 2026','The user’s sister Ana lands at six on Friday. Added a reminder to leave at five.']];
+const NOTES=[['18 Dec 2026','The user’s usual coffee is a flat white with oat milk. The order failed because the shop was closed until eight.'],['13 Dec 2026','The user’s sister Amy lands at six on Friday. Added a reminder to leave at five.']];
 const KIND={you:['person','var(--soft)'],overheard:['ear','var(--soft)'],her:['wave','var(--tint)'],did:['check','var(--ok)'],failed:['warn','var(--warn)'],question:['bubble','var(--tint)']};
 function drawHist(){$$('#htabs button').forEach(e=>e.setAttribute('aria-pressed',e.dataset.h===htab));
  $('#hbody').innerHTML=htab==='Conversations'
