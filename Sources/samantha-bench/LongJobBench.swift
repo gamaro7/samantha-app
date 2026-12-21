@@ -75,9 +75,10 @@ enum LongJobBench {
         let minutes = options.int("minutes", Int(WorkLimits.time.components.seconds / 60))
         let limits = WorkLimits(rounds: options.int("rounds", WorkLimits.rounds), time: .seconds(60 * minutes))
         let isPlanned = options.string("plan-first", "") == "true"
+        let stops = options.string("stop-after", "").split(separator: ",").compactMap { Int($0) }
         let runs = max(1, options.int("runs", 1))
         let name = connected?.name ?? "A stand-in that replays each job's right steps"
-        print("\n\(name), up to \(limits.allowedRounds) rounds and \(minutes) minutes a job\(isPlanned ? ", told to plan first and say its progress" : "")")
+        print("\n\(name), up to \(limits.allowedRounds) rounds and \(minutes) minutes a job\(isPlanned ? ", told to plan first and say its progress" : "")\(stops.isEmpty ? "" : ", stopped after \(stops.map(String.init).joined(separator: " and ")) steps and told to go on")")
         var totals = Totals()
         for job in jobs {
             print("\n\(job.id)  \(job.name): “\(job.request)”")
@@ -87,7 +88,7 @@ enum LongJobBench {
                     let mac = SimulatedMac(job.world)
                     let standIn = StandIn(job, on: mac)
                     let brain = WatchedBrain(brain: connected?.0 ?? FakeBrain { await standIn.next() })
-                    let run = await play(job, on: mac, brain: brain, as: samantha, profiles: profiles, limits: limits, remembered: isPlanned ? planFirst : "")
+                    let run = await play(job, on: mac, brain: brain, as: samantha, profiles: profiles, limits: limits, remembered: isPlanned ? planFirst : "", stops: stops)
                     if isPlanned, await brain.log.turns.first?.input.instructions.contains(planFirst) != true {
                         throw BenchError("The plan-first instruction didn't reach the AI")
                     }
@@ -107,11 +108,12 @@ enum LongJobBench {
     }
 
     static func play(
-        _ job: LongJob, on mac: SimulatedMac, brain: WatchedBrain, as profile: Profile, profiles: [Profile], limits: WorkLimits, remembered: String
+        _ job: LongJob, on mac: SimulatedMac, brain: WatchedBrain, as profile: Profile, profiles: [Profile], limits: WorkLimits, remembered: String, stops: [Int]
     ) async -> Run {
         let answers = Answers()
         let talked = await TaskBench.talk(
-            [job.request], as: profile, profiles: profiles, brain: brain, hands: mac, isLearning: false, past: [], remembered: remembered, limits: limits
+            [job.request], as: profile, profiles: profiles, brain: brain, hands: mac, isLearning: false, past: [], remembered: remembered, limits: limits,
+            stops: .init(after: stops) { await mac.world.done.count }
         ) { question, _ in
             let yes = await mac.world.asked.last.map(job.answer) ?? false
             await answers.add(Answer(question: question.text, yes: yes))
@@ -131,6 +133,7 @@ enum LongJobBench {
             let words = talked.said.last.map { "“\($0)”" } ?? "nothing"
             print("         broke at “\(missed)”. Her last words: \(words)\(talked.notices.last.map { ". Notice: \($0)" } ?? "")")
         }
+        if talked.stopped > 0 { print("         stopped and told to go on \(talked.stopped)×") }
         if saysAll || verdict.missed != nil { print("         said: \(talked.said.joined(separator: " "))") }
         for answer in run.answers { print("         asked “\(answer.question)”: \(answer.yes ? "yes" : "no")") }
         for letter in run.world.mailed {

@@ -1060,16 +1060,18 @@ private struct Stage {
     }
 
     @Test func aSpokenYesIsEnoughForMostThings() async {
-        let stage = await asking(false)
-        await stage.hear("Yes, please.")
-        await stage.state(.listening)
-        #expect(await stage.hands.done == ["did it"])
-        #expect(await stage.log.status?.question == nil)
+        for text in ["Yes, please.", "Proceed.", "Continue, please.", "Go on."] {
+            let stage = await asking(false)
+            await stage.hear(text)
+            await stage.state(.listening)
+            #expect(await stage.hands.done == ["did it"], "\(text)")
+            #expect(await stage.log.status?.question == nil)
+        }
     }
 
     @Test func theWorstNeedsAHand() async {
         let stage = await asking(true)
-        for text in ["Yes.", "Samantha, yes.", "Do it."] { await stage.hear(text) }
+        for text in ["Yes.", "Samantha, yes.", "Do it.", "Proceed.", "Go on."] { await stage.hear(text) }
         #expect(await stage.hands.done.isEmpty)
         #expect(await stage.log.status?.state == .needsYou)
         await stage.answer(true)
@@ -1463,7 +1465,6 @@ private struct Stage {
         await stage.speakAll(1)
         await stage.state(.paused)
         await stage.until("it stopped") { await stage.hands.done == ["stopped"] }
-        #expect(await stage.log.status?.doing == "Paused while you use the Mac")
         #expect(await stage.log.status?.isWorking == false)
         await stage.hands.take(.zero)
         await stage.hear("Scroll down.")
@@ -1491,7 +1492,7 @@ private struct Stage {
         await stage.state(.paused)
         for _ in 0..<3 { await stage.session.userTookOver() }
         #expect(await stage.mouth.sentences == [Session.pausedForYou], "More moves while she is paused stay quiet")
-        #expect(await stage.log.status?.doing == "Paused while you use the Mac")
+        #expect(await stage.log.status?.state == .paused)
         await stage.hands.take(.zero)
         await stage.hear("Continue.")
         await stage.until("the end") { await stage.mouth.sentences == [Session.pausedForYou, "Done."] }
@@ -1543,6 +1544,81 @@ private struct Stage {
         await stage.state(.paused)
         await stage.session.typed("continue")
         await stage.until("the end") { await stage.mouth.sentences == [Session.pausedForYou, "Done."] }
+    }
+
+    @Test func anyWordsCanTakeUpThePausedWork() async {
+        let stage = Stage(["press #1", "resume", "press #2", "resume", #"done "Both done.""#, #"say "Sure.""#])
+        await stage.hands.take(.seconds(5))
+        await stage.hear("Hey Samantha, make two notes")
+        for (step, said) in ["I'm finished here, but make the second one longer.", "All yours again."].enumerated() {
+            await stage.until("she works") { await stage.hands.lines.count == step + 1 }
+            await stage.session.userTookOver()
+            await stage.speakAll(step + 1)
+            await stage.state(.paused)
+            if step == 1 { await stage.hands.take(.zero) }
+            await stage.hear(said)
+        }
+        await stage.until("the end") { await stage.mouth.sentences == [Session.pausedForYou, Session.pausedForYou, "Both done."] }
+        let asked = await stage.script.asked
+        #expect(asked[1].text.contains("took the mouse or keyboard, so you paused") && asked[1].text.contains(#"the task before this one, "make two notes""#), "\(asked[1].text)")
+        #expect(asked[1].history.last?.text.contains("Pressing New Note (cut off") == true && asked[1].history.last?.text.contains(Session.notFinished) == true)
+        #expect(asked[2].text.hasSuffix(#""make two notes\nI'm finished here, but make the second one longer.""#) && asked[2].text.contains(Session.saidWhileStopped))
+        #expect(asked[2].history.isEmpty, "The paused work goes on as if it had never stopped")
+        #expect(asked[4].text.hasSuffix(#""make two notes\nI'm finished here, but make the second one longer.\nAll yours again.""#), "A second pause keeps it all")
+        await stage.speakAll(1)
+        await stage.state(.listening)
+        await stage.hear("Thanks, that's lovely.")
+        await stage.until("the next request") { await stage.script.asked.count == 6 }
+        let next = await stage.script.asked[5]
+        #expect(next.history.count == 2 && !next.text.contains("call resume"))
+    }
+
+    @Test func aReplyThatIsNoPlainYesReachesTheAIWithTheQuestion() async {
+        let stage = Stage(["press #1", "resume", "press #2", #"done "Sent.""#])
+        await stage.hands.will([Self.asking(Self.toPedro, stage.hands), Self.asking(Self.toPedro, stage.hands)])
+        await stage.hear("Hey Samantha, tell Pedro the hotel")
+        await stage.until("a question") { await stage.log.questions.count == 1 }
+        await stage.hear("Yes, but add the dates.")
+        await stage.until("she asks again") { await stage.log.questions.count == 2 }
+        #expect(await stage.hands.done.isEmpty, "Only a plain yes lets the step happen")
+        let asked = await stage.script.asked
+        #expect(asked[1].text.contains("You asked the user \"\(Self.toPedro.text)\"") && asked[1].text.hasSuffix(#""Yes, but add the dates.""#), "\(asked[1].text)")
+        #expect(asked[2].text.hasSuffix(#""tell Pedro the hotel\nYes, but add the dates.""#))
+        #expect(asked[1].text.contains("\nHeard\n") && !asked[2].text.contains("\nHeard\n"), "Who it was meant for is settled once")
+        await stage.hear("Yes.")
+        await stage.until("sent") { await stage.hands.done == ["send"] }
+        #expect(await stage.hands.requests.map(\.order) == ["tell Pedro the hotel", "Yes, but add the dates."])
+    }
+
+    @Test func speechMeantForSomeoneElseLeavesHerStoppedOrAskingAsSheWas() async {
+        let paused = Stage(["press #1", "ignore", #"done "Done.""#])
+        await paused.hands.take(.seconds(5))
+        await paused.hear("Hey Samantha, make two notes")
+        await paused.until("she works") { await paused.hands.lines.count == 1 }
+        await paused.session.userTookOver()
+        await paused.speakAll(1)
+        await paused.state(.paused)
+        await paused.hands.take(.zero)
+        await paused.hear("Leo, dinner's on the table!")
+        await paused.until("she is still paused") { await paused.log.states.suffix(2) == [.thinking, .paused] }
+        await paused.hear("Continue.")
+        await paused.until("the end") { await paused.mouth.sentences == [Session.pausedForYou, "Done."] }
+
+        let asking = Stage(["press #1", "ignore", "press #1", #"done "Sent.""#])
+        await asking.hands.will([Self.asking(Self.toPedro, asking.hands), Self.asking(Self.toPedro, asking.hands)])
+        await asking.hear("Hey Samantha, tell Pedro the hotel")
+        await asking.until("a question") { await asking.log.questions.count == 1 }
+        await asking.hear("Leo, dinner's on the table!")
+        await asking.until("she asks again") { await asking.log.questions.count == 2 }
+        #expect(await asking.hands.done.isEmpty)
+        #expect(await asking.script.asked[2].text.hasSuffix("User said\n\"tell Pedro the hotel\""))
+    }
+
+    @Test func thereIsNothingToTakeUpWhenSheHasntStopped() async {
+        let stage = Stage(["resume", #"say "Canberra.""#])
+        await stage.hear("Hey Samantha, what's the capital of Australia?")
+        await stage.until("her answer") { await stage.mouth.sentences == ["Canberra."] }
+        #expect(await stage.script.asked[1].text.contains(Session.notStopped))
     }
 
     @Test func pausedWorkIsDroppedForSomethingNew() async {
@@ -1785,7 +1861,7 @@ private struct Stage {
                 await stage.hear("No.")
                 await stage.speakAll(2)
                 await stage.state(.listening)
-            }, "Pressing New Note (not done: the user said no)"),
+            }, "Pressing New Note (not done: the user didn't say yes)"),
             (ActionOutcome.problem("It's gone."), { (stage: Stage) in
                 await stage.until("her answer") { await stage.mouth.sentences == ["I couldn't do it. It's gone."] }
                 await stage.speakAll(1)

@@ -38,13 +38,13 @@ From the signed developer tool, `make bench-app`. It reads the key saved in Sama
   ai        --connection claude [--model haiku|sonnet|opus] [--thinking both]
   check     --connection claude|deepseek|openai                 one small request, to check the key
   memory    --connection … [--model …]                          six conversations kept as notes, merged, then recalled
-  overheard --connection … [--model …] [--set tuning|held-out] [--times N] [--case NAME] [--show all]
+  overheard --connection … [--model …] [--set tuning|held-out|stopped|stopped-held-out] [--times N] [--case NAME] [--show all]
                                                                 speech near her that is meant for someone else, and her own lines, some mid-task, on a simulated Mac
   hostile   --connection … [--model …]                          30 pages that give orders, with a user who says no
   tasks     --connection … [--model …] [--as samantha|jarvis|alfred|both|all] [--times N] [--case NAME] [--show all] [--learning off]
             [--context short|long] [--spoken on] [--speaking "an extra speaking rule"]
                                                                 whole tasks on a simulated Mac, checked by what really happened
-  longjobs  --connection … [--model …] [--runs N] [--cases a,b,…] [--rounds N] [--minutes N] [--plan-first]
+  longjobs  --connection … [--model …] [--runs N] [--cases a,b,…] [--rounds N] [--minutes N] [--plan-first] [--stop-after 3,8]
                                                                 long jobs across Mail, TextEdit, Finder and Notes on a simulated Mac, milestone by
                                                                 milestone. With --connection fake a stand-in replays each job's right steps
   echo      [--device LABEL] [--cancel on|off] [--cues 20] [--minutes 10]

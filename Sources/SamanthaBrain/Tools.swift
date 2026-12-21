@@ -43,10 +43,11 @@ enum Tools {
         Tool(name: "ask", about: "Ask the user a question, then end your reply.", fields: [Field(name: "question", kind: .text, about: "The question, spoken aloud")]),
         Tool(name: "done", about: "The task is finished.", fields: [Field(name: "summary", kind: .text, about: "Said to the user when you said nothing else. The result in a few words, or the answer when they asked something, like what the message says")]),
         Tool(name: "ignore", about: "What the user said is meant for someone else, not you. Do nothing and say nothing."),
+        Tool(name: "resume", about: "Take up again the task that Results says you stopped in the middle of, with what the user just said added to it, then end your reply. Only when what they said is about that task."),
         Tool(name: "look", about: "Get a screenshot of the screen, then end your reply."),
         Tool(name: "find", about: "Search every control in the window and get the ones that match, with numbers you can use.", fields: [Field(name: "words", kind: .text, about: "Words that must all appear in the control's name or value, like message. Search for several controls at once with commas, like to, subject, send")]),
         Tool(name: "press", about: "Press a control.", fields: [control]),
-        Tool(name: "type", about: "Write in a field. A one-line field is replaced. In a text area the text goes in at the cursor and what is there stays, so write only what is new. To add a line at the end, call key with cmd+down first and begin the text with a new line.", fields: [control, Field(name: "text", kind: .text, about: "What to write")]),
+        Tool(name: "type", about: "Write in a field. A one-line field is replaced. In a text area the text goes in at the cursor and what is there stays, so write only what is new. To add a line at the end, call key with cmd+down first and begin the text with a new line. To replace everything there, call key with cmd+a and then type, both in the same reply.", fields: [control, Field(name: "text", kind: .text, about: "What to write")]),
         Tool(name: "select", about: "Choose from a menu or list.", fields: [control, Field(name: "option", kind: .text, about: "The option to choose")]),
         Tool(name: "slide", about: "Set a slider to a share of its length, then end your reply. For a time, work out the share from the length shown: 1:30 of 3:40 is 40.9.", fields: [
             control, Field(name: "percent", kind: .decimal, about: "0 to 100, up to one decimal, like 61.4"),
@@ -147,6 +148,7 @@ enum Tools {
         case "done": text("summary").map(Action.done)
         case "look": .look
         case "ignore": .ignore
+        case "resume": .resume
         case "copy": .copy
         case "paste": .paste
         case "clear": .clear
@@ -189,6 +191,7 @@ enum Tools {
         case .done(let summary): ("done", ["summary": summary])
         case .look: ("look", [:])
         case .ignore: ("ignore", [:])
+        case .resume: ("resume", [:])
         case .copy: ("copy", [:])
         case .paste: ("paste", [:])
         case .clear: ("clear", [:])

@@ -61,7 +61,7 @@ public enum SpokenControl: Equatable, Sendable {
             (.stop, ["stop", "stop it", "stop that", "stop talking", "stop stop", "be quiet", "quiet", "cancel", "cancel that",
                      "never mind", "nevermind", "enough", "that's enough"]),
             (.skip, ["skip", "skip that", "skip this", "skip it", "skip here", "skib", "skep", "scape"]),
-            (.carryOn, ["continue", "carry on", "go on", "keep going"]),
+            (.carryOn, ["continue", "carry on", "go on", "keep going", "proceed"]),
         ]
         return Dictionary(uniqueKeysWithValues: groups.flatMap { control, phrases in phrases.map { ($0, control) } })
     }()

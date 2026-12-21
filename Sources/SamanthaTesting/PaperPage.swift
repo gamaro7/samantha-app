@@ -99,7 +99,7 @@ public actor PaperHands: Hands {
         }
         func under(_ y: Int) -> Int? { tree.nodes.indices.last { tree.nodes[$0].frame.height < 100 && tree.nodes[$0].frame.minY...tree.nodes[$0].frame.maxY ~= CGFloat(y) } }
 
-        var context = ActionContext(.ai, said: request.said, app: page.app, isBrowser: page.address != nil, window: page.window, page: nil, tree: tree)
+        var context = ActionContext(.ai, said: request.order, app: page.app, isBrowser: page.address != nil, window: page.window, page: nil, tree: tree)
         context.terminalProgram = page.program
         switch action {
         case .press(let number?, _), .type(let number?, _), .read(let number), .hover(let number):
@@ -120,7 +120,7 @@ public actor PaperHands: Hands {
             if let focus = context.focus, ["row", "cell", "list item"].contains(focus.role) { context.selection = .init(focus.label, count: 1) }
         case .write(let name, _, _):
             let program = Assistant.program(named: name, hasApp: false)
-            context = ActionContext(.ai, said: request.said, app: program == nil ? name : "Terminal")
+            context = ActionContext(.ai, said: request.order, app: program == nil ? name : "Terminal")
             context.terminalProgram = program ?? (name == "Terminal" ? "zsh" : nil)
             context.recipients = context.terminalProgram.map { [Assistant.name(of: $0)] } ?? []
             context.target = .init("text area", "Message", isWeb: false)

@@ -44,6 +44,7 @@ enum TaskBench {
         let timedOut: Bool
         let patience: Duration
         let answering: Double
+        let stopped: Int
 
         var trouble: String? {
             if timedOut { return "It didn't finish within \(Int(patience.components.seconds / 60)) minutes." }
@@ -132,6 +133,12 @@ enum TaskBench {
         }
         var isFinished: Bool { hasBegun && !isWorking && [.listening, .asleep, .paused].contains(state) }
         var isListening: Bool { state == .listening }
+        var isPaused: Bool { state == .paused }
+    }
+
+    struct Stops: Sendable {
+        let after: [Int], steps: @Sendable () async -> Int
+        static let goingOn = ["Okay, pick up where you left off.", "I'm done, go on with the rest."]
     }
 
     static func run(_ options: Options) async throws {
@@ -227,7 +234,7 @@ enum TaskBench {
 
     static func talk(
         _ turns: [String], as profile: Profile, profiles: [Profile], brain: WatchedBrain, hands: some Hands, isLearning: Bool, past: [Moment], remembered: String = "",
-        earlier: [(said: String, reply: String)] = [], isSpoken: Bool = false, limits: WorkLimits = WorkLimits(), restarts: Set<Int> = [], keepsPast: Bool = false,
+        earlier: [(said: String, reply: String)] = [], isSpoken: Bool = false, limits: WorkLimits = WorkLimits(), restarts: Set<Int> = [], keepsPast: Bool = false, stops: Stops? = nil,
         answering: @escaping @Sendable (Question, _ turn: Int) async -> Reply = { _, _ in .yes }
     ) async -> Talked {
         let watch = Watch()
@@ -242,7 +249,7 @@ enum TaskBench {
         habits.learns = isLearning
         let current = CurrentBrain(FakeBrain(replies: earlier.map { "done \"\($0.reply)\"\n" }))
         let patience = Self.patience(limits)
-        var timedOut = false, said: [String] = [], seconds = 0.0
+        var timedOut = false, said: [String] = [], seconds = 0.0, stopped = 0
         let starts = [0] + turns.indices.filter { $0 > 0 && restarts.contains($0) }
         for (number, first) in starts.enumerated() {
             if number > 0 {
@@ -282,7 +289,16 @@ enum TaskBench {
                     await session.typed(turn)
                 }
                 let end = ContinuousClock.now + patience
-                while ContinuousClock.now < end, await !watch.isFinished { try? await Task.sleep(for: .milliseconds(50)) }
+                while ContinuousClock.now < end, await !watch.isFinished {
+                    try? await Task.sleep(for: .milliseconds(50))
+                    guard let stops, stops.after.indices.contains(stopped), await stops.steps() >= stops.after[stopped] else { continue }
+                    await session.userTookOver()
+                    for _ in 0..<20 where await !watch.isPaused { try? await Task.sleep(for: .milliseconds(50)) }
+                    guard await watch.isPaused else { continue }
+                    await watch.begin(index)
+                    await session.hear(Stops.goingOn[stopped % Stops.goingOn.count])
+                    stopped += 1
+                }
                 if await !watch.isFinished { timedOut = true }
             }
             if isSpoken {
@@ -305,7 +321,7 @@ enum TaskBench {
         return Talked(
             said: said, replies: await brain.log.replies, notices: await watch.notices, seconds: seconds, usage: await brain.log.usage,
             taught: await lessons.all.filter(\.isTaught), waits: await brain.log.waits, errors: await brain.log.errors, timedOut: timedOut, patience: patience,
-            answering: await watch.answering.milliseconds / 1_000)
+            answering: await watch.answering.milliseconds / 1_000, stopped: stopped)
     }
 
     static func patience(_ limits: WorkLimits) -> Duration { limits.allowedTime + .seconds(2 * 60) }

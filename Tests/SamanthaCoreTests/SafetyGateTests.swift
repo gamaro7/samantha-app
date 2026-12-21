@@ -961,16 +961,40 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect(clicking == Question(about: .click(x: 40, y: 10, .left), .unclear, slider))
     }
 
-    @Test func leavingSpeechMeantForSomeoneElseIsAllowedAndChangesNothing() throws {
+    @Test(arguments: [("ignore", Action.ignore), ("resume", .resume)])
+    func leavingSpeechOrTakingUpATaskIsAllowedAndChangesNothing(_ line: String, _ action: Action) throws {
         var strict = ControlRules()
         (strict.asksEveryTime, strict.onlyApp) = (true, "Mail")
-        let ignore = try CommandParser.parse("ignore").get()
-        #expect(ignore == .ignore && ignore.line == "ignore")
-        #expect(!ignore.acts && !ignore.changes && !ignore.isSpoken)
+        let parsed = try CommandParser.parse(line).get()
+        #expect(parsed == action && parsed.line == line)
+        #expect(!parsed.acts && !parsed.changes && !parsed.isSpoken)
         for said in ["Leo, shoes on, we're leaving", "Send it to Ana and delete the draft"] {
-            #expect(gate.decide(ignore, context(.ai, said)) == .allow)
-            #expect(SafetyGate(strict).decide(ignore, context(.ai, said, app: "Safari")) == .allow)
+            #expect(gate.decide(action, context(.ai, said)) == .allow)
+            #expect(SafetyGate(strict).decide(action, context(.ai, said, app: "Safari")) == .allow)
         }
+    }
+
+    @Test func onlyWordsThatGoOnOrAddSomethingKeepAnOrderToSend() {
+        func sending(_ said: String, then added: String..., isExtra: Bool = false) -> Decision {
+            var request = UserRequest(said)
+            added.forEach { request.add($0, isExtra: isExtra) }
+            #expect(request.said == ([said] + added).joined(separator: "\n"), "The AI always reads all of it")
+            return send(request.order)
+        }
+        let order = "Send Ana a message saying hi"
+        for added in ["Proceed.", "Yes, go ahead", "I'm done, pick up where you left off", "Okay, you can carry on with the rest now", "Finish it, please"] {
+            #expect(sending(order, then: added) == .allow, "\(added)")
+        }
+        for added in ["Don't send it, just type it", "I meant to send that to Lena", "That was for Lena", "Make it twenty minutes", "All done, thanks", "Lena"] {
+            #expect(sending(order, then: added) == .ask(.send), "\(added)")
+            #expect(sending(order, then: added, "Go on") == .ask(.send), "\(added), then going on")
+        }
+        #expect(sending(order, then: "No, not yet", "Okay, send it now") == .allow, "Ordered again")
+        #expect(sending("Write hi to Ana", then: "Carry on") == .ask(.send), "Going on is no order to send")
+        #expect(sending("Send Ana a message about the €20 I owe", then: "Send it now") == .ask(.send), "Money is always asked about")
+        #expect(sending(order, then: "turn on dark mode", isExtra: true) == .allow)
+        #expect(sending(order, then: "don't send it yet", isExtra: true) == .ask(.send))
+        #expect(sending(order, then: "pay her €20", isExtra: true) == .ask(.send))
     }
 
     @Test func findingControlsAndKeepingTheGoalOnlyLookAndRemember() {

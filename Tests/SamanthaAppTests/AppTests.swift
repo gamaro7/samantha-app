@@ -177,8 +177,6 @@ private let builtIn = BuiltInProfiles.folder
         let second = Pill(status, isSlow: false)
         status.state = .thinking
         #expect(Pill(status, isSlow: false) == second)
-        status.doing = "Paused while you use the Mac"
-        #expect(Pill(status, isSlow: false)?.text.text == "Typing in the search field", "Going on after a pause shows the step, not the pause")
     }
 
     @Test func whileSheIsBusyASecondLineSaysWhatWorks() throws {
@@ -236,7 +234,7 @@ private let builtIn = BuiltInProfiles.folder
         ] + [Pill.Button.allow, .retry, .unmute, .connect, .changeKey, .addCredit, .aiSettings, .otherShortcut, .raiseLimit, .dismiss].map { Optional(Pill(.problem, "Fix me", button: $0)) }
         let passing: [Pill?] = [
             Pill(hearing: LiveText()), Pill(hearing: LiveText(settled: ["Search", "for"], changing: ["trains"])), Pill(.thinking, "Thinking", detail: Pill.Hint.stop),
-            Pill(.acting, "Opening Safari", detail: "Step 2"), Pill(.paused, "Paused while you use the Mac", detail: Pill.Hint.carryOn),
+            Pill(.acting, "Opening Safari", detail: "Step 2"), Pill(.paused, "Paused", detail: Pill.Hint.carryOn),
             Pill(.speaking, "You have two meetings left.", detail: Pill.Hint.skip), Pill(.acting, "Downloading my ears and voice", fraction: 0.4),
             Pill(.speaking, "Today’s limit is now 200,000 tokens. Ask me again."), Pill(.thinking, "Getting ready"), nil,
         ]

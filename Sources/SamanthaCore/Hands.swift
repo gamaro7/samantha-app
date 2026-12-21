@@ -22,8 +22,15 @@ public struct AssistantAnswer: Equatable, Sendable {
 
 public struct UserRequest: Sendable, Equatable {
     public let id: UUID
-    public var said: String
-    public init(_ said: String) { (id, self.said) = (UUID(), said) }
+    public private(set) var said: String
+    public private(set) var order: String
+    public init(_ said: String) { (id, self.said, order) = (UUID(), said, said) }
+
+    public mutating func add(_ words: String, isExtra: Bool = false) {
+        said += "\n" + words
+        if Question.goesOn(words) { return }
+        order = isExtra && !Question.turns(words) || Risk.mentionsMoney(order) ? order + "\n" + words : words
+    }
 }
 
 public struct Photograph: Sendable {

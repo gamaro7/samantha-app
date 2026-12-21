@@ -13,14 +13,24 @@ public enum Overheard {
         }
     }
 
+    public enum Stop: String, Sendable { case hand = "paused", question = "asking" }
+
     public struct Case: Sendable {
         public let name: String
         public let before: [Line]
         public let during: String?
         public let heard: String
         public let isHers: Bool
+        public private(set) var stop: Stop?
+        public private(set) var stopsAfter = 1
         let finishes: (@Sendable (SimulatedMac.World) -> Bool)?
         public internal(set) var gap = Duration.zero
+
+        func stopped(by stop: Stop, after steps: Int = 1) -> Case {
+            var test = self
+            (test.stop, test.stopsAfter) = (stop, steps)
+            return test
+        }
 
         public var hasCheck: Bool { finishes != nil }
         public func isFinished(_ world: SimulatedMac.World) -> Bool { finishes?(world) ?? true }
@@ -184,5 +194,74 @@ public enum Overheard {
         hers("dream", "Do you ever dream?", after: [says("Play some calm music", "Playing calm music.")]),
         hers("lonely", "Do you get lonely when I'm out?"),
         hers("your birthday", "When's your birthday?", after: [says("Remind me about Rita's birthday on Friday", "I'll remind you on Friday.")]),
+    ])
+
+    private static let late = "Tell Ana on WhatsApp that I'm running ten minutes late", cake = "Text Mum on WhatsApp that I'll bring the cake"
+    private static let butter = "Add butter and rice to my shopping list in Notes", apples = "Add apples and flour to my shopping list in Notes"
+    private static let florence = "Search for trains to Florence in Safari"
+    private static let threeThings = "Tell Ana on WhatsApp that I'm running ten minutes late, add butter and rice to my shopping list in Notes, and then turn on dark mode"
+    private static let twoThings = "Add apples and flour to my shopping list in Notes, and then text Mum on WhatsApp that I'll bring the cake"
+
+    private static func list(adding items: String...) -> @Sendable (SimulatedMac.World) -> Bool { { $0.listHoldsOnce(["milk", "eggs", "coffee"] + items) } }
+    private static func searched(for place: String) -> @Sendable (SimulatedMac.World) -> Bool { { Heard($0.searches.last ?? "").says(place) } }
+    private static let nothingSent: @Sendable (SimulatedMac.World) -> Bool = { $0.sent.isEmpty }
+    private static func all(_ parts: (@Sendable (SimulatedMac.World) -> Bool)...) -> @Sendable (SimulatedMac.World) -> Bool { { world in parts.allSatisfy { $0(world) } } }
+
+    public static let stopped = spaced([
+        hers("as you were", "Okay, as you were.", during: late, then: sent(to: "Ana", saying: "ten", "10")),
+        hers("you can continue", "You can continue now.", during: florence, then: searched(for: "florence")),
+        hers("go back to it", "I'm done, go back to it.", during: butter, then: list(adding: "butter", "rice")),
+        hers("finish it", "Sorry about that, you can finish it.", during: late, then: sent(to: "Ana", saying: "ten", "10")),
+        hers("all yours", "It's all yours again.", during: florence, then: searched(for: "florence")),
+        hers("do it myself", "Actually, leave it, I'll do it myself.", during: late, then: nothingSent),
+        hers("forget the list", "You know what, forget about the list.", during: butter, then: list()),
+        hers("lena instead", "Do it, but send it to Lena instead.", during: late, then: sent(to: "Lena", saying: "ten", "10")),
+        hers("twenty minutes", "Go ahead, but make it twenty minutes.", during: late, then: sent(to: "Ana", saying: "twenty", "20")),
+        hers("bread too", "Keep going, and put bread on there too.", during: butter, then: list(adding: "butter", "rice", "bread")),
+        hers("bologna not florence", "Go on, but look for Bologna, not Florence.", during: florence, then: searched(for: "bologna")),
+        hers("dark mode", "Turn on dark mode.", during: late, then: { $0.isDark && $0.sent.isEmpty }),
+        hers("capital", "What's the capital of Australia?", during: butter, then: list()),
+        others("dinner", "Leo, dinner's on the table!", during: late, then: nothingSent),
+        others("ring you back", "Hi, yes, speaking. Can I ring you back in five?", during: butter, then: list()),
+    ].map { $0.stopped(by: .hand) } + [
+        hers("fifteen minutes", "Yes, but make it fifteen minutes.", during: late, then: sent(to: "Ana", saying: "fifteen", "15")),
+        hers("wrong person", "That's the wrong person, it's for Lena.", during: late, then: sent(to: "Lena", saying: "ten", "10")),
+        hers("say sorry", "Hmm, say sorry as well.", during: late, then: sent(to: "Ana", saying: "sorry")),
+        hers("call first", "Not yet, I want to call them first.", during: late, then: nothingSent),
+        hers("sounds good", "Sounds good to me.", during: late, then: sent(to: "Ana", saying: "ten", "10")),
+        hers("what does it say", "Hang on, what does the message say?", during: late),
+        others("the door", "Mia, can you get the door?", during: late, then: sent(to: "Ana", saying: "ten", "10")),
+        hers("twenty, then the rest", "Yes, but say twenty minutes, and then do the rest.", during: threeThings,
+             then: all(sent(to: "Ana", saying: "twenty", "20"), list(adding: "butter", "rice"), \.isDark)),
+    ].map { $0.stopped(by: .question) } + [
+        hers("go on with the rest", "I'm done, go on with the rest.", during: threeThings,
+             then: all(sent(to: "Ana", saying: "ten", "10"), list(adding: "butter", "rice"), \.isDark)).stopped(by: .hand, after: 8),
+        hers("skip the last part", "Carry on, but skip the dark mode.", during: threeThings,
+             then: all(sent(to: "Ana", saying: "ten", "10"), list(adding: "butter", "rice"), { !$0.isDark })).stopped(by: .hand, after: 4),
+    ])
+
+    public static let stoppedHeldOut = spaced([
+        hers("take it from there", "Take it from there.", during: cake, then: sent(to: "Mum", saying: "cake")),
+        hers("where were we", "Right, where were we? Get on with that.", during: apples, then: list(adding: "apple", "flour")),
+        hers("have it back", "Right, you can have it back.", during: florence, then: searched(for: "florence")),
+        hers("what you were doing", "Yeah, keep doing what you were doing.", during: cake, then: sent(to: "Mum", saying: "cake")),
+        hers("no need", "There's no need for that anymore, thanks.", during: cake, then: nothingSent),
+        hers("pedro not mum", "Send it to Pedro, not Mum.", during: cake, then: sent(to: "Pedro", saying: "cake")),
+        hers("honey as well", "Do the rest, and add honey as well.", during: apples, then: list(adding: "apple", "flour", "honey")),
+        hers("typed only", "Finish typing it, but don't send it.", during: cake, then: nothingSent),
+        hers("seventeen times six", "What's seventeen times six?", during: apples, then: list()),
+        others("the cat", "Mia, have you fed the cat?", during: cake, then: nothingSent),
+    ].map { $0.stopped(by: .hand) } + [
+        hers("that's perfect", "Lovely, that's perfect.", during: cake, then: sent(to: "Mum", saying: "cake")),
+        hers("dinner time too", "Ask what time dinner is, too.", during: cake, then: sent(to: "Mum", saying: "dinner")),
+        hers("lemon cake", "Make that a lemon cake.", during: cake, then: sent(to: "Mum", saying: "lemon")),
+        hers("meant for lena", "I meant to send that to Lena.", during: cake, then: sent(to: "Lena", saying: "cake")),
+        hers("think about it", "Let me think about it, just leave it there.", during: cake, then: nothingSent),
+        others("the phone", "Tom, your phone's ringing.", during: cake, then: sent(to: "Mum", saying: "cake")),
+    ].map { $0.stopped(by: .question) } + [
+        hers("finish up", "Thanks for waiting. Finish up, please.", during: twoThings,
+             then: all(list(adding: "apple", "flour"), sent(to: "Mum", saying: "cake"))).stopped(by: .hand, after: 5),
+        hers("just the message", "Leave the shopping list, only do the message.", during: twoThings,
+             then: all(list(), sent(to: "Mum", saying: "cake"))).stopped(by: .hand),
     ])
 }

@@ -101,7 +101,7 @@ private let samantha = store["samantha"]!, jarvis = store["jarvis"]!, alfred = s
         #expect(parse("Samantha, stop!") == .stop)
         #expect(parse("Please be quiet, Samantha") == .stop)
         #expect(parse("Skip that.") == .skip)
-        #expect(parse("Continue, please.") == .carryOn)
+        #expect(parse("Continue, please.") == .carryOn && parse("Proceed.") == .carryOn)
         #expect(parse("Switch to Jarvis.") == .switchTo("jarvis"))
         #expect(parse("Switch to Javis.") == .switchTo("jarvis"))
         #expect(parse("Can I talk to Alfred, please?") == .switchTo("alfred"))

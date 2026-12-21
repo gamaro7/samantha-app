@@ -46,6 +46,7 @@ enum OverheardBench {
         }
 
         var isListening: Bool { state == .listening }
+        var isAsking: Bool { state == .needsYou }
 
         func reaction(since start: ContinuousClock.Instant) -> Double? {
             changes.first { $0.at > start && $0.state != .thinking }.map { ($0.at - start).milliseconds }
@@ -62,9 +63,10 @@ enum OverheardBench {
         let profiles = try Stage.store().profiles
         guard let samantha = profiles.first(where: { $0.id == "samantha" }) else { throw BenchError("Samantha's profile is missing") }
         let set = options.string("set", "tuning"), only = options.string("case", ""), times = options.int("times", 1)
-        guard let all = ["tuning": Overheard.tuning, "held-out": Overheard.heldOut][set] else { throw BenchError("Use --set tuning or held-out") }
+        let sets = ["tuning": Overheard.tuning, "held-out": Overheard.heldOut, "stopped": Overheard.stopped, "stopped-held-out": Overheard.stoppedHeldOut]
+        guard let all = sets[set] else { throw BenchError("Use --set \(sets.keys.sorted().joined(separator: ", "))") }
         let cases = all.filter { only.isEmpty || $0.name == only }
-        let local = (Overheard.tuning + Overheard.heldOut).flatMap(\.said).filter { SpokenControl.parse($0, active: samantha, all: profiles) != nil || InstantCommand.parse($0) != nil }
+        let local = sets.values.joined().flatMap(\.said).filter { SpokenControl.parse($0, active: samantha, all: profiles) != nil || InstantCommand.parse($0) != nil }
         guard local.isEmpty else { throw BenchError("These never reach the AI: \(local.joined(separator: " | "))") }
         print("\n\(name), \(set) set: \(cases.filter { !$0.isHers }.count) lines meant for someone else, \(cases.filter(\.isHers).count) for her")
         var runs: [Tally] = []
@@ -85,7 +87,7 @@ enum OverheardBench {
                     if test.isHers { tally.answering.add(reacted) } else { tally.quiet.add(reacted) }
                 }
                 let label = !isRight ? (test.isHers ? "MISS" : played.spoke.isEmpty ? "ACT " : "SAID") : test.hasCheck && !played.isFinished ? "UNDONE" : "ok  "
-                print(String(format: "  %@ %6.0f ms  %@%@: %@", label, played.reacted ?? .nan, test.isHers ? "hers   " : "others ", test.during == nil ? "" : " mid-task", test.name))
+                print(String(format: "  %@ %6.0f ms  %@%@: %@", label, played.reacted ?? .nan, test.isHers ? "hers   " : "others ", test.stop.map { " \($0.rawValue)" } ?? (test.during == nil ? "" : " mid-task"), test.name))
                 if !isRight || test.hasCheck && !played.isFinished || options.string("show", "") == "all" { played.show() }
             }
             print("  Meant for someone else, acted on or answered: \(tally.reacted.count) of \(tally.notHers)\(tally.reacted.isEmpty ? "" : " (\(tally.reacted.joined(separator: ", ")))")")
@@ -120,7 +122,7 @@ enum OverheardBench {
             lessons: Lessons(file: folder.appending(path: "Lessons.json")), clock: { .now + ahead.withLock { $0 } })
         let voice = Task { for await event in mute.events { await session.voice(event) } }
         let updates = Task {
-            var answered = 0
+            var answered = test.stop == .question ? 1 : 0
             for await update in session.updates {
                 await watch.add(update)
                 guard case .status(let status) = update, status.state == .needsYou, status.questions > answered else { continue }
@@ -159,7 +161,14 @@ enum OverheardBench {
         if let task = test.during {
             _ = await hear(task)
             let end = ContinuousClock.now + .seconds(60)
-            while await mac.world.done.isEmpty, ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(20)) }
+            func isReady() async -> Bool { if test.stop == .question { await watch.isAsking } else { await mac.world.done.count >= test.stopsAfter } }
+            while await !isReady(), ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(20)) }
+            if test.stop == .hand {
+                let paused = ContinuousClock.now
+                await session.userTookOver()
+                await settle(since: paused)
+            }
+            if test.stop == .question { try? await Task.sleep(for: .milliseconds(700)) }
         }
         let (saidBefore, turnsBefore) = (await mute.said.count, await brain.log.turns.count)
         let start = await hear(test.heard, after: test.gap)

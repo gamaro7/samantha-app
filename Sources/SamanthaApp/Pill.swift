@@ -36,7 +36,7 @@ package struct Pill: Equatable {
         case .thinking where status.steps.isEmpty: self.init(.thinking, isSlow ? "Still waiting" : "Thinking", detail: stop)
         case .thinking: self.init(.acting, status.steps.last ?? "", detail: working)
         case .acting: self.init(.acting, status.doing, detail: working)
-        case .paused: self.init(.paused, status.doing, detail: status.isMuted ? Hint.carryOnWhenMuted : Hint.carryOn)
+        case .paused: self.init(.paused, "Paused", detail: status.isMuted ? Hint.carryOnWhenMuted : Hint.carryOn)
         case .speaking: self.init(.speaking, status.saying, detail: status.isMuted ? stop : Hint.skip)
         }
     }

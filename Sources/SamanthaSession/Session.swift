@@ -118,21 +118,26 @@ public actor Session {
         var allowed: Set<Question> = []
         var isTyped = false
         var heard = ""
+        var stoppedFor = ""
         var ended: [String] { steps.indices.map { endings[$0] ?? "\(steps[$0]) (cut off, so it may not have happened)" } }
+    }
+    private struct Held: Sendable {
+        let work: Work, place: String
     }
     private var work: Work?
     private var shown: Snapshot?
     private var pictured: (width: Int, height: Int)?
     private var secretAsked: (asked: Secret.Asked, lines: Int)?
     private var saidBeforeRound = 0
-    private var held: (work: Work, why: String)?
+    private var held: Held?
     private var waited = Duration.zero
 
     private struct Before: Sendable {
         let work: Work?
-        let held: (work: Work, why: String)?
+        let held: Held?
         let memory: Memory
         let said: Moment
+        var stopped: Work? { held?.work ?? work.flatMap { $0.stoppedFor.isEmpty ? nil : $0 } }
     }
 
     private struct Reply {
@@ -212,7 +217,7 @@ public actor Session {
         let wasBusy = isAtWork
         watching?.cancel()
         dropAction()
-        held = nil
+        letGo()
         await endReply()
         if wasBusy { send.yield(.chime(.stopped)) }
         await rest()
@@ -411,7 +416,7 @@ public actor Session {
         }
         if held != nil, let goesOn = Question.answer(text) {
             if goesOn { return await carryOn() }
-            held = nil
+            letGo()
             return await rest()
         }
         await ask(words.isEmpty ? text : words, isTyped: isTyped, isAnswer: isAnswer)
@@ -593,10 +598,25 @@ public actor Session {
         }
         guard var work else { return }
         work.results.append("The user used the mouse or keyboard, so you were paused. The screen may have changed.")
-        await endReply(isOver: false)
-        held = (work, "Paused while you use the Mac")
+        await setAside(work, because: Self.tookOver)
         if isHearing { return await rest() }
         await announce(Self.pausedForYou)
+    }
+
+    private func setAside(_ work: Work, because why: String) async {
+        var work = work
+        (work.stoppedFor, work.limits) = (why, limits)
+        let place = reply?.place ?? ""
+        await endReply(isOver: false)
+        held = Held(work: work, place: place)
+    }
+
+    private func letGo() {
+        guard let left = held else { return }
+        held = nil
+        memory.add(
+            asked: Snapshot.turn(left.work.request.said, on: left.place, at: .now),
+            answered: "done \(Snapshot.quote((left.work.ended + [Self.notFinished]).joined(separator: ", "), 8_000))")
     }
 
     func carryOn() async {
@@ -612,11 +632,16 @@ public actor Session {
         let words = Words.normalized(text)
         guard !words.isEmpty else { return }
         let mayBeHers = !byHand && isOverheard, hers = reply?.spoken ?? ""
-        switch status.question.map({ $0.answer(text) }) ?? Question.answer(text) {
+        let tellsHerToGoOn = SpokenControl.parse(text, active: status.profile, all: profiles) == .carryOn
+        switch tellsHerToGoOn ? true : status.question.map({ $0.answer(text) }) ?? Question.answer(text) {
         case true?: if byHand || !mayBeHers && status.question?.needsHand == false { answer(true) }
         case false?: answer(false)
         case nil where mayBeHers && (EchoCheck.isEcho(heard: text, of: hers) || Set(words).isSubset(of: Words.normalized(hers))): return
         case nil:
+            if let work, let step = work.steps.indices.last, let question = status.question {
+                self.work?.stoppedFor = Self.asked(question)
+                self.work?.endings[step] = Self.ended(work.steps[step], .declined)
+            }
             answer(false)
             await take(text, isTyped: byHand, isForHer: true)
         }
@@ -669,7 +694,7 @@ public actor Session {
         sessionLog.notice("Asleep: \(reason.rawValue, privacy: .public), was \(String(describing: self.status.state), privacy: .public)")
         sleepTimer?.cancel()
         dropAction()
-        held = nil
+        letGo()
         await endReply()
         status.heard = LiveText()
         await enter(.asleep)
@@ -702,7 +727,6 @@ public actor Session {
         guard reply == nil, status.state != .asleep else { return }
         if status.isMuted, held == nil { return await sleep(nil, because: .muted) }
         keepAwake(until: deadline)
-        if let held { status.doing = held.why }
         await enter(held == nil ? .listening : .paused, hasIgnored: deadline != nil)
     }
 
@@ -734,7 +758,7 @@ public actor Session {
             next.request = UserRequest(work.request.said + " " + text)
             next.isSecret = work.isSecret
         } else if var work = work ?? held?.work, work.news.isEmpty, let addition = RequestKind.addition(text) ?? (Question.agrees(text) ? text : nil) {
-            work.request.said += "\n" + addition
+            work.request.add(addition, isExtra: true)
             work.results.append("The user added something to the request.")
             (work.doneOnScreen, work.doneNow, work.told) = ([], [], [])
             next = work
@@ -745,6 +769,10 @@ public actor Session {
         let isHidden = next.isSecret || Secret.hasCard(next.request.said) && !Secret.hasCard(text)
         let before = Before(work: work, held: held, memory: memory, said: Moment(.you, isHidden ? Secret.notKept : text, detail: isTyped ? "Typed" : nil))
         dropAction()
+        if let stopped = before.stopped, stopped.request.id != next.request.id {
+            next.results.append(Self.stopped(in: stopped))
+            letGo()
+        }
         held = nil
         await endReply()
         await start(next, before: before)
@@ -759,6 +787,8 @@ public actor Session {
         status.steps = work.steps
         reply = Reply(id: id, question: work.request.said, news: work.news, before: before)
         self.work = work
+        self.work?.stoppedFor = ""
+        if before == nil { self.work?.heard = "" }
         await enter(.thinking)
         guard id == replies else { return }
         asking = Task { await self.run(id) }
@@ -779,7 +809,7 @@ public actor Session {
         }
     }
 
-    private enum Next { case finished, again(isLookAsked: Bool), declined, ignored, problem(Notice), gone }
+    private enum Next { case finished, again(isLookAsked: Bool), declined, ignored, resumed, problem(Notice), gone }
 
     private func run(_ id: Int) async {
         var isLookAsked = false
@@ -798,6 +828,7 @@ public actor Session {
                     return await finish(id)
                 }
                 return await overlook(before)
+            case .resumed: return await resume()
             case .declined:
                 if !status.steps.isEmpty { status.steps.removeLast() }
                 await enter(.thinking)
@@ -819,8 +850,18 @@ public actor Session {
         if let heard { memory.add(asked: heard, answered: Action.ignore.line) }
         guard var paused = before.work else { return await rest(until: sleepsAt) }
         paused.results.append(Self.spokeToOthers)
-        paused.heard = ""
         await start(paused)
+    }
+
+    private func resume() async {
+        guard let reply, let before = reply.before, var work = before.stopped else { return }
+        memory = before.memory
+        work.request.add(reply.question)
+        work.results.append(Self.saidWhileStopped)
+        (work.doneOnScreen, work.doneNow, work.told) = ([], [], [])
+        work.isSecret = work.isSecret || self.work?.isSecret == true
+        await endReply(isOver: false)
+        await start(work)
     }
 
     private func finish(_ id: Int) async {
@@ -831,11 +872,9 @@ public actor Session {
     }
 
     private func giveBack() async {
-        guard var work else { return }
+        guard let work else { return }
         let isFailing = work.limits.keepsFailing
-        work.limits = limits
-        await endReply(isOver: false)
-        held = (work, "Waiting for “continue”")
+        await setAside(work, because: Self.gaveBack)
         await announce(isFailing ? Self.keepsFailing(work.problem) : Self.tooLong)
     }
 
@@ -946,6 +985,19 @@ public actor Session {
     private static let alreadyWorked = "so it already worked. Go on with the next step, or call done if there is none."
     static let noAnswer: Notice = "I didn't get an answer. Please ask again."
     static let spokeToOthers = "You paused while the user spoke to someone else. Go on with the task."
+    static let notStopped = "You haven't stopped in the middle of a task."
+    static let notFinished = "then you stopped before it was finished"
+    static let saidWhileStopped = "You had stopped. The last line under User said is what the user told you then. Go on with the task as they want it now."
+    private static let tookOver = "The user took the mouse or keyboard, so you paused, and you wait for them to tell you to go on"
+    private static let gaveBack = "It was taking too long or kept failing, so you stopped and asked the user whether to go on"
+    private static func asked(_ question: Question) -> String {
+        "You asked the user \(Snapshot.quote(question.text, 400)), and what they say now is their answer. It isn't a plain yes, so that step isn't done"
+    }
+    private static func stopped(in work: Work) -> String {
+        "\(work.stoppedFor). It was in the middle of the task before this one, \(Snapshot.quote(work.request.said, 1_000)), which isn't finished. "
+            + "If what they say now is about that task, to go on with it in any words, change it, add to it or answer you, call resume. "
+            + "If they want it left, say so in a few words. If they ask you for anything else, answer it or do it as usual, without going on with that task."
+    }
     static let onlySpoke = "You only spoke, and nothing was done. If the user asked you to do something, do it now with your tools, without repeating what you said. If they only wanted an answer, call done."
 
     private func handle(_ event: CommandStream.Event, _ id: Int, _ lines: inout [String], _ isLastSpeech: inout Bool, _ failure: inout String?) async -> Next? {
@@ -974,6 +1026,11 @@ public actor Session {
             case .done(let summary):
                 if reply?.sentences.count == saidBeforeRound { await say(closing(summary), id) }
                 return .finished
+            case .resume:
+                guard reply?.before?.stopped == nil else { return .resumed }
+                note(action.line, "failed. \(Self.notStopped)")
+                failure = Self.notStopped
+                return .again(isLookAsked: false)
             case .ignore: return work?.rounds.isEmpty == true && work?.steps.isEmpty == true && reply?.sentences.isEmpty == true ? .ignored : .finished
             case .look: return .again(isLookAsked: true)
             case .history(let from, let to, let search):
@@ -1070,7 +1127,7 @@ public actor Session {
         switch ending {
         case .done, .text: doing
         case .problem(let problem), .lost(let problem): "\(doing) (failed: \(problem))"
-        case .declined: "\(doing) (not done: the user said no)"
+        case .declined: "\(doing) (not done: the user didn't say yes)"
         case .allowedBefore, .doneBefore: "\(doing) (not done again: it was done earlier)"
         }
     }

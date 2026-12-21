@@ -117,9 +117,18 @@ public struct Question: Hashable, Sendable {
         return answer(text) == true || words.first.map(leadingYeses.contains) == true && words.dropFirst().allSatisfy(agreeing.contains)
     }
 
+    static func turns(_ text: String) -> Bool { !turning.isDisjoint(with: Words.normalized(text)) }
+
+    static func goesOn(_ text: String) -> Bool {
+        let words = Set(Words.normalized(text))
+        return agrees(text) || !words.isDisjoint(with: goingOn) && words.isSubset(of: goingOn.union(leadingYeses).union(agreeing).union(resuming))
+    }
+
     private static let leadingYeses: Set<String> = ["yes", "yeah", "yep", "yup", "sure", "ok", "okay"]
     private static let leadingNoes: Set<String> = ["no", "nope", "nah"]
     private static let agreeing: Set<String> = ["you", "can", "please", "go", "ahead", "and", "do", "it", "that", "this", "just", "now", "then"]
+    private static let goingOn: Set<String> = ["go", "continue", "proceed", "resume", "carry", "keep", "pick", "finish"]
+    private static let resuming: Set<String> = ["on", "going", "up", "where", "left", "off", "with", "the", "rest", "task", "i'm", "done", "thanks"]
     private static let turning: Set<String> = [
         "no", "not", "don't", "dont", "can't", "cant", "won't", "never", "but", "wait", "stop", "cancel", "instead", "except", "only",
     ]
