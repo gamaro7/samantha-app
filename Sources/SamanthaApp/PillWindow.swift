@@ -95,7 +95,7 @@ package final class PillWindow {
         let area = waits ? [drawn, leaving].compactMap { $0 }.reduce(CGRect.null) { $0.union($1) } : .null
         let frame = area.isNull ? whole : NSRect(x: whole.minX + area.minX, y: whole.maxY - area.maxY, width: area.width, height: area.height)
         if panel.frame != frame { panel.setFrame(frame, display: true) }
-        host.setFrameOrigin(NSPoint(x: whole.minX - frame.minX, y: whole.minY - frame.minY))
+        host.setFrameOrigin(NSPoint(x: whole.minX - panel.frame.minX, y: whole.minY - panel.frame.minY))
         panel.takesClicks = !area.isNull
     }
 

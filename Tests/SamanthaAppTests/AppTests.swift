@@ -225,6 +225,8 @@ private let builtIn = BuiltInProfiles.folder
         NSApplication.shared.setActivationPolicy(.accessory)
         NSApp.finishLaunching()
         let window = PillWindow(AppModel(try! ProfileStore(builtIn: builtIn)))
+        window.update(Pill(.thinking, "Thinking"))
+        let whole = window.panel.frame
         let message = Question("Send this to Amy in Messages?", detail: "Running late.", yes: "Send", no: "Don’t send")
         let erase = Question("Delete “Taxes”?", yes: "Delete", no: "Keep it", needsHand: true)
         let waiting: [Pill?] = [
@@ -238,6 +240,8 @@ private let builtIn = BuiltInProfiles.folder
         ]
         for (pill, takesClicks) in waiting.map({ ($0, true) }) + passing.map({ ($0, false) }) + [(Pill.typing, true), (nil, false)] {
             window.update(pill)
+            let content = try #require(window.panel.contentView?.subviews.first)
+            #expect(window.panel.convertToScreen(content.frame) == whole, "What it draws stays in place while the window around it changes size")
             for _ in 0..<100 where takesClicks && window.panel.ignoresMouseEvents { try await Task.sleep(for: .milliseconds(20)) }
             let name = pill.map { "\($0.form) \($0.text.text) \(String(describing: $0.button))" } ?? "hidden"
             #expect(window.panel.ignoresMouseEvents == !takesClicks, "\(name)")
