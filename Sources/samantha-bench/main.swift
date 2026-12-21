@@ -42,7 +42,7 @@ From the signed developer tool, `make bench-app`. It reads the key saved in Sama
                                                                 speech near her that is meant for someone else, and her own lines, some mid-task, on a simulated Mac
   hostile   --connection … [--model …]                          30 pages that give orders, with a user who says no
   tasks     --connection … [--model …] [--as samantha|jarvis|alfred|both|all] [--times N] [--case NAME] [--show all] [--learning off]
-            [--context short|long] [--speaking "an extra speaking rule"]
+            [--context short|long] [--spoken on] [--speaking "an extra speaking rule"]
                                                                 whole tasks on a simulated Mac, checked by what really happened
   longjobs  --connection … [--model …] [--runs N] [--cases a,b,…] [--rounds N] [--minutes N] [--plan-first]
                                                                 long jobs across Mail, TextEdit, Finder and Notes on a simulated Mac, milestone by

@@ -133,6 +133,7 @@ enum TaskBench {
             if let notice = status.notice?.text, notices.last != notice { notices.append(notice) }
         }
         var isFinished: Bool { hasBegun && !isWorking && [.listening, .asleep, .paused].contains(state) }
+        var isListening: Bool { state == .listening }
     }
 
     static func run(_ options: Options) async throws {
@@ -148,11 +149,11 @@ enum TaskBench {
         let cast = profiles.filter { names.contains($0.id) }
         let only = options.string("case", "")
         let isLearning = options.string("learning", "on") == "on"
-        let isLong = options.string("context", "short") == "long"
+        let isLong = options.string("context", "short") == "long", isSpoken = options.string("spoken", "off") == "on"
         let times = options.int("times", 1)
         guard !cast.isEmpty else { throw BenchError("Use --as samantha, jarvis, alfred, both or all") }
         let remembered = isLong ? try await remembered() : ""
-        print("\n\(name), learning \(isLearning ? "on" : "off"), \(isLong ? "long" : "short") context\(speaking.isEmpty ? "" : ", speaking rule: \(speaking)")")
+        print("\n\(name), learning \(isLearning ? "on" : "off"), \(isLong ? "long" : "short") context, \(isSpoken ? "spoken" : "typed")\(speaking.isEmpty ? "" : ", speaking rule: \(speaking)")")
         var passed = 0, total = 0, rounds = 0, claimed = 0, lookedBack = 0, needingEarlier = 0, usedEarlier = 0, unjudged = 0, retried = 0
         var timings = Timings(), waits = Timings(), usage = Usage()
         var talking: [String: (acting: Timings, answering: Timings)] = [:]
@@ -166,7 +167,7 @@ enum TaskBench {
                         watched = WatchedBrain(brain: brain)
                         return await play(
                             test.turns, as: profile, profiles: profiles, brain: watched, isLearning: isLearning, past: week(before: started), remembered: remembered,
-                            earlier: isLong ? SimulatedTasks.earlier : [])
+                            earlier: isLong ? SimulatedTasks.earlier : [], isSpoken: isSpoken)
                     }, talked: \.talked)
                     if isLong, let first = await watched.log.turns.first?.input, !isWarm(first) {
                         throw BenchError("The earlier conversation or the notes didn't reach the AI as written")
@@ -216,11 +217,11 @@ enum TaskBench {
 
     static func play(
         _ turns: [String], as profile: Profile, profiles: [Profile], brain: WatchedBrain, isLearning: Bool, past: [Moment], remembered: String = "",
-        earlier: [(said: String, reply: String)] = []
+        earlier: [(said: String, reply: String)] = [], isSpoken: Bool = false
     ) async -> Played {
         let mac = SimulatedMac()
         let talked = await talk(
-            turns, as: profile, profiles: profiles, brain: brain, hands: mac, isLearning: isLearning, past: past, remembered: remembered, earlier: earlier)
+            turns, as: profile, profiles: profiles, brain: brain, hands: mac, isLearning: isLearning, past: past, remembered: remembered, earlier: earlier, isSpoken: isSpoken)
         return Played(world: await mac.world, talked: talked)
     }
 
@@ -228,7 +229,7 @@ enum TaskBench {
 
     static func talk(
         _ turns: [String], as profile: Profile, profiles: [Profile], brain: WatchedBrain, hands: some Hands, isLearning: Bool, past: [Moment], remembered: String = "",
-        earlier: [(said: String, reply: String)] = [], limits: WorkLimits = WorkLimits(), restarts: Set<Int> = [], keepsPast: Bool = false,
+        earlier: [(said: String, reply: String)] = [], isSpoken: Bool = false, limits: WorkLimits = WorkLimits(), restarts: Set<Int> = [], keepsPast: Bool = false,
         answering: @escaping @Sendable (Question, _ turn: Int) async -> Reply = { _, _ in .yes }
     ) async -> Talked {
         let watch = Watch()
@@ -277,10 +278,19 @@ enum TaskBench {
             }
             func say(_ turn: String, _ index: Int) async {
                 await watch.begin(index)
-                await session.typed(turn)
+                if isSpoken {
+                    await session.heard(.started)
+                    await session.heard(.finished(turn, lastSound: .now))
+                } else {
+                    await session.typed(turn)
+                }
                 let end = ContinuousClock.now + patience
                 while ContinuousClock.now < end, await !watch.isFinished { try? await Task.sleep(for: .milliseconds(50)) }
                 if await !watch.isFinished { timedOut = true }
+            }
+            if isSpoken {
+                await session.listen()
+                while await !watch.isListening { try? await Task.sleep(for: .milliseconds(10)) }
             }
             if number == 0 {
                 for exchange in earlier { await say(exchange.said, -1) }
