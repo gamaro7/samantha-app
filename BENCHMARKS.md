@@ -63,7 +63,7 @@
 | A message written and sent in one step: she says that it went, and the same text isn't typed or sent again for that request | 7 of 7, 2026-12-21 |
 | Your click on a button of her pill does what the button says, tried on Dismiss | 1 of 1, 2026-12-21 |
 | With only the menu bar icon: a download shows no pill, a problem drops under the icon and goes back by itself, the open menu takes over from it, and Dismiss works for your click in both places but not for hers in the menu | 7 of 7, 2026-12-22, v1.3.0 |
-| Typing to her: the box takes the keyboard at once and Return sends it, under the icon and in the pill, and nothing reaches the app in front | 4 of 4 in each of 3 runs, 2026-12-22 |
+| Typing to her: after a shortcut she pressed no key counts as held, the box takes the keyboard at once and Return sends it, under the icon and in the pill, and nothing reaches the app in front | 6 of 6 after the sections that click and press shortcuts, 2026-12-23 |
 | A button that moved in the list: its old number names the new one and presses nothing, the new number works | 3 of 3, 2026-12-21, v1.1.5 |
 | A list and a sideways strip glided through by words: slowly, faster, slower, back, stopped and continued, to the middle, 80% and 20%, to the end, with the pointer over the list or beside it | 19 of 19, 2026-12-22 |
 | `write` into the dummy app, clipboard intact | 10 of 10, intact each time |

@@ -153,10 +153,9 @@ public actor Computer: Hands {
 
     private func emptyThePasswordField() async {
         guard ScreenLock.isLocked else { return }
-        ScreenLock.releaseModifiers()
+        Modifiers.release()
         if let (all, flags) = await Keyboard.current()?.key(KeyCombo([.cmd], "a")) { await fingers.press(all, flags) }
         await fingers.press(51, [])
-        ScreenLock.releaseModifiers()
     }
 
     private func screen(for command: InstantCommand) async throws -> Snapshot {

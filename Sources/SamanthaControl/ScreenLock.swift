@@ -16,7 +16,6 @@ public enum ScreenLock {
     }
 
     static let shortcut = KeyCombo([.ctrl, .cmd], "q"), tries = 10
-    private static let modifierKeys: [CGKeyCode] = [55, 54, 59, 62, 56, 60, 58, 61]
 
     public static var isLocked: Bool { (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool == true }
 
@@ -31,7 +30,7 @@ public enum ScreenLock {
                 key?.flags = flags
                 OwnInput.post(key)
             }
-            releaseModifiers()
+            Modifiers.release(flags)
             for _ in 0..<40 where !isLocked { try await Task.sleep(for: .milliseconds(50)) }
         }
         guard isLocked else { throw Failure.refused }
@@ -48,15 +47,5 @@ public enum ScreenLock {
         let end = ContinuousClock.now + limit
         while isLocked, .now < end { try? await Task.sleep(for: .milliseconds(20)) }
         return !isLocked
-    }
-
-    static func releaseModifiers() {
-        let source = CGEventSource(stateID: .hidSystemState)
-        for code in modifierKeys {
-            let key = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: false)
-            key?.type = .flagsChanged
-            key?.flags = []
-            OwnInput.post(key)
-        }
     }
 }

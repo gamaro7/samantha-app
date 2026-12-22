@@ -747,6 +747,9 @@ enum EndToEnd {
                 let place = isMenuBarOnly ? "under the icon" : "in the pill"
                 try await fixture.front()
                 await fixture.tell("clear")
+                _ = await computer.perform([.key(KeyCombo([.cmd], "a"))], for: UserRequest("press command A"))
+                let held = CGEventSource.flagsState(.combinedSessionState).intersection([.maskCommand, .maskControl, .maskShift, .maskAlternate])
+                check("\(place): no key of her last shortcut counts as held", held.isEmpty, "\(held.rawValue)")
                 Self.turnPill(on: !isMenuBarOnly)
                 let model = AppModel(try Stage.store()), pill = PillWindow(model)
                 defer { withExtendedLifetime(pill) {} }

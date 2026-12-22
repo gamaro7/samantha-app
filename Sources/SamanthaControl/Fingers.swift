@@ -4,7 +4,7 @@ import SamanthaCore
 
 actor Fingers {
     private let source = CGEventSource(stateID: .privateState)
-    private var heldKey: CGKeyCode?
+    private var heldKey: (code: CGKeyCode, flags: CGEventFlags)?
     private var heldButton: CGPoint?
 
     private func post(_ event: CGEvent?) { OwnInput.post(event) }
@@ -12,7 +12,7 @@ actor Fingers {
     private func pause(_ milliseconds: Int) async { try? await Task.sleep(for: .milliseconds(milliseconds), tolerance: .zero) }
 
     func press(_ code: CGKeyCode, _ flags: CGEventFlags) async {
-        heldKey = code
+        heldKey = (code, flags)
         let down = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: true)
         down?.flags = flags
         post(down)
@@ -22,11 +22,12 @@ actor Fingers {
     }
 
     private func liftKey() {
-        guard let code = heldKey else { return }
+        guard let (code, flags) = heldKey else { return }
         heldKey = nil
         let up = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: false)
         up?.flags = []
         post(up)
+        Modifiers.release(flags)
     }
 
     func type(_ text: String, while mayGoOn: () -> Bool = { true }) async {
