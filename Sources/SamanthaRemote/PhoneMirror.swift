@@ -20,10 +20,9 @@ public struct PhoneMirror: Sendable {
 
     public static func said(_ moment: Moment) -> PhoneMessage? {
         switch moment.kind {
-        case .you: .init(.said, text: moment.text, name: "you")
         case .reply: .init(.said, text: moment.text, name: "her")
         case .did, .failed: .init(.said, text: moment.text, name: "step")
-        case .overheard, .question: nil
+        case .you, .overheard, .question: nil
         }
     }
 

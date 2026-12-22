@@ -34,7 +34,7 @@ import Testing
     }
 
     @Test func theConversationShowsWhatWasSaidAndDone() {
-        #expect(PhoneMirror.said(Moment(.you, "Find trains")) == .init(.said, text: "Find trains", name: "you"))
+        #expect(PhoneMirror.said(Moment(.you, "Find trains")) == nil, "The phone already shows what it sent")
         #expect(PhoneMirror.said(Moment(.reply, "Two on Friday")) == .init(.said, text: "Two on Friday", name: "her"))
         #expect(PhoneMirror.said(Moment(.did, "Opened Safari")) == .init(.said, text: "Opened Safari", name: "step"))
         #expect(PhoneMirror.said(Moment(.overheard, "someone else")) == nil)
