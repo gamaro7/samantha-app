@@ -19,10 +19,6 @@ enum RemoteBench {
     }
 
     private static func measure(_ options: Options) async throws {
-        let repo = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-        let link = try String(contentsOf: repo.appending(path: "docs/remote/link.js"), encoding: .utf8)
-        let script = try link + "\n" + String(contentsOf: repo.appending(path: "Support/remote-helper.js"), encoding: .utf8)
-        let built = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent().appending(path: "samantha-remote")
         let folder = FileManager.default.temporaryDirectory.appending(path: "samantha-remote-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer {
@@ -31,6 +27,10 @@ enum RemoteBench {
         }
         let app = options.string("app", "")
         if !app.isEmpty { return try await RemoteAppBench.run(URL(fileURLWithPath: app), folder: folder, shots: options.string("shots", "")) }
+        let repo = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+        let link = try String(contentsOf: repo.appending(path: "docs/remote/link.js"), encoding: .utf8)
+        let script = try link + "\n" + String(contentsOf: repo.appending(path: "Support/remote-helper.js"), encoding: .utf8)
+        let built = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent().appending(path: "samantha-remote")
         let sandbox = options.string("sandbox", "client")
         let helperFile = try sandbox == "none" ? built : sandboxed(built, with: repo.appending(path: "Support/Remote.entitlements"), in: folder)
         if options.string("page", "") == "true" { return try await page(helperFile, script: script, folder: folder, repo: repo, runs: options.int("runs", 3), drops: options.int("drops", 1), shots: options.string("shots", "")) }

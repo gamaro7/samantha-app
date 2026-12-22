@@ -7,6 +7,7 @@ import SamanthaRemote
 
 enum RemoteAppBench {
     private static let identifier = "app.samantha.bench", signer = "Samantha Local Signing"
+    private static let locked = 60
     private static let question = "What is the capital of Japan?", answer = "Tokyo"
 
     static func run(_ built: URL, folder: URL, password: String? = nil, shots: String) async throws {
@@ -21,7 +22,7 @@ enum RemoteAppBench {
         let phone = try await pair(built, page: page, host: host, sealer: sealer, folder: folder, voice: voice, phones: data.appending(path: "Devices.json"))
         defer { phone.stop() }
 
-        let settings = UserDefaults(suiteName: identifier)!
+        guard let settings = Bundle.main.bundleIdentifier == identifier ? .standard : UserDefaults(suiteName: identifier) else { throw BenchError("no settings for \(identifier)") }
         defer { settings.removePersistentDomain(forName: identifier) }
         settings.set(Data(#"{"isRemoteOn":true,"wakesByName":false,"hasChimes":false,"rules":{"neverSeen":["com.apple.Safari"]}}"#.utf8), forKey: "preferences")
         for key in ["isSetUp", "greeted"] { settings.set(true, forKey: key) }
@@ -34,6 +35,7 @@ enum RemoteAppBench {
         let app = try await launch(trial, home: home), pid = app.processIdentifier
 
         try await signIn(phone)
+        report("remote app: Remote keeps the Mac from sleeping by itself", isKeptAwake, "")
         try await phone.click("#gear")
         var rows: [String] = []
         for pane in ["General", "Voice", "Control", "Privacy", "Profiles", "Remote"] {
@@ -96,6 +98,9 @@ enum RemoteAppBench {
         }
         try await phone.shoot("app-talked", to: shots)
         try await leave(phone, pid)
+        _ = shell("/usr/bin/pmset", ["displaysleepnow"])
+        try await Task.sleep(for: .seconds(locked))
+        report("remote app: locked for \(locked) s with the display asleep", ScreenLock.isLocked && isKeptAwake, "still kept from sleeping")
         try await signIn(phone)
         try await timed("unlocked from the phone, under the cover") {
             try await phone.when("document.querySelector('#locked #unlock')")
@@ -152,6 +157,12 @@ enum RemoteAppBench {
             try await phone.click("#remote-off")
             try await phone.when("document.body.innerText.includes('Remote was turned off.')", seconds: 5)
         }
+        for _ in 0..<50 where isKeptAwake { try await Task.sleep(for: .milliseconds(100)) }
+        report("remote app: with Remote off, the Mac may sleep again", !isKeptAwake, "")
+    }
+
+    private static var isKeptAwake: Bool {
+        shell("/usr/bin/pmset", ["-g", "assertions"]).split(separator: "\n").contains { $0.contains("(samantha-remote)") && $0.contains("PreventUserIdleSystemSleep") }
     }
 
     private static func answers(_ phone: ChromePhone) async throws -> Int {
