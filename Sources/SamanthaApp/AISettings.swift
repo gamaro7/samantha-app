@@ -28,7 +28,7 @@ final class AISettings {
     init(settings: UserDefaults = .standard) {
         let keys = SavedKeys(settings: settings)
         (self.settings, self.keys) = (settings, keys)
-        let saved = settings.data(forKey: "connection").flatMap { try? JSONDecoder().decode(Connection.self, from: $0) }
+        let saved = settings.data(forKey: "connection").flatMap { try? JSONDecoder().decode(Connection.self, from: $0) }.flatMap { $0.provider != .local || $0.local?.context != nil ? $0 : nil }
         connection = saved
         local = settings.data(forKey: Self.localKey).flatMap { try? JSONDecoder().decode(LocalModel.self, from: $0) }
         brain = CurrentBrain(saved.map { keys.brain(for: $0) } ?? NoAI())
@@ -39,7 +39,7 @@ final class AISettings {
     private static let localKey = "local-model"
 
     func refresh() {
-        connected = Set(Connection.Provider.allCases.filter { $0 == .local ? local != nil : keys.key(for: with($0)) != nil })
+        connected = Set(Connection.Provider.allCases.filter { $0 == .local ? local?.context != nil : keys.key(for: with($0)) != nil })
     }
 
     private func with(_ provider: Connection.Provider) -> Connection {
