@@ -2,7 +2,7 @@ import Carbon.HIToolbox
 import SamanthaCore
 
 package struct Keyboard: Sendable {
-    private let characters: [String: (code: CGKeyCode, needsShift: Bool)]
+    private let characters: [String: (code: CGKeyCode, needsShift: Bool)], withCommand: [String: CGKeyCode]
 
     private static let named: [String: Int] = [
         "return": kVK_Return, "enter": kVK_ANSI_KeypadEnter, "tab": kVK_Tab, "space": kVK_Space, "esc": kVK_Escape, "delete": kVK_Delete,
@@ -16,23 +16,30 @@ package struct Keyboard: Sendable {
         guard let source = TISCopyCurrentASCIICapableKeyboardLayoutInputSource()?.takeRetainedValue(),
             let property = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData)
         else { return nil }
-        let data = Unmanaged<CFData>.fromOpaque(property).takeUnretainedValue() as Data
-        var characters: [String: (CGKeyCode, Bool)] = [:]
+        return Keyboard(layout: Unmanaged<CFData>.fromOpaque(property).takeUnretainedValue() as Data)
+    }
+
+    init(layout data: Data) {
+        var characters: [String: (CGKeyCode, Bool)] = [:], withCommand: [String: CGKeyCode] = [:]
         data.withUnsafeBytes { bytes in
             guard let layout = bytes.bindMemory(to: UCKeyboardLayout.self).baseAddress else { return }
-            for needsShift in [false, true] {
+            for held in [0, shiftKey, cmdKey] {
                 for code in 0..<UInt16(51) where code != UInt16(kVK_Return) && code != UInt16(kVK_Tab) && code != UInt16(kVK_Space) {
                     var dead: UInt32 = 0, length = 0, buffer = [UniChar](repeating: 0, count: 4)
                     let status = UCKeyTranslate(
-                        layout, code, UInt16(kUCKeyActionDown), needsShift ? UInt32(shiftKey >> 8) : 0, UInt32(LMGetKbdType()),
+                        layout, code, UInt16(kUCKeyActionDown), UInt32(held >> 8), UInt32(LMGetKbdType()),
                         OptionBits(kUCKeyTranslateNoDeadKeysMask), &dead, buffer.count, &length, &buffer)
                     guard status == noErr, length > 0 else { continue }
                     let character = String(utf16CodeUnits: buffer, count: length)
-                    if characters[character] == nil { characters[character] = (code, needsShift) }
+                    if held == cmdKey {
+                        if withCommand[character] == nil { withCommand[character] = code }
+                    } else if characters[character] == nil {
+                        characters[character] = (code, held == shiftKey)
+                    }
                 }
             }
         }
-        return Keyboard(characters: characters)
+        (self.characters, self.withCommand) = (characters, withCommand)
     }
 
     package func key(_ combo: KeyCombo) -> (code: CGKeyCode, flags: CGEventFlags)? {
@@ -46,6 +53,7 @@ package struct Keyboard: Sendable {
             }
         }
         if let code = Self.named[combo.key] { return (CGKeyCode(code), flags) }
+        if combo.modifiers.contains(.cmd), let code = withCommand[combo.key] { return (code, flags) }
         guard let found = characters[combo.key] else { return nil }
         if found.needsShift { flags.insert(.maskShift) }
         return (found.code, flags)

@@ -118,8 +118,16 @@ enum CoverBench {
                 ].joined(separator: "; "))
             }
         }
+        var isToldGuardEnded = false
+        cover.guardEnded = { isToldGuardEnded = true }
+        try cover.raise(.black, accent: accent)
+        try await Task.sleep(for: .seconds(1))
+        running("samantha-guard").forEach { kill($0, SIGKILL) }
+        try await Task.sleep(for: .seconds(3))
+        cover.lower()
+        if !report("cover without its guard", isToldGuardEnded, "ending the guard was \(isToldGuardEnded ? "noticed" : "missed")") { failed += 1 }
         try await Task.sleep(for: .seconds(2))
-        let guards = running("samantha-guard"), locked = ScreenLock.isLocked
+        let guards = running("samantha-guard").count, locked = ScreenLock.isLocked
         _ = report("cover: \(failed) rounds failed", failed == 0 && guards == 0 && !locked,
                    "her pictures differed by \(percent(worst)) at most and took \(Int(slowest.milliseconds)) ms at the slowest; \(guards) guards left running; this Mac \(locked ? "locked" : "stayed unlocked")")
     }
@@ -160,11 +168,11 @@ enum CoverBench {
         if isHers { OwnInput.post(event) } else { event?.post(tap: .cghidEventTap) }
     }
 
-    private static func running(_ name: String) -> Int {
+    private static func running(_ name: String) -> [Int32] {
         let search = Process(), out = Pipe()
         (search.executableURL, search.arguments, search.standardOutput) = (URL(filePath: "/usr/bin/pgrep"), ["-x", name], out)
         try? search.run()
         search.waitUntilExit()
-        return String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).split(separator: "\n").count
+        return String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).split(separator: "\n").compactMap { Int32($0) }
     }
 }

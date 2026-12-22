@@ -27,7 +27,7 @@ enum UnlockBench {
         var failed = 0
         for round in 1...runs {
             let locking = ContinuousClock.now
-            await ScreenLock.lockForSure()
+            try await ScreenLock.lock()
             let locked = Int(locking.millisecondsToNow), sleeps = round > runs - asleep
             try await Task.sleep(for: .seconds(2))
             if sleeps { try await sleepDisplay() }

@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import CoreGraphics
 import Foundation
 import Testing
@@ -710,6 +711,16 @@ extension Slider.Landing {
         let copy = try #require(keyboard.key(KeyCombo("cmd+c")!)), redo = try #require(keyboard.key(KeyCombo("cmd+shift+z")!))
         #expect(copy.flags == .maskCommand && redo.flags == [.maskCommand, .maskShift])
         #expect(keyboard.key(KeyCombo([], "☃")) == nil)
+    }
+
+    @Test(arguments: [("US", 12), ("French", 0), ("Belgian", 0), ("ABC-AZERTY", 0), ("Dvorak", 7), ("DVORAK-QWERTYCMD", 12), ("German", 12)])
+    @MainActor func findsTheLockShortcutOnOtherKeyboards(_ name: String, _ code: Int) throws {
+        let wanted = [kTISPropertyInputSourceID as String: "com.apple.keylayout.\(name)"] as CFDictionary
+        let sources = TISCreateInputSourceList(wanted, true)?.takeRetainedValue() as? [TISInputSource]
+        let property = try #require(TISGetInputSourceProperty(try #require(sources?.first), kTISPropertyUnicodeKeyLayoutData))
+        let keyboard = Keyboard(layout: Unmanaged<CFData>.fromOpaque(property).takeUnretainedValue() as Data)
+        let lock = try #require(keyboard.key(ScreenLock.shortcut))
+        #expect(Int(lock.code) == code && lock.flags == [.maskControl, .maskCommand])
     }
 
     @Test func comparesTextTheWayAppsChangeIt() {

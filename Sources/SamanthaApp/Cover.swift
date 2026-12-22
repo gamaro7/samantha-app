@@ -8,18 +8,22 @@ package final class Cover {
     package enum Look: String, Codable, CaseIterable { case animation = "Her animation", black = "Black" }
 
     enum Failure: LocalizedError {
-        case noGuard(String), notHeld
+        case noGuard(String), notHeld, notAllowed
 
         var errorDescription: String? {
             switch self {
             case .noGuard(let why): "The program that locks this Mac if Samantha stops couldn’t start: \(why)."
             case .notHeld: "Samantha couldn’t hold this Mac’s keyboard and trackpad under the cover."
+            case .notAllowed: "Samantha needs Accessibility on this Mac before she can work for your phone."
             }
         }
     }
 
     private var windows: [NSWindow] = [], screens: [String] = []
     private var watchdog: Process?, toWatchdog: FileHandle?, beat: Task<Void, Never>?, awake: (any NSObjectProtocol)?
+
+    private(set) var isUp = false
+    package var guardEnded: () -> Void = {}
 
     package init() {}
 
@@ -28,8 +32,6 @@ package final class Cover {
         return [shade.red, shade.green, shade.blue].map { $0 * 0.55 }
     }
 
-    var isUp: Bool { !windows.isEmpty }
-
     var hasNewScreens: Bool { isUp && Self.layout != screens }
 
     private static var layout: [String] { NSScreen.screens.map { "\($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] ?? 0) \($0.frame)" } }
@@ -37,8 +39,14 @@ package final class Cover {
     package func raise(_ look: Look, accent: String) throws {
         guard !isUp else { return }
         try startGuard()
-        screens = Self.layout
+        isUp = true
         awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleDisplaySleepDisabled], reason: "A phone uses this Mac")
+        fit(look, accent: accent)
+    }
+
+    func fit(_ look: Look, accent: String) {
+        let before = windows
+        screens = Self.layout
         windows = NSScreen.screens.map { screen in
             let window = NSWindow(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
@@ -50,6 +58,7 @@ package final class Cover {
         }
         wear(look, accent: accent)
         windows.forEach { $0.orderFrontRegardless() }
+        before.forEach { $0.close() }
     }
 
     func wear(_ look: Look, accent: String) {
@@ -59,10 +68,11 @@ package final class Cover {
 
     package func lower() {
         windows.forEach { $0.close() }
-        windows = []
+        (windows, isUp) = ([], false)
         awake.map(ProcessInfo.processInfo.endActivity)
         awake = nil
         beat?.cancel()
+        watchdog?.terminationHandler = nil
         try? toWatchdog?.write(contentsOf: Data("d".utf8))
         try? toWatchdog?.close()
         (watchdog, toWatchdog, beat) = (nil, nil, nil)
@@ -70,8 +80,10 @@ package final class Cover {
 
     private func startGuard() throws {
         guard let executable = Bundle.main.url(forAuxiliaryExecutable: "samantha-guard") else { throw Failure.noGuard("it isn’t part of this copy of Samantha") }
+        signal(SIGPIPE, SIG_IGN)
         let process = Process(), pipe = Pipe()
         (process.executableURL, process.standardInput) = (executable, pipe)
+        process.terminationHandler = { [weak self] ended in Task { @MainActor in if self?.watchdog === ended { self?.guardEnded() } } }
         do { try process.run() } catch { throw Failure.noGuard(error.explained) }
         let writing = pipe.fileHandleForWriting
         (watchdog, toWatchdog) = (process, writing)

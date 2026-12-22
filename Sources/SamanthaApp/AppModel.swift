@@ -89,6 +89,7 @@ package final class AppModel {
     @ObservationIgnored private var isPhoneInCharge = false
     @ObservationIgnored private let cover = Cover()
     @ObservationIgnored private var uncovering: Task<Void, Never>?
+    @ObservationIgnored private var unlocking: Task<String?, Never>?
     let history = History(folder: OwnData.history)
     let recall = Recall(file: OwnData.memories)
     let lessons = Lessons(file: OwnData.lessons)
@@ -157,9 +158,11 @@ package final class AppModel {
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self, self.cover.hasNewScreens else { return }
-                self.leaveCover("A display changed at this Mac, so it locked.")
+                self.cover.fit(self.preferences.values.coverLook, accent: self.status.profile.accentColor)
+                if !ScreenLock.isLocked { self.leaveCover("A display changed at this Mac, so it locked.") }
             }
         }
+        cover.guardEnded = { [weak self] in self?.leaveCover("The program that locks this Mac if Samantha stops has stopped itself, so this Mac locked.") }
         remote.session = { [weak self] in self?.parts?.session }
         remote.status = { [weak self] in self?.status }
         remote.hidden = { [weak self] in self?.preferences.values.rules.neverSeen ?? [] }
@@ -183,7 +186,7 @@ package final class AppModel {
         isPhoneInCharge = on
         phoneEars.take(on)
         covers(on)
-        guard let parts else { return }
+        guard isPhoneInCharge == on, let parts else { return }
         let send = toPhone.continuation
         let phone: @Sendable (SpeechRoute.ToPhone) -> Void = { say in _ = send.yield(say) }
         Task {
@@ -195,31 +198,47 @@ package final class AppModel {
     private func covers(_ on: Bool) {
         uncovering?.cancel()
         guard on else {
-            uncovering = Task {
-                await ScreenLock.lockForSure()
-                guard !Task.isCancelled else { return }
-                monitor?.isCovered = false
-                cover.lower()
-            }
+            uncovering = Task { await uncover() }
             return
         }
         do {
+            guard Computer.isAllowed else { throw Cover.Failure.notAllowed }
             guard let monitor else { throw Cover.Failure.notHeld }
             try cover.raise(preferences.values.coverLook, accent: status.profile.accentColor)
             monitor.isCovered = true
             guard monitor.isHolding else { throw Cover.Failure.notHeld }
         } catch {
             log.error("The cover failed: \(error.explained, privacy: .public)")
-            remote.disconnect(saying: "\(error.explained) So this Mac locked.")
+            remote.disconnect(saying: error.explained + (Computer.isAllowed ? " So this Mac locked." : ""))
         }
+    }
+
+    private func uncover() async {
+        unlocking?.cancel()
+        _ = await unlocking?.value
+        var problem: String?
+        do {
+            guard Computer.isAllowed else { throw Cover.Failure.notAllowed }
+            try await ScreenLock.lock()
+        } catch { problem = error.explained }
+        guard !Task.isCancelled else { return }
+        monitor?.isCovered = false
+        cover.lower()
+        guard let problem else { return }
+        log.error("The Mac didn’t lock: \(problem, privacy: .public)")
+        show(Pill(.problem, problem), for: nil)
     }
 
     private func unlock() async -> String? {
         guard cover.isUp, monitor?.isHolding == true, let computer = parts?.computer else { return "Not ready yet. Try again in a moment." }
-        do {
-            guard case .problem(let why) = await computer.unlock(try await remote.password.opened(), isCheckedByFaceID: true) else { return nil }
-            return why
-        } catch { return error.explained }
+        let work = Task { [remote] () -> String? in
+            do {
+                guard case .problem(let why) = await computer.unlock(try await remote.password.opened(), isCheckedByFaceID: true) else { return nil }
+                return why
+            } catch { return error.explained }
+        }
+        unlocking = work
+        return await work.value
     }
 
     private func dressCover() { cover.wear(preferences.values.coverLook, accent: status.profile.accentColor) }
@@ -352,7 +371,11 @@ package final class AppModel {
                 case .failed(let problem): log.error("Hearing failed: \(problem, privacy: .public)")
                 case .partial, .paused: break
                 }
-                await session.heard(event, from: place)
+                if case .finished = event, place == .phone, ScreenLock.isLocked {
+                    await self?.remote.askToUnlock()
+                } else {
+                    await session.heard(event, from: place)
+                }
             }
         }
         Task.detached { for await event in speaker.events { await session.voice(event) } }

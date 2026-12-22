@@ -134,19 +134,29 @@ public actor Computer: Hands {
         guard Self.isAllowed else { return .problem("I need Accessibility in System Settings before I can press or type.") }
         var context = ActionContext(.user, said: "", app: "")
         (context.place, context.isCheckedByFaceID) = (.phone, isCheckedByFaceID)
-        for _ in 1...Self.unlockTries {
+        for _ in 1...Self.unlockTries where !Task.isCancelled {
             context.isLocked = ScreenLock.isLocked
             if case .refuse(let why) = gate.decide(.unlock, context) { return .problem("I can’t: \(why).") }
             await ScreenLock.wake()
-            ScreenLock.releaseModifiers()
-            await fingers.press(0, .maskCommand)
-            await fingers.press(51, [])
-            ScreenLock.releaseModifiers()
+            await emptyThePasswordField()
             await fingers.type(password) { ScreenLock.isLocked }
+            guard !Task.isCancelled else {
+                await Task { await emptyThePasswordField() }.value
+                break
+            }
             if ScreenLock.isLocked { await fingers.press(36, []) }
-            if await ScreenLock.opens(within: .seconds(4)) { return .done }
+            if await Task(operation: { await ScreenLock.opens(within: .seconds(4)) }).value { return .done }
         }
+        if Task.isCancelled { return .problem("The phone left before this Mac was unlocked.") }
         return .problem("The lock screen didn’t take the password. Unlock this Mac at its keyboard.")
+    }
+
+    private func emptyThePasswordField() async {
+        guard ScreenLock.isLocked else { return }
+        ScreenLock.releaseModifiers()
+        if let (all, flags) = await Keyboard.current()?.key(KeyCombo([.cmd], "a")) { await fingers.press(all, flags) }
+        await fingers.press(51, [])
+        ScreenLock.releaseModifiers()
     }
 
     private func screen(for command: InstantCommand) async throws -> Snapshot {

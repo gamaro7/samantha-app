@@ -68,6 +68,7 @@ final class RemoteService {
             return
         }
         visits = Visits(signIn: signIn, version: Updates.current, mac: Host.current().localizedName ?? "this Mac")
+        signal(SIGPIPE, SIG_IGN)
         let process = Process(), toHelper = Pipe(), fromHelper = Pipe()
         process.executableURL = executable
         process.standardInput = toHelper

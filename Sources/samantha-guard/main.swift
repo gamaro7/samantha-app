@@ -1,40 +1,44 @@
 import Foundation
 import SamanthaControl
 
-@MainActor final class Heartbeat {
-    static let longest = Duration.seconds(4)
-    private var last = ContinuousClock.now
+@MainActor final class Watch {
+    private static let longest = Duration.seconds(4)
+    private var last = SuspendingClock.now, isLocking = false
 
     func beat() { last = .now }
     var hasStopped: Bool { .now - last > Self.longest }
-}
 
-func lockAndEnd() -> Never {
-    ScreenLock.lock()
-    exit(0)
+    func lockAndEnd() {
+        guard !isLocking else { return }
+        isLocking = true
+        Task {
+            try? await ScreenLock.lock()
+            exit(0)
+        }
+    }
 }
 
 let parent = getppid()
-if parent == 1 { lockAndEnd() }
-let heartbeat = Heartbeat()
+let watch = Watch()
 let ended = DispatchSource.makeProcessSource(identifier: parent, eventMask: .exit, queue: .main)
-ended.setEventHandler { lockAndEnd() }
+ended.setEventHandler { MainActor.assumeIsolated { watch.lockAndEnd() } }
 ended.resume()
+if parent == 1 { watch.lockAndEnd() }
 Thread.detachNewThread {
     while true {
         let received = FileHandle.standardInput.availableData
-        if received.isEmpty { lockAndEnd() }
         if received.contains(UInt8(ascii: "d")) { exit(0) }
-        DispatchQueue.main.async { MainActor.assumeIsolated { heartbeat.beat() } }
+        DispatchQueue.main.async { MainActor.assumeIsolated { received.isEmpty ? watch.lockAndEnd() : watch.beat() } }
+        if received.isEmpty { return }
     }
 }
 let check = DispatchSource.makeTimerSource(queue: .main)
 check.schedule(deadline: .now() + 1, repeating: 0.5)
 check.setEventHandler {
     MainActor.assumeIsolated {
-        guard heartbeat.hasStopped else { return }
+        guard watch.hasStopped else { return }
         kill(parent, SIGKILL)
-        lockAndEnd()
+        watch.lockAndEnd()
     }
 }
 check.resume()
