@@ -30,7 +30,7 @@ private func trial(_ reply: FakeServer.Reply) async -> LocalTrial.Problem? {
     }
 
     @Test func aServerThatCutsTheRequestShortIsCaught() async {
-        #expect(await trial(typing("PELICAN", read: 4_096)) == .contextTooSmall)
+        #expect(await trial(typing("PELICAN", read: 4_096)) == .contextTooSmall(nil))
     }
 
     @Test func eachWrongAnswerIsNamed() throws {
@@ -47,7 +47,7 @@ private func trial(_ reply: FakeServer.Reply) async -> LocalTrial.Problem? {
         #expect(named(400, "registry.ollama.ai/library/gemma3:270m does not support tools") == .toolsRefused)
         #expect(named(404, "model 'nothing-here:1b' not found") == .missingModel)
         #expect(named(403, "ollama cloud is disabled: remote model is unavailable") == .cloudOff)
-        #expect(named(400, "the request exceeds the available context size, try increasing it") == .contextTooSmall)
+        #expect(named(400, "the request exceeds the available context size, try increasing it") == .contextTooSmall(nil))
         #expect(named(400, "bad request") == .answered("bad request"))
         #expect(LocalTrial.problem(.unavailable) == .failedToLoad && LocalTrial.problem(.offline) == .noServer)
         #expect(LocalTrial.problem(.keyRejected, isCloud: true) == .cloudOff && LocalTrial.problem(.keyRejected) != .cloudOff)
@@ -65,6 +65,33 @@ private func trial(_ reply: FakeServer.Reply) async -> LocalTrial.Problem? {
         let size = try #require(CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any])
         #expect(size[kCGImagePropertyPixelWidth] as? Int == ScreenMap.longEdge && size[kCGImagePropertyPixelHeight] as? Int == ScreenMap.longEdge * 10 / 16)
         #expect(!LocalTrial.screen.text.contains("PELICAN"))
+    }
+
+    @Test func theContextComesFromWhicheverServerAnswers() async {
+        func context(_ reply: String) async -> Int? { await LocalTrial.context(of: model, events: server(.init(chunks: [reply]))) }
+        #expect(await context(#"{"models":[{"name":"other:4b","context_length":4096},{"name":"seeing:9b","context_length":32768}]}"#) == 32_768)
+        #expect(await LocalTrial.context(of: LocalModel(name: "seeing"), events: server(.init(chunks: [#"{"models":[{"name":"seeing:latest","context_length":8192}]}"#]))) == 8_192)
+        #expect(await context(#"{"id":"seeing:9b","state":"loaded","max_context_length":262144,"loaded_context_length":8192}"#) == 8_192)
+        #expect(await context(#"{"id":"seeing:9b","state":"not-loaded","max_context_length":131072}"#) == 131_072)
+        #expect(await context(#"{"default_generation_settings":{"n_ctx":16384},"total_slots":1}"#) == 16_384)
+        #expect(await LocalTrial.context(of: model, events: server(.init(status: 404))) == nil)
+    }
+
+    @Test func aModelWithLessThanTheLeastContextIsRefused() {
+        #expect(throws: LocalTrial.Problem.contextTooSmall(8_192)) { try LocalTrial.check(context: 8_192) }
+        #expect(throws: Never.self) { try LocalTrial.check(context: 32_768) }
+        #expect(throws: Never.self) { try LocalTrial.check(context: nil) }
+    }
+
+    @Test func aRequestToALocalModelDropsItsOldestExchangesToFit() {
+        let history = (0..<400).flatMap { [TurnInput.Message(.user, "asked \($0) " + String(repeating: "a", count: 300)), .init(.assistant, "say \"answered \($0)\"")] }
+        let input = TurnInput(instructions: "rules", history: history, text: "now", screenshot: .init(jpeg: Data([1])), isSmart: true, tools: .mac)
+        let fitted = input.fitting(into: 32_768 - 16_384)
+        #expect(fitted.history.count < history.count && fitted.history.first?.text.hasPrefix("asked ") == true && fitted.history.last == history.last)
+        #expect(fitted.history.reduce(0) { $0 + $1.text.utf8.count } / 2 < 16_384 && input.fitting(into: 1_000_000).history.count == history.count)
+        func sent(_ server: CompatibleBrain.Server, _ input: TurnInput) -> Int { (CompatibleBrain(server, key: nil).body(input)["messages"] as? [Any])?.count ?? 0 }
+        #expect(sent(.local(LocalModel(name: "seeing:9b", context: 32_768)), input) == sent(.deepSeek, fitted))
+        #expect(sent(.local(model), input) == sent(.deepSeek, fitted) && sent(.deepSeek, input) > sent(.deepSeek, fitted))
     }
 
     @Test func aLocalModelGetsItsOwnWordsAndNoKey() throws {
@@ -97,7 +124,7 @@ private func trial(_ reply: FakeServer.Reply) async -> LocalTrial.Problem? {
     @Test func onlyAModelUnderTheBaselineIsSmall() throws {
         #expect(LocalModel.isSmall(9.7) && !LocalModel.isSmall(20) && !LocalModel.isSmall(27.8) && !LocalModel.isSmall(nil))
         let savedBefore = Data(#"{"server":"http://localhost:11434/v1","name":"seeing:9b"}"#.utf8)
-        #expect(try JSONDecoder().decode(LocalModel.self, from: savedBefore) == model)
+        #expect(try JSONDecoder().decode(LocalModel.self, from: savedBefore) == model && model.context == nil)
     }
 
     @Test func aModelOnThisMacIsListedFirst() throws {

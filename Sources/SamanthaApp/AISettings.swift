@@ -93,7 +93,7 @@ final class AISettings {
         guard let draft, !isChecking, let server = Self.address(typed), !name.isEmpty else { return }
         var model = LocalModel(server: server, name: name)
         start { [self] in
-            try await LocalTrial.run(model)
+            model.context = try await LocalTrial.run(model).context
             model.billions = await LocalTrial.billions(of: model)
             settings.set(try JSONEncoder().encode(model), forKey: Self.localKey)
             local = model
@@ -193,12 +193,15 @@ extension LocalTrial.Problem {
         case .cannotSee: "This model can’t read pictures, so it can’t see the screen. Choose a vision model."
         case .toolsRefused: "This model can’t use tools, so it can’t act on the Mac. Choose one that supports tools."
         case .toolsIgnored: "This model read the screen but didn’t use Samantha’s tools, so it can’t act on the Mac. Try a larger model."
-        case .contextTooSmall: "Samantha’s instructions don’t fit in this model’s context. Raise its context length to 16,000 tokens or more, in the server’s settings."
+        case .contextTooSmall(let tokens?): "This model holds \(Self.counted(tokens)) tokens, and Samantha needs at least \(Self.counted(LocalModel.leastContext)). Raise its context length in the server’s settings, then connect again."
+        case .contextTooSmall(nil): "Samantha’s instructions don’t fit in this model’s context. Raise its context length to \(Self.counted(LocalModel.leastContext)) tokens or more in the server’s settings, then connect again."
         case .misread(let word, let answer) where answer.isEmpty: "This model got the screenshot but gave no answer. The code word on it was \(word). Try a larger vision model."
         case .misread(let word, let answer): "This model got the screenshot but misread it: the code word was \(word), and it answered “\(answer.prefix(60))”. Try a larger vision model."
         case .answered(let message): "It answered: \(message.prefix(160))"
         }
     }
+
+    private static func counted(_ tokens: Int) -> String { tokens.formatted(.number.locale(Locale(identifier: "en"))) }
 }
 
 extension Connection {

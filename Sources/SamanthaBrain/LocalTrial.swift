@@ -7,13 +7,15 @@ import UniformTypeIdentifiers
 
 public enum LocalTrial {
     public enum Problem: Error, Equatable, Sendable {
-        case noServer, noModels, missingModel, failedToLoad, cloudOff, cannotSee, toolsRefused, toolsIgnored, contextTooSmall
+        case noServer, noModels, missingModel, failedToLoad, cloudOff, cannotSee, toolsRefused, toolsIgnored
+        case contextTooSmall(Int?)
         case misread(word: String, answer: String)
         case answered(String)
     }
 
     public struct Passed: Sendable {
         public let read: Int?, sent: Int
+        public var context: Int?
     }
 
     static let words = ["PELICAN", "LANTERN", "MARIGOLD", "HARBOR", "VELVET", "CINNAMON", "GLACIER", "MEADOW", "TRUMPET", "PEBBLE", "ORCHID", "WALNUT"]
@@ -52,13 +54,38 @@ public enum LocalTrial {
     }
 
     static func billions(of model: LocalModel, events: EventStream) async -> Double? {
-        let root = model.server.lastPathComponent == "v1" ? model.server.deletingLastPathComponent() : model.server
-        var request = URLRequest(url: root.appending(path: "api/show"))
+        var request = URLRequest(url: root(of: model).appending(path: "api/show"))
         request.httpMethod = "POST"
         request.httpBody = try? JSONSerialization.data(withJSONObject: ["model": model.name])
         let reply = try? await events.check(request, failure: CompatibleBrain.failure)
         let details = reply.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }?["details"] as? [String: Any]
         return (details?["parameter_size"] as? String).flatMap(billions(in:)) ?? billions(in: model.name)
+    }
+
+    public static func context(of model: LocalModel) async -> Int? {
+        await context(of: model, events: EventStream(silence: 10))
+    }
+
+    static func context(of model: LocalModel, events: EventStream) async -> Int? {
+        func read(_ path: String) async -> [String: Any]? {
+            let reply = try? await events.check(URLRequest(url: root(of: model).appending(path: path)), failure: CompatibleBrain.failure)
+            return reply.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+        }
+        let loaded = await read("api/ps")?["models"] as? [[String: Any]] ?? []
+        let names = [model.name, model.name + ":latest"]
+        if let ollama = loaded.first(where: { names.contains($0["name"] as? String ?? "") })?["context_length"] as? Int { return ollama }
+        if let studio = await read("api/v0/models/\(model.name)"), let size = (studio["loaded_context_length"] ?? studio["max_context_length"]) as? Int {
+            return size
+        }
+        return (await read("props")?["default_generation_settings"] as? [String: Any])?["n_ctx"] as? Int
+    }
+
+    static func check(context: Int?) throws {
+        if let context, context < LocalModel.leastContext { throw Problem.contextTooSmall(context) }
+    }
+
+    private static func root(of model: LocalModel) -> URL {
+        model.server.lastPathComponent == "v1" ? model.server.deletingLastPathComponent() : model.server
     }
 
     static func billions(in text: String) -> Double? {
@@ -70,7 +97,10 @@ public enum LocalTrial {
     @discardableResult
     public static func run(_ model: LocalModel) async throws -> Passed {
         _ = try await models(at: model.server)
-        return try await run(CompatibleBrain(.local(model), key: nil, temperature: 0), word: words.randomElement()!, isCloud: model.isCloud)
+        var passed = try await run(CompatibleBrain(.local(model), key: nil, temperature: 0), word: words.randomElement()!, isCloud: model.isCloud)
+        passed.context = await context(of: model)
+        try check(context: passed.context)
+        return passed
     }
 
     static func run(_ brain: CompatibleBrain, word: String, isCloud: Bool = false) async throws -> Passed {
@@ -90,7 +120,7 @@ public enum LocalTrial {
         }
         heard += reader.finish()
         let sent = size(of: input)
-        if let read, Double(read) < 0.75 * Double(sent) { throw Problem.contextTooSmall }
+        if let read, Double(read) < 0.75 * Double(sent) { throw Problem.contextTooSmall(nil) }
         try judge(heard, word: word)
         return Passed(read: read, sent: sent)
     }
@@ -117,7 +147,7 @@ public enum LocalTrial {
             if status == 404 || said.contains("not found") { return .missingModel }
             if ["multimodal", "image", "vision"].contains(where: said.contains) { return .cannotSee }
             if said.contains("tool") { return .toolsRefused }
-            if said.contains("context") { return .contextTooSmall }
+            if said.contains("context") { return .contextTooSmall(nil) }
             return .answered(message.isEmpty ? "error \(status)" : message)
         case .offline: return .noServer
         case .unavailable: return .failedToLoad

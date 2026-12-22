@@ -4,11 +4,15 @@ public struct LocalModel: Codable, Equatable, Sendable {
     public var server: URL
     public var name: String
     public var billions: Double?
+    public var context: Int?
 
-    public init(server: URL = Self.ollama, name: String, billions: Double? = nil) { (self.server, self.name, self.billions) = (server, name, billions) }
+    public init(server: URL = Self.ollama, name: String, billions: Double? = nil, context: Int? = nil) {
+        (self.server, self.name, self.billions, self.context) = (server, name, billions, context)
+    }
 
     public static let ollama = URL(string: "http://localhost:11434/v1")!
     public static let baseline = 20.0
+    public static let leastContext = 32_768
 
     public static func isSmall(_ billions: Double?) -> Bool { billions.map { $0 < baseline } ?? false }
 

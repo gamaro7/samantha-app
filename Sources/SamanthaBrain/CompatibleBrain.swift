@@ -7,12 +7,15 @@ struct CompatibleBrain: Brain {
         let base: URL
         let fast: String, smart: String
         let dialect: Dialect
+        var context: Int?
 
         static let deepSeek = Server(
             base: URL(string: "https://api.deepseek.com")!, fast: "deepseek-flash", smart: "deepseek-flash", dialect: .deepSeek)
         static let openAI = Server(
             base: URL(string: "https://api.openai.com/v1")!, fast: "gpt-6-luna", smart: "gpt-6.1-terra", dialect: .openAI)
-        static func local(_ model: LocalModel) -> Server { Server(base: model.server, fast: model.name, smart: model.name, dialect: .local) }
+        static func local(_ model: LocalModel) -> Server {
+            Server(base: model.server, fast: model.name, smart: model.name, dialect: .local, context: model.context ?? LocalModel.leastContext)
+        }
     }
 
     private let server: Server
@@ -94,7 +97,10 @@ struct CompatibleBrain: Brain {
 
     func interrupt() async { await runner.cancel() }
 
-    func body(_ input: TurnInput) -> [String: Any] {
+    func body(_ asked: TurnInput) -> [String: Any] {
+        let isSmart = isSmart || asked.isSmart, model = isSmart ? server.smart : server.fast
+        let longest = isSmart ? 16_384 : 2_048
+        let input = server.context.map { asked.fitting(into: $0 - longest) } ?? asked
         var messages: [[String: Any]] = [["role": server.dialect == .openAI ? "developer" : "system", "content": input.instructions]]
         let turns = Tools.turns(input)
         for (index, turn) in turns.enumerated() {
@@ -117,8 +123,6 @@ struct CompatibleBrain: Brain {
             }
         }
 
-        let isSmart = isSmart || input.isSmart, model = isSmart ? server.smart : server.fast
-        let longest = isSmart ? 16_384 : 2_048
         var body: [String: Any] = ["model": model, "messages": messages, "stream": true, "stream_options": ["include_usage": true]]
         if let tools = input.tools { body["tools"] = Tools.openAI(tools) }
         switch server.dialect {
@@ -172,5 +176,19 @@ struct CompatibleBrain: Brain {
             : status == 401 || names.contains("invalid_api_key") ? 401
             : names.contains("server_error") ? 500 : status
         return .http(meant, message: error["message"] as? String ?? "", retryAfter: retryAfter)
+    }
+}
+
+extension TurnInput {
+    func fitting(into tokens: Int) -> TurnInput {
+        func cost(_ text: String) -> Int { text.utf8.count / 2 + 6 }
+        let tools = tools.flatMap { try? JSONSerialization.data(withJSONObject: Tools.openAI($0)) }?.count ?? 0
+        let room = tokens - cost(instructions) - cost(text) - tools / 2 - (screenshot == nil ? 0 : 2_000)
+        var fitted = self, used = history.reduce(0) { $0 + cost($1.text) }
+        while used > room, fitted.history.count >= 2 {
+            used -= cost(fitted.history[0].text) + cost(fitted.history[1].text)
+            fitted.history.removeFirst(2)
+        }
+        return fitted
     }
 }

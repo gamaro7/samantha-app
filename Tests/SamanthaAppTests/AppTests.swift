@@ -22,6 +22,11 @@ private let builtIn = BuiltInProfiles.folder
     #expect(LocalModel.note(20) == nil && LocalModel.note(27.8) == nil && LocalModel.note(nil) == nil)
 }
 
+@Test func aModelWithTooSmallAContextIsToldHowMuchSheNeeds() {
+    #expect(LocalTrial.Problem.contextTooSmall(8_192).text == "This model holds 8,192 tokens, and Samantha needs at least 32,768. Raise its context length in the server’s settings, then connect again.")
+    #expect(LocalTrial.Problem.contextTooSmall(nil).text.contains("to 32,768 tokens or more"))
+}
+
 @MainActor @Suite struct PreferencesTests {
     private func read(_ text: String) -> Preferences.Values? { Preferences.read(Data(text.utf8)) }
 
