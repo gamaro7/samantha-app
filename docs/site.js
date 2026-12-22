@@ -223,7 +223,7 @@ function drawPreviews(){const k=still.matches?'speaking':PLAYED[played%PLAYED.le
 const knows=()=>sh(`What ${she()[0]} knows`)+g(...LESSONS.map(([when,how,at])=>r(`“${when}”<br>${how}`,at,two(btn('Edit'),btn('Forget')))));
 const T={
  General:()=>g(r('Shortcut','Tap to talk, hold to push to talk, tap twice to type',pop('⌃⌥ Space')),r('Open at login','Starts again after you restart the Mac',sw(true,'Open at login')),r('Chimes',`When ${she()[0]} wakes, sleeps, asks or is stopped`,sw(true,'Chimes')))+pillRows()
-  +g(r('Version 1.4.0','Up to date. Checked 2 hours ago',btn('Check now'))),
+  +g(r('Version 1.4.1','Up to date. Checked 2 hours ago',btn('Check now'))),
  Profiles:()=>g(...Object.entries(P).map(([k,p])=>{const v=voice(p.v);return r(`<i class="dot" style="background:var(--c-${k})"></i>${p.n}`,`“${p.w}”. ${v.n}, ${about(v)}`,two(k===who?val('In use'):btn('Use',` data-use="${k}"`),btn('Edit')))}))
   +`<div class="acts" style="max-width:360px">${btn('New profile')}${btn('Import…')}<button class="b pop">Export</button></div>`
   +g(r('Let more than one answer','Each answers to its own name. This can wake them by mistake more often',sw(false,'Let more than one answer'))),
