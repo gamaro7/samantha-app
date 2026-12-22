@@ -100,6 +100,11 @@ private func trial(_ reply: FakeServer.Reply) async -> LocalTrial.Problem? {
         #expect(try JSONDecoder().decode(LocalModel.self, from: savedBefore) == model)
     }
 
+    @Test func aModelOnThisMacIsListedFirst() throws {
+        #expect(Connection.Provider.allCases == [.local, .claude, .deepSeek, .openAI])
+        #expect(try JSONDecoder().decode(Connection.self, from: Data(#"{"provider":"claude","isSmart":false}"#.utf8)) == Connection(.claude))
+    }
+
     @Test func theChosenModelIsSavedWithTheConnection() throws {
         let connection = Connection(.local, isSmart: true, local: model)
         #expect(try JSONDecoder().decode(Connection.self, from: JSONEncoder().encode(connection)) == connection)

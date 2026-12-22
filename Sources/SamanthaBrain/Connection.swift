@@ -19,7 +19,7 @@ public struct LocalModel: Codable, Equatable, Sendable {
 
 public struct Connection: Codable, Equatable, Sendable {
     public enum Provider: String, Codable, CaseIterable, Sendable {
-        case claude, deepSeek, openAI, local
+        case local, claude, deepSeek, openAI
     }
 
     public var provider: Provider
