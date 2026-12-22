@@ -47,6 +47,26 @@ public enum LocalTrial {
         return listed
     }
 
+    public static func billions(of model: LocalModel) async -> Double? {
+        await billions(of: model, events: EventStream(silence: 10))
+    }
+
+    static func billions(of model: LocalModel, events: EventStream) async -> Double? {
+        let root = model.server.lastPathComponent == "v1" ? model.server.deletingLastPathComponent() : model.server
+        var request = URLRequest(url: root.appending(path: "api/show"))
+        request.httpMethod = "POST"
+        request.httpBody = try? JSONSerialization.data(withJSONObject: ["model": model.name])
+        let reply = try? await events.check(request, failure: CompatibleBrain.failure)
+        let details = reply.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }?["details"] as? [String: Any]
+        return (details?["parameter_size"] as? String).flatMap(billions(in:)) ?? billions(in: model.name)
+    }
+
+    static func billions(in text: String) -> Double? {
+        text.matches(of: /(?:^|[^\d.])(\d+(?:\.\d+)?)([bBmM])(?![A-Za-z0-9])/).compactMap { match in
+            Double(match.output.1).map { "mM".contains(match.output.2) ? $0 / 1_000 : $0 }
+        }.max()
+    }
+
     @discardableResult
     public static func run(_ model: LocalModel) async throws -> Passed {
         _ = try await models(at: model.server)

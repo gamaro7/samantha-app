@@ -91,13 +91,19 @@ final class AISettings {
 
     func connect(server typed: String, model name: String) {
         guard let draft, !isChecking, let server = Self.address(typed), !name.isEmpty else { return }
-        let model = LocalModel(server: server, name: name)
+        var model = LocalModel(server: server, name: name)
         start { [self] in
             try await LocalTrial.run(model)
+            model.billions = await LocalTrial.billions(of: model)
             settings.set(try JSONEncoder().encode(model), forKey: Self.localKey)
             local = model
             take(Connection(.local, isSmart: draft.isSmart, local: model))
         }
+    }
+
+    func billions(of name: String, at typed: String) async -> Double? {
+        guard let server = Self.address(typed), !name.isEmpty else { return nil }
+        return await LocalTrial.billions(of: LocalModel(server: server, name: name))
     }
 
     private static func address(_ typed: String) -> URL? {
@@ -162,6 +168,17 @@ final class AISettings {
         case is BrainError: "It isn’t answering right now. Try again in a moment."
         default: "The key couldn’t be saved."
         }
+    }
+}
+
+extension LocalModel {
+    package static let strengths = "quick for chat and simple steps"
+
+    package static func note(_ billions: Double?) -> String? {
+        guard let billions, isSmall(billions) else { return nil }
+        let size = billions.formatted(.number.precision(.fractionLength(0...1)).locale(Locale(identifier: "en")))
+        let article = ["8", "11", "18"].contains(where: size.hasPrefix) ? "An" : "A"
+        return "\(article) \(size)B model is \(strengths). Longer tasks go best from about \(Int(baseline))B."
     }
 }
 

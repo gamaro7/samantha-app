@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import SamanthaBrain
 import SamanthaControl
 import SamanthaCore
 import SamanthaSession
@@ -14,6 +15,12 @@ private struct Folder: ~Copyable {
 }
 
 private let builtIn = BuiltInProfiles.folder
+
+@Test func aSmallerModelOnThisMacIsNotedGently() {
+    #expect(LocalModel.note(9.7) == "A 9.7B model is quick for chat and simple steps. Longer tasks go best from about 20B.")
+    #expect(LocalModel.note(8)?.hasPrefix("An 8B model") == true && LocalModel.note(11)?.hasPrefix("An 11B model") == true)
+    #expect(LocalModel.note(20) == nil && LocalModel.note(27.8) == nil && LocalModel.note(nil) == nil)
+}
 
 @MainActor @Suite struct PreferencesTests {
     private func read(_ text: String) -> Preferences.Values? { Preferences.read(Data(text.utf8)) }

@@ -80,6 +80,26 @@ private func trial(_ reply: FakeServer.Reply) async -> LocalTrial.Problem? {
         #expect(Connection(.local, local: model).brain(key: nil).firstWordWait == .seconds(120) && Connection(.deepSeek).brain(key: "k").firstWordWait == nil)
     }
 
+    @Test func aModelsSizeComesFromTheServerOrElseFromItsName() async {
+        let shown = FakeServer.Reply(chunks: [#"{"details":{"parameter_size":"27.8B"}}"#])
+        #expect(await LocalTrial.billions(of: model, events: server(shown)) == 27.8)
+        #expect(await LocalTrial.billions(of: model, events: server(.init(status: 404))) == 9)
+        #expect(await LocalTrial.billions(of: LocalModel(name: "phi4-mini"), events: server(.init(status: 404))) == nil)
+    }
+
+    @Test(arguments: [
+        ("qwen3.5:9b", 9.0), ("gemma4:e4b", 4), ("qwen3.5:35b-a3b", 35), ("Qwen3.5-9B-4bit", 9), ("gemma3:270m", 0.27), ("llama3.2-vision:11b", 11), ("9.7B", 9.7),
+    ])
+    func aSizeIsReadFromAName(name: String, billions: Double) {
+        #expect(LocalTrial.billions(in: name) == billions)
+    }
+
+    @Test func onlyAModelUnderTheBaselineIsSmall() throws {
+        #expect(LocalModel.isSmall(9.7) && !LocalModel.isSmall(20) && !LocalModel.isSmall(27.8) && !LocalModel.isSmall(nil))
+        let savedBefore = Data(#"{"server":"http://localhost:11434/v1","name":"seeing:9b"}"#.utf8)
+        #expect(try JSONDecoder().decode(LocalModel.self, from: savedBefore) == model)
+    }
+
     @Test func theChosenModelIsSavedWithTheConnection() throws {
         let connection = Connection(.local, isSmart: true, local: model)
         #expect(try JSONDecoder().decode(Connection.self, from: JSONEncoder().encode(connection)) == connection)

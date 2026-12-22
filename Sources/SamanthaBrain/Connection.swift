@@ -3,10 +3,14 @@ import Foundation
 public struct LocalModel: Codable, Equatable, Sendable {
     public var server: URL
     public var name: String
+    public var billions: Double?
 
-    public init(server: URL = Self.ollama, name: String) { (self.server, self.name) = (server, name) }
+    public init(server: URL = Self.ollama, name: String, billions: Double? = nil) { (self.server, self.name, self.billions) = (server, name, billions) }
 
     public static let ollama = URL(string: "http://localhost:11434/v1")!
+    public static let baseline = 20.0
+
+    public static func isSmall(_ billions: Double?) -> Bool { billions.map { $0 < baseline } ?? false }
 
     public var isCloud: Bool { name.hasSuffix("cloud") }
     public var host: String { server.host() ?? "" }

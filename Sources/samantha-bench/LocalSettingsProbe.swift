@@ -23,6 +23,9 @@ enum LocalSettingsProbe {
         _ = try await waitFor("\(model) in the model list", seconds: 20) {
             window.firstDescendant { $0.role == kAXPopUpButtonRole && ($0.text == model || $0.label == model) }
         }
+        let note = LocalModel.note(await LocalTrial.billions(of: LocalModel(name: model)))
+        let noted = try? await waitFor("the note on \(model)", seconds: 10) { texts(in: window).first { $0.contains("Longer tasks go best") } }
+        report("Settings notes a smaller model while it is chosen", noted == note, noted ?? "no note")
         let shown = texts(in: window), start = ContinuousClock.now
         try await press("Connect", in: window)
         let outcome = try await waitFor("the end of the check", seconds: 240) { () -> String? in
@@ -33,6 +36,8 @@ enum LocalSettingsProbe {
         let now = saved()
         report("Connect in Settings, AI saves \(model)", outcome == "connected" && now?.provider == .local && now?.local?.name == model,
                "\(Int(start.millisecondsToNow)) ms, \(outcome), in use: \(now.map { $0.local?.name ?? $0.provider.rawValue } ?? "none")")
+        let line = try? await waitFor("the line under On this Mac", seconds: 5) { texts(in: window).first { $0.hasPrefix(model) } }
+        report("The row says what a smaller model does best", line == (note == nil ? model : "\(model), \(LocalModel.strengths)"), line ?? "none")
         guard let before, before.provider != .local else { return }
         let use = try await waitFor("Use for \(before.provider.name)", seconds: 5) { button("Use", in: window, beside: before.provider.name) }
         _ = use.perform(kAXPressAction)

@@ -47,6 +47,7 @@ struct ProviderRow: View {
     @State private var key = ""
     @State private var server = LocalModel.ollama.absoluteString
     @State private var model = ""
+    @State private var billions: Double?
     @State private var confirmsRemoval = false
 
     private var isInUse: Bool { ai.connection?.provider == provider }
@@ -91,7 +92,8 @@ struct ProviderRow: View {
         guard isConnected else { return isLocal ? "Ollama, LM Studio or llama.cpp" : "Not connected" }
         guard isLocal else { return "Key saved on this Mac" }
         guard let local = ai.local else { return "" }
-        return local.staysOnThisMac ? local.name : "\(local.name), \(local.isCloud ? "in Ollama’s cloud" : "at \(local.host)")"
+        let place = local.staysOnThisMac ? nil : local.isCloud ? "in Ollama’s cloud" : "at \(local.host)"
+        return [local.name, place, LocalModel.isSmall(local.billions) ? LocalModel.strengths : nil].compactMap { $0 }.joined(separator: ", ")
     }
 
     @ViewBuilder private var buttons: some View {
@@ -152,6 +154,10 @@ struct ProviderRow: View {
         }
         .onChange(of: ai.localModels, initial: true) {
             if !ai.localModels.contains(model) { model = ai.localModels.first { $0 == ai.local?.name } ?? ai.localModels.first ?? "" }
+        }
+        .task(id: model) { billions = await ai.billions(of: model, at: server) }
+        if let note = LocalModel.note(billions) {
+            Text(note).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
 
