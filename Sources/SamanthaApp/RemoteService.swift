@@ -243,9 +243,10 @@ final class RemoteService {
     private func ask(_ question: Question, _ number: Int) async {
         let jpeg = await picture()
         if let jpeg, let visits { apply(visits.show(jpeg)) }
-        let text = [question.text, question.detail].compactMap { $0 }.joined(separator: "\n")
-        let step = Data(SHA256.hash(data: Data(text.utf8) + (jpeg ?? Data())))
-        guard let effects = visits?.ask(text, about: step, faceID: question.needsFaceID) else { return }
+        let words = [question.text, question.detail ?? "", question.no, question.yes].joined(separator: "\n")
+        let step = Data(SHA256.hash(data: Data(words.utf8) + (jpeg ?? Data())))
+        let asked = visits?.ask(question.text, detail: question.detail, choices: (question.no, question.yes), about: step, faceID: question.needsFaceID)
+        guard let effects = asked else { return }
         for case .send(_, let message) in effects { if let id = message.id { questions[id] = number } }
         apply(effects)
     }

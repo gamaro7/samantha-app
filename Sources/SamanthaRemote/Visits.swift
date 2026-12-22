@@ -10,6 +10,8 @@ public struct PhoneMessage: Codable, Equatable, Sendable {
 
     public var type: Kind
     public var text: String?
+    public var detail: String?
+    public var choices: [String]?
     public var name: String?
     public var id: String?
     public var yes: Bool?
@@ -170,12 +172,14 @@ public struct Visits: Sendable {
         return [.send(link, .init(.signedOut, text: "Signed out after 10 minutes without use.")), .close(link)] + closed(link)
     }
 
-    public mutating func ask(_ question: String, about step: Data, faceID: Bool, now: Date = .now) -> [Effect] {
+    public mutating func ask(_ question: String, detail: String? = nil, choices: (no: String, yes: String) = ("No", "Yes"), about step: Data, faceID: Bool, now: Date = .now) -> [Effect] {
         guard let link = visit, let device = visitor else { return [] }
         let id = UUID().uuidString
         questions[id] = step
         let challenge = faceID ? signIn.challenge(forStep: step, of: device, now: now).base64URL : nil
-        return [.send(link, .init(.question, text: question, id: id, faceID: faceID, challenge: challenge))]
+        var message = PhoneMessage(.question, text: question, id: id, faceID: faceID, challenge: challenge)
+        (message.detail, message.choices) = (detail, [choices.no, choices.yes])
+        return [.send(link, message)]
     }
 
     public func tell(_ message: PhoneMessage) -> [Effect] { visit.map { [.send($0, message)] } ?? [] }

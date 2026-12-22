@@ -101,7 +101,7 @@ enum RemoteBench {
                         times["asked"] = start.duration(to: clock.now)
                         apply(visits.tell(.init(.said, text: "You said: \(text)", name: "her")))
                         step = Data(text.utf8)
-                        apply(visits.ask("Delete “Budget.xlsx”?", about: step, faceID: true))
+                        apply(visits.ask("Delete “Budget.xlsx”?", detail: "From Documents, with its 3 versions", choices: (no: "Keep it", yes: "Delete"), about: step, faceID: true))
                     case .answer(_, let yes, let faceID):
                         times["answered"] = start.duration(to: clock.now)
                         answered = (yes, faceID)
@@ -134,7 +134,7 @@ enum RemoteBench {
                 try await when("document.getElementById('words')")
                 _ = try await phone.evaluate("(() => { document.getElementById('words').value = 'Open Safari'; document.getElementById('ask').requestSubmit(); return {} })()")
                 try await when("[...document.querySelectorAll('.chat .her')].some(p => p.textContent === 'You said: Open Safari')")
-                try await when("document.getElementById('yes')")
+                try await when("document.getElementById('yes')?.textContent === 'Delete' && document.getElementById('no')?.textContent === 'Keep it' && document.querySelector('.card q')?.textContent === 'From Documents, with its 3 versions'")
                 try await Task.sleep(for: .milliseconds(700))
                 if !shots.isEmpty {
                     _ = try await phone.command("Emulation.setDeviceMetricsOverride", ["width": 390, "height": 844, "deviceScaleFactor": 2, "mobile": true])

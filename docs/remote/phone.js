@@ -224,7 +224,7 @@
     const asked = document.getElementById('asked')
     if (!asked) return
     const shown = Date.now()
-    asked.innerHTML = `<div class="card"><b>${html(message.text)}</b>${message.faceID ? '<span class="hint">Your phone checks it’s you first.</span>' : ''}<div class="acts"><button class="b" id="no">No</button><button class="b go" id="yes">Yes</button></div><span class="hint" id="hint"></span></div>`
+    asked.innerHTML = `<div class="card"><b>${html(message.text)}</b>${message.detail ? `<q>${html(message.detail)}</q>` : ''}${message.faceID ? '<span class="hint">Your phone checks it’s you first.</span>' : ''}<div class="acts"><button class="b" id="no">${html(message.choices?.[0] ?? 'No')}</button><button class="b go" id="yes">${html(message.choices?.[1] ?? 'Yes')}</button></div><span class="hint" id="hint"></span></div>`
     const answer = async yes => {
       if (Date.now() - shown < 600) return
       asked.innerHTML = ''

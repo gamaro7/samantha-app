@@ -118,6 +118,19 @@ private let site = "example.github.io", origin = "https://example.github.io"
         #expect(visits.heard("9", text(PhoneMessage(.answer, id: third, yes: true))) == [.answer(third, yes: true, faceID: false)])
     }
 
+    @Test func aQuestionCarriesItsDetailAndItsOwnButtons() throws {
+        var visits = Visits(signIn: SignIn(origin: origin, site: site), version: "1.6.0", mac: "MacBook Pro")
+        var phone = SoftPasskey(site: site, origin: origin)
+        let device = try paired(&visits, phone)
+        _ = opened(&visits, device, &phone, as: "9")
+        let step = Data(SHA256.hash(data: Data("Send to Amy".utf8)))
+        guard case .send(_, let message) = visits.ask("Send this to Amy in Messages?", detail: "Running ten minutes late.", choices: (no: "Don’t send", yes: "Send"), about: step, faceID: false).first
+        else { throw SignIn.Problem.unknownChallenge }
+        #expect(message.text == "Send this to Amy in Messages?" && message.detail == "Running ten minutes late." && message.choices == ["Don’t send", "Send"])
+        guard case .send(_, let plain) = visits.ask("Open it?", about: step, faceID: false).first else { throw SignIn.Problem.unknownChallenge }
+        #expect(plain.detail == nil && plain.choices == ["No", "Yes"])
+    }
+
     @Test func forgettingThePhoneInUseEndsItsVisit() throws {
         var visits = Visits(signIn: SignIn(origin: origin, site: site), version: "1.6.0", mac: "MacBook Pro")
         var phone = SoftPasskey(site: site, origin: origin)

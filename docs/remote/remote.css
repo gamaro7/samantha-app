@@ -24,6 +24,7 @@ body{margin:0;background:var(--bg);color:var(--ink);overscroll-behavior:none}
 .ask .b{min-height:42px;padding:0 16px}
 .card{display:grid;gap:10px;background:var(--win);border-radius:14px;padding:12px;box-shadow:0 0 0 1px var(--line);flex:none}
 .card b{font-size:16px;text-wrap:balance}
+.card q{font-size:15px;color:var(--soft);white-space:pre-wrap;overflow-wrap:anywhere;max-height:40vh;overflow:auto}
 .card .acts{display:flex;gap:8px}
 .card .acts .b{flex:1;min-height:44px}
 .ptop{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}
