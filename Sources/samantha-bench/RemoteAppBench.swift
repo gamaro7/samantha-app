@@ -51,6 +51,7 @@ enum RemoteAppBench {
             try await phone.click("#screen")
             try await phone.when("document.querySelector('#chat img.shot')?.naturalWidth > 0")
         }
+        try await phone.shoot("app-screen-wide", to: shots, isWide: true)
         try await phone.shoot("app-screen", to: shots)
         try await timed("signs out, with the reason on the page") {
             try await phone.click("#out")

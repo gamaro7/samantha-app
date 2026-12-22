@@ -253,6 +253,10 @@
     }
   }
 
+  function focus() {
+    if (matchMedia('(hover: hover) and (pointer: fine)').matches) document.getElementById('words')?.focus()
+  }
+
   function talk() {
     show(`<div class="ptop"><button class="b" id="gear">Settings</button><button class="b" id="out">Sign Out</button></div>
       <div class="pill"><div class="top"><canvas data-l="speaking" aria-hidden="true"></canvas><div class="txt" id="said">${html(`I’m here, on ${state.mac}.`)}</div></div></div>
@@ -269,6 +273,7 @@
       skip: () => send({type: 'skip'}),
     })
     const words = document.getElementById('words')
+    focus()
     words.addEventListener('input', () => {
       document.getElementById('sendit').hidden = !words.value.trim()
       document.getElementById('mic').hidden = !!words.value.trim() || !navigator.mediaDevices
@@ -289,7 +294,7 @@
     const layer = document.getElementById('layer')
     if (!layer) return
     layer.hidden = pane === null
-    if (pane === null) return
+    if (pane === null) return focus()
     const top = (back, title) => `<div class="ptop"><button class="lnk" id="back">${back}</button><b>${html(title)}</b><span class="lnk"></span></div>`
     const list = `<div class="group list">${Object.entries(PANES).map(([name, icon]) => `<button data-pane="${name}">${ic(icon)}<span>${name}</span><span class="chev">›</span></button>`).join('')}</div>`
     const cut = (pane ?? '').indexOf('/'), paneName = cut < 0 ? pane : pane.slice(0, cut), group = cut < 0 ? '' : pane.slice(cut + 1)

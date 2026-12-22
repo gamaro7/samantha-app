@@ -55,3 +55,8 @@ body{margin:0;background:var(--bg);color:var(--ink);overscroll-behavior:none}
 .group>.para{display:grid;grid-template-columns:1fr;gap:8px}
 .para textarea{border:1px solid var(--fieldline);background:var(--field);color:var(--ink);border-radius:10px;padding:8px 10px;font:inherit;font-size:15px;resize:vertical}
 .group [aria-busy=true],.group :disabled{opacity:.45}
+@media (min-width:820px){
+#app{max-width:920px}
+.chat p{max-width:560px}
+.shot{width:auto;max-width:100%;max-height:72dvh;align-self:flex-start}
+}

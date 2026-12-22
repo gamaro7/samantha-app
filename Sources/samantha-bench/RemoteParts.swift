@@ -148,9 +148,9 @@ final class ChromePhone: @unchecked Sendable {
         }
     }
 
-    func shoot(_ name: String, to folder: String, isDark: Bool = false) async throws {
+    func shoot(_ name: String, to folder: String, isDark: Bool = false, isWide: Bool = false) async throws {
         guard !folder.isEmpty else { return }
-        _ = try await command("Emulation.setDeviceMetricsOverride", ["width": 390, "height": 844, "deviceScaleFactor": 2, "mobile": true])
+        _ = try await command("Emulation.setDeviceMetricsOverride", ["width": isWide ? 1_280 : 390, "height": isWide ? 800 : 844, "deviceScaleFactor": 2, "mobile": !isWide])
         _ = try await command("Emulation.setEmulatedMedia", ["features": [["name": "prefers-color-scheme", "value": isDark ? "dark" : "light"]]])
         try await Task.sleep(for: .milliseconds(500))
         let shot = try await command("Page.captureScreenshot", ["format": "png"])

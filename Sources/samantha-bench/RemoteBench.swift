@@ -175,7 +175,7 @@ enum RemoteBench {
                 }
             }
             defer { pump.cancel() }
-            func shoot(_ name: String) async throws { try await phone.shoot("\(name)-\(round)", to: shots, isDark: round % 2 == 0) }
+            func shoot(_ name: String, isWide: Bool = false) async throws { try await phone.shoot("\(name)-\(round)", to: shots, isDark: round % 2 == 0, isWide: isWide) }
             var phoneCode = ""
             do {
                 try await phone.when("document.getElementById('make')")
@@ -201,6 +201,7 @@ enum RemoteBench {
                 try await phone.when("[...document.querySelectorAll('.chat .her')].some(p => p.textContent === 'You said: Open Safari')")
                 try await phone.when("document.getElementById('yes')?.textContent === 'Delete' && document.getElementById('no')?.textContent === 'Keep it' && document.querySelector('.card q')?.textContent === 'From Documents, with its 3 versions'")
                 try await Task.sleep(for: .milliseconds(700))
+                try await shoot("talk-wide", isWide: true)
                 try await shoot("talk")
                 _ = try await phone.evaluate("(() => { document.getElementById('yes').click(); return {} })()")
                 for _ in 0..<100 where answered == nil { try await Task.sleep(for: .milliseconds(100)) }
