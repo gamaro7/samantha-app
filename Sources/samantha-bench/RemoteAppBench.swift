@@ -32,13 +32,18 @@ enum RemoteAppBench {
         }
         let trial = try copy(of: built)
         defer { endAll(in: trial) }
-        let app = try await launch(trial, home: home), pid = app.processIdentifier
+        var app = try await launch(trial, home: home), pid = app.processIdentifier
 
         try await signIn(phone)
+        try await timed("ready, after the page said she wasn't") {
+            try await phone.when("document.getElementById('words').disabled && document.getElementById('said').textContent.includes('getting ready')", seconds: 5)
+            try await phone.shoot("app-waiting", to: shots)
+            try await ready(phone)
+        }
         report("remote app: Remote keeps the Mac from sleeping by itself", isKeptAwake, "")
         try await phone.click("#gear")
         var rows: [String] = []
-        for pane in ["General", "Voice", "Control", "Privacy", "Profiles", "Remote"] {
+        for pane in ["General", "AI", "Voice", "Control", "Privacy", "Profiles", "Remote"] {
             try await phone.click("[data-pane=\(pane)]")
             try await phone.when("document.querySelectorAll('#layer .group > *').length > 0")
             try await phone.shoot("app-\(pane.lowercased())", to: shots)
@@ -61,12 +66,18 @@ enum RemoteAppBench {
         }
         try await signIn(phone)
         report("remote app: nothing asked", !ScreenLock.isLocked && CoverBench.coverWindows(of: pid) == 0, "no cover, and the Mac stays unlocked")
-        guard password != nil else { return try await turnOff(phone) }
+        guard password != nil else {
+            try await quit(app, phone)
+            app = try await launch(trial, home: home)
+            try await signIn(phone)
+            return try await turnOff(phone)
+        }
 
-        try await ready(phone)
+        try await timed("a typed question answered") { try await ask(phone) }
         report("remote app: covered from the first request", CoverBench.coverWindows(of: pid) > 0, "\(CoverBench.coverWindows(of: pid)) windows")
         try await phone.shoot("app-asked", to: shots)
         report("remote app: her voice plays on the phone", try await phone.evaluate("({n: window.starts})")["n"] as? Int ?? 0 > 0, "")
+        try await restartVoice(phone, of: trial)
         try await timed("Chimes turned on from the phone's settings") {
             try await phone.click("#gear")
             try await phone.click("[data-pane=General]")
@@ -109,7 +120,8 @@ enum RemoteAppBench {
             try await phone.when("!document.getElementById('locked')", seconds: 60)
             guard !ScreenLock.isLocked, CoverBench.coverWindows(of: pid) > 0 else { throw BenchError("the Mac isn't unlocked under the cover") }
         }
-        try await leave(phone, pid)
+        try await quit(app, phone)
+        report("remote app: quit under the cover", ScreenLock.isLocked && CoverBench.coverWindows(of: pid) == 0, ScreenLock.isLocked ? "the Mac is locked" : "the Mac is NOT locked")
     }
 
     private static func pair(_ built: URL, page: String, host: String, sealer: Sealer, folder: URL, voice: URL, phones: URL) async throws -> ChromePhone {
@@ -170,14 +182,29 @@ enum RemoteAppBench {
     }
 
     private static func ready(_ phone: ChromePhone) async throws {
-        try await timed("a typed question answered, once her models loaded") {
-            for _ in 0..<30 {
-                _ = try await phone.evaluate("(() => { document.getElementById('chat').innerHTML = ''; document.getElementById('words').value = '\(question)'; document.getElementById('ask').requestSubmit(); return {} })()")
-                try await phone.when("[...document.querySelectorAll('.chat .her, .chat .step')].length > 0", seconds: 60)
-                if try await phone.evaluate("({isNotReady: document.getElementById('chat').innerText.includes('Not ready yet')})")["isNotReady"] as? Bool != true { break }
-                try await Task.sleep(for: .seconds(5))
-            }
-            try await phone.when("[...document.querySelectorAll('.chat .her')].some(p => p.textContent.includes('\(answer)'))", seconds: 60)
+        try await phone.when("document.getElementById('words')?.disabled === false", seconds: 120)
+    }
+
+    private static func ask(_ phone: ChromePhone) async throws {
+        _ = try await phone.evaluate("(() => { document.getElementById('chat').innerHTML = ''; document.getElementById('words').value = '\(question)'; document.getElementById('ask').requestSubmit(); return {} })()")
+        try await phone.when("[...document.querySelectorAll('.chat .her')].some(p => p.textContent.includes('\(answer)'))", seconds: 60)
+    }
+
+    private static func quit(_ app: NSRunningApplication, _ phone: ChromePhone) async throws {
+        try await timed("she is quit during the visit, with the reason on the page") {
+            app.terminate()
+            try await phone.when("document.body.innerText.includes('was closed on your Mac.')", seconds: 5)
+        }
+        for _ in 0..<300 where !app.isTerminated { try await Task.sleep(for: .milliseconds(100)) }
+        guard app.isTerminated else { throw BenchError("Samantha didn't quit") }
+    }
+
+    private static func restartVoice(_ phone: ChromePhone, of trial: URL) async throws {
+        try await timed("her voice program killed, and she speaks again") {
+            for pid in shell("/usr/bin/pgrep", ["-f", "\(trial.lastPathComponent)/Contents/MacOS/samantha-voice"]).split(separator: "\n").compactMap({ Int32($0) }) { kill(pid, SIGKILL) }
+            _ = try await phone.evaluate("(() => { window.starts = 0; return {} })()")
+            try await ask(phone)
+            try await phone.when("window.starts > 0", seconds: 90)
         }
     }
 

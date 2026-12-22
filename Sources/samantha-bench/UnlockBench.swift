@@ -14,18 +14,32 @@ enum UnlockBench {
         let folder = URL.temporaryDirectory.appending(path: "samantha-unlock-\(UUID().uuidString)", directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: folder) }
         let password = MacPassword(sealer: Sealer(folder: folder), file: folder.appending(path: "MacPassword"))
-        let app = options.string("app", "")
-        guard let typed = askForPassword(minutes: app.isEmpty ? 1 : 6) else { throw BenchError("No password was given, so nothing was locked") }
-        try await password.save(typed)
+        let app = options.string("app", ""), visits = app.isEmpty ? 0 : options.int("visits", 1)
+        let typed = try await savedPassword(in: password, minutes: 1 + 4 * visits)
         try await rounds(runs, asleep: asleep, password)
-        guard !app.isEmpty else { return }
         defer { endAll(in: folder) }
-        do {
-            try await RemoteAppBench.run(URL(fileURLWithPath: app), folder: folder.appending(path: "app"), password: typed, shots: options.string("shots", ""))
-        } catch { report("remote app", false, "\(error)") }
-        guard ScreenLock.isLocked, options.string("stay", "") != "locked" else { return }
-        let outcome = await Computer().unlock(typed, isCheckedByFaceID: true)
-        report("unlocked again at the end", !ScreenLock.isLocked, "\(outcome)")
+        for visit in 0..<visits {
+            print("visit \(visit + 1) of \(visits)")
+            do {
+                try await RemoteAppBench.run(URL(fileURLWithPath: app), folder: folder.appending(path: "app-\(visit + 1)"), password: typed, shots: options.string("shots", ""))
+            } catch { report("remote app", false, "\(error)") }
+            guard ScreenLock.isLocked, visit + 1 < visits || options.string("stay", "") != "locked" else { continue }
+            let outcome = await Computer().unlock(typed, isCheckedByFaceID: true)
+            report("unlocked again after the visit", !ScreenLock.isLocked, "\(outcome)")
+        }
+    }
+
+    private static func savedPassword(in password: MacPassword, minutes: Int) async throws -> String {
+        var problem = ""
+        while true {
+            guard let typed = askForPassword(minutes: minutes, problem: problem) else { throw BenchError("No password was given, so nothing was locked") }
+            do { try await password.save(typed) } catch {
+                guard error == .wrong else { throw error }
+                problem = "That isn’t this Mac’s password. "
+                continue
+            }
+            return typed
+        }
     }
 
     private static func rounds(_ runs: Int, asleep: Int, _ password: MacPassword) async throws {
@@ -58,10 +72,10 @@ enum UnlockBench {
         report("unlock: \(failed) rounds failed", failed == 0, "\(runs) rounds, \(asleep) with the display asleep")
     }
 
-    private static func askForPassword(minutes: Int) -> String? {
+    private static func askForPassword(minutes: Int, problem: String) -> String? {
         let alert = NSAlert(), field = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
         alert.messageText = "This test locks and unlocks this Mac"
-        alert.informativeText = "Type this Mac’s password. It is checked here, sealed for this test and deleted at its end. Then leave the Mac alone for about \(minutes == 1 ? "a minute" : "\(minutes) minutes")."
+        alert.informativeText = "\(problem)Type this Mac’s password. It is checked here, sealed for this test and deleted at its end. Then leave the Mac alone for about \(minutes == 1 ? "a minute" : "\(minutes) minutes")."
         alert.accessoryView = field
         alert.addButton(withTitle: "Start")
         alert.addButton(withTitle: "Cancel")
