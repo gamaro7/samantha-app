@@ -31,7 +31,7 @@ public struct PhoneMirror: Sendable {
             if status.isMuted { ("muted", "Muted") } else {
                 switch status.state {
                 case .asleep: ("paused", "Asleep")
-                case .listening: ("listening", status.heard.text.isEmpty ? "Listening" : status.heard.text)
+                case .listening: ("listening", status.heard.text.isEmpty ? "Listening" : status.heard.settled.joined(separator: " "))
                 case .thinking: ("thinking", "Thinking")
                 case .acting: ("acting", status.doing.isEmpty ? "Working" : status.doing)
                 case .speaking: ("speaking", status.saying)
@@ -39,6 +39,8 @@ public struct PhoneMirror: Sendable {
                 case .paused: ("paused", "Paused")
                 }
             }
-        return .init(.state, text: text, name: look)
+        var line = PhoneMessage(.state, text: text, name: look)
+        if !status.isMuted, status.state == .listening, !status.heard.changing.isEmpty { line.detail = status.heard.changing.joined(separator: " ") }
+        return line
     }
 }

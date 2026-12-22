@@ -168,7 +168,7 @@
         return signIn(message.text)
       }
       case 'problem': return show(center('That didn’t work', message.text ?? '', button('again', 'Try again')), {again: () => location.reload()})
-      case 'state': return head(message.name ?? 'speaking', message.text ?? '')
+      case 'state': return head(message.name ?? 'speaking', message.text ?? '', message.detail ?? '')
       case 'said': return say(message.name ?? 'her', message.text ?? '')
       case 'question': return question(message)
       case 'settings': state.settings = message.settings ?? []; return editing() || settings(state.pane)
@@ -404,10 +404,16 @@
     tracks.forEach(track => track.stop())
   }
 
-  function head(look, text) {
+  function head(look, text, changing = '') {
     const canvas = app.querySelector('.pill canvas'), said = document.getElementById('said')
     if (canvas) canvas.dataset.l = look
-    if (said) said.textContent = text
+    if (!said) return
+    said.textContent = text
+    if (!changing) return
+    const unsure = document.createElement('span')
+    unsure.className = 'un'
+    unsure.textContent = (text ? ' ' : '') + changing
+    said.append(unsure)
   }
 
   function say(who, text) {

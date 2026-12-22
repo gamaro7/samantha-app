@@ -293,6 +293,7 @@ package final class AppModel {
                 case .finished(let text, _):
                     log.info("Heard \(text, privacy: .private)")
                     phoneEars.ended()
+                    if place == .phone { await self?.remote.echo(text) }
                 case .nothing:
                     log.info("Heard nothing")
                     phoneEars.ended()

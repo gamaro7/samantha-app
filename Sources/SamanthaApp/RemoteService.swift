@@ -267,9 +267,11 @@ final class RemoteService {
         }
     }
 
+    func echo(_ words: String) { apply(visits?.tell(.init(.said, text: words, name: "you")) ?? []) }
+
     private func change(_ id: String, to wanted: String) async {
         guard let words = await settings().first(where: { $0.id == id })?.request(wanted) else { return }
-        apply(visits?.tell(.init(.said, text: words, name: "you")) ?? [])
+        echo(words)
         fromPhone(words)
     }
 
@@ -277,7 +279,7 @@ final class RemoteService {
         let rows = await settings().filter { $0.group == group }
         let changes = fields.sorted { $0.key < $1.key }.compactMap { label, wanted in rows.first { $0.label == label }.map { ($0, wanted) } }
         guard changes.count == fields.count, let words = PhoneSetting.edit(group, changes) else { return }
-        apply(visits?.tell(.init(.said, text: words, name: "you")) ?? [])
+        echo(words)
         fromPhone(words)
     }
 

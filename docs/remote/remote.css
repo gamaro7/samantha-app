@@ -3,6 +3,7 @@ html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);overscroll-behavior:none}
 #app{box-sizing:border-box;height:100dvh;max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:12px;padding:max(12px,env(safe-area-inset-top)) 14px max(16px,env(safe-area-inset-bottom))}
 #app>.pill{max-width:none;width:100%;flex:none}
+#said .un{opacity:.5}
 .mid2{flex:1;display:grid;align-content:center;justify-items:center;text-align:center;gap:12px;padding:0 10px}
 .mid2 canvas{width:132px;height:60px;border-radius:16px;background:var(--acc);color:#fff}
 .mid2 h3{font-size:21px;margin:0;text-wrap:balance}

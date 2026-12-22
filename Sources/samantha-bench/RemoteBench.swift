@@ -219,6 +219,10 @@ enum RemoteBench {
                 try await click("#back")
                 try await click("#mic")
                 try await when("document.getElementById('rec')?.hidden === false")
+                var live = PhoneMessage(.state, text: "Find trains to Florence", name: "listening")
+                live.detail = "on fri"
+                apply(visits.tell(live))
+                try await when("document.getElementById('said')?.textContent === 'Find trains to Florence on fri' && document.querySelector('#said .un')?.textContent === ' on fri' && getComputedStyle(document.querySelector('#said .un')).opacity === '0.5'")
                 try await Task.sleep(for: .seconds(4))
                 try await shoot("talking")
                 try await click("#mic")
@@ -245,7 +249,7 @@ enum RemoteBench {
             let heard = played.map(\.id), endedAt = Dictionary(played.map { ($0.id, $0.at) }) { first, _ in first }
             func late(_ id: Int, from sent: Int, length: Double) -> Duration? { endedAt[id].flatMap { end in sentAt[sent].map { $0.duration(to: end) - .seconds(length) } } }
             let firstStart = late(1, from: 1, length: pieceSeconds), lastLate = late(3, from: 1, length: 3 * pieceSeconds), heldExtra = late(5, from: 5, length: pieceSeconds)
-            let passed = seconds >= 3.5 && loudest > 0.05 && sound.afterOff == 0
+            let passed = log.count == 1 && seconds >= 3.5 && loudest > 0.05 && sound.afterOff == 0
                 && heard == [1, 2, 3, 5, 6] && firstStart.map { $0 < .milliseconds(500) } == true && heldExtra.map { $0 > .milliseconds(900) && $0 < .milliseconds(1_500) } == true
                 && log.first == "code \(phoneCode) from Chrome on Mac" && answered?.yes == true && answered?.faceID == true && visits.signIn.devices.count == 1
                 && changes == ["General/Chimes to Off", "Control/Ask before to Every action", "Control/Apps she never looks at to Mail", "Jarvis: Calls you to Tony, Voice to Lewis, British"]

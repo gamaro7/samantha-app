@@ -21,6 +21,18 @@ import Testing
         #expect(mirror.follow(status).line == .init(.state, text: "Muted", name: "muted"))
     }
 
+    @Test func thePhoneSeesWhatSheHearsWithTheUnsureWordsApart() {
+        var mirror = PhoneMirror(), status = Session.Status(profile: profile)
+        status.state = .listening
+        #expect(mirror.follow(status).line == .init(.state, text: "Listening", name: "listening"))
+        status.heard = LiveText(settled: ["And", "move", "the", "dentist"], changing: ["to", "fri"])
+        var unsure = PhoneMessage(.state, text: "And move the dentist", name: "listening")
+        unsure.detail = "to fri"
+        #expect(mirror.follow(status).line == unsure)
+        status.heard = LiveText(settled: ["And", "move", "the", "dentist", "to", "Friday"], changing: [])
+        #expect(mirror.follow(status).line == .init(.state, text: "And move the dentist to Friday", name: "listening"))
+    }
+
     @Test func eachQuestionGoesToThePhoneOnce() {
         var mirror = PhoneMirror(), status = Session.Status(profile: profile)
         status.state = .needsYou
