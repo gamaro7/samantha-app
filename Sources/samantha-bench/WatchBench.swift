@@ -20,8 +20,6 @@ enum WatchBench {
 
     static let ways: [WatchReading] = [.every(1), .every(2), .every(5), .told(lost: 0, net: nil), .told(lost: 0, net: 10)]
 
-    static var isLocked: Bool { (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool ?? false }
-
     static func run(_ options: Options) async throws {
         guard Computer.isAllowed else {
             throw BenchError("Accessibility isn't allowed for SamanthaBench. Turn it on in System Settings, Privacy & Security, Accessibility")
@@ -29,7 +27,7 @@ enum WatchBench {
         guard let fixture = Bundle.main.url(forResource: "FixtureApp", withExtension: "app") else {
             throw BenchError("Run this from dist/SamanthaBench.app, made by `make bench-app`")
         }
-        guard !isLocked else {
+        guard !ScreenLock.isLocked else {
             throw BenchError("The screen is locked. While it is, every app's window list holds only stand-ins with no contents, so there is nothing to read. Unlock it and run again")
         }
         let minutes = Double(options.int("minutes", 24)), seed = UInt64(options.int("seed", 1)), scale = max(0.2, minutes / 24)
@@ -352,7 +350,7 @@ final class LiveWindow {
 
     private func read() -> WatchState {
         guard !app.isTerminated else { return .quit }
-        guard !WatchBench.isLocked else {
+        guard !ScreenLock.isLocked else {
             lockedAt = lockedAt ?? now
             return .busy
         }

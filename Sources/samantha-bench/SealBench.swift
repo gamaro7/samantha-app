@@ -1,5 +1,5 @@
-import CoreGraphics
 import Foundation
+import SamanthaControl
 import SamanthaCore
 
 enum SealBench {
@@ -21,7 +21,7 @@ enum SealBench {
         guard wait > 0 else { return }
         let end = clock.now + .seconds(wait)
         while clock.now < end {
-            let locked = (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool == true
+            let locked = ScreenLock.isLocked
             print("\(Date().formatted(date: .omitted, time: .standard))  \(locked ? "locked  " : "unlocked")  \(sealer.open(sealed, for: "bench") == secret ? "opened" : "FAILED")")
             Thread.sleep(forTimeInterval: 2)
         }
