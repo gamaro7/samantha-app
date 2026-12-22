@@ -12,6 +12,7 @@ extension SettingsPane: Identifiable {
         case .voice: "waveform"
         case .ai: "sparkles"
         case .control: "cursorarrow.click"
+        case .remote: "iphone"
         case .learned: "lightbulb"
         case .permissions: "lock.shield"
         case .privacy: "hand.raised"
@@ -65,6 +66,7 @@ struct SettingsView: View {
                 case .voice: VoicePane(model: model, preferences: model.preferences)
                 case .ai: AIPane(ai: model.ai, spent: model.spent)
                 case .control: ControlPane(preferences: model.preferences, pronouns: model.status.profile.pronouns)
+                case .remote: RemotePane(preferences: model.preferences, remote: model.remote, name: model.status.profile.name)
                 case .learned: LearnedPane(model: model, preferences: model.preferences)
                 case .permissions: PermissionList(model: model, bringForward: place.bringForward, isInSettings: true)
                 case .privacy: PrivacyPane(model: model, preferences: model.preferences)

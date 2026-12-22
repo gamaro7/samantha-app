@@ -8,6 +8,7 @@ public enum HelperWire {
     }
 
     public struct Message: Codable, Equatable, Sendable {
+        public static let picture: UInt8 = 1
         public let link: String
         public var text: String?
         public var kind: UInt8?

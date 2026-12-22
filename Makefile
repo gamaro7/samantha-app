@@ -14,11 +14,15 @@ REPOSITORY := $(shell git remote get-url origin 2>/dev/null | sed -nE 's,.*githu
 app:
 	swift build -c $(CONFIG) --product Samantha
 	swift build -c $(CONFIG) --product samantha-voice
+	swift build -c $(CONFIG) --product samantha-remote
 	rm -rf $(APP)
-	mkdir -p $(APP)/Contents/MacOS $(APP)/Contents/Resources/Profiles
+	mkdir -p $(APP)/Contents/MacOS $(APP)/Contents/Resources/Profiles $(APP)/Contents/Resources/Remote
 	cp "$$(swift build -c $(CONFIG) --show-bin-path)/Samantha" $(APP)/Contents/MacOS/Samantha
 	cp "$$(swift build -c $(CONFIG) --show-bin-path)/samantha-voice" $(APP)/Contents/MacOS/samantha-voice
 	codesign --force --options runtime --sign "$(SIGN_ID)" $(APP)/Contents/MacOS/samantha-voice
+	cp "$$(swift build -c $(CONFIG) --show-bin-path)/samantha-remote" $(APP)/Contents/MacOS/samantha-remote
+	codesign --force --options runtime --entitlements Support/Remote.entitlements --sign "$(SIGN_ID)" $(APP)/Contents/MacOS/samantha-remote
+	cp docs/remote/link.js Support/remote-helper.js $(APP)/Contents/Resources/Remote/
 	cp Support/Info.plist $(APP)/Contents/Info.plist
 	@[ -z "$(VERSION)" ] || plutil -replace CFBundleShortVersionString -string "$(VERSION)" $(APP)/Contents/Info.plist
 	@[ -z "$(REPOSITORY)" ] || plutil -insert SamanthaRepository -string "$(REPOSITORY)" $(APP)/Contents/Info.plist

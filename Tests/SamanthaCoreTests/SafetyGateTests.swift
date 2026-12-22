@@ -580,6 +580,21 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect(gate.decide(.press(control: 1), c) == .allow)
     }
 
+    @Test func aNewPhoneIsPairedOnlyAtTheMac() {
+        var c = context(.ai, "Pair a new phone in your remote settings", app: "Samantha", on: button("Pair a phone…"))
+        (c.isOwn, c.window) = (true, "Remote")
+        #expect(gate.decide(.press(control: 1), c) == .allow)
+        c.place = .phone
+        #expect(gate.decide(.press(control: 1), c) == .refuse("that can only be changed at the Mac"))
+        #expect(press(button("Pair"), c) == .refuse("that can only be changed at the Mac"))
+        var off = context(.ai, "Turn off remote and forget the Android phone in your remote settings", app: "Samantha", on: Target("switch", "Remote"))
+        (off.isOwn, off.window, off.place) = (true, "Remote", .phone)
+        #expect(gate.decide(.press(control: 1), off) == .allow)
+        #expect(press(button("Forget", nearby: "Chrome on Android"), off) == .allow)
+        c.window = "Control"
+        #expect(press(button("Pair a phone…"), c) == .allow)
+    }
+
     @Test func fromThePhoneTheWorstAndCommandsNeedFaceID() {
         let phone: ActionContext = {
             var c = context(.ai, "Tidy my downloads", app: "Finder", on: button("Delete"))

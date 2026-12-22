@@ -1,0 +1,234 @@
+import AppKit
+import CryptoKit
+import LocalAuthentication
+import SamanthaControl
+import SamanthaCore
+import SamanthaRemote
+import SamanthaSession
+import os
+
+@MainActor
+@Observable
+final class RemoteService {
+    enum Pairing: Equatable {
+        case idle
+        case showing(URL, until: Date)
+        case confirming(name: String, code: String)
+    }
+
+    static let page: URL? = Updates.repository.flatMap { repository in
+        let parts = repository.split(separator: "/")
+        return URL(string: "https://\(parts[0].lowercased()).github.io/\(parts[1])/remote/")
+    }
+
+    private(set) var pairing = Pairing.idle
+    private(set) var devices: [PairedDevice] = []
+    private(set) var visitor: UUID?
+    private(set) var problem: String?
+
+    @ObservationIgnored var session: () -> Session? = { nil }
+    @ObservationIgnored var status: () -> Session.Status? = { nil }
+    @ObservationIgnored var hidden: () -> Set<String> = { [] }
+    @ObservationIgnored var turnOff: () -> Void = {}
+    @ObservationIgnored var showPane: () -> Void = {}
+
+    @ObservationIgnored private var visits: Visits?
+    @ObservationIgnored private var mirror = PhoneMirror()
+    @ObservationIgnored private var helper: Process?
+    @ObservationIgnored private var input: FileHandle?
+    @ObservationIgnored private var ticker: Task<Void, Never>?
+    @ObservationIgnored private var questions: [String: Int] = [:]
+    @ObservationIgnored private var showsScreen = false
+    @ObservationIgnored private var lastPicture = Date.distantPast
+    @ObservationIgnored private let sealer = Sealer()
+    @ObservationIgnored private let log = Logger(subsystem: Samantha.identifier, category: "remote")
+
+    init() { devices = Self.signIn()?.devices ?? [] }
+
+    var isRunning: Bool { helper != nil }
+
+    func start() {
+        guard helper == nil else { return }
+        guard let signIn = Self.signIn(), let executable = Bundle.main.url(forAuxiliaryExecutable: "samantha-remote"), let script = Self.script() else {
+            problem = "Remote isn’t part of this copy of Samantha."
+            return
+        }
+        visits = Visits(signIn: signIn, version: Updates.current, mac: Host.current().localizedName ?? "this Mac")
+        let process = Process(), toHelper = Pipe(), fromHelper = Pipe()
+        process.executableURL = executable
+        process.standardInput = toHelper
+        process.standardOutput = fromHelper
+        process.terminationHandler = { [weak self] _ in Task { @MainActor in self?.ended(process) } }
+        do { try process.run() } catch {
+            problem = "Remote couldn’t start."
+            return
+        }
+        (helper, input, problem) = (process, toHelper.fileHandleForWriting, nil)
+        let reading = fromHelper.fileHandleForReading
+        Task.detached { [weak self] in
+            for try await line in reading.bytes.lines {
+                guard let event = try? JSONDecoder().decode(HelperWire.Event.self, from: Data(line.utf8)) else { continue }
+                await self?.received(event)
+            }
+        }
+        send(.init(load: script))
+        listen()
+        ticker = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(5))
+                self?.tick()
+            }
+        }
+        log.notice("Remote started")
+    }
+
+    func stop() {
+        ticker?.cancel()
+        let process = helper
+        (helper, input, ticker, visits, visitor, pairing, showsScreen) = (nil, nil, nil, nil, nil, .idle, false)
+        process?.terminate()
+        questions = [:]
+    }
+
+    static let isSupported = ProcessInfo.processInfo.isOperatingSystemAtLeast(.init(majorVersion: 26, minorVersion: 0, patchVersion: 0))
+
+    func pairPhone(confirmed: Bool = false) async {
+        guard visits != nil, let page = Self.page else { return }
+        if !confirmed { guard await Self.ownerConfirms("pair a phone") else { return } }
+        guard let secret = visits?.invite() else { return }
+        let until = Date.now + SignIn.invitationLife
+        pairing = .showing(URL(string: page.absoluteString + "#pair=" + secret.base64URL) ?? page, until: until)
+        listen()
+    }
+
+    func cancelPairing() { apply(visits?.decline() ?? []) }
+
+    func confirm(_ yes: Bool) {
+        guard case .confirming = pairing else { return }
+        apply(yes ? visits?.pair(sealer: sealer) ?? [] : visits?.decline() ?? [])
+        pairing = .idle
+    }
+
+    func forget(_ device: UUID) {
+        if visits != nil { return apply(visits?.forget(device) ?? []) }
+        guard var signIn = Self.signIn() else { return }
+        signIn.forget(device)
+        try? signIn.save(to: SignIn.file)
+        devices = signIn.devices
+    }
+
+    func follow(_ status: Session.Status) {
+        guard visitor != nil, let visits else { return }
+        let (line, question) = mirror.follow(status)
+        if let line { apply(visits.tell(line)) }
+        if let question { Task { await ask(question.0, question.number) } }
+        if showsScreen, status.state == .acting, Date.now.timeIntervalSince(lastPicture) > 1 { Task { await showScreen() } }
+    }
+
+    func record(_ moment: Moment) {
+        guard visitor != nil, let visits, let said = PhoneMirror.said(moment) else { return }
+        apply(visits.tell(said))
+        if showsScreen, moment.kind == .did { Task { await showScreen() } }
+    }
+
+    static func ownerConfirms(_ reason: String) async -> Bool {
+        (try? await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)) == true
+    }
+
+    private static func signIn() -> SignIn? {
+        guard let site = page?.host() else { return nil }
+        return SignIn(from: SignIn.file, origin: "https://\(site)", site: site)
+    }
+
+    private static func script() -> String? {
+        let files = ["link", "remote-helper"].compactMap { Bundle.main.url(forResource: $0, withExtension: "js", subdirectory: "Remote") }
+        let parts = files.compactMap { try? String(contentsOf: $0, encoding: .utf8) }
+        return parts.count == 2 ? parts.joined(separator: "\n") : nil
+    }
+
+    private func ended(_ process: Process) {
+        guard helper === process else { return }
+        log.error("Remote's helper stopped")
+        stop()
+        problem = "Remote stopped. Turn it off and on again."
+    }
+
+    private func received(_ event: HelperWire.Event) { apply(visits?.received(event) ?? []) }
+
+    private func tick() {
+        apply(visits?.tick() ?? [])
+        if case .showing(_, let until) = pairing, until < .now {
+            pairing = .idle
+            listen()
+        }
+    }
+
+    private func listen() { apply([.rooms]) }
+
+    private func send(_ command: HelperWire.Command) {
+        guard var line = try? JSONEncoder().encode(command) else { return }
+        line.append(0x0A)
+        try? input?.write(contentsOf: line)
+    }
+
+    private func apply(_ effects: [Visits.Effect]) {
+        for effect in effects {
+            if let command = visits?.command(for: effect, sealer: sealer) {
+                send(command)
+                continue
+            }
+            switch effect {
+            case .save:
+                try? visits?.signIn.save(to: SignIn.file)
+                devices = visits?.signIn.devices ?? devices
+            case .offered(let pending):
+                pairing = .confirming(name: pending.name, code: pending.code)
+                showPane()
+            case .paired: devices = visits?.signIn.devices ?? devices
+            case .visit(let device):
+                visitor = device
+                mirror = PhoneMirror()
+                if let status = status() { follow(status) }
+            case .left(let device):
+                if visitor == device { (visitor, showsScreen) = (nil, false) }
+            case .ask(let text):
+                guard let session = session() else {
+                    apply(visits?.tell(.init(.said, text: "Not ready yet. Try again in a moment.", name: "step")) ?? [])
+                    continue
+                }
+                Task { await session.fromPhone(text) }
+            case .answer(let id, let yes, let faceID):
+                guard let number = questions.removeValue(forKey: id) else { continue }
+                Task { await session()?.answerFromPhone(yes, to: number, faceID: faceID) }
+            case .stop: Task { await session()?.stop() }
+            case .skip: Task { await session()?.skipping() }
+            case .screen(let on):
+                showsScreen = on
+                if on { Task { await showScreen() } }
+            case .remoteOff: turnOff()
+            case .send, .picture, .close, .trust, .rooms: continue
+            }
+        }
+    }
+
+    private func picture() async -> Data? {
+        guard ScreenCapture.isAllowed else { return nil }
+        lastPicture = .now
+        return try? await ScreenCapture.picture(hidden: hidden())
+    }
+
+    private func showScreen() async {
+        guard let jpeg = await picture(), let visits else { return }
+        apply(visits.show(jpeg))
+    }
+
+    private func ask(_ question: Question, _ number: Int) async {
+        let jpeg = await picture()
+        if let jpeg, let visits { apply(visits.show(jpeg)) }
+        let text = [question.text, question.detail].compactMap { $0 }.joined(separator: "\n")
+        let step = Data(SHA256.hash(data: Data(text.utf8) + (jpeg ?? Data())))
+        guard let effects = visits?.ask(text, about: step, faceID: question.needsFaceID) else { return }
+        for case .send(_, let message) in effects { if let id = message.id { questions[id] = number } }
+        apply(effects)
+    }
+}

@@ -77,8 +77,9 @@ private let site = "example.github.io", origin = "https://example.github.io"
         #expect(visits.heard("6", text(PhoneMessage(.screen, on: true))) == [.screen(true)])
         #expect(visits.heard("6", text(PhoneMessage(.remoteOff))) == [.remoteOff])
         #expect(visits.tell(.init(.said, text: "Done")) == [.send("6", .init(.said, text: "Done"))])
+        #expect(visits.show(Data([1, 2])) == [.picture("6", Data([1, 2]))])
         #expect(visits.heard("6", text(PhoneMessage(.signOut))) == [.close("6"), .left(device.id)])
-        #expect(visits.visitor == nil && visits.tell(.init(.said, text: "Done")).isEmpty)
+        #expect(visits.visitor == nil && visits.tell(.init(.said, text: "Done")).isEmpty && visits.show(Data([1])).isEmpty)
     }
 
     @Test func oneVisitAtATimeAndTenMinutesIdleEndsIt() throws {
@@ -124,5 +125,22 @@ private let site = "example.github.io", origin = "https://example.github.io"
         _ = opened(&visits, device, &phone, as: "4")
         #expect(visits.heard("4", text(PhoneMessage(.forget, id: device.id.uuidString))) == [.save, .rooms, .send("4", .init(.signedOut, text: "This phone was forgotten.")), .close("4"), .left(device.id)])
         #expect(visits.signIn.devices.isEmpty && visits.rooms(sealer: sealer).isEmpty)
+    }
+
+    @Test func theHelpersEventsReachTheVisitAndItsEffectsBecomeTheHelpersCommands() throws {
+        var visits = Visits(signIn: SignIn(origin: origin, site: site), version: "1.6.0", mac: "MacBook Pro")
+        let hello = PhoneMessage(.hello, name: "MacBook Pro", version: "1.6.0")
+        #expect(visits.received(.init(open: .init(link: "7", room: Visits.invitationRoom))) == [.send("7", hello)])
+        #expect(visits.received(.init(heard: .init(link: "7", text: "not a message"))) == [.close("7")])
+        #expect(visits.received(.init(heard: .init(link: "8", text: text(.init(.ask, text: "Hi"))))) == [.close("8")])
+        #expect(visits.received(.init(bytes: .init(link: "7", kind: 1, data: Data([1])))).isEmpty)
+        #expect(visits.received(.init(closed: .init(link: "7"))).isEmpty)
+        #expect(visits.command(for: .send("7", hello), sealer: sealer) == .init(send: .init(link: "7", text: text(hello))))
+        #expect(visits.command(for: .picture("7", Data([1, 2])), sealer: sealer) == .init(send: .init(link: "7", kind: HelperWire.Message.picture, data: Data([1, 2]))))
+        #expect(visits.command(for: .close("7"), sealer: sealer) == .init(close: "7"))
+        #expect(visits.command(for: .trust("7"), sealer: sealer) == .init(trust: "7"))
+        _ = visits.invite()
+        #expect(visits.command(for: .rooms, sealer: sealer) == .init(listen: visits.rooms(sealer: sealer)))
+        #expect([Visits.Effect.save, .stop, .skip, .remoteOff, .screen(true), .ask("Hi")].allSatisfy { visits.command(for: $0, sealer: sealer) == nil })
     }
 }

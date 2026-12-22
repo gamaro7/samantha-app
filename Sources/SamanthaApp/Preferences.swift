@@ -20,6 +20,7 @@ final class Preferences {
         var pillPlace = PillPlace.top
         var pillSize = PillSize.large
         var isMenuBarOnly = true
+        var isRemoteOn = false
     }
 
     var values: Values {

@@ -79,6 +79,7 @@ package final class AppModel {
     let ai = AISettings()
     let preferences: Preferences
     let updates = Updates()
+    let remote = RemoteService()
     let history = History(folder: OwnData.history)
     let recall = Recall(file: OwnData.memories)
     let lessons = Lessons(file: OwnData.lessons)
@@ -107,6 +108,7 @@ package final class AppModel {
         self.keys = keys
         if !keys.use(preferences.values.shortcut) { problem = .shortcutTaken }
         preferences.changed = { [weak self] in self?.preferencesChanged(from: $0) }
+        startRemote()
         Task { [weak self] in
             while true {
                 self?.updates.checkDaily()
@@ -141,8 +143,20 @@ package final class AppModel {
         return missing
     }
 
+    private func startRemote() {
+        remote.session = { [weak self] in self?.parts?.session }
+        remote.status = { [weak self] in self?.status }
+        remote.hidden = { [weak self] in self?.preferences.values.rules.neverSeen ?? [] }
+        remote.turnOff = { [weak self] in self?.preferences.values.isRemoteOn = false }
+        remote.showPane = { [weak self] in self?.openSettings(.remote) }
+        if preferences.values.isRemoteOn, RemoteService.isSupported { remote.start() }
+    }
+
     private func preferencesChanged(from old: Preferences.Values) {
         let new = preferences.values
+        if new.isRemoteOn != old.isRemoteOn {
+            if new.isRemoteOn, RemoteService.isSupported { remote.start() } else { remote.stop() }
+        }
         if new.shortcut != old.shortcut {
             if keys?.use(new.shortcut) == false { problem = .shortcutTaken } else if problem == .shortcutTaken { problem = nil }
             monitor?.hers = new.shortcut.press
@@ -261,11 +275,13 @@ package final class AppModel {
         case .happened(let moment):
             if preferences.values.historyDays > 0 { try? await history.add(moment) }
             if preferences.values.remembers { await recall.add(moment) }
+            remote.record(moment)
             pastChanged += 1
         case .conversationEnded: Task { await settle() }
         case .status(let new):
             let old = status
             status = new
+            remote.follow(new)
             if new.state != old.state { log.notice("Now \(String(describing: new.state), privacy: .public)") }
             if new.profile != old.profile { UserDefaults.standard.set(new.profile.id, forKey: "profile") }
             if new.state == .asleep, old.state != .asleep, isCalled {

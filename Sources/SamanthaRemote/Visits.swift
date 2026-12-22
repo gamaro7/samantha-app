@@ -44,6 +44,7 @@ public struct PhoneMessage: Codable, Equatable, Sendable {
 public struct Visits: Sendable {
     public enum Effect: Equatable, Sendable {
         case send(String, PhoneMessage)
+        case picture(String, Data)
         case close(String)
         case trust(String)
         case rooms
@@ -80,6 +81,24 @@ public struct Visits: Sendable {
         let devices = signIn.devices.compactMap { device in signIn.link(of: device.id, sealer: sealer).map { HelperWire.Room(room: device.id.uuidString, key: $0) } }
         guard let invitation, now < invitation.expires else { return devices }
         return [HelperWire.Room(room: Self.invitationRoom, key: invitation.secret)] + devices
+    }
+
+    public mutating func received(_ event: HelperWire.Event, now: Date = .now) -> [Effect] {
+        if let open = event.open { return opened(open.link, room: open.room) }
+        if let message = event.heard, let text = message.text { return heard(message.link, text, now: now) }
+        if let gone = event.closed { return closed(gone.link) }
+        return []
+    }
+
+    package func command(for effect: Effect, sealer: Sealer) -> HelperWire.Command? {
+        switch effect {
+        case .send(let link, let message): .init(send: .init(link: link, text: String(decoding: (try? JSONEncoder().encode(message)) ?? Data(), as: UTF8.self)))
+        case .picture(let link, let jpeg): .init(send: .init(link: link, kind: HelperWire.Message.picture, data: jpeg))
+        case .close(let link): .init(close: link)
+        case .trust(let link): .init(trust: link)
+        case .rooms: .init(listen: rooms(sealer: sealer))
+        default: nil
+        }
     }
 
     public mutating func opened(_ link: String, room: String) -> [Effect] {
@@ -154,6 +173,8 @@ public struct Visits: Sendable {
     }
 
     public func tell(_ message: PhoneMessage) -> [Effect] { visit.map { [.send($0, message)] } ?? [] }
+
+    public func show(_ picture: Data) -> [Effect] { visit.map { [.picture($0, picture)] } ?? [] }
 
     private mutating func pairing(_ link: String, _ message: PhoneMessage, now: Date) -> [Effect] {
         guard message.type == .pair, let clientData = message.clientData.flatMap(Data.init(base64URL:)), let attestation = message.attestation.flatMap(Data.init(base64URL:)),

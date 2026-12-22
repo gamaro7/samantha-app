@@ -36,6 +36,7 @@ She is named after Samantha, the voice in the computer in Spike Jonze's film *He
 - [Instant commands](#instant-commands)
 - [Asking for tasks](#asking-for-tasks)
 - [She asks first](#she-asks-first)
+- [From your phone](#from-your-phone)
 - [Characters](#characters)
 - [Choosing an AI](#choosing-an-ai)
 - [Privacy and memory](#privacy-and-memory)
@@ -57,6 +58,7 @@ She is named after Samantha, the voice in the computer in Spike Jonze's film *He
 - **She remembers and learns.** Notes of past conversations, your history, and how you like things done.
 - **Out of your way.** She lives in the menu bar, where her icon moves with what she does. Or give her a pill, a small bar on the screen, in six places and two sizes.
 - **Three characters.** Samantha, Jarvis and Alfred, or one you make.
+- **From your phone.** Turn on Remote and type to her from a paired phone’s browser, with nothing to install.
 
 ## Install
 
@@ -250,8 +252,24 @@ She sends only when you say send, tell, message, text or reply, so “Write in C
 - **Apps she never looks at,** password managers and any you add in Settings, **Control**, are never read or pictured. The AI can only open them or move their windows. Your own keys, typing and scrolling still work there. Password fields are never read or filled.
 - **Your clipboard** is pasted by the AI only after the same task copied something, or when your words ask for it, like “Paste it here” or “Put what I copied in the note”.
 - **Terminal commands** from the AI are off until you turn them on in Settings, **Control**. Then each one asks, as your own do.
+- **From your phone,** a step that would need a click at the Mac, and any command, needs the phone to check it's you, with Face ID or its screen lock. **Permissions** and pairing a new phone change only at the Mac.
 
 [Settings](#settings), **Control** can also make her ask before every action, keep to one app, or slow down.
+
+## From your phone
+
+Remote is off until you turn it on in Settings, **Remote**. Turning it on asks for Touch ID or the Mac's password.
+
+1. Click **Pair a phone…** and scan the code with the phone's camera. The code works once, for 2 minutes.
+2. The phone makes a passkey for this Mac and shows a 4-digit number. Click **Pair** at the Mac only if the Mac shows the same number.
+3. From then on, open the page on the phone and sign in with Face ID or the phone's screen lock. It signs out after 10 minutes without use.
+
+The page shows her line as the pill does, what you said and what she did, and asks you her questions. **Screen** shows a picture of the Mac's screen at each step, without the apps she never looks at. **Stop** and **Skip** work as they do by voice.
+
+- **Direct.** The phone and the Mac connect directly, encrypted. Public services only introduce them: they pass on sealed messages they can't read, and tell each one its address on the internet. A few strict networks block the direct link; the page says so when that happens.
+- **Nothing kept on the page.** The key to reach this Mac comes from the phone's passkey each time it checks it's you, so the page keeps no key, conversation or picture. The Mac keeps that key sealed by its security chip.
+- **What it needs.** macOS 26 or later, and a phone browser whose passkeys can give a key. The page checks this when it opens and says if the browser can't.
+- **Forget** a phone in Settings, **Remote**. Only the Mac can pair a new phone.
 
 ## Characters
 
@@ -375,6 +393,8 @@ Open them from the menu bar. The first choice listed is the one she starts with.
 | | **Return to your app** | On or off. Goes back to where you were after she wrote in another app |
 | | **Terminal commands** | Off or on. She shows each command and always asks first |
 | | **Apps she never looks at** | Password managers, always, and any you add with **Add app…** |
+| **Remote** | **Remote** | Off or on. Lets a paired phone reach her, as in [From your phone](#from-your-phone) |
+| | **Phones** | Each paired phone, when it was last used, and **Forget**. **Pair a phone…** adds one |
 | **Learned** | **Learn from what she does** | On or off. Keeps the steps of a task that worked |
 | **Permissions** | | Shows the three permissions, with **Allow** for any that is missing |
 | **Privacy** | **Keep history** | A month, a week, a year or Off |

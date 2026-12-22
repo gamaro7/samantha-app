@@ -13,7 +13,7 @@ public struct SafetyGate: Sendable {
 
     public func decide(_ action: Action, _ c: ActionContext) -> Decision {
         if let only = rules.onlyApp, action.acts, !isIn(only, action, c) { return .refuse("Settings only let me work in \(only)") }
-        if c.place == .phone, c.isOwn, c.window == SettingsPane.permissions.rawValue, action.changes, acted(action, c).map(Self.isMoving) != true { return .refuse("that can only be changed at the Mac") }
+        if c.place == .phone, c.isOwn, isOnlyAtTheMac(action, c) { return .refuse("that can only be changed at the Mac") }
         let decision = judge(action, c)
         if case .ask(let risk) = decision, c.origin == .ai, !rules.asksEveryTime, !(risk == .send && c.sentBefore), !c.isOwn || isWanted(action, c), isAskedFor(risk, action, c) { return .allow }
         guard decision == .allow, rules.asksEveryTime || c.isOwn && !isWanted(action, c), c.origin == .ai, action.changes else { return decision }
@@ -30,6 +30,13 @@ public struct SafetyGate: Sendable {
 
     private func acted(_ action: Action, _ c: ActionContext) -> (role: String, label: String)? {
         if case .menu(let path) = action { path.last.map { ("menu item", $0) } } else { c.named(by: action).map { ($0.role, $0.label) } }
+    }
+
+    private func isOnlyAtTheMac(_ action: Action, _ c: ActionContext) -> Bool {
+        let control = acted(action, c)
+        if c.window == SettingsPane.permissions.rawValue { return action.changes && control.map(Self.isMoving) != true }
+        if c.window == SettingsPane.remote.rawValue { return control.map { Words.normalized($0.label).first == "pair" } == true }
+        return false
     }
 
     private static func isMoving(_ acted: (role: String, label: String)) -> Bool {

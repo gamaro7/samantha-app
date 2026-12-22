@@ -234,6 +234,10 @@ public actor Session {
         await rest()
     }
 
+    public func skipping() async {
+        if status.state == .speaking { await skip() } else { await rest() }
+    }
+
     private func skip() async {
         send.yield(.chime(.skipped))
         await hold(false)
@@ -412,9 +416,7 @@ public actor Session {
         switch control(in: text, isForHer: isForHer) {
         case .stop: return await stop()
         case .sleep: return await sleep(because: .goodbye)
-        case .skip:
-            if status.state == .speaking { return await skip() }
-            return await rest()
+        case .skip: return await skipping()
         case .carryOn where held != nil: return await carryOn()
         case .carryOn where reply != nil: return await hold(false)
         case .switchTo(let id):

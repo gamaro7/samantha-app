@@ -19,6 +19,10 @@ public enum ScreenCapture {
     static let passwordManagers = Set(passwordManagerApps.flatMap(\.bundles))
 
     public static var isAllowed: Bool { CGPreflightScreenCaptureAccess() }
+
+    public static func picture(hidden: Set<String>, longEdge: Int = 1_280) async throws -> Data {
+        try await take(showing: CGDisplayBounds(CGMainDisplayID()), longEdge: longEdge, hidden: hidden).jpeg
+    }
     public static func askForPermission() { _ = CGRequestScreenCaptureAccess() }
     private static let notAllowed = Problem("I need Screen Recording in System Settings before I can look at the screen.")
 

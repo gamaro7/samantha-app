@@ -86,11 +86,11 @@ enum RemoteBench {
             let clock = ContinuousClock(), start = clock.now
             func apply(_ effects: [Visits.Effect]) {
                 for effect in effects {
+                    if let command = visits.command(for: effect, sealer: sealer) {
+                        helper.send(command)
+                        continue
+                    }
                     switch effect {
-                    case .send(let link, let message): helper.send(.init(send: .init(link: link, text: String(decoding: try! JSONEncoder().encode(message), as: UTF8.self))))
-                    case .close(let link): helper.send(.init(close: link))
-                    case .trust(let link): helper.send(.init(trust: link))
-                    case .rooms: helper.send(.init(listen: visits.rooms(sealer: sealer)))
                     case .offered(let pending):
                         times["offered"] = start.duration(to: clock.now)
                         log.append("code \(pending.code) from \(pending.name)")
@@ -111,9 +111,7 @@ enum RemoteBench {
             }
             let pump = Task { @MainActor in
                 while !Task.isCancelled, let event = try? await helper.next(seconds: 120, { _ in true }) {
-                    if let open = event.open { apply(visits.opened(open.link, room: open.room)) }
-                    if let heard = event.heard, let text = heard.text { apply(visits.heard(heard.link, text)) }
-                    if let closed = event.closed { apply(visits.closed(closed.link)) }
+                    apply(visits.received(event))
                 }
             }
             defer { pump.cancel() }
@@ -331,7 +329,7 @@ private final class HelperProcess: @unchecked Sendable {
         guard let text = heard.text else { return }
         if text == "trust" { send(.init(trust: heard.link)) }
         if text.hasPrefix("ping") { send(.init(send: .init(link: heard.link, text: text))) }
-        if text == "picture" { send(.init(send: .init(link: heard.link, kind: 1, data: Data((0..<300_000).map { UInt8(truncatingIfNeeded: $0 &* 31) })))) }
+        if text == "picture" { send(.init(send: .init(link: heard.link, kind: HelperWire.Message.picture, data: Data((0..<300_000).map { UInt8(truncatingIfNeeded: $0 &* 31) })))) }
     }
 
     func stop() { end(process) }
