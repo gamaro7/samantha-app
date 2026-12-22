@@ -96,8 +96,8 @@ function shape(el,form,t){const c=surface(el,80,36);if(!c)return;const groups=st
  c.translate(6,3+dy);paint(c,groups,{ink:inkOf(el)})}
 function readying(el,t){const c=surface(el,170,72);if(c)paint(c,ribbon(still.matches?null:t,[.67,0,168.66,72],READY),{ink:CREAM,glow:READY.glow,ground:FILM})}
 const BAR={asleep:{f:'asleep'},awake:{f:'asleep',on:1},listening:{f:'listening',on:1},thinking:{f:'thinking',on:1},acting:{f:'acting',on:1},speaking:{f:'speaking',on:1},needs:{f:'needs',on:1,count:'left'},click:{f:'needs',on:1,count:'left',dot:1},
- paused:{f:'paused',on:1},type:{f:'paused'},muted:{f:'muted'},problem:{f:'problem',on:1,dot:1},allow:{f:'problem',dot:1},retry:{f:'problem',dot:1},download:{f:'acting',count:.23},point:{f:'speaking',on:1}};
-const DROPS=['click','type','problem','allow','retry'],ANSWER_SECONDS=20;
+ paused:{f:'paused',on:1},type:{f:'paused'},muted:{f:'muted'},problem:{f:'problem',on:1,dot:1},allow:{f:'problem',dot:1},retry:{f:'problem',dot:1},download:{f:'acting',count:.23},point:{f:'speaking',on:1},phone:{f:'asleep',phone:1}};
+const DROPS=['click','type','problem','allow','retry','phone'],ANSWER_SECONDS=20;
 function barStrand(f,t,m){const T=t===null?.4:t,{sin,PI,exp}=Math,wave=h=>u=>[2.5+19*u,m+h(u)];
  const line=(path,look,light,swell)=>{const l={thin:1.2,thick:1.3,ends:.45,turn:0,...look},pts=band(path,l,T,light,swell);
   pts.forEach((p,i)=>{p.level=level((light?light(i/l.n):l.bright??1)*(.72+.28*p.front))});return[pts,false]};
@@ -124,7 +124,9 @@ function barIcon(el,now){const c=surface(el,28,22);if(!c)return;
  if(s.f==='muted'){c.strokeStyle=`rgb(${ink})`;c.lineWidth=1.9;c.lineCap='round';c.beginPath();c.moveTo(6,16);c.lineTo(18,2);c.stroke()}
  if(s.count){bar(18,.32);bar(Math.max(2.2,18*(s.count==='left'?(t===null?.64:1-(t%ANSWER_SECONDS)/ANSWER_SECONDS):s.count)),1)}
  if(s.dot){c.globalCompositeOperation='destination-out';c.beginPath();c.arc(22.4,1.6,4.6,0,7);c.fill();c.globalCompositeOperation='source-over';
-  c.fillStyle=`rgb(${plain})`;c.beginPath();c.arc(22.4,1.6,3.2,0,7);c.fill()}}
+  c.fillStyle=`rgb(${plain})`;c.beginPath();c.arc(22.4,1.6,3.2,0,7);c.fill()}
+ else if(s.phone){c.globalCompositeOperation='destination-out';c.beginPath();c.roundRect(17.6,-3.6,8.4,11.4,2.6);c.fill();c.globalCompositeOperation='source-over';
+  c.strokeStyle=c.fillStyle=`rgb(${plain})`;c.lineWidth=1.3;c.beginPath();c.roundRect(19.1,-2.1,5.4,8.4,1.6);c.stroke();c.fillRect(20.9,4.1,1.8,.9)}}
 
 const mark='<canvas aria-hidden="true"></canvas>';
 const icon=k=>`<canvas data-bar="${k}" aria-hidden="true"></canvas>`,enlarged=k=>icon(k)+`<span>${S[k].l}</span>`;
@@ -176,7 +178,8 @@ const S={
  allow:{l:'Missing permission',f:'problem',st:'needs Screen Recording',missing:'Screen Recording',h:()=>row('I need Screen Recording to work',b('Allow')),w:()=>{const[s]=she();return`If a permission is turned off later, ${s} stops and asks for it back, naming the one that is missing. Allow asks macOS again, or opens System Settings. The menu offers “Allow Screen Recording…” too.`}},
  retry:{l:'Couldn’t start',f:'problem',st:'couldn’t start',broken:1,h:()=>row('The download stopped. Check the internet and try again',b('Try again')),w:()=>{const[,,p]=she();return`When ${p} ears or voice can’t start, the pill and the menu both offer Try again. So do a damaged file, a full disk and ears that didn’t start.`}},
  download:{l:'Downloading',f:'acting',st:'is getting ready',notReady:1,h:()=>row('Downloading my ears and voice<small>212 of 920 MB, once only</small><div class="count" style="width:260px;height:5px;margin-top:5px"><i style="width:23%"></i></div>'),w:()=>'If setup is closed before the download ends, the pill shows it. Then “Getting ready” shows while they load, the first time only.'},
- point:{l:'Pointing',f:'speaking',st:'is speaking',awake:1,h:()=>row('It’s the Search button, on the right'),w:()=>{const[s]=she();return`When you ask how to do something, ${s} rings the place instead of clicking, and says in the pill what to do. The marks float above every app, let clicks through, and clear at your next request or after 45 seconds.`}}};
+ point:{l:'Pointing',f:'speaking',st:'is speaking',awake:1,h:()=>row('It’s the Search button, on the right'),w:()=>{const[s]=she();return`When you ask how to do something, ${s} rings the place instead of clicking, and says in the pill what to do. The marks float above every app, let clicks through, and clear at your next request or after 45 seconds.`}},
+ phone:{l:'Phone connected',f:'speaking',st:'is asleep',h:()=>row('Phone connected<small>Safari on iPhone, since 14:12</small>',b('Disconnect')),w:()=>{const[s]=she();return`When a paired phone connects, this drops from the icon and slips back after eight seconds, unless the mouse rests on it. While the phone stays connected, a small phone takes the place of the dot, and while ${s} is asleep the menu keeps the words and Disconnect, which signs the phone out.`}}};
 
 const head=k=>{const box=document.createElement('div');box.innerHTML=S[k].h();const words=box.querySelector('.txt'),part=q=>box.querySelector(q)?.outerHTML??'';
  return ['asleep','thinking','type'].includes(k)?'':`<div class="head"><span>${DROPS.includes(k)||S[k].f==='needs'?`<b>${words.innerHTML}</b>`:words.innerHTML}</span>${part('.more')}${part('.top>.b')}</div>`};

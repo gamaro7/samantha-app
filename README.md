@@ -140,6 +140,7 @@ When the icon and her voice aren't enough, a small pill drops out of the icon:
 | A problem, or a missing permission | 8 seconds, or while your mouse rests on it. The icon keeps a dot, and the menu keeps the words and the button |
 | A question that needs a click, a message too long to read out whole, or a question she can't say aloud | Until you answer, or your time to answer is over |
 | The box you type in | Until you send, or press Esc |
+| Phone connected, when a paired phone connects | 8 seconds, or while your mouse rests on it. A small phone takes the place of the dot while it stays connected, and while she is asleep the menu keeps the words and **Disconnect**, which signs the phone out |
 
 In full screen, where macOS hides the menu bar, it drops from the top edge of the screen.
 

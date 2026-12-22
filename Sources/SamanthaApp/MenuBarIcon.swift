@@ -7,16 +7,19 @@ package enum MenuBarIcon {
         package var isFilled = false
         package var count: Double?
         package var hasDot = false
+        package var hasPhone = false
 
-        package init(_ form: Band.Form?, isFilled: Bool = false, count: Double? = nil, hasDot: Bool = false) {
-            (self.form, self.isFilled, self.count, self.hasDot) = (form, isFilled, count, hasDot)
+        package init(_ form: Band.Form?, isFilled: Bool = false, count: Double? = nil, hasDot: Bool = false, hasPhone: Bool = false) {
+            (self.form, self.isFilled, self.count, self.hasDot, self.hasPhone) = (form, isFilled, count, hasDot, hasPhone)
         }
 
-        init(_ pill: Pill?, isAwake: Bool, isMuted: Bool, at date: Date) {
+        init(_ pill: Pill?, isAwake: Bool, isMuted: Bool, hasPhone: Bool = false, at date: Date) {
+            let pill = pill?.leavesIconAlone == true ? nil : pill
             form = pill?.form ?? (isMuted ? .muted : nil)
             isFilled = isAwake && !isMuted
             count = pill.flatMap { $0.question == nil ? $0.fraction : $0.timeLeft(at: date) }
             hasDot = pill.map { $0.mustShow && !$0.isTyping } ?? false
+            self.hasPhone = hasPhone
         }
 
         package var moves: Bool { form != nil && form != .muted }
@@ -31,6 +34,7 @@ package enum MenuBarIcon {
     static let countBar = CGRect(x: 3, y: 13.4, width: 18, height: 2.2)
     static let countTrack = 0.32
     static let dot = (x: 22.4, y: 1.6, radius: 3.2, clear: 4.6)
+    static let phone = (clear: CGRect(x: 17.6, y: -3.6, width: 8.4, height: 11.4), clearCorner: 2.6, body: CGRect(x: 19.1, y: -2.1, width: 5.4, height: 8.4), corner: 1.6, line: 1.3, button: CGRect(x: 20.9, y: 4.1, width: 1.8, height: 0.9))
 
     static let wave = Band.Strand(twist: 2.6, turn: 1.4, points: 56, thin: 1.2, thick: 1.3, ends: 0.45, depth: 0.28)
     static let swell = Band.Strand(twist: 2.2, turn: -2.4, points: 48, thin: 1.2, thick: 1.3, ends: 0.45, depth: 0.28)
@@ -99,6 +103,17 @@ package enum MenuBarIcon {
             cg.setBlendMode(.normal)
             cg.setFillColor(text)
             cg.fillEllipse(in: circle(dot.radius))
+        } else if look.hasPhone {
+            cg.setBlendMode(.clear)
+            cg.addPath(CGPath(roundedRect: phone.clear, cornerWidth: phone.clearCorner, cornerHeight: phone.clearCorner, transform: nil))
+            cg.fillPath()
+            cg.setBlendMode(.normal)
+            cg.setStrokeColor(text)
+            cg.setFillColor(text)
+            cg.setLineWidth(phone.line)
+            cg.addPath(CGPath(roundedRect: phone.body, cornerWidth: phone.corner, cornerHeight: phone.corner, transform: nil))
+            cg.strokePath()
+            cg.fill(phone.button)
         }
     }
 

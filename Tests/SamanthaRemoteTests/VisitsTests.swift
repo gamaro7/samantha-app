@@ -127,6 +127,17 @@ private let site = "example.github.io", origin = "https://example.github.io"
         #expect(visits.signIn.devices.isEmpty && visits.rooms(sealer: sealer).isEmpty)
     }
 
+    @Test func disconnectingAtTheMacEndsTheVisitAndSignsThePhoneOut() throws {
+        var visits = Visits(signIn: SignIn(origin: origin, site: site), version: "1.6.0", mac: "MacBook Pro")
+        #expect(visits.disconnect().isEmpty)
+        var phone = SoftPasskey(site: site, origin: origin)
+        let device = try paired(&visits, phone)
+        _ = opened(&visits, device, &phone, as: "5")
+        #expect(visits.disconnect() == [.send("5", .init(.signedOut, text: "Disconnected at the Mac.")), .close("5"), .left(device.id)])
+        #expect(visits.visitor == nil && !visits.signIn.isSignedIn(device.id))
+        #expect(visits.heard("5", text(.init(.ask, text: "Hi"))) == [.close("5")])
+    }
+
     @Test func theHelpersEventsReachTheVisitAndItsEffectsBecomeTheHelpersCommands() throws {
         var visits = Visits(signIn: SignIn(origin: origin, site: site), version: "1.6.0", mac: "MacBook Pro")
         let hello = PhoneMessage(.hello, name: "MacBook Pro", version: "1.6.0")

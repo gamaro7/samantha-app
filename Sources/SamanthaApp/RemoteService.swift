@@ -31,6 +31,7 @@ final class RemoteService {
     @ObservationIgnored var hidden: () -> Set<String> = { [] }
     @ObservationIgnored var turnOff: () -> Void = {}
     @ObservationIgnored var showPane: () -> Void = {}
+    @ObservationIgnored var phoneChanged: (String?) -> Void = { _ in }
 
     @ObservationIgnored private var visits: Visits?
     @ObservationIgnored private var mirror = PhoneMirror()
@@ -85,6 +86,7 @@ final class RemoteService {
     func stop() {
         ticker?.cancel()
         let process = helper
+        if visitor != nil { phoneChanged(nil) }
         (helper, input, ticker, visits, visitor, pairing, showsScreen) = (nil, nil, nil, nil, nil, .idle, false)
         process?.terminate()
         questions = [:]
@@ -102,6 +104,8 @@ final class RemoteService {
     }
 
     func cancelPairing() { apply(visits?.decline() ?? []) }
+
+    func disconnect() { apply(visits?.disconnect() ?? []) }
 
     func confirm(_ yes: Bool) {
         guard case .confirming = pairing else { return }
@@ -187,10 +191,13 @@ final class RemoteService {
             case .paired: devices = visits?.signIn.devices ?? devices
             case .visit(let device):
                 visitor = device
+                phoneChanged(visits?.signIn.devices.first { $0.id == device }?.name ?? "A phone")
                 mirror = PhoneMirror()
                 if let status = status() { follow(status) }
             case .left(let device):
-                if visitor == device { (visitor, showsScreen) = (nil, false) }
+                guard visitor == device else { continue }
+                (visitor, showsScreen) = (nil, false)
+                phoneChanged(nil)
             case .ask(let text):
                 guard let session = session() else {
                     apply(visits?.tell(.init(.said, text: "Not ready yet. Try again in a moment.", name: "step")) ?? [])

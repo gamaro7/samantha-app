@@ -51,7 +51,7 @@
 <div style="display:grid;gap:14px">
 <p><b>The preview</b> in Settings, General follows every choice at once. It plays listening, thinking, acting and speaking in turn, and enlarges the icon, which is too small to judge on a picture of a screen.</p>
 <p><b>The words</b> are one click away, at the top of the menu, with the buttons of a question or a problem.</p>
-<p><b>The drop.</b> A small pill springs out of the icon for a problem, for typing, and for a question your voice can’t settle: one that needs a click, a message too long to read out whole, or one she can’t say aloud. A problem slips back in after eight seconds, unless the mouse rests on it, and its dot stays. A question and the typing field stay until they are done.</p>
+<p><b>The drop.</b> A small pill springs out of the icon for a problem, for typing, and for a question your voice can’t settle: one that needs a click, a message too long to read out whole, or one she can’t say aloud. A problem slips back in after eight seconds, unless the mouse rests on it, and its dot stays. So does Phone connected, and its small phone stays. A question and the typing field stay until they are done.</p>
 <p><b>In full screen,</b> where macOS hides the menu bar, the drop comes from the top edge, at the place of the icon.</p>
 </div>
 </div></div></section>
@@ -174,7 +174,7 @@ const flags={setup:false,update:false};
 
 const mic=s=>s.muted?'Microphone off':s.notReady||s.broken?`Microphone off until ${P[who].n} is ready`:s.awake?'Microphone on':`Waiting for “${P[who].w}”`;
 const ICONS={asleep:'The ribbon, outlined and still',listening:'Quick ripples that follow your voice',thinking:'The ribbon turns',acting:'An arrow reaches its target, again and again',speaking:'A slow, full swell',needs:'One raised point, over a bar that runs out in 20 seconds',click:'The same raised point, with a dot. It drops, as a spoken yes isn’t enough',
- paused:'A gap in the line, breathing slowly',type:'The same gap, without colour. The field drops from it',muted:'Struck through and still',problem:'A break in the line that pulses, with a dot. It drops for eight seconds',allow:'The same break without colour, as she can’t work without the permission. It drops too',retry:'The same break without colour, as she isn’t ready. It drops too',download:'The arrow without colour, over a bar that fills',point:'The swell of speaking. The ring on the page still shows'};
+ paused:'A gap in the line, breathing slowly',type:'The same gap, without colour. The field drops from it',muted:'Struck through and still',problem:'A break in the line that pulses, with a dot. It drops for eight seconds',allow:'The same break without colour, as she can’t work without the permission. It drops too',retry:'The same break without colour, as she isn’t ready. It drops too',download:'The arrow without colour, over a bar that fills',point:'The swell of speaking. The ring on the page still shows',phone:'The ribbon as it is, with a small phone at the corner while a phone is connected'};
 function drawPill(){const s=S[state],isDrop=layout.isBar&&DROPS.includes(state);$('#pill').innerHTML=layout.isBar&&!isDrop?'':s.h();$('#desk .slot').hidden=layout.isBar&&!isDrop;seat($('#desk .slot'),$('#pill'),isDrop);
  $('#desk').dataset.s=state;$('#why').textContent=layout.isBar?ICONS[state]+'.':s.w();
  $('#mic').innerHTML=icon(layout.isBar?state:s.muted?'muted':s.awake?'awake':'asleep');$('#mic').title=layout.isBar?`${P[who].n} ${s.st}, ${mic(s)}`:`${P[who].n}, ${mic(s)}`;

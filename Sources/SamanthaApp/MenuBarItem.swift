@@ -40,8 +40,9 @@ package final class MenuBarItem: NSObject, NSMenuDelegate {
         let isAwake = model.status.state != .asleep, name = model.status.profile.name, isAlone = model.preferences.values.isMenuBarOnly
         pill = isAlone ? model.pill : nil
         accent = Accent(model.status.profile.accentColor)
-        look = MenuBarIcon.Look(pill, isAwake: isAwake, isMuted: model.isMuted, at: .now)
-        let title = isAlone ? "\(model.doing), \(model.microphone)" : "\(name), \(model.microphone)"
+        let hasPhone = model.remote.visitor != nil
+        look = MenuBarIcon.Look(pill, isAwake: isAwake, isMuted: model.isMuted, hasPhone: hasPhone, at: .now)
+        let title = (isAlone ? "\(model.doing), \(model.microphone)" : "\(name), \(model.microphone)") + (hasPhone ? ", phone connected" : "")
         item.button?.setAccessibilityLabel(title)
         item.button?.toolTip = title
         if let inMenu, inMenu.question != nil, pill?.question == nil || pill?.number != inMenu.number { menu.cancelTracking() }

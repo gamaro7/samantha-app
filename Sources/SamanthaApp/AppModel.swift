@@ -52,6 +52,7 @@ package final class AppModel {
     package var download: ModelStore.Progress?
     private var brief: Pill?
     private var putAway: Pill?
+    private var phone: Pill?
     var isMenuOpen = false
     private var isSlow = false
     var trial: WakeTrial?
@@ -97,6 +98,7 @@ package final class AppModel {
         known = Known(store.profiles)
         let saved = UserDefaults.standard.string(forKey: "profile") ?? ProfileStore.standard
         status = Session.Status(profile: store[saved] ?? store.profiles[0])
+        wireRemote()
     }
 
     private var wantsMicrophone: Bool { !isMuted && missing == nil && (preferences.values.wakesByName || isCalled || trial != nil) }
@@ -108,7 +110,7 @@ package final class AppModel {
         self.keys = keys
         if !keys.use(preferences.values.shortcut) { problem = .shortcutTaken }
         preferences.changed = { [weak self] in self?.preferencesChanged(from: $0) }
-        startRemote()
+        if preferences.values.isRemoteOn, RemoteService.isSupported { remote.start() }
         Task { [weak self] in
             while true {
                 self?.updates.checkDaily()
@@ -143,13 +145,13 @@ package final class AppModel {
         return missing
     }
 
-    private func startRemote() {
+    private func wireRemote() {
         remote.session = { [weak self] in self?.parts?.session }
         remote.status = { [weak self] in self?.status }
         remote.hidden = { [weak self] in self?.preferences.values.rules.neverSeen ?? [] }
         remote.turnOff = { [weak self] in self?.preferences.values.isRemoteOn = false }
         remote.showPane = { [weak self] in self?.openSettings(.remote) }
-        if preferences.values.isRemoteOn, RemoteService.isSupported { remote.start() }
+        remote.phoneChanged = { [weak self] name in self?.phone = name.map { Pill.phone($0, since: .now) } }
     }
 
     private func preferencesChanged(from old: Preferences.Values) {
@@ -542,6 +544,7 @@ package final class AppModel {
             openSettings(.ai)
         case .dismiss: if problem != nil { problem = nil } else { Task { await session?.dismiss() } }
         case .unmute: setMuted(false)
+        case .disconnect: remote.disconnect()
         case .otherShortcut: openSettings(.general)
         case .retry:
             let deep = problem == .downloadDamaged || problem == .notStarted
@@ -581,7 +584,7 @@ package final class AppModel {
         }
         if let notice = status.notice { return Pill(notice) }
         if let brief, !isBusy { return brief }
-        return Pill(status, isSlow: isSlow)
+        return Pill(status, isSlow: isSlow) ?? phone
     }
 
     var floating: Pill? {
@@ -594,7 +597,7 @@ package final class AppModel {
     func putAway(_ pill: Pill) { putAway = pill }
 
     func forgetWhatIsOver() {
-        if let putAway, ![problem?.pill, status.notice.map { Pill($0) }, brief].contains(putAway) { self.putAway = nil }
+        if let putAway, ![problem?.pill, status.notice.map { Pill($0) }, brief, phone].contains(putAway) { self.putAway = nil }
     }
 
     var doing: String {

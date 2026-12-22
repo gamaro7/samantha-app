@@ -159,6 +159,12 @@ public struct Visits: Sendable {
         return effects
     }
 
+    public mutating func disconnect() -> [Effect] {
+        guard let link = visit, let device = visitor else { return [] }
+        signIn.signOut(device)
+        return [.send(link, .init(.signedOut, text: "Disconnected at the Mac.")), .close(link)] + closed(link)
+    }
+
     public mutating func tick(now: Date = .now) -> [Effect] {
         guard let link = visit, let device = visitor, !signIn.isSignedIn(device, now: now) else { return [] }
         return [.send(link, .init(.signedOut, text: "Signed out after 10 minutes without use.")), .close(link)] + closed(link)

@@ -4,7 +4,7 @@ import SamanthaSession
 import SwiftUI
 
 package struct Pill: Equatable {
-    enum Button: String { case raiseLimit = "Raise limit", connect = "Connect", changeKey = "Change key", addCredit = "Add credit", aiSettings = "AI Settings", dismiss = "Dismiss", unmute = "Unmute", retry = "Try again", allow = "Allow", otherShortcut = "Choose another" }
+    enum Button: String { case raiseLimit = "Raise limit", connect = "Connect", changeKey = "Change key", addCredit = "Add credit", aiSettings = "AI Settings", dismiss = "Dismiss", unmute = "Unmute", disconnect = "Disconnect", retry = "Try again", allow = "Allow", otherShortcut = "Choose another" }
 
     var form: Band.Form
     var text = LiveText()
@@ -63,6 +63,12 @@ package struct Pill: Equatable {
     }
 
     var leavesByItself: Bool { mustShow && question == nil && !isTyping }
+
+    var leavesIconAlone: Bool { button == .disconnect }
+
+    static func phone(_ name: String, since: Date) -> Pill {
+        Pill(.speaking, "Phone connected", detail: "\(name), since \(since.formatted(date: .omitted, time: .shortened))", button: .disconnect)
+    }
 
     private static let answerSeconds = Session.Waits().answer.milliseconds / 1_000
 

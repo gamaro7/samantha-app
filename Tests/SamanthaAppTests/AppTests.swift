@@ -362,6 +362,27 @@ private let builtIn = BuiltInProfiles.folder
         #expect(MenuBarItem.fromRight(700, of: screen, notch: nil) == 812)
     }
 
+    @Test func aConnectedPhoneComesOutOnceWhileSheSleepsAndLeavesTheIconStill() throws {
+        let model = try alone()
+        model.remote.phoneChanged("Safari on iPhone")
+        let pill = try #require(model.floating)
+        #expect(pill.text.text == "Phone connected" && pill.button == .disconnect && pill.detail?.hasPrefix("Safari on iPhone, since ") == true)
+        model.putAway(pill)
+        model.forgetWhatIsOver()
+        #expect(model.floating == nil && model.pill == pill, "It went back in, and the menu keeps it")
+        #expect(MenuBarIcon.Look(model.pill, isAwake: false, isMuted: false, hasPhone: true, at: .now) == MenuBarIcon.Look(nil, hasPhone: true))
+        model.remote.phoneChanged(nil)
+        #expect(model.pill == nil && model.floating == nil)
+    }
+
+    @Test func aConnectedPhoneShowsAsASmallPhoneInPlaceOfTheDot() throws {
+        let plain = try pixels(MenuBarIcon.Look(nil), at: nil), dot = try pixels(MenuBarIcon.Look(nil, hasDot: true), at: nil)
+        let phone = try pixels(MenuBarIcon.Look(nil, hasPhone: true), at: nil)
+        #expect(phone != plain && phone != dot)
+        #expect(try pixels(MenuBarIcon.Look(nil, hasDot: true, hasPhone: true), at: nil) == dot, "A dot asks for a click, so it comes first")
+        #expect(try pixels(MenuBarIcon.Look(.listening, isFilled: true, hasPhone: true), at: 0.4) != pixels(MenuBarIcon.Look(.listening, isFilled: true), at: 0.4))
+    }
+
     @Test func theIconSaysWhatThePillWould() {
         func look(_ pill: Pill?, awake: Bool = true, muted: Bool = false) -> MenuBarIcon.Look { MenuBarIcon.Look(pill, isAwake: awake, isMuted: muted, at: .now) }
         #expect(look(nil, awake: false) == MenuBarIcon.Look(nil))
