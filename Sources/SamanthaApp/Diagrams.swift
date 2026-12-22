@@ -145,11 +145,13 @@ private struct StatesDiagram: View {
 }
 
 private struct HowItWorksDiagram: View {
-    private static let size = CGSize(width: 1_140, height: 660)
-    private static let mac = CGRect(x: 20, y: 20, width: 740, height: 620)
-    private static let ai = CGRect(x: 930, y: 70, width: 186, height: 520)
+    private static let size = CGSize(width: 1_400, height: 660)
+    private static let mac = CGRect(x: 20, y: 20, width: 1_080, height: 620)
+    private static let ai = CGRect(x: 900, y: 70, width: 180, height: 520)
+    private static let cloud = CGRect(x: 1_150, y: 190, width: 230, height: 280)
     private static let card = CGSize(width: 144, height: 88)
     nonisolated private static let columns: [CGFloat] = [114, 298, 482, 666]
+    private static let crossing = (columns[3] + card.width / 2 + ai.minX) / 2
     nonisolated private static let rows: [CGFloat] = [126, 268, 424, 566]
 
     private struct Part {
@@ -194,12 +196,12 @@ private struct HowItWorksDiagram: View {
                     Gradient(colors: [Color(red: 0.21, green: 0.23, blue: 0.28), Color(red: 0.12, green: 0.13, blue: 0.17)]),
                     startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
                 Her.ground(context, Path(roundedRect: Self.mac, cornerRadius: 24, style: .continuous), Self.mac)
-                let card = Path(roundedRect: Self.ai, cornerRadius: 22, style: .continuous)
-                context.fill(card, with: .color(.white.opacity(0.07)))
-                context.stroke(card, with: .color(.white.opacity(0.16)), lineWidth: 1.2)
+                let cloud = Path(roundedRect: Self.cloud, cornerRadius: 22, style: .continuous)
+                context.fill(cloud, with: .color(.white.opacity(0.07)))
+                context.stroke(cloud, with: .color(.white.opacity(0.16)), lineWidth: 1.2)
                 for arrow in Self.arrows { arrow.draw(in: context) }
             }
-            Caption(title: "On your Mac", text: "Your voice never leaves it.").frame(width: 330).position(x: 220, y: 112)
+            Caption(title: "On your Mac", text: "Your voice never leaves it.\nWith a model on your Mac, nothing does.").frame(width: 330).position(x: 220, y: 118)
             Caption(title: nil, text: "Every step passes the safety gate.\nDeleting, paying and every message\nwait for your yes.")
                 .frame(width: 330).position(x: 220, y: 506)
             Tag(text: "an instant command").position(x: Self.columns[3], y: (Self.rows[1] + Self.rows[2]) / 2)
@@ -210,15 +212,27 @@ private struct HowItWorksDiagram: View {
                     .foregroundStyle(Her.line)
                     .fixedSize()
                     .frame(width: 168, height: 60, alignment: .bottom)
-                    .position(x: (Self.mac.maxX + Self.ai.minX) / 2, y: crossings[index].1 - 42)
+                    .position(x: Self.crossing, y: crossings[index].1 - 42)
             }
             VStack(spacing: 10) {
+                Image(systemName: "cpu").font(.system(size: 34, weight: .medium)).foregroundStyle(Her.ember)
+                Text("Your AI").font(.system(size: 24, weight: .bold)).foregroundStyle(Color(white: 0.13))
+                Text("a model on your Mac").font(.system(size: 15, weight: .medium)).foregroundStyle(Color(white: 0.4))
+                Text("Ollama, LM Studio\nor llama.cpp").font(.system(size: 13.5)).multilineTextAlignment(.center).foregroundStyle(Color(white: 0.4))
+            }
+            .frame(width: Self.ai.width, height: Self.ai.height)
+            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.white).shadow(color: Her.ember.opacity(0.45), radius: 12, y: 6))
+            .position(x: Self.ai.midX, y: Self.ai.midY)
+            Tag(text: "or").position(x: (Self.ai.maxX + Self.cloud.minX) / 2, y: Self.ai.midY)
+            VStack(spacing: 10) {
                 Image(systemName: "cloud").font(.system(size: 34, weight: .medium))
-                Text("Your AI").font(.system(size: 24, weight: .bold))
+                Text("Or in the cloud").font(.system(size: 22, weight: .bold))
                 Text("Claude, DeepSeek\nor OpenAI").font(.system(size: 15, weight: .medium)).multilineTextAlignment(.center).opacity(0.75)
+                Text("with your own key.\nThen what goes to\nyour AI leaves your Mac").font(.system(size: 13.5, weight: .medium))
+                    .multilineTextAlignment(.center).opacity(0.6).padding(.top, 4)
             }
             .foregroundStyle(.white)
-            .position(x: Self.ai.midX, y: Self.ai.midY)
+            .position(x: Self.cloud.midX, y: Self.cloud.midY)
             ForEach(parts.indices, id: \.self) { index in
                 let part = parts[index]
                 VStack(spacing: 3) {
