@@ -25,6 +25,8 @@
 
 Say **“Hey Samantha”** and ask: she answers out loud, works in your apps, and asks before anything risky. She hears and speaks on your Mac, and thinks with Claude, DeepSeek or OpenAI, using your own API key.
 
+She is named after Samantha, the voice in the computer in Spike Jonze's film *Her*, and is a free, open-source alternative to OpenAI's Skydive.
+
 ## Contents
 
 - [What she does](#what-she-does)
