@@ -40,7 +40,7 @@ enum RemoteAppBench {
             try await phone.shoot("app-waiting", to: shots)
             try await ready(phone)
         }
-        report("remote app: Remote keeps the Mac from sleeping by itself", isKeptAwake, "")
+        report("remote app: she keeps the Mac from sleeping by itself", isKeptAwake(by: pid), "")
         try await phone.click("#gear")
         var rows: [String] = []
         for pane in ["General", "AI", "Voice", "Control", "Privacy", "Profiles", "Remote"] {
@@ -70,7 +70,9 @@ enum RemoteAppBench {
             try await quit(app, phone)
             app = try await launch(trial, home: home)
             try await signIn(phone)
-            return try await turnOff(phone)
+            try await turnOff(phone)
+            report("remote app: she keeps the Mac awake with Remote off too", isKeptAwake(by: app.processIdentifier), "")
+            return
         }
 
         try await timed("a typed question answered") { try await ask(phone) }
@@ -111,7 +113,7 @@ enum RemoteAppBench {
         try await leave(phone, pid)
         _ = shell("/usr/bin/pmset", ["displaysleepnow"])
         try await Task.sleep(for: .seconds(locked))
-        report("remote app: locked for \(locked) s with the display asleep", ScreenLock.isLocked && isKeptAwake, "still kept from sleeping")
+        report("remote app: locked for \(locked) s with the display asleep", ScreenLock.isLocked && isKeptAwake(by: pid), "still kept from sleeping")
         try await signIn(phone)
         try await timed("unlocked from the phone, under the cover") {
             try await phone.when("document.querySelector('#locked #unlock')")
@@ -169,12 +171,10 @@ enum RemoteAppBench {
             try await phone.click("#remote-off")
             try await phone.when("document.body.innerText.includes('Remote was turned off.')", seconds: 5)
         }
-        for _ in 0..<50 where isKeptAwake { try await Task.sleep(for: .milliseconds(100)) }
-        report("remote app: with Remote off, the Mac may sleep again", !isKeptAwake, "")
     }
 
-    private static var isKeptAwake: Bool {
-        shell("/usr/bin/pmset", ["-g", "assertions"]).split(separator: "\n").contains { $0.contains("(samantha-remote)") && $0.contains("PreventUserIdleSystemSleep") }
+    private static func isKeptAwake(by pid: pid_t) -> Bool {
+        shell("/usr/bin/pmset", ["-g", "assertions"]).split(separator: "\n").contains { $0.contains("pid \(pid)(") && $0.contains("PreventUserIdleSystemSleep") }
     }
 
     private static func answers(_ phone: ChromePhone) async throws -> Int {

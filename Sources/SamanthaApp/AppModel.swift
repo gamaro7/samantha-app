@@ -99,6 +99,7 @@ package final class AppModel {
     @ObservationIgnored var iconFromRight: () -> Double? = { nil }
     @ObservationIgnored var openHistory: (HistoryTab) -> Void = { _ in }
     @ObservationIgnored private var keys: Shortcut?
+    @ObservationIgnored private let keepAwake = KeepAwake()
 
     package convenience init(_ store: ProfileStore) { self.init(store, Preferences()) }
 
@@ -119,6 +120,7 @@ package final class AppModel {
         self.keys = keys
         if !keys.use(preferences.values.shortcut) { problem = .shortcutTaken }
         preferences.changed = { [weak self] in self?.preferencesChanged(from: $0) }
+        keepAwake.isOn = preferences.values.keepsMacAwake
         if preferences.values.isRemoteOn, RemoteService.isSupported { remote.start() }
         Task { [weak self] in
             while true {
@@ -262,6 +264,7 @@ package final class AppModel {
 
     private func preferencesChanged(from old: Preferences.Values) {
         let new = preferences.values
+        keepAwake.isOn = new.keepsMacAwake
         if new.isRemoteOn != old.isRemoteOn {
             if new.isRemoteOn, RemoteService.isSupported { remote.start() } else { remote.turnedOff() }
         }

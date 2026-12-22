@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import IOKit.pwr_mgt
 import SamanthaBrain
 import SamanthaControl
 import SamanthaCore
@@ -169,6 +170,20 @@ private let builtIn = BuiltInProfiles.folder
         #expect(model.problem == .notAllowed(.microphone))
         model.recheckPermissions(all)
         #expect(model.missing == nil && model.problem == nil)
+    }
+
+    @Test func theMacIsKeptFromSleepingOnlyWhileTheSettingIsOn() {
+        func isHeld() -> Bool {
+            var all: Unmanaged<CFDictionary>?
+            guard IOPMCopyAssertionsByProcess(&all) == kIOReturnSuccess, let mine = (all?.takeRetainedValue() as? [Int: [[String: Any]]])?[Int(getpid())] else { return false }
+            return mine.contains { $0[kIOPMAssertionTypeKey] as? String == kIOPMAssertPreventUserIdleSystemSleep && $0[kIOPMAssertionNameKey] as? String == "Keep this Mac awake" }
+        }
+        let keepAwake = KeepAwake()
+        #expect(Preferences.Values().keepsMacAwake && !isHeld())
+        keepAwake.isOn = true
+        #expect(isHeld())
+        keepAwake.isOn = false
+        #expect(!isHeld())
     }
 
     @Test func aDeviceIsToldWhatSheWaitsForOrIsMissing() {

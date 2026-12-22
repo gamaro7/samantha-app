@@ -57,7 +57,7 @@ struct RemotePane: View {
                         rowTitle(.macPassword(isSaved: remote.password.isSaved))
                     }
                 }
-                Section { Note("With Remote on, this Mac doesn’t go to sleep by itself, also when it’s locked. Closing its lid or choosing Sleep can still put it to sleep, and then no device can reach it. A few strict networks block the direct link. The page on the device says so when that happens.") }
+                Section { Note("No device can reach this Mac while it’s asleep. Keep this Mac awake, in General, stops it from going to sleep by itself, also when it’s locked. Closing its lid or choosing Sleep can still put it to sleep. A few strict networks block the direct link. The page on the device says so when that happens.") }
             }
         }
         .formStyle(.grouped)

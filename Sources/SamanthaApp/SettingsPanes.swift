@@ -22,6 +22,7 @@ struct GeneralPane: View {
                     rowTitle(.shortcut(preferences.values.shortcut, isTaken: isTaken), isProblem: isTaken)
                 }
                 LoginToggle()
+                Toggle(isOn: $preferences.values.keepsMacAwake) { rowTitle(.keepAwake(preferences.values.keepsMacAwake, she)) }
                 Toggle(isOn: $preferences.values.hasChimes) { rowTitle(.chimes(preferences.values.hasChimes, she)) }
             }
             Section("Pill") {

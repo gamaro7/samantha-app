@@ -73,7 +73,7 @@ final class Helper: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
 
 signal(SIGPIPE, SIG_IGN)
 NSApplication.shared.setActivationPolicy(.prohibited)
-let awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "Remote")
+let activity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "Remote")
 let helper = Helper()
 Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in MainActor.assumeIsolated { helper.closeOverdue() } }
 Thread.detachNewThread {
@@ -82,4 +82,4 @@ Thread.detachNewThread {
 }
 helper.write(.init(ready: true))
 NSApplication.shared.run()
-withExtendedLifetime(awake) {}
+withExtendedLifetime(activity) {}

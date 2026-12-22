@@ -34,6 +34,10 @@ extension PhoneSetting {
         Self(.general, "Open at login", note: problem ?? "Starts again after you restart the Mac", .toggle, value: onOff(isOn))
     }
 
+    static func keepAwake(_ isOn: Bool, _ she: String) -> Self {
+        Self(.general, "Keep this Mac awake", note: "It doesn’t go to sleep by itself while \(she) runs, also on battery. The display still turns off", .toggle, value: onOff(isOn))
+    }
+
     static func chimes(_ isOn: Bool, _ she: String) -> Self { Self(.general, "Chimes", note: "When \(she) wakes, sleeps, asks or is stopped", .toggle, value: onOff(isOn)) }
 
     static func menuBarOnly(_ isOn: Bool) -> Self { Self(.general, "Menu bar only", note: "No pill. The icon moves, and a click shows the words", .toggle, value: onOff(isOn)) }
@@ -167,7 +171,7 @@ extension AppModel {
         let lessons = await lessons.all.map(\.when)
         let values = preferences.values, profile = status.profile, she = profile.pronouns.subject, apps = ControlPane.apps(values)
         return [
-            .shortcut(values.shortcut, isTaken: problem == .shortcutTaken), .openAtLogin(SMAppService.mainApp.status == .enabled), .chimes(values.hasChimes, she),
+            .shortcut(values.shortcut, isTaken: problem == .shortcutTaken), .openAtLogin(SMAppService.mainApp.status == .enabled), .keepAwake(values.keepsMacAwake, she), .chimes(values.hasChimes, she),
             .menuBarOnly(values.isMenuBarOnly), .position(values, she), .size(values), PhoneSetting(.general, "Version", .info, value: Updates.current),
             .profile(profile, of: profiles), .moreThanOne(values.everyoneAnswers),
             .wakePhrase(values.wakesByName, profile.wakePhrase), .stayAwake(values.minutesAwake, goodbye: profile.goodbye), .interrupt(values.mayBeInterrupted, profile), .microphone, .speaker,

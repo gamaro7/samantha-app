@@ -7,6 +7,7 @@ import SamanthaSession
 final class Preferences {
     struct Values: Codable, Equatable {
         var shortcut = Shortcut.Keys.controlOption
+        var keepsMacAwake = true
         var hasChimes = true
         var everyoneAnswers = false
         var wakesByName = true

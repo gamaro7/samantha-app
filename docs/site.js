@@ -231,7 +231,7 @@ function drawPreviews(){const k=still.matches?'speaking':PLAYED[played%PLAYED.le
   e.insertAdjacentHTML('beforeend',`<div class="loupe" style="left:${left}px;--at:${middle-left}px">${icon(k)}<span>${S[k].l}</span></div>`)})}
 const knows=()=>sh(`What ${she()[0]} knows`)+g(...LESSONS.map(([when,how,at])=>r(`“${when}”<br>${how}`,at,two(btn('Edit'),btn('Forget')))));
 const T={
- General:()=>g(r('Shortcut','Tap to talk, hold to push to talk, tap twice to type',pop('⌃⌥ Space')),r('Open at login','Starts again after you restart the Mac',sw(true,'Open at login')),r('Chimes',`When ${she()[0]} wakes, sleeps, asks or is stopped`,sw(true,'Chimes')))+pillRows()
+ General:()=>g(r('Shortcut','Tap to talk, hold to push to talk, tap twice to type',pop('⌃⌥ Space')),r('Open at login','Starts again after you restart the Mac',sw(true,'Open at login')),r('Keep this Mac awake',`It doesn’t go to sleep by itself while ${she()[0]} runs, also on battery. The display still turns off`,sw(true,'Keep this Mac awake')),r('Chimes',`When ${she()[0]} wakes, sleeps, asks or is stopped`,sw(true,'Chimes')))+pillRows()
   +g(r('Version 1.6.0','Up to date. Checked 2 hours ago',btn('Check now'))),
  Profiles:()=>g(...Object.entries(P).map(([k,p])=>{const v=voice(p.v);return r(`<i class="dot" style="background:var(--c-${k})"></i>${p.n}`,`“${p.w}”. ${v.n}, ${about(v)}`,two(k===who?val('In use'):btn('Use',` data-use="${k}"`),btn('Edit')))}))
   +`<div class="acts" style="max-width:360px">${btn('New profile')}${btn('Import…')}<button class="b pop">Export</button></div>`
@@ -248,7 +248,7 @@ const T={
  Remote:()=>g(r('Remote','Ready. Your paired devices can reach this Mac',sw(true,'Remote')))
   +sh('Devices')+g(r('Safari on iPhone','Connected now',btn('Forget')),r('Chrome on Android','Last used yesterday',btn('Forget')),`<div><span></span>${btn('Pair a device…')}</div>`)
   +sh('While a device uses this Mac')+g(r('Cover','Hides every screen from the device’s first request. A touch at the Mac locks it',pop('Her animation')),r('Mac’s password','Sealed on this Mac. Unlocks it from your device',btn('Change…')))
-  +note('With Remote on, this Mac doesn’t go to sleep by itself, also when it’s locked. Closing its lid or choosing Sleep can still put it to sleep, and then no device can reach it. A few strict networks block the direct link. The page on the device says so when that happens.'),
+  +note('No device can reach this Mac while it’s asleep. Keep this Mac awake, in General, stops it from going to sleep by itself, also when it’s locked. Closing its lid or choosing Sleep can still put it to sleep. A few strict networks block the direct link. The page on the device says so when that happens.'),
  Learned:()=>{const[s,o]=she();return g(r(`Learn from what ${s} does`,`When a task works, ${s} keeps the steps, so next time ${s} knows which app and which way you mean`,sw(true,'Learn')))
   +knows()
   +`<div class="lr">${btn('Add…')}${btn('Forget All…')}</div>`

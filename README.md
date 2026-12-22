@@ -277,7 +277,7 @@ The page shows her line as the pill does, what you said and what she did, and as
 - **A locked Mac.** The device says so and offers **Unlock it**. Once the device has checked it's you, the Mac puts up the cover and types its own password. That password never goes to the device, the AI or History: the Mac checks it when you save it, seals it with its security chip, and deletes it when you turn Remote off. After a restart, log in at the Mac first.
 - **Nothing kept on the page.** The key to reach this Mac comes from the device's passkey each time it checks it's you, so the page keeps no key, conversation or picture. The Mac keeps that key sealed by its security chip.
 - **The newest version.** The page is always the newest, and works only with the newest Samantha. When one is out, it says so and signs out until you update her on the Mac.
-- **What it needs.** macOS 26 or later on this Mac. On the device, Safari on iOS 18.4 or later, a current Chrome on Android, or Safari 18 or a current Chrome on a Mac with macOS 15 or later. The page needs a key from the device's passkey, and says if the browser can't give one, so you can also try others. The Mac has to be awake. With Remote on it doesn't go to sleep by itself, also when it's locked, but closing the lid or choosing **Sleep** can still put it to sleep, and then no device can reach it.
+- **What it needs.** macOS 26 or later on this Mac. On the device, Safari on iOS 18.4 or later, a current Chrome on Android, or Safari 18 or a current Chrome on a Mac with macOS 15 or later. The page needs a key from the device's passkey, and says if the browser can't give one, so you can also try others. The Mac has to be awake: leave **Keep this Mac awake** on in Settings, **General**, and don't close the lid.
 - **Forget** a device, or turn Remote off, in Settings, **Remote**, at the Mac or on the device. Only the Mac can pair a new device.
 
 ## Characters
@@ -387,6 +387,7 @@ Open them from the menu bar. The first choice listed is the one she starts with.
 |---|---|---|
 | **General** | **Shortcut** | The keys to talk or type: ⌃⌥ Space, ⌃⌥⌘ Space, ⌃⇧⌘ Space or ⌥⇧⌘ Space |
 | | **Open at login** | Off or on. Starts her again after you restart the Mac |
+| | **Keep this Mac awake** | On or off. While she runs, the Mac doesn't go to sleep by itself, also on battery or locked. The display still turns off, and closing the lid or choosing Sleep can still put it to sleep |
 | | **Chimes** | On or off. Sounds when she wakes, sleeps, asks or is stopped |
 | | **Menu bar only** | On or off. When off, [her pill](#her-pill) floats on the screen |
 | | **Position** | Where her pill sits: Top center, Top left, Top right, Bottom left, Bottom center or Bottom right |
