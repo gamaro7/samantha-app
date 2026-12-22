@@ -23,19 +23,19 @@ private let builtIn = BuiltInProfiles.folder
 }
 
 @MainActor @Test func aModelSavedWithoutItsContextIsConnectedAgain() throws {
-    let name = "samantha test \(UUID().uuidString)", store = try #require(UserDefaults(suiteName: name))
+    let name = "samantha test \(UUID().uuidString)", store = try #require(UserDefaults(suiteName: name)), folder = Folder()
     defer { store.removePersistentDomain(forName: name) }
     let server = try #require(URL(string: "http://localhost:1234/v1")), unchecked = LocalModel(server: server, name: "seeing:9b")
     store.set(try JSONEncoder().encode(unchecked), forKey: "local-model")
     store.set(try JSONEncoder().encode(Connection(.local, local: unchecked)), forKey: "connection")
-    let ai = AISettings(settings: store)
+    let ai = AISettings(settings: store, folder: folder.url)
     ai.refresh()
     #expect(ai.connection == nil && !ai.connected.contains(.local) && ai.local == unchecked)
     var checked = unchecked
     checked.context = 32_768
     store.set(try JSONEncoder().encode(checked), forKey: "local-model")
     store.set(try JSONEncoder().encode(Connection(.local, local: checked)), forKey: "connection")
-    let again = AISettings(settings: store)
+    let again = AISettings(settings: store, folder: folder.url)
     again.refresh()
     #expect(again.connection?.provider == .local && again.connected.contains(.local))
 }

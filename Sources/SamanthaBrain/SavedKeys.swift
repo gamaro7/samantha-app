@@ -3,43 +3,36 @@ import Foundation
 import SamanthaCore
 
 public struct SavedKeys {
-    private let settings: UserDefaults, scrambler: URL
+    private let settings: UserDefaults, sealer: Sealer, scrambler: URL
 
-    public init(settings: UserDefaults, folder: URL = Samantha.folder) {
-        (self.settings, scrambler) = (settings, folder.appending(path: "Scrambler"))
+    public init(settings: UserDefaults, folder: URL = Samantha.folder) { self.init(settings: settings, sealer: Sealer(folder: folder), folder: folder) }
+
+    package init(settings: UserDefaults, sealer: Sealer, folder: URL) {
+        (self.settings, self.sealer, scrambler) = (settings, sealer, folder.appending(path: "Scrambler"))
     }
 
     public func key(for connection: Connection) -> String? {
-        guard let sealed = settings.data(forKey: connection.keyAccount), let secret = existing() else { return nil }
-        let box = try? AES.GCM.SealedBox(combined: sealed)
-        return box.flatMap { try? AES.GCM.open($0, using: secret, authenticating: Data(connection.keyAccount.utf8)) }.flatMap { String(data: $0, encoding: .utf8) }
+        settings.data(forKey: connection.keyAccount).flatMap { sealer.open($0, for: connection.keyAccount) }.flatMap { String(data: $0, encoding: .utf8) }
     }
 
     public func brain(for connection: Connection) -> any Brain { connection.brain(key: key(for: connection)) }
 
     public func save(_ key: String, for connection: Connection) throws {
-        let secret = try existing() ?? made()
-        let sealed = try AES.GCM.seal(Data(key.utf8), using: secret, authenticating: Data(connection.keyAccount.utf8))
-        settings.set(sealed.combined!, forKey: connection.keyAccount)
+        settings.set(try sealer.seal(Data(key.utf8), for: connection.keyAccount), forKey: connection.keyAccount)
     }
 
     public func forget(_ connection: Connection) { settings.removeObject(forKey: connection.keyAccount) }
 
-    private func existing() -> SymmetricKey? {
-        guard let bytes = try? Data(contentsOf: scrambler), bytes.count == 32 else { return nil }
-        return SymmetricKey(data: bytes)
-    }
-
-    private func made() throws -> SymmetricKey {
-        let secret = SymmetricKey(size: .bits256)
-        try OwnFile.save(secret.withUnsafeBytes { Data($0) }, to: scrambler)
-        var values = URLResourceValues()
-        values.isExcludedFromBackup = true
-        var file = scrambler
-        do { try file.setResourceValues(values) } catch {
-            try? FileManager.default.removeItem(at: scrambler)
-            throw error
+    public func convert() {
+        guard let bytes = try? Data(contentsOf: scrambler), bytes.count == 32 else { return }
+        let old = SymmetricKey(data: bytes)
+        for account in Connection.Provider.allCases.map({ Connection($0).keyAccount }) {
+            guard let sealed = settings.data(forKey: account), let box = try? AES.GCM.SealedBox(combined: sealed),
+                let key = try? AES.GCM.open(box, using: old, authenticating: Data(account.utf8))
+            else { continue }
+            guard let resealed = try? sealer.seal(key, for: account) else { return }
+            settings.set(resealed, forKey: account)
         }
-        return secret
+        try? FileManager.default.removeItem(at: scrambler)
     }
 }

@@ -306,6 +306,17 @@ Spotify embeds Chromium, which shows only the window's three buttons until she w
 
 Nothing crashed. The time grows in step with the elements, about 100 µs each in the dummy app and 165 to 244 µs in real apps, and the app spends 60 to 75% of that time answering. A frozen window gives a reading with no elements at all. The deep tree's last level leads back to the top, and that loop is read once. Her main thread ran at most 22 ms late up to 100,000 elements, and 113 ms once at 500,000. The slow scene's second and third runs read nothing, as the screen locked during the first.
 
+### Sealing with the security chip
+
+2026-12-22, `seal --runs 100`, a debug build, 3 runs, with the screen locked through all of them. Her API keys are sealed this way.
+
+| | Run 1 | Run 2 | Run 3 |
+|---|---|---|---|
+| Key made | 16.8 ms | 37.3 ms | 20.4 ms |
+| Sealed, typical and worst | 0.9 and 3.6 ms | 0.8 and 1.1 ms | 0.8 and 1.7 ms |
+| Opened, typical and worst | 7.1 and 8.0 ms | 6.9 and 7.4 ms | 7.1 and 8.6 ms |
+| Opened | 100 of 100 | 100 of 100 | 100 of 100 |
+
 ## 3. Comparisons that set defaults
 
 **Thinking off for a model on the Mac,** 2026-12-22, `qwen3.5:9b` in Ollama, a one-word answer, warm: by default it thought for 146 pieces and answered in 7.5 s; with `reasoning_effort: none` it answered in 0.65 s with no thinking. Fast sends `none` and Smart `low`, as for OpenAI.
@@ -488,6 +499,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `searching --record FILE [--live] [--only words] [--seconds 10] [--proxy PORT] [--hangs] [--tag WORDS]` | Accessibility, Screen Recording, the internet, nobody at the mouse |
 | `searching --replay FILE,FILE` | |
 | `requests [--show all]` | Your own history on this Mac |
+| `seal [--runs 100] [--wait SECONDS]`: seals and opens a secret with this Mac's security chip, on a key of its own in a temporary folder. `--wait` tries every 2 s, to lock the Mac meanwhile | A Mac with the chip |
 | `ribbon [--frames 300] [--runs 3] [--long 20000]` | |
 | `states [--frames 300] [--runs 3] [--long 20000]` | |
 | `menubar [--seconds 4] [--runs 3] [--rate 30] [--long 20000]` | |

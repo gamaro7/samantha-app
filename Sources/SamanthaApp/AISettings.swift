@@ -1,5 +1,6 @@
 import AppKit
 import SamanthaBrain
+import SamanthaCore
 
 @MainActor
 @Observable
@@ -25,8 +26,8 @@ final class AISettings {
         self.localModels = localModels
     }
 
-    init(settings: UserDefaults = .standard) {
-        let keys = SavedKeys(settings: settings)
+    init(settings: UserDefaults = .standard, folder: URL = Samantha.folder) {
+        let keys = SavedKeys(settings: settings, folder: folder)
         (self.settings, self.keys) = (settings, keys)
         let saved = settings.data(forKey: "connection").flatMap { try? JSONDecoder().decode(Connection.self, from: $0) }.flatMap { $0.provider != .local || $0.local?.context != nil ? $0 : nil }
         connection = saved
@@ -166,6 +167,7 @@ final class AISettings {
         case BrainError.failed(let status, let message):
             message.isEmpty ? "It answered with error \(status)." : "It answered: \(message.prefix(160))"
         case is BrainError: "It isn’t answering right now. Try again in a moment."
+        case Sealer.Problem.noChip: "This Mac has no security chip to seal the key with."
         default: "The key couldn’t be saved."
         }
     }

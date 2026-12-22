@@ -298,7 +298,7 @@ This is everything that leaves your Mac. With a model on your Mac, nothing goes 
 - Your voice: listening and speaking run on your Mac.
 - The words that wake, stop, skip, continue or switch her, or send her to sleep.
 - What is in password fields, password managers and apps you exclude.
-- Your API keys, kept with her settings and sealed by a key only this Mac has. Each goes only to its own AI.
+- Your API keys, kept with her settings and sealed by a key that stays inside this Mac's security chip. Each goes only to its own AI.
 - With a model on your Mac, everything under “Goes to your AI” too. It leaves only for one of Ollama's cloud models, or a server you name on another computer.
 - Your history, notes, what she learned and settings. Only the parts below are sent.
 

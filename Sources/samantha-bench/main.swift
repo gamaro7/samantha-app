@@ -78,6 +78,7 @@ From the signed developer tool, `make bench-app`. It reads the key saved in Sama
                                                                 --live has her wait for them herself, in apps not used to set the rule
   searching --replay FILE,FILE                                  every way of waiting, on such recordings
   requests [--show all]                                        how the gate reads every request spoken in your own history
+  seal      [--runs 100] [--wait SECONDS]                     seal and open with this Mac's security chip, on a key of its own. --wait tries every 2 s, to lock the Mac meanwhile
   read      [--runs 3] [--scene wide|slow|frozen|deep|changing|endless] [--count N] [--delay 100-200] [--seconds 20]
                                                                 reads the front window of every open app, only reading. --scene reads a dummy-app window instead
   watch     [--minutes 24] [--seed 1] [--save FILE] [--rounds 1,2] [--show reads]
@@ -158,6 +159,7 @@ do {
     case "tabs": EndToEnd.start { try await TabBench.run(options) }
     case "gliding": EndToEnd.start { try await GlideBench.run(options) }
     case "requests": try RequestsBench.run(options)
+    case "seal": try SealBench.run(options)
     case "fitting": try await FittingBench.run(options)
     case "watch": EndToEnd.start { try await WatchBench.run(options) }
     case "read": EndToEnd.start { try await ReadBench.run(options) }
