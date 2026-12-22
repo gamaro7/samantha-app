@@ -227,7 +227,6 @@ figure{margin:0}
 .saids span:nth-child(3n){top:8px}
 .saids span:nth-child(4n){top:-6px}
 .diagram{margin:clamp(32px,4vw,48px) 0 0}
-.diagram a{display:block;cursor:zoom-in}
 .diagram img{display:block;width:100%;height:auto;filter:drop-shadow(0 14px 30px #1c1b1a33)}
 .voices{display:grid;gap:22px;margin-top:clamp(48px,6vw,72px)}
 .voices>div{display:grid;justify-items:start;gap:8px}
