@@ -326,7 +326,14 @@ public actor Session {
             status.heard = LiveText()
             if waiting != nil || acting != nil { return }
             if isBusy { await hold(false) } else { await rest() }
+        case .failed(let problem): failed(Notice("My ears failed: \(problem)"))
         }
+    }
+
+    private func failed(_ notice: Notice) {
+        guard status.notice != notice else { return }
+        status.notice = notice
+        happened(.failed, notice.text)
     }
 
     static let saidHerName = "The user said your name, so this is for you."
@@ -1238,11 +1245,7 @@ public actor Session {
 
     public func voice(_ event: VoiceEvent) async {
         switch event {
-        case .failed(let problem):
-            let notice = Notice("My voice failed: \(problem)")
-            guard status.notice != notice else { return }
-            status.notice = notice
-            happened(.failed, notice.text)
+        case .failed(let problem): failed(Notice("My voice failed: \(problem)"))
         case .began(let sentence):
             guard reply != nil else { return }
             if let next = questionsAloud.first, next.sentence == sentence {

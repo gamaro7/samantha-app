@@ -172,6 +172,7 @@ enum HearingBench {
                 case .partial(let live): partials.append(live.text)
                 case .finished(let text, _): finished.append(text)
                 case .paused, .nothing: break
+                case .failed(let problem): print("Hearing failed: \(problem)")
                 }
             }
         }

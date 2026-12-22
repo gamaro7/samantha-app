@@ -296,6 +296,7 @@ package final class AppModel {
                 case .nothing:
                     log.info("Heard nothing")
                     phoneEars.ended()
+                case .failed(let problem): log.error("Hearing failed: \(problem, privacy: .public)")
                 case .partial, .paused: break
                 }
                 await session.heard(event, from: place)

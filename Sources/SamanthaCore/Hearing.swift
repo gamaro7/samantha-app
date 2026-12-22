@@ -4,6 +4,7 @@ public enum HearingEvent: Equatable, Sendable {
     case paused
     case finished(String, lastSound: ContinuousClock.Instant)
     case nothing
+    case failed(String)
 }
 
 public enum Attention: Sendable {

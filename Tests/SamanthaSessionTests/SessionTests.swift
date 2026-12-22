@@ -242,6 +242,17 @@ private struct Stage {
         #expect(await stage.log.moments.filter { $0.hasPrefix("failed ") } == ["failed My voice failed: No model here by Samantha"])
     }
 
+    @Test func whenHerEarsFailSheShowsTheErrorOnce() async {
+        let stage = Stage([])
+        await stage.session.listen()
+        await stage.session.heard(.started)
+        await stage.session.heard(.failed("Parakeet broke"))
+        await stage.session.heard(.failed("Parakeet broke"))
+        await stage.session.heard(.nothing)
+        await stage.until("the notice") { await stage.log.status?.notice?.text == "My ears failed: Parakeet broke" }
+        #expect(await stage.log.moments.filter { $0.hasPrefix("failed ") } == ["failed My ears failed: Parakeet broke by Samantha"])
+    }
+
     @Test func aSentenceOnItsWayKeepsTheReplyGoing() async {
         let stage = Stage([#"say "One. Two.""#])
         await stage.session.listen()

@@ -36,6 +36,7 @@ public actor Listener: Ears {
         var draftTurn = -1
         var draft: String?
         var mustFinish = false
+        var hasFailed = false
     }
     private var utterance: Utterance?
     private var isKeptOpen = false
@@ -134,7 +135,7 @@ public actor Listener: Ears {
         self.utterance!.isPassRunning = true
         self.utterance!.covered = samples.count
         passes.append(Task {
-            if start > 0 { return newVoicePassEnded(await call(in: samples, from: start), id) }
+            if start > 0 { return newVoicePassEnded(try? await call(in: samples, from: start), id) }
             livePassEnded(try? await transcriber.transcribe(samples), id, samples.count)
         })
     }
@@ -145,12 +146,12 @@ public actor Listener: Ears {
         let request: [String]
     }
 
-    private func call(in samples: [Float], from start: Int) async -> Call? {
-        guard let heard = try? await transcriber.transcribe(Array(samples[start...])) else { return nil }
+    private func call(in samples: [Float], from start: Int) async throws -> Call? {
+        let heard = try await transcriber.transcribe(Array(samples[start...]))
         let called = wakePhrases().compactMap { phrase in phrase.request(in: heard.text, isUnfinished: true).map { (phrase, $0) } }
-        guard let request = called.first?.1, let inContext = try? await transcriber.text(Array(samples[max(start - Self.context, 0)...])),
-            !called.contains(where: { $0.0.isQuoted(in: inContext) })
-        else { return nil }
+        guard let request = called.first?.1 else { return nil }
+        let inContext = try await transcriber.text(Array(samples[max(start - Self.context, 0)...]))
+        guard !called.contains(where: { $0.0.isQuoted(in: inContext) }) else { return nil }
         let words = LiveText(final: heard.text).settled, asked = LiveText(final: request).settled
         guard let last = heard.wordEnds.dropFirst(words.count - asked.count - 1).first else { return nil }
         return Call(end: min(start + Int(last * Double(Self.rate)), samples.count), phrase: words.dropLast(asked.count), request: asked)
@@ -200,9 +201,17 @@ public actor Listener: Ears {
         if attention != .asleep { send.yield(.paused) }
         let samples = utterance.samples, id = utterance.id, turn = utterance.turn
         passes.append(Task {
-            let text = (try? await transcriber.text(samples)) ?? ""
-            draftEnded(text, id, turn)
+            for attempt in 1...Retry.tries {
+                do { return draftEnded(try await transcriber.text(samples), id, turn) } catch where attempt < Retry.tries {} catch { failed(error, id) }
+            }
+            draftEnded("", id, turn)
         })
+    }
+
+    private func failed(_ error: any Error, _ id: Int) {
+        guard utterance?.id == id, utterance?.hasFailed == false, !Task.isCancelled else { return }
+        utterance!.hasFailed = true
+        send.yield(.failed(error.explained))
     }
 
     private func draftEnded(_ text: String, _ id: Int, _ turn: Int) {
