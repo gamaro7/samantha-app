@@ -51,7 +51,7 @@ import Testing
         #expect(try await collect(helper) == [0.5])
     }
 
-    @Test func aCrashedHelperRestartsAndSpeaksAgain() async throws {
+    @Test func aCrashedHelperRestartsAndASentenceAskedMeanwhileWaitsForIt() async throws {
         let folder = Folder()
         let program = try folder.program(#"""
             runs=$(cat "$0.runs" 2>/dev/null || echo 0)
@@ -59,13 +59,19 @@ import Testing
             """# + "\n" + Self.ready + "\n" + #"[ "$runs" = 0 ] && read -r line && exit 1"# + "\n" + Self.answer)
         let helper = try await VoiceHelper.start(voices: ["af_aoede"], program: program)
         await #expect(throws: VoiceFailure.stopped) { try await collect(helper) }
-        var spoken: [Float]?
-        for _ in 0..<100 where spoken == nil {
-            spoken = try? await collect(helper)
-            if spoken == nil { try await Task.sleep(for: .milliseconds(50)) }
-        }
-        #expect(spoken == [0.5])
+        #expect(try await collect(helper) == [0.5])
         #expect(await helper.restarts == 1)
+    }
+
+    @Test func aHelperThatFailsToStartOnceIsStartedAgain() async throws {
+        let folder = Folder()
+        let program = try folder.program(#"""
+            runs=$(cat "$0.runs" 2>/dev/null || echo 0)
+            echo $((runs + 1)) > "$0.runs"
+            [ "$runs" = 0 ] && exit 3
+            """# + "\n" + Self.ready + "\n" + Self.answer)
+        let helper = try await VoiceHelper.start(voices: ["af_aoede"], program: program)
+        #expect(try await collect(helper) == [0.5])
     }
 
     @Test func aHelperThatNeverStartsIsReported() async throws {

@@ -36,7 +36,7 @@
 | `falsewakes --names invented`, 3 runs | At most 1 per name in 8 hours. No look-alike | None in the books. 2 of 242 look-alikes, both sentences that open with "Juniper", whose wake phrase is the name alone | 2026-12-21, `b8daaac` | Miss for Juniper |
 | `goodbyes`, 120 goodbyes, 24 look-alikes | 95% caught, no look-alike | 117 of 120, none of 24 | 2026-12-18, `6425418` | Pass |
 | `idle`, 5 minutes of a quiet room | Under 3% of a core | 0.6%, without the microphone itself | 2026-12-18, `7733d22` | Partial |
-| `queue`, 400 rounds, 3 runs | Nothing lost or out of order. When Kokoro fails, she says so with its error, and no other voice speaks | All hold | 2026-12-22 | Pass |
+| `queue`, 400 rounds, 3 runs | Nothing lost or out of order. A sentence that fails once is spoken on the second try. When Kokoro fails twice, she says so with its error, and no other voice speaks | All hold | 2026-12-22 | Pass |
 | `downloads`: full disk, offline, cut off, damaged | Each handled | All handled | 2026-12-18, `7733d22` | Pass |
 | `downloads --all`, into an empty folder | Every checksum right | 920 MB in 179 s, none wrong | 2026-12-18, `9f0ac56` | Pass |
 | Everything loads with the network blocked | Works | Works | 2026-12-18, `7733d22` | Pass |

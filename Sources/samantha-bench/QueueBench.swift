@@ -1,6 +1,7 @@
 import Foundation
 import SamanthaCore
 import SamanthaSpeech
+import Synchronization
 
 enum QueueBench {
     private actor Output: SpeechOutput {
@@ -82,6 +83,11 @@ enum QueueBench {
         func silence() {}
     }
 
+    private final class Tries: Sendable {
+        let count = Mutex(0)
+        func next() -> Int { count.withLock { $0 += 1; return $0 } }
+    }
+
     private static func failingVoices() async throws {
         let sentence = "Your train leaves at nine."
         func failing(after pieces: [[Float]]) -> Speaker.Synthesis {
@@ -98,9 +104,18 @@ enum QueueBench {
             "A sentence that breaks off isn't started again, and she says why",
             await half.samples == 2 && halfEvents == [.began(sentence), .failed("Kokoro broke"), .finished(count: 1)], "\(await half.samples) samples, \(halfEvents)")
 
+        let tries = Tries(), flaky: Speaker.Synthesis = { _, _ in
+            let first = tries.next() == 1
+            return AsyncThrowingStream { if first { $0.finish(throwing: VoiceFailure("Kokoro hiccupped")) } else { $0.yield([0.5]); $0.finish() } }
+        }
+        let again = Counter(), againEvents = await say(Speaker(output: again, synthesis: flaky))
+        report(
+            "A sentence that fails once is spoken on the second try, with no error shown",
+            await again.samples == 1 && againEvents == [.began(sentence), .finished(count: 1)], "\(await again.samples) samples, \(againEvents)")
+
         let mute = Counter(), muteEvents = await say(Speaker(output: mute, synthesis: failing(after: [])))
         report(
-            "When Kokoro fails, she says so with its error, and no other voice speaks",
+            "When Kokoro fails twice, she says so with its error, and no other voice speaks",
             await mute.samples == 0 && muteEvents == [.failed("Kokoro broke"), .finished(count: 1)], "\(await mute.samples) samples, \(muteEvents)")
     }
 }

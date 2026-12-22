@@ -92,7 +92,7 @@ public actor Speaker: Voice {
             while !Task.isCancelled, !waiting.isEmpty {
                 let sentence = waiting.removeFirst()
                 making = sentence
-                if let failure = await make(sentence, synthesis(sentence.text, sentence.voice)), !Task.isCancelled {
+                if let failure = await make(sentence), !Task.isCancelled {
                     send.yield(.failed(failure.description))
                 }
                 guard !Task.isCancelled else { return }
@@ -104,16 +104,24 @@ public actor Speaker: Voice {
         }
     }
 
-    private func make(_ sentence: Sentence, _ sound: AsyncThrowingStream<[Float], Error>) async -> VoiceFailure? {
-        var hasSound = false
-        do {
-            for try await samples in sound where !samples.isEmpty {
-                guard !Task.isCancelled else { break }
-                hasSound = true
-                add(samples, sentence)
+    private func make(_ sentence: Sentence) async -> VoiceFailure? {
+        var failure: VoiceFailure?
+        for _ in 1...Retry.tries where !Task.isCancelled {
+            var hasSound = false
+            do {
+                for try await samples in synthesis(sentence.text, sentence.voice) where !samples.isEmpty {
+                    guard !Task.isCancelled else { return nil }
+                    hasSound = true
+                    add(samples, sentence)
+                }
+                guard !hasSound, sentence.text.contains(where: { $0.isLetter || $0.isNumber }) else { return nil }
+                failure = VoiceFailure("Kokoro made no sound for “\(sentence.text)”")
+            } catch {
+                failure = VoiceFailure(error)
+                if hasSound { return failure }
             }
-        } catch { return VoiceFailure(error) }
-        return hasSound || !sentence.text.contains(where: { $0.isLetter || $0.isNumber }) ? nil : VoiceFailure("Kokoro made no sound for “\(sentence.text)”")
+        }
+        return failure
     }
 
     private func add(_ samples: [Float], _ sentence: Sentence) {
