@@ -107,7 +107,7 @@ textarea.inp{min-height:132px;resize:vertical;line-height:1.45}
 .sh{font-weight:600;font-size:15px;margin:4px 2px -8px}
 .lr{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .ic{flex:none;width:22px;display:grid;place-items:center;color:var(--tint)}
-.lnk{color:var(--tint);text-decoration:none}
+.lnk,.site .lnk{color:var(--tint);text-decoration:none}
 .val{color:var(--soft);text-align:right;flex:none;max-width:55%}
 .pop:after{content:"";display:inline-block;width:5px;height:5px;margin:0 2px 3px 9px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
 .ok{color:var(--ok);font-weight:550;flex:none}
@@ -283,3 +283,7 @@ html:has(.site){scroll-behavior:smooth}
 .asking{transition:opacity .3s}
 .story .desk{container-type:size}
 @container (max-height:560px){.story .app{height:72%}.trains div{padding:6px 10px;font-size:13.5px}}
+.group>.local{display:grid;gap:10px;justify-content:stretch}
+.local .inp{flex:1;max-width:72%}
+.spin{width:16px;height:16px;border-radius:50%;border:2px solid var(--fieldline);border-top-color:var(--soft);animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}

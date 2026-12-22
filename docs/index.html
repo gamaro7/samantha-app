@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Samantha, a voice assistant for your Mac</title>
-<meta name="description" content="Samantha hears you, talks back and uses your apps for you. Listening and speaking run on your Mac, and she thinks with Claude, DeepSeek or OpenAI, using your own API key, or with a model on your Mac. Free and open source, an alternative to OpenAI's Skydive, named after the voice in the film Her.">
+<meta name="description" content="Samantha hears you, talks back and uses your apps for you. She can run fully on your Mac: with a model there, through Ollama, LM Studio or llama.cpp, nothing goes to an AI cloud. Or she thinks with Claude, DeepSeek or OpenAI, using your own API key. Free and open source, an alternative to OpenAI's Skydive, named after the voice in the film Her.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Samantha, a voice assistant for your Mac">
-<meta property="og:description" content="She hears you, talks back and uses your apps for you. Listening and speaking run on your Mac. A free, open-source alternative to OpenAI's Skydive.">
+<meta property="og:description" content="She hears you, talks back and uses your apps for you, and can run fully on your Mac. A free, open-source alternative to OpenAI's Skydive.">
 <link rel="icon" href="favicon.png">
 <link rel="stylesheet" href="site.css">
 <script src="site.js"></script>
@@ -34,6 +34,7 @@
       <a class="btn go" data-gh="/releases/latest" href="https://github.com/search?q=samantha-mac&amp;type=repositories">Download for Mac</a>
       <a class="btn" data-gh="" href="https://github.com/search?q=samantha-mac&amp;type=repositories">View on GitHub</a>
     </div>
+    <p class="needs"><b>Can run fully on your Mac.</b> With a model there, nothing goes to an AI cloud.</p>
     <p class="needs">Apple silicon · macOS 15 or later · English · Free and open source, MIT licence</p>
     <p class="needs">Named after the voice in the film <i>Her</i>. An open&#8209;source alternative to OpenAI's Skydive.</p>
   </div>
@@ -183,11 +184,24 @@
   </div>
 </section>
 
+<section class="sec" aria-labelledby="ais">
+  <div class="in split flip">
+    <div class="copy">
+      <h2 id="ais">She can run fully on your&nbsp;Mac</h2>
+      <p>With a model on your Mac, through Ollama, LM Studio or llama.cpp, nothing goes to an AI cloud. It costs nothing per use and needs no internet. Or choose Claude, DeepSeek or OpenAI, with your own API key.</p>
+      <p>Switch at any time in Settings, <b>AI</b>. Before a model on your Mac is saved, she tests it with a picture and her tools.</p>
+    </div>
+    <figure role="img" aria-label="Settings, AI: On this Mac with Set up, then Claude in use, and DeepSeek and OpenAI with Add key. Set up shows the server, http://localhost:11434/v1, and the model qwen3.5:27b. Connect tests it, and then On this Mac shows qwen3.5:27b, in use.">
+      <div class="win choices" inert aria-hidden="true"><header><div class="lights"><i></i><i></i><i></i></div><span class="ttl">Settings, AI</span></header><div class="body"></div></div>
+    </figure>
+  </div>
+</section>
+
 <section class="sec" aria-labelledby="privacy">
   <div class="in">
     <div class="copy mid">
-      <h2 id="privacy">Your voice stays on your Mac</h2>
-      <p>She thinks with Claude, DeepSeek or OpenAI, using your own API key, or with a model on your Mac through Ollama, LM Studio or llama.cpp. What you say goes to your AI as text, and the screen only during a task. No telemetry.</p>
+      <h2 id="privacy">Nothing has to leave your Mac</h2>
+      <p>Your voice never does: listening and speaking run on your Mac. With a model on your Mac, nothing else does either. With Claude, DeepSeek or OpenAI, using your own API key, what you say goes to it as text, and the screen only during a task. No telemetry.</p>
     </div>
     <figure class="diagram"><img src="images/how-it-works.webp" width="2800" height="1320" loading="lazy" alt="On your Mac, the microphone, a voice detector and Parakeet turn your speech into text, and your voice never leaves it. A whole instant command goes straight to the safety gate and your apps. Anything else goes to your AI as text, with the app in front and her notes, and during a task the screen goes too: a picture, and the controls she looks up. Your AI sends back steps to take, which pass the safety gate before they reach your apps, and words to say, which Kokoro speaks. Your AI is a model on your Mac, through Ollama, LM Studio or llama.cpp, and then nothing leaves your Mac. Or it is in the cloud, Claude, DeepSeek or OpenAI with your own key, and then what goes to your AI leaves your Mac."></figure>
   </div>
@@ -229,16 +243,16 @@
         <h3>Ears and voice</h3><p>About 920 MB, once.</p>
       </li>
       <li>
-        <figure role="img" aria-label="Connect an AI: Claude, DeepSeek and OpenAI, each with an Add key button, On this Mac with a Set up button, and Skip for now.">
+        <figure role="img" aria-label="Connect an AI: On this Mac with a Set up button, then Claude, DeepSeek and OpenAI, each with an Add key button, and Skip for now.">
           <div class="win" inert aria-hidden="true"><header><div class="lights"><i></i><i></i><i></i></div><span class="ttl">Set up Samantha</span></header><div class="body">
             <h3>Connect an AI</h3>
-            <div class="group"><div><span>Claude<small>Not connected</small></span><button class="b">Add key</button></div>
+            <div class="group"><div><span>On this Mac<small>Ollama, LM Studio or llama.cpp</small></span><button class="b">Set up</button></div>
+            <div><span>Claude<small>Not connected</small></span><button class="b">Add key</button></div>
             <div><span>DeepSeek<small>Not connected</small></span><button class="b">Add key</button></div>
-            <div><span>OpenAI<small>Not connected</small></span><button class="b">Add key</button></div>
-            <div><span>On this Mac<small>Ollama, LM Studio or llama.cpp</small></span><button class="b">Set up</button></div></div></div>
+            <div><span>OpenAI<small>Not connected</small></span><button class="b">Add key</button></div></div></div>
             <div class="foot"><div class="steps"><i></i><i></i><i></i><i class="on"></i><i></i></div><button class="b">Skip for now</button></div></div>
         </figure>
-        <h3>Your AI</h3><p>Paste an API key, pick a model on your Mac, or skip for now.</p>
+        <h3>Your AI</h3><p>Pick a model on your Mac, paste an API key, or skip for now.</p>
       </li>
       <li>
         <figure role="img" aria-label="How to talk to me: say Hey Samantha, or press Control Option Space.">

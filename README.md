@@ -23,7 +23,7 @@
 
 <br>
 
-Say **“Hey Samantha”** and ask: she answers out loud, works in your apps, and asks before anything risky. She hears and speaks on your Mac, and thinks with Claude, DeepSeek or OpenAI, using your own API key, or with a model on your Mac through Ollama, LM Studio or llama.cpp.
+Say **“Hey Samantha”** and ask: she answers out loud, works in your apps, and asks before anything risky. She can run fully on your Mac: she hears and speaks there, and with a model on your Mac through Ollama, LM Studio or llama.cpp, nothing goes to an AI cloud. Or she thinks with Claude, DeepSeek or OpenAI, using your own API key.
 
 She is named after Samantha, the voice in the computer in Spike Jonze's film *Her*, and is a free, open-source alternative to OpenAI's Skydive.
 
@@ -48,6 +48,7 @@ She is named after Samantha, the voice in the computer in Spike Jonze's film *He
 ## What she does
 
 - **Talk or type.** Say “Hey Samantha” or press ⌃⌥ Space, and interrupt her any time.
+- **Fully on your Mac, if you like.** With a model on your Mac, nothing goes to an AI cloud. Or use Claude, DeepSeek or OpenAI with your own key.
 - **Instant commands.** “Scroll down”, “open Safari” or “new tab” happen at once, without the AI.
 - **Scrolls as you read.** “Scroll down slowly” glides at one pace. Say “faster”, “slower”, “stop” or “continue” as it goes.
 - **Any app.** She reads the screen, then clicks, types and moves between apps, and waits when one is slow.
@@ -98,7 +99,7 @@ Setup has five steps.
 1. **Character.** Choose Samantha, Jarvis or Alfred, and type your name.
 2. **Permissions.** Microphone, Accessibility and Screen Recording. Setup waits until all three are allowed. Screen Recording may need her reopened. Turn on **Open at login** here if you want her back after a restart.
 3. **Ears and voice.** About 920 MB, downloaded once. The first start takes a few minutes.
-4. **Your AI.** Choose one and paste its API key, or skip: instant commands work without it.
+4. **Your AI.** Set up a model on your Mac, or choose Claude, DeepSeek or OpenAI and paste its API key. Or skip: instant commands work without it.
 5. **How to talk to her.** A short guide, kept under **Help** in the menu bar.
 
 She lives in the menu bar. While she is awake, her icon is white on the character's colour, on a light and a dark menu bar. While she is muted, it has a line through it. It also [moves with what she does](#her-icon). The menu says what she is doing, and has **Go to sleep**, **Mute** (⌘M), **Type a request…** (⌘T), **Profile** to switch character, **History…** (⌘Y), **Settings…** (⌘,), **Help** and **Quit** (⌘Q). Opening Samantha again from Applications shows Settings too.
@@ -266,16 +267,16 @@ Switch with “Switch to Jarvis”, or **Use** in Settings, **Profiles**. Only t
 
 ## Choosing an AI
 
+With a model on your Mac, she runs fully on your Mac and nothing goes to an AI cloud. Settings and setup list it first. Or use Claude, DeepSeek or OpenAI with your own API key.
+
 | AI | Fast | Smart | Get a key |
 |---|---|---|---|
+| On this Mac | The model you choose | The same model, thinking | No key. [ollama.com](https://ollama.com/download) |
 | Claude | Claude Haiku 5.5 | Claude Sonnet 5.5 | [platform.claude.com](https://platform.claude.com/settings/keys) |
 | DeepSeek | DeepSeek Flash | DeepSeek Flash, thinking | [platform.deepseek.com](https://platform.deepseek.com/api_keys) |
 | OpenAI | GPT-6 Luna | GPT-6.1 Terra | [platform.openai.com](https://platform.openai.com/api-keys) |
-| On this Mac | The model you choose | The same model, thinking | No key. [ollama.com](https://ollama.com/download) |
 
 Fast suits most requests. After two failed steps in a task, she uses Smart for the rest of it. You can choose Smart for everything in Settings, **AI**. Claude then moves up to Claude Opus 5.5 after two failed steps.
-
-You can save a key for each, and **Use** switches between them. The **⋯** button has **Change key…**, **Billing** and **Remove key…**, or **Change model…** and **Remove…** for a model on your Mac.
 
 **A model on your Mac.** Start Ollama, LM Studio or llama.cpp's server, and download a model that reads pictures and uses tools. In Settings, **AI**, choose **Set up** next to **On this Mac**. The server starts as Ollama's, `http://localhost:11434/v1`. LM Studio's is usually `http://localhost:1234/v1`, and llama.cpp's `http://localhost:8080/v1`. Pick a model from the list and choose **Connect**.
 
@@ -283,11 +284,13 @@ You can save a key for each, and **Use** switches between them. The **⋯** butt
 
 A model on your Mac costs nothing per use and needs no internet. It needs memory, and it is slower to start: the first request after it loads can take half a minute. Models from about 20B parameters handle her longer tasks; a smaller one is quick for chat and simple steps, and Settings notes it when you choose one. Ollama's cloud models, whose names end in `cloud`, work the same way once you sign in to Ollama, and then what she sends goes to Ollama's cloud.
 
+You can save a key for each, and **Use** switches between them. The **⋯** button has **Change key…**, **Billing** and **Remove key…**, or **Change model…** and **Remove…** for a model on your Mac. Removing the AI in use switches to another one you connected, a model on your Mac first.
+
 You pay your provider for what you use, except with a model on your Mac. Settings, **AI** shows today's tokens and can set a **Daily limit**, from 100,000 to 2,500,000 tokens. When you reach it, she offers **Raise limit**, which adds the same amount again for today. Instant commands never use the AI, so they work without a key, offline and past the limit.
 
 ## Privacy and memory
 
-This is everything that leaves your Mac. Settings, **Privacy** shows a short version.
+This is everything that leaves your Mac. With a model on your Mac, nothing goes to an AI cloud. Settings, **Privacy** shows a short version.
 
 **Stays on your Mac**
 
@@ -359,7 +362,7 @@ Open them from the menu bar. The first choice listed is the one she starts with.
 | | **Stay awake for** | 1, 5 or 30 minutes after you stop talking |
 | | **Interrupt by talking** | On or off. When off, only words like “Stop” and “Skip”, her name or the shortcut cut her short |
 | | **Microphone** and **Speaker** | The ones macOS uses, also when they change. **Sound Settings…** opens the place to choose others |
-| **AI** | **Add key**, **Set up** and **Use** | Connects Claude, DeepSeek, OpenAI or a model on your Mac, as in [Choosing an AI](#choosing-an-ai) |
+| **AI** | **Set up**, **Add key** and **Use** | Connects a model on your Mac, Claude, DeepSeek or OpenAI, as in [Choosing an AI](#choosing-an-ai) |
 | | **Fast or smart** | The model she thinks with: Fast or Smart. She moves to Smart by herself after two failed steps |
 | | **Daily limit** | Off, 100,000, 250,000, 500,000, 1,000,000 or 2,500,000 tokens |
 | **Control** | **Ask before** | Risky actions or Every action. Deleting, paying and passwords need a click or a typed yes either way |
