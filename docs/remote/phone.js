@@ -242,6 +242,7 @@
       case 'problem': return show(center('That didn’t work', message.text ?? '', button('again', 'Try again')), {again: () => location.reload()})
       case 'state':
         state.look = [message.name ?? 'speaking', message.text ?? '', message.detail ?? '']
+        ready(message.on !== false)
         return head(...state.look)
       case 'said': return say(message.name ?? 'her', message.text ?? '')
       case 'question': return question(message)
@@ -494,6 +495,14 @@
   function silence(tracks) {
     state.channel?.speak(null)
     tracks.forEach(track => track.stop())
+  }
+
+  function ready(isReady) {
+    const words = document.getElementById('words')
+    if (!words || words.disabled !== isReady) return
+    if (!isReady && state.mic) talking(false)
+    for (const id of ['words', 'mic', 'sendit']) document.getElementById(id).disabled = !isReady
+    if (isReady) focus()
   }
 
   function head(look, text, changing = '') {

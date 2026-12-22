@@ -171,6 +171,14 @@ private let builtIn = BuiltInProfiles.folder
         #expect(model.missing == nil && model.problem == nil)
     }
 
+    @Test func aDeviceIsToldWhatSheWaitsForOrIsMissing() {
+        let model = AppModel(try! ProfileStore(builtIn: builtIn))
+        model.recheckPermissions(Set(Permission.allCases))
+        #expect(model.notReady(isLoaded: false) == "Samantha is getting ready" && model.notReady(isLoaded: true) == nil)
+        model.recheckPermissions([.microphone, .screenRecording])
+        #expect(model.notReady(isLoaded: true) == "Samantha needs Accessibility" && model.remote.notReady() == "Samantha needs Accessibility")
+    }
+
     @Test func nothingIsAskedForWhileSettingUpOrOverAnotherProblem() {
         let model = AppModel(try! ProfileStore(builtIn: builtIn))
         model.isSettingUp = true

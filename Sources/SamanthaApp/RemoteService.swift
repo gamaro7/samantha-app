@@ -42,6 +42,7 @@ final class RemoteService {
     @ObservationIgnored var talks: (Bool) -> Void = { _ in }
     @ObservationIgnored var heard: ([Float], Int) -> Void = { _, _ in }
     @ObservationIgnored var inCharge: (Bool) -> Void = { _ in }
+    @ObservationIgnored var notReady: () -> String? = { nil }
     @ObservationIgnored var played: (Int) -> Void = { _ in }
 
     @ObservationIgnored private var visits: Visits?
@@ -71,6 +72,7 @@ final class RemoteService {
             return
         }
         visits = Visits(signIn: signIn, version: Updates.current, mac: Host.current().localizedName ?? "this Mac")
+        visits?.notReady = notReady()
         signal(SIGPIPE, SIG_IGN)
         let process = Process(), toHelper = Pipe(), fromHelper = Pipe()
         process.executableURL = executable
@@ -101,8 +103,8 @@ final class RemoteService {
         log.notice("Remote started")
     }
 
-    func stop() {
-        disconnect(saying: "Remote was turned off.")
+    func stop(saying why: String = "Remote was turned off.") {
+        disconnect(saying: why)
         send(.init(listen: []))
         ticker?.cancel()
         Task { [helper, input] in
@@ -173,8 +175,23 @@ final class RemoteService {
         devices = signIn.devices
     }
 
+    func followReadiness() {
+        let why = notReady()
+        guard visits != nil, visits?.notReady != why else { return }
+        visits?.notReady = why
+        mirror = PhoneMirror()
+        showState()
+        if ScreenLock.isLocked { askedToUnlock = nil }
+        followLock()
+    }
+
+    private func showState() {
+        if let why = visits?.notReady { return tell(.init(.state, text: why, name: "thinking", on: false)) }
+        if let status = status() { follow(status) }
+    }
+
     func follow(_ status: Session.Status) {
-        guard visitor != nil else { return }
+        guard visitor != nil, visits?.notReady == nil else { return }
         let (line, question) = mirror.follow(status)
         if let line { tell(line) }
         if let question { Task { await ask(question.0, question.number) } }
@@ -226,6 +243,7 @@ final class RemoteService {
 
     private func tick() {
         apply(visits?.tick() ?? [])
+        followReadiness()
         followLock()
         refreshSettings()
         if isNetworkRefused { checkNetwork() }
@@ -262,7 +280,7 @@ final class RemoteService {
                 (mirror, sentSettings, askedToUnlock) = (PhoneMirror(), nil, nil)
                 followLock()
                 refreshSettings()
-                if let status = status() { follow(status) }
+                showState()
             case .left(let device):
                 guard visitor == device else { continue }
                 (visitor, showsScreen, sentSettings) = (nil, false, nil)
@@ -335,6 +353,7 @@ final class RemoteService {
 
     func askToUnlock(_ problem: String? = nil) {
         askedToUnlock = .now
+        if let why = visits?.notReady { return tell(.init(.locked, text: why, on: true)) }
         guard password.isSaved else { return tell(.init(.locked, text: problem ?? MacPassword.Problem.notSaved.explained, on: true)) }
         apply(visits?.askToUnlock(problem ?? "\(status()?.profile.name ?? "Samantha") can unlock it and work under the cover.") ?? [])
     }
@@ -350,8 +369,7 @@ final class RemoteService {
 
     private func fromPhone(_ text: String) {
         guard !ScreenLock.isLocked else { return askToUnlock() }
-        guard let session = session() else { return tell(.init(.said, text: "Not ready yet. Try again in a moment.", name: "step")) }
-        Task { await session.fromPhone(text) }
+        Task { await session()?.fromPhone(text) }
     }
 
     private func picture() async -> Data? {

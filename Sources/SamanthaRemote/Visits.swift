@@ -86,6 +86,7 @@ public struct Visits: Sendable {
     static let keptBytes = 16_000_000
 
     public private(set) var signIn: SignIn
+    public var notReady: String?
     private var current: Visit?
     private var links: [String: String] = [:]
     private var invitation: SignIn.Invitation?
@@ -209,6 +210,7 @@ public struct Visits: Sendable {
         if message.type == .played { return message.id.flatMap(Int.init).map { [.played($0)] } ?? [] }
         guard (try? signIn.used(device, now: now)) != nil else { return end() }
         let commands = message.type == .talk ? message.on == true : [.ask, .setting, .edit].contains(message.type)
+        if commands, let notReady { return tell(.init(.said, text: notReady, name: "step")) }
         if message.type == .talk { current?.isTalking = message.on == true }
         return (commands ? takeCharge() : []) + request(link, device, message, now: now)
     }

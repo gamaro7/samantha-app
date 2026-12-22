@@ -138,6 +138,8 @@ package final class AppModel {
         guard now != allowed else { return }
         let couldWork = missing == nil
         allowed = now
+        if !now.contains(.accessibility) { leaveCover(Cover.Failure.notAllowed.explained) }
+        remote.followReadiness()
         if let missing {
             if !isSettingUp { problem = .notAllowed(missing) }
             if let session = parts?.session { Task { await session.stop() } }
@@ -173,6 +175,7 @@ package final class AppModel {
         remote.settings = { [weak self] in await self?.phoneSettings() ?? [] }
         remote.talks = { [weak self] on in self?.phoneTalks(on) }
         remote.heard = { [phoneEars] samples, rate in phoneEars.hear(samples, rate: rate) }
+        remote.notReady = { [weak self] in self.flatMap { $0.notReady(isLoaded: $0.parts != nil) } }
         remote.inCharge = { [weak self] on in self?.phoneInCharge(on) }
         remote.played = { [weak self] id in
             guard let route = self?.parts?.route else { return }
@@ -351,6 +354,7 @@ package final class AppModel {
             }
         }
         monitor?.hers = preferences.values.shortcut.press
+        remote.followReadiness()
 
         await useMemories()
         Task { await keepHistory() }
@@ -637,13 +641,22 @@ package final class AppModel {
     func deleteEverything() async throws {
         await parts?.session.stop()
         await audio.stop()
+        await leaveRemote()
         do {
             try await OwnData.deleteAll()
         } catch {
             await updateMicrophone()
+            if preferences.values.isRemoteOn { remote.start() }
             throw error
         }
         NSApp.terminate(nil)
+    }
+
+    func leaveRemote() async {
+        guard remote.isRunning else { return }
+        remote.stop(saying: "\(status.profile.name) was closed on your Mac.")
+        try? await Task.sleep(for: .seconds(1))
+        await uncovering?.value
     }
 
     func screenUnlocked() { remote.followLock() }
@@ -729,6 +742,8 @@ package final class AppModel {
     func forgetWhatIsOver() {
         if let putAway, ![problem?.pill, status.notice.map { Pill($0) }, brief, phone].contains(putAway) { self.putAway = nil }
     }
+
+    func notReady(isLoaded: Bool) -> String? { isLoaded && missing == nil ? nil : doing }
 
     var doing: String {
         let name = status.profile.name

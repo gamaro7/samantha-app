@@ -102,6 +102,22 @@ private let numbers = Atomic<Int>(0)
         #expect(visits.phones.devices?.map(\.name) == ["Chrome b on b Mac"])
     }
 
+    @Test func untilSheIsReadyNoRequestIsTakenAndTheMacIsNotCovered() throws {
+        var visits = Visits(signIn: SignIn(origin: origin, site: site), version: "1.6.0", mac: "MacBook Pro"), phone = SoftPasskey(site: site, origin: origin)
+        let device = try paired(&visits, phone)
+        visits.notReady = "Samantha is getting ready"
+        #expect(opened(&visits, device, &phone, as: "2").contains(.visit(device.id)))
+        var edit = PhoneMessage(.edit, name: "Jarvis")
+        edit.fields = ["Voice": "George, British"]
+        for request in [PhoneMessage(.ask, text: "Open Safari"), PhoneMessage(.talk, on: true), PhoneMessage(.setting, text: "Off", name: "General/Chimes"), edit] {
+            let effects = visits.heard("2", text(request))
+            guard case .send("2", let answer) = effects.first, effects.count == 1 else { Issue.record("\(request.type): \(effects)"); continue }
+            #expect(answer.type == .said && answer.text == "Samantha is getting ready" && answer.name == "step")
+        }
+        visits.notReady = nil
+        #expect(visits.heard("2", text(PhoneMessage(.ask, text: "Open Safari"))) == [.tookCharge, .ask("Open Safari")])
+    }
+
     @Test func aPhoneTheChipCannotSealIsNotPairedAndBothSidesAreTold() throws {
         var visits = Visits(signIn: SignIn(origin: origin, site: site), version: "1.6.0", mac: "MacBook Pro")
         let secret = visits.invite()
