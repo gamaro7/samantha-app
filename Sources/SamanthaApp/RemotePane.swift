@@ -45,6 +45,13 @@ struct RemotePane: View {
                         Button("Pair a phone…") { Task { await remote.pairPhone() } }.disabled(remote.pairing != .idle)
                     }
                 }
+                Section("While a phone uses this Mac") {
+                    Picker(selection: $preferences.values.coverLook) {
+                        ForEach(Cover.Look.allCases, id: \.self) { Text($0.rawValue) }
+                    } label: {
+                        rowTitle(.cover(preferences.values.coverLook))
+                    }
+                }
                 Section { Note("A few strict networks block the direct link. The phone page says so when that happens.") }
             }
         }

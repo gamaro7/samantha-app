@@ -272,6 +272,7 @@ The page shows her line as the pill does, what you said and what she did, and as
 
 - **Direct.** The phone and the Mac connect directly, encrypted. Public services only introduce them: they pass on sealed messages they can't read, and tell each one its address on the internet. A few strict networks block the direct link; the page says so when that happens.
 - **A dropped link.** The page connects again by itself for up to a minute, and nothing she says or you ask in the meantime is lost or done twice. After a minute it asks you to sign in again.
+- **The Mac is covered.** From the phone's first request, every screen of the Mac shows her animation, or black, and its keyboard, mouse and trackpad do nothing. A touch there, or a display plugged in or out, ends the visit. When a visit ends, the Mac locks. If Samantha stops working while the cover is up, a small program that runs beside her locks the Mac. The pictures she takes leave the cover out, so she still sees her work.
 - **Nothing kept on the page.** The key to reach this Mac comes from the phone's passkey each time it checks it's you, so the page keeps no key, conversation or picture. The Mac keeps that key sealed by its security chip.
 - **What it needs.** macOS 26 or later, and a phone browser whose passkeys can give a key. The page checks this when it opens and says if the browser can't.
 - **Forget** a phone, or turn Remote off, in Settings, **Remote**, at the Mac or on the phone. Only the Mac can pair a new phone.
@@ -400,6 +401,7 @@ Open them from the menu bar. The first choice listed is the one she starts with.
 | | **Apps she never looks at** | Password managers, always, and any you add with **Add app…** |
 | **Remote** | **Remote** | Off or on. Lets a paired phone reach her, as in [From your phone](#from-your-phone) |
 | | **Phones** | Each paired phone, when it was last used, and **Forget**. **Pair a phone…** adds one |
+| | **Cover** | **Her animation** or **Black**. What the Mac's screens show while a phone uses it |
 | **Learned** | **Learn from what she does** | On or off. Keeps the steps of a task that worked |
 | **Permissions** | | Shows the three permissions, with **Allow** for any that is missing |
 | **Privacy** | **Keep history** | A month, a week, a year or Off |

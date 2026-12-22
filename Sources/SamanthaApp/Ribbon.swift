@@ -193,6 +193,7 @@ package enum Ribbon {
 
 struct RibbonView: View {
     var isTurning = true
+    var pace = 1.0
     let look: Ribbon.Look
     let ink: Color
     var ground: Color?
@@ -201,7 +202,7 @@ struct RibbonView: View {
     var body: some View {
         let isStill = reducesMotion || !isTurning
         TimelineView(.animation(minimumInterval: 1 / 30, paused: isStill)) { context in
-            let seconds = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3_600)
+            let seconds = (context.date.timeIntervalSinceReferenceDate * pace).truncatingRemainder(dividingBy: 3_600)
             Canvas { canvas, size in
                 Ribbon.draw(in: canvas, at: isStill ? nil : seconds, in: CGRect(origin: .zero, size: size), look: look, ink: ink, ground: ground)
             }

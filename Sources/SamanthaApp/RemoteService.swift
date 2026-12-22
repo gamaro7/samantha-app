@@ -125,7 +125,7 @@ final class RemoteService {
 
     func cancelPairing() { apply(visits?.decline() ?? []) }
 
-    func disconnect() { apply(visits?.disconnect() ?? []) }
+    func disconnect(saying why: String = "Disconnected at the Mac.") { apply(visits?.disconnect(saying: why) ?? []) }
 
     func confirm(_ yes: Bool) {
         guard case .confirming = pairing else { return }

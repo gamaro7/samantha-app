@@ -7,10 +7,7 @@ actor Fingers {
     private var heldKey: CGKeyCode?
     private var heldButton: CGPoint?
 
-    private func post(_ event: CGEvent?) {
-        event?.setIntegerValueField(.eventSourceUserData, value: OwnInput.mark)
-        event?.post(tap: .cghidEventTap)
-    }
+    private func post(_ event: CGEvent?) { OwnInput.post(event) }
 
     private func pause(_ milliseconds: Int) async { try? await Task.sleep(for: .milliseconds(milliseconds), tolerance: .zero) }
 

@@ -110,6 +110,7 @@ enum RemoteBench {
                         settings.settings = [
                             PhoneSetting(.general, "Chimes", note: "When she wakes, sleeps, asks or is stopped", .toggle, value: "On"),
                             PhoneSetting(.control, "Ask before", note: "Deleting, paying and passwords always ask, and need a click", .choice, value: "Risky actions", options: ["Risky actions", "Every action"]),
+                            PhoneSetting(.remote, "Cover", note: "Hides every screen from the phone’s first request. A touch at the Mac locks it", .choice, value: "Her animation", options: ["Her animation", "Black"]),
                             PhoneSetting(.voice, "Microphone", .info, value: "MacBook Pro Microphone", isAtMacOnly: true),
                             PhoneSetting(.profiles, "Calls you", .text, value: "", group: "Jarvis"),
                             PhoneSetting(.profiles, "Voice", .choice, value: "George, British", options: ["George, British", "Lewis, British"], group: "Jarvis"),

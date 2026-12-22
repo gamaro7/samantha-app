@@ -256,10 +256,10 @@ public struct Visits: Sendable {
         return [.save, .rooms] + (visitor == device ? end(saying: "This phone was forgotten.") : [])
     }
 
-    public mutating func disconnect() -> [Effect] {
+    public mutating func disconnect(saying why: String = "Disconnected at the Mac.") -> [Effect] {
         guard let device = visitor else { return [] }
         signIn.signOut(device)
-        return end(saying: "Disconnected at the Mac.")
+        return end(saying: why)
     }
 
     public mutating func tick(now: Date = .now) -> [Effect] {

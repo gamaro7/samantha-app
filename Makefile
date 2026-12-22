@@ -15,6 +15,7 @@ app:
 	swift build -c $(CONFIG) --product Samantha
 	swift build -c $(CONFIG) --product samantha-voice
 	swift build -c $(CONFIG) --product samantha-remote
+	swift build -c $(CONFIG) --product samantha-guard
 	rm -rf $(APP)
 	mkdir -p $(APP)/Contents/MacOS $(APP)/Contents/Resources/Profiles $(APP)/Contents/Resources/Remote
 	cp "$$(swift build -c $(CONFIG) --show-bin-path)/Samantha" $(APP)/Contents/MacOS/Samantha
@@ -22,6 +23,8 @@ app:
 	codesign --force --options runtime --sign "$(SIGN_ID)" $(APP)/Contents/MacOS/samantha-voice
 	cp "$$(swift build -c $(CONFIG) --show-bin-path)/samantha-remote" $(APP)/Contents/MacOS/samantha-remote
 	codesign --force --options runtime --entitlements Support/Remote.entitlements --sign "$(SIGN_ID)" $(APP)/Contents/MacOS/samantha-remote
+	cp "$$(swift build -c $(CONFIG) --show-bin-path)/samantha-guard" $(APP)/Contents/MacOS/samantha-guard
+	codesign --force --options runtime --sign "$(SIGN_ID)" $(APP)/Contents/MacOS/samantha-guard
 	cp docs/remote/link.js Support/remote-helper.js $(APP)/Contents/Resources/Remote/
 	cp Support/Info.plist $(APP)/Contents/Info.plist
 	@[ -z "$(VERSION)" ] || plutil -replace CFBundleShortVersionString -string "$(VERSION)" $(APP)/Contents/Info.plist
@@ -35,6 +38,7 @@ app:
 bench-app:
 	swift build -c $(CONFIG) --product samantha-bench
 	swift build -c $(CONFIG) --product FixtureApp
+	swift build -c $(CONFIG) --product samantha-guard
 	rm -rf $(BENCH)
 	mkdir -p $(BENCH)/Contents/MacOS $(BENCH)/Contents/Resources/Profiles $(FIXTURE)/Contents/MacOS $(BROWSER)/Contents/MacOS
 	cp "$$(swift build -c $(CONFIG) --show-bin-path)/FixtureApp" $(FIXTURE)/Contents/MacOS/FixtureApp
@@ -44,6 +48,8 @@ bench-app:
 	cp Support/Browser-Info.plist $(BROWSER)/Contents/Info.plist
 	codesign --force --sign "$(SIGN_ID)" $(BROWSER)
 	cp "$$(swift build -c $(CONFIG) --show-bin-path)/samantha-bench" $(BENCH)/Contents/MacOS/samantha-bench
+	cp "$$(swift build -c $(CONFIG) --show-bin-path)/samantha-guard" $(BENCH)/Contents/MacOS/samantha-guard
+	codesign --force --options runtime --sign "$(SIGN_ID)" $(BENCH)/Contents/MacOS/samantha-guard
 	cp Support/Bench-Info.plist $(BENCH)/Contents/Info.plist
 	cp Profiles/*.json $(BENCH)/Contents/Resources/Profiles/
 	codesign --force --sign "$(SIGN_ID)" $(BENCH)

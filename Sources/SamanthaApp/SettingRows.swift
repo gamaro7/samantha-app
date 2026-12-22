@@ -135,6 +135,10 @@ extension PhoneSetting {
         Self(.learned, "Learn from what \(she) does", note: "When a task works, \(she) keeps the steps, so next time \(she) knows which app and which way you mean", .toggle, value: onOff(isOn))
     }
 
+    static func cover(_ look: Cover.Look) -> Self {
+        Self(.remote, "Cover", note: "Hides every screen from the phone’s first request. A touch at the Mac locks it", .choice, value: look.rawValue, options: Cover.Look.allCases.map(\.rawValue))
+    }
+
     static func permission(_ permission: Permission, isAllowed: Bool) -> Self {
         Self(.permissions, permission.rawValue, note: permission.why, .info, value: isAllowed ? "Allowed" : "Not allowed", isAtMacOnly: true)
     }
@@ -166,7 +170,7 @@ extension AppModel {
             .aiInUse(ai.connection), .fastOrSmart(ai.connection), .usedToday(spent.tokens), .dailyLimit(spent.limit),
             .askBefore(values.rules.asksEveryTime), .workIn(values.rules.onlyApp, apps: apps, she), .pace(values.rules.isSlow, she), .writeIn(values.writesIn, apps: apps),
             .returnToApp(values.rules.goesBack, she), .terminal(values.rules.mayRunCommands, she), .neverSeen(values.rules.neverSeen.map(ControlPane.name).sorted(), she),
-            .learns(values.learns, she), .knows(lessons, she),
+            .cover(values.coverLook), .learns(values.learns, she), .knows(lessons, she),
         ] + profiles.flatMap(PhoneSetting.fields) + Permission.allCases.map { .permission($0, isAllowed: allowed.contains($0)) } + [.keepHistory(values.historyDays, profile.name), .remembers(values.remembers, profile.name), .deleteMyData()]
     }
 }

@@ -11,13 +11,6 @@ enum Retry {
     static let tries = 2
 }
 
-extension Error {
-    var explained: String {
-        if let described = (self as? LocalizedError)?.errorDescription { return described }
-        return Swift.type(of: self) is NSError.Type ? (self as NSError).localizedDescription : String(describing: self)
-    }
-}
-
 public struct VoiceFailure: Error, Equatable, CustomStringConvertible {
     public let description: String
 

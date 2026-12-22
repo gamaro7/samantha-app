@@ -47,7 +47,9 @@ package final class AppModel {
     private(set) var store: ProfileStore
     var profiles: [Profile] { store.profiles }
     @ObservationIgnored private let known: Known
-    private(set) var status: Session.Status
+    private(set) var status: Session.Status {
+        didSet { if status.profile.accentColor != oldValue.profile.accentColor { dressCover() } }
+    }
     package var problem: Problem?
     private(set) var isTyping = false
     package var download: ModelStore.Progress?
@@ -85,6 +87,8 @@ package final class AppModel {
     @ObservationIgnored private let phoneEars = PhoneEars()
     @ObservationIgnored private let toPhone = AsyncStream<SpeechRoute.ToPhone>.makeStream()
     @ObservationIgnored private var isPhoneInCharge = false
+    @ObservationIgnored private let cover = Cover()
+    @ObservationIgnored private var uncovering: Task<Void, Never>?
     let history = History(folder: OwnData.history)
     let recall = Recall(file: OwnData.memories)
     let lessons = Lessons(file: OwnData.lessons)
@@ -150,6 +154,12 @@ package final class AppModel {
     }
 
     private func wireRemote() {
+        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.cover.hasNewScreens else { return }
+                self.leaveCover("A display changed at this Mac, so it locked.")
+            }
+        }
         remote.session = { [weak self] in self?.parts?.session }
         remote.status = { [weak self] in self?.status }
         remote.hidden = { [weak self] in self?.preferences.values.rules.neverSeen ?? [] }
@@ -171,6 +181,7 @@ package final class AppModel {
         guard on != isPhoneInCharge else { return }
         isPhoneInCharge = on
         phoneEars.take(on)
+        covers(on)
         guard let parts else { return }
         let send = toPhone.continuation
         let phone: @Sendable (SpeechRoute.ToPhone) -> Void = { say in _ = send.yield(say) }
@@ -178,6 +189,36 @@ package final class AppModel {
             await parts.route.usePhone(on ? phone : nil)
             await parts.speaker.playAgain()
         }
+    }
+
+    private func covers(_ on: Bool) {
+        uncovering?.cancel()
+        guard on else {
+            uncovering = Task {
+                await ScreenLock.lockForSure()
+                guard !Task.isCancelled else { return }
+                monitor?.isCovered = false
+                cover.lower()
+            }
+            return
+        }
+        do {
+            guard let monitor else { throw Cover.Failure.notHeld }
+            try cover.raise(preferences.values.coverLook, accent: status.profile.accentColor)
+            monitor.isCovered = true
+            guard monitor.isHolding else { throw Cover.Failure.notHeld }
+        } catch {
+            log.error("The cover failed: \(error.explained, privacy: .public)")
+            remote.disconnect(saying: "\(error.explained) So this Mac locked.")
+        }
+    }
+
+    private func dressCover() { cover.wear(preferences.values.coverLook, accent: status.profile.accentColor) }
+
+    private func leaveCover(_ why: String) {
+        guard cover.isUp else { return }
+        log.notice("\(why, privacy: .public)")
+        remote.disconnect(saying: why)
     }
 
     private func phoneTalks(_ on: Bool) {
@@ -197,6 +238,7 @@ package final class AppModel {
             if keys?.use(new.shortcut) == false { problem = .shortcutTaken } else if problem == .shortcutTaken { problem = nil }
             monitor?.hers = new.shortcut.press
         }
+        if new.coverLook != old.coverLook { dressCover() }
         remote.refreshSettings()
         if (new.pillPlace, new.pillSize, new.isMenuBarOnly) != (old.pillPlace, old.pillSize, old.isMenuBarOnly) { show(Pill(.speaking, "I’ll be here"), for: .seconds(3)) }
         guard let parts else { return }
@@ -271,11 +313,12 @@ package final class AppModel {
             history: history, lessons: lessons, mayAsk: { [weak self] in await self?.spent.isLimitReached != true })
         parts = Parts(session: session, listener: listener, speaker: speaker, route: route, voice: voice, computer: computer)
         ai.changed = { Task { await session.changedAI() } }
-        monitor = InputMonitor { event in
+        monitor = InputMonitor { [weak self] event in
             Task {
                 switch event {
                 case .stop: await session.stop()
                 case .takeover: await session.userTookOver()
+                case .touched: self?.leaveCover("Someone touched this Mac, so it locked.")
                 }
             }
         }

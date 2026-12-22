@@ -29,6 +29,7 @@ if !logicOnly {
         .executable(name: "Samantha", targets: ["Samantha"]),
         .executable(name: "samantha-voice", targets: ["samantha-voice"]),
         .executable(name: "samantha-remote", targets: ["samantha-remote"]),
+        .executable(name: "samantha-guard", targets: ["samantha-guard"]),
         .executable(name: "samantha-bench", targets: ["samantha-bench"]),
         .executable(name: "FixtureApp", targets: ["FixtureApp"]),
     ]
@@ -48,6 +49,7 @@ if !logicOnly {
         .executableTarget(
             name: "samantha-remote", dependencies: ["SamanthaRemote"],
             linkerSettings: [.unsafeFlags(["-Xlinker", "-sectcreate", "-Xlinker", "__TEXT", "-Xlinker", "__info_plist", "-Xlinker", "\(Context.packageDirectory)/Support/Remote-Info.plist"])]),
+        .executableTarget(name: "samantha-guard", dependencies: ["SamanthaControl"]),
         .executableTarget(name: "FixtureApp", dependencies: ["SamanthaTesting"]),
         .executableTarget(
             name: "samantha-bench",

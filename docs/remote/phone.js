@@ -383,6 +383,7 @@
     const phones = state.phones.map(phone => r(`<span class="who">${ic('phone')}${html(phone.name)}</span>`, phone.here ? 'This phone, connected now' : `Last used ${day(phone.lastUsed)}`,
       `<button class="b" data-forget="${html(phone.id)}" data-name="${html(phone.name)}">Forget</button>`))
     return g(r('Remote', 'Turning it off ends this visit', '<button class="sw" role="switch" aria-checked="true" aria-label="Remote" id="remote-off"></button>'))
+      + sh('While a phone uses the Mac') + rows('Remote')
       + sh('Phones') + (phones.length ? g(...phones) : '') + g(r('Pair a new phone', 'Only at the Mac', ''))
   }
 

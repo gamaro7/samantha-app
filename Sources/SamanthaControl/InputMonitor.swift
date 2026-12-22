@@ -3,13 +3,18 @@ import SamanthaCore
 
 @MainActor
 public final class InputMonitor {
-    public enum Event: Sendable { case stop, takeover }
+    public enum Event: Sendable { case stop, takeover, touched }
 
     static let distance: CGFloat = 24
     static let grace = Duration.milliseconds(700)
+    static let settling = Duration.milliseconds(1_500)
+    private static let touches: Set<CGEventType> = [.keyDown, .flagsChanged, .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel]
+    private static let moves: Set<CGEventType> = [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged]
+
+    private enum Hold { case nothing, keys, everything }
 
     private let tell: (Event) -> Void
-    private var keys: CFMachPort?, hands: Any?
+    private var tap: CFMachPort?, held = Hold.nothing, hands: Any?, isTouched = false
     private var escape = EscapeTwice()
     private var moved: CGFloat = 0, since = ContinuousClock.now
 
@@ -25,34 +30,63 @@ public final class InputMonitor {
         didSet { if isWorking != oldValue { watch() } }
     }
 
+    public var isCovered = false {
+        didSet {
+            if isCovered { (moved, since, isTouched) = (0, .now, false) }
+            if isCovered != oldValue { watch() }
+        }
+    }
+
+    public var isHolding: Bool { held == .everything }
+
     private func watch() {
         hands.map(NSEvent.removeMonitor)
         hands = nil
-        if isWorking {
+        if isWorking, !isCovered {
             (moved, since) = (0, .now)
             let kinds: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDown, .rightMouseDown, .leftMouseDragged, .scrollWheel]
             hands = NSEvent.addGlobalMonitorForEvents(matching: kinds) { [weak self] in self?.hand($0) }
         }
-        let holdsKeys = isBusy || isWorking
-        guard holdsKeys != (keys != nil) else { return }
-        keys.map { CFMachPortInvalidate($0) }
-        (keys, escape) = (holdsKeys ? takeKeys() : nil, EscapeTwice())
+        let wanted: Hold = isCovered ? .everything : isBusy || isWorking ? .keys : .nothing
+        guard wanted != held else { return }
+        tap.map { CFMachPortInvalidate($0) }
+        (tap, escape) = (wanted == .nothing ? nil : take(wanted), EscapeTwice())
+        held = tap == nil ? .nothing : wanted
     }
 
-    private func takeKeys() -> CFMachPort? {
-        let kinds = CGEventMask(1 << CGEventType.keyDown.rawValue | 1 << CGEventType.keyUp.rawValue)
+    private func take(_ hold: Hold) -> CFMachPort? {
+        let kinds = hold == .everything ? CGEventMask.max : CGEventMask(1 << CGEventType.keyDown.rawValue | 1 << CGEventType.keyUp.rawValue)
         guard let tap = CGEvent.tapCreate(
                 tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap, eventsOfInterest: kinds,
                 callback: { _, kind, event, me in
-                    let key = Key(
-                        kind: kind, code: event.getIntegerValueField(.keyboardEventKeycode), modifiers: Key.modifiers(of: event),
-                        isRepeat: event.getIntegerValueField(.keyboardEventAutorepeat) != 0, isOwn: isOwn(event))
-                    let keeps = MainActor.assumeIsolated { Unmanaged<InputMonitor>.fromOpaque(me!).takeUnretainedValue().keeps(key) }
+                    let keeps = MainActor.assumeIsolated { Unmanaged<InputMonitor>.fromOpaque(me!).takeUnretainedValue().keeps(kind, event) }
                     return keeps ? .passUnretained(event) : nil
                 }, userInfo: Unmanaged.passUnretained(self).toOpaque())
         else { return nil }
         CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(nil, tap, 0), .commonModes)
         return tap
+    }
+
+    private func keeps(_ kind: CGEventType, _ event: CGEvent) -> Bool {
+        if kind == .tapDisabledByTimeout || kind == .tapDisabledByUserInput {
+            if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
+            return true
+        }
+        if held == .everything { return covering(kind, event) }
+        return keeps(Key(
+            kind: kind, code: event.getIntegerValueField(.keyboardEventKeycode), modifiers: Key.modifiers(of: event),
+            isRepeat: event.getIntegerValueField(.keyboardEventAutorepeat) != 0, isOwn: isOwn(event)))
+    }
+
+    private func covering(_ kind: CGEventType, _ event: CGEvent) -> Bool {
+        if isOwn(event) { return true }
+        if Self.moves.contains(kind) { moved += hypot(event.getDoubleValueField(.mouseEventDeltaX), event.getDoubleValueField(.mouseEventDeltaY)) }
+        let isTouch = Self.touches.contains(kind) || Self.moves.contains(kind) && moved >= Self.distance
+        if isTouch, !isTouched, .now - since > Self.settling {
+            isTouched = true
+            DispatchQueue.main.async { self.tell(.touched) }
+        }
+        return false
     }
 
     private struct Key {
@@ -64,7 +98,6 @@ public final class InputMonitor {
     }
 
     private func keeps(_ key: Key) -> Bool {
-        if key.kind == .tapDisabledByTimeout || key.kind == .tapDisabledByUserInput, let keys { CGEvent.tapEnable(tap: keys, enable: true) }
         let isHers = hers.map { $0.code == key.code && $0.modifiers == key.modifiers } == true
         guard key.kind == .keyDown || key.kind == .keyUp, !key.isOwn, !isHers else { return true }
         let isEscape = key.code == 53
