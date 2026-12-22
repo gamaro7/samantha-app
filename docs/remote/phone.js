@@ -369,6 +369,7 @@
   function play(bytes) {
     const id = String(new DataView(bytes.buffer).getUint32(0)), round = voice.round
     voice.decoding = voice.decoding.then(async () => {
+      if (!voice.context) throw new Error('the page wasn’t tapped yet, so it may not play sound')
       const sound = await voice.context.decodeAudioData(bytes.slice(4).buffer)
       if (round !== voice.round) return
       const source = voice.context.createBufferSource()
@@ -379,8 +380,8 @@
       source.start(voice.playhead)
       voice.playhead += sound.duration
       voice.playing.add(source)
-    }).catch(() => {
-      say('step', 'This browser couldn’t play part of her answer.')
+    }).catch(error => {
+      say('step', `This browser couldn’t play part of her voice: ${error.message}`)
       send({type: 'played', id})
     })
   }

@@ -43,6 +43,14 @@ import Testing
         #expect(zip(back, tone).map { abs($0 - $1) }.max()! <= 1.0 / 32_768)
     }
 
+    @Test func aPieceThatCannotBeEncodedSaysWhy() {
+        #expect {
+            try Flac.encode(tone, rate: 0)
+        } throws: { error in
+            String(describing: error).hasPrefix("The Mac couldn’t encode her voice for the phone (error ")
+        }
+    }
+
     @Test func withoutThePhoneHerVoiceGoesToTheMac() async {
         let mac = Mac(), route = SpeechRoute(mac: mac), done = Count()
         await route.play(tone, played: done.add)

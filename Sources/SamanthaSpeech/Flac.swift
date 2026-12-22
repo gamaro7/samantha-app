@@ -2,7 +2,10 @@ import AudioToolbox
 import Foundation
 
 public enum Flac {
-    public struct Failure: Error { public let status: OSStatus }
+    public struct Failure: Error, CustomStringConvertible {
+        public let status: OSStatus
+        public var description: String { "The Mac couldn’t encode her voice for the phone (error \(status))" }
+    }
 
     public static func encode(_ samples: [Float], rate: Double) throws -> Data {
         let file = FileManager.default.temporaryDirectory.appending(path: "samantha-voice-\(UUID().uuidString).flac")

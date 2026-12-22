@@ -261,6 +261,7 @@ final class RemoteService {
         guard let visits else { return }
         switch say {
         case .voice(let id, let flac): apply(visits.voice(id, flac))
+        case .failed(let problem): apply(visits.tell(.init(.said, text: problem, name: "step")))
         case .hold(let on): apply(visits.tell(.init(.hold, on: on)))
         case .silence: apply(visits.tell(.init(.silence)))
         }

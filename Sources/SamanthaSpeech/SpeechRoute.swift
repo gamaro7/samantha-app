@@ -3,6 +3,7 @@ import Foundation
 public actor SpeechRoute: SpeechOutput {
     public enum ToPhone: Equatable, Sendable {
         case voice(Int, Data)
+        case failed(String)
         case hold(Bool)
         case silence
     }
@@ -21,10 +22,16 @@ public actor SpeechRoute: SpeechOutput {
 
     public func play(_ samples: [Float], played: @escaping @Sendable () -> Void) async {
         guard let phone else { return await mac.play(samples, played: played) }
-        guard !samples.isEmpty, let flac = try? Flac.encode(samples, rate: KokoroVoice.sampleRate) else { return played() }
-        count += 1
-        waiting[count] = played
-        phone(.voice(count, flac))
+        guard !samples.isEmpty else { return played() }
+        do {
+            let flac = try Flac.encode(samples, rate: KokoroVoice.sampleRate)
+            count += 1
+            waiting[count] = played
+            phone(.voice(count, flac))
+        } catch {
+            phone(.failed(String(describing: error)))
+            played()
+        }
     }
 
     public func played(_ id: Int) { waiting.removeValue(forKey: id)?() }
