@@ -246,7 +246,10 @@
         return head(...state.look)
       case 'said': return say(message.name ?? 'her', message.text ?? '')
       case 'question': return question(message)
-      case 'settings': state.settings = message.settings ?? []; return editing() || settings(state.pane)
+      case 'settings':
+        state.settings = message.settings ?? []
+        if (!editing()) settings(state.pane)
+        return message.text && alert(message.text)
       case 'devices': state.phones = message.devices ?? []; return editing() || settings(state.pane)
       case 'locked': return locked(message)
       case 'hold': return hold(message.on === true)
@@ -306,8 +309,6 @@
     layer.querySelector('#save')?.addEventListener('click', () => {
       const fields = {}
       for (const field of layer.querySelectorAll('[data-field]')) if (field.value !== field.dataset.was) fields[field.dataset.field] = field.value
-      if (Object.values(fields).some(value => /[“”"]/.test(value))) return document.getElementById('why').textContent = 'Double quotation marks can’t be sent. Use single ones.'
-      if (Object.values(fields).some(value => !value.trim())) return document.getElementById('why').textContent = 'A field can’t be left empty here.'
       if (Object.keys(fields).length) send({type: 'edit', name: group, fields})
       settings(paneName)
     })
@@ -322,9 +323,7 @@
       if (control.tagName === 'SELECT') control.addEventListener('change', () => change(control, control.dataset.id, control.value))
       else control.addEventListener('click', () => change(control, control.dataset.id, control.getAttribute('aria-checked') === 'true' ? 'Off' : 'On'))
     }
-    for (const button of layer.querySelectorAll('[data-list]')) button.addEventListener('click', () => {
-      if (confirm(`${button.textContent} “${button.dataset.item}”?`)) change(button, button.dataset.list, button.dataset.item)
-    })
+    for (const button of layer.querySelectorAll('[data-list]')) button.addEventListener('click', () => change(button, button.dataset.list, button.dataset.item))
     layer.querySelector('#back2')?.addEventListener('click', () => settings(paneName))
     layer.querySelector('#remote-off')?.addEventListener('click', () => {
       if (confirm(`Turn off Remote? This visit ends, and ${state.mac} stops waiting for devices.`)) send({type: 'remoteOff'})
@@ -380,7 +379,7 @@
       if (setting.kind === 'choice') return r(label, '', `<select ${at}>${options(setting)}</select>`)
       return r(label, html(setting.note ?? ''), val(was))
     }
-    return g(...fields.map(field)) + `<p class="sub" id="why">${html(state.mac)} makes the change in ${html(group)}’s editor, then saves it.</p><div class="acts"><button class="b" id="back2">Cancel</button><button class="b go" id="save">Save</button></div>`
+    return g(...fields.map(field)) + `<div class="acts"><button class="b" id="back2">Cancel</button><button class="b go" id="save">Save</button></div>`
   }
 
   const shape = name => /iPad$/.test(name) ? 'tablet' : /(Mac|Windows|Linux|Chromebook)$/.test(name) ? 'laptop' : 'phone'

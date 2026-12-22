@@ -19,40 +19,13 @@ public struct PhoneSetting: Codable, Equatable, Sendable {
 
     public var id: String { [pane, group, label].compactMap { $0 }.joined(separator: "/") }
 
-    public func request(_ wanted: String) -> String? {
-        guard group == nil, !isAtMacOnly, !isDisabled, wanted != value else { return nil }
-        switch kind {
-        case .toggle:
-            guard ["On", "Off"].contains(wanted) else { return nil }
-            return "Turn \(label) \(wanted.lowercased()) in your Settings, \(pane)."
-        case .choice:
-            guard options?.contains(wanted) == true else { return nil }
-            return "Set \(label) to \(wanted) in your Settings, \(pane)."
-        case .profile:
-            guard options?.contains(wanted) == true else { return nil }
-            return "Switch to \(wanted)."
-        case .list:
-            guard let action, options?.contains(wanted) == true else { return nil }
-            return "\(action) “\(wanted)” under \(label) in your Settings, \(pane)."
-        case .text, .paragraph, .info: return nil
+    public func takes(_ wanted: String) -> Bool {
+        guard !isAtMacOnly, !isDisabled, wanted != value else { return false }
+        return switch kind {
+        case .toggle: ["On", "Off"].contains(wanted)
+        case .choice, .profile, .list: options?.contains(wanted) == true
+        case .text, .paragraph: wanted.count <= Self.longest
+        case .info: false
         }
-    }
-
-    public static func edit(_ group: String, _ changes: [(PhoneSetting, String)]) -> String? {
-        guard let pane = changes.first?.0.pane else { return nil }
-        var parts: [String] = []
-        for (setting, wanted) in changes {
-            guard setting.group == group, setting.pane == pane, !setting.isAtMacOnly, !setting.isDisabled, wanted != setting.value else { return nil }
-            switch setting.kind {
-            case .text, .paragraph:
-                guard !wanted.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, wanted.count <= longest, !wanted.contains(where: "“”\"".contains) else { return nil }
-                parts.append("\(setting.label) to “\(wanted)”")
-            case .choice:
-                guard setting.options?.contains(wanted) == true else { return nil }
-                parts.append("the \(setting.label) to \(wanted.replacing(",", with: ""))")
-            default: return nil
-            }
-        }
-        return "Edit \(group) in your Settings, \(pane). Set \(parts.joined(separator: ", ")), then press Save."
     }
 }

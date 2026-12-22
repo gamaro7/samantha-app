@@ -103,14 +103,16 @@ private let numbers = Atomic<Int>(0)
         #expect(visits.phones.devices?.map(\.name) == ["Chrome b on b Mac"])
     }
 
-    @Test func untilSheIsReadyNoRequestIsTakenAndTheMacIsNotCovered() throws {
+    @Test func untilSheIsReadyOnlySettingsChangeAndTheMacIsNotCovered() throws {
         var visits = Visits(signIn: SignIn(origin: origin, site: site), version: "1.6.0", mac: "MacBook Pro"), phone = SoftPasskey(site: site, origin: origin)
         let device = try paired(&visits, phone)
         visits.notReady = "Samantha is getting ready"
         #expect(opened(&visits, device, &phone, as: "2").contains(.visit(device.id)))
         var edit = PhoneMessage(.edit, name: "Jarvis")
         edit.fields = ["Voice": "George, British"]
-        for request in [PhoneMessage(.ask, text: "Open Safari"), PhoneMessage(.talk, on: true), PhoneMessage(.setting, text: "Off", name: "General/Chimes"), edit] {
+        #expect(visits.heard("2", text(PhoneMessage(.setting, text: "Off", name: "General/Chimes"))) == [.setting("General/Chimes", "Off")])
+        #expect(visits.heard("2", text(edit)) == [.edit("Jarvis", ["Voice": "George, British"])])
+        for request in [PhoneMessage(.ask, text: "Open Safari"), PhoneMessage(.talk, on: true)] {
             let effects = visits.heard("2", text(request))
             guard case .send("2", let answer) = effects.first, effects.count == 1 else { Issue.record("\(request.type): \(effects)"); continue }
             #expect(answer.type == .said && answer.text == "Samantha is getting ready" && answer.name == "step")
@@ -199,14 +201,14 @@ private let numbers = Atomic<Int>(0)
         var phone = SoftPasskey(site: site, origin: origin)
         let device = try paired(&visits, phone)
         _ = opened(&visits, device, &phone, as: "3")
-        #expect(visits.heard("3", text(PhoneMessage(.setting, text: "Off", name: "General/Chimes"))) == [.tookCharge, .setting("General/Chimes", "Off")])
+        #expect(visits.heard("3", text(PhoneMessage(.setting, text: "Off", name: "General/Chimes"))) == [.setting("General/Chimes", "Off")], "A tap in Settings covers nothing")
         #expect(visits.heard("3", text(PhoneMessage(.setting, text: "Off"))).isEmpty)
         var edit = PhoneMessage(.edit, name: "Jarvis")
         edit.fields = ["Calls you": "Tony"]
         #expect(visits.heard("3", text(edit)) == [.edit("Jarvis", ["Calls you": "Tony"])])
         edit.fields = [:]
         #expect(visits.heard("3", text(edit)).isEmpty)
-        #expect(visits.heard("3", text(PhoneMessage(.talk, on: true))) == [.hear("3", true), .talk(true)])
+        #expect(visits.heard("3", text(PhoneMessage(.talk, on: true))) == [.tookCharge, .hear("3", true), .talk(true)])
         #expect(visits.command(for: .hear("3", true), sealer: sealer) == .init(hear: .init(link: "3", on: true)))
         let sound = Data([0, 64]).base64EncodedString()
         #expect(visits.received(.init(sound: .init(link: "3", rate: 48_000, data: sound))) == [.sound(rate: 48_000, [0.5])])
@@ -292,13 +294,6 @@ private let numbers = Atomic<Int>(0)
         #expect(visits.heard("6", text(PhoneMessage(.played, id: "seven"))).isEmpty)
         #expect(visits.heard("6", text(PhoneMessage(.signOut))) == [.send("6", .init(.signedOut, text: "You signed out.")), .close("6"), .left(device.id)])
         #expect(!visits.isInCharge && visits.voice(8, Data([1])).isEmpty)
-        var edit = PhoneMessage(.edit, name: "Jarvis")
-        edit.fields = ["Calls you": "Tony"]
-        for first in [PhoneMessage(.setting, text: "Off", name: "General/Chimes"), edit] {
-            _ = opened(&visits, device, &phone, as: "9")
-            #expect(visits.heard("9", text(first)).first == .tookCharge)
-            _ = visits.heard("9", text(PhoneMessage(.signOut)))
-        }
     }
 
     @Test func herVoiceBeingPlayedIsNotUseSoTheVisitStillEndsAfterTenMinutes() throws {

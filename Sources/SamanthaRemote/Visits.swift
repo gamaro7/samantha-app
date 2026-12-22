@@ -209,7 +209,7 @@ public struct Visits: Sendable {
         current?.lastToken = nil
         if message.type == .played { return message.id.flatMap(Int.init).map { [.played($0)] } ?? [] }
         guard (try? signIn.used(device, now: now)) != nil else { return end() }
-        let commands = message.type == .talk ? message.on == true : [.ask, .setting, .edit].contains(message.type)
+        let commands = message.type == .talk ? message.on == true : message.type == .ask
         if commands, let notReady { return tell(.init(.said, text: notReady, name: "step")) }
         if message.type == .talk { current?.isTalking = message.on == true }
         return (commands ? takeCharge() : []) + request(link, device, message, now: now)

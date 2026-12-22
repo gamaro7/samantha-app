@@ -56,19 +56,6 @@ extension PhoneSetting {
         Self(.profiles, "Calls you", note: "Put a comma between two names", .text, value: profile.callsYou.joined(separator: ", "), group: profile.name)
     }
 
-    static func fields(of profile: Profile) -> [Self] {
-        let colour = ProfileEditor.colours.first { $0.1 == profile.accentColor }?.0 ?? "Its own"
-        let colours = ProfileEditor.colours.map(\.0) + (colour == "Its own" ? [colour] : [])
-        return [
-            Self(.profiles, "Name", .text, value: profile.name, group: profile.name), .callsYou(profile),
-            Self(.profiles, "Voice", .choice, value: SpokenVoice[profile.voice].map(ProfileEditor.name) ?? profile.voice, options: SpokenVoice.all.map(ProfileEditor.name), group: profile.name),
-            Self(.profiles, "Colour", .choice, value: colour, options: colours, group: profile.name),
-            Self(.profiles, "Wake phrase", note: "Changes only at the Mac, where it hears the new phrase three times", .info, value: profile.wakePhrase, group: profile.name, isAtMacOnly: true),
-            Self(.profiles, "Personality", .paragraph, value: profile.personality, group: profile.name),
-            Self(.profiles, "How it speaks", .paragraph, value: profile.speakingRules, group: profile.name),
-        ]
-    }
-
     static func moreThanOne(_ isOn: Bool) -> Self {
         Self(.profiles, "Let more than one answer", note: "Each answers to its own name. This can wake them by mistake more often", .toggle, value: onOff(isOn))
     }
@@ -166,20 +153,105 @@ extension PhoneSetting {
     }
 }
 
-extension AppModel {
-    func phoneSettings() async -> [PhoneSetting] {
-        let lessons = await lessons.all.map(\.when)
-        let values = preferences.values, profile = status.profile, she = profile.pronouns.subject, apps = ControlPane.apps(values)
+struct SettingRow {
+    let shown: PhoneSetting
+    var set: (@MainActor (String) async -> String?)?
+
+    init(_ shown: PhoneSetting, _ set: (@MainActor (String) async -> String?)? = nil) { (self.shown, self.set) = (shown, set) }
+}
+
+struct ProfileField {
+    let shown: PhoneSetting
+    let set: (inout Profile, String) -> Void
+
+    private init(_ shown: PhoneSetting, _ set: @escaping (inout Profile, String) -> Void = { _, _ in }) { (self.shown, self.set) = (shown, set) }
+
+    static func all(of profile: Profile) -> [Self] {
+        let group = profile.name, colour = ProfileEditor.colours.first { $0.1 == profile.accentColor }?.0 ?? "Its own"
+        let colours = ProfileEditor.colours.map(\.0) + (colour == "Its own" ? [colour] : [])
+        let voice = SpokenVoice[profile.voice].map(ProfileEditor.name) ?? profile.voice
         return [
-            .shortcut(values.shortcut, isTaken: problem == .shortcutTaken), .openAtLogin(SMAppService.mainApp.status == .enabled), .keepAwake(values.keepsMacAwake, she), .chimes(values.hasChimes, she),
-            .menuBarOnly(values.isMenuBarOnly), .position(values, she), .size(values), PhoneSetting(.general, "Version", .info, value: Updates.current),
-            .profile(profile, of: profiles), .moreThanOne(values.everyoneAnswers),
-            .wakePhrase(values.wakesByName, profile.wakePhrase), .stayAwake(values.minutesAwake, goodbye: profile.goodbye), .interrupt(values.mayBeInterrupted, profile), .microphone, .speaker,
-            .aiInUse(ai.connection), .fastOrSmart(ai.connection), .usedToday(spent.tokens), .dailyLimit(spent.limit),
-            .askBefore(values.rules.asksEveryTime), .workIn(values.rules.onlyApp, apps: apps, she), .pace(values.rules.isSlow, she), .writeIn(values.writesIn, apps: apps),
-            .returnToApp(values.rules.goesBack, she), .terminal(values.rules.mayRunCommands, she), .neverSeen(values.rules.neverSeen.map(ControlPane.name).sorted(), she),
-            .cover(values.coverLook), .macPassword(isSaved: remote.password.isSaved), .learns(values.learns, she), .knows(lessons, she),
-        ] + profiles.flatMap(PhoneSetting.fields) + Permission.allCases.map { .permission($0, isAllowed: allowed.contains($0)) } + [.keepHistory(values.historyDays, profile.name), .remembers(values.remembers, profile.name), .deleteMyData()]
+            Self(PhoneSetting(.profiles, "Name", .text, value: profile.name, group: group)) { $0.rename(to: $1.trimmingCharacters(in: .whitespaces)) },
+            Self(.callsYou(profile)) { $0.callsYou = ProfileEditor.names(in: $1) },
+            Self(PhoneSetting(.profiles, "Voice", .choice, value: voice, options: SpokenVoice.all.map(ProfileEditor.name), group: group)) { profile, name in
+                if let voice = SpokenVoice.all.first(where: { ProfileEditor.name(of: $0) == name }) { profile.voice = voice.id }
+            },
+            Self(PhoneSetting(.profiles, "Colour", .choice, value: colour, options: colours, group: group)) { profile, name in
+                if let colour = ProfileEditor.colours.first(where: { $0.0 == name }) { profile.accentColor = colour.1 }
+            },
+            Self(PhoneSetting(.profiles, "Wake phrase", note: "Changes only at the Mac, where it hears the new phrase three times", .info, value: profile.wakePhrase, group: group, isAtMacOnly: true)),
+            Self(PhoneSetting(.profiles, "Personality", .paragraph, value: profile.personality, group: group)) { $0.personality = $1 },
+            Self(PhoneSetting(.profiles, "How it speaks", .paragraph, value: profile.speakingRules, group: group)) { $0.speakingRules = $1 },
+        ]
+    }
+}
+
+extension AppModel {
+    func settingRows() async -> [SettingRow] {
+        let learned = await lessons.all
+        let values = preferences.values, profile = status.profile, she = profile.pronouns.subject, apps = ControlPane.apps(values)
+        let general = [
+            row(.shortcut(values.shortcut, isTaken: problem == .shortcutTaken), \.shortcut, Shortcut.Keys.allCases.map { ($0, $0.name) }),
+            SettingRow(.openAtLogin(OpenAtLogin.isOn)) { OpenAtLogin.set($0 == "On") },
+            row(.keepAwake(values.keepsMacAwake, she), \.keepsMacAwake), row(.chimes(values.hasChimes, she), \.hasChimes), row(.menuBarOnly(values.isMenuBarOnly), \.isMenuBarOnly),
+            row(.position(values, she), \.pillPlace, PillPlace.allCases.map { ($0, $0.name) }), row(.size(values), \.pillSize, PillSize.allCases.map { ($0, $0.name) }),
+            SettingRow(PhoneSetting(.general, "Version", .info, value: Updates.current)),
+        ]
+        let speaking = [
+            SettingRow(.profile(profile, of: profiles)) { [weak self] name in self?.profiles.first { $0.name == name }.map { self?.use($0.id) }; return nil },
+            row(.moreThanOne(values.everyoneAnswers), \.everyoneAnswers), row(.wakePhrase(values.wakesByName, profile.wakePhrase), \.wakesByName),
+            row(.stayAwake(values.minutesAwake, goodbye: profile.goodbye), \.minutesAwake, PhoneSetting.awake),
+            row(.interrupt(values.mayBeInterrupted, profile), \.mayBeInterrupted), SettingRow(.microphone), SettingRow(.speaker),
+        ]
+        let thinking = [
+            SettingRow(.aiInUse(ai.connection)),
+            SettingRow(.fastOrSmart(ai.connection)) { [ai] name in ai.setSmart(PhoneSetting.thinking.first { $0.1 == name }?.0 == true); return nil },
+            SettingRow(.usedToday(spent.tokens)),
+            SettingRow(.dailyLimit(spent.limit)) { [spent] name in spent.limit = PhoneSetting.dailyLimits(around: spent.limit).first { PhoneSetting.tokens($0) == name }; return nil },
+        ]
+        let working = [
+            row(.askBefore(values.rules.asksEveryTime), \.rules.asksEveryTime, PhoneSetting.asking),
+            row(.workIn(values.rules.onlyApp, apps: apps, she), \.rules.onlyApp, [(nil, PhoneSetting.anyApp)] + apps.map { ($0, $0) }),
+            row(.pace(values.rules.isSlow, she), \.rules.isSlow, PhoneSetting.paces),
+            row(.writeIn(values.writesIn, apps: apps), \.writesIn, [(nil, PhoneSetting.namedApp)] + apps.map { ($0, $0) }),
+            row(.returnToApp(values.rules.goesBack, she), \.rules.goesBack), row(.terminal(values.rules.mayRunCommands, she), \.rules.mayRunCommands),
+            SettingRow(.neverSeen(values.rules.neverSeen.map(ControlPane.name).sorted(), she)) { [preferences] name in
+                preferences.values.rules.neverSeen = preferences.values.rules.neverSeen.filter { ControlPane.name($0) != name }
+                return nil
+            },
+            row(.cover(values.coverLook), \.coverLook, Cover.Look.allCases.map { ($0, $0.rawValue) }), SettingRow(.macPassword(isSaved: remote.password.isSaved)),
+        ]
+        let keeping = [
+            row(.learns(values.learns, she), \.learns),
+            SettingRow(.knows(learned.map(\.when), she)) { [weak self] when in
+                if let lesson = learned.first(where: { $0.when == when }) { await self?.forget(lesson: lesson.id) }
+                return nil
+            },
+            row(.keepHistory(values.historyDays, profile.name), \.historyDays, PhoneSetting.histories), row(.remembers(values.remembers, profile.name), \.remembers), SettingRow(.deleteMyData()),
+        ]
+        return general + speaking + thinking + working + keeping
+            + Permission.allCases.map { SettingRow(.permission($0, isAllowed: allowed.contains($0))) } + profiles.flatMap(ProfileField.all).map { SettingRow($0.shown) }
+    }
+
+    func edit(_ name: String, _ wanted: [String: String]) -> String? {
+        guard var profile = profiles.first(where: { $0.name == name }) else { return "This profile is gone." }
+        for field in ProfileField.all(of: profile) { if let text = wanted[field.shown.label] { field.set(&profile, text) } }
+        do {
+            try profile.validate()
+            try save(profile)
+            return nil
+        } catch { return ProfileEditor.describe(error) }
+    }
+
+    private func row(_ shown: PhoneSetting, _ value: WritableKeyPath<Preferences.Values, Bool>) -> SettingRow {
+        row(shown, value, [true, false].map { ($0, PhoneSetting.onOff($0)) })
+    }
+
+    private func row<Value>(_ shown: PhoneSetting, _ value: WritableKeyPath<Preferences.Values, Value>, _ choices: [(Value, String)]) -> SettingRow {
+        SettingRow(shown) { [preferences] name in
+            if let chosen = choices.first(where: { $0.1 == name }) { preferences.values[keyPath: value] = chosen.0 }
+            return nil
+        }
     }
 }
 

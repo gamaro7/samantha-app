@@ -4,7 +4,9 @@ import IOKit.pwr_mgt
 import SamanthaBrain
 import SamanthaControl
 import SamanthaCore
+import SamanthaRemote
 import SamanthaSession
+import SamanthaSpeech
 import SamanthaTesting
 import Testing
 
@@ -21,6 +23,43 @@ private let builtIn = BuiltInProfiles.folder
     #expect(LocalModel.note(9.7) == "A 9.7B model is quick for chat and simple steps. Longer tasks go best from about 20B.")
     #expect(LocalModel.note(8)?.hasPrefix("An 8B model") == true && LocalModel.note(11)?.hasPrefix("An 11B model") == true)
     #expect(LocalModel.note(20) == nil && LocalModel.note(27.8) == nil && LocalModel.note(nil) == nil)
+}
+
+@MainActor @Test func everySettingADeviceChangesTakesEachValueItOffers() async throws {
+    let name = "samantha test \(UUID().uuidString)", store = try #require(UserDefaults(suiteName: name))
+    defer { store.removePersistentDomain(forName: name) }
+    let preferences = Preferences(store), model = AppModel(try ProfileStore(builtIn: builtIn), preferences)
+    preferences.values.rules.neverSeen = ["com.apple.Safari", "com.apple.Notes"]
+    func row(_ id: String) async throws -> SettingRow { try #require(await model.settingRows().first { $0.shown.id == id }) }
+    var changed = Set<String>()
+    for shown in await model.settingRows().map(\.shown) where [.toggle, .choice, .profile].contains(shown.kind) && shown.group == nil && shown.label != "Open at login" {
+        if shown.label == "Position" { preferences.values.isMenuBarOnly = false }
+        for wanted in (shown.options ?? ["On", "Off"]).filter({ $0 != shown.value }) + [shown.value] where try await row(shown.id).shown.takes(wanted) {
+            #expect(await try row(shown.id).set?(wanted) == nil)
+            #expect(try await row(shown.id).shown.value == wanted, "\(shown.id)")
+            changed.insert(shown.label)
+        }
+    }
+    #expect(changed.isSuperset(of: ["Shortcut", "Keep this Mac awake", "Chimes", "Menu bar only", "Position", "Size", "Profile", "Wake phrase", "Stay awake for", "Daily limit"]))
+    #expect(changed.isSuperset(of: ["Ask before", "Work in", "Pace", "Write messages in", "Terminal commands", "Cover", "Keep history", "Remember past conversations"]))
+    let never = "Control/Apps she never looks at"
+    #expect(try await row(never).shown.options == ["Notes", "Safari"])
+    _ = try await row(never).set?("Safari")
+    #expect(preferences.values.rules.neverSeen == ["com.apple.Notes"])
+}
+
+@MainActor @Test func aDeviceEditsAProfileAndIsToldWhatIsWrong() throws {
+    let name = "samantha test \(UUID().uuidString)", store = try #require(UserDefaults(suiteName: name)), own = Folder()
+    defer { store.removePersistentDomain(forName: name) }
+    let model = AppModel(try ProfileStore(builtIn: builtIn, own: own.url), Preferences(store))
+    let voice = try #require(SpokenVoice["bm_lewis"]), before = try #require(model.profiles.first { $0.name == "Jarvis" })
+    #expect(model.edit("Jarvis", ["Calls you": "Tony, the “boss”", "Voice": ProfileEditor.name(of: voice), "Personality": "Dry \"wit\".\nShort."]) == nil)
+    let after = try #require(model.profiles.first { $0.name == "Jarvis" })
+    #expect(after.callsYou == ["Tony", "the “boss”"] && after.voice == voice.id && after.personality == "Dry \"wit\".\nShort.")
+    #expect(after.wakePhrase == before.wakePhrase && after.accentColor == before.accentColor && after.speakingRules == before.speakingRules)
+    #expect(model.edit("Jarvis", ["Name": ""]) == "Choose a name that isn’t an everyday word.")
+    #expect(model.edit("Nobody", ["Name": "Amy"]) == "This profile is gone.")
+    #expect(model.profiles.first { $0.name == "Jarvis" } == after)
 }
 
 @MainActor @Test func aModelSavedWithoutItsContextIsConnectedAgain() throws {

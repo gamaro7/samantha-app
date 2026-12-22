@@ -38,7 +38,8 @@ final class RemoteService {
     @ObservationIgnored var unlock: () async -> String? = { nil }
     @ObservationIgnored var showPane: () -> Void = {}
     @ObservationIgnored var phoneChanged: (String?) -> Void = { _ in }
-    @ObservationIgnored var settings: () async -> [PhoneSetting] = { [] }
+    @ObservationIgnored var settings: @MainActor () async -> [SettingRow] = { [] }
+    @ObservationIgnored var edit: (String, [String: String]) -> String? = { _, _ in nil }
     @ObservationIgnored var talks: (Bool) -> Void = { _ in }
     @ObservationIgnored var heard: ([Float], Int) -> Void = { _, _ in }
     @ObservationIgnored var inCharge: (Bool) -> Void = { _ in }
@@ -51,6 +52,7 @@ final class RemoteService {
     @ObservationIgnored private var input: FileHandle?
     @ObservationIgnored private var ticker: Task<Void, Never>?
     @ObservationIgnored private var questions: [String: Int] = [:]
+    @ObservationIgnored private var changes: [String: Change] = [:]
     @ObservationIgnored private var showsScreen = false
     @ObservationIgnored private var lastPicture = Date.distantPast
     @ObservationIgnored private var sentSettings: [PhoneSetting]?
@@ -202,11 +204,15 @@ final class RemoteService {
 
     private func sendSettings() async {
         guard visitor != nil else { return }
-        let now = await settings()
+        let now = await settings().map(\.shown)
         guard visitor != nil, now != sentSettings else { return }
-        sentSettings = now
-        var message = PhoneMessage(.settings)
-        message.settings = now
+        send(now)
+    }
+
+    private func send(_ settings: [PhoneSetting], problem: String? = nil) {
+        sentSettings = settings
+        var message = PhoneMessage(.settings, text: problem)
+        message.settings = settings
         tell(message)
     }
 
@@ -283,14 +289,18 @@ final class RemoteService {
                 showState()
             case .left(let device):
                 guard visitor == device else { continue }
-                (visitor, showsScreen, sentSettings) = (nil, false, nil)
+                (visitor, showsScreen, sentSettings, changes) = (nil, false, nil, [:])
                 phoneChanged(nil)
                 talks(false)
                 inCharge(false)
             case .ask(let text): fromPhone(text)
             case .setting(let id, let wanted): Task { await change(id, to: wanted) }
-            case .edit(let group, let fields): Task { await edit(group, fields) }
+            case .edit(let group, let fields): Task { await change(group, fields) }
             case .answer(let id, let yes, let faceID):
+                if let change = changes.removeValue(forKey: id) {
+                    Task { await make(yes && faceID ? change : { nil }) }
+                    continue
+                }
                 guard let number = questions.removeValue(forKey: id) else { continue }
                 Task { await session()?.answerFromPhone(yes, to: number, faceID: faceID) }
             case .stop: Task { await session()?.stop() }
@@ -326,19 +336,39 @@ final class RemoteService {
     private func tell(_ message: PhoneMessage) { apply(visits?.tell(message) ?? []) }
 
     private func change(_ id: String, to wanted: String) async {
-        if let words = await settings().first(where: { $0.id == id })?.request(wanted) { chosen(words) }
+        let rows = await settings()
+        guard let row = rows.first(where: { $0.shown.id == id }), row.shown.group == nil, row.shown.takes(wanted), let set = row.set else { return send(rows.map(\.shown)) }
+        var tap = Self.tap(.init("switch", row.shown.label, isWeb: false), in: row.shown.pane)
+        if let action = row.shown.action { (tap.target, tap.selection) = (.init("button", action, isWeb: false), .init(wanted)) }
+        await decide(tap) { await set(wanted) }
     }
 
-    private func edit(_ group: String, _ fields: [String: String]) async {
-        let rows = await settings().filter { $0.group == group }
-        let changes = fields.sorted { $0.key < $1.key }.compactMap { label, wanted in rows.first { $0.label == label }.map { ($0, wanted) } }
-        guard changes.count == fields.count, let words = PhoneSetting.edit(group, changes) else { return }
-        chosen(words)
+    private func change(_ group: String, _ fields: [String: String]) async {
+        let rows = await settings().map(\.shown), own = rows.filter { $0.group == group }
+        guard fields.allSatisfy({ label, wanted in own.contains { $0.label == label && $0.takes(wanted) } }) else { return send(rows) }
+        await decide(Self.tap(.init("button", "Save", isWeb: false), in: SettingsPane.profiles.rawValue)) { [edit] in edit(group, fields) }
     }
 
-    private func chosen(_ words: String) {
-        echo(words)
-        fromPhone(words)
+    private typealias Change = @MainActor () async -> String?
+
+    private static func tap(_ control: ActionContext.Target, in pane: String) -> ActionContext {
+        var tap = ActionContext(.user, said: "", app: "Samantha")
+        (tap.isOwn, tap.window, tap.place, tap.target) = (true, pane, .phone, control)
+        return tap
+    }
+
+    private func decide(_ tap: ActionContext, _ change: @escaping Change) async {
+        let press = Action.press(control: 1)
+        switch SafetyGate().decide(press, tap) {
+        case .allow: await make(change)
+        case .ask(let risk): if let id = ask(Question(about: press, risk, tap), showing: nil) { changes[id] = change }
+        case .refuse(let why): send(await settings().map(\.shown), problem: "That can’t be changed here: \(why).")
+        }
+    }
+
+    private func make(_ change: Change) async {
+        let problem = await change()
+        send(await settings().map(\.shown), problem: problem)
     }
 
     func followLock() {
@@ -386,12 +416,15 @@ final class RemoteService {
     }
 
     private func ask(_ question: Question, _ number: Int) async {
-        let jpeg = await showScreen()
+        if let id = ask(question, showing: await showScreen()) { questions[id] = number }
+    }
+
+    private func ask(_ question: Question, showing jpeg: Data?) -> String? {
         let words = [question.text, question.detail ?? "", question.no, question.yes].joined(separator: "\n")
         let step = Data(SHA256.hash(data: Data(words.utf8) + (jpeg ?? Data())))
         let id = UUID().uuidString
-        guard let effects = visits?.ask(question.text, detail: question.detail, choices: (question.no, question.yes), about: step, faceID: question.needsFaceID, id: id), visitor != nil else { return }
-        questions[id] = number
+        guard let effects = visits?.ask(question.text, detail: question.detail, choices: (question.no, question.yes), about: step, faceID: question.needsFaceID, id: id), visitor != nil else { return nil }
         apply(effects)
+        return id
     }
 }

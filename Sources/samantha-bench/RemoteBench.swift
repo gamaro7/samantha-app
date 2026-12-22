@@ -220,7 +220,7 @@ enum RemoteBench {
                 try await phone.when("document.querySelector('[data-id=\"Control/Ask before\"]')")
                 _ = try await phone.evaluate("(() => { const s = document.querySelector('[data-id=\"Control/Ask before\"]'); s.value = 'Every action'; s.dispatchEvent(new Event('change')); return {} })()")
                 for _ in 0..<100 where changes.count < 2 { try await Task.sleep(for: .milliseconds(100)) }
-                _ = try await phone.evaluate("(() => { window.confirm = () => true; document.querySelector('[data-item=Mail]').click(); return {} })()")
+                _ = try await phone.evaluate("(() => { document.querySelector('[data-item=Mail]').click(); return {} })()")
                 for _ in 0..<100 where changes.count < 3 { try await Task.sleep(for: .milliseconds(100)) }
                 try await shoot("control")
                 try await phone.click("#back")

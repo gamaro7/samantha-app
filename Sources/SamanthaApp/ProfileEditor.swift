@@ -103,7 +103,7 @@ struct ProfileEditor: View {
         var new = original
         let name = draft.name.trimmingCharacters(in: .whitespaces)
         if name != original.name { new.rename(to: name) }
-        new.callsYou = callsYou.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        new.callsYou = Self.names(in: callsYou)
         (new.voice, new.accentColor) = (draft.voice, draft.accentColor)
         (new.personality, new.speakingRules) = (draft.personality, draft.speakingRules)
         if isPhraseNew {
@@ -147,6 +147,8 @@ struct ProfileEditor: View {
             isPlaying = false
         }
     }
+
+    static func names(in text: String) -> [String] { text.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } }
 
     nonisolated static func name(of voice: SpokenVoice) -> String { "\(voice.name), \(voice.isBritish ? "British" : "American")" }
 

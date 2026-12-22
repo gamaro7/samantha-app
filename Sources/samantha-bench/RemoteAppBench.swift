@@ -65,6 +65,7 @@ enum RemoteAppBench {
             try await phone.when("document.body.innerText.includes('You signed out.')", seconds: 5)
         }
         try await signIn(phone)
+        try await changeSettings(phone, shots: shots)
         report("remote app: nothing asked", !ScreenLock.isLocked && CoverBench.coverWindows(of: pid) == 0, "no cover, and the Mac stays unlocked")
         guard password != nil else {
             try await quit(app, phone)
@@ -80,28 +81,6 @@ enum RemoteAppBench {
         try await phone.shoot("app-asked", to: shots)
         report("remote app: her voice plays on the phone", try await phone.evaluate("({n: window.starts})")["n"] as? Int ?? 0 > 0, "")
         try await restartVoice(phone, of: trial)
-        try await timed("Chimes turned on from the phone's settings") {
-            try await phone.click("#gear")
-            try await phone.click("[data-pane=General]")
-            try await phone.click("[data-id=\"General/Chimes\"]")
-            try await phone.when("document.querySelector('[data-id=\"General/Chimes\"]')?.getAttribute('aria-checked') === 'true'", seconds: 90)
-            try await phone.click("#back")
-        }
-        try await timed("Safari removed from the apps she never looks at, after Face ID") {
-            try await phone.click("[data-pane=Control]")
-            _ = try await phone.evaluate("(() => { window.confirm = () => true; document.querySelector('[data-item=Safari]').click(); return {} })()")
-            try await phone.click("#back")
-            try await phone.click("#back")
-            try await phone.when("document.getElementById('yes')", seconds: 90)
-            try await phone.shoot("app-question", to: shots)
-            try await Task.sleep(for: .milliseconds(700))
-            try await phone.click("#yes")
-            try await phone.click("#gear")
-            try await phone.click("[data-pane=Control]")
-            try await phone.when("!document.querySelector('[data-item=Safari]')", seconds: 90)
-            try await phone.click("#back")
-            try await phone.click("#back")
-        }
         try await timed("a question spoken on the phone is heard and answered") {
             let before = try await answers(phone)
             try await phone.click("#mic")
@@ -124,6 +103,36 @@ enum RemoteAppBench {
         }
         try await quit(app, phone)
         report("remote app: quit under the cover", ScreenLock.isLocked && CoverBench.coverWindows(of: pid) == 0, ScreenLock.isLocked ? "the Mac is locked" : "the Mac is NOT locked")
+    }
+
+    private static func changeSettings(_ phone: ChromePhone, shots: String) async throws {
+        try await phone.click("#gear")
+        try await phone.click("[data-pane=General]")
+        for wanted in ["true", "false", "true"] {
+            try await timed("Chimes turned \(wanted == "true" ? "on" : "off") in Settings on the device") {
+                try await phone.click("[data-id=\"General/Chimes\"]")
+                try await phone.when("document.querySelector('[data-id=\"General/Chimes\"]')?.getAttribute('aria-checked') === '\(wanted)'", seconds: 5)
+            }
+        }
+        try await phone.click("#back")
+        try await phone.click("[data-pane=Control]")
+        try await timed("Safari removed from the apps she never looks at, after Face ID") {
+            try await phone.click("[data-item=Safari]")
+            try await phone.when("(() => { const yes = document.getElementById('yes')?.getBoundingClientRect(); return yes && document.elementFromPoint(yes.x + yes.width / 2, yes.y + yes.height / 2)?.id === 'yes' })()", seconds: 5)
+            try await phone.shoot("app-question", to: shots)
+            try await Task.sleep(for: .milliseconds(700))
+            try await phone.click("#yes")
+            try await phone.when("!document.querySelector('[data-item=Safari]')", seconds: 5)
+        }
+        try await phone.click("#back")
+        try await phone.click("[data-pane=Profiles]")
+        try await timed("what Jarvis calls you saved from the device") {
+            try await phone.click("[data-edit=Jarvis]")
+            _ = try await phone.evaluate("(() => { document.querySelector('[data-field=\"Calls you\"]').value = 'Tony, the “boss”'; document.getElementById('save').click(); return {} })()")
+            try await phone.click("[data-edit=Jarvis]")
+            try await phone.when("document.querySelector('[data-field=\"Calls you\"]')?.value === 'Tony, the “boss”'", seconds: 5)
+        }
+        for _ in 1...3 { try await phone.click("#back") }
     }
 
     private static func pair(_ built: URL, page: String, host: String, sealer: Sealer, folder: URL, voice: URL, phones: URL) async throws -> ChromePhone {

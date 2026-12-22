@@ -44,6 +44,7 @@ body{margin:0;background:var(--bg);color:var(--ink);overscroll-behavior:none}
 .layer>div{box-sizing:border-box;max-width:560px;margin:0 auto;display:grid;gap:14px;padding:max(12px,env(safe-area-inset-top)) 14px max(16px,env(safe-area-inset-bottom))}
 .layer>.mid2{min-height:100dvh}
 .layer .sh{margin-bottom:-6px}
+body:has(.layer:not([hidden])) #asked:not(:empty){position:fixed;inset:auto 0 0;z-index:6;box-sizing:border-box;max-width:588px;margin:0 auto;padding:14px 14px max(14px,env(safe-area-inset-bottom))}
 .group>button{display:flex;align-items:center;gap:10px;width:100%;min-height:50px;padding:11px 14px;border:0;background:none;color:inherit;font:inherit;text-align:left}
 .group>button+button{border-top:1px solid var(--line)}
 .group>button span:not(.chev){flex:1}

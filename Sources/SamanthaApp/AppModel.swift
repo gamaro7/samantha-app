@@ -174,7 +174,8 @@ package final class AppModel {
         remote.unlock = { [weak self] in await self?.unlock() }
         remote.showPane = { [weak self] in self?.openSettings(.remote) }
         remote.phoneChanged = { [weak self] name in self?.phone = name.map { Pill.phone($0, since: .now) } }
-        remote.settings = { [weak self] in await self?.phoneSettings() ?? [] }
+        remote.settings = { [weak self] in await self?.settingRows() ?? [] }
+        remote.edit = { [weak self] name, wanted in self?.edit(name, wanted) }
         remote.talks = { [weak self] on in self?.phoneTalks(on) }
         remote.heard = { [phoneEars] samples, rate in phoneEars.hear(samples, rate: rate) }
         remote.notReady = { [weak self] in self.flatMap { $0.notReady(isLoaded: $0.parts != nil) } }

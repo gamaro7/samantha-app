@@ -642,6 +642,22 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect(press(button("Edit", nearby: "“Turn on dark mode”"), lesson) == .ask(.anything))
     }
 
+    @Test func aTapInTheSettingsOnADeviceIsYourOwnClickAndRemovingAnAppStillAsks() {
+        func tap(_ target: Target, _ pane: SettingsPane) -> Decision {
+            var c = context(.user, "", app: "Samantha", on: target)
+            (c.isOwn, c.window, c.place) = (true, pane.rawValue, .phone)
+            return gate.decide(.press(control: 1), c)
+        }
+        for (label, pane) in [("Chimes", .general), ("Ask before", .control), ("Terminal commands", .control), ("Write messages in", .control), ("Keep history", .privacy)] as [(String, SettingsPane)] {
+            #expect(tap(Target("switch", label), pane) == .allow, "\(label)")
+        }
+        #expect(tap(button("Save"), .profiles) == .allow)
+        #expect(tap(button("Forget", nearby: "Turn on dark mode"), .learned) == .allow)
+        #expect(tap(button("Remove", nearby: "Safari"), .control) == .ask(.erase))
+        #expect(tap(Target("switch", "Accessibility"), .permissions) == .refuse("that can only be changed at the Mac"))
+        #expect(tap(button("Pair a device…"), .remote) == .refuse("that can only be changed at the Mac"))
+    }
+
     @Test func aProfileEditedOnThePhoneChangesOnlyTheFieldsItsWordsName() {
         var c = context(.ai, "Edit Jarvis in your Settings, Profiles. Set Calls you to “Tony”, the Voice to Lewis British, the Colour to Blue, then press Save.", app: "Samantha")
         (c.isOwn, c.window, c.place) = (true, "Profiles", .phone)

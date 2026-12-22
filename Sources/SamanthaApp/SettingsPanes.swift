@@ -64,8 +64,23 @@ struct GeneralPane: View {
     }
 }
 
+@MainActor
+enum OpenAtLogin {
+    static var isOn: Bool { SMAppService.mainApp.status == .enabled }
+    static var waitsForYou: Bool { SMAppService.mainApp.status == .requiresApproval }
+
+    static func set(_ on: Bool) -> String? {
+        do {
+            if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+        } catch {
+            return "macOS didn’t allow this. Look under Login Items in System Settings."
+        }
+        return on && waitsForYou ? "Allow Samantha under Login Items in System Settings." : nil
+    }
+}
+
 struct LoginToggle: View {
-    @State private var isOn = SMAppService.mainApp.status == .enabled
+    @State private var isOn = OpenAtLogin.isOn
     @State private var problem: String?
 
     var body: some View {
@@ -75,18 +90,9 @@ struct LoginToggle: View {
     }
 
     private func set(_ on: Bool) {
-        let service = SMAppService.mainApp
-        do {
-            if on { try service.register() } else { try service.unregister() }
-            problem = nil
-        } catch {
-            problem = "macOS didn’t allow this. Look under Login Items in System Settings."
-        }
-        if on, service.status == .requiresApproval {
-            problem = "Allow Samantha under Login Items in System Settings."
-            SMAppService.openSystemSettingsLoginItems()
-        }
-        isOn = service.status == .enabled
+        problem = OpenAtLogin.set(on)
+        if on, OpenAtLogin.waitsForYou { SMAppService.openSystemSettingsLoginItems() }
+        isOn = OpenAtLogin.isOn
     }
 }
 
