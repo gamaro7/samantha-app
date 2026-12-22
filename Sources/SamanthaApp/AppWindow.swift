@@ -1,21 +1,22 @@
 import AppKit
+import SamanthaControl
 import SwiftUI
 
 @MainActor
-final class AppWindow: NSObject, NSWindowDelegate {
+package final class AppWindow: NSObject, NSWindowDelegate {
     private let title: String
     private let style: NSWindow.StyleMask
     private let content: () -> AnyView
     private var window: NSWindow?
     var closed: () -> Void = {}
 
-    init<Content: View>(_ title: String, style: NSWindow.StyleMask = [.titled, .closable, .miniaturizable], content: @escaping () -> Content) {
+    package init<Content: View>(_ title: String, style: NSWindow.StyleMask = [.titled, .closable, .miniaturizable], content: @escaping () -> Content) {
         (self.title, self.style, self.content) = (title, style, { AnyView(content()) })
     }
 
     var isMade: Bool { window != nil }
 
-    func show() {
+    package func show() {
         if window == nil {
             let new = NSWindow(contentViewController: NSHostingController(rootView: content()))
             (new.title, new.styleMask, new.isReleasedWhenClosed) = (title, style, false)
@@ -24,13 +25,17 @@ final class AppWindow: NSObject, NSWindowDelegate {
             window = new
         }
         NSApp.setActivationPolicy(.regular)
-        NSApp.activate()
         window?.makeKeyAndOrderFront(nil)
+        Task {
+            await FrontApp.becomesSamantha {
+                if window?.isVisible == true { NSApp.activate(ignoringOtherApps: true) }
+            }
+        }
     }
 
-    func close() { window?.close() }
+    package func close() { window?.close() }
 
-    func windowWillClose(_ notification: Notification) {
+    package func windowWillClose(_ notification: Notification) {
         let othersOpen = NSApp.windows.contains { $0 !== window && $0.isVisible && $0.styleMask.contains(.titled) && !$0.isSheet }
         if !othersOpen { NSApp.setActivationPolicy(.accessory) }
         closed()

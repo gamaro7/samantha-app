@@ -868,7 +868,9 @@ public actor Computer: Hands {
             if let opening = aim.context.opening { try await open(opening, aim) }
         case .menu: aim.element?.perform(kAXPressAction)
         case .window(_, let place): try await arrange(aim.app, place)
-        case .settings(let pane): await showSettings(pane)
+        case .settings(let pane):
+            await showSettings(pane)
+            guard await FrontApp.becomesSamantha() else { throw Problem("My Settings window didn't come to the front.") }
         case .write(_, let text, _):
             told = try await write(aim)
             if told != nil, let box = aim.element { went = Went(request: request.words.id, box: box, text: text) }

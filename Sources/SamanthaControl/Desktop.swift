@@ -166,12 +166,7 @@ enum Desktop {
         guard let running = NSRunningApplication(processIdentifier: app.pid) else { return false }
         await leaveMissionControl()
         if running.isHidden { running.unhide() }
-        for attempt in 0..<40 {
-            if NSWorkspace.shared.frontmostApplication?.processIdentifier == app.pid { return true }
-            if attempt % 10 == 0 { running.activate(); app.element.set(kAXFrontmostAttribute, kCFBooleanTrue) }
-            try? await Task.sleep(for: .milliseconds(25))
-        }
-        return false
+        return await FrontApp.becomes(app.pid) { running.activate(); app.element.set(kAXFrontmostAttribute, kCFBooleanTrue) }
     }
 
     private static var mainHeight: CGFloat { NSScreen.screens.first?.frame.height ?? 0 }
