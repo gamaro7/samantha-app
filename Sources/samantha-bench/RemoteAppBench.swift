@@ -195,8 +195,9 @@ enum RemoteAppBench {
             app.terminate()
             try await phone.when("document.body.innerText.includes('was closed on your Mac.')", seconds: 5)
         }
-        for _ in 0..<300 where !app.isTerminated { try await Task.sleep(for: .milliseconds(100)) }
-        guard app.isTerminated else { throw BenchError("Samantha didn't quit") }
+        let isOpen = { kill(app.processIdentifier, 0) == 0 }
+        for _ in 0..<300 where isOpen() { try await Task.sleep(for: .milliseconds(100)) }
+        guard !isOpen() else { throw BenchError("Samantha didn't quit") }
     }
 
     private static func restartVoice(_ phone: ChromePhone, of trial: URL) async throws {
