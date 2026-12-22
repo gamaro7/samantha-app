@@ -102,6 +102,9 @@ enum RemoteBench {
                             PhoneSetting(.general, "Chimes", note: "When she wakes, sleeps, asks or is stopped", .toggle, value: "On"),
                             PhoneSetting(.control, "Ask before", note: "Deleting, paying and passwords always ask, and need a click", .choice, value: "Risky actions", options: ["Risky actions", "Every action"]),
                             PhoneSetting(.voice, "Microphone", .info, value: "MacBook Pro Microphone", isAtMacOnly: true),
+                            PhoneSetting(.profiles, "Calls you", .text, value: "", group: "Jarvis"),
+                            PhoneSetting(.profiles, "Voice", .choice, value: "George, British", options: ["George, British", "Lewis, British"], group: "Jarvis"),
+                            PhoneSetting(.profiles, "Personality", .paragraph, value: "Dry wit.", group: "Jarvis"),
                             PhoneSetting(.control, "Apps she never looks at", note: "Password managers, always", .list, value: "", options: ["Safari", "Mail"], action: "Remove"),
                         ]
                         apply(visits.tell(settings) + visits.tell(visits.phones))
@@ -116,6 +119,9 @@ enum RemoteBench {
                     case .setting(let id, let wanted):
                         times["changed"] = start.duration(to: clock.now)
                         changes.append("\(id) to \(wanted)")
+                    case .edit(let group, let fields):
+                        times["changed"] = start.duration(to: clock.now)
+                        changes.append("\(group): " + fields.sorted { $0.key < $1.key }.map { "\($0.key) to \($0.value)" }.joined(separator: ", "))
                     default: break
                     }
                 }
@@ -176,6 +182,14 @@ enum RemoteBench {
                 for _ in 0..<100 where changes.count < 3 { try await Task.sleep(for: .milliseconds(100)) }
                 try await shoot("control")
                 try await click("#back")
+                try await click("[data-pane=Profiles]")
+                try await click("[data-edit=Jarvis]")
+                try await when("document.querySelector('[data-field=\"Calls you\"]')")
+                _ = try await phone.evaluate("(() => { document.querySelector('[data-field=\"Calls you\"]').value = 'Tony'; document.querySelector('[data-field=\"Voice\"]').value = 'Lewis, British'; return {} })()")
+                try await shoot("profile")
+                try await click("#save")
+                for _ in 0..<100 where changes.count < 4 { try await Task.sleep(for: .milliseconds(100)) }
+                try await click("#back")
                 try await click("[data-pane=Voice]")
                 try await when("document.querySelector('.layer select, .layer .sw') === null && document.querySelector('.layer .val')?.textContent === 'MacBook Pro Microphone'")
                 try await click("#back")
@@ -184,7 +198,7 @@ enum RemoteBench {
                 try await shoot("remote")
             } catch { log.append("\(error)") }
             let passed = log.first == "code \(phoneCode) from Chrome on Mac" && answered?.yes == true && answered?.faceID == true && visits.signIn.devices.count == 1
-                && changes == ["General/Chimes to Off", "Control/Ask before to Every action", "Control/Apps she never looks at to Mail"]
+                && changes == ["General/Chimes to Off", "Control/Ask before to Every action", "Control/Apps she never looks at to Mail", "Jarvis: Calls you to Tony, Voice to Lewis, British"]
             if !passed { failures += 1 }
             report("remote page round \(round)", passed, "\(log.joined(separator: "; ")), the page showed \(phoneCode); " + ["offered", "signed in", "asked", "answered", "changed"].map { "\($0) at \(times[$0].map(ms) ?? "never")" }.joined(separator: ", ") + "; Face ID answer \(answered.map { "yes \($0.yes), checked \($0.faceID)" } ?? "none"); changed \(changes.joined(separator: ", "))")
         }

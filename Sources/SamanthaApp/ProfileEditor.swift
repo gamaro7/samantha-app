@@ -31,15 +31,12 @@ struct ProfileEditor: View {
                             draft.wakePhrase = "Hey \(new)"
                         }
                     }
-                    TextField(text: $callsYou, prompt: Text("Nothing in particular")) {
-                        Text("Calls you")
-                        Text("Put a comma between two names")
-                    }
+                    TextField(text: $callsYou, prompt: Text("Nothing in particular")) { rowTitle(.callsYou(original)) }
                     LabeledContent("Voice") {
                         HStack {
                             Picker("Voice", selection: $draft.voice) {
                                 ForEach(Self.voices, id: \.about) { group in
-                                    Section(group.about) { ForEach(group.voices) { Text("\($0.name), \($0.isBritish ? "British" : "American")").tag($0.id) } }
+                                    Section(group.about) { ForEach(group.voices) { Text(Self.name(of: $0)).tag($0.id) } }
                                 }
                             }
                             .labelsHidden()
@@ -151,7 +148,9 @@ struct ProfileEditor: View {
         }
     }
 
-    private static let colours = [("Coral", "#FF7F6B"), ("Blue", "#7CC7F2"), ("Green", "#1F6F54"), ("Gold", "#B98A1D"), ("Purple", "#8A5FA8")]
+    nonisolated static func name(of voice: SpokenVoice) -> String { "\(voice.name), \(voice.isBritish ? "British" : "American")" }
+
+    nonisolated static let colours = [("Coral", "#FF7F6B"), ("Blue", "#7CC7F2"), ("Green", "#1F6F54"), ("Gold", "#B98A1D"), ("Purple", "#8A5FA8")]
 
     private var swatches: some View {
         let own = Self.colours.contains { $0.1 == original.accentColor } ? [] : [("Its own", original.accentColor)]

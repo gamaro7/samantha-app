@@ -48,6 +48,23 @@ extension PhoneSetting {
 
     static func profile(_ profile: Profile, of all: [Profile]) -> Self { Self(.profiles, "Profile", .profile, value: profile.name, options: all.map(\.name)) }
 
+    static func callsYou(_ profile: Profile) -> Self {
+        Self(.profiles, "Calls you", note: "Put a comma between two names", .text, value: profile.callsYou.joined(separator: ", "), group: profile.name)
+    }
+
+    static func fields(of profile: Profile) -> [Self] {
+        let colour = ProfileEditor.colours.first { $0.1 == profile.accentColor }?.0 ?? "Its own"
+        let colours = ProfileEditor.colours.map(\.0) + (colour == "Its own" ? [colour] : [])
+        return [
+            Self(.profiles, "Name", .text, value: profile.name, group: profile.name), .callsYou(profile),
+            Self(.profiles, "Voice", .choice, value: SpokenVoice[profile.voice].map(ProfileEditor.name) ?? profile.voice, options: SpokenVoice.all.map(ProfileEditor.name), group: profile.name),
+            Self(.profiles, "Colour", .choice, value: colour, options: colours, group: profile.name),
+            Self(.profiles, "Wake phrase", note: "Changes only at the Mac, where it hears the new phrase three times", .info, value: profile.wakePhrase, group: profile.name, isAtMacOnly: true),
+            Self(.profiles, "Personality", .paragraph, value: profile.personality, group: profile.name),
+            Self(.profiles, "How it speaks", .paragraph, value: profile.speakingRules, group: profile.name),
+        ]
+    }
+
     static func moreThanOne(_ isOn: Bool) -> Self {
         Self(.profiles, "Let more than one answer", note: "Each answers to its own name. This can wake them by mistake more often", .toggle, value: onOff(isOn))
     }
@@ -150,7 +167,7 @@ extension AppModel {
             .askBefore(values.rules.asksEveryTime), .workIn(values.rules.onlyApp, apps: apps, she), .pace(values.rules.isSlow, she), .writeIn(values.writesIn, apps: apps),
             .returnToApp(values.rules.goesBack, she), .terminal(values.rules.mayRunCommands, she), .neverSeen(values.rules.neverSeen.map(ControlPane.name).sorted(), she),
             .learns(values.learns, she), .knows(lessons, she),
-        ] + Permission.allCases.map { .permission($0, isAllowed: allowed.contains($0)) } + [.keepHistory(values.historyDays, profile.name), .remembers(values.remembers, profile.name), .deleteMyData()]
+        ] + profiles.flatMap(PhoneSetting.fields) + Permission.allCases.map { .permission($0, isAllowed: allowed.contains($0)) } + [.keepHistory(values.historyDays, profile.name), .remembers(values.remembers, profile.name), .deleteMyData()]
     }
 }
 

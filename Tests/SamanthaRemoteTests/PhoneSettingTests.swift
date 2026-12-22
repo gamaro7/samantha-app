@@ -22,6 +22,21 @@ import Testing
         #expect(PhoneSetting(.general, "Size", .choice, value: "Large", options: ["Small", "Large"], isDisabled: true).request("Small") == nil)
     }
 
+    @Test func aProfileEditBecomesOneRequestThatNamesEachField() {
+        let calls = PhoneSetting(.profiles, "Calls you", .text, value: "", group: "Jarvis")
+        let voice = PhoneSetting(.profiles, "Voice", .choice, value: "George, British", options: ["George, British", "Lewis, British"], group: "Jarvis")
+        let phrase = PhoneSetting(.profiles, "Wake phrase", .info, value: "Hey Jarvis", group: "Jarvis", isAtMacOnly: true)
+        #expect(calls.id == "Profiles/Jarvis/Calls you" && calls.request("Tony") == nil)
+        #expect(PhoneSetting.edit("Jarvis", [(calls, "Tony"), (voice, "Lewis, British")])
+            == "Edit Jarvis in your Settings, Profiles. Set Calls you to “Tony”, the Voice to Lewis British, then press Save.")
+        #expect(PhoneSetting.edit("Jarvis", [(calls, "Say “boss”")]) == nil)
+        #expect(PhoneSetting.edit("Jarvis", [(calls, String(repeating: "a", count: 2_001))]) == nil)
+        #expect(PhoneSetting.edit("Jarvis", [(voice, "Fenrir, American")]) == nil)
+        #expect(PhoneSetting.edit("Jarvis", [(phrase, "Hey J")]) == nil)
+        #expect(PhoneSetting.edit("Alfred", [(calls, "Tony")]) == nil)
+        #expect(PhoneSetting.edit("Jarvis", []) == nil)
+    }
+
     @Test func theMacSendsEverySettingAndHearsAChange() {
         let settings = [PhoneSetting(.general, "Chimes", .toggle, value: "On")]
         var message = PhoneMessage(.settings)

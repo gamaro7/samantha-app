@@ -4,7 +4,7 @@ import SamanthaCore
 
 public struct PhoneMessage: Codable, Equatable, Sendable {
     public enum Kind: String, Codable, Sendable {
-        case pair, open, ask, answer, stop, skip, screen, signOut, remoteOff, forget, setting
+        case pair, open, ask, answer, stop, skip, screen, signOut, remoteOff, forget, setting, edit
         case hello, offered, paired, declined, signedIn, signedOut, state, said, question, devices, problem, settings
     }
 
@@ -27,6 +27,7 @@ public struct PhoneMessage: Codable, Equatable, Sendable {
     public var link: String?
     public var devices: [Device]?
     public var settings: [PhoneSetting]?
+    public var fields: [String: String]?
 
     public struct Device: Codable, Equatable, Sendable {
         public let id: String, name: String, lastUsed: Date, here: Bool
@@ -67,6 +68,7 @@ public struct Visits: Sendable {
         case stop, skip, remoteOff
         case screen(Bool)
         case setting(String, String)
+        case edit(String, [String: String])
     }
 
     public static let invitationRoom = "invitation"
@@ -142,6 +144,9 @@ public struct Visits: Sendable {
         case .setting:
             guard let name = message.name, let wanted = message.text else { return [] }
             return [.setting(String(name.prefix(200)), String(wanted.prefix(200)))]
+        case .edit:
+            guard let name = message.name, let fields = message.fields, (1...10).contains(fields.count) else { return [] }
+            return [.edit(String(name.prefix(200)), fields.mapValues { String($0.prefix(PhoneSetting.longest + 1)) })]
         case .forget:
             guard let id = message.id.flatMap(UUID.init(uuidString:)) else { return [] }
             return forget(id)

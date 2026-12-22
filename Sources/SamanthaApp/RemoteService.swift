@@ -229,6 +229,7 @@ final class RemoteService {
                 phoneChanged(nil)
             case .ask(let text): fromPhone(text)
             case .setting(let id, let wanted): Task { await change(id, to: wanted) }
+            case .edit(let group, let fields): Task { await edit(group, fields) }
             case .answer(let id, let yes, let faceID):
                 guard let number = questions.removeValue(forKey: id) else { continue }
                 Task { await session()?.answerFromPhone(yes, to: number, faceID: faceID) }
@@ -245,6 +246,14 @@ final class RemoteService {
 
     private func change(_ id: String, to wanted: String) async {
         guard let words = await settings().first(where: { $0.id == id })?.request(wanted) else { return }
+        apply(visits?.tell(.init(.said, text: words, name: "you")) ?? [])
+        fromPhone(words)
+    }
+
+    private func edit(_ group: String, _ fields: [String: String]) async {
+        let rows = await settings().filter { $0.group == group }
+        let changes = fields.sorted { $0.key < $1.key }.compactMap { label, wanted in rows.first { $0.label == label }.map { ($0, wanted) } }
+        guard changes.count == fields.count, let words = PhoneSetting.edit(group, changes) else { return }
         apply(visits?.tell(.init(.said, text: words, name: "you")) ?? [])
         fromPhone(words)
     }

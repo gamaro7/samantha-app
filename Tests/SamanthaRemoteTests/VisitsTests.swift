@@ -125,6 +125,11 @@ private let site = "example.github.io", origin = "https://example.github.io"
         _ = opened(&visits, device, &phone, as: "3")
         #expect(visits.heard("3", text(PhoneMessage(.setting, text: "Off", name: "General/Chimes"))) == [.setting("General/Chimes", "Off")])
         #expect(visits.heard("3", text(PhoneMessage(.setting, text: "Off"))).isEmpty)
+        var edit = PhoneMessage(.edit, name: "Jarvis")
+        edit.fields = ["Calls you": "Tony"]
+        #expect(visits.heard("3", text(edit)) == [.edit("Jarvis", ["Calls you": "Tony"])])
+        edit.fields = [:]
+        #expect(visits.heard("3", text(edit)).isEmpty)
         #expect(visits.phones.devices?.map(\.name) == ["Safari on iPhone"] && visits.phones.devices?.first?.here == true)
     }
 

@@ -168,8 +168,8 @@
       case 'state': return head(message.name ?? 'speaking', message.text ?? '')
       case 'said': return say(message.name ?? 'her', message.text ?? '')
       case 'question': return question(message)
-      case 'settings': state.settings = message.settings ?? []; return settings(state.pane)
-      case 'devices': state.phones = message.devices ?? []; return settings(state.pane)
+      case 'settings': state.settings = message.settings ?? []; return editing() || settings(state.pane)
+      case 'devices': state.phones = message.devices ?? []; return editing() || settings(state.pane)
     }
   }
 
@@ -204,8 +204,19 @@
     if (pane === null) return
     const top = (back, title) => `<div class="ptop"><button class="lnk" id="back">${back}</button><b>${html(title)}</b><span class="lnk"></span></div>`
     const list = `<div class="group list">${Object.entries(PANES).map(([name, icon]) => `<button data-pane="${name}">${ic(icon)}<span>${name}</span><span class="chev">›</span></button>`).join('')}</div>`
-    layer.innerHTML = `<div>${pane ? top('‹ Settings', pane) + (pane === 'Remote' ? remote() : rows(pane)) : top('Done', 'Settings') + list}</div>`
-    layer.querySelector('#back').addEventListener('click', () => settings(pane ? '' : null))
+    const cut = (pane ?? '').indexOf('/'), paneName = cut < 0 ? pane : pane.slice(0, cut), group = cut < 0 ? '' : pane.slice(cut + 1)
+    const body = group ? top(`‹ ${paneName}`, group) + editor(paneName, group) : pane ? top('‹ Settings', pane) + (pane === 'Remote' ? remote() : rows(pane)) : top('Done', 'Settings') + list
+    layer.innerHTML = `<div>${body}</div>`
+    layer.querySelector('#back').addEventListener('click', () => settings(group ? paneName : pane ? '' : null))
+    for (const button of layer.querySelectorAll('[data-edit]')) button.addEventListener('click', () => settings(`${pane}/${button.dataset.edit}`))
+    layer.querySelector('#save')?.addEventListener('click', () => {
+      const fields = {}
+      for (const field of layer.querySelectorAll('[data-field]')) if (field.value !== field.dataset.was) fields[field.dataset.field] = field.value
+      if (Object.values(fields).some(value => /[“”"]/.test(value))) return document.getElementById('why').textContent = 'Double quotation marks can’t be sent. Use single ones.'
+      if (Object.values(fields).some(value => !value.trim())) return document.getElementById('why').textContent = 'A field can’t be left empty here.'
+      if (Object.keys(fields).length) send({type: 'edit', name: group, fields})
+      settings(paneName)
+    })
     for (const item of layer.querySelectorAll('[data-pane]')) item.addEventListener('click', () => settings(item.dataset.pane))
     for (const control of layer.querySelectorAll('[data-id]')) {
       const change = wanted => {
@@ -224,6 +235,7 @@
       send({type: 'setting', name: button.dataset.list, text: button.dataset.item})
       setTimeout(() => state.pane === pane && settings(pane), WAITING)
     })
+    layer.querySelector('#back2')?.addEventListener('click', () => settings(paneName))
     layer.querySelector('#remote-off')?.addEventListener('click', () => {
       if (confirm(`Turn off Remote? This visit ends, and ${state.mac} stops waiting for phones.`)) send({type: 'remoteOff'})
     })
@@ -233,8 +245,9 @@
   }
 
   function rows(pane) {
-    const shown = state.settings.filter(setting => setting.pane === pane)
-    if (!shown.length) return note(`Waiting for ${html(state.mac)}.`)
+    const shown = state.settings.filter(setting => setting.pane === pane && !setting.group)
+    const groups = [...new Set(state.settings.filter(setting => setting.pane === pane && setting.group).map(setting => setting.group))]
+    if (!shown.length && !groups.length) return note(`Waiting for ${html(state.mac)}.`)
     const row = setting => {
       const label = html(setting.label), id = html(`${setting.pane}/${setting.label}`), sub = html(setting.note ?? (setting.isAtMacOnly ? 'Only at the Mac' : ''))
       const off = setting.isDisabled || setting.isAtMacOnly ? ' disabled' : ''
@@ -258,7 +271,24 @@
       out += list(setting)
     }
     if (plain.length) out += g(...plain)
+    if (groups.length) out += g(...groups.map(name => r(html(name), '', `<button class="b" data-edit="${html(name)}">Edit</button>`)))
+      + note('New profile, Import, Export, Reset and Delete are only at the Mac.')
     return out + (pane === 'Permissions' ? note('Permissions change only at the Mac, in System Settings.') : '')
+  }
+
+  const editing = () => state.pane?.includes('/') === true
+
+  function editor(pane, group) {
+    const fields = state.settings.filter(setting => setting.pane === pane && setting.group === group)
+    if (!fields.length) return note(`${html(group)} isn’t on ${html(state.mac)} any more.`)
+    const field = setting => {
+      const label = html(setting.label), was = html(setting.value), at = `data-field="${label}" data-was="${was}" aria-label="${label}"`
+      if (setting.kind === 'paragraph') return `<div class="para"><span>${label}</span><textarea ${at} maxlength="2000" rows="6">${was}</textarea></div>`
+      if (setting.kind === 'text') return r(label, html(setting.note ?? ''), `<input ${at} value="${was}" autocomplete="off">`)
+      if (setting.kind === 'choice') return r(label, '', `<select ${at}>${(setting.options ?? []).map(option => `<option${option === setting.value ? ' selected' : ''}>${html(option)}</option>`).join('')}</select>`)
+      return r(label, html(setting.note ?? ''), val(was))
+    }
+    return g(...fields.map(field)) + `<p class="sub" id="why">${html(state.mac)} makes the change in ${html(group)}’s editor, then saves it.</p><div class="acts"><button class="b" id="back2">Cancel</button><button class="b go" id="save">Save</button></div>`
   }
 
   function remote() {
