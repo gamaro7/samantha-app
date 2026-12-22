@@ -71,7 +71,7 @@ private let site = "example.github.io", origin = "https://example.github.io"
         let effects = opened(&visits, device, &phone, as: "6")
         #expect(effects == [.trust("6"), .save, .send("6", .init(.signedIn, name: "Safari on iPhone")), .visit(device.id)])
         #expect(visits.visitor == device.id)
-        #expect(visits.heard("6", text(PhoneMessage(.ask, text: "Open Safari"))) == [.ask("Open Safari")])
+        #expect(visits.heard("6", text(PhoneMessage(.ask, text: "Open Safari"))) == [.tookCharge, .ask("Open Safari")])
         #expect(visits.heard("6", text(PhoneMessage(.stop))) == [.stop])
         #expect(visits.heard("6", text(PhoneMessage(.skip))) == [.skip])
         #expect(visits.heard("6", text(PhoneMessage(.screen, on: true))) == [.screen(true)])
@@ -123,7 +123,7 @@ private let site = "example.github.io", origin = "https://example.github.io"
         var phone = SoftPasskey(site: site, origin: origin)
         let device = try paired(&visits, phone)
         _ = opened(&visits, device, &phone, as: "3")
-        #expect(visits.heard("3", text(PhoneMessage(.setting, text: "Off", name: "General/Chimes"))) == [.setting("General/Chimes", "Off")])
+        #expect(visits.heard("3", text(PhoneMessage(.setting, text: "Off", name: "General/Chimes"))) == [.tookCharge, .setting("General/Chimes", "Off")])
         #expect(visits.heard("3", text(PhoneMessage(.setting, text: "Off"))).isEmpty)
         var edit = PhoneMessage(.edit, name: "Jarvis")
         edit.fields = ["Calls you": "Tony"]
@@ -171,6 +171,40 @@ private let site = "example.github.io", origin = "https://example.github.io"
         #expect(visits.heard("5", text(.init(.ask, text: "Hi"))) == [.close("5")])
     }
 
+    @Test func thePhoneTakesChargeAtItsFirstRequestAndHearsHerVoiceInNumberedPieces() throws {
+        var visits = Visits(signIn: SignIn(origin: origin, site: site), version: "1.6.0", mac: "MacBook Pro")
+        var phone = SoftPasskey(site: site, origin: origin)
+        let device = try paired(&visits, phone)
+        _ = opened(&visits, device, &phone, as: "6")
+        #expect(visits.heard("6", text(PhoneMessage(.screen, on: true))) == [.screen(true)])
+        #expect(!visits.isInCharge)
+        #expect(visits.heard("6", text(PhoneMessage(.talk, on: true))) == [.tookCharge, .hear("6", true), .talk(true)])
+        #expect(visits.heard("6", text(PhoneMessage(.ask, text: "Open Safari"))) == [.ask("Open Safari")])
+        #expect(visits.isInCharge)
+        #expect(visits.voice(7, Data([1, 2])) == [.voice("6", Data([0, 0, 0, 7, 1, 2]))])
+        #expect(visits.heard("6", text(PhoneMessage(.played, id: "7"))) == [.played(7)])
+        #expect(visits.heard("6", text(PhoneMessage(.played, id: "seven"))).isEmpty)
+        #expect(visits.heard("6", text(PhoneMessage(.signOut))) == [.close("6"), .left(device.id)])
+        #expect(!visits.isInCharge && visits.voice(8, Data([1])).isEmpty)
+        var edit = PhoneMessage(.edit, name: "Jarvis")
+        edit.fields = ["Calls you": "Tony"]
+        for first in [PhoneMessage(.setting, text: "Off", name: "General/Chimes"), edit] {
+            _ = opened(&visits, device, &phone, as: "9")
+            #expect(visits.heard("9", text(first)).first == .tookCharge)
+            _ = visits.heard("9", text(PhoneMessage(.signOut)))
+        }
+    }
+
+    @Test func herVoiceBeingPlayedIsNotUseSoTheVisitStillEndsAfterTenMinutes() throws {
+        var visits = Visits(signIn: SignIn(origin: origin, site: site), version: "1.6.0", mac: "MacBook Pro")
+        var phone = SoftPasskey(site: site, origin: origin)
+        let device = try paired(&visits, phone)
+        let start = Date.now
+        _ = opened(&visits, device, &phone, as: "7", now: start)
+        #expect(visits.heard("7", text(PhoneMessage(.played, id: "1")), now: start + 590) == [.played(1)])
+        #expect(visits.tick(now: start + 600) == [.send("7", .init(.signedOut, text: "Signed out after 10 minutes without use.")), .close("7"), .left(device.id)])
+    }
+
     @Test func theHelpersEventsReachTheVisitAndItsEffectsBecomeTheHelpersCommands() throws {
         var visits = Visits(signIn: SignIn(origin: origin, site: site), version: "1.6.0", mac: "MacBook Pro")
         let hello = PhoneMessage(.hello, name: "MacBook Pro", version: "1.6.0")
@@ -181,10 +215,11 @@ private let site = "example.github.io", origin = "https://example.github.io"
         #expect(visits.received(.init(closed: .init(link: "7"))).isEmpty)
         #expect(visits.command(for: .send("7", hello), sealer: sealer) == .init(send: .init(link: "7", text: text(hello))))
         #expect(visits.command(for: .picture("7", Data([1, 2])), sealer: sealer) == .init(send: .init(link: "7", kind: HelperWire.Message.picture, data: Data([1, 2]))))
+        #expect(visits.command(for: .voice("7", Data([1, 2])), sealer: sealer) == .init(send: .init(link: "7", kind: HelperWire.Message.voice, data: Data([1, 2]))))
         #expect(visits.command(for: .close("7"), sealer: sealer) == .init(close: "7"))
         #expect(visits.command(for: .trust("7"), sealer: sealer) == .init(trust: "7"))
         _ = visits.invite()
         #expect(visits.command(for: .rooms, sealer: sealer) == .init(listen: visits.rooms(sealer: sealer)))
-        #expect([Visits.Effect.save, .stop, .skip, .remoteOff, .screen(true), .ask("Hi")].allSatisfy { visits.command(for: $0, sealer: sealer) == nil })
+        #expect([Visits.Effect.save, .stop, .skip, .remoteOff, .screen(true), .ask("Hi"), .tookCharge, .played(1)].allSatisfy { visits.command(for: $0, sealer: sealer) == nil })
     }
 }

@@ -61,12 +61,12 @@ enum Recordings {
             }
             try description.write(to: index, atomically: true, encoding: .utf8)
         }
-        return try files.map(read)
+        return try files.map { try read($0) }
     }
 
-    static func read(_ url: URL) throws -> [Float] {
+    static func read(_ url: URL, rate: Double = 16_000) throws -> [Float] {
         let file = try AVAudioFile(forReading: url)
-        guard file.processingFormat.sampleRate == 16_000, file.processingFormat.channelCount == 1,
+        guard file.processingFormat.sampleRate == rate, file.processingFormat.channelCount == 1,
             let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length))
         else { throw BenchError("Unexpected audio format in \(url.lastPathComponent)") }
         try file.read(into: buffer)

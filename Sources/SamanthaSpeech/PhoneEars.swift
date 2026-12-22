@@ -6,24 +6,26 @@ public final class PhoneEars: Sendable {
     private let send: AsyncStream<AudioEngine.Frame>.Continuation
     private let line = Mutex(Line())
     private let tick: Duration
-    private let limit: Duration
 
     private struct Line {
-        var place = UserRequest.Place.mac
+        var isInCharge = false
         var isTalking = false
+        var isEnding = false
         var turn = 0
         var rate = 0
         var resampler: Resampler?
         var waiting: [Float] = []
+
+        var place: UserRequest.Place { isInCharge || isTalking || isEnding ? .phone : .mac }
     }
 
     private static let rate = Int(AudioEngine.listeningRate), size = VoiceDetector.frameSamples
     private static let silence = [Float](repeating: 0, count: size)
     private static let browserRates = 8_000...192_000
 
-    public init(tick: Duration = .milliseconds(32), limit: Duration = .seconds(10)) {
+    public init(tick: Duration = .milliseconds(32)) {
         (frames, send) = AsyncStream.makeStream()
-        (self.tick, self.limit) = (tick, limit)
+        self.tick = tick
     }
 
     public var place: UserRequest.Place { line.withLock { $0.place } }
@@ -31,7 +33,7 @@ public final class PhoneEars: Sendable {
     public func talk(_ on: Bool) -> Bool {
         let turn: Int? = line.withLock { line in
             guard on != line.isTalking else { return nil }
-            line = on ? Line(place: .phone, isTalking: true, turn: line.turn + 1) : Line(place: line.place, turn: line.turn + 1)
+            line = Line(isInCharge: line.isInCharge, isTalking: on, isEnding: !on, turn: line.turn + 1)
             return line.turn
         }
         guard let turn else { return false }
@@ -57,15 +59,14 @@ public final class PhoneEars: Sendable {
         }
     }
 
-    public func ended() { line.withLock { if !$0.isTalking { $0.place = .mac } } }
+    public func ended() { line.withLock { if !$0.isTalking { $0.isEnding = false } } }
+
+    public func take(_ on: Bool) { line.withLock { $0.isInCharge = on } }
 
     private func finish(_ turn: Int) async {
-        let end = ContinuousClock.now + limit
-        while ContinuousClock.now < end {
-            guard line.withLock({ $0.turn == turn && $0.place == .phone }) else { return }
+        while line.withLock({ $0.turn == turn && $0.isEnding }) {
             send.yield(.init(samples: Self.silence, heard: .now))
             try? await Task.sleep(for: tick)
         }
-        line.withLock { if $0.turn == turn { $0.place = .mac } }
     }
 }

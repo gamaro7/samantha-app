@@ -5,6 +5,7 @@ import SamanthaControl
 import SamanthaCore
 import SamanthaRemote
 import SamanthaSession
+import SamanthaSpeech
 import os
 
 @MainActor
@@ -35,6 +36,8 @@ final class RemoteService {
     @ObservationIgnored var settings: () async -> [PhoneSetting] = { [] }
     @ObservationIgnored var talks: (Bool) -> Void = { _ in }
     @ObservationIgnored var heard: ([Float], Int) -> Void = { _, _ in }
+    @ObservationIgnored var inCharge: (Bool) -> Void = { _ in }
+    @ObservationIgnored var played: (Int) -> Void = { _ in }
 
     @ObservationIgnored private var visits: Visits?
     @ObservationIgnored private var mirror = PhoneMirror()
@@ -92,6 +95,7 @@ final class RemoteService {
         let process = helper
         if visitor != nil { phoneChanged(nil) }
         talks(false)
+        inCharge(false)
         (helper, input, ticker, visits, visitor, pairing, showsScreen, sentSettings) = (nil, nil, nil, nil, nil, .idle, false, nil)
         process?.terminate()
         questions = [:]
@@ -231,6 +235,7 @@ final class RemoteService {
                 (visitor, showsScreen, sentSettings) = (nil, false, nil)
                 phoneChanged(nil)
                 talks(false)
+                inCharge(false)
             case .ask(let text): fromPhone(text)
             case .setting(let id, let wanted): Task { await change(id, to: wanted) }
             case .edit(let group, let fields): Task { await edit(group, fields) }
@@ -245,8 +250,19 @@ final class RemoteService {
             case .remoteOff: turnOff()
             case .talk(let on): talks(on)
             case .sound(let rate, let samples): heard(samples, rate)
-            case .send, .picture, .close, .trust, .rooms, .hear: continue
+            case .tookCharge: inCharge(true)
+            case .played(let id): played(id)
+            case .send, .picture, .voice, .close, .trust, .rooms, .hear: continue
             }
+        }
+    }
+
+    func speak(_ say: SpeechRoute.ToPhone) {
+        guard let visits else { return }
+        switch say {
+        case .voice(let id, let flac): apply(visits.voice(id, flac))
+        case .hold(let on): apply(visits.tell(.init(.hold, on: on)))
+        case .silence: apply(visits.tell(.init(.silence)))
         }
     }
 

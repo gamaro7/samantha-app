@@ -1,9 +1,10 @@
 (() => {
-  const SALT = new TextEncoder().encode('samantha link'), PICTURE = 1, ASKING = 30000
+  const SALT = new TextEncoder().encode('samantha link'), PICTURE = 1, VOICE = 2, ASKING = 30000
   const app = document.getElementById('app')
   const url = bytes => Link.base64(new Uint8Array(bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
   const html = text => esc(String(text ?? ''))
   const state = {mac: 'your Mac', signals: null, channel: null, passkey: null, picture: null, screen: false, question: null, settings: [], phones: [], pane: null, mic: null, clock: null, ending: null}
+  const voice = {context: null, playhead: 0, round: 0, decoding: Promise.resolve(), playing: new Set(), held: false}
   const PANES = {General: 'gear', Profiles: 'people', Voice: 'wave', AI: 'spark', Control: 'cursor', Remote: 'phone', Learned: 'bulb', Permissions: 'lockshield', Privacy: 'hand'}
   const SECONDS_FROM_1970_TO_2001 = 978307200, WAITING = 20000
 
@@ -54,6 +55,7 @@
     if (!window.RTCPeerConnection) needs.push('direct links (WebRTC)')
     if (!window.PublicKeyCredential) needs.push('passkeys')
     if (!window.CompressionStream) needs.push('compression streams')
+    if (!window.AudioContext) needs.push('Web Audio')
     const capabilities = await PublicKeyCredential?.getClientCapabilities?.().catch(() => null)
     if (capabilities && capabilities['extension:prf'] === false) needs.push('passkey keys (PRF)')
     return needs
@@ -68,7 +70,7 @@
     state.signals.remove(room)
     if (!channel) return null
     channel.onText = text => { try { hear(JSON.parse(text)) } catch {} }
-    channel.onBytes = (kind, bytes) => kind === PICTURE && picture(bytes)
+    channel.onBytes = (kind, bytes) => kind === PICTURE ? picture(bytes) : kind === VOICE && play(bytes)
     channel.onClose = () => { if (state.channel === channel) { quiet(); state.channel = null; signIn('The link to your Mac closed.') } }
     state.channel = channel
     return channel
@@ -171,6 +173,8 @@
       case 'question': return question(message)
       case 'settings': state.settings = message.settings ?? []; return editing() || settings(state.pane)
       case 'devices': state.phones = message.devices ?? []; return editing() || settings(state.pane)
+      case 'hold': return hold(message.on === true)
+      case 'silence': return hush()
     }
   }
 
@@ -353,6 +357,45 @@
     clearInterval(state.clock)
     silence([...state.ending?.tracks ?? [], ...state.mic?.getTracks() ?? []])
     state.ending = state.mic = null
+    hush()
+    hold(false)
+  }
+
+  function wake() {
+    voice.context ??= new AudioContext()
+    if (!voice.held) voice.context.resume()
+  }
+
+  function play(bytes) {
+    const id = String(new DataView(bytes.buffer).getUint32(0)), round = voice.round
+    voice.decoding = voice.decoding.then(async () => {
+      const sound = await voice.context.decodeAudioData(bytes.slice(4).buffer)
+      if (round !== voice.round) return
+      const source = voice.context.createBufferSource()
+      source.buffer = sound
+      source.connect(voice.context.destination)
+      source.onended = () => { voice.playing.delete(source); send({type: 'played', id}) }
+      voice.playhead = Math.max(voice.playhead, voice.context.currentTime)
+      source.start(voice.playhead)
+      voice.playhead += sound.duration
+      voice.playing.add(source)
+    }).catch(() => {
+      say('step', 'This browser couldn’t play part of her answer.')
+      send({type: 'played', id})
+    })
+  }
+
+  function hold(on) {
+    voice.held = on
+    if (on) voice.context?.suspend()
+    else voice.context?.resume()
+  }
+
+  function hush() {
+    voice.round += 1
+    for (const source of voice.playing) { source.onended = null; source.stop() }
+    voice.playing.clear()
+    voice.playhead = 0
   }
 
   function silence(tracks) {
@@ -423,5 +466,6 @@
   }
 
   window.addEventListener('pageshow', () => state.signals?.wake())
+  for (const gesture of ['click', 'touchend', 'keydown']) document.addEventListener(gesture, wake, true)
   start()
 })()

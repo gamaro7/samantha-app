@@ -4,8 +4,8 @@ import SamanthaCore
 
 public struct PhoneMessage: Codable, Equatable, Sendable {
     public enum Kind: String, Codable, Sendable {
-        case pair, open, ask, answer, stop, skip, screen, signOut, remoteOff, forget, setting, edit, talk
-        case hello, offered, paired, declined, signedIn, signedOut, state, said, question, devices, problem, settings
+        case pair, open, ask, answer, stop, skip, screen, signOut, remoteOff, forget, setting, edit, talk, played
+        case hello, offered, paired, declined, signedIn, signedOut, state, said, question, devices, problem, settings, hold, silence
     }
 
     public var type: Kind
@@ -55,6 +55,7 @@ public struct Visits: Sendable {
     public enum Effect: Equatable, Sendable {
         case send(String, PhoneMessage)
         case picture(String, Data)
+        case voice(String, Data)
         case close(String)
         case trust(String)
         case rooms
@@ -72,12 +73,15 @@ public struct Visits: Sendable {
         case talk(Bool)
         case hear(String, Bool)
         case sound(rate: Int, [Float])
+        case tookCharge
+        case played(Int)
     }
 
     public static let invitationRoom = "invitation"
 
     public private(set) var signIn: SignIn
     public private(set) var visitor: UUID?
+    public private(set) var isInCharge = false
     private var links: [String: String] = [:]
     private var visit: String?
     private var questions: [String: Data] = [:]
@@ -110,6 +114,7 @@ public struct Visits: Sendable {
         switch effect {
         case .send(let link, let message): .init(send: .init(link: link, text: message.json))
         case .picture(let link, let jpeg): .init(send: .init(link: link, kind: HelperWire.Message.picture, data: jpeg))
+        case .voice(let link, let piece): .init(send: .init(link: link, kind: HelperWire.Message.voice, data: piece))
         case .close(let link): .init(close: link)
         case .trust(let link): .init(trust: link)
         case .hear(let link, let on): .init(hear: .init(link: link, on: on))
@@ -126,7 +131,7 @@ public struct Visits: Sendable {
     public mutating func closed(_ link: String) -> [Effect] {
         links[link] = nil
         guard link == visit, let device = visitor else { return [] }
-        (visit, visitor) = (nil, nil)
+        (visit, visitor, isInCharge) = (nil, nil, false)
         return [.left(device)]
     }
 
@@ -135,7 +140,15 @@ public struct Visits: Sendable {
         if room == Self.invitationRoom { return pairing(link, message, now: now) }
         guard let device = UUID(uuidString: room) else { return [.close(link)] }
         if message.type == .open { return open(link, device, message, now: now) }
-        guard link == visit, (try? signIn.used(device, now: now)) != nil else { return [.close(link)] }
+        guard link == visit else { return [.close(link)] }
+        if message.type == .played { return message.id.flatMap(Int.init).map { [.played($0)] } ?? [] }
+        guard (try? signIn.used(device, now: now)) != nil else { return [.close(link)] }
+        let takesCharge = !isInCharge && (message.type == .talk ? message.on == true : [.ask, .setting, .edit].contains(message.type))
+        isInCharge = isInCharge || takesCharge
+        return (takesCharge ? [.tookCharge] : []) + request(link, device, message, now: now)
+    }
+
+    private mutating func request(_ link: String, _ device: UUID, _ message: PhoneMessage, now: Date) -> [Effect] {
         switch message.type {
         case .ask: return message.text.map { [.ask(String($0.prefix(2_000)))] } ?? []
         case .answer: return answer(link, device, message, now: now)
@@ -213,6 +226,8 @@ public struct Visits: Sendable {
     }
 
     public func show(_ picture: Data) -> [Effect] { visit.map { [.picture($0, picture)] } ?? [] }
+
+    public func voice(_ id: Int, _ piece: Data) -> [Effect] { visit.map { [.voice($0, withUnsafeBytes(of: UInt32(truncatingIfNeeded: id).bigEndian) { Data($0) } + piece)] } ?? [] }
 
     private mutating func pairing(_ link: String, _ message: PhoneMessage, now: Date) -> [Effect] {
         guard message.type == .pair, let clientData = message.clientData.flatMap(Data.init(base64URL:)), let attestation = message.attestation.flatMap(Data.init(base64URL:)),

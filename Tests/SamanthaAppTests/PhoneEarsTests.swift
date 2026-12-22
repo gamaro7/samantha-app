@@ -53,15 +53,19 @@ import Testing
         #expect(ears.place == .mac)
     }
 
-    @Test func aLineThatNeverEndsGivesTheMacBackAfterTheLimit() async {
-        let ears = PhoneEars(tick: .milliseconds(1), limit: .milliseconds(30))
+    @Test func whileThePhoneIsInChargeTheMacIsNotHeardEvenBetweenLines() {
+        let ears = PhoneEars(tick: .milliseconds(2))
+        ears.take(true)
+        #expect(ears.place == .phone)
         #expect(ears.talk(true) && ears.talk(false))
-        for _ in 0..<400 where ears.place == .phone { try? await Task.sleep(for: .milliseconds(5)) }
+        ears.ended()
+        #expect(ears.place == .phone)
+        ears.take(false)
         #expect(ears.place == .mac)
     }
 
     @Test func talkingAgainWhileTheLastLineEndsKeepsOneStreamOfSilence() async {
-        let ears = PhoneEars(tick: .milliseconds(20), limit: .seconds(5))
+        let ears = PhoneEars(tick: .milliseconds(20))
         #expect(ears.talk(true) && ears.talk(false) && ears.talk(true) && ears.talk(false))
         try? await Task.sleep(for: .milliseconds(210))
         ears.ended()

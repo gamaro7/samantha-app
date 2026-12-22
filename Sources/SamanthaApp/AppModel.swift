@@ -28,6 +28,7 @@ package final class AppModel {
         let session: Session
         let listener: Listener
         let speaker: Speaker
+        let route: SpeechRoute
         let voice: VoiceHelper?
         let computer: Computer
     }
@@ -82,6 +83,8 @@ package final class AppModel {
     let updates = Updates()
     let remote = RemoteService()
     @ObservationIgnored private let phoneEars = PhoneEars()
+    @ObservationIgnored private let toPhone = AsyncStream<SpeechRoute.ToPhone>.makeStream()
+    @ObservationIgnored private var isPhoneInCharge = false
     let history = History(folder: OwnData.history)
     let recall = Recall(file: OwnData.memories)
     let lessons = Lessons(file: OwnData.lessons)
@@ -156,6 +159,25 @@ package final class AppModel {
         remote.settings = { [weak self] in await self?.phoneSettings() ?? [] }
         remote.talks = { [weak self] on in self?.phoneTalks(on) }
         remote.heard = { [phoneEars] samples, rate in phoneEars.hear(samples, rate: rate) }
+        remote.inCharge = { [weak self] on in self?.phoneInCharge(on) }
+        remote.played = { [weak self] id in
+            guard let route = self?.parts?.route else { return }
+            Task { await route.played(id) }
+        }
+        Task { [remote, said = toPhone.stream] in for await say in said { remote.speak(say) } }
+    }
+
+    private func phoneInCharge(_ on: Bool) {
+        guard on != isPhoneInCharge else { return }
+        isPhoneInCharge = on
+        phoneEars.take(on)
+        guard let parts else { return }
+        let send = toPhone.continuation
+        let phone: @Sendable (SpeechRoute.ToPhone) -> Void = { say in _ = send.yield(say) }
+        Task {
+            await parts.route.usePhone(on ? phone : nil)
+            await parts.speaker.playAgain()
+        }
     }
 
     private func phoneTalks(_ on: Bool) {
@@ -236,14 +258,14 @@ package final class AppModel {
             isComplete: { text in Session.isComplete(text, profiles: known.profiles.withLock { $0 }) })
         async let helper = try? VoiceHelper.start(voices: Set(profiles.map(\.voice)))
         let listener = try await ears
-        let voice = await helper, speaker = Speaker(output: audio, voice: voice)
+        let voice = await helper, route = SpeechRoute(mac: audio), speaker = Speaker(output: route, voice: voice)
         let computer = Computer(draw: { [weak self] marks in await self?.show(marks) }, showSettings: { [weak self] pane in await self?.show(pane) })
         await computer.use(preferences.values.rules)
         let session = Session(
             profiles: profiles, active: status.profile, habits: preferences.habits(profiles), brain: ai.brain, voice: speaker, ears: listener,
             hands: GuardedHands(computer: computer, missing: { [weak self] in await self?.askForMissing() }),
             history: history, lessons: lessons, mayAsk: { [weak self] in await self?.spent.isLimitReached != true })
-        parts = Parts(session: session, listener: listener, speaker: speaker, voice: voice, computer: computer)
+        parts = Parts(session: session, listener: listener, speaker: speaker, route: route, voice: voice, computer: computer)
         ai.changed = { Task { await session.changedAI() } }
         monitor = InputMonitor { event in
             Task {
@@ -293,7 +315,7 @@ package final class AppModel {
 
     private func received(_ update: Session.Update) async {
         switch update {
-        case .chime(let chime): if preferences.values.hasChimes { NSSound(named: chime.sound)?.play() }
+        case .chime(let chime): if preferences.values.hasChimes, !isPhoneInCharge { NSSound(named: chime.sound)?.play() }
         case .used(let usage): spent.add(usage)
         case .happened(let moment):
             if preferences.values.historyDays > 0 { try? await history.add(moment) }

@@ -1,6 +1,7 @@
 import Foundation
 import SamanthaCore
 import SamanthaRemote
+import SamanthaSpeech
 import SamanthaTesting
 
 enum RemoteBench {
@@ -69,6 +70,10 @@ enum RemoteBench {
         try await Task.sleep(for: .seconds(1))
         let voice = folder.appending(path: "voice.wav")
         _ = shell("/usr/bin/say", ["-o", voice.path, "--data-format=LEI16@48000", "Find trains to Florence on Friday, and put the cheapest one in my calendar."])
+        let herFile = folder.appending(path: "her.wav"), rate = KokoroVoice.sampleRate
+        _ = shell("/usr/bin/say", ["-o", herFile.path, "--data-format=LEI16@24000", "Three trains leave for Florence on Friday. The cheapest one leaves at nine. Shall I put it in your calendar?"])
+        let her = try Recordings.read(herFile, rate: rate), third = her.count / 3, pieceSeconds = Double(third) / rate
+        let pieces = try (0..<3).map { try Flac.encode(Array(her[($0 * third)..<(($0 + 1) * third)]), rate: rate) }, whole = try Flac.encode(her, rate: rate)
         var failures = 0
         for round in 1...runs {
             let sealer = Sealer(file: folder.appending(path: "seal-\(round)/Seal"), chip: .software)
@@ -84,7 +89,7 @@ enum RemoteBench {
             defer { phone.stop() }
             _ = try await phone.command("WebAuthn.enable", [:])
             _ = try await phone.command("WebAuthn.addVirtualAuthenticator", ["options": ["protocol": "ctap2", "ctap2Version": "ctap2_1", "transport": "internal", "hasResidentKey": true, "hasUserVerification": true, "isUserVerified": true, "automaticPresenceSimulation": true, "hasPrf": true]])
-            var log: [String] = [], times: [String: Duration] = [:], step = Data(repeating: 9, count: 32), answered: (yes: Bool, faceID: Bool)?, changes: [String] = [], sound: (rate: Int, samples: [Float], afterOff: Int) = (0, [], 0), isTalking = false
+            var log: [String] = [], times: [String: Duration] = [:], step = Data(repeating: 9, count: 32), answered: (yes: Bool, faceID: Bool)?, changes: [String] = [], sound: (rate: Int, samples: [Float], afterOff: Int) = (0, [], 0), isTalking = false, played: [(id: Int, at: ContinuousClock.Instant)] = [], sentAt: [Int: ContinuousClock.Instant] = [:]
             let clock = ContinuousClock(), start = clock.now
             func apply(_ effects: [Visits.Effect]) {
                 for effect in effects {
@@ -128,6 +133,8 @@ enum RemoteBench {
                         if times["sound"] == nil { times["sound"] = start.duration(to: clock.now) }
                         sound.rate = rate
                         if isTalking { sound.samples += samples } else { sound.afterOff += samples.count }
+                    case .played(let id):
+                        played.append((id, clock.now))
                     case .edit(let group, let fields):
                         times["changed"] = start.duration(to: clock.now)
                         changes.append("\(group): " + fields.sorted { $0.key < $1.key }.map { "\($0.key) to \($0.value)" }.joined(separator: ", "))
@@ -158,7 +165,10 @@ enum RemoteBench {
             }
             func click(_ selector: String) async throws {
                 try await when("document.querySelector('\(selector)')")
-                _ = try await phone.evaluate("(() => { document.querySelector('\(selector)').click(); return {} })()")
+                let box = try await phone.evaluate("(() => { const e = document.querySelector('\(selector)'); e.scrollIntoView({block: 'center'}); const r = e.getBoundingClientRect(); return {x: r.x + r.width / 2, y: r.y + r.height / 2} })()")
+                for type in ["mousePressed", "mouseReleased"] {
+                    _ = try await phone.command("Input.dispatchMouseEvent", ["type": type, "x": box["x"] ?? 0, "y": box["y"] ?? 0, "button": "left", "clickCount": 1])
+                }
             }
             var phoneCode = ""
             do {
@@ -213,13 +223,31 @@ enum RemoteBench {
                 try await shoot("talking")
                 try await click("#mic")
                 try await Task.sleep(for: .seconds(1))
+                sentAt[1] = clock.now
+                apply(pieces.enumerated().flatMap { visits.voice($0.offset + 1, $0.element) })
+                for _ in 0..<150 where played.count < 3 { try await Task.sleep(for: .milliseconds(100)) }
+                apply(visits.voice(4, whole))
+                try await Task.sleep(for: .milliseconds(500))
+                apply(visits.tell(.init(.silence)))
+                try await Task.sleep(for: .seconds(Double(her.count) / rate + 1))
+                sentAt[5] = clock.now
+                apply(visits.voice(5, pieces[0]))
+                try await Task.sleep(for: .milliseconds(300))
+                apply(visits.tell(.init(.hold, on: true)))
+                try await Task.sleep(for: .seconds(1))
+                apply(visits.tell(.init(.hold, on: false)))
+                for _ in 0..<100 where played.count < 4 { try await Task.sleep(for: .milliseconds(100)) }
             } catch { log.append("\(error)") }
             let seconds = sound.rate > 0 ? Double(sound.samples.count) / Double(sound.rate) : 0, loudest = sound.samples.map(abs).max() ?? 0
+            let heard = played.map(\.id), endedAt = Dictionary(played.map { ($0.id, $0.at) }) { first, _ in first }
+            func late(_ id: Int, from sent: Int, length: Double) -> Duration? { endedAt[id].flatMap { end in sentAt[sent].map { $0.duration(to: end) - .seconds(length) } } }
+            let firstStart = late(1, from: 1, length: pieceSeconds), lastLate = late(3, from: 1, length: 3 * pieceSeconds), heldExtra = late(5, from: 5, length: pieceSeconds)
             let passed = seconds >= 3.5 && loudest > 0.05 && sound.afterOff == 0
+                && heard == [1, 2, 3, 5] && firstStart.map { $0 < .milliseconds(500) } == true && heldExtra.map { $0 > .milliseconds(900) && $0 < .milliseconds(1_500) } == true
                 && log.first == "code \(phoneCode) from Chrome on Mac" && answered?.yes == true && answered?.faceID == true && visits.signIn.devices.count == 1
                 && changes == ["General/Chimes to Off", "Control/Ask before to Every action", "Control/Apps she never looks at to Mail", "Jarvis: Calls you to Tony, Voice to Lewis, British"]
             if !passed { failures += 1 }
-            report("remote page round \(round)", passed, "\(log.joined(separator: "; ")), the page showed \(phoneCode); " + ["offered", "signed in", "asked", "answered", "changed"].map { "\($0) at \(times[$0].map(ms) ?? "never")" }.joined(separator: ", ") + "; Face ID answer \(answered.map { "yes \($0.yes), checked \($0.faceID)" } ?? "none"); changed \(changes.joined(separator: ", ")); sound \(String(format: "%.2f", seconds)) s at \(sound.rate) Hz, loudest \(String(format: "%.2f", loudest)), talk at \(times["talk"].map(ms) ?? "never"), first sound at \(times["sound"].map(ms) ?? "never"), \(sound.afterOff) samples after stopping")
+            report("remote page round \(round)", passed, "\(log.joined(separator: "; ")), the page showed \(phoneCode); " + ["offered", "signed in", "asked", "answered", "changed"].map { "\($0) at \(times[$0].map(ms) ?? "never")" }.joined(separator: ", ") + "; Face ID answer \(answered.map { "yes \($0.yes), checked \($0.faceID)" } ?? "none"); changed \(changes.joined(separator: ", ")); sound \(String(format: "%.2f", seconds)) s at \(sound.rate) Hz, loudest \(String(format: "%.2f", loudest)), talk at \(times["talk"].map(ms) ?? "never"), first sound at \(times["sound"].map(ms) ?? "never"), \(sound.afterOff) samples after stopping; her voice played \(heard), the first piece began \(firstStart.map(ms) ?? "never") after sending, the third ended \(lastLate.map(ms) ?? "never") after its length, the silenced piece \(heard.contains(4) ? "finished" : "never finished"), the held piece ended \(heldExtra.map(ms) ?? "never") after its length")
         }
         report("remote page", failures == 0, "\(failures) rounds failed")
     }
@@ -426,7 +454,7 @@ private final class ChromePhone: @unchecked Sendable {
         let start = address ?? file.absoluteString
         process.executableURL = URL(fileURLWithPath: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
         let fakeMicrophone = microphone.map { ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--disable-features=AudioServiceSandbox", "--use-file-for-fake-audio-capture=\($0.path)"] } ?? []
-        process.arguments = ["--headless=new", "--remote-debugging-port=0", "--user-data-dir=\(folder.appending(path: "profile").path)", "--no-first-run", "--no-default-browser-check"] + fakeMicrophone + [start]
+        process.arguments = ["--headless=new", "--mute-audio", "--remote-debugging-port=0", "--user-data-dir=\(folder.appending(path: "profile").path)", "--no-first-run", "--no-default-browser-check"] + fakeMicrophone + [start]
         process.standardError = FileHandle.nullDevice
         try process.run()
         let portFile = folder.appending(path: "profile/DevToolsActivePort")
