@@ -8,8 +8,9 @@ import Testing
 
 private let site = "example.github.io", origin = "https://example.github.io"
 
-@Suite struct SignInTests {
+@Suite final class SignInTests {
     private let folder = FileManager.default.temporaryDirectory.appending(path: "samantha-devices-\(UUID().uuidString)", directoryHint: .isDirectory)
+    deinit { try? FileManager.default.removeItem(at: folder) }
     private var sealer: Sealer { Sealer(file: folder.appending(path: "Seal"), chip: .software) }
     private let link = Data((0..<32).map { _ in UInt8.random(in: 0...255) })
 
@@ -145,7 +146,6 @@ private let site = "example.github.io", origin = "https://example.github.io"
     }
 
     @Test func pairedPhonesAreSavedWithTheirKeySealedByThisMacsChip() throws {
-        defer { try? FileManager.default.removeItem(at: folder) }
         var signIn = SignIn(origin: origin, site: site)
         let device = try paired(SoftPasskey(site: site, origin: origin), to: &signIn, now: Date(timeIntervalSince1970: Date.now.timeIntervalSince1970.rounded(.down)))
         let file = folder.appending(path: "Devices.json")

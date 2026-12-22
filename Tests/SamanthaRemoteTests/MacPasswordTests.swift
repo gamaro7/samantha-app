@@ -6,8 +6,9 @@ import Testing
 
 @testable import SamanthaRemote
 
-@Suite struct MacPasswordTests {
+@Suite final class MacPasswordTests {
     private let folder = FileManager.default.temporaryDirectory.appending(path: "samantha-password-\(UUID().uuidString)", directoryHint: .isDirectory)
+    deinit { try? FileManager.default.removeItem(at: folder) }
     private var file: URL { folder.appending(path: "MacPassword") }
     private var sealer: Sealer { Sealer(file: folder.appending(path: "Seal"), chip: .software) }
 

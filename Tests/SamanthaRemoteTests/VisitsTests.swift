@@ -10,8 +10,9 @@ import Testing
 private let site = "example.github.io", origin = "https://example.github.io"
 private let numbers = Atomic<Int>(0)
 
-@Suite struct VisitsTests {
+@Suite final class VisitsTests {
     private let folder = FileManager.default.temporaryDirectory.appending(path: "samantha-visits-\(UUID().uuidString)", directoryHint: .isDirectory)
+    deinit { try? FileManager.default.removeItem(at: folder) }
     private var sealer: Sealer { Sealer(file: folder.appending(path: "Seal"), chip: .software) }
     private let link = Data((0..<32).map { _ in UInt8.random(in: 0...255) })
 
