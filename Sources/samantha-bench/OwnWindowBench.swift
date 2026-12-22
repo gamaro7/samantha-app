@@ -33,7 +33,7 @@ enum OwnWindowBench {
                         if isInFront { times.append(start.millisecondsToNow) }
                     }
                     window.close()
-                    try await Task.sleep(for: .milliseconds(200))
+                    for _ in 0..<150 where NSApp.activationPolicy() != .accessory { try await Task.sleep(for: .milliseconds(20)) }
                 }
                 if times.count < runs { failed += 1 }
                 report("\(isHerStep ? "her own step" : "a click on Settings")\(isCovered ? ", under the cover" : "")", times.count == runs,
@@ -41,7 +41,15 @@ enum OwnWindowBench {
             }
             cover.lower()
         }
-        if failed > 0 { exit(1) }
+        try await Task.sleep(for: .seconds(1))
+        let left = dockIcons
+        report("Dock icons", left == 0, "\(left) left after \(runs * 4) openings")
+        if failed > 0 || left > 0 { exit(1) }
+    }
+
+    private static var dockIcons: Int {
+        let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first.map { AXElement.app($0.processIdentifier) }
+        return dock?.descendants().count { $0.label == "SamanthaBench" } ?? 0
     }
 
     private static var isInFront: Bool { NSWorkspace.shared.frontmostApplication?.processIdentifier == getpid() && NSApp.keyWindow != nil }

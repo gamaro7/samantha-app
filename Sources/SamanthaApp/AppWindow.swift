@@ -8,6 +8,8 @@ package final class AppWindow: NSObject, NSWindowDelegate {
     private let style: NSWindow.StyleMask
     private let content: () -> AnyView
     private var window: NSWindow?
+    private static let dockKeepsIconsUnder = Duration.seconds(1)
+    private static var inDockSince = ContinuousClock.now
     var closed: () -> Void = {}
 
     package init<Content: View>(_ title: String, style: NSWindow.StyleMask = [.titled, .closable, .miniaturizable], content: @escaping () -> Content) {
@@ -24,7 +26,10 @@ package final class AppWindow: NSObject, NSWindowDelegate {
             new.center()
             window = new
         }
-        NSApp.setActivationPolicy(.regular)
+        if NSApp.activationPolicy() != .regular {
+            NSApp.setActivationPolicy(.regular)
+            Self.inDockSince = .now
+        }
         window?.makeKeyAndOrderFront(nil)
         Task {
             await FrontApp.becomesSamantha {
@@ -36,8 +41,11 @@ package final class AppWindow: NSObject, NSWindowDelegate {
     package func close() { window?.close() }
 
     package func windowWillClose(_ notification: Notification) {
-        let othersOpen = NSApp.windows.contains { $0 !== window && $0.isVisible && $0.styleMask.contains(.titled) && !$0.isSheet }
-        if !othersOpen { NSApp.setActivationPolicy(.accessory) }
         closed()
+        Task {
+            try? await Task.sleep(until: Self.inDockSince + Self.dockKeepsIconsUnder)
+            let isOneOpen = NSApp.windows.contains { $0.isVisible && $0.styleMask.contains(.titled) && !$0.isSheet }
+            if !isOneOpen { NSApp.setActivationPolicy(.accessory) }
+        }
     }
 }
