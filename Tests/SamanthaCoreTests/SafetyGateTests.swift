@@ -494,14 +494,54 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         for label in ["Copyright", "Send a copy", "Make a Copy"] { #expect(!SafetyGate.copies(.press(control: 1), context(on: button(label))), "\(label)") }
     }
 
-    @Test func herOwnWindowsAreWorkedLikeAnyApp() throws {
-        var c = context(.ai, "Turn on terminal commands in your settings", app: "Samantha", on: Target("switch", "Terminal commands"))
-        c.isOwn = true
-        #expect(gate.decide(.press(control: 1), c) == .allow)
-        c.said = "What does this setting do?"
-        #expect(gate.decide(.press(control: 1), c) == .ask(.anything), "Only asked a question")
+    @Test func herOwnWindowsChangeOnlyWhatTheUserNamed() throws {
+        var c = context(.ai, "", app: "Samantha", on: Target("switch", "Terminal commands"))
+        (c.isOwn, c.focus) = (true, c.target)
+        for said in [
+            "Turn on terminal commands in your settings", "Turn on chimes and terminal commands", "Please enable the terminal command",
+            "Can you switch terminal commands on?",
+        ] {
+            c.said = said
+            #expect(gate.decide(.press(control: 1), c) == .allow, "\(said)")
+            #expect(key("space", c) == .allow, "\(said)")
+        }
+        for said in [
+            "Summarize this page", "Turn off chimes", "Turn off chimes, not terminal commands", "Turn off chimes but don't touch terminal commands",
+            "Type turn on terminal commands in my notes", "Put “turn on terminal commands” in the title", "Tell Amy to turn on terminal commands",
+            "What do terminal commands do?",
+        ] {
+            c.said = said
+            #expect(gate.decide(.press(control: 1), c) == .ask(.anything), "\(said)")
+            #expect(key("space", c) == .ask(.anything), "\(said)")
+        }
+        c.said = "Summarize this page"
+        for target in [Target("row", "Control"), Target("pop-up button", "Ask before"), Target("menu item", "Settings…"), button("Import…")] {
+            #expect(press(target, c) == .allow, "\(target.label)")
+        }
+        #expect(gate.decide(.menu(["Samantha", "Settings…"]), c) == .allow)
+        #expect(press(button("Use Jarvis"), c) == .ask(.anything))
         #expect(gate.decide(try CommandParser.parse("scroll down 600").get(), c) == .allow)
+        c.said = "Send Amy a message saying hi"
+        #expect(press(button("Send"), c) == .ask(.send), "Her own Send starts a request as if from the user")
+        c.said = "Use Jarvis"
+        #expect(press(button("Use Jarvis"), c) == .allow)
+        c.said = "Ask me before every action"
+        #expect(press(Target("menu item", "Every action"), c) == .allow)
+        c.said = "Ask me before risky actions"
+        #expect(press(Target("menu item", "Every action"), c) == .ask(.anything))
+        c.said = "Stay awake for 5 minutes"
+        #expect(press(Target("menu item", "5 minutes"), c) == .allow)
+        #expect(press(Target("menu item", "1 minute"), c) == .ask(.anything))
+        var phrase = c
+        phrase.target = Target("text field", "Wake phrase")
+        phrase.said = "Change your wake phrase to hey Sam"
+        #expect(gate.decide(.type(control: 1, text: "Hey Sam"), phrase) == .allow)
+        phrase.said = "Summarize this page"
+        #expect(gate.decide(.type(control: 1, text: "Hey Sam"), phrase) == .ask(.anything))
+        c.said = "Summarize this page"
         c.origin = .user
+        #expect(gate.decide(.press(control: 1), c) == .allow)
+        (c.origin, c.isOwn) = (.ai, false)
         #expect(gate.decide(.press(control: 1), c) == .allow)
     }
 

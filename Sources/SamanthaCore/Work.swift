@@ -97,6 +97,22 @@ public enum RequestKind {
         }
     }
 
+    private static let dictating: Set<String> = ["type", "write", "say", "tell", "text", "message", "email", "reply", "send", "post", "dictate"]
+
+    static func names(_ label: String, in request: String) -> Bool {
+        let wanted = Set(Words.normalized(label).filter { $0.count >= 3 && !small.contains($0) || $0.allSatisfy(\.isNumber) }.map(stem))
+        guard !wanted.isEmpty else { return false }
+        return sentences(of: request).filter(isOrdered).contains { sentence in
+            clauses(of: sentence).contains { wanted.isSubset(of: $0.prefix { !negations.contains($0) && !dictating.contains($0) }.map(stem)) }
+        }
+    }
+
+    private static func stem(_ word: String) -> String {
+        if word.count > 5, word.hasSuffix("ing") { return String(word.dropLast(3)) }
+        if word.count > 3, word.hasSuffix("s"), !word.hasSuffix("ss") { return String(word.dropLast()) }
+        return word
+    }
+
     static func command(_ words: ArraySlice<String>) -> [String]? {
         let words = words.drop(while: fillers.contains)
         guard let verb = words.first, acting.contains(verb) else { return nil }
