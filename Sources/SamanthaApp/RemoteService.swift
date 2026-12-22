@@ -123,7 +123,10 @@ final class RemoteService {
         listen()
     }
 
-    func cancelPairing() { apply(visits?.decline() ?? []) }
+    func cancelPairing() {
+        pairing = .idle
+        apply(visits?.decline() ?? [])
+    }
 
     func disconnect(saying why: String = "Disconnected at the Mac.") { apply(visits?.disconnect(saying: why) ?? []) }
 
