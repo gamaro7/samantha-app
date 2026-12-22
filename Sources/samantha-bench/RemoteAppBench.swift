@@ -52,7 +52,7 @@ enum RemoteAppBench {
             try await phone.click("#back")
         }
         try await phone.click("#back")
-        report("remote app: her settings and this phone show", true, rows.joined(separator: ", "))
+        report("remote app: her settings and this device show", true, rows.joined(separator: ", "))
 
         try await timed("her screen shows") {
             try await phone.click("#screen")
@@ -79,9 +79,9 @@ enum RemoteAppBench {
         try await timed("a typed question answered") { try await ask(phone) }
         report("remote app: covered from the first request", CoverBench.coverWindows(of: pid) > 0, "\(CoverBench.coverWindows(of: pid)) windows")
         try await phone.shoot("app-asked", to: shots)
-        report("remote app: her voice plays on the phone", try await phone.evaluate("({n: window.starts})")["n"] as? Int ?? 0 > 0, "")
+        report("remote app: her voice plays on the device", try await phone.evaluate("({n: window.starts})")["n"] as? Int ?? 0 > 0, "")
         try await restartVoice(phone, of: trial)
-        try await timed("a question spoken on the phone is heard and answered") {
+        try await timed("a question spoken on the device is heard and answered") {
             let before = try await answers(phone)
             try await phone.click("#mic")
             try await Task.sleep(for: .seconds(4))
@@ -94,7 +94,7 @@ enum RemoteAppBench {
         try await Task.sleep(for: .seconds(locked))
         report("remote app: locked for \(locked) s with the display asleep", ScreenLock.isLocked && isKeptAwake(by: pid), "still kept from sleeping")
         try await signIn(phone)
-        try await timed("unlocked from the phone, under the cover") {
+        try await timed("unlocked from the device, under the cover") {
             try await phone.when("document.querySelector('#locked #unlock')")
             try await phone.shoot("app-locked", to: shots)
             try await phone.click("#unlock")
@@ -129,8 +129,7 @@ enum RemoteAppBench {
         try await timed("what Jarvis calls you saved from the device") {
             try await phone.click("[data-edit=Jarvis]")
             _ = try await phone.evaluate("(() => { document.querySelector('[data-field=\"Calls you\"]').value = 'Tony, the “boss”'; document.getElementById('save').click(); return {} })()")
-            try await phone.click("[data-edit=Jarvis]")
-            try await phone.when("document.querySelector('[data-field=\"Calls you\"]')?.value === 'Tony, the “boss”'", seconds: 5)
+            try await phone.when("(() => { document.getElementById('back2')?.click(); document.querySelector('[data-edit=Jarvis]')?.click(); return document.querySelector('[data-field=\"Calls you\"]')?.value === 'Tony, the “boss”' })()", seconds: 5)
         }
         for _ in 1...3 { try await phone.click("#back") }
     }
@@ -173,7 +172,7 @@ enum RemoteAppBench {
     }
 
     private static func turnOff(_ phone: ChromePhone) async throws {
-        try await timed("Remote turned off from the phone, with the reason on the page") {
+        try await timed("Remote turned off from the device, with the reason on the page") {
             _ = try await phone.evaluate("(() => { window.confirm = () => true; return {} })()")
             try await phone.click("#gear")
             try await phone.click("[data-pane=Remote]")
