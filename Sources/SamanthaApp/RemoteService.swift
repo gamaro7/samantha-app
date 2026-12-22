@@ -33,6 +33,8 @@ final class RemoteService {
     @ObservationIgnored var showPane: () -> Void = {}
     @ObservationIgnored var phoneChanged: (String?) -> Void = { _ in }
     @ObservationIgnored var settings: () async -> [PhoneSetting] = { [] }
+    @ObservationIgnored var talks: (Bool) -> Void = { _ in }
+    @ObservationIgnored var heard: ([Float], Int) -> Void = { _, _ in }
 
     @ObservationIgnored private var visits: Visits?
     @ObservationIgnored private var mirror = PhoneMirror()
@@ -89,6 +91,7 @@ final class RemoteService {
         ticker?.cancel()
         let process = helper
         if visitor != nil { phoneChanged(nil) }
+        talks(false)
         (helper, input, ticker, visits, visitor, pairing, showsScreen, sentSettings) = (nil, nil, nil, nil, nil, .idle, false, nil)
         process?.terminate()
         questions = [:]
@@ -227,6 +230,7 @@ final class RemoteService {
                 guard visitor == device else { continue }
                 (visitor, showsScreen, sentSettings) = (nil, false, nil)
                 phoneChanged(nil)
+                talks(false)
             case .ask(let text): fromPhone(text)
             case .setting(let id, let wanted): Task { await change(id, to: wanted) }
             case .edit(let group, let fields): Task { await edit(group, fields) }
@@ -239,7 +243,9 @@ final class RemoteService {
                 showsScreen = on
                 if on { Task { await showScreen() } }
             case .remoteOff: turnOff()
-            case .send, .picture, .close, .trust, .rooms: continue
+            case .talk(let on): talks(on)
+            case .sound(let rate, let samples): heard(samples, rate)
+            case .send, .picture, .close, .trust, .rooms, .hear: continue
             }
         }
     }

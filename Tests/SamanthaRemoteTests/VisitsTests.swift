@@ -130,6 +130,11 @@ private let site = "example.github.io", origin = "https://example.github.io"
         #expect(visits.heard("3", text(edit)) == [.edit("Jarvis", ["Calls you": "Tony"])])
         edit.fields = [:]
         #expect(visits.heard("3", text(edit)).isEmpty)
+        #expect(visits.heard("3", text(PhoneMessage(.talk, on: true))) == [.hear("3", true), .talk(true)])
+        #expect(visits.command(for: .hear("3", true), sealer: sealer) == .init(hear: .init(link: "3", on: true)))
+        let sound = Data([0, 64]).base64EncodedString()
+        #expect(visits.received(.init(sound: .init(link: "3", rate: 48_000, data: sound))) == [.sound(rate: 48_000, [0.5])])
+        #expect(visits.received(.init(sound: .init(link: "4", rate: 48_000, data: sound))).isEmpty)
         #expect(visits.phones.devices?.map(\.name) == ["Safari on iPhone"] && visits.phones.devices?.first?.here == true)
     }
 

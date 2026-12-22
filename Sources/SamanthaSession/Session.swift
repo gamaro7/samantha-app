@@ -219,7 +219,7 @@ public actor Session {
     private func typed(_ text: String, from place: UserRequest.Place) async {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
-        if waiting != nil { return await answered(text, byHand: place == .mac, from: place) }
+        if waiting != nil { return await answered(text, byHand: place == .mac, isTyped: true, from: place) }
         if !isBusy { await wake() }
         await take(text, isTyped: true, isForHer: true, from: place)
     }
@@ -298,10 +298,10 @@ public actor Session {
 
     public func remember(_ notes: String) { remembered = notes }
 
-    public func heard(_ event: HearingEvent) async {
+    public func heard(_ event: HearingEvent, from place: UserRequest.Place = .mac) async {
         switch event {
         case .started:
-            isOverheard = isTalking || quietSince.map { .now - $0 < .milliseconds(500) } ?? false
+            isOverheard = place == .mac && (isTalking || quietSince.map { .now - $0 < .milliseconds(500) } ?? false)
             lineBegan()
             isHearing = true
             guard status.state != .asleep else { return }
@@ -320,7 +320,7 @@ public actor Session {
         case .paused: if status.state != .asleep { readAhead() }
         case .finished(let text, _):
             isHearing = false
-            await finished(text)
+            await finished(text, from: place)
         case .nothing:
             isHearing = false
             status.heard = LiveText()
@@ -330,6 +330,7 @@ public actor Session {
     }
 
     static let saidHerName = "The user said your name, so this is for you."
+    static let spokeOnThePhone = "The user spoke into their phone, so this is for you."
     static let leftOutHerName = " They didn't say your name. Settle first who they were talking to: you, or a person in the room or on the phone. If it was a person, call ignore and write nothing."
 
     private func tookTurn() {
@@ -357,12 +358,12 @@ public actor Session {
         Task { [hands] in await hands.prepare() }
     }
 
-    private func finished(_ text: String) async {
+    private func finished(_ text: String, from place: UserRequest.Place) async {
         isNamed = caller(text) != nil || WakePhrase(status.profile).isNamed(in: text)
         if status.state == .asleep {
             guard await wakeIfCalled(text) else { return }
         } else if waiting != nil {
-            return await answered(caller(text)?.request ?? text, byHand: false)
+            return await answered(caller(text)?.request ?? text, byHand: false, from: place)
         } else if !isWakeCertain, caller(text) == nil {
             isWakeCertain = true
             return await sleep(nil, because: .notCalled)
@@ -391,7 +392,7 @@ public actor Session {
             status.heard = LiveText()
             return await rest()
         }
-        await take(request, isForHer: isFollowingHer || isNamed)
+        await take(request, isForHer: place == .phone || isFollowingHer || isNamed, from: place)
     }
 
     private static let nods: Set<String> = [
@@ -651,7 +652,7 @@ public actor Session {
         await start(work)
     }
 
-    private func answered(_ text: String, byHand: Bool, from place: UserRequest.Place = .mac) async {
+    private func answered(_ text: String, byHand: Bool, isTyped: Bool = false, from place: UserRequest.Place = .mac) async {
         let text = WakePhrase(status.profile).withoutName(text)
         let words = Words.normalized(text)
         guard !words.isEmpty else { return }
@@ -667,7 +668,7 @@ public actor Session {
                 self.work?.endings[step] = Self.ended(work.steps[step], .declined)
             }
             answer(false)
-            await take(text, isTyped: byHand || place == .phone, isForHer: true, from: place)
+            await take(text, isTyped: isTyped, isForHer: true, from: place)
         }
     }
 
@@ -789,7 +790,7 @@ public actor Session {
         }
         next.isSecret = next.isSecret || isAnswer || Secret.isMentioned(in: next.request.said)
         next.isTyped = isTyped
-        next.heard = isTyped ? "" : isNamed ? Self.saidHerName : began + Self.leftOutHerName
+        next.heard = isTyped ? "" : place == .phone ? Self.spokeOnThePhone : isNamed ? Self.saidHerName : began + Self.leftOutHerName
         let isHidden = next.isSecret || Secret.hasCard(next.request.said) && !Secret.hasCard(text)
         let before = Before(work: work, held: held, glide: acting != nil && isGliding ? lastDone : nil, memory: memory, said: Moment(.you, isHidden ? Secret.notKept : text, detail: isTyped ? "Typed" : nil))
         dropAction()

@@ -173,7 +173,7 @@ struct SetupView: View {
                     LabeledContent("Getting ready. The first time takes a few minutes") { ProgressView().controlSize(.small) }
                 }
             } footer: {
-                Note("This happens once. Afterwards I hear and speak without the internet, and your voice never leaves this Mac.")
+                Note("This happens once. Afterwards I hear and speak without the internet, and your voice goes nowhere but this Mac.")
             }
         }
         .formStyle(.grouped)
@@ -198,7 +198,7 @@ struct SetupView: View {
     private var phone: some View {
         let remote = model.remote
         return VStack(alignment: .leading, spacing: 0) {
-            Note("Remote lets you type to \(model.status.profile.name) from your phone’s browser, also when you’re away from this Mac. It stays off until you set it up.")
+            Note("Remote lets you write or talk to \(model.status.profile.name) from your phone’s browser, also when you’re away from this Mac. It stays off until you set it up.")
                 .padding([.horizontal, .top], 24)
             Form {
                 Section {

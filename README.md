@@ -58,7 +58,7 @@ She is named after Samantha, the voice in the computer in Spike Jonze's film *He
 - **She remembers and learns.** Notes of past conversations, your history, and how you like things done.
 - **Out of your way.** She lives in the menu bar, where her icon moves with what she does. Or give her a pill, a small bar on the screen, in six places and two sizes.
 - **Three characters.** Samantha, Jarvis and Alfred, or one you make.
-- **From your phone.** Turn on Remote and type to her from a paired phone’s browser, with nothing to install.
+- **From your phone.** Turn on Remote and write or talk to her from a paired phone’s browser, with nothing to install.
 
 ## Install
 
@@ -266,7 +266,7 @@ Remote is off until you turn it on in setup or in Settings, **Remote**. Turning 
 2. The phone makes a passkey for this Mac and shows a 4-digit number. Click **Pair** at the Mac only if the Mac shows the same number.
 3. From then on, open the page on the phone and sign in with Face ID or the phone's screen lock. It signs out after 10 minutes without use.
 
-The page shows her line as the pill does, what you said and what she did, and asks you her questions. **Screen** shows a picture of the Mac's screen at each step, without the apps she never looks at. **Stop** and **Skip** work as they do by voice.
+The page shows her line as the pill does, what you said and what she did, and asks you her questions. To talk, tap the microphone, speak, and tap it again; there's no wake phrase on the phone. Your voice goes encrypted to the Mac, which turns it into text as it does at the Mac, and nowhere else. A request you say there counts as from the phone, as one you type does. **Screen** shows a picture of the Mac's screen at each step, without the apps she never looks at. **Stop** and **Skip** work as they do by voice.
 
 **Settings** on the page has the same panes and rows as at the Mac, apart from Help. A change there reaches her as a request, like “Turn Chimes off in your Settings, General.”, and she makes it in her Settings window and says what it is now. **Edit** on a profile opens its fields on the phone, and **Save** sends one request for the fields you changed. The microphone, the speaker, the AI and its keys, a profile's wake phrase, new, imported, exported, reset or deleted profiles, **Permissions** and **Delete my data** are shown there, or noted, and change only at the Mac.
 
@@ -347,7 +347,7 @@ This is everything that leaves your Mac. With a model on your Mac, nothing goes 
 - Nothing else. There is no telemetry.
 
 <p align="center">
-  <img src="docs/images/how-it-works.webp" width="100%" alt="On your Mac, the microphone, a voice detector and Parakeet turn your speech into text, and your voice never leaves it. A whole instant command goes straight to the safety gate and your apps. Anything else goes to your AI as text, with the app in front and her notes, and during a task the screen goes too: a picture, and the controls she looks up. Your AI sends back steps to take, which pass the safety gate before they reach your apps, and words to say, which Kokoro speaks. Your AI is a model on your Mac, through Ollama, LM Studio or llama.cpp, and then nothing leaves your Mac. Or it is in the cloud, Claude, DeepSeek or OpenAI with your own key, and then what goes to your AI leaves your Mac.">
+  <img src="docs/images/how-it-works.webp" width="100%" alt="On your Mac, the microphone, a voice detector and Parakeet turn your speech into text, and your voice goes nowhere else. A whole instant command goes straight to the safety gate and your apps. Anything else goes to your AI as text, with the app in front and her notes, and during a task the screen goes too: a picture, and the controls she looks up. Your AI sends back steps to take, which pass the safety gate before they reach your apps, and words to say, which Kokoro speaks. Your AI is a model on your Mac, through Ollama, LM Studio or llama.cpp, and then nothing leaves your Mac. Or it is in the cloud, Claude, DeepSeek or OpenAI with your own key, and then what goes to your AI leaves your Mac.">
 </p>
 
 **Memory**

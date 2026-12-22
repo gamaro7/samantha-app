@@ -54,6 +54,7 @@ final class Helper: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         if let link = command.close { call("Mac.close(link)", ["link": link]) }
         if command.wake == true { call("Mac.wake()", [:]) }
         if command.status == true { call("Mac.status()", [:]) }
+        if let hearing = command.hear { call("Mac.hear(link, on)", ["link": hearing.link, "on": hearing.on]) }
     }
 
     func closeOverdue() { for link in relay.overdue() { call("Mac.close(link)", ["link": link]) } }

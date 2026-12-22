@@ -159,6 +159,7 @@ const IC={gear:'M9 6.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6ZM9 1.5v2M9 14.5v2
  bubble:'M3 3h12a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 15 13H8l-4 3v-3H3a1.5 1.5 0 0 1-1.5-1.5v-7A1.5 1.5 0 0 1 3 3ZM7.2 6.6a1.8 1.8 0 1 1 2.5 1.7c-.5.2-.7.6-.7 1.1M9 11v.01',
  ear:'M5 7.5a4 4 0 0 1 8 0c0 3-2.6 3.4-2.6 6a2.2 2.2 0 0 1-4.2.9M7.2 7.6a1.8 1.8 0 0 1 3.6 0c0 1.3-1.4 1.5-1.4 2.9',
  search:'M7.5 2.5a5 5 0 1 0 0 10 5 5 0 0 0 0-10ZM11 11l4.5 4.5',
+ mic:'M9 2a2.5 2.5 0 0 1 2.5 2.5v4a2.5 2.5 0 0 1-5 0v-4A2.5 2.5 0 0 1 9 2ZM4.5 8.5a4.5 4.5 0 0 0 9 0M9 13v3',
  phone:'M6 1.5h6a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 15V3A1.5 1.5 0 0 1 6 1.5ZM8 13.5h2'};
 const ic=(k,c)=>`<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${c?` style="color:${c};flex:none"`:''}><path d="${IC[k]}"/></svg>`;
 
@@ -236,7 +237,7 @@ const T={
  Voice:()=>{const p=P[who],[s,o]=she();return g(r('Wake phrase',`Listens for “${p.w}” on this Mac only`,sw(true,'Wake phrase')),r('Stay awake for',`After you stop talking. Say “Goodbye ${p.n}” to end sooner`,pop('1 minute')),r('Interrupt by talking',`Talk over ${o} and ${s} goes quiet`,sw(true,'Interrupt by talking')))
   +g(r('Microphone','',val('MacBook Pro Microphone')),r('Speaker','',val('MacBook Pro Speakers')),r(quiet('Follows the devices macOS uses, also when they change'),'',btn('Sound Settings…')))
   +sh('Ears and voice')+g(r('Listening','Turns what you say into text',ok('Ready')),r('Voice','Speaks the replies',ok('Ready')))
-  +note('Both run on this Mac. They download once, then work without the internet, and your voice never leaves this Mac.')},
+  +note('Both run on this Mac. They download once, then work without the internet, and your voice goes nowhere but this Mac.')},
  AI:()=>g(onThisMac('qwen3.5:27b'),r('Claude','Key saved on this Mac',two(val('In use'),btn('⋯',' aria-label="More for Claude"'))),r('DeepSeek','Not connected',btn('Add key')),r('OpenAI','Not connected',btn('Add key')))
   +note('Keys stay on this Mac, with Samantha’s settings. What you say goes to the AI in use as text. During a task, so does what is on screen.')
   +g(r('Fast or smart','Moves to Smart by itself after two failed tries',pop('Fast')),r('Used today','',val('48,200 tokens')),r('Daily limit','Instant commands still work when it is reached',pop('Off'))),

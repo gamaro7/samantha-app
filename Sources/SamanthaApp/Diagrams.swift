@@ -201,7 +201,7 @@ private struct HowItWorksDiagram: View {
                 context.stroke(cloud, with: .color(.white.opacity(0.16)), lineWidth: 1.2)
                 for arrow in Self.arrows { arrow.draw(in: context) }
             }
-            Caption(title: "On your Mac", text: "Your voice never leaves it.\nWith a model on your Mac, nothing does.").frame(width: 330).position(x: 220, y: 118)
+            Caption(title: "On your Mac", text: "Your voice goes nowhere else.\nWith a model on your Mac, nothing does.").frame(width: 330).position(x: 220, y: 118)
             Caption(title: nil, text: "Every step passes the safety gate.\nDeleting, paying and every message\nwait for your yes.")
                 .frame(width: 330).position(x: 220, y: 506)
             Tag(text: "an instant command").position(x: Self.columns[3], y: (Self.rows[1] + Self.rows[2]) / 2)

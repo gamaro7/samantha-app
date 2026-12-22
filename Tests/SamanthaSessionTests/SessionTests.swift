@@ -1227,6 +1227,25 @@ private struct Stage {
         #expect(await stage.hands.requests.map(\.place) == [.phone, .mac])
     }
 
+    @Test func aRequestSpokenOnThePhoneComesFromThePhoneAndIsForHer() async {
+        let stage = Stage(["press #1", #"done "Said hello.""#])
+        await stage.session.listen()
+        await stage.session.heard(.started, from: .phone)
+        await stage.session.heard(.finished("Use the button on this page that greets me", lastSound: .now), from: .phone)
+        await stage.until("her answer") { await stage.mouth.sentences == ["Said hello."] }
+        #expect(await stage.hands.requests.map(\.place) == [.phone])
+        #expect(await stage.script.asked[0].text.contains("Heard\n\(Session.spokeOnThePhone)\n"))
+    }
+
+    @Test func fromThePhoneASpokenYesIsNotEnoughForTheWorst() async {
+        let stage = await asking(true)
+        await stage.session.heard(.started, from: .phone)
+        await stage.session.heard(.finished("Yes, do it", lastSound: .now), from: .phone)
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(await stage.hands.done.isEmpty)
+        #expect(await stage.log.status?.state == .needsYou)
+    }
+
     @Test func everythingElseMeansNo() async {
         for text in ["No.", "Stop.", "Don't send it.", "Never mind."] {
             let stage = await asking(false)

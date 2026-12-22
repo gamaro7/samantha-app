@@ -17,6 +17,17 @@ import Testing
         #expect(relay.check(open("7")) == .pass)
     }
 
+    @Test func soundPassesOnlyFromASignedInLink() {
+        var relay = Relay()
+        _ = relay.check(open("1"))
+        let sound = HelperWire.Event(sound: .init(link: "1", rate: 48_000, data: Data([0, 64, 0, 192]).base64EncodedString()))
+        #expect(relay.check(sound) == .drop)
+        relay.trust("1")
+        #expect(relay.check(sound) == .pass)
+        #expect(relay.check(.init(sound: .init(link: "9", rate: 48_000, data: ""))) == .drop)
+        #expect(sound.sound?.samples == [0.5, -0.5])
+    }
+
     @Test func messagesAreSmallUntilSignedIn() {
         var relay = Relay()
         _ = relay.check(open("1"))

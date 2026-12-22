@@ -67,6 +67,8 @@ enum RemoteBench {
         try server.run()
         defer { end(server) }
         try await Task.sleep(for: .seconds(1))
+        let voice = folder.appending(path: "voice.wav")
+        _ = shell("/usr/bin/say", ["-o", voice.path, "--data-format=LEI16@48000", "Find trains to Florence on Friday, and put the cheapest one in my calendar."])
         var failures = 0
         for round in 1...runs {
             let sealer = Sealer(file: folder.appending(path: "seal-\(round)/Seal"), chip: .software)
@@ -78,11 +80,11 @@ enum RemoteBench {
             let secret = visits.invite()
             helper.send(.init(listen: visits.rooms(sealer: sealer)))
             _ = try await helper.services(atLeast: 1, seconds: 15)
-            let phone = try await ChromePhone(page: nil, address: "\(origin)/remote/#pair=\(secret.base64URL)", folder: folder.appending(path: "page-\(round)"))
+            let phone = try await ChromePhone(page: nil, address: "\(origin)/remote/#pair=\(secret.base64URL)", folder: folder.appending(path: "page-\(round)"), microphone: voice)
             defer { phone.stop() }
             _ = try await phone.command("WebAuthn.enable", [:])
             _ = try await phone.command("WebAuthn.addVirtualAuthenticator", ["options": ["protocol": "ctap2", "ctap2Version": "ctap2_1", "transport": "internal", "hasResidentKey": true, "hasUserVerification": true, "isUserVerified": true, "automaticPresenceSimulation": true, "hasPrf": true]])
-            var log: [String] = [], times: [String: Duration] = [:], step = Data(repeating: 9, count: 32), answered: (yes: Bool, faceID: Bool)?, changes: [String] = []
+            var log: [String] = [], times: [String: Duration] = [:], step = Data(repeating: 9, count: 32), answered: (yes: Bool, faceID: Bool)?, changes: [String] = [], sound: (rate: Int, samples: [Float], afterOff: Int) = (0, [], 0), isTalking = false
             let clock = ContinuousClock(), start = clock.now
             func apply(_ effects: [Visits.Effect]) {
                 for effect in effects {
@@ -119,6 +121,13 @@ enum RemoteBench {
                     case .setting(let id, let wanted):
                         times["changed"] = start.duration(to: clock.now)
                         changes.append("\(id) to \(wanted)")
+                    case .talk(let on):
+                        if on { times["talk"] = start.duration(to: clock.now) }
+                        isTalking = on
+                    case .sound(let rate, let samples):
+                        if times["sound"] == nil { times["sound"] = start.duration(to: clock.now) }
+                        sound.rate = rate
+                        if isTalking { sound.samples += samples } else { sound.afterOff += samples.count }
                     case .edit(let group, let fields):
                         times["changed"] = start.duration(to: clock.now)
                         changes.append("\(group): " + fields.sorted { $0.key < $1.key }.map { "\($0.key) to \($0.value)" }.joined(separator: ", "))
@@ -196,11 +205,21 @@ enum RemoteBench {
                 try await click("[data-pane=Remote]")
                 try await when("document.querySelector('[data-forget]')")
                 try await shoot("remote")
+                try await click("#back")
+                try await click("#back")
+                try await click("#mic")
+                try await when("document.getElementById('rec')?.hidden === false")
+                try await Task.sleep(for: .seconds(4))
+                try await shoot("talking")
+                try await click("#mic")
+                try await Task.sleep(for: .seconds(1))
             } catch { log.append("\(error)") }
-            let passed = log.first == "code \(phoneCode) from Chrome on Mac" && answered?.yes == true && answered?.faceID == true && visits.signIn.devices.count == 1
+            let seconds = sound.rate > 0 ? Double(sound.samples.count) / Double(sound.rate) : 0, loudest = sound.samples.map(abs).max() ?? 0
+            let passed = seconds >= 3.5 && loudest > 0.05 && sound.afterOff == 0
+                && log.first == "code \(phoneCode) from Chrome on Mac" && answered?.yes == true && answered?.faceID == true && visits.signIn.devices.count == 1
                 && changes == ["General/Chimes to Off", "Control/Ask before to Every action", "Control/Apps she never looks at to Mail", "Jarvis: Calls you to Tony, Voice to Lewis, British"]
             if !passed { failures += 1 }
-            report("remote page round \(round)", passed, "\(log.joined(separator: "; ")), the page showed \(phoneCode); " + ["offered", "signed in", "asked", "answered", "changed"].map { "\($0) at \(times[$0].map(ms) ?? "never")" }.joined(separator: ", ") + "; Face ID answer \(answered.map { "yes \($0.yes), checked \($0.faceID)" } ?? "none"); changed \(changes.joined(separator: ", "))")
+            report("remote page round \(round)", passed, "\(log.joined(separator: "; ")), the page showed \(phoneCode); " + ["offered", "signed in", "asked", "answered", "changed"].map { "\($0) at \(times[$0].map(ms) ?? "never")" }.joined(separator: ", ") + "; Face ID answer \(answered.map { "yes \($0.yes), checked \($0.faceID)" } ?? "none"); changed \(changes.joined(separator: ", ")); sound \(String(format: "%.2f", seconds)) s at \(sound.rate) Hz, loudest \(String(format: "%.2f", loudest)), talk at \(times["talk"].map(ms) ?? "never"), first sound at \(times["sound"].map(ms) ?? "never"), \(sound.afterOff) samples after stopping")
         }
         report("remote page", failures == 0, "\(failures) rounds failed")
     }
@@ -399,14 +418,15 @@ private final class ChromePhone: @unchecked Sendable {
     private var socket: URLSessionWebSocketTask?
     private var number = 0
 
-    init(page: String?, address: String?, folder: URL) async throws {
+    init(page: String?, address: String?, folder: URL, microphone: URL? = nil) async throws {
         self.folder = folder
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let file = folder.appending(path: "phone.html")
         try page?.write(to: file, atomically: true, encoding: .utf8)
         let start = address ?? file.absoluteString
         process.executableURL = URL(fileURLWithPath: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
-        process.arguments = ["--headless=new", "--remote-debugging-port=0", "--user-data-dir=\(folder.appending(path: "profile").path)", "--no-first-run", "--no-default-browser-check", start]
+        let fakeMicrophone = microphone.map { ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--disable-features=AudioServiceSandbox", "--use-file-for-fake-audio-capture=\($0.path)"] } ?? []
+        process.arguments = ["--headless=new", "--remote-debugging-port=0", "--user-data-dir=\(folder.appending(path: "profile").path)", "--no-first-run", "--no-default-browser-check"] + fakeMicrophone + [start]
         process.standardError = FileHandle.nullDevice
         try process.run()
         let portFile = folder.appending(path: "profile/DevToolsActivePort")

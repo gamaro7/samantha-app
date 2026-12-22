@@ -349,6 +349,8 @@ All 9 rounds passed. The helper runs sandboxed with network client access only. 
 
 **Which link both sides keep,** the same bench: the page tries 4 links at once, keeps the first that opens on its side and speaks first on it, and the Mac's side keeps the link the page first speaks on. 2026-12-22, 21 rounds: 19 passed and every sign-in that started worked. The 2 that failed never reached the Mac to pair: the public services didn't introduce them. When each side kept the first link to open on its own side, they sometimes kept different ones and closed each other's: 4 of 12 sign-ins failed with the link closing, 3 of them traced to this.
 
+**Talking from the phone,** the same bench: the page taps the microphone, Chrome plays a 4 s recorded sentence as its microphone, and the page taps again 4 s later. Chrome reads a recorded microphone only with `--disable-features=AudioServiceSandbox`; without it, it sends silence. 2026-12-22, 3 runs, 9 of 9 rounds: 4.36 to 4.56 s of sound reached the Mac at 48 kHz in each round, the first of it 0.20 to 0.21 s after the tap reached the Mac, loud (1.00, from Chrome's automatic gain), and none after the tap that stopped it.
+
 ## 3. Comparisons that set defaults
 
 **Thinking off for a model on the Mac,** 2026-12-22, `qwen3.5:9b` in Ollama, a one-word answer, warm: by default it thought for 146 pieces and answered in 7.5 s; with `reasoning_effort: none` it answered in 0.65 s with no thinking. Fast sends `none` and Smart `low`, as for OpenAI.
@@ -543,7 +545,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `requests [--show all]` | Your own history on this Mac |
 | `seal [--runs 100] [--wait SECONDS]`: seals and opens a secret with this Mac's security chip, on a key of its own in a temporary folder. `--wait` tries every 2 s, to lock the Mac meanwhile | A Mac with the chip |
 | `signin [--runs 1000]`: pairs a software passkey, then sends forged, replayed, broken and oversized answers, and checks that none gets in and the real phone still can | Nothing |
-| `remote [--runs 3] [--sandbox none, client or server] [--idle SECONDS] [--page] [--shots FOLDER]`: runs the helper `samantha-remote` with headless Chrome as the phone, through the public trackers, and times connecting, round trips, a picture, a link that never signs in, and a flood of offers. `--idle` measures its CPU with nobody calling. `--page` runs the phone page instead, from pairing to an approval with a virtual passkey, and `--shots` keeps a picture of it | Google Chrome, Python 3, the internet |
+| `remote [--runs 3] [--sandbox none, client or server] [--idle SECONDS] [--page] [--shots FOLDER]`: runs the helper `samantha-remote` with headless Chrome as the phone, through the public trackers, and times connecting, round trips, a picture, a link that never signs in, and a flood of offers. `--idle` measures its CPU with nobody calling. `--page` runs the phone page instead, from pairing to an approval and talking, with a virtual passkey and a recorded sentence as its microphone, and `--shots` keeps a picture of it | Google Chrome, Python 3, the internet |
 | `ribbon [--frames 300] [--runs 3] [--long 20000]` | |
 | `states [--frames 300] [--runs 3] [--long 20000]` | |
 | `menubar [--seconds 4] [--runs 3] [--rate 30] [--long 20000]` | |

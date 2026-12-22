@@ -3,7 +3,7 @@
   const app = document.getElementById('app')
   const url = bytes => Link.base64(new Uint8Array(bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
   const html = text => esc(String(text ?? ''))
-  const state = {mac: 'your Mac', signals: null, channel: null, passkey: null, picture: null, screen: false, question: null, settings: [], phones: [], pane: null}
+  const state = {mac: 'your Mac', signals: null, channel: null, passkey: null, picture: null, screen: false, question: null, settings: [], phones: [], pane: null, mic: null, clock: null, ending: null}
   const PANES = {General: 'gear', Profiles: 'people', Voice: 'wave', AI: 'spark', Control: 'cursor', Remote: 'phone', Learned: 'bulb', Permissions: 'lockshield', Privacy: 'hand'}
   const SECONDS_FROM_1970_TO_2001 = 978307200, WAITING = 20000
 
@@ -69,7 +69,7 @@
     if (!channel) return null
     channel.onText = text => { try { hear(JSON.parse(text)) } catch {} }
     channel.onBytes = (kind, bytes) => kind === PICTURE && picture(bytes)
-    channel.onClose = () => { if (state.channel === channel) { state.channel = null; signIn('The link to your Mac closed.') } }
+    channel.onClose = () => { if (state.channel === channel) { quiet(); state.channel = null; signIn('The link to your Mac closed.') } }
     state.channel = channel
     return channel
   }
@@ -159,6 +159,7 @@
       case 'declined': return show(center('Not paired', `Pairing was declined on ${state.mac}.`))
       case 'signedIn': return talk()
       case 'signedOut': {
+        quiet()
         const channel = state.channel
         state.channel = null
         channel?.close()
@@ -178,19 +179,27 @@
       <div class="pill"><div class="top"><canvas data-l="speaking" aria-hidden="true"></canvas><div class="txt" id="said">${html(`I’m here, on ${state.mac}.`)}</div></div></div>
       <div class="chat" id="chat"></div><div id="asked"></div>
       <div class="tools"><button class="b" id="screen" aria-pressed="${state.screen}">Screen</button><button class="b" id="stop">Stop</button><button class="b" id="skip">Skip</button></div>
-      <form class="ask" id="ask"><input id="words" autocomplete="off" enterkeyhint="send" aria-label="Ask" placeholder="Ask"><button class="b go">Send</button></form>
+      <div class="rec" id="rec" hidden><span>● Recording</span><span id="clock">0:00</span></div>
+      <form class="ask" id="ask"><input id="words" autocomplete="off" enterkeyhint="send" aria-label="Ask" placeholder="Ask"><button type="button" class="micb" id="mic" aria-label="Talk" aria-pressed="false"${navigator.mediaDevices ? '' : ' hidden'}>${ic('mic')}</button><button class="b go" id="sendit" hidden>Send</button></form>
       <div class="layer" id="layer" hidden></div>`, {
       gear: () => settings(''),
       out: () => send({type: 'signOut'}),
+      mic: () => talking(!state.mic),
       screen: event => { state.screen = !state.screen; event.currentTarget.setAttribute('aria-pressed', state.screen); send({type: 'screen', on: state.screen}) },
       stop: () => send({type: 'stop'}),
       skip: () => send({type: 'skip'}),
+    })
+    const words = document.getElementById('words')
+    words.addEventListener('input', () => {
+      document.getElementById('sendit').hidden = !words.value.trim()
+      document.getElementById('mic').hidden = !!words.value.trim() || !navigator.mediaDevices
     })
     document.getElementById('ask').addEventListener('submit', event => {
       event.preventDefault()
       const words = document.getElementById('words'), text = words.value.trim()
       if (!text) return
       words.value = ''
+      words.dispatchEvent(new Event('input'))
       say('you', text)
       send({type: 'ask', text})
     })
@@ -301,6 +310,54 @@
       `<button class="b" data-forget="${html(phone.id)}" data-name="${html(phone.name)}">Forget</button>`))
     return g(r('Remote', 'Turning it off ends this visit', '<button class="sw" role="switch" aria-checked="true" aria-label="Remote" id="remote-off"></button>'))
       + sh('Phones') + (phones.length ? g(...phones) : '') + g(r('Pair a new phone', 'Only at the Mac', ''))
+  }
+
+  async function talking(on) {
+    const mic = document.getElementById('mic'), rec = document.getElementById('rec'), clock = document.getElementById('clock')
+    if (on) {
+      finishTalking()
+      try {
+        state.mic = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true}})
+      } catch {
+        return say('step', 'This page isn’t allowed to use the microphone.')
+      }
+      await state.channel?.speak(state.mic.getAudioTracks()[0])
+      send({type: 'talk', on: true})
+      const started = Date.now()
+      state.clock = setInterval(() => {
+        const seconds = Math.floor((Date.now() - started) / 1000)
+        if (clock) clock.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+      }, 250)
+    } else {
+      clearInterval(state.clock)
+      state.ending = {tracks: state.mic?.getTracks() ?? [], timer: setTimeout(finishTalking, 300)}
+      state.mic = null
+    }
+    mic?.classList.toggle('on', on)
+    mic?.setAttribute('aria-pressed', String(on))
+    if (rec) rec.hidden = !on
+    if (clock && !on) clock.textContent = '0:00'
+  }
+
+  function finishTalking() {
+    const ending = state.ending
+    if (!ending) return
+    clearTimeout(ending.timer)
+    state.ending = null
+    send({type: 'talk', on: false})
+    silence(ending.tracks)
+  }
+
+  function quiet() {
+    clearTimeout(state.ending?.timer)
+    clearInterval(state.clock)
+    silence([...state.ending?.tracks ?? [], ...state.mic?.getTracks() ?? []])
+    state.ending = state.mic = null
+  }
+
+  function silence(tracks) {
+    state.channel?.speak(null)
+    tracks.forEach(track => track.stop())
   }
 
   function head(look, text) {

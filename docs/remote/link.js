@@ -136,6 +136,10 @@ const Link = (() => {
 
     get open() { return this.channel.readyState === 'open' }
 
+    get voice() { return this.connection.voice ?? null }
+
+    speak(track) { return this.connection.getTransceivers().find(each => each.sender && each.receiver.track?.kind === 'audio')?.sender.replaceTrack(track) }
+
     send(text) { if (this.open) this.channel.send(text) }
 
     sendBytes(kind, bytes) {
@@ -174,6 +178,7 @@ const Link = (() => {
 
   async function dial(signals, room, seconds = 12) {
     const connections = Array.from({length: LINKS}, () => new RTCPeerConnection(ICE))
+    connections.forEach(connection => connection.addTransceiver('audio', {direction: 'sendonly'}))
     const channels = connections.map(connection => connection.createDataChannel('samantha', {ordered: true}))
     await Promise.all(connections.map(async connection => { await connection.setLocalDescription(); await gathered(connection) }))
     const answer = await signals.call(room, {kind: 'offer', at: Date.now(), sdps: connections.map(connection => connection.localDescription.sdp)}, seconds)
@@ -210,6 +215,7 @@ const Link = (() => {
       const connections = []
       const sdps = await Promise.all(body.sdps.slice(0, LINKS).map(async sdp => {
         const connection = new RTCPeerConnection(ICE)
+        connection.ontrack = event => { if (event.track.kind === 'audio') connection.voice = event.track }
         connections.push(connection)
         connection.ondatachannel = event => {
           if (event.channel.label !== 'samantha' || caller.taken) return connection.close()

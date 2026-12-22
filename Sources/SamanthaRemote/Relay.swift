@@ -24,8 +24,26 @@ public enum HelperWire {
         public var close: String?
         public var wake: Bool?
         public var status: Bool?
-        public init(load: String? = nil, listen: [Room]? = nil, send: Message? = nil, trust: String? = nil, close: String? = nil, wake: Bool? = nil, status: Bool? = nil) {
-            (self.load, self.listen, self.send, self.trust, self.close, self.wake, self.status) = (load, listen, send, trust, close, wake, status)
+        public var hear: Hearing?
+        public init(
+            load: String? = nil, listen: [Room]? = nil, send: Message? = nil, trust: String? = nil, close: String? = nil, wake: Bool? = nil, status: Bool? = nil, hear: Hearing? = nil
+        ) {
+            (self.load, self.listen, self.send, self.trust, self.close, self.wake, self.status, self.hear) = (load, listen, send, trust, close, wake, status, hear)
+        }
+    }
+
+    public struct Hearing: Codable, Equatable, Sendable {
+        public let link: String, on: Bool
+        public init(link: String, on: Bool) { (self.link, self.on) = (link, on) }
+    }
+
+    public struct Sound: Codable, Equatable, Sendable {
+        public let link: String, rate: Int, data: String
+        public init(link: String, rate: Int, data: String) { (self.link, self.rate, self.data) = (link, rate, data) }
+
+        public var samples: [Float] {
+            guard let bytes = Data(base64Encoded: data) else { return [] }
+            return stride(from: 0, to: bytes.count - 1, by: 2).map { Float(Int16(bitPattern: UInt16(bytes[$0]) | UInt16(bytes[$0 + 1]) << 8)) / 32_768 }
         }
     }
 
@@ -49,8 +67,11 @@ public enum HelperWire {
         public var bytes: Message?
         public var closed: Link?
         public var status: Status?
-        public init(ready: Bool? = nil, listening: [String]? = nil, open: Opened? = nil, heard: Message? = nil, bytes: Message? = nil, closed: Link? = nil, status: Status? = nil) {
-            (self.ready, self.listening, self.open, self.heard, self.bytes, self.closed, self.status) = (ready, listening, open, heard, bytes, closed, status)
+        public var sound: Sound?
+        public init(
+            ready: Bool? = nil, listening: [String]? = nil, open: Opened? = nil, heard: Message? = nil, bytes: Message? = nil, closed: Link? = nil, status: Status? = nil, sound: Sound? = nil
+        ) {
+            (self.ready, self.listening, self.open, self.heard, self.bytes, self.closed, self.status, self.sound) = (ready, listening, open, heard, bytes, closed, status, sound)
         }
     }
 }
@@ -77,6 +98,7 @@ public struct Relay: Sendable {
             return text.utf8.count <= (link.trusted ? Self.signedInLimit : Self.strangerLimit) ? .pass : .close
         }
         if let bytes = event.bytes { return links[bytes.link] == nil ? .drop : .close }
+        if let sound = event.sound { return links[sound.link]?.trusted == true ? .pass : .drop }
         return .pass
     }
 
@@ -86,5 +108,5 @@ public struct Relay: Sendable {
         links.filter { !$0.value.trusted && now.timeIntervalSince($0.value.opened) >= Self.signInTime }.map(\.key).sorted()
     }
 
-    public func link(_ event: HelperWire.Event) -> String? { event.open?.link ?? event.heard?.link ?? event.bytes?.link ?? event.closed?.link }
+    public func link(_ event: HelperWire.Event) -> String? { event.open?.link ?? event.heard?.link ?? event.bytes?.link ?? event.closed?.link ?? event.sound?.link }
 }

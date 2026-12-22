@@ -81,6 +81,7 @@ package final class AppModel {
     let preferences: Preferences
     let updates = Updates()
     let remote = RemoteService()
+    @ObservationIgnored private let phoneEars = PhoneEars()
     let history = History(folder: OwnData.history)
     let recall = Recall(file: OwnData.memories)
     let lessons = Lessons(file: OwnData.lessons)
@@ -153,6 +154,16 @@ package final class AppModel {
         remote.showPane = { [weak self] in self?.openSettings(.remote) }
         remote.phoneChanged = { [weak self] name in self?.phone = name.map { Pill.phone($0, since: .now) } }
         remote.settings = { [weak self] in await self?.phoneSettings() ?? [] }
+        remote.talks = { [weak self] on in self?.phoneTalks(on) }
+        remote.heard = { [phoneEars] samples, rate in phoneEars.hear(samples, rate: rate) }
+    }
+
+    private func phoneTalks(_ on: Bool) {
+        guard let parts, phoneEars.talk(on) else { return }
+        Task {
+            await parts.listener.keepOpen(on)
+            if on { await parts.session.listen() } else { await parts.session.finishTalking() }
+        }
     }
 
     private func preferencesChanged(from old: Preferences.Values) {
@@ -248,23 +259,31 @@ package final class AppModel {
         Task { await keepHistory() }
         Task { await settle() }
         Task { for await update in session.updates { await received(update) } }
-        Task.detached { [weak self] in
+        Task.detached { [weak self, phoneEars] in
             for await event in listener.events where await self?.isTrying(event) != true {
+                let place = phoneEars.place
                 switch event {
                 case .started: log.info("Hearing speech")
-                case .finished(let text, _): log.info("Heard \(text, privacy: .private)")
-                case .nothing: log.info("Heard nothing")
+                case .finished(let text, _):
+                    log.info("Heard \(text, privacy: .private)")
+                    phoneEars.ended()
+                case .nothing:
+                    log.info("Heard nothing")
+                    phoneEars.ended()
                 case .partial, .paused: break
                 }
-                await session.heard(event)
+                await session.heard(event, from: place)
             }
         }
         Task.detached { for await event in speaker.events { await session.voice(event) } }
-        Task.detached(priority: .high) { [audio, meter] in
+        Task.detached(priority: .high) { [audio, meter, phoneEars] in
             for await frame in audio.frames {
                 meter.add(Double(frame.level))
-                try? await listener.hear(frame)
+                if phoneEars.place == .mac { try? await listener.hear(frame) }
             }
+        }
+        Task.detached(priority: .high) { [phoneEars] in
+            for await frame in phoneEars.frames { try? await listener.hear(frame) }
         }
     }
 

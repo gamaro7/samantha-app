@@ -1,17 +1,56 @@
 const Mac = (() => {
   const out = message => webkit.messageHandlers.out.postMessage(JSON.stringify(message))
   const links = new Map(), rooms = new Map()
-  let number = 0
+  const SOUND_SECONDS = 0.1
+  const GRAB = `registerProcessor('grab', class extends AudioWorkletProcessor {
+    constructor() { super(); this.kept = [] }
+    process(inputs) {
+      const samples = inputs[0]?.[0]
+      if (samples) this.kept.push(samples.slice())
+      if (this.kept.length * 128 >= sampleRate * ${SOUND_SECONDS}) { this.port.postMessage(this.kept); this.kept = [] }
+      return true
+    }
+  })`
+  let number = 0, hearing = null, context = null, turns = 0
   const signals = new Link.Signals(() => {})
   new Link.Door(signals, (room, channel) => {
     const link = String(++number)
     links.set(link, channel)
     channel.onText = text => out({heard: {link, text}})
     channel.onBytes = (kind, bytes) => out({bytes: {link, kind, data: Link.base64(bytes)}})
-    channel.onClose = () => { if (links.delete(link)) out({closed: {link}}) }
+    channel.onClose = () => {
+      if (hearing?.link === link) hear(link, false)
+      if (links.delete(link)) out({closed: {link}})
+    }
     out({open: {link, room: room.name}})
   })
+  async function hear(link, on) {
+    const turn = ++turns
+    hearing?.stop()
+    hearing = null
+    const voice = links.get(link)?.voice
+    if (!on || !voice) return
+    if (!context) {
+      context = new AudioContext()
+      await context.audioWorklet.addModule(URL.createObjectURL(new Blob([GRAB], {type: 'text/javascript'})))
+    }
+    await context.resume()
+    if (turn !== turns) return
+    const stream = new MediaStream([voice])
+    const source = context.createMediaStreamSource(stream), node = new AudioWorkletNode(context, 'grab'), quiet = context.createGain()
+    quiet.gain.value = 0
+    source.connect(node).connect(quiet).connect(context.destination)
+    node.port.onmessage = event => {
+      const blocks = event.data, size = blocks.reduce((total, block) => total + block.length, 0), pcm = new Int16Array(size)
+      let at = 0
+      for (const block of blocks) for (const sample of block) pcm[at++] = Math.max(-32768, Math.min(32767, Math.round(sample * 32768)))
+      out({sound: {link, rate: context.sampleRate, data: Link.base64(new Uint8Array(pcm.buffer))}})
+    }
+    hearing = {link, stop() { node.port.onmessage = null; source.disconnect(); node.disconnect() }}
+  }
+
   return {
+    hear,
     async listen(list) {
       const wanted = new Map(list.map(entry => [entry.room, entry.key]))
       for (const [name, room] of rooms) if (wanted.get(name) !== room.secret) { signals.remove(room); rooms.delete(name) }

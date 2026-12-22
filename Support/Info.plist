@@ -23,7 +23,7 @@
 	<key>LSMinimumSystemVersion</key>
 	<string>15.0</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>To hear her name and what you ask. Your voice never leaves this Mac.</string>
+	<string>To hear her name and what you ask. Your voice goes nowhere but this Mac.</string>
 	<key>LSUIElement</key>
 	<true/>
 </dict>

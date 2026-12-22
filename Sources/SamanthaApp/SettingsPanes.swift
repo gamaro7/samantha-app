@@ -128,7 +128,7 @@ struct VoicePane: View {
         } header: {
             Text("Ears and voice")
         } footer: {
-            Note("Both run on this Mac. They download once, then work without the internet, and your voice never leaves this Mac.")
+            Note("Both run on this Mac. They download once, then work without the internet, and your voice goes nowhere but this Mac.")
         }
     }
 

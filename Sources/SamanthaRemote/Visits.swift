@@ -4,7 +4,7 @@ import SamanthaCore
 
 public struct PhoneMessage: Codable, Equatable, Sendable {
     public enum Kind: String, Codable, Sendable {
-        case pair, open, ask, answer, stop, skip, screen, signOut, remoteOff, forget, setting, edit
+        case pair, open, ask, answer, stop, skip, screen, signOut, remoteOff, forget, setting, edit, talk
         case hello, offered, paired, declined, signedIn, signedOut, state, said, question, devices, problem, settings
     }
 
@@ -69,6 +69,9 @@ public struct Visits: Sendable {
         case screen(Bool)
         case setting(String, String)
         case edit(String, [String: String])
+        case talk(Bool)
+        case hear(String, Bool)
+        case sound(rate: Int, [Float])
     }
 
     public static let invitationRoom = "invitation"
@@ -99,6 +102,7 @@ public struct Visits: Sendable {
         if let open = event.open { return opened(open.link, room: open.room) }
         if let message = event.heard, let text = message.text { return heard(message.link, text, now: now) }
         if let gone = event.closed { return closed(gone.link) }
+        if let sound = event.sound, sound.link == visit { return [.sound(rate: sound.rate, sound.samples)] }
         return []
     }
 
@@ -108,6 +112,7 @@ public struct Visits: Sendable {
         case .picture(let link, let jpeg): .init(send: .init(link: link, kind: HelperWire.Message.picture, data: jpeg))
         case .close(let link): .init(close: link)
         case .trust(let link): .init(trust: link)
+        case .hear(let link, let on): .init(hear: .init(link: link, on: on))
         case .rooms: .init(listen: rooms(sealer: sealer))
         default: nil
         }
@@ -144,6 +149,7 @@ public struct Visits: Sendable {
         case .setting:
             guard let name = message.name, let wanted = message.text else { return [] }
             return [.setting(String(name.prefix(200)), String(wanted.prefix(200)))]
+        case .talk: return [.hear(link, message.on == true), .talk(message.on == true)]
         case .edit:
             guard let name = message.name, let fields = message.fields, (1...10).contains(fields.count) else { return [] }
             return [.edit(String(name.prefix(200)), fields.mapValues { String($0.prefix(PhoneSetting.longest + 1)) })]
