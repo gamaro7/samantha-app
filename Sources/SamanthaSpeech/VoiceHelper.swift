@@ -139,7 +139,7 @@ public actor VoiceHelper: Synthesizer {
     private var streams: [UInt32: AsyncThrowingStream<[Float], Error>.Continuation] = [:]
     private var dropped: Set<UInt32> = []
     private var waiting: CheckedContinuation<Void, Error>?
-    private var launches: [ContinuousClock.Instant] = []
+    private var starts: [ContinuousClock.Instant] = []
     private let encoder = JSONEncoder()
     private(set) var restarts = 0
     private var isRestarting = false
@@ -155,13 +155,15 @@ public actor VoiceHelper: Synthesizer {
     public static func start(voices: Set<String>, program: URL? = Bundle.main.url(forAuxiliaryExecutable: VoiceHelper.executable)) async throws -> VoiceHelper {
         guard let program else { throw VoiceFailure("The voice program isn’t in the app") }
         let helper = VoiceHelper(program: program, voices: voices)
+        try await helper.load()
+        return helper
+    }
+
+    private func load() async throws {
         var attempt = 0
         while true {
             attempt += 1
-            do {
-                try await helper.launch()
-                return helper
-            } catch where attempt < Retry.tries {}
+            do { return try await launch() } catch where attempt < Retry.tries {}
         }
     }
 
@@ -169,7 +171,6 @@ public actor VoiceHelper: Synthesizer {
         signal(SIGPIPE, SIG_IGN)
         generation += 1
         let generation = generation
-        launches = launches.filter { .now - $0 < .seconds(60) } + [.now]
         let process = Process(), toHelper = Pipe(), fromHelper = Pipe()
         process.executableURL = program
         process.arguments = voices.sorted()
@@ -196,10 +197,14 @@ public actor VoiceHelper: Synthesizer {
         for frame in reader.add(chunk) {
             if frame.id == VoiceWire.ready {
                 isReady = frame.count == VoiceWire.ended
-                if !isReady { generation += 1 }
-                if isReady { waiting?.resume() } else { waiting?.resume(throwing: VoiceFailure(frame.problem)) }
+                guard isReady else {
+                    generation += 1
+                    waiting?.resume(throwing: VoiceFailure(frame.problem))
+                    return waiting = nil
+                }
+                starts.append(.now)
+                waiting?.resume()
                 waiting = nil
-                guard isReady else { return }
                 continue
             }
             guard let stream = streams[frame.id] else { continue }
@@ -222,13 +227,8 @@ public actor VoiceHelper: Synthesizer {
     }
 
     private func restart() {
-        guard launches.count < 3 else {
-            voiceLog.error("The voice stopped \(self.launches.count, privacy: .public) times in a minute, so it stays off")
-            isRestarting = false
-            for asked in held { asked.stream.finish(throwing: VoiceFailure("The voice program stopped \(launches.count) times in a minute")) }
-            held = []
-            return
-        }
+        starts = starts.filter { .now - $0 < .seconds(60) }
+        guard starts.count < 3 else { return failHeld(VoiceFailure("The voice program stopped \(starts.count) times in a minute")) }
         restarts += 1
         isRestarting = true
         voiceLog.notice("The voice stopped, restarting it")
@@ -239,11 +239,18 @@ public actor VoiceHelper: Synthesizer {
     }
 
     private func relaunch() async {
-        do { try await launch() } catch { return restart() }
-        isRestarting = false
-        let asked = held
-        held = []
-        for one in asked { begin(one.id, one.sentence, one.voice, one.stream) }
+        do { try await load() } catch { return failHeld(VoiceFailure(error)) }
+        for one in takeHeld() { begin(one.id, one.sentence, one.voice, one.stream) }
+    }
+
+    private func failHeld(_ why: VoiceFailure) {
+        voiceLog.error("The voice didn’t restart: \(why.description, privacy: .public)")
+        for one in takeHeld() { one.stream.finish(throwing: why) }
+    }
+
+    private func takeHeld() -> [Asked] {
+        defer { (isRestarting, held) = (false, []) }
+        return held
     }
 
     public nonisolated func speak(_ sentence: String, voice: String) -> AsyncThrowingStream<[Float], Error> {
@@ -265,8 +272,12 @@ public actor VoiceHelper: Synthesizer {
 
     private func begin(_ id: UInt32, _ sentence: String, _ voice: String, _ stream: AsyncThrowingStream<[Float], Error>.Continuation) {
         guard dropped.remove(id) == nil else { return }
-        if !isReady, isRestarting { return held.append(Asked(id: id, sentence: sentence, voice: voice, stream: stream)) }
-        guard isReady, let input, let line = try? encoder.encode(VoiceWire.Request(id: id, text: sentence, voice: voice)) else {
+        guard isReady else {
+            held.append(Asked(id: id, sentence: sentence, voice: voice, stream: stream))
+            if !isRestarting { restart() }
+            return
+        }
+        guard let input, let line = try? encoder.encode(VoiceWire.Request(id: id, text: sentence, voice: voice)) else {
             return stream.finish(throwing: VoiceFailure.stopped)
         }
         streams[id] = stream

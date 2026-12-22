@@ -63,6 +63,19 @@ import Testing
         #expect(await helper.restarts == 1)
     }
 
+    @Test func aHelperThatCannotLoadAgainSaysWhyAndIsTriedAgainForTheNextSentence() async throws {
+        let folder = Folder()
+        let program = try folder.program(#"""
+            runs=$(cat "$0.runs" 2>/dev/null || echo 0)
+            echo $((runs + 1)) > "$0.runs"
+            case "$runs" in 1|2) printf '\000\000\000\000\362\377\377\377No model here'; exit 3;; esac
+            """# + "\n" + Self.ready + "\n" + #"[ "$runs" = 0 ] && read -r line && exit 1"# + "\n" + Self.answer)
+        let helper = try await VoiceHelper.start(voices: ["af_aoede"], program: program)
+        await #expect(throws: VoiceFailure.stopped) { try await collect(helper) }
+        await #expect(throws: VoiceFailure("No model here")) { try await collect(helper) }
+        #expect(try await collect(helper) == [0.5])
+    }
+
     @Test func aHelperThatFailsToStartOnceIsStartedAgain() async throws {
         let folder = Folder()
         let program = try folder.program(#"""

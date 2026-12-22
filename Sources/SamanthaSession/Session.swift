@@ -150,9 +150,11 @@ public actor Session {
         var sentences: [String] = []
         var heard: [String] = []
         var isComplete = false
+        var isUnheard = false
         var before: Before?
         var isHers = false
         var spoken: String { heard.joined(separator: " ") }
+        var given: String { isUnheard ? sentences.joined(separator: " ") : spoken }
     }
     private var reply: Reply?
     private var replies = 0
@@ -1248,7 +1250,9 @@ public actor Session {
 
     public func voice(_ event: VoiceEvent) async {
         switch event {
-        case .failed(let problem): failed(Notice("My voice failed: \(problem)"))
+        case .failed(let problem):
+            reply?.isUnheard = true
+            failed(Notice("My voice failed: \(problem)"))
         case .began(let sentence):
             guard reply != nil else { return }
             if let next = questionsAloud.first, next.sentence == sentence {
@@ -1314,9 +1318,9 @@ public actor Session {
         guard let reply, !reply.question.isEmpty || !reply.news.isEmpty else { return }
         var lines: [String] = []
         if let steps = work?.ended, !steps.isEmpty { lines.append("done \(Snapshot.quote(steps.joined(separator: ", "), 8_000))") }
-        if !reply.heard.isEmpty { lines.append("say \(Snapshot.quote(reply.spoken, 4_000))") }
+        if !reply.given.isEmpty { lines.append("say \(Snapshot.quote(reply.given, 4_000))") }
         guard !lines.isEmpty else { return }
-        if !reply.spoken.isEmpty { happened(.reply, reply.spoken) }
+        if !reply.given.isEmpty { happened(.reply, reply.given) }
         memory.add(asked: Snapshot.turn(reply.question, on: reply.place, results: reply.news, at: .now), answered: lines.joined(separator: "\n"))
     }
 }

@@ -240,6 +240,8 @@ private struct Stage {
         await stage.state(.listening)
         #expect(await stage.log.status?.notice?.text == "My voice failed: No model here")
         #expect(await stage.log.moments.filter { $0.hasPrefix("failed ") } == ["failed My voice failed: No model here by Samantha"])
+        await stage.hear("And to four?")
+        #expect(await stage.log.moments.contains { $0.contains("One. Two.") })
     }
 
     @Test func whenHerEarsFailSheShowsTheErrorOnce() async {
