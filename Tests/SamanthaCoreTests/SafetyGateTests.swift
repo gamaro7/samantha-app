@@ -637,6 +637,27 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect(press(button("Edit", nearby: "“Turn on dark mode”"), lesson) == .ask(.anything))
     }
 
+    @Test func aProfileEditedOnThePhoneChangesOnlyTheFieldsItsWordsName() {
+        var c = context(.ai, "Edit Jarvis in your Settings, Profiles. Set Calls you to “Tony”, the Voice to Lewis British, the Colour to Blue, then press Save.", app: "Samantha")
+        (c.isOwn, c.window, c.place) = (true, "Profiles", .phone)
+        #expect(press(Target("button", "Edit Jarvis"), c) == .allow)
+        #expect(press(Target("button", "Edit Alfred"), c) == .ask(.anything))
+        func type(_ text: String, into field: String) -> Decision {
+            var typing = c
+            typing.target = Target("text field", field)
+            return gate.decide(.type(control: 1, text: text), typing)
+        }
+        #expect(type("Tony", into: "Calls you") == .allow)
+        #expect(type("Bruce", into: "Calls you") == .ask(.anything))
+        #expect(type("Tony", into: "Name") == .ask(.anything))
+        #expect(gate.decide(.menu(["Lewis, British"]), c) == .allow)
+        #expect(gate.decide(.menu(["George, British"]), c) == .ask(.anything))
+        #expect(press(button("Blue"), c) == .allow)
+        #expect(press(button("Coral"), c) == .ask(.anything))
+        #expect(press(button("Save"), c) == .allow)
+        #expect(press(button("Delete…"), c) == .ask(.erase))
+    }
+
     @Test func fromThePhoneTheWorstAndCommandsNeedFaceID() {
         let phone: ActionContext = {
             var c = context(.ai, "Tidy my downloads", app: "Finder", on: button("Delete"))

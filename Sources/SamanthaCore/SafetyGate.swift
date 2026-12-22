@@ -25,6 +25,7 @@ public struct SafetyGate: Sendable {
 
     private func isWanted(_ action: Action, _ c: ActionContext) -> Bool {
         guard let acted = acted(action, c) else { return false }
+        if case .type(_, let text) = action, !isQuoted(text, in: c.said) { return false }
         return Self.isMoving(acted) || !RequestKind.onlyAsks(c.said) && RequestKind.names(acted.label, in: c.said.replacing(Self.quotes, with: ""))
     }
 
