@@ -15,7 +15,7 @@ package final class PillWindow {
     private var whole = NSRect(origin: .zero, size: PillWindow.size)
     private var isShown = false, waits = false, showing: Pill?
     private var drawn: CGRect?, leaving: CGRect?
-    private var settling: Task<Void, Never>?, leavingItself: Task<Void, Never>?
+    private var settling: Task<Void, Never>?, leavingItself: Task<Void, Never>?, focusing: Task<Void, Never>?
 
     final class Panel: NSPanel {
         var takesKeyboard = false
@@ -88,7 +88,19 @@ package final class PillWindow {
         let isTyping = pill?.isTyping == true
         guard isTyping != panel.takesKeyboard else { return }
         panel.takesKeyboard = isTyping
-        if isTyping { panel.makeKey() } else if panel.isKeyWindow { panel.orderOut(nil); if isShown { panel.orderFrontRegardless() } }
+        focusing?.cancel()
+        if isTyping {
+            panel.makeKey()
+            focusing = Task { await focusTheBox() }
+        } else if panel.isKeyWindow { panel.orderOut(nil); if isShown { panel.orderFrontRegardless() } }
+    }
+
+    private func focusTheBox() async {
+        for _ in 0..<40 where !Task.isCancelled && panel.takesKeyboard {
+            if panel.firstResponder is NSText { return }
+            if let box = host.firstEditable { panel.makeFirstResponder(box) }
+            try? await Task.sleep(for: .milliseconds(25))
+        }
     }
 
     private func leaveSoon(_ pill: Pill?) {
@@ -207,5 +219,12 @@ private struct Drip: ViewModifier {
         content
             .scaleEffect(x: Self.start.width + (1 - Self.start.width) * done, y: Self.start.height + (1 - Self.start.height) * done, anchor: UnitPoint(x: from, y: 0))
             .offset(y: -Self.start.above * (1 - done))
+    }
+}
+
+extension NSView {
+    fileprivate var firstEditable: NSTextField? {
+        if let field = self as? NSTextField, field.isEditable { return field }
+        return subviews.lazy.compactMap(\.firstEditable).first
     }
 }

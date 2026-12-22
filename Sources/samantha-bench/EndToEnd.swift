@@ -740,6 +740,34 @@ enum EndToEnd {
             try await Task.sleep(for: .milliseconds(600))
         }
 
+        await section("Typing to her takes the keyboard, and Return sends") {
+            func press(_ code: CGKeyCode) async throws {
+                for isDown in [true, false] { CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: isDown)?.post(tap: .cghidEventTap) }
+                try await Task.sleep(for: .milliseconds(30))
+            }
+            for isMenuBarOnly in [true, false] {
+                let place = isMenuBarOnly ? "under the icon" : "in the pill"
+                try await fixture.front()
+                await fixture.tell("clear")
+                Self.turnPill(on: !isMenuBarOnly)
+                let model = AppModel(try Stage.store()), pill = PillWindow(model)
+                defer { withExtendedLifetime(pill) {} }
+                pill.update(.typing)
+                try await Task.sleep(for: .milliseconds(150))
+                fixture.forget()
+                for code: CGKeyCode in [4, 14, 37, 37, 31] { try await press(code) }
+                try await Task.sleep(for: .milliseconds(300))
+                let box = own.firstDescendant { $0.role == "AXTextField" }
+                check("\(place): the letters reach her box at once", box?.text == "hello", "box \(String(describing: box?.text)), the app saw \(fixture.news().suffix(3))")
+                try await press(36)
+                try await Task.sleep(for: .milliseconds(300))
+                check("\(place): Return sends it, and nothing reaches the app in front", box?.text == "" && fixture.news().isEmpty, "box \(String(describing: box?.text)), the app saw \(fixture.news().suffix(3))")
+                pill.update(nil)
+                Self.turnPill(on: false)
+                try await Task.sleep(for: .milliseconds(500))
+            }
+        }
+
         await section("A control that moved in the list gets its new number") {
             try await fixture.front()
             await fixture.tell("clear")

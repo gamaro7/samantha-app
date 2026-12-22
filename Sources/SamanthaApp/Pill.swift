@@ -51,7 +51,7 @@ package struct Pill: Equatable {
         self.init(.problem, notice.text, button: button)
     }
 
-    static let typing: Pill = { var pill = Pill(.paused, ""); pill.isTyping = true; return pill }()
+    package static let typing: Pill = { var pill = Pill(.paused, ""); pill.isTyping = true; return pill }()
 
     var message: String? { form == .listening && !text.isEmpty ? nil : text.text }
 
@@ -85,7 +85,6 @@ struct PillView: View {
     static let stage = "stage"
     static let changeSeconds = 0.35
     @State private var typed = ""
-    @FocusState private var isFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var isStill
     @Environment(\.pillSize) private var size
 
@@ -143,16 +142,20 @@ struct PillView: View {
         }
     }
 
+    private func send() {
+        type(typed)
+        typed = ""
+    }
+
     private var field: some View {
         HStack(spacing: 8) {
             TextField("Ask \(profile.name)", text: $typed)
                 .textFieldStyle(.plain)
                 .frame(width: size.space(290))
-                .focused($isFocused)
-                .onSubmit { type(typed) }
+                .onSubmit(send)
                 .onExitCommand { type(nil) }
-                .onAppear { (typed, isFocused) = ("", true) }
-            Button("Send") { type(typed) }.buttonStyle(PillButton()).disabled(typed.allSatisfy(\.isWhitespace))
+                .onAppear { typed = "" }
+            Button("Send", action: send).buttonStyle(PillButton()).disabled(typed.allSatisfy(\.isWhitespace))
         }
     }
 }
