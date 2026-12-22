@@ -1,7 +1,7 @@
 const Link = (() => {
   const TRACKERS = ['wss://tracker.openwebtorrent.com', 'wss://tracker.webtorrent.dev']
   const ICE = {iceServers: [{urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478']}]}
-  const LINKS = 4, GATHERING = 2500, FRESH = 60000, BEAT = 50000, CHUNK = 16000
+  const LINKS = 4, GATHERING = 2500, FRESH = 60000, BEAT = 50000, CHUNK = 16000, UNFINISHED = 16e6, FRAME = 1009
   const encoder = new TextEncoder(), decoder = new TextDecoder()
   const latin = bytes => { let text = ''; for (let i = 0; i < bytes.length; i += 4096) text += String.fromCharCode(...bytes.subarray(i, i + 4096)); return text }
   const random = count => crypto.getRandomValues(new Uint8Array(count))
@@ -129,6 +129,7 @@ const Link = (() => {
       this.channel = channel
       this.connection = connection
       this.parts = new Map()
+      this.unfinished = 0
       channel.binaryType = 'arraybuffer'
       channel.onmessage = event => typeof event.data === 'string' ? this.onText?.(event.data) : this.piece(new Uint8Array(event.data))
       channel.onclose = () => this.onClose?.()
@@ -160,11 +161,14 @@ const Link = (() => {
     piece(frame) {
       if (frame.length < 9) return
       const view = new DataView(frame.buffer, frame.byteOffset), key = latin(frame.subarray(0, 5)), index = view.getUint16(5), count = view.getUint16(7)
+      this.unfinished += frame.length + FRAME
+      if (this.unfinished > UNFINISHED) return this.close()
       const parts = this.parts.get(key) ?? []
       parts[index] = frame.subarray(9)
       this.parts.set(key, parts)
       if (parts.filter(Boolean).length < count) return
       this.parts.delete(key)
+      this.unfinished -= parts.reduce((total, part) => total + part.length + 9 + FRAME, 0)
       const size = parts.reduce((total, part) => total + part.length, 0), whole = new Uint8Array(size)
       let at = 0
       for (const part of parts) { whole.set(part, at); at += part.length }

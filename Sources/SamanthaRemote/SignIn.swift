@@ -13,7 +13,8 @@ public struct PairedDevice: Codable, Equatable, Sendable, Identifiable {
 
 public struct SignIn: Sendable {
     public enum Problem: Error, Equatable {
-        case noInvitation, expired, nothingToPair, badLink, cantSeal, unknownDevice, unknownChallenge, signedOut
+        case noInvitation, expired, nothingToPair, badLink, unknownDevice, unknownChallenge, signedOut
+        case cantSeal(String)
         case passkey(Passkey.Problem)
     }
 
@@ -69,7 +70,8 @@ public struct SignIn: Sendable {
     package mutating func pair(sealer: Sealer, now: Date = .now) throws(Problem) -> PairedDevice {
         guard let pending else { throw .nothingToPair }
         let id = UUID()
-        guard let sealed = try? sealer.seal(pending.link, for: Self.linkLabel(id)) else { throw .cantSeal }
+        let sealed: Data
+        do { sealed = try sealer.seal(pending.link, for: Self.linkLabel(id)) } catch { throw .cantSeal(error.explained) }
         devices.filter { $0.passkey.id == pending.passkey.id }.forEach { forget($0.id) }
         let device = PairedDevice(id: id, name: pending.name, passkey: pending.passkey, sealedLink: sealed, pairedAt: now, lastUsed: now)
         devices.append(device)

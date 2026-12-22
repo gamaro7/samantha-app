@@ -183,6 +183,10 @@ enum RemoteBench {
                 _ = try await phone.evaluate("(() => { document.getElementById('make').click(); return {} })()")
                 try await when("document.querySelector('.big')")
                 phoneCode = try await phone.evaluate("({code: document.querySelector('.big').textContent})")["code"] as? String ?? ""
+                if round == 1 {
+                    try await Task.sleep(for: .seconds(Relay.signInTime + 2))
+                    try await when("document.querySelector('.big')?.textContent === '\(phoneCode)'", seconds: 1)
+                }
                 apply(visits.pair(sealer: sealer))
                 try await when("document.getElementById('go')")
                 _ = try await phone.evaluate("(() => { document.getElementById('go').click(); return {} })()")
@@ -282,7 +286,7 @@ enum RemoteBench {
                 && heard == [1, 2, 3, 5, 6] && firstStart.map { $0 < .milliseconds(500) } == true && heldExtra.map { $0 > .milliseconds(900) && $0 < .milliseconds(1_500) } == true
                 && log.first == "code \(phoneCode) from Chrome on Mac" && answered?.yes == true && answered?.faceID == true && visits.signIn.devices.count == 1
                 && changes == ["General/Chimes to Off", "Control/Ask before to Every action", "Control/Apps she never looks at to Mail", "Jarvis: Calls you to Tony, Voice to Lewis, British"]
-                && asks == ["Open Safari"] + (1...drops).map { "Are you there? \($0)" } && trusts.count == drops + 1 && left == 0 && unlocks == [true]
+                && asks == ["Open Safari"] + (1...drops).map { "Are you there? \($0)" } && trusts.count == drops + 2 && left == 0 && unlocks == [true]
                 && awayShown == (1...drops).map { "While you were away \($0)" } && backs.count == drops
             if !passed { failures += 1 }
             report("remote page round \(round)", passed, "\(log.joined(separator: "; ")), the page showed \(phoneCode); " + ["offered", "signed in", "asked", "answered", "changed"].map { "\($0) at \(times[$0].map(ms) ?? "never")" }.joined(separator: ", ") + "; Face ID answer \(answered.map { "yes \($0.yes), checked \($0.faceID)" } ?? "none"); changed \(changes.joined(separator: ", ")); sound \(String(format: "%.2f", seconds)) s at \(sound.rate) Hz, loudest \(String(format: "%.2f", loudest)), talk at \(times["talk"].map(ms) ?? "never"), first sound at \(times["sound"].map(ms) ?? "never"), \(sound.afterOff) samples after stopping; her voice played \(heard), the first piece began \(firstStart.map(ms) ?? "never") after sending, the third ended \(lastLate.map(ms) ?? "never") after its length, the silenced piece \(heard.contains(4) ? "finished" : "never finished"), the held piece ended \(heldExtra.map(ms) ?? "never") after its length, a broken piece \(heard.contains(6) ? "was shown as failed and reported" : "never reported"); after \(drops) dropped links the page was back \(backs.count) times, in \(backs.sorted().dropFirst(backs.count / 2).first.map(ms) ?? "never") at the median and \(backs.max().map(ms) ?? "never") at the slowest; of the lines said while away, \(awayShown.count) were shown, \(Set(awayShown).count) different and in order \(awayShown == awayShown.sorted { $0.localizedStandardCompare($1) == .orderedAscending }); \(asks.count - 1) requests asked while away were heard, \(Set(asks).count - 1) different; the visit ended \(left) times")
@@ -322,12 +326,17 @@ enum RemoteBench {
         try await Task.sleep(for: .seconds(seconds))
         let used = cpuSeconds(pids) - start
         report("remote idle", true, String(format: "%d processes used %.2f s of CPU in %d s, %.2f%% of one core", pids.count, used, seconds, used / Double(seconds) * 100))
+        let pages = webKitProcesses("com.apple.WebKit.WebContent").filter { !before.contains($0) }
+        guard pages.count == 1 else { throw BenchError("\(pages.count) new web pages on this Mac, so the helper's can't be told apart") }
+        kill(pages[0], SIGKILL)
+        for _ in 0..<50 where helper.isRunning { try await Task.sleep(for: .milliseconds(100)) }
+        report("remote web page gone", !helper.isRunning, helper.isRunning ? "the helper still runs without it" : "the helper stopped too")
     }
 
-    private static func webKitProcesses() -> [Int32] {
+    private static func webKitProcesses(_ name: String = "com.apple.WebKit") -> [Int32] {
         shell("/bin/ps", ["-axo", "pid=,comm="]).split(separator: "\n").compactMap { line in
             let parts = line.split(separator: " ", maxSplits: 1)
-            return parts.count == 2 && parts[1].contains("com.apple.WebKit") ? Int32(parts[0]) : nil
+            return parts.count == 2 && parts[1].contains(name) ? Int32(parts[0]) : nil
         }
     }
 
@@ -418,6 +427,7 @@ private final class HelperProcess: @unchecked Sendable {
     private let encoder = JSONEncoder()
     private var iterator: AsyncStream<HelperWire.Event>.Iterator
     var pid: Int32 { process.processIdentifier }
+    var isRunning: Bool { process.isRunning }
 
     init(_ file: URL, echo: Bool) throws {
         process.executableURL = file

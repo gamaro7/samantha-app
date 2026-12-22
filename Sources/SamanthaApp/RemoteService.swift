@@ -52,6 +52,7 @@ final class RemoteService {
     @ObservationIgnored private var sentSettings: [PhoneSetting]?
     @ObservationIgnored private var askedToUnlock: Date?
     @ObservationIgnored private var isUnlocking = false
+    @ObservationIgnored private var startedAt = ContinuousClock.now
     @ObservationIgnored private let sealer = Sealer()
     @ObservationIgnored let password = MacPassword()
     @ObservationIgnored private let log = Logger(subsystem: Samantha.identifier, category: "remote")
@@ -76,7 +77,7 @@ final class RemoteService {
             problem = "Remote couldn’t start."
             return
         }
-        (helper, input, problem) = (process, toHelper.fileHandleForWriting, nil)
+        (helper, input, problem, startedAt) = (process, toHelper.fileHandleForWriting, nil, .now)
         let reading = fromHelper.fileHandleForReading
         Task.detached { [weak self] in
             for try await line in reading.bytes.lines {
@@ -207,8 +208,9 @@ final class RemoteService {
     private func ended(_ process: Process) {
         guard helper === process else { return }
         log.error("Remote's helper stopped")
+        let lasted = startedAt.duration(to: .now)
         stop()
-        problem = "Remote stopped. Turn it off and on again."
+        if lasted > .seconds(60) { start() } else { problem = "Remote stopped. Turn it off and on again." }
     }
 
     private func received(_ event: HelperWire.Event) { apply(visits?.received(event) ?? []) }
@@ -239,7 +241,7 @@ final class RemoteService {
             }
             switch effect {
             case .save:
-                try? visits?.signIn.save(to: SignIn.file)
+                do { try visits?.signIn.save(to: SignIn.file) } catch { problem = "Your phones couldn’t be saved: \(error.explained)" }
                 devices = visits?.signIn.devices ?? devices
                 if let phones = visits?.phones { tell(phones) }
             case .offered(let pending):
@@ -273,9 +275,12 @@ final class RemoteService {
                 if on { Task { await showScreen() } }
             case .remoteOff: turn(false)
             case .unlock(let isChecked): Task { await openMac(isChecked) }
-            case .talk(let on): talks(on)
+            case .talk(let on): on && ScreenLock.isLocked ? askToUnlock() : talks(on)
             case .sound(let rate, let samples): heard(samples, rate)
-            case .tookCharge: inCharge(true)
+            case .tookCharge:
+                inCharge(true)
+                if visitor == nil { return }
+            case .failed(let why): problem = why
             case .played(let id): played(id)
             case .send, .picture, .voice, .close, .trust, .rooms, .hear: continue
             }
@@ -319,13 +324,14 @@ final class RemoteService {
         }
     }
 
-    private func askToUnlock(_ problem: String? = nil) {
+    func askToUnlock(_ problem: String? = nil) {
         askedToUnlock = .now
         guard password.isSaved else { return tell(.init(.locked, text: problem ?? MacPassword.Problem.notSaved.explained, on: true)) }
         apply(visits?.askToUnlock(problem ?? "\(status()?.profile.name ?? "Samantha") can unlock it and work under the cover.") ?? [])
     }
 
     private func openMac(_ isChecked: Bool) async {
+        guard !isUnlocking else { return }
         guard isChecked else { return askToUnlock("Your phone couldn’t be checked. Try again.") }
         isUnlocking = true
         let problem = await unlock()

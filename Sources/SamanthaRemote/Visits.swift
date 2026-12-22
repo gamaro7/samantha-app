@@ -65,6 +65,7 @@ public struct Visits: Sendable {
         case save
         case offered(SignIn.Pending)
         case paired(PairedDevice)
+        case failed(String)
         case visit(UUID)
         case left(UUID)
         case ask(String)
@@ -119,7 +120,7 @@ public struct Visits: Sendable {
         let device: UUID
         var link: String?
         var away: Date?
-        var token = Visits.token()
+        var token = Visits.token(), lastToken: Data?
         var isInCharge = false, isTalking = false
         var questions: [String: Data] = [:], unlocks: [String: Data] = [:]
         var posted = 0, heard = 0, forgotten = 0, kept = 0
@@ -205,6 +206,7 @@ public struct Visits: Sendable {
         guard let visit = current, visit.link == link else { return [.close(link)] }
         guard let number = message.number, number > visit.heard else { return [] }
         current?.heard = number
+        current?.lastToken = nil
         if message.type == .played { return message.id.flatMap(Int.init).map { [.played($0)] } ?? [] }
         guard (try? signIn.used(device, now: now)) != nil else { return end() }
         let takesCharge = !visit.isInCharge && (message.type == .talk ? message.on == true : [.ask, .setting, .edit].contains(message.type))
@@ -238,17 +240,20 @@ public struct Visits: Sendable {
         }
     }
 
+    private var invited: [String] { links.filter { $0.value == Self.invitationRoom }.map(\.key).sorted() }
+
     package mutating func pair(sealer: Sealer, now: Date = .now) -> [Effect] {
-        guard let device = try? signIn.pair(sealer: sealer, now: now) else { return [] }
+        let device: PairedDevice
+        do { device = try signIn.pair(sealer: sealer, now: now) } catch .cantSeal(let why) {
+            return [.failed("The phone couldn’t be paired: \(why)")] + decline()
+        } catch { return [] }
         invitation = nil
-        let invited = links.filter { $0.value == Self.invitationRoom }.map(\.key).sorted()
         return invited.map { .send($0, .init(.paired)) } + [.save, .rooms, .paired(device)]
     }
 
     public mutating func decline() -> [Effect] {
         signIn.decline()
         invitation = nil
-        let invited = links.filter { $0.value == Self.invitationRoom }.map(\.key).sorted()
         return invited.flatMap { [.send($0, .init(.declined)), .close($0)] } + [.rooms]
     }
 
@@ -318,7 +323,7 @@ public struct Visits: Sendable {
         guard message.type == .pair, let clientData = message.clientData.flatMap(Data.init(base64URL:)), let attestation = message.attestation.flatMap(Data.init(base64URL:)),
             let key = message.link.flatMap(Data.init(base64URL:)), let pending = try? signIn.offer(clientData: clientData, attestation: attestation, link: key, name: message.name ?? "", now: now)
         else { return [.send(link, .init(.problem, text: "This pairing code didn’t work. Make a new one at the Mac.")), .close(link)] }
-        return [.send(link, .init(.offered)), .offered(pending)]
+        return [.trust(link), .send(link, .init(.offered)), .offered(pending)]
     }
 
     private mutating func open(_ link: String, _ device: UUID, _ message: PhoneMessage, now: Date) -> [Effect] {
@@ -336,12 +341,12 @@ public struct Visits: Sendable {
 
     private mutating func resume(_ link: String, _ device: UUID, _ message: PhoneMessage, now: Date) -> [Effect] {
         guard let visit = current, visit.device == device, visit.link != link, visit.away.map({ now.timeIntervalSince($0) < Self.awayLimit }) ?? true,
-            signIn.isSignedIn(device, now: now), let given = message.token.flatMap(Data.init(base64URL:)), SHA256.hash(data: given) == SHA256.hash(data: visit.token),
+            signIn.isSignedIn(device, now: now), let given = message.token.flatMap(Data.init(base64URL:)), [visit.token, visit.lastToken].contains(where: { $0.map(SHA256.hash) == SHA256.hash(data: given) }),
             let last = message.last, (visit.forgotten...visit.posted).contains(last)
         else { return [.send(link, .init(.signedOut, text: "The link to your Mac closed.")), .close(link)] }
         let left: [Effect] = visit.link.map { [.close($0)] + away(now: now) } ?? []
         guard var visit = current else { return [] }
-        (visit.link, visit.away, visit.token) = (link, nil, Self.token())
+        (visit.link, visit.away, visit.token, visit.lastToken) = (link, nil, Self.token(), given)
         current = visit
         var resumed = PhoneMessage(.resumed)
         (resumed.token, resumed.last) = (visit.token.base64URL, visit.heard)

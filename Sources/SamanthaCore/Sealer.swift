@@ -28,7 +28,10 @@ package struct Chip: Sendable {
 }
 
 package struct Sealer: Sendable {
-    package enum Problem: Error, Equatable { case noChip }
+    package enum Problem: LocalizedError, Equatable {
+        case noChip
+        package var errorDescription: String? { "This Mac has no security chip." }
+    }
 
     private let file: URL, chip: Chip
 

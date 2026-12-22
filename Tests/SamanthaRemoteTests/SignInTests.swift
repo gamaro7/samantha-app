@@ -155,7 +155,7 @@ private let site = "example.github.io", origin = "https://example.github.io"
         let loaded = SignIn(from: file, origin: origin, site: site)
         #expect(loaded.devices == [device] && loaded.link(of: device.id, sealer: sealer) == link)
         #expect(loaded.link(of: device.id, sealer: Sealer(file: folder.appending(path: "other/Seal"), chip: .software)) == nil)
-        #expect(throws: SignIn.Problem.cantSeal) {
+        #expect(throws: SignIn.Problem.self) {
             var refused = SignIn(origin: origin, site: site)
             let made = SoftPasskey(site: site, origin: origin).register(refused.invite().challenge)
             _ = try refused.offer(clientData: made.clientData, attestation: made.attestation, link: link, name: "Phone")

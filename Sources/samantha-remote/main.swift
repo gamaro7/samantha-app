@@ -39,6 +39,8 @@ final class Helper: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         for (body, arguments) in held { call(body, arguments) }
     }
 
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { exit(1) }
+
     func command(_ line: String) {
         guard let command = try? decoder.decode(HelperWire.Command.self, from: Data(line.utf8)) else { return }
         if let script = command.load {

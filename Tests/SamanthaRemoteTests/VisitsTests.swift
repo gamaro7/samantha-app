@@ -59,7 +59,7 @@ private let numbers = Atomic<Int>(0)
         (message.clientData, message.attestation, message.link) = (made.clientData.base64URL, made.attestation.base64URL, self.link.base64URL)
         let effects = visits.heard(link, text(message))
         guard case .offered(let pending) = effects.last else { throw SignIn.Problem.nothingToPair }
-        #expect(effects.first == .send(link, .init(.offered)) && pending.name == "Safari on iPhone" && pending.code == SignIn.code(secret, phone.id))
+        #expect(Array(effects.dropLast()) == [.trust(link), .send(link, .init(.offered))] && pending.name == "Safari on iPhone" && pending.code == SignIn.code(secret, phone.id))
         let done = visits.pair(sealer: sealer)
         guard case .paired(let device) = done.last else { throw SignIn.Problem.nothingToPair }
         #expect(Array(done.dropLast()) == [.send(link, .init(.paired)), .save, .rooms])
@@ -88,6 +88,21 @@ private let numbers = Atomic<Int>(0)
         #expect(visits.decline() == [.send("3", .init(.declined)), .close("3"), .rooms])
         #expect(!visits.rooms(sealer: sealer).map(\.room).contains(Visits.invitationRoom))
         #expect(!visits.rooms(sealer: sealer, now: .now + 121).map(\.room).contains(Visits.invitationRoom))
+    }
+
+    @Test func aPhoneTheChipCannotSealIsNotPairedAndBothSidesAreTold() throws {
+        var visits = Visits(signIn: SignIn(origin: origin, site: site), version: "1.6.0", mac: "MacBook Pro")
+        let secret = visits.invite()
+        _ = visits.opened("1", room: Visits.invitationRoom)
+        let made = SoftPasskey(site: site, origin: origin).register(SignIn.Invitation(secret: secret, expires: .now).challenge)
+        var message = PhoneMessage(.pair, name: "Phone")
+        (message.clientData, message.attestation, message.link) = (made.clientData.base64URL, made.attestation.base64URL, link.base64URL)
+        _ = visits.heard("1", text(message))
+        let effects = visits.pair(sealer: Sealer(file: folder.appending(path: "none/Seal"), chip: .missing))
+        guard case .failed(let why) = effects.first else { Issue.record("No failure"); return }
+        #expect(why.hasPrefix("The phone couldn’t be paired: ") && why.count > 35, "\(why)")
+        #expect(Array(effects.dropFirst()) == [.send("1", .init(.declined)), .close("1"), .rooms] && visits.signIn.devices.isEmpty)
+        #expect(visits.pair(sealer: sealer).isEmpty)
     }
 
     @Test func aVisitStartsOnlyWithFaceIDAndCarriesRequests() throws {
@@ -323,6 +338,27 @@ private let numbers = Atomic<Int>(0)
         _ = visits.closed("9", now: start + 6)
         _ = visits.opened("10", room: device.id.uuidString)
         #expect(visits.heard("10", resume(first, last: 6), now: start + 7).first == .send("10", .init(.signedOut, text: "The link to your Mac closed.")))
+    }
+
+    @Test func aResumeWhoseAnswerNeverArrivedCanBeTriedAgain() throws {
+        var visits = Visits(signIn: SignIn(origin: origin, site: site), version: "1.6.0", mac: "MacBook Pro")
+        var phone = SoftPasskey(site: site, origin: origin)
+        let device = try paired(&visits, phone)
+        let first = token(opened(&visits, device, &phone, as: "6"))
+        for link in ["7", "8"] {
+            _ = visits.closed(link)
+            _ = visits.opened(link, room: device.id.uuidString)
+            #expect(visits.heard(link, resume(first, last: 0)).first != .send(link, .init(.signedOut, text: "The link to your Mac closed.")), "\(link)")
+            _ = visits.closed(link)
+        }
+        _ = visits.opened("9", room: device.id.uuidString)
+        let last = token(visits.heard("9", resume(first, last: 0)))
+        #expect(visits.heard("9", text(.init(.ask, text: "Hi"), number: 1)) == [.tookCharge, .ask("Hi")])
+        _ = visits.closed("9")
+        _ = visits.opened("10", room: device.id.uuidString)
+        #expect(visits.heard("10", resume(first, last: 0)).last == .close("10"))
+        _ = visits.opened("11", room: device.id.uuidString)
+        #expect(visits.heard("11", resume(last, last: 0)).first == .trust("11"))
     }
 
     @Test func aPhoneAwayForAMinuteHasLeftAndMustSignInAgain() throws {
