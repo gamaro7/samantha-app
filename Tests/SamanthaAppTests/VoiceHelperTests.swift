@@ -63,6 +63,20 @@ import Testing
         #expect(await helper.restarts == 1)
     }
 
+    @Test(.timeLimit(.minutes(1))) func whenManyHelpersStopAtOnceEachOneIsNoticed() async throws {
+        let folder = Folder()
+        let program = try folder.program(Self.ready + "\n" + "read -r line; exit 1")
+        try await withThrowingTaskGroup { group in
+            for _ in 0..<40 {
+                group.addTask {
+                    let helper = try await VoiceHelper.start(voices: ["af_aoede"], program: program)
+                    await #expect(throws: VoiceFailure.stopped) { try await collect(helper) }
+                }
+            }
+            try await group.waitForAll()
+        }
+    }
+
     @Test func aHelperThatCannotLoadAgainSaysWhyAndIsTriedAgainForTheNextSentence() async throws {
         let folder = Folder()
         let program = try folder.program(#"""

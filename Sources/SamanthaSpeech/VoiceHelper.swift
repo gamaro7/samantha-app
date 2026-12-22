@@ -185,7 +185,10 @@ public actor VoiceHelper: Synthesizer {
                 feed.yield(chunk)
             }
         }
-        let reading = Task { for await chunk in chunks { self.received(chunk, generation) } }
+        let reading = Task {
+            for await chunk in chunks { self.received(chunk, generation) }
+            withExtendedLifetime(fromHelper) {}
+        }
         process.terminationHandler = { _ in Task { await reading.value; await self.ended(generation) } }
         (input, reader, isReady) = (toHelper.fileHandleForWriting, VoiceWire.Reader(), false)
         try process.run()
