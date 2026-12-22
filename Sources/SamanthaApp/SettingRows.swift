@@ -179,7 +179,7 @@ extension AppModel {
     }
 }
 
-@MainActor @ViewBuilder func rowTitle(_ row: PhoneSetting) -> some View {
+@MainActor @ViewBuilder func rowTitle(_ row: PhoneSetting, isProblem: Bool = false) -> some View {
     Text(row.label)
-    Text(row.note ?? "")
+    if isProblem { Text(row.note ?? "").foregroundStyle(.red) } else { Text(row.note ?? "") }
 }

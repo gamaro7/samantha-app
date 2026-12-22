@@ -61,8 +61,7 @@ final class Helper: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     func closeOverdue() { for link in relay.overdue() { call("Mac.close(link)", ["link": link]) } }
 
     func write(_ event: HelperWire.Event) {
-        guard var line = try? encoder.encode(event) else { return }
-        line.append(0x0A)
+        guard let line = HelperWire.line(event) else { return }
         try? FileHandle.standardOutput.write(contentsOf: line)
     }
 

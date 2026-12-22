@@ -7,7 +7,6 @@ public struct PairedDevice: Codable, Equatable, Sendable, Identifiable {
     public let name: String
     public internal(set) var passkey: Passkey
     let sealedLink: Data
-    public let pairedAt: Date
     public internal(set) var lastUsed: Date
 }
 
@@ -73,7 +72,7 @@ public struct SignIn: Sendable {
         let sealed: Data
         do { sealed = try sealer.seal(pending.link, for: Self.linkLabel(id)) } catch { throw .cantSeal(error.explained) }
         devices.filter { $0.passkey.id == pending.passkey.id }.forEach { forget($0.id) }
-        let device = PairedDevice(id: id, name: pending.name, passkey: pending.passkey, sealedLink: sealed, pairedAt: now, lastUsed: now)
+        let device = PairedDevice(id: id, name: pending.name, passkey: pending.passkey, sealedLink: sealed, lastUsed: now)
         devices.append(device)
         self.pending = nil
         return device
@@ -146,7 +145,7 @@ public struct SignIn: Sendable {
         return Date(timeIntervalSince1970: Double(milliseconds) / 1_000)
     }
 
-    private static func random() -> Data { Data(SymmetricKey(size: .bits256).withUnsafeBytes(Array.init)) }
+    static func random() -> Data { Data(SymmetricKey(size: .bits256).withUnsafeBytes(Array.init)) }
 
     private static func linkLabel(_ device: UUID) -> String { "Phone link \(device.uuidString)" }
 

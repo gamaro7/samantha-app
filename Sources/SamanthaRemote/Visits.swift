@@ -64,7 +64,6 @@ public struct Visits: Sendable {
         case rooms
         case save
         case offered(SignIn.Pending)
-        case paired(PairedDevice)
         case failed(String)
         case visit(UUID)
         case left(UUID)
@@ -120,7 +119,7 @@ public struct Visits: Sendable {
         let device: UUID
         var link: String?
         var away: Date?
-        var token = Visits.token(), lastToken: Data?
+        var token = SignIn.random(), lastToken: Data?
         var isInCharge = false, isTalking = false
         var questions: [String: Data] = [:], unlocks: [String: Data] = [:]
         var posted = 0, heard = 0, forgotten = 0, kept = 0
@@ -209,10 +208,15 @@ public struct Visits: Sendable {
         current?.lastToken = nil
         if message.type == .played { return message.id.flatMap(Int.init).map { [.played($0)] } ?? [] }
         guard (try? signIn.used(device, now: now)) != nil else { return end() }
-        let takesCharge = !visit.isInCharge && (message.type == .talk ? message.on == true : [.ask, .setting, .edit].contains(message.type))
-        if takesCharge { current?.isInCharge = true }
+        let commands = message.type == .talk ? message.on == true : [.ask, .setting, .edit].contains(message.type)
         if message.type == .talk { current?.isTalking = message.on == true }
-        return (takesCharge ? [.tookCharge] : []) + request(link, device, message, now: now)
+        return (commands ? takeCharge() : []) + request(link, device, message, now: now)
+    }
+
+    private mutating func takeCharge() -> [Effect] {
+        guard current?.isInCharge == false else { return [] }
+        current?.isInCharge = true
+        return [.tookCharge]
     }
 
     private mutating func request(_ link: String, _ device: UUID, _ message: PhoneMessage, now: Date) -> [Effect] {
@@ -243,12 +247,11 @@ public struct Visits: Sendable {
     private var invited: [String] { links.filter { $0.value == Self.invitationRoom }.map(\.key).sorted() }
 
     package mutating func pair(sealer: Sealer, now: Date = .now) -> [Effect] {
-        let device: PairedDevice
-        do { device = try signIn.pair(sealer: sealer, now: now) } catch .cantSeal(let why) {
+        do { _ = try signIn.pair(sealer: sealer, now: now) } catch .cantSeal(let why) {
             return [.failed("The phone couldn’t be paired: \(why)")] + decline()
         } catch { return [] }
         invitation = nil
-        return invited.map { .send($0, .init(.paired)) } + [.save, .rooms, .paired(device)]
+        return invited.map { .send($0, .init(.paired)) } + [.save, .rooms]
     }
 
     public mutating func decline() -> [Effect] {
@@ -262,7 +265,7 @@ public struct Visits: Sendable {
         return [.save, .rooms] + (visitor == device ? end(saying: "This phone was forgotten.") : [])
     }
 
-    public mutating func disconnect(saying why: String = "Disconnected at the Mac.") -> [Effect] {
+    public mutating func disconnect(saying why: String) -> [Effect] {
         guard let device = visitor else { return [] }
         signIn.signOut(device)
         return end(saying: why)
@@ -287,7 +290,7 @@ public struct Visits: Sendable {
         guard let device = visitor else { return [] }
         let id = UUID().uuidString, step = Data("unlock \(id)".utf8)
         current?.unlocks[id] = step
-        return tell(.init(.locked, text: text, id: id, on: true, faceID: true, challenge: signIn.challenge(forStep: step, of: device, now: now).base64URL))
+        return tell(.init(.locked, text: text, id: id, on: true, challenge: signIn.challenge(forStep: step, of: device, now: now).base64URL))
     }
 
     public mutating func tell(_ message: PhoneMessage) -> [Effect] {
@@ -307,8 +310,6 @@ public struct Visits: Sendable {
     public mutating func show(_ picture: Data) -> [Effect] { current?.post { .picture(Self.number($0) + picture) } ?? [] }
 
     public mutating func voice(_ id: Int, _ piece: Data) -> [Effect] { current?.post { .voice(Self.number($0) + Self.number(id) + piece) } ?? [] }
-
-    static func token() -> Data { SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) } }
 
     private static func number(_ value: Int) -> Data { withUnsafeBytes(of: UInt32(truncatingIfNeeded: value).bigEndian) { Data($0) } }
 
@@ -330,13 +331,13 @@ public struct Visits: Sendable {
         guard let answer = message.answer,
             (try? signIn.signIn(device, passkey: answer.passkey, clientData: answer.clientData, authenticatorData: answer.authenticatorData, signature: answer.signature, now: now)) != nil
         else { return [.send(link, .init(.problem, text: "Your phone couldn’t be checked. Try again.")), .close(link)] }
-        var effects: [Effect] = [.trust(link), .save]
+        var effects: [Effect] = [.trust(link)]
         if let previous = current, previous.link != link { effects += end(saying: "Another phone signed in.") }
         let visit = Visit(device: device, link: link)
         current = visit
         var signedIn = PhoneMessage(.signedIn, name: signIn.devices.first { $0.id == device }?.name)
         signedIn.token = visit.token.base64URL
-        return effects + [.send(link, signedIn), .visit(device)]
+        return effects + [.send(link, signedIn), .visit(device), .save]
     }
 
     private mutating func resume(_ link: String, _ device: UUID, _ message: PhoneMessage, now: Date) -> [Effect] {
@@ -346,7 +347,7 @@ public struct Visits: Sendable {
         else { return [.send(link, .init(.signedOut, text: "The link to your Mac closed.")), .close(link)] }
         let left: [Effect] = visit.link.map { [.close($0)] + away(now: now) } ?? []
         guard var visit = current else { return [] }
-        (visit.link, visit.away, visit.token, visit.lastToken) = (link, nil, Self.token(), given)
+        (visit.link, visit.away, visit.token, visit.lastToken) = (link, nil, SignIn.random(), given)
         current = visit
         var resumed = PhoneMessage(.resumed)
         (resumed.token, resumed.last) = (visit.token.base64URL, visit.heard)
@@ -356,10 +357,7 @@ public struct Visits: Sendable {
     private mutating func answer(_ device: UUID, _ message: PhoneMessage, now: Date) -> [Effect] {
         guard let id = message.id else { return [] }
         if let step = current?.unlocks.removeValue(forKey: id) {
-            guard isApproved(step, device, message, now: now) else { return [.unlock(false)] }
-            let takesCharge = current?.isInCharge == false
-            current?.isInCharge = true
-            return (takesCharge ? [.tookCharge] : []) + [.unlock(true)]
+            return isApproved(step, device, message, now: now) ? takeCharge() + [.unlock(true)] : [.unlock(false)]
         }
         guard let step = current?.questions.removeValue(forKey: id) else { return [] }
         guard message.yes == true, message.answer != nil else { return [.answer(id, yes: message.yes == true, faceID: false)] }

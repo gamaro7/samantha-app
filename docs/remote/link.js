@@ -1,7 +1,7 @@
 const Link = (() => {
   const TRACKERS = ['wss://tracker.openwebtorrent.com', 'wss://tracker.webtorrent.dev']
   const ICE = {iceServers: [{urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478']}]}
-  const LINKS = 4, GATHERING = 2500, FRESH = 60000, BEAT = 50000, CHUNK = 16000, UNFINISHED = 16e6, FRAME = 1009
+  const LINKS = 4, CALLERS = 4, DIAL = 12, GATHERING = 2500, FRESH = 60000, BEAT = 50000, CHUNK = 16000, UNFINISHED = 16e6, FRAME = 1009
   const encoder = new TextEncoder(), decoder = new TextDecoder()
   const latin = bytes => { let text = ''; for (let i = 0; i < bytes.length; i += 4096) text += String.fromCharCode(...bytes.subarray(i, i + 4096)); return text }
   const random = count => crypto.getRandomValues(new Uint8Array(count))
@@ -41,8 +41,8 @@ const Link = (() => {
   }
 
   class Signals {
-    constructor(heard) {
-      this.heard = heard
+    constructor() {
+      this.heard = () => {}
       this.peer = '-SM0001-' + latin(random(12).map(b => 97 + b % 26))
       this.rooms = new Map()
       this.sockets = new Map()
@@ -74,7 +74,7 @@ const Link = (() => {
       socket.onmessage = event => this.receive(socket, event.data)
       socket.onclose = () => {
         clearInterval(beat)
-        if (!this.ended && this.sockets.get(url) === socket) setTimeout(() => this.sockets.get(url) === socket && this.join(url), 3000)
+        if (this.sockets.get(url) === socket) setTimeout(() => this.sockets.get(url) === socket && this.join(url), 3000)
       }
     }
 
@@ -110,11 +110,6 @@ const Link = (() => {
       const answer = await Promise.race([answered, pause(seconds * 1000)])
       this.waiting.delete(id)
       return answer
-    }
-
-    end() {
-      this.ended = true
-      for (const socket of this.sockets.values()) socket.close()
     }
   }
 
@@ -181,27 +176,26 @@ const Link = (() => {
     }
   }
 
-  async function dial(signals, room, seconds = 12) {
+  async function dial(signals, room) {
     const connections = Array.from({length: LINKS}, () => new RTCPeerConnection(ICE))
     connections.forEach(connection => connection.addTransceiver('audio', {direction: 'sendonly'}))
     const channels = connections.map(connection => connection.createDataChannel('samantha', {ordered: true}))
     await Promise.all(connections.map(async connection => { await connection.setLocalDescription(); await gathered(connection) }))
-    const answer = await signals.call(room, {kind: 'offer', at: Date.now(), sdps: connections.map(connection => connection.localDescription.sdp)}, seconds)
+    const answer = await signals.call(room, {kind: 'offer', at: Date.now(), sdps: connections.map(connection => connection.localDescription.sdp)}, DIAL)
     if (!answer || answer.kind !== 'answer' || !Array.isArray(answer.sdps)) { connections.forEach(connection => connection.close()); return null }
     await Promise.all(answer.sdps.slice(0, LINKS).map((sdp, index) => typeof sdp === 'string' && connections[index].setRemoteDescription({type: 'answer', sdp}).catch(() => {})))
     const opened = await Promise.race([
       Promise.any(channels.map(channel => new Promise((go, fail) => { channel.onopen = () => go(channel); channel.onclose = fail }))).catch(() => null),
-      pause(seconds * 1000).then(() => null),
+      pause(DIAL * 1000).then(() => null),
     ])
     connections.forEach((connection, index) => channels[index] !== opened && connection.close())
     return opened ? new Channel(opened, connections[channels.indexOf(opened)]) : null
   }
 
   class Door {
-    constructor(signals, opened, callers = 4) {
+    constructor(signals, opened) {
       this.signals = signals
       this.opened = opened
-      this.callers = callers
       this.pending = new Set()
       this.seen = new Map()
       signals.heard = (room, body, reply) => this.knock(room, body, reply)
@@ -212,9 +206,9 @@ const Link = (() => {
       for (const [id, until] of this.seen) if (until < now) this.seen.delete(id)
       if (body?.kind !== 'offer' || !Array.isArray(body.sdps) || typeof body.at !== 'number' || Math.abs(now - body.at) > FRESH) return
       const id = body.sdps.join('').slice(-64) + body.at
-      if (this.seen.has(id) || this.pending.size >= this.callers) return
+      if (this.seen.has(id) || this.pending.size >= CALLERS) return
       this.seen.set(id, body.at + 2 * FRESH)
-      const caller = {room}
+      const caller = {}
       this.pending.add(caller)
       setTimeout(() => this.pending.delete(caller), 10000)
       const connections = []
@@ -246,5 +240,5 @@ const Link = (() => {
     }
   }
 
-  return {Room, Signals, Door, Channel, dial, base64, unbase64, random, derive, pause}
+  return {Room, Signals, Door, dial, base64, unbase64, random, pause}
 })()

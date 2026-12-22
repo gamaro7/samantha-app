@@ -61,8 +61,8 @@ private let numbers = Atomic<Int>(0)
         guard case .offered(let pending) = effects.last else { throw SignIn.Problem.nothingToPair }
         #expect(Array(effects.dropLast()) == [.trust(link), .send(link, .init(.offered))] && pending.name == "Safari on iPhone" && pending.code == SignIn.code(secret, phone.id))
         let done = visits.pair(sealer: sealer)
-        guard case .paired(let device) = done.last else { throw SignIn.Problem.nothingToPair }
-        #expect(Array(done.dropLast()) == [.send(link, .init(.paired)), .save, .rooms])
+        guard let device = visits.signIn.devices.last else { throw SignIn.Problem.nothingToPair }
+        #expect(done == [.send(link, .init(.paired)), .save, .rooms])
         #expect(visits.rooms(sealer: sealer).map(\.room) == visits.signIn.devices.map(\.id.uuidString))
         _ = visits.closed(link)
         return device
@@ -115,7 +115,7 @@ private let numbers = Atomic<Int>(0)
         let effects = opened(&visits, device, &phone, as: "6")
         var signedIn = PhoneMessage(.signedIn, name: "Safari on iPhone")
         signedIn.token = token(effects)
-        #expect(effects == [.trust("6"), .save, .send("6", signedIn), .visit(device.id)])
+        #expect(effects == [.trust("6"), .send("6", signedIn), .visit(device.id), .save])
         #expect(signedIn.token.flatMap(Data.init(base64URL:))?.count == 32)
         #expect(visits.visitor == device.id)
         #expect(visits.heard("6", text(PhoneMessage(.ask, text: "Open Safari"))) == [.tookCharge, .ask("Open Safari")])
@@ -239,11 +239,11 @@ private let numbers = Atomic<Int>(0)
 
     @Test func disconnectingAtTheMacEndsTheVisitAndSignsThePhoneOut() throws {
         var visits = Visits(signIn: SignIn(origin: origin, site: site), version: "1.6.0", mac: "MacBook Pro")
-        #expect(visits.disconnect().isEmpty)
+        #expect(visits.disconnect(saying: "Disconnected at the Mac.").isEmpty)
         var phone = SoftPasskey(site: site, origin: origin)
         let device = try paired(&visits, phone)
         _ = opened(&visits, device, &phone, as: "5")
-        #expect(visits.disconnect() == [.send("5", .init(.signedOut, text: "Disconnected at the Mac.")), .close("5"), .left(device.id)])
+        #expect(visits.disconnect(saying: "Disconnected at the Mac.") == [.send("5", .init(.signedOut, text: "Disconnected at the Mac.")), .close("5"), .left(device.id)])
         #expect(visits.visitor == nil && !visits.signIn.isSignedIn(device.id))
         #expect(visits.heard("5", text(.init(.ask, text: "Hi"))) == [.close("5")])
     }
@@ -376,7 +376,7 @@ private let numbers = Atomic<Int>(0)
 
         let again = token(opened(&visits, device, &phone, as: "8", now: start + 62))
         _ = visits.closed("8", now: start + 63)
-        #expect(visits.disconnect() == [.left(device.id)])
+        #expect(visits.disconnect(saying: "Disconnected at the Mac.") == [.left(device.id)])
         _ = visits.opened("9", room: device.id.uuidString)
         #expect(visits.heard("9", resume(again, last: 0), now: start + 64).last == .close("9"))
 

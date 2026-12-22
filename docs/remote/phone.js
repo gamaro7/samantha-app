@@ -3,7 +3,7 @@
   const app = document.getElementById('app')
   const url = bytes => Link.base64(new Uint8Array(bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
   const html = text => esc(String(text ?? ''))
-  const state = {mac: 'your Mac', signals: null, channel: null, passkey: null, picture: null, screen: false, question: null, settings: [], phones: [], pane: null, mic: null, clock: null, ending: null, key: null, visit: null, reaching: null, look: ['speaking', '', '']}
+  const state = {mac: 'your Mac', signals: null, channel: null, passkey: null, picture: null, screen: false, settings: [], phones: [], pane: null, mic: null, clock: null, ending: null, key: null, visit: null, reaching: null, look: ['speaking', '', '']}
   const voice = {context: null, playhead: 0, round: 0, decoding: Promise.resolve(), playing: new Set(), held: false}
   const PANES = {General: 'gear', Profiles: 'people', Voice: 'wave', AI: 'spark', Control: 'cursor', Remote: 'phone', Learned: 'bulb', Permissions: 'lockshield', Privacy: 'hand'}
   const SECONDS_FROM_1970_TO_2001 = 978307200, WAITING = 20000
@@ -13,8 +13,7 @@
   const browser = navigator.brave ? 'Brave' : /EdgA?\/|EdgiOS/.test(ua) ? 'Edge' : /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /CriOS|Chrome/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : 'Browser'
   const deviceName = `${browser} on ${system}`
 
-  const logo = (look = 'speaking') => `<canvas data-l="${look}" data-still aria-hidden="true"></canvas>`
-  const center = (title, text, more = '') => `<div class="mid2">${logo()}<h3>${html(title)}</h3><p>${html(text)}</p>${more}</div>`
+  const center = (title, text, more = '') => `<div class="mid2"><canvas data-l="speaking" data-still aria-hidden="true"></canvas><h3>${html(title)}</h3><p>${html(text)}</p>${more}</div>`
   const button = (id, text, go = true) => `<button class="b${go ? ' go' : ''}" id="${id}">${html(text)}</button>`
   const show = (body, actions = {}) => {
     document.getElementById('locked')?.remove()
@@ -62,9 +61,9 @@
     return needs
   }
 
-  async function connect(secret, name) {
-    state.signals ??= new Link.Signals(() => {})
-    const room = await Link.Room.of(new Uint8Array(secret), name)
+  async function connect(secret) {
+    state.signals ??= new Link.Signals()
+    const room = await Link.Room.of(new Uint8Array(secret))
     state.signals.add(room)
     for (let i = 0; i < 50 && !state.signals.connected; i++) await Link.pause(100)
     const channel = await Link.dial(state.signals, room)
@@ -115,7 +114,7 @@
     head('thinking', `Reconnecting to ${state.mac}…`)
     state.signals?.wake()
     for (let wait = 500, until = Date.now() + AWAY; Date.now() < until; wait = Math.min(wait * 2, 4000)) {
-      const channel = await connect(visit.key, 'phone')
+      const channel = await connect(visit.key)
       if (state.visit !== visit) return channel?.close()
       if (channel) {
         state.reaching = channel
@@ -139,6 +138,11 @@
     show(center(`Can’t reach ${state.mac}`, 'Check that Samantha is open with Remote on. A few strict networks block the direct link.', button('again', 'Try again')), {again: retry})
   }
 
+  const verified = (challenge, passkey) => asking(navigator.credentials.get({publicKey: {
+    challenge, rpId: location.hostname, allowCredentials: passkey ? [{type: 'public-key', id: passkey}] : [], userVerification: 'required', extensions: {prf: {eval: {first: SALT}}},
+  }}))
+  const signed = got => ({passkey: url(got.rawId), clientData: url(got.response.clientDataJSON), authenticatorData: url(got.response.authenticatorData), signature: url(got.response.signature)})
+
   async function pair(secret) {
     show(center('Pair with this Mac', 'Make a passkey on this phone, then confirm on your Mac.', button('make', 'Make a passkey') + '<span class="hint" id="hint"></span>'), {make: async () => {
       document.getElementById('make').disabled = true
@@ -154,12 +158,11 @@
         }}))
         let key = prf(made)
         if (!key) {
-          const checked = await asking(navigator.credentials.get({publicKey: {challenge: Link.random(32), rpId: location.hostname, allowCredentials: [{type: 'public-key', id: made.rawId}], userVerification: 'required', extensions: {prf: {eval: {first: SALT}}}}}))
-          key = prf(checked)
+          key = prf(await verified(Link.random(32), made.rawId))
         }
         if (!key) return show(center('This browser can’t pair', 'It made the passkey but not the key Samantha needs. Try Safari or Chrome.'))
         show(center('Connecting…', `Finding ${state.mac}.`))
-        state.channel = await connect(secret, 'invitation')
+        state.channel = await connect(secret)
         if (!state.channel) return unreachable(() => pair(secret))
         state.code = await code(secret, new Uint8Array(made.rawId))
         send({type: 'pair', name: deviceName, clientData: url(made.response.clientDataJSON), attestation: url(made.response.attestationObject), link: url(key)})
@@ -173,15 +176,15 @@
     show(center(state.mac === 'your Mac' ? 'Samantha' : state.mac, why || 'Your phone checks it’s you.', button('go', 'Continue') + '<span class="hint" id="hint"></span>'), {go: async () => {
       document.getElementById('go').disabled = true
       try {
-        const got = await asking(navigator.credentials.get({publicKey: {challenge: opening(), rpId: location.hostname, userVerification: 'required', extensions: {prf: {eval: {first: SALT}}}}}))
+        const got = await verified(opening())
         const key = prf(got)
         if (!key) return show(center('This browser can’t sign in', 'Samantha needs a key from your passkey, and this browser didn’t give one. Try Safari or Chrome.'))
         state.passkey = got.rawId
         show(center('Connecting…', `Finding ${state.mac}.`))
-        state.channel = await connect(key, 'phone')
+        state.channel = await connect(key)
         if (!state.channel) return unreachable(() => signIn())
         state.key = key
-        send({type: 'open', passkey: url(got.rawId), clientData: url(got.response.clientDataJSON), authenticatorData: url(got.response.authenticatorData), signature: url(got.response.signature)})
+        send({type: 'open', ...signed(got)})
       } catch {
         signIn('That didn’t work. Try again.')
       }
@@ -272,7 +275,7 @@
     })
     document.getElementById('ask').addEventListener('submit', event => {
       event.preventDefault()
-      const words = document.getElementById('words'), text = words.value.trim()
+      const text = words.value.trim()
       if (!text) return
       words.value = ''
       words.dispatchEvent(new Event('input'))
@@ -303,22 +306,18 @@
       settings(paneName)
     })
     for (const item of layer.querySelectorAll('[data-pane]')) item.addEventListener('click', () => settings(item.dataset.pane))
+    const change = (control, id, wanted) => {
+      control.setAttribute('aria-busy', 'true')
+      control.disabled = true
+      send({type: 'setting', name: id, text: wanted})
+      setTimeout(() => state.pane === pane && settings(pane), WAITING)
+    }
     for (const control of layer.querySelectorAll('[data-id]')) {
-      const change = wanted => {
-        control.setAttribute('aria-busy', 'true')
-        control.disabled = true
-        send({type: 'setting', name: control.dataset.id, text: wanted})
-        setTimeout(() => state.pane === pane && settings(pane), WAITING)
-      }
-      if (control.tagName === 'SELECT') control.addEventListener('change', () => change(control.value))
-      else control.addEventListener('click', () => change(control.getAttribute('aria-checked') === 'true' ? 'Off' : 'On'))
+      if (control.tagName === 'SELECT') control.addEventListener('change', () => change(control, control.dataset.id, control.value))
+      else control.addEventListener('click', () => change(control, control.dataset.id, control.getAttribute('aria-checked') === 'true' ? 'Off' : 'On'))
     }
     for (const button of layer.querySelectorAll('[data-list]')) button.addEventListener('click', () => {
-      if (!confirm(`${button.textContent} “${button.dataset.item}”?`)) return
-      button.setAttribute('aria-busy', 'true')
-      button.disabled = true
-      send({type: 'setting', name: button.dataset.list, text: button.dataset.item})
-      setTimeout(() => state.pane === pane && settings(pane), WAITING)
+      if (confirm(`${button.textContent} “${button.dataset.item}”?`)) change(button, button.dataset.list, button.dataset.item)
     })
     layer.querySelector('#back2')?.addEventListener('click', () => settings(paneName))
     layer.querySelector('#remote-off')?.addEventListener('click', () => {
@@ -329,22 +328,24 @@
     })
   }
 
+  const idOf = setting => html(`${setting.pane}/${setting.label}`)
+  const options = setting => (setting.options ?? []).map(option => `<option${option === setting.value ? ' selected' : ''}>${html(option)}</option>`).join('')
+
   function rows(pane) {
     const shown = state.settings.filter(setting => setting.pane === pane && !setting.group)
     const groups = [...new Set(state.settings.filter(setting => setting.pane === pane && setting.group).map(setting => setting.group))]
     if (!shown.length && !groups.length) return note(`Waiting for ${html(state.mac)}.`)
     const row = setting => {
-      const label = html(setting.label), id = html(`${setting.pane}/${setting.label}`), sub = html(setting.note ?? (setting.isAtMacOnly ? 'Only at the Mac' : ''))
+      const label = html(setting.label), id = idOf(setting), sub = html(setting.note ?? (setting.isAtMacOnly ? 'Only at the Mac' : ''))
       const off = setting.isDisabled || setting.isAtMacOnly ? ' disabled' : ''
       if (setting.kind === 'toggle') return r(label, sub, `<button class="sw" role="switch" aria-checked="${setting.value === 'On'}" aria-label="${label}" data-id="${id}"${off}></button>`)
       if (setting.kind === 'choice' || setting.kind === 'profile') {
-        const options = (setting.options ?? []).map(option => `<option${option === setting.value ? ' selected' : ''}>${html(option)}</option>`).join('')
-        return r(label, sub, `<select aria-label="${label}" data-id="${id}"${off}>${options}</select>`)
+        return r(label, sub, `<select aria-label="${label}" data-id="${id}"${off}>${options(setting)}</select>`)
       }
       return r(label, sub, setting.value === 'Allowed' ? ok('Allowed') : val(html(setting.value || 'Only at the Mac')))
     }
     const list = setting => {
-      const id = html(`${setting.pane}/${setting.label}`), items = setting.options ?? []
+      const id = idOf(setting), items = setting.options ?? []
       const item = name => r(html(name), '', `<button class="b" data-list="${id}" data-item="${html(name)}">${html(setting.action)}</button>`)
       return sh(html(setting.label)) + g(...(setting.note ? [r(html(setting.note), '', '')] : []), ...(items.length ? items.map(item) : [r('None', '', '')]))
     }
@@ -370,7 +371,7 @@
       const label = html(setting.label), was = html(setting.value), at = `data-field="${label}" data-was="${was}" aria-label="${label}"`
       if (setting.kind === 'paragraph') return `<div class="para"><span>${label}</span><textarea ${at} maxlength="2000" rows="6">${was}</textarea></div>`
       if (setting.kind === 'text') return r(label, html(setting.note ?? ''), `<input ${at} value="${was}" autocomplete="off">`)
-      if (setting.kind === 'choice') return r(label, '', `<select ${at}>${(setting.options ?? []).map(option => `<option${option === setting.value ? ' selected' : ''}>${html(option)}</option>`).join('')}</select>`)
+      if (setting.kind === 'choice') return r(label, '', `<select ${at}>${options(setting)}</select>`)
       return r(label, html(setting.note ?? ''), val(was))
     }
     return g(...fields.map(field)) + `<p class="sub" id="why">${html(state.mac)} makes the change in ${html(group)}’s editor, then saves it.</p><div class="acts"><button class="b" id="back2">Cancel</button><button class="b go" id="save">Save</button></div>`
@@ -526,8 +527,7 @@
 
   async function proof(message) {
     try {
-      const got = await asking(navigator.credentials.get({publicKey: {challenge: Link.unbase64(message.challenge), rpId: location.hostname, allowCredentials: state.passkey ? [{type: 'public-key', id: state.passkey}] : [], userVerification: 'required'}}))
-      return {type: 'answer', id: message.id, yes: true, passkey: url(got.rawId), clientData: url(got.response.clientDataJSON), authenticatorData: url(got.response.authenticatorData), signature: url(got.response.signature)}
+      return {type: 'answer', id: message.id, yes: true, ...signed(await verified(Link.unbase64(message.challenge), state.passkey))}
     } catch {
       return null
     }

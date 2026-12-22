@@ -50,7 +50,7 @@ enum MenuBarBench {
             autoreleasepool {
                 let start = ContinuousClock.now
                 layer.contents = MenuBarIcon.bitmap(look, accent, isDark: false, at: Double(frame) / 30, level: 0.6)
-                return Double((ContinuousClock.now - start).components.attoseconds) / 1e15
+                return start.millisecondsToNow
             }
         }
         let first = FrameTimes.mean(times.dropFirst(100).prefix(1_000)), last = FrameTimes.mean(times.suffix(1_000)), growth = FrameTimes.residentMegabytes() - before

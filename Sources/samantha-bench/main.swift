@@ -80,7 +80,7 @@ From the signed developer tool, `make bench-app`. It reads the key saved in Sama
   requests [--show all]                                        how the gate reads every request spoken in your own history
   seal      [--runs 100] [--wait SECONDS]                       seal and open with this Mac's security chip, on a key of its own. --wait tries every 2 s, to lock the Mac meanwhile
   signin    [--runs 1000]                                       forged, replayed, broken and oversized answers to a phone's sign-in
-  remote    [--runs 3] [--sandbox none|client|server] [--idle SECONDS] [--page] [--drops N] [--shots FOLDER]
+  remote    [--runs 3] [--sandbox client|none] [--idle SECONDS] [--page] [--drops N] [--shots FOLDER]
                                                                 the link to the phone, with headless Chrome as the phone. --page runs the phone page.
                                                                 It needs samantha-remote beside it, so run it from .build, in the repo root
   cover     [--runs 3] [--pictures 50] [--shots FOLDER]         covers the screens, and checks what her pictures show and which keys get through

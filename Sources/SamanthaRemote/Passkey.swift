@@ -56,7 +56,7 @@ public struct Passkey: Codable, Equatable, Sendable {
             let idLength = Int(bytes[53]) << 8 | Int(bytes[54])
             guard idLength > 0, idLength <= 1_023, bytes.count > 55 + idLength else { throw .broken }
             let id = Data(bytes[55..<55 + idLength])
-            guard let (key, _) = try? CBOR.decodeFirst(bytes[(55 + idLength)...]) else { throw .broken }
+            guard let key = try? CBOR.decodeFirst(bytes[(55 + idLength)...]) else { throw .broken }
             guard key[1]?.int == 2, key[3]?.int == -7, key[-1]?.int == 1, let x = key[-2]?.data, let y = key[-3]?.data, x.count == 32, y.count == 32 else { throw .notES256 }
             let point = Data([4]) + x + y
             guard (try? P256.Signing.PublicKey(x963Representation: point)) != nil else { throw .wrongKey }

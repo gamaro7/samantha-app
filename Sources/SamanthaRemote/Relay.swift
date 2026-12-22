@@ -1,6 +1,12 @@
 import Foundation
 
 public enum HelperWire {
+    public static func line(_ value: some Encodable) -> Data? {
+        guard var line = try? JSONEncoder().encode(value) else { return nil }
+        line.append(0x0A)
+        return line
+    }
+
     public struct Room: Codable, Equatable, Sendable {
         public let room: String
         public let key: String
@@ -56,7 +62,7 @@ public enum HelperWire {
         public init(link: String) { self.link = link }
     }
 
-    public struct Status: Codable, Equatable, Sendable { public let services: Int, refused: Int, links: Int }
+    public struct Status: Codable, Equatable, Sendable { public let services: Int, refused: Int }
 
     public struct Event: Codable, Equatable, Sendable {
         public var ready: Bool?

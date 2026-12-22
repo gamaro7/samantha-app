@@ -716,9 +716,7 @@ enum EndToEnd {
                     check("the open menu takes over from the drop", before != nil && drawnPill() == nil, "\(String(describing: before)), then \(String(describing: drawnPill()))")
                     let source = CGEventSource(stateID: .hidSystemState)
                     for type in [CGEventType.leftMouseDown, .leftMouseUp] {
-                        let event = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: middle(dismiss), mouseButton: .left)
-                        event?.setIntegerValueField(.eventSourceUserData, value: OwnInput.mark)
-                        event?.post(tap: .cghidEventTap)
+                        OwnInput.post(CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: middle(dismiss), mouseButton: .left))
                         try await Task.sleep(for: .milliseconds(80))
                     }
                     try await Task.sleep(for: .milliseconds(400))

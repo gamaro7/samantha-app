@@ -1,5 +1,4 @@
 import AppKit
-import SamanthaControl
 import SamanthaCore
 import SwiftUI
 

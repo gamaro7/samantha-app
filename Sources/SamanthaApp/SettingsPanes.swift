@@ -18,10 +18,8 @@ struct GeneralPane: View {
                 Picker(selection: $preferences.values.shortcut) {
                     ForEach(Shortcut.Keys.allCases, id: \.self) { Text($0.name).tag($0) }
                 } label: {
-                    let row = PhoneSetting.shortcut(preferences.values.shortcut, isTaken: model.problem == .shortcutTaken)
-                    Text(row.label)
-                    Text(row.note ?? "")
-                        .foregroundStyle(model.problem == .shortcutTaken ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
+                    let isTaken = model.problem == .shortcutTaken
+                    rowTitle(.shortcut(preferences.values.shortcut, isTaken: isTaken), isProblem: isTaken)
                 }
                 LoginToggle()
                 Toggle(isOn: $preferences.values.hasChimes) { rowTitle(.chimes(preferences.values.hasChimes, she)) }
@@ -71,9 +69,7 @@ struct LoginToggle: View {
 
     var body: some View {
         Toggle(isOn: Binding { isOn } set: { set($0) }) {
-            let row = PhoneSetting.openAtLogin(isOn, problem: problem)
-            Text(row.label)
-            Text(row.note ?? "").foregroundStyle(problem == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
+            rowTitle(.openAtLogin(isOn, problem: problem), isProblem: problem != nil)
         }
     }
 

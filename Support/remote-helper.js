@@ -12,12 +12,12 @@ const Mac = (() => {
     }
   })`
   let number = 0, hearing = null, context = null, turns = 0
-  const signals = new Link.Signals(() => {})
+  const signals = new Link.Signals()
   new Link.Door(signals, (room, channel) => {
     const link = String(++number)
     links.set(link, channel)
     channel.onText = text => out({heard: {link, text}})
-    channel.onBytes = (kind, bytes) => out({bytes: {link, kind, data: Link.base64(bytes)}})
+    channel.onBytes = () => out({bytes: {link}})
     channel.onClose = () => {
       if (hearing?.link === link) hear(link, false)
       if (links.delete(link)) out({closed: {link}})
@@ -71,6 +71,6 @@ const Mac = (() => {
       channel.close()
       out({closed: {link}})
     },
-    status() { out({status: {services: signals.connected, refused: signals.refused, links: links.size}}) },
+    status() { out({status: {services: signals.connected, refused: signals.refused}}) },
   }
 })()

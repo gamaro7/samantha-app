@@ -1,4 +1,5 @@
 import Foundation
+import SamanthaCore
 import SwiftUI
 
 @MainActor
@@ -8,8 +9,7 @@ enum FrameTimes {
         renderer.scale = 2
         let clock = ContinuousClock(), start = clock.now
         _ = renderer.cgImage
-        let spent = (clock.now - start).components
-        return Double(spent.seconds) * 1_000 + Double(spent.attoseconds) / 1e15
+        return (clock.now - start).milliseconds
     }
 
     static func withEveryCoreBusy<T>(_ work: () throws -> T) rethrows -> T {

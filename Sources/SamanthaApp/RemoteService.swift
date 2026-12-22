@@ -55,7 +55,7 @@ final class RemoteService {
     @ObservationIgnored private var startedAt = ContinuousClock.now
     @ObservationIgnored private let sealer = Sealer()
     @ObservationIgnored let password = MacPassword()
-    @ObservationIgnored private let log = Logger(subsystem: Samantha.identifier, category: "remote")
+    @ObservationIgnored private let log = Logger.samantha("remote")
 
     init() { devices = Self.signIn()?.devices ?? [] }
 
@@ -229,8 +229,7 @@ final class RemoteService {
     private func listen() { apply([.rooms]) }
 
     private func send(_ command: HelperWire.Command) {
-        guard var line = try? JSONEncoder().encode(command) else { return }
-        line.append(0x0A)
+        guard let line = HelperWire.line(command) else { return }
         try? input?.write(contentsOf: line)
     }
 
@@ -248,13 +247,11 @@ final class RemoteService {
             case .offered(let pending):
                 pairing = .confirming(name: pending.name, code: pending.code)
                 showPane()
-            case .paired: devices = visits?.signIn.devices ?? devices
             case .visit(let device):
                 visitor = device
                 phoneChanged(visits?.signIn.devices.first { $0.id == device }?.name ?? "A phone")
                 (mirror, sentSettings, askedToUnlock) = (PhoneMirror(), nil, nil)
                 followLock()
-                if let phones = visits?.phones { tell(phones) }
                 refreshSettings()
                 if let status = status() { follow(status) }
             case .left(let device):
@@ -302,15 +299,17 @@ final class RemoteService {
     private func tell(_ message: PhoneMessage) { apply(visits?.tell(message) ?? []) }
 
     private func change(_ id: String, to wanted: String) async {
-        guard let words = await settings().first(where: { $0.id == id })?.request(wanted) else { return }
-        echo(words)
-        fromPhone(words)
+        if let words = await settings().first(where: { $0.id == id })?.request(wanted) { chosen(words) }
     }
 
     private func edit(_ group: String, _ fields: [String: String]) async {
         let rows = await settings().filter { $0.group == group }
         let changes = fields.sorted { $0.key < $1.key }.compactMap { label, wanted in rows.first { $0.label == label }.map { ($0, wanted) } }
         guard changes.count == fields.count, let words = PhoneSetting.edit(group, changes) else { return }
+        chosen(words)
+    }
+
+    private func chosen(_ words: String) {
         echo(words)
         fromPhone(words)
     }
@@ -352,14 +351,15 @@ final class RemoteService {
         return try? await ScreenCapture.picture(hidden: hidden())
     }
 
-    private func showScreen() async {
-        guard let jpeg = await picture() else { return }
+    @discardableResult
+    private func showScreen() async -> Data? {
+        guard let jpeg = await picture() else { return nil }
         apply(visits?.show(jpeg) ?? [])
+        return jpeg
     }
 
     private func ask(_ question: Question, _ number: Int) async {
-        let jpeg = await picture()
-        if let jpeg { apply(visits?.show(jpeg) ?? []) }
+        let jpeg = await showScreen()
         let words = [question.text, question.detail ?? "", question.no, question.yes].joined(separator: "\n")
         let step = Data(SHA256.hash(data: Data(words.utf8) + (jpeg ?? Data())))
         let id = UUID().uuidString

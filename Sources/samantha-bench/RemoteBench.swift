@@ -19,8 +19,8 @@ enum RemoteBench {
         let folder = FileManager.default.temporaryDirectory.appending(path: "samantha-remote-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
-        let sandbox = options.string("sandbox", "none")
-        let helperFile = try sandboxed(built, as: sandbox, in: folder)
+        let sandbox = options.string("sandbox", "client")
+        let helperFile = try sandbox == "none" ? built : sandboxed(built, with: repo.appending(path: "Support/Remote.entitlements"), in: folder)
         if options.string("page", "") == "true" { return try await page(helperFile, script: script, folder: folder, repo: repo, runs: options.int("runs", 3), drops: options.int("drops", 1), shots: options.string("shots", "")) }
         var failures = 0
         for round in (0..<options.int("runs", 3)).map({ $0 + 1 }) {
@@ -294,15 +294,9 @@ enum RemoteBench {
         report("remote page", failures == 0, "\(failures) rounds failed")
     }
 
-    private static func sandboxed(_ built: URL, as kind: String, in folder: URL) throws -> URL {
-        guard kind != "none" else { return built }
-        let copy = folder.appending(path: "samantha-remote"), entitlements = folder.appending(path: "remote.entitlements")
+    private static func sandboxed(_ built: URL, with entitlements: URL, in folder: URL) throws -> URL {
+        let copy = folder.appending(path: "samantha-remote")
         try FileManager.default.copyItem(at: built, to: copy)
-        let server = kind == "server" ? "<key>com.apple.security.network.server</key><true/>" : ""
-        try """
-            <?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-            <plist version="1.0"><dict><key>com.apple.security.app-sandbox</key><true/><key>com.apple.security.network.client</key><true/>\(server)</dict></plist>
-            """.write(to: entitlements, atomically: true, encoding: .utf8)
         let sign = Process()
         sign.executableURL = URL(fileURLWithPath: "/usr/bin/codesign")
         sign.arguments = ["--force", "--sign", "-", "--entitlements", entitlements.path, copy.path]
@@ -364,7 +358,7 @@ enum RemoteBench {
         const KEY = Link.unbase64('\(key.base64EncodedString())')
         const phone = {
           async start() {
-            this.signals = new Link.Signals(() => {})
+            this.signals = new Link.Signals()
             this.room = await Link.Room.of(KEY, 'test')
             this.signals.add(this.room)
             for (let i = 0; i < 100 && !this.signals.connected; i++) await Link.pause(100)
@@ -424,7 +418,6 @@ enum RemoteBench {
 
 private final class HelperProcess: @unchecked Sendable {
     private let process = Process(), input = Pipe(), output = Pipe()
-    private let encoder = JSONEncoder()
     private var iterator: AsyncStream<HelperWire.Event>.Iterator
     var pid: Int32 { process.processIdentifier }
     var isRunning: Bool { process.isRunning }
@@ -447,9 +440,8 @@ private final class HelperProcess: @unchecked Sendable {
     }
 
     func send(_ command: HelperWire.Command) {
-        guard var data = try? encoder.encode(command) else { return }
-        data.append(0x0A)
-        try? input.fileHandleForWriting.write(contentsOf: data)
+        guard let line = HelperWire.line(command) else { return }
+        try? input.fileHandleForWriting.write(contentsOf: line)
     }
 
     @discardableResult

@@ -12,9 +12,9 @@ indirect enum CBOR: Hashable, Sendable {
         return item
     }
 
-    static func decodeFirst(_ bytes: ArraySlice<UInt8>) throws -> (CBOR, length: Int) {
+    static func decodeFirst(_ bytes: ArraySlice<UInt8>) throws -> CBOR {
         var reader = Reader(bytes: Array(bytes))
-        return (try reader.item(depth: 0), reader.at)
+        return try reader.item(depth: 0)
     }
 
     subscript(_ key: Int) -> CBOR? {

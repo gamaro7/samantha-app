@@ -415,7 +415,7 @@ public actor Session {
         }
     }
 
-    private func take(_ text: String, isTyped: Bool = false, isForHer: Bool, from place: UserRequest.Place = .mac) async {
+    private func take(_ text: String, isTyped: Bool = false, isForHer: Bool, from place: UserRequest.Place) async {
         let isAnswer = answers(text)
         status.notice = nil
         status.heard = LiveText(final: text)
@@ -660,7 +660,7 @@ public actor Session {
         await start(work)
     }
 
-    private func answered(_ text: String, byHand: Bool, isTyped: Bool = false, from place: UserRequest.Place = .mac) async {
+    private func answered(_ text: String, byHand: Bool, isTyped: Bool = false, from place: UserRequest.Place) async {
         let text = WakePhrase(status.profile).withoutName(text)
         let words = Words.normalized(text)
         guard !words.isEmpty else { return }
@@ -785,7 +785,7 @@ public actor Session {
         Task { [brain] in try? await brain.prepare(instructions: instructions, tools: tools) }
     }
 
-    private func ask(_ text: String, isTyped: Bool, isAnswer: Bool, from place: UserRequest.Place = .mac) async {
+    private func ask(_ text: String, isTyped: Bool, isAnswer: Bool, from place: UserRequest.Place) async {
         var next = Work(request: UserRequest(text, from: place), limits: limits)
         if let work, work.news.isEmpty, !isTyped, status.state == .thinking, reply?.heard.isEmpty == true, work.steps.isEmpty {
             next.request = UserRequest(work.request.said + " " + text, from: work.request.place)
