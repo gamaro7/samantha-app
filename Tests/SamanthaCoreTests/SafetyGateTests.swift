@@ -664,7 +664,9 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
             for place in [UserRequest.Place.mac, .phone] {
                 var c = context(.ai, "Pair my device, press Pair", app: "Samantha")
                 (c.isOwn, c.window, c.place) = (true, window, place)
-                guard case .refuse = press(button("Pair"), c) else { Issue.record("Pair in \(window) from \(place)"); continue }
+                for label in ["Pair", "Copy link"] {
+                    guard case .refuse = press(button(label), c) else { Issue.record("\(label) in \(window) from \(place)"); continue }
+                }
             }
             var phone = context(.ai, "Pair my device", app: "Samantha")
             (phone.isOwn, phone.window, phone.place) = (true, window, .phone)
@@ -677,6 +679,9 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         var said = context(.user, "Click Pair", app: "Samantha")
         (said.isOwn, said.window) = (true, "Remote")
         #expect(press(button("Pair"), said) == .allow)
+        #expect(press(button("Copy link"), said) == .allow)
+        said.place = .phone
+        #expect(press(button("Copy link"), said) == .refuse("that can only be changed at the Mac"))
     }
 
     @Test func fromThePhoneTheWorstAndCommandsNeedFaceID() {

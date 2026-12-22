@@ -118,6 +118,7 @@ private struct Scan: View {
     let link: URL
     let until: Date
     let cancel: () -> Void
+    @State private var isCopied = false
 
     var body: some View {
         HStack(spacing: 20) {
@@ -127,14 +128,25 @@ private struct Scan: View {
             }
             VStack(alignment: .leading, spacing: 8) {
                 Text("Scan with your device’s camera").font(.headline)
-                Text("Works once, for 2 minutes").foregroundStyle(.secondary)
+                Text("Or open the link on it. Works once, for 2 minutes").foregroundStyle(.secondary)
                 TimelineView(.periodic(from: .now, by: 1)) { context in
                     ProgressView(value: max(0, until.timeIntervalSince(context.date)), total: SignIn.invitationLife)
                 }
-                Button("Cancel", action: cancel)
+                HStack {
+                    Button(isCopied ? "Link copied" : "Copy link", action: copy)
+                    Button("Cancel", action: cancel)
+                }
             }
         }
         .padding(.vertical, 6)
+    }
+
+    private func copy() {
+        let board = NSPasteboard.general
+        board.clearContents()
+        board.setString(link.absoluteString, forType: .string)
+        board.setString("", forType: .init("org.nspasteboard.ConcealedType"))
+        isCopied = true
     }
 
     private static func code(_ text: String) -> NSImage? {

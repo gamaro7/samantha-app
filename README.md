@@ -262,7 +262,7 @@ She sends only when you say send, tell, message, text or reply, so “Write in C
 
 Remote is off until you turn it on in setup or in Settings, **Remote**. Turning it on asks for Touch ID or the Mac's password, and then for the Mac's password, so that your device can unlock the Mac. macOS then asks if Samantha may find devices on local networks. Click **Allow**: without it, a device on the same network as the Mac can't connect.
 
-1. Scan the code with the device's camera. It works once, for 2 minutes. The first time it shows by itself; later, click **Pair a device…**, which asks for Touch ID or the Mac's password.
+1. Scan the code with the device's camera, or click **Copy link** and open the link on the device, as on another computer. It works once, for 2 minutes. The first time it shows by itself; later, click **Pair a device…**, which asks for Touch ID or the Mac's password.
 2. The device makes a passkey for this Mac and shows a 4-digit number. Click **Pair** at the Mac only if the Mac shows the same number.
 3. From then on, open the page on the device and sign in with Face ID or the device's screen lock. It signs out after 10 minutes without use. One device at a time: when another signs in, the first is signed out.
 
