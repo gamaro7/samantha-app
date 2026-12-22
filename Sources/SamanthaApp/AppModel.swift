@@ -152,6 +152,7 @@ package final class AppModel {
         remote.turnOff = { [weak self] in self?.preferences.values.isRemoteOn = false }
         remote.showPane = { [weak self] in self?.openSettings(.remote) }
         remote.phoneChanged = { [weak self] name in self?.phone = name.map { Pill.phone($0, since: .now) } }
+        remote.settings = { [weak self] in self?.phoneSettings ?? [] }
     }
 
     private func preferencesChanged(from old: Preferences.Values) {
@@ -163,6 +164,7 @@ package final class AppModel {
             if keys?.use(new.shortcut) == false { problem = .shortcutTaken } else if problem == .shortcutTaken { problem = nil }
             monitor?.hers = new.shortcut.press
         }
+        remote.refreshSettings()
         if (new.pillPlace, new.pillSize, new.isMenuBarOnly) != (old.pillPlace, old.pillSize, old.isMenuBarOnly) { show(Pill(.speaking, "I’ll be here"), for: .seconds(3)) }
         guard let parts else { return }
         let habits = preferences.habits(profiles)
@@ -285,7 +287,10 @@ package final class AppModel {
             status = new
             remote.follow(new)
             if new.state != old.state { log.notice("Now \(String(describing: new.state), privacy: .public)") }
-            if new.profile != old.profile { UserDefaults.standard.set(new.profile.id, forKey: "profile") }
+            if new.profile != old.profile {
+                UserDefaults.standard.set(new.profile.id, forKey: "profile")
+                remote.refreshSettings()
+            }
             if new.state == .asleep, old.state != .asleep, isCalled {
                 isCalled = false
                 if !preferences.values.wakesByName { Task { await updateMicrophone() } }

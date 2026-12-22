@@ -1,5 +1,6 @@
 import AppKit
 import SamanthaBrain
+import SamanthaRemote
 import SwiftUI
 
 struct AIPane: View {
@@ -15,29 +16,18 @@ struct AIPane: View {
             }
             Section {
                 Picker(selection: Binding { ai.connection?.isSmart ?? false } set: { ai.setSmart($0) }) {
-                    Text("Fast").tag(false)
-                    Text("Smart").tag(true)
-                } label: {
-                    Text("Fast or smart")
-                    Text("Moves to Smart by itself after two failed tries")
-                }
+                    ForEach(PhoneSetting.thinking, id: \.0) { Text($0.1).tag($0.0) }
+                } label: { rowTitle(.fastOrSmart(ai.connection)) }
                 .disabled(ai.connection == nil)
-                LabeledContent("Used today") { Text("\(spent.tokens) tokens") }
+                let used = PhoneSetting.usedToday(spent.tokens)
+                LabeledContent(used.label) { Text(used.value) }
                 Picker(selection: Binding { spent.limit ?? 0 } set: { spent.limit = $0 == 0 ? nil : $0 }) {
-                    Text("Off").tag(0)
-                    ForEach(limits, id: \.self) { Text("\($0) tokens").tag($0) }
-                } label: {
-                    Text("Daily limit")
-                    Text("Instant commands still work when it is reached")
-                }
+                    Text(PhoneSetting.noLimit).tag(0)
+                    ForEach(PhoneSetting.dailyLimits(around: spent.limit), id: \.self) { Text(PhoneSetting.tokens($0)).tag($0) }
+                } label: { rowTitle(.dailyLimit(spent.limit)) }
             }
         }
         .formStyle(.grouped)
-    }
-
-    private var limits: [Int] {
-        let usual = [100_000, 250_000, 500_000, 1_000_000, 2_500_000]
-        return spent.limit.map { usual.contains($0) ? usual : (usual + [$0]).sorted() } ?? usual
     }
 }
 

@@ -13,7 +13,7 @@ private let site = "example.github.io", origin = "https://example.github.io"
     private var sealer: Sealer { Sealer(file: folder.appending(path: "Seal"), chip: .software) }
     private let link = Data((0..<32).map { _ in UInt8.random(in: 0...255) })
 
-    private func text(_ message: PhoneMessage) -> String { String(decoding: try! JSONEncoder().encode(message), as: UTF8.self) }
+    private func text(_ message: PhoneMessage) -> String { message.json }
 
     private func signed(_ type: PhoneMessage.Kind, _ answer: (clientData: Data, authenticatorData: Data, signature: Data), by phone: SoftPasskey, id: String? = nil, yes: Bool? = nil) -> String {
         var message = PhoneMessage(type, id: id, yes: yes)
@@ -116,6 +116,16 @@ private let site = "example.github.io", origin = "https://example.github.io"
         guard case .send(_, let plain) = visits.ask("Send this to Amy?", about: step, faceID: false).first, let third = plain.id else { throw SignIn.Problem.unknownChallenge }
         #expect(plain.challenge == nil)
         #expect(visits.heard("9", text(PhoneMessage(.answer, id: third, yes: true))) == [.answer(third, yes: true, faceID: false)])
+    }
+
+    @Test func aSignedInPhoneAsksForASettingByItsName() throws {
+        var visits = Visits(signIn: SignIn(origin: origin, site: site), version: "1.6.0", mac: "MacBook Pro")
+        var phone = SoftPasskey(site: site, origin: origin)
+        let device = try paired(&visits, phone)
+        _ = opened(&visits, device, &phone, as: "3")
+        #expect(visits.heard("3", text(PhoneMessage(.setting, text: "Off", name: "General/Chimes"))) == [.setting("General/Chimes", "Off")])
+        #expect(visits.heard("3", text(PhoneMessage(.setting, text: "Off"))).isEmpty)
+        #expect(visits.phones.devices?.map(\.name) == ["Safari on iPhone"] && visits.phones.devices?.first?.here == true)
     }
 
     @Test func aQuestionCarriesItsDetailAndItsOwnButtons() throws {

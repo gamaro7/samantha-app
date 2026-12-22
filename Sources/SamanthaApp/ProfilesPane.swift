@@ -1,5 +1,6 @@
 import AppKit
 import SamanthaCore
+import SamanthaRemote
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -31,10 +32,7 @@ struct ProfilesPane: View {
             }
             if let problem { Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
             Section {
-                Toggle(isOn: $preferences.values.everyoneAnswers) {
-                    Text("Let more than one answer")
-                    Text("Each answers to its own name. This can wake them by mistake more often")
-                }
+                Toggle(isOn: $preferences.values.everyoneAnswers) { rowTitle(.moreThanOne(preferences.values.everyoneAnswers)) }
             }
         }
         .formStyle(.grouped)

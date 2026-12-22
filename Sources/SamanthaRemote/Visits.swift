@@ -4,8 +4,8 @@ import SamanthaCore
 
 public struct PhoneMessage: Codable, Equatable, Sendable {
     public enum Kind: String, Codable, Sendable {
-        case pair, open, ask, answer, stop, skip, screen, signOut, remoteOff, forget
-        case hello, offered, paired, declined, signedIn, signedOut, state, said, question, devices, problem
+        case pair, open, ask, answer, stop, skip, screen, signOut, remoteOff, forget, setting
+        case hello, offered, paired, declined, signedIn, signedOut, state, said, question, devices, problem, settings
     }
 
     public var type: Kind
@@ -26,6 +26,7 @@ public struct PhoneMessage: Codable, Equatable, Sendable {
     public var signature: String?
     public var link: String?
     public var devices: [Device]?
+    public var settings: [PhoneSetting]?
 
     public struct Device: Codable, Equatable, Sendable {
         public let id: String, name: String, lastUsed: Date, here: Bool
@@ -33,6 +34,12 @@ public struct PhoneMessage: Codable, Equatable, Sendable {
 
     public init(_ type: Kind, text: String? = nil, name: String? = nil, id: String? = nil, yes: Bool? = nil, on: Bool? = nil, faceID: Bool? = nil, version: String? = nil, challenge: String? = nil) {
         (self.type, self.text, self.name, self.id, self.yes, self.on, self.faceID, self.version, self.challenge) = (type, text, name, id, yes, on, faceID, version, challenge)
+    }
+
+    public var json: String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        return String(decoding: (try? encoder.encode(self)) ?? Data(), as: UTF8.self)
     }
 
     var answer: (passkey: Data, clientData: Data, authenticatorData: Data, signature: Data)? {
@@ -59,6 +66,7 @@ public struct Visits: Sendable {
         case answer(String, yes: Bool, faceID: Bool)
         case stop, skip, remoteOff
         case screen(Bool)
+        case setting(String, String)
     }
 
     public static let invitationRoom = "invitation"
@@ -94,7 +102,7 @@ public struct Visits: Sendable {
 
     package func command(for effect: Effect, sealer: Sealer) -> HelperWire.Command? {
         switch effect {
-        case .send(let link, let message): .init(send: .init(link: link, text: String(decoding: (try? JSONEncoder().encode(message)) ?? Data(), as: UTF8.self)))
+        case .send(let link, let message): .init(send: .init(link: link, text: message.json))
         case .picture(let link, let jpeg): .init(send: .init(link: link, kind: HelperWire.Message.picture, data: jpeg))
         case .close(let link): .init(close: link)
         case .trust(let link): .init(trust: link)
@@ -131,6 +139,9 @@ public struct Visits: Sendable {
             signIn.signOut(device)
             return [.close(link)] + closed(link)
         case .remoteOff: return [.remoteOff]
+        case .setting:
+            guard let name = message.name, let wanted = message.text else { return [] }
+            return [.setting(String(name.prefix(200)), String(wanted.prefix(200)))]
         case .forget:
             guard let id = message.id.flatMap(UUID.init(uuidString:)) else { return [] }
             return forget(id)
@@ -183,6 +194,12 @@ public struct Visits: Sendable {
     }
 
     public func tell(_ message: PhoneMessage) -> [Effect] { visit.map { [.send($0, message)] } ?? [] }
+
+    public var phones: PhoneMessage {
+        var message = PhoneMessage(.devices)
+        message.devices = signIn.devices.map { .init(id: $0.id.uuidString, name: $0.name, lastUsed: $0.lastUsed, here: $0.id == visitor) }
+        return message
+    }
 
     public func show(_ picture: Data) -> [Effect] { visit.map { [.picture($0, picture)] } ?? [] }
 

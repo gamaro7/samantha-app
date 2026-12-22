@@ -1,6 +1,7 @@
 import AppKit
 import SamanthaControl
 import SamanthaCore
+import SamanthaRemote
 import SamanthaSpeech
 import ServiceManagement
 import SwiftUI
@@ -9,6 +10,7 @@ import UniformTypeIdentifiers
 struct GeneralPane: View {
     let model: AppModel
     @Bindable var preferences: Preferences
+    private var she: String { model.status.profile.pronouns.subject }
 
     var body: some View {
         Form {
@@ -16,30 +18,22 @@ struct GeneralPane: View {
                 Picker(selection: $preferences.values.shortcut) {
                     ForEach(Shortcut.Keys.allCases, id: \.self) { Text($0.name).tag($0) }
                 } label: {
-                    Text("Shortcut")
-                    Text(model.problem == .shortcutTaken ? "macOS or another app uses these keys. Choose others." : "Tap to talk, hold to push to talk, tap twice to type")
+                    let row = PhoneSetting.shortcut(preferences.values.shortcut, isTaken: model.problem == .shortcutTaken)
+                    Text(row.label)
+                    Text(row.note ?? "")
                         .foregroundStyle(model.problem == .shortcutTaken ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
                 }
                 LoginToggle()
-                Toggle(isOn: $preferences.values.hasChimes) {
-                    Text("Chimes")
-                    Text("When \(model.status.profile.pronouns.subject) wakes, sleeps, asks or is stopped")
-                }
+                Toggle(isOn: $preferences.values.hasChimes) { rowTitle(.chimes(preferences.values.hasChimes, she)) }
             }
             Section("Pill") {
                 ScreenPreview(profile: model.status.profile, layout: preferences.values).listRowInsets(.init(top: 7, leading: 7, bottom: 7, trailing: 7))
-                Toggle(isOn: $preferences.values.isMenuBarOnly) {
-                    Text("Menu bar only")
-                    Text("No pill. The icon moves, and a click shows the words")
-                }
+                Toggle(isOn: $preferences.values.isMenuBarOnly) { rowTitle(.menuBarOnly(preferences.values.isMenuBarOnly)) }
                 Picker(selection: $preferences.values.pillPlace) {
                     ForEach(PillPlace.allCases, id: \.self) { Text($0.name).tag($0) }
-                } label: {
-                    Text("Position")
-                    Text("Where \(model.status.profile.pronouns.subject) shows on the screen you are using")
-                }
+                } label: { rowTitle(.position(preferences.values, she)) }
                 .disabled(preferences.values.isMenuBarOnly)
-                Picker("Size", selection: $preferences.values.pillSize) {
+                Picker(PhoneSetting.size(preferences.values).label, selection: $preferences.values.pillSize) {
                     ForEach(PillSize.allCases, id: \.self) { Text($0.name).tag($0) }
                 }
                 .disabled(preferences.values.isMenuBarOnly)
@@ -77,8 +71,9 @@ struct LoginToggle: View {
 
     var body: some View {
         Toggle(isOn: Binding { isOn } set: { set($0) }) {
-            Text("Open at login")
-            Text(problem ?? "Starts again after you restart the Mac").foregroundStyle(problem == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
+            let row = PhoneSetting.openAtLogin(isOn, problem: problem)
+            Text(row.label)
+            Text(row.note ?? "").foregroundStyle(problem == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
         }
     }
 
@@ -107,24 +102,14 @@ struct VoicePane: View {
     var body: some View {
         Form {
             Section {
-                Toggle(isOn: $preferences.values.wakesByName) {
-                    Text("Wake phrase")
-                    Text(preferences.values.wakesByName ? "Listens for “\(model.status.profile.wakePhrase)” on this Mac only" : "The microphone is off until you use the shortcut")
-                }
+                Toggle(isOn: $preferences.values.wakesByName) { rowTitle(.wakePhrase(preferences.values.wakesByName, model.status.profile.wakePhrase)) }
                 Picker(selection: $preferences.values.minutesAwake) {
-                    ForEach([1, 5, 30], id: \.self) { Text($0 == 1 ? "1 minute" : "\($0) minutes").tag($0) }
-                } label: {
-                    Text("Stay awake for")
-                    Text("After you stop talking. Say “\(model.status.profile.goodbye)” to end sooner")
-                }
-                Toggle(isOn: $preferences.values.mayBeInterrupted) {
-                    Text("Interrupt by talking")
-                    Text(preferences.values.mayBeInterrupted ? "Talk over \(her) and \(she) goes quiet" : "Only “stop”, \(model.status.profile.name) and the shortcut end what \(she) says")
-                }
+                    ForEach(PhoneSetting.awake, id: \.0) { Text($0.1).tag($0.0) }
+                } label: { rowTitle(.stayAwake(preferences.values.minutesAwake, goodbye: model.status.profile.goodbye)) }
+                Toggle(isOn: $preferences.values.mayBeInterrupted) { rowTitle(.interrupt(preferences.values.mayBeInterrupted, model.status.profile)) }
             }
             Section {
-                LabeledContent("Microphone", value: AudioEngine.microphoneName ?? "None")
-                LabeledContent("Speaker", value: AudioEngine.speakerName ?? "None")
+                ForEach([PhoneSetting.microphone, .speaker], id: \.id) { LabeledContent($0.label, value: $0.value) }
                 LabeledContent {
                     Button("Sound Settings…") { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Sound-Settings.extension")!) }
                 } label: { Text("Follows the devices macOS uses, also when they change").foregroundStyle(.secondary) }
@@ -176,53 +161,36 @@ struct ControlPane: View {
     let pronouns: Pronouns
     @State private var isAdding = false
 
-    private var apps: [String] {
+    private var apps: [String] { Self.apps(preferences.values) }
+    private var she: String { pronouns.subject }
+
+    static func apps(_ values: Preferences.Values) -> [String] {
         let open = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && $0.processIdentifier != getpid() }
             .compactMap { $0.bundleURL?.deletingPathExtension().lastPathComponent }
-        return Set(open + [preferences.values.rules.onlyApp, preferences.values.writesIn].compactMap { $0 }).sorted()
+        return Set(open + [values.rules.onlyApp, values.writesIn].compactMap { $0 }).sorted()
     }
 
     var body: some View {
         Form {
             Section {
                 Picker(selection: $preferences.values.rules.asksEveryTime) {
-                    Text("Risky actions").tag(false)
-                    Text("Every action").tag(true)
-                } label: {
-                    Text("Ask before")
-                    Text("Deleting, paying and passwords always ask, and need a click")
-                }
+                    ForEach(PhoneSetting.asking, id: \.0) { Text($0.1).tag($0.0) }
+                } label: { rowTitle(.askBefore(preferences.values.rules.asksEveryTime)) }
                 Picker(selection: $preferences.values.rules.onlyApp) {
-                    Text("Any app").tag(String?.none)
+                    Text(PhoneSetting.anyApp).tag(String?.none)
                     ForEach(apps, id: \.self) { Text($0).tag(String?.some($0)) }
-                } label: {
-                    Text("Work in")
-                    Text("With one app chosen, \(pronouns.subject) does nothing in the others")
-                }
+                } label: { rowTitle(.workIn(preferences.values.rules.onlyApp, apps: apps, she)) }
                 Picker(selection: $preferences.values.rules.isSlow) {
-                    Text("Normal").tag(false)
-                    Text("Slow").tag(true)
-                } label: {
-                    Text("Pace")
-                    Text("Slow shows each place for a moment before \(pronouns.subject) acts there")
-                }
+                    ForEach(PhoneSetting.paces, id: \.0) { Text($0.1).tag($0.0) }
+                } label: { rowTitle(.pace(preferences.values.rules.isSlow, she)) }
                 Picker(selection: $preferences.values.writesIn) {
-                    Text("The app you name").tag(String?.none)
+                    Text(PhoneSetting.namedApp).tag(String?.none)
                     ForEach(apps, id: \.self) { Text($0).tag(String?.some($0)) }
-                } label: {
-                    Text("Write messages in")
-                    Text("With one app chosen, you don’t have to name it")
-                }
-                Toggle(isOn: $preferences.values.rules.goesBack) {
-                    Text("Return to your app")
-                    Text("After \(pronouns.subject) wrote in another one")
-                }
-                Toggle(isOn: $preferences.values.rules.mayRunCommands) {
-                    Text("Terminal commands")
-                    Text("\(pronouns.subject.capitalized) shows the command and always asks first")
-                }
+                } label: { rowTitle(.writeIn(preferences.values.writesIn, apps: apps)) }
+                Toggle(isOn: $preferences.values.rules.goesBack) { rowTitle(.returnToApp(preferences.values.rules.goesBack, she)) }
+                Toggle(isOn: $preferences.values.rules.mayRunCommands) { rowTitle(.terminal(preferences.values.rules.mayRunCommands, she)) }
             }
-            Section("Apps \(pronouns.subject) never looks at") {
+            Section(PhoneSetting.neverSeen([], she).label) {
                 LabeledContent {
                     Text("Always").foregroundStyle(.secondary)
                 } label: {
@@ -242,7 +210,7 @@ struct ControlPane: View {
         .fileDialogDefaultDirectory(URL(filePath: "/Applications"))
     }
 
-    private static func name(_ bundle: String) -> String {
+    static func name(_ bundle: String) -> String {
         NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle)?.deletingPathExtension().lastPathComponent ?? bundle
     }
 }
@@ -257,15 +225,10 @@ struct PrivacyPane: View {
         Form {
             Section("History") {
                 Picker(selection: $preferences.values.historyDays) {
-                    Text("A week").tag(7)
-                    Text("A month").tag(30)
-                    Text("A year").tag(365)
+                    ForEach(PhoneSetting.histories.dropLast(), id: \.0) { Text($0.1).tag($0.0) }
                     Divider()
-                    Text("Off").tag(0)
-                } label: {
-                    Text("Keep history")
-                    Text("Your conversations and actions, day by day, on this Mac only. \(model.status.profile.name) looks things up in it when you ask about earlier. Anything said about a password or code is left out, and card numbers are hidden. Older days are deleted")
-                }
+                    ForEach(PhoneSetting.histories.suffix(1), id: \.0) { Text($0.1).tag($0.0) }
+                } label: { rowTitle(.keepHistory(preferences.values.historyDays, model.status.profile.name)) }
                 LabeledContent {
                     Button("Show History…") { model.openHistory(.conversations) }
                 } label: {
@@ -273,10 +236,7 @@ struct PrivacyPane: View {
                 }
             }
             Section("Memory") {
-                Toggle(isOn: $preferences.values.remembers) {
-                    Text("Remember past conversations")
-                    Text("When a conversation ends, \(model.status.profile.name) keeps a short note of it, to pick up where you left off")
-                }
+                Toggle(isOn: $preferences.values.remembers) { rowTitle(.remembers(preferences.values.remembers, model.status.profile.name)) }
                 LabeledContent {
                     Button("Show Memories…") { model.openHistory(.memories) }
                 } label: {
@@ -287,10 +247,7 @@ struct PrivacyPane: View {
             Section {
                 LabeledContent {
                     Button("Delete…", role: .destructive) { isDeleting = true }
-                } label: {
-                    Text("Delete my data")
-                    Text(problem ?? "Removes models, keys, settings, history, memories, what was learned and your own profiles")
-                }
+                } label: { rowTitle(.deleteMyData(problem: problem)) }
             }
         }
         .formStyle(.grouped)

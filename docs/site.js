@@ -158,7 +158,8 @@ const IC={gear:'M9 6.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6ZM9 1.5v2M9 14.5v2
  warn:'M9 2 1.8 15h14.4ZM9 7v4M9 13.2v.01',
  bubble:'M3 3h12a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 15 13H8l-4 3v-3H3a1.5 1.5 0 0 1-1.5-1.5v-7A1.5 1.5 0 0 1 3 3ZM7.2 6.6a1.8 1.8 0 1 1 2.5 1.7c-.5.2-.7.6-.7 1.1M9 11v.01',
  ear:'M5 7.5a4 4 0 0 1 8 0c0 3-2.6 3.4-2.6 6a2.2 2.2 0 0 1-4.2.9M7.2 7.6a1.8 1.8 0 0 1 3.6 0c0 1.3-1.4 1.5-1.4 2.9',
- search:'M7.5 2.5a5 5 0 1 0 0 10 5 5 0 0 0 0-10ZM11 11l4.5 4.5'};
+ search:'M7.5 2.5a5 5 0 1 0 0 10 5 5 0 0 0 0-10ZM11 11l4.5 4.5',
+ phone:'M6 1.5h6a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 15V3A1.5 1.5 0 0 1 6 1.5ZM8 13.5h2'};
 const ic=(k,c)=>`<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${c?` style="color:${c};flex:none"`:''}><path d="${IC[k]}"/></svg>`;
 
 const b=(t,off)=>`<button class="b tiny"${off?' disabled':''}>${t}</button>`,row=(h,x='')=>`<div class="top">${mark}<div class="txt">${h}</div>${x}</div>`;

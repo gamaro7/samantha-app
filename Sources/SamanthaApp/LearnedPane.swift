@@ -1,4 +1,5 @@
 import SamanthaCore
+import SamanthaRemote
 import SamanthaSession
 import SwiftUI
 
@@ -28,10 +29,7 @@ struct LearnedPane: View {
     var body: some View {
         Form {
             Section {
-                Toggle(isOn: $preferences.values.learns) {
-                    Text("Learn from what \(she) does")
-                    Text("When a task works, \(she) keeps the steps, so next time \(she) knows which app and which way you mean")
-                }
+                Toggle(isOn: $preferences.values.learns) { rowTitle(.learns(preferences.values.learns, she)) }
             }
             Section {
                 if lessons?.isEmpty != false {

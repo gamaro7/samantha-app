@@ -82,7 +82,7 @@ enum RemoteBench {
             defer { phone.stop() }
             _ = try await phone.command("WebAuthn.enable", [:])
             _ = try await phone.command("WebAuthn.addVirtualAuthenticator", ["options": ["protocol": "ctap2", "ctap2Version": "ctap2_1", "transport": "internal", "hasResidentKey": true, "hasUserVerification": true, "isUserVerified": true, "automaticPresenceSimulation": true, "hasPrf": true]])
-            var log: [String] = [], times: [String: Duration] = [:], step = Data(repeating: 9, count: 32), answered: (yes: Bool, faceID: Bool)?
+            var log: [String] = [], times: [String: Duration] = [:], step = Data(repeating: 9, count: 32), answered: (yes: Bool, faceID: Bool)?, changes: [String] = []
             let clock = ContinuousClock(), start = clock.now
             func apply(_ effects: [Visits.Effect]) {
                 for effect in effects {
@@ -97,6 +97,13 @@ enum RemoteBench {
                     case .visit:
                         times["signed in"] = start.duration(to: clock.now)
                         apply(visits.tell(.init(.state, text: "Listening", name: "listening")))
+                        var settings = PhoneMessage(.settings)
+                        settings.settings = [
+                            PhoneSetting(.general, "Chimes", note: "When she wakes, sleeps, asks or is stopped", .toggle, value: "On"),
+                            PhoneSetting(.control, "Ask before", note: "Deleting, paying and passwords always ask, and need a click", .choice, value: "Risky actions", options: ["Risky actions", "Every action"]),
+                            PhoneSetting(.voice, "Microphone", .info, value: "MacBook Pro Microphone", isAtMacOnly: true),
+                        ]
+                        apply(visits.tell(settings) + visits.tell(visits.phones))
                     case .ask(let text):
                         times["asked"] = start.duration(to: clock.now)
                         apply(visits.tell(.init(.said, text: "You said: \(text)", name: "her")))
@@ -105,6 +112,9 @@ enum RemoteBench {
                     case .answer(_, let yes, let faceID):
                         times["answered"] = start.duration(to: clock.now)
                         answered = (yes, faceID)
+                    case .setting(let id, let wanted):
+                        times["changed"] = start.duration(to: clock.now)
+                        changes.append("\(id) to \(wanted)")
                     default: break
                     }
                 }
@@ -122,6 +132,18 @@ enum RemoteBench {
                 }
                 throw BenchError("the page never showed \(test): \(try await phone.evaluate("({text: document.body.innerText.slice(0, 300)})")["text"] ?? "")")
             }
+            func shoot(_ name: String) async throws {
+                guard !shots.isEmpty else { return }
+                _ = try await phone.command("Emulation.setDeviceMetricsOverride", ["width": 390, "height": 844, "deviceScaleFactor": 2, "mobile": true])
+                _ = try await phone.command("Emulation.setEmulatedMedia", ["features": [["name": "prefers-color-scheme", "value": round % 2 == 0 ? "dark" : "light"]]])
+                try await Task.sleep(for: .milliseconds(500))
+                let shot = try await phone.command("Page.captureScreenshot", ["format": "png"])
+                if let data = (shot["data"] as? String).flatMap({ Data(base64Encoded: $0) }) { try data.write(to: URL(fileURLWithPath: shots).appending(path: "\(name)-\(round).png")) }
+            }
+            func click(_ selector: String) async throws {
+                try await when("document.querySelector('\(selector)')")
+                _ = try await phone.evaluate("(() => { document.querySelector('\(selector)').click(); return {} })()")
+            }
             var phoneCode = ""
             do {
                 try await when("document.getElementById('make')")
@@ -136,19 +158,32 @@ enum RemoteBench {
                 try await when("[...document.querySelectorAll('.chat .her')].some(p => p.textContent === 'You said: Open Safari')")
                 try await when("document.getElementById('yes')?.textContent === 'Delete' && document.getElementById('no')?.textContent === 'Keep it' && document.querySelector('.card q')?.textContent === 'From Documents, with its 3 versions'")
                 try await Task.sleep(for: .milliseconds(700))
-                if !shots.isEmpty {
-                    _ = try await phone.command("Emulation.setDeviceMetricsOverride", ["width": 390, "height": 844, "deviceScaleFactor": 2, "mobile": true])
-                    _ = try await phone.command("Emulation.setEmulatedMedia", ["features": [["name": "prefers-color-scheme", "value": round % 2 == 0 ? "dark" : "light"]]])
-                    try await Task.sleep(for: .milliseconds(500))
-                    let shot = try await phone.command("Page.captureScreenshot", ["format": "png"])
-                    if let data = (shot["data"] as? String).flatMap({ Data(base64Encoded: $0) }) { try data.write(to: URL(fileURLWithPath: shots).appending(path: "talk-\(round).png")) }
-                }
+                try await shoot("talk")
                 _ = try await phone.evaluate("(() => { document.getElementById('yes').click(); return {} })()")
                 for _ in 0..<100 where answered == nil { try await Task.sleep(for: .milliseconds(100)) }
+                try await click("#gear")
+                try await shoot("settings")
+                try await click("[data-pane=General]")
+                try await click("[data-id=\"General/Chimes\"]")
+                for _ in 0..<100 where changes.count < 1 { try await Task.sleep(for: .milliseconds(100)) }
+                try await click("#back")
+                try await click("[data-pane=Control]")
+                try await when("document.querySelector('[data-id=\"Control/Ask before\"]')")
+                _ = try await phone.evaluate("(() => { const s = document.querySelector('[data-id=\"Control/Ask before\"]'); s.value = 'Every action'; s.dispatchEvent(new Event('change')); return {} })()")
+                for _ in 0..<100 where changes.count < 2 { try await Task.sleep(for: .milliseconds(100)) }
+                try await shoot("control")
+                try await click("#back")
+                try await click("[data-pane=Voice]")
+                try await when("document.querySelector('.layer select, .layer .sw') === null && document.querySelector('.layer .val')?.textContent === 'MacBook Pro Microphone'")
+                try await click("#back")
+                try await click("[data-pane=Remote]")
+                try await when("document.querySelector('[data-forget]')")
+                try await shoot("remote")
             } catch { log.append("\(error)") }
             let passed = log.first == "code \(phoneCode) from Chrome on Mac" && answered?.yes == true && answered?.faceID == true && visits.signIn.devices.count == 1
+                && changes == ["General/Chimes to Off", "Control/Ask before to Every action"]
             if !passed { failures += 1 }
-            report("remote page round \(round)", passed, "\(log.joined(separator: "; ")), the page showed \(phoneCode); " + ["offered", "signed in", "asked", "answered"].map { "\($0) at \(times[$0].map(ms) ?? "never")" }.joined(separator: ", ") + "; Face ID answer \(answered.map { "yes \($0.yes), checked \($0.faceID)" } ?? "none")")
+            report("remote page round \(round)", passed, "\(log.joined(separator: "; ")), the page showed \(phoneCode); " + ["offered", "signed in", "asked", "answered", "changed"].map { "\($0) at \(times[$0].map(ms) ?? "never")" }.joined(separator: ", ") + "; Face ID answer \(answered.map { "yes \($0.yes), checked \($0.faceID)" } ?? "none"); changed \(changes.joined(separator: ", "))")
         }
         report("remote page", failures == 0, "\(failures) rounds failed")
     }

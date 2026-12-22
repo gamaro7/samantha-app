@@ -268,10 +268,12 @@ Remote is off until you turn it on in setup or in Settings, **Remote**. Turning 
 
 The page shows her line as the pill does, what you said and what she did, and asks you her questions. **Screen** shows a picture of the Mac's screen at each step, without the apps she never looks at. **Stop** and **Skip** work as they do by voice.
 
+**Settings** on the page has the same panes and rows as at the Mac, apart from Help. A change there reaches her as a request, like “Turn Chimes off in your Settings, General.”, and she makes it in her Settings window and says what it is now. The microphone, the speaker, the AI and its keys, **Permissions** and **Delete my data** are shown there, and change only at the Mac.
+
 - **Direct.** The phone and the Mac connect directly, encrypted. Public services only introduce them: they pass on sealed messages they can't read, and tell each one its address on the internet. A few strict networks block the direct link; the page says so when that happens.
 - **Nothing kept on the page.** The key to reach this Mac comes from the phone's passkey each time it checks it's you, so the page keeps no key, conversation or picture. The Mac keeps that key sealed by its security chip.
 - **What it needs.** macOS 26 or later, and a phone browser whose passkeys can give a key. The page checks this when it opens and says if the browser can't.
-- **Forget** a phone in Settings, **Remote**. Only the Mac can pair a new phone.
+- **Forget** a phone, or turn Remote off, in Settings, **Remote**, at the Mac or on the phone. Only the Mac can pair a new phone.
 
 ## Characters
 

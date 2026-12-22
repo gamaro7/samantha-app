@@ -345,7 +345,7 @@ Broken and oversized messages were each refused in under 0.6 ms in all 3 runs: a
 
 All 9 rounds passed. The helper runs sandboxed with network client access only. Of the 200 offers sealed with another key, 34 to 40 reached the helper, as each tracker passes on one offer per announce, and every one was refused. Idle in a room with nobody calling, `remote --runs 0 --idle 60`, the helper and its web processes used 0.05 to 0.08% of one core, 3 runs.
 
-**The phone page,** `remote --page --runs 3 --sandbox client`: headless Chrome opens `docs/remote/` from `localhost` with a virtual passkey that has the PRF key, pairs from the invitation, signs in with the passkey's key, asks, and approves a step with Face ID. All 3 rounds passed: the 4-digit code on the page matched the Mac's each time, the offer reached the Mac at 1.51 to 1.58 s, sign-in finished at 2.22 to 2.42 s, and the approval came back checked at 3.11 to 3.37 s.
+**The phone page,** `remote --page --runs 3 --sandbox client`: headless Chrome opens `docs/remote/` from `localhost` with a virtual passkey that has the PRF key, pairs from the invitation, signs in with the passkey's key, asks, approves a step with Face ID, then opens Settings, turns Chimes off and sets Ask before to Every action. All 3 rounds passed, 2026-12-22: the 4-digit code on the page matched the Mac's each time, the offer reached the Mac at 1.49 to 1.67 s, sign-in finished at 2.33 to 2.45 s, the approval came back checked at 3.21 to 3.45 s, and both setting changes reached the Mac, exactly as chosen, by 3.40 to 3.64 s.
 
 ## 3. Comparisons that set defaults
 

@@ -3,7 +3,9 @@
   const app = document.getElementById('app')
   const url = bytes => Link.base64(new Uint8Array(bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
   const html = text => esc(String(text ?? ''))
-  const state = {mac: 'your Mac', signals: null, channel: null, passkey: null, picture: null, screen: false, question: null}
+  const state = {mac: 'your Mac', signals: null, channel: null, passkey: null, picture: null, screen: false, question: null, settings: [], phones: [], pane: null}
+  const PANES = {General: 'gear', Profiles: 'people', Voice: 'wave', AI: 'spark', Control: 'cursor', Remote: 'phone', Learned: 'bulb', Permissions: 'lockshield', Privacy: 'hand'}
+  const SECONDS_FROM_1970_TO_2001 = 978307200, WAITING = 20000
 
   const ua = navigator.userAgent
   const system = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Mac/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : 'phone'
@@ -166,15 +168,19 @@
       case 'state': return head(message.name ?? 'speaking', message.text ?? '')
       case 'said': return say(message.name ?? 'her', message.text ?? '')
       case 'question': return question(message)
+      case 'settings': state.settings = message.settings ?? []; return settings(state.pane)
+      case 'devices': state.phones = message.devices ?? []; return settings(state.pane)
     }
   }
 
   function talk() {
-    show(`<div class="ptop"><span></span><button class="b" id="out">Sign Out</button></div>
+    show(`<div class="ptop"><button class="b" id="gear">Settings</button><button class="b" id="out">Sign Out</button></div>
       <div class="pill"><div class="top"><canvas data-l="speaking" aria-hidden="true"></canvas><div class="txt" id="said">${html(`I’m here, on ${state.mac}.`)}</div></div></div>
       <div class="chat" id="chat"></div><div id="asked"></div>
       <div class="tools"><button class="b" id="screen" aria-pressed="${state.screen}">Screen</button><button class="b" id="stop">Stop</button><button class="b" id="skip">Skip</button></div>
-      <form class="ask" id="ask"><input id="words" autocomplete="off" enterkeyhint="send" aria-label="Ask" placeholder="Ask"><button class="b go">Send</button></form>`, {
+      <form class="ask" id="ask"><input id="words" autocomplete="off" enterkeyhint="send" aria-label="Ask" placeholder="Ask"><button class="b go">Send</button></form>
+      <div class="layer" id="layer" hidden></div>`, {
+      gear: () => settings(''),
       out: () => send({type: 'signOut'}),
       screen: event => { state.screen = !state.screen; event.currentTarget.setAttribute('aria-pressed', state.screen); send({type: 'screen', on: state.screen}) },
       stop: () => send({type: 'stop'}),
@@ -188,6 +194,63 @@
       say('you', text)
       send({type: 'ask', text})
     })
+  }
+
+  function settings(pane) {
+    state.pane = pane
+    const layer = document.getElementById('layer')
+    if (!layer) return
+    layer.hidden = pane === null
+    if (pane === null) return
+    const top = (back, title) => `<div class="ptop"><button class="lnk" id="back">${back}</button><b>${html(title)}</b><span class="lnk"></span></div>`
+    const list = `<div class="group list">${Object.entries(PANES).map(([name, icon]) => `<button data-pane="${name}">${ic(icon)}<span>${name}</span><span class="chev">›</span></button>`).join('')}</div>`
+    layer.innerHTML = `<div>${pane ? top('‹ Settings', pane) + (pane === 'Remote' ? remote() : rows(pane)) : top('Done', 'Settings') + list}</div>`
+    layer.querySelector('#back').addEventListener('click', () => settings(pane ? '' : null))
+    for (const item of layer.querySelectorAll('[data-pane]')) item.addEventListener('click', () => settings(item.dataset.pane))
+    for (const control of layer.querySelectorAll('[data-id]')) {
+      const change = wanted => {
+        control.setAttribute('aria-busy', 'true')
+        control.disabled = true
+        send({type: 'setting', name: control.dataset.id, text: wanted})
+        setTimeout(() => state.pane === pane && settings(pane), WAITING)
+      }
+      if (control.tagName === 'SELECT') control.addEventListener('change', () => change(control.value))
+      else control.addEventListener('click', () => change(control.getAttribute('aria-checked') === 'true' ? 'Off' : 'On'))
+    }
+    layer.querySelector('#remote-off')?.addEventListener('click', () => {
+      if (confirm(`Turn off Remote? This visit ends, and ${state.mac} stops waiting for phones.`)) send({type: 'remoteOff'})
+    })
+    for (const forget of layer.querySelectorAll('[data-forget]')) forget.addEventListener('click', () => {
+      if (confirm(`Forget ${forget.dataset.name}? It can only be paired again at the Mac.`)) send({type: 'forget', id: forget.dataset.forget})
+    })
+  }
+
+  function rows(pane) {
+    const shown = state.settings.filter(setting => setting.pane === pane)
+    if (!shown.length) return note(`Waiting for ${html(state.mac)}.`)
+    const row = setting => {
+      const label = html(setting.label), id = html(`${setting.pane}/${setting.label}`), sub = html(setting.note ?? (setting.isAtMacOnly ? 'Only at the Mac' : ''))
+      const off = setting.isDisabled || setting.isAtMacOnly ? ' disabled' : ''
+      if (setting.kind === 'toggle') return r(label, sub, `<button class="sw" role="switch" aria-checked="${setting.value === 'On'}" aria-label="${label}" data-id="${id}"${off}></button>`)
+      if (setting.kind === 'choice' || setting.kind === 'profile') {
+        const options = (setting.options ?? []).map(option => `<option${option === setting.value ? ' selected' : ''}>${html(option)}</option>`).join('')
+        return r(label, sub, `<select aria-label="${label}" data-id="${id}"${off}>${options}</select>`)
+      }
+      return r(label, sub, setting.value === 'Allowed' ? ok('Allowed') : val(html(setting.value || 'Only at the Mac')))
+    }
+    return g(...shown.map(row)) + (pane === 'Permissions' ? note('Permissions change only at the Mac, in System Settings.') : '')
+  }
+
+  function remote() {
+    const day = seconds => {
+      const used = new Date((seconds + SECONDS_FROM_1970_TO_2001) * 1000), midnight = date => new Date(date.toDateString())
+      const days = Math.round((midnight(new Date()) - midnight(used)) / 864e5)
+      return days === 0 ? 'today' : days === 1 ? 'yesterday' : used.toLocaleDateString()
+    }
+    const phones = state.phones.map(phone => r(`<span class="who">${ic('phone')}${html(phone.name)}</span>`, phone.here ? 'This phone, connected now' : `Last used ${day(phone.lastUsed)}`,
+      `<button class="b" data-forget="${html(phone.id)}" data-name="${html(phone.name)}">Forget</button>`))
+    return g(r('Remote', 'Turning it off ends this visit', '<button class="sw" role="switch" aria-checked="true" aria-label="Remote" id="remote-off"></button>'))
+      + sh('Phones') + (phones.length ? g(...phones) : '') + g(r('Pair a new phone', 'Only at the Mac', ''))
   }
 
   function head(look, text) {

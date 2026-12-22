@@ -32,6 +32,7 @@ final class RemoteService {
     @ObservationIgnored var turnOff: () -> Void = {}
     @ObservationIgnored var showPane: () -> Void = {}
     @ObservationIgnored var phoneChanged: (String?) -> Void = { _ in }
+    @ObservationIgnored var settings: () -> [PhoneSetting] = { [] }
 
     @ObservationIgnored private var visits: Visits?
     @ObservationIgnored private var mirror = PhoneMirror()
@@ -41,6 +42,7 @@ final class RemoteService {
     @ObservationIgnored private var questions: [String: Int] = [:]
     @ObservationIgnored private var showsScreen = false
     @ObservationIgnored private var lastPicture = Date.distantPast
+    @ObservationIgnored private var sentSettings: [PhoneSetting]?
     @ObservationIgnored private let sealer = Sealer()
     @ObservationIgnored private let log = Logger(subsystem: Samantha.identifier, category: "remote")
 
@@ -87,7 +89,7 @@ final class RemoteService {
         ticker?.cancel()
         let process = helper
         if visitor != nil { phoneChanged(nil) }
-        (helper, input, ticker, visits, visitor, pairing, showsScreen) = (nil, nil, nil, nil, nil, .idle, false)
+        (helper, input, ticker, visits, visitor, pairing, showsScreen, sentSettings) = (nil, nil, nil, nil, nil, .idle, false, nil)
         process?.terminate()
         questions = [:]
     }
@@ -140,6 +142,16 @@ final class RemoteService {
         if showsScreen, status.state == .acting, Date.now.timeIntervalSince(lastPicture) > 1 { Task { await showScreen() } }
     }
 
+    func refreshSettings() {
+        guard visitor != nil, let visits else { return }
+        let now = settings()
+        guard now != sentSettings else { return }
+        sentSettings = now
+        var message = PhoneMessage(.settings)
+        message.settings = now
+        apply(visits.tell(message))
+    }
+
     func record(_ moment: Moment) {
         guard visitor != nil, let visits, let said = PhoneMirror.said(moment) else { return }
         apply(visits.tell(said))
@@ -172,6 +184,7 @@ final class RemoteService {
 
     private func tick() {
         apply(visits?.tick() ?? [])
+        refreshSettings()
         if case .showing(_, let until) = pairing, until < .now {
             pairing = .idle
             listen()
@@ -196,6 +209,7 @@ final class RemoteService {
             case .save:
                 try? visits?.signIn.save(to: SignIn.file)
                 devices = visits?.signIn.devices ?? devices
+                if let visits { apply(visits.tell(visits.phones)) }
             case .offered(let pending):
                 pairing = .confirming(name: pending.name, code: pending.code)
                 showPane()
@@ -203,18 +217,19 @@ final class RemoteService {
             case .visit(let device):
                 visitor = device
                 phoneChanged(visits?.signIn.devices.first { $0.id == device }?.name ?? "A phone")
-                mirror = PhoneMirror()
+                (mirror, sentSettings) = (PhoneMirror(), nil)
+                if let visits { apply(visits.tell(visits.phones)) }
+                refreshSettings()
                 if let status = status() { follow(status) }
             case .left(let device):
                 guard visitor == device else { continue }
-                (visitor, showsScreen) = (nil, false)
+                (visitor, showsScreen, sentSettings) = (nil, false, nil)
                 phoneChanged(nil)
-            case .ask(let text):
-                guard let session = session() else {
-                    apply(visits?.tell(.init(.said, text: "Not ready yet. Try again in a moment.", name: "step")) ?? [])
-                    continue
-                }
-                Task { await session.fromPhone(text) }
+            case .ask(let text): fromPhone(text)
+            case .setting(let id, let wanted):
+                guard let words = settings().first(where: { $0.id == id })?.request(wanted) else { continue }
+                apply(visits?.tell(.init(.said, text: words, name: "you")) ?? [])
+                fromPhone(words)
             case .answer(let id, let yes, let faceID):
                 guard let number = questions.removeValue(forKey: id) else { continue }
                 Task { await session()?.answerFromPhone(yes, to: number, faceID: faceID) }
@@ -227,6 +242,11 @@ final class RemoteService {
             case .send, .picture, .close, .trust, .rooms: continue
             }
         }
+    }
+
+    private func fromPhone(_ text: String) {
+        guard let session = session() else { return apply(visits?.tell(.init(.said, text: "Not ready yet. Try again in a moment.", name: "step")) ?? []) }
+        Task { await session.fromPhone(text) }
     }
 
     private func picture() async -> Data? {
