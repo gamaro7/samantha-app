@@ -103,11 +103,13 @@ public struct SafetyGate: Sendable {
         case .menu(let path): return choose(path, c)
         case .key(let combo): return key(combo, c)
         case .run: return rules.mayRunCommands ? .ask(.command) : Self.noCommands
+        case .unlock: return c.origin == .user && c.place == .phone && c.isCheckedByFaceID && c.isLocked ? .allow : Self.onlyThePhoneUnlocks
         }
     }
 
     private static let noPasswords = Decision.refuse("password fields are never read or filled")
     private static let noCommands = Decision.refuse("running commands is switched off in Settings")
+    private static let onlyThePhoneUnlocks = Decision.refuse("only your phone unlocks this Mac, after Face ID, while it is locked")
     private static let nothingCopied = Decision.refuse("nothing was copied for this task, and the clipboard may hold something private")
 
     private func isPasteAskedFor(_ c: ActionContext) -> Bool {

@@ -37,6 +37,7 @@ public enum Action: Equatable, Sendable {
     case history(from: String, to: String, search: String)
     case learn(when: String, how: String)
     case goal(String, left: String)
+    case unlock
 }
 
 public struct KeyCombo: Equatable, Hashable, Sendable {

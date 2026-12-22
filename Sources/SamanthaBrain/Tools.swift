@@ -193,7 +193,7 @@ enum Tools {
 
     private static func use(for action: Action) -> (name: String, input: [String: Any])? {
         switch action {
-        case .say: nil
+        case .say, .unlock: nil
         case .ask(let question): ("ask", ["question": question])
         case .done(let summary): ("done", ["summary": summary])
         case .look: ("look", [:])

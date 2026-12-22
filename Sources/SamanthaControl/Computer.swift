@@ -529,7 +529,7 @@ public actor Computer: Hands {
         case .find:
             let app = try await frontApp()
             return Aim(action: action, app: app, context: plain(app, request))
-        case .look, .say, .ask, .done, .ignore, .resume, .history, .learn, .goal: throw Problem("That isn't done with hands.")
+        case .look, .say, .ask, .done, .ignore, .resume, .history, .learn, .goal, .unlock: throw Problem("That isn't done with hands.")
         }
     }
 
@@ -853,7 +853,7 @@ public actor Computer: Hands {
         case .clear: await endLesson()
         case .run(let command): return try await Shell.run(command)
         case .find(let words): return try find(words)
-        case .look, .say, .ask, .done, .ignore, .resume, .history, .learn, .goal: break
+        case .look, .say, .ask, .done, .ignore, .resume, .history, .learn, .goal, .unlock: break
         }
         if SafetyGate.copies(aim.action, aim.context) { copied = request.words.id }
         if sends, !wasOff {

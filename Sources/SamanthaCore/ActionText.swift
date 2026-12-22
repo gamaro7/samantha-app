@@ -45,6 +45,7 @@ extension Action {
         case .learn(let when, let how): "learn \(quote(when)) \(quote(how))"
         case .find(let words): "find \(quote(words))"
         case .goal(let goal, let left): "goal \(quote(goal)) \(quote(left))"
+        case .unlock: "unlock"
         }
     }
 
@@ -129,6 +130,7 @@ extension Action {
         case .wait: both("Waiting a moment", "Waited a moment")
         case .write(let app, _, _): both("Writing in", "Wrote in", app)
         case .run: both("Running a command", "Ran a command")
+        case .unlock: both("Unlocking", "Unlocked", "this Mac")
         case .point(_, let label): both("Showing you", "Showed you", "“\(label.cut(to: 80))”")
         case .circle: both("Circling", "Circled")
         case .arrow: both("Drawing an arrow", "Drew an arrow")

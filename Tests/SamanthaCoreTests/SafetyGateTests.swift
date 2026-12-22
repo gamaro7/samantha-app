@@ -1184,4 +1184,25 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
             #expect(SafetyGate(strict).decide(action, context()) == .allow)
         }
     }
+
+    @Test func onlyThePhoneUnlocksTheMacAfterFaceIDWhileItIsLocked() {
+        let refused = Decision.refuse("only your phone unlocks this Mac, after Face ID, while it is locked")
+        var c = context(.user, "Unlock my Mac", app: "loginwindow")
+        (c.place, c.isCheckedByFaceID, c.isLocked) = (.phone, true, true)
+        #expect(gate.decide(.unlock, c) == .allow)
+        var only = ControlRules(), always = ControlRules()
+        (only.onlyApp, always.asksEveryTime) = ("Safari", true)
+        #expect(SafetyGate(only).decide(.unlock, c) == .allow && SafetyGate(always).decide(.unlock, c) == .allow)
+        var ai = c
+        ai.origin = .ai
+        var mac = c
+        mac.place = .mac
+        var unchecked = c
+        unchecked.isCheckedByFaceID = false
+        var open = c
+        open.isLocked = false
+        for wrong in [ai, mac, unchecked, open] { #expect(gate.decide(.unlock, wrong) == refused) }
+        #expect(!Action.unlock.acts && !Action.unlock.changes && Action.unlock.control == nil)
+    }
 }
+
