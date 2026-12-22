@@ -74,7 +74,8 @@ canvas[data-l]{background:var(--acc);color:#fff;border-radius:9px}
 .acts .b{flex:1 0 auto}
 .count{height:3px;border-radius:2px;background:color-mix(in srgb,var(--glassink) 14%,transparent);overflow:hidden;max-width:100%}
 .count i{display:block;height:100%;width:64%;background:var(--acc)}
-.pill input{border:0;background:none;outline:0;width:min(290px,48vw);font-size:15.5px}
+.pill .txt:has(input){flex:1 1 min(290px,48vw)}
+.pill input{border:0;background:none;outline:0;width:100%;font-size:15.5px}
 .pick{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
 .pick button{border:1px solid var(--fieldline);background:var(--win);border-radius:10px;min-height:40px;padding:7px 14px;font-size:15px}
 .pick button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
