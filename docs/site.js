@@ -248,7 +248,7 @@ const T={
  Remote:()=>g(r('Remote','Ready. Your paired devices can reach this Mac',sw(true,'Remote')))
   +sh('Devices')+g(r('Safari on iPhone','Connected now',btn('Forget')),r('Chrome on Android','Last used yesterday',btn('Forget')),`<div><span></span>${btn('Pair a device…')}</div>`)
   +sh('While a device uses this Mac')+g(r('Cover','Hides every screen from the device’s first request. A touch at the Mac locks it',pop('Her animation')),r('Mac’s password','Sealed on this Mac. Unlocks it from your device',btn('Change…')))
-  +note('A few strict networks block the direct link. The page on the device says so when that happens.'),
+  +note('With Remote on, this Mac doesn’t go to sleep by itself, also when it’s locked. Closing its lid or choosing Sleep can still put it to sleep, and then no device can reach it. A few strict networks block the direct link. The page on the device says so when that happens.'),
  Learned:()=>{const[s,o]=she();return g(r(`Learn from what ${s} does`,`When a task works, ${s} keeps the steps, so next time ${s} knows which app and which way you mean`,sw(true,'Learn')))
   +knows()
   +`<div class="lr">${btn('Add…')}${btn('Forget All…')}</div>`

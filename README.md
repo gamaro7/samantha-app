@@ -260,7 +260,7 @@ She sends only when you say send, tell, message, text or reply, so “Write in C
 
 ## From another device
 
-Remote is off until you turn it on in setup or in Settings, **Remote**. Turning it on asks for Touch ID or the Mac's password, and then for the Mac's password, so that your device can unlock the Mac. macOS then asks if Samantha may find devices on local networks. Click **Allow**: without it, a device on the same network as the Mac can't connect.
+Remote is off until you turn it on in setup or in Settings, **Remote**. Turning it on asks for Touch ID or the Mac's password, and then for the Mac's password, so that your device can unlock the Mac. macOS then asks if Samantha may find devices on local networks. Click **Allow**: without it, a device on the same network as the Mac can't connect. With the Mac's firewall on, macOS may also ask if Samantha may accept incoming connections. Click **Allow** there too.
 
 1. Scan the code with the device's camera, or click **Copy link** and open the link on the device, as on another computer. It works once, for 2 minutes. The first time it shows by itself; later, click **Pair a device…**, which asks for Touch ID or the Mac's password.
 2. The device makes a passkey for this Mac and shows a 4-digit number. Click **Pair** at the Mac only if the Mac shows the same number.
@@ -276,7 +276,7 @@ The page shows her line as the pill does, what you said and what she did, and as
 - **A locked Mac.** The device says so and offers **Unlock it**. Once the device has checked it's you, the Mac puts up the cover and types its own password. That password never goes to the device, the AI or History: the Mac checks it when you save it, seals it with its security chip, and deletes it when you turn Remote off. After a restart, log in at the Mac first.
 - **Nothing kept on the page.** The key to reach this Mac comes from the device's passkey each time it checks it's you, so the page keeps no key, conversation or picture. The Mac keeps that key sealed by its security chip.
 - **The newest version.** The page is always the newest, and works only with the newest Samantha. When one is out, it says so and signs out until you update her on the Mac.
-- **What it needs.** macOS 26 or later on this Mac. On the device, Safari on iOS 18.4 or later, a current Chrome on Android, or Safari 18 or a current Chrome on a Mac with macOS 15 or later. The page needs a key from the device's passkey, and says if the browser can't give one, so you can also try others. The Mac has to be awake: with Remote on it doesn't go to sleep by itself, but closing the lid can still put it to sleep.
+- **What it needs.** macOS 26 or later on this Mac. On the device, Safari on iOS 18.4 or later, a current Chrome on Android, or Safari 18 or a current Chrome on a Mac with macOS 15 or later. The page needs a key from the device's passkey, and says if the browser can't give one, so you can also try others. The Mac has to be awake. With Remote on it doesn't go to sleep by itself, also when it's locked, but closing the lid or choosing **Sleep** can still put it to sleep, and then no device can reach it.
 - **Forget** a device, or turn Remote off, in Settings, **Remote**, at the Mac or on the device. Only the Mac can pair a new device.
 
 ## Characters
@@ -425,7 +425,7 @@ Open them from the menu bar. The first choice listed is the one she starts with.
 | No AI after moving to a new Mac | Paste your key again in Settings, **AI** |
 | She doesn't hear you | A line through her menu bar icon means she is muted: choose **Unmute**. Quitting and opening her again also unmutes her. With the wake phrase off in Settings, **Voice**, press ⌃⌥ Space. Choose the microphone in System Settings, **Sound** |
 | She says “I need … to work” | Click **Allow**, or use the menu bar or Settings, **Permissions**. She needs all three permissions. Screen Recording may need her reopened |
-| Your device can't connect on the same network | Turn on **Samantha** in System Settings, **Privacy & Security**, **Local Network**. Settings, **Remote** says when macOS blocks it. A few strict networks block the direct link too: use mobile data on the device there |
+| Your device can't connect on the same network | Turn on **Samantha** in System Settings, **Privacy & Security**, **Local Network**. Settings, **Remote** says when macOS blocks it. With the firewall on, also allow Samantha in **Network**, **Firewall**, **Options…**. A few strict networks block the direct link too: use mobile data on the device there |
 | The shortcut does nothing | Another app or macOS uses it, and she says so. Choose other keys in Settings, **General** |
 | The download stopped | Click **Try again** to resume. She needs 2 GB free |
 | She stops mid-sentence | Her voice reaches the microphone. Lower the volume, use headphones, or turn off **Interrupt by talking** in Settings, **Voice** |
