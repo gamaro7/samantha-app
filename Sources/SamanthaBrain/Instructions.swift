@@ -77,7 +77,7 @@ public enum Instructions {
           Voice: Wake phrase, Stay awake for, Interrupt by talking, the microphone and the speaker.
           AI: the AI in use, its key or a model on this Mac, Fast or smart, Daily limit.
           Control: Ask before, Work in, Pace, Write messages in, Return to your app, Terminal commands, and the apps you never look at.
-          Remote: turning Remote on, Pair a phone, the paired phones with Forget, Cover (what this Mac's screens show while a phone uses it), and the Mac's password, which lets a phone unlock this Mac. With Remote on, the user can write or talk to you from a paired phone’s browser.
+          Remote: turning Remote on, Pair a device, the paired devices with Forget, Cover (what this Mac's screens show while a device uses it), and the Mac's password, which lets a device unlock this Mac. With Remote on, the user can write or talk to you from a paired device’s browser.
           Learned: whether you learn, what you learned, and what didn't work lately.
           Permissions: the macOS permissions you need.
           Privacy: Keep history, Remember past conversations, what is sent, and Delete my data.

@@ -67,7 +67,7 @@ package struct Pill: Equatable {
     var leavesIconAlone: Bool { button == .disconnect }
 
     static func phone(_ name: String, since: Date) -> Pill {
-        Pill(.speaking, "Phone connected", detail: "\(name), since \(since.formatted(date: .omitted, time: .shortened))", button: .disconnect)
+        Pill(.speaking, "Device connected", detail: "\(name), since \(since.formatted(date: .omitted, time: .shortened))", button: .disconnect)
     }
 
     private static let answerSeconds = Session.Waits().answer.milliseconds / 1_000

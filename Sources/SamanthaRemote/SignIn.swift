@@ -31,7 +31,7 @@ public struct SignIn: Sendable {
     }
 
     public static let invitationLife: TimeInterval = 120, idle: TimeInterval = 600, challengeLife: TimeInterval = 120
-    public static var file: URL { Samantha.folder.appending(path: "Phones.json") }
+    public static var file: URL { Samantha.folder.appending(path: "Devices.json") }
 
     public private(set) var devices: [PairedDevice]
     public private(set) var pending: Pending?
@@ -160,6 +160,6 @@ public struct SignIn: Sendable {
         let kept = spaced.split(separator: " ").reduce(into: "") { kept, word in
             if kept.count + word.count + 1 <= 40 { kept += (kept.isEmpty ? "" : " ") + word }
         }
-        return kept.isEmpty ? "A phone" : kept
+        return kept.isEmpty ? "A device" : kept
     }
 }

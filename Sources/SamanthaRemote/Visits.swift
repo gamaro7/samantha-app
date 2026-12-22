@@ -248,7 +248,7 @@ public struct Visits: Sendable {
 
     package mutating func pair(sealer: Sealer, now: Date = .now) -> [Effect] {
         do { _ = try signIn.pair(sealer: sealer, now: now) } catch .cantSeal(let why) {
-            return [.failed("The phone couldn’t be paired: \(why)")] + decline()
+            return [.failed("The device couldn’t be paired: \(why)")] + decline()
         } catch { return [] }
         invitation = nil
         return invited.map { .send($0, .init(.paired)) } + [.save, .rooms]
@@ -262,7 +262,7 @@ public struct Visits: Sendable {
 
     public mutating func forget(_ device: UUID) -> [Effect] {
         signIn.forget(device)
-        return [.save, .rooms] + (visitor == device ? end(saying: "This phone was forgotten.") : [])
+        return [.save, .rooms] + (visitor == device ? end(saying: "This device was forgotten.") : [])
     }
 
     public mutating func disconnect(saying why: String) -> [Effect] {
@@ -330,9 +330,9 @@ public struct Visits: Sendable {
     private mutating func open(_ link: String, _ device: UUID, _ message: PhoneMessage, now: Date) -> [Effect] {
         guard let answer = message.answer,
             (try? signIn.signIn(device, passkey: answer.passkey, clientData: answer.clientData, authenticatorData: answer.authenticatorData, signature: answer.signature, now: now)) != nil
-        else { return [.send(link, .init(.problem, text: "Your phone couldn’t be checked. Try again.")), .close(link)] }
+        else { return [.send(link, .init(.problem, text: "Your device couldn’t be checked. Try again.")), .close(link)] }
         var effects: [Effect] = [.trust(link)]
-        if let previous = current, previous.link != link { effects += end(saying: "Another phone signed in.") }
+        if let previous = current, previous.link != link { effects += end(saying: "Another device signed in.") }
         let visit = Visit(device: device, link: link)
         current = visit
         var signedIn = PhoneMessage(.signedIn, name: signIn.devices.first { $0.id == device }?.name)

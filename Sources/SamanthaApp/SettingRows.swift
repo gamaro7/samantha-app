@@ -136,11 +136,11 @@ extension PhoneSetting {
     }
 
     static func cover(_ look: Cover.Look) -> Self {
-        Self(.remote, "Cover", note: "Hides every screen from the phone’s first request. A touch at the Mac locks it", .choice, value: look.rawValue, options: Cover.Look.allCases.map(\.rawValue))
+        Self(.remote, "Cover", note: "Hides every screen from the device’s first request. A touch at the Mac locks it", .choice, value: look.rawValue, options: Cover.Look.allCases.map(\.rawValue))
     }
 
     static func macPassword(isSaved: Bool) -> Self {
-        Self(.remote, "Mac’s password", note: isSaved ? "Sealed on this Mac. Unlocks it from your phone" : "Not saved, so your phone can’t unlock this Mac", .info, value: "", isAtMacOnly: true)
+        Self(.remote, "Mac’s password", note: isSaved ? "Sealed on this Mac. Unlocks it from your device" : "Not saved, so your device can’t unlock this Mac", .info, value: "", isAtMacOnly: true)
     }
 
     static func permission(_ permission: Permission, isAllowed: Bool) -> Self {
@@ -158,7 +158,7 @@ extension PhoneSetting {
     }
 
     static func deleteMyData(problem: String? = nil) -> Self {
-        Self(.privacy, "Delete my data", note: problem ?? "Removes models, keys, settings, history, memories, what was learned, your own profiles, paired phones and the Mac’s password", .info, value: "", isAtMacOnly: true)
+        Self(.privacy, "Delete my data", note: problem ?? "Removes models, keys, settings, history, memories, what was learned, your own profiles, paired devices and the Mac’s password", .info, value: "", isAtMacOnly: true)
     }
 }
 

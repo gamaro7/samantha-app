@@ -33,9 +33,9 @@ Commit with your GitHub noreply address. The scan refuses any other.
 | `Sources/SamanthaBrain` | The connections to Claude, DeepSeek, OpenAI and a model on the Mac, the test a model on the Mac passes first, and what she is told |
 | `Sources/SamanthaSession` | The conversation: waking, interrupting, acting, history, notes and learning |
 | `Sources/SamanthaRemote` | Remote's rules: pairing, signing in, visits, their messages, and what is sealed by the security chip |
-| `Sources/samantha-remote` | The small sandboxed helper that holds the link to the phone |
+| `Sources/samantha-remote` | The small sandboxed helper that holds the link to the device |
 | `Sources/samantha-guard` | The small program that locks the Mac if she stops while its screens are covered |
-| `docs/remote` | The page the phone opens. The helper runs its `link.js` too |
+| `docs/remote` | The page the device opens. The helper runs its `link.js` too |
 | `Sources/SamanthaTesting` | The simulated Mac, the scenarios, and the hostile web pages and messages shared by the tests and the benchmarks |
 | `Sources/samantha-bench` | The developer tool that measures her, described in [BENCHMARKS.md](BENCHMARKS.md) |
 | `Sources/FixtureApp` | A small app that the end-to-end tests click and type in |
@@ -55,5 +55,5 @@ Commit with your GitHub noreply address. The scan refuses any other.
 - **Waiting.** After a step she watches the window until it has changed and settled, for up to 10 seconds, before the next one. The AI is told when nothing changed, or when something is still loading.
 - **Showing.** Every state has a shape, drawn twice: for the pill in `Band` and `Ribbon`, and for the size of a menu bar icon in `MenuBarIcon`. A new state needs both. The icon is what people see from the start, and `Pill.mustShow` decides what drops out of it. The pill shows everything, once **Menu bar only** is turned off.
 - **Speaking.** Kokoro speaks each sentence as soon as the AI writes it, in a separate helper process, `samantha-voice`, so a problem with the voice can't take the app down. If the helper stops, the app starts it again. A sentence that fails before it is heard gets a second try, and then she shows the error.
-- **Remote.** The phone's page and the helper find each other through public trackers, with offers sealed by a key only they have, then talk over a direct WebRTC link. `Visits` decides everything the Mac answers: who may sign in, what a phone may ask and when a visit ends. A request from the phone passes `SafetyGate` like any other, marked as from the phone. While a phone uses the Mac, `Cover` hides the screens and `InputMonitor` holds back the keyboard and mouse.
+- **Remote.** The device's page and the helper find each other through public trackers, with offers sealed by a key only they have, then talk over a direct WebRTC link. `Visits` decides everything the Mac answers: who may sign in, what a device may ask and when a visit ends. A request from the device passes `SafetyGate` like any other, marked as from the device. While a device uses the Mac, `Cover` hides the screens and `InputMonitor` holds back the keyboard and mouse.
 - **Files.** The speech models are pinned by commit and checked by SHA-256 as they download, into `~/Library/Application Support/Samantha/Models`. History, notes, what she learned and your own profiles live beside them in `~/Library/Application Support/Samantha`. Core ML keeps compiled models in `~/Library/Caches`, under the app's bundle identifier and the helper's name. **Delete my data** removes all of it.

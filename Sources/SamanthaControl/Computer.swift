@@ -147,7 +147,7 @@ public actor Computer: Hands {
             if ScreenLock.isLocked { await fingers.press(36, []) }
             if await Task(operation: { await ScreenLock.opens(within: .seconds(4)) }).value { return .done }
         }
-        if Task.isCancelled { return .problem("The phone left before this Mac was unlocked.") }
+        if Task.isCancelled { return .problem("The device left before this Mac was unlocked.") }
         return .problem("The lock screen didn’t take the password. Unlock this Mac at its keyboard.")
     }
 

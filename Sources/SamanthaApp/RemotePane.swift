@@ -12,8 +12,8 @@ struct RemotePane: View {
     private var summary: String {
         if let unavailable = RemoteService.unavailable { return unavailable }
         if let problem = remote.problem, isOn { return problem }
-        if !isOn { return "Talk to \(name) from your phone’s browser. Off until you turn it on" }
-        return remote.devices.isEmpty ? "Pair a phone to reach this Mac" : "Ready. Your paired phones can reach this Mac"
+        if !isOn { return "Talk to \(name) from another device’s browser. Off until you turn it on" }
+        return remote.devices.isEmpty ? "Pair a device to reach this Mac" : "Ready. Your paired devices can reach this Mac"
     }
 
     var body: some View {
@@ -27,7 +27,7 @@ struct RemotePane: View {
             }
             PairingCard(remote: remote)
             if isOn {
-                Section("Phones") {
+                Section("Devices") {
                     ForEach(remote.devices) { device in
                         LabeledContent {
                             Button("Forget") { remote.forget(device.id) }
@@ -42,10 +42,10 @@ struct RemotePane: View {
                     }
                     HStack {
                         Spacer()
-                        Button("Pair a phone…") { Task { await remote.pairPhone() } }.disabled(remote.pairing != .idle)
+                        Button("Pair a device…") { Task { await remote.pairPhone() } }.disabled(remote.pairing != .idle)
                     }
                 }
-                Section("While a phone uses this Mac") {
+                Section("While a device uses this Mac") {
                     Picker(selection: $preferences.values.coverLook) {
                         ForEach(Cover.Look.allCases, id: \.self) { Text($0.rawValue) }
                     } label: {
@@ -57,7 +57,7 @@ struct RemotePane: View {
                         rowTitle(.macPassword(isSaved: remote.password.isSaved))
                     }
                 }
-                Section { Note("A few strict networks block the direct link. The phone page says so when that happens.") }
+                Section { Note("A few strict networks block the direct link. The page on the device says so when that happens.") }
             }
         }
         .formStyle(.grouped)
@@ -92,7 +92,7 @@ private struct PasswordCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Your Mac’s password").font(.headline)
-            Text("So you can unlock this Mac from your phone, once your phone confirms it’s you. It is sealed by this Mac’s security chip and never leaves this Mac.").foregroundStyle(.secondary)
+            Text("So you can unlock this Mac from another device, once that device confirms it’s you. It is sealed by this Mac’s security chip and never leaves this Mac.").foregroundStyle(.secondary)
             SecureField("Password", text: $typed).labelsHidden().textFieldStyle(.roundedBorder).onSubmit(go)
             if let problem, !isChecking { Text(problem).foregroundStyle(.red) }
             HStack {
@@ -126,7 +126,7 @@ private struct Scan: View {
                     .padding(10).background(.white, in: .rect(cornerRadius: 10))
             }
             VStack(alignment: .leading, spacing: 8) {
-                Text("Scan with your phone’s camera").font(.headline)
+                Text("Scan with your device’s camera").font(.headline)
                 Text("Works once, for 2 minutes").foregroundStyle(.secondary)
                 TimelineView(.periodic(from: .now, by: 1)) { context in
                     ProgressView(value: max(0, until.timeIntervalSince(context.date)), total: SignIn.invitationLife)
@@ -155,7 +155,7 @@ private struct Confirm: View {
         VStack(spacing: 10) {
             Image(systemName: "iphone").font(.title)
             Text("“\(phone)” wants to pair").font(.headline)
-            Text("Pair only if the phone in your hand shows this number").foregroundStyle(.secondary).multilineTextAlignment(.center)
+            Text("Pair only if your device shows this number").foregroundStyle(.secondary).multilineTextAlignment(.center)
             Text(code).font(.system(size: 34, weight: .semibold, design: .rounded).monospacedDigit()).tracking(6)
             HStack {
                 Button("Don’t pair") { answer(false) }

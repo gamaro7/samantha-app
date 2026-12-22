@@ -4,7 +4,7 @@ import Foundation
 public enum Flac {
     public struct Failure: Error, CustomStringConvertible {
         public let status: OSStatus
-        public var description: String { "The Mac couldn’t encode her voice for the phone (error \(status))" }
+        public var description: String { "The Mac couldn’t encode her voice for the device (error \(status))" }
     }
 
     public static func encode(_ samples: [Float], rate: Double) throws -> Data {

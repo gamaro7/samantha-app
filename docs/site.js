@@ -181,7 +181,7 @@ const S={
  retry:{l:'Couldn’t start',f:'problem',st:'couldn’t start',broken:1,h:()=>row('The download stopped. Check the internet and try again',b('Try again')),w:()=>{const[,,p]=she();return`When ${p} ears or voice can’t start, the pill and the menu both offer Try again. So do a damaged file, a full disk and ears that didn’t start.`}},
  download:{l:'Downloading',f:'acting',st:'is getting ready',notReady:1,h:()=>row('Downloading my ears and voice<small>212 of 920 MB, once only</small><div class="count" style="width:260px;height:5px;margin-top:5px"><i style="width:23%"></i></div>'),w:()=>'If setup is closed before the download ends, the pill shows it. Then “Getting ready” shows while they load, the first time only.'},
  point:{l:'Pointing',f:'speaking',st:'is speaking',awake:1,h:()=>row('It’s the Search button, on the right'),w:()=>{const[s]=she();return`When you ask how to do something, ${s} rings the place instead of clicking, and says in the pill what to do. The marks float above every app, let clicks through, and clear at your next request or after 45 seconds.`}},
- phone:{l:'Phone connected',f:'speaking',st:'is asleep',h:()=>row('Phone connected<small>Safari on iPhone, since 14:12</small>',b('Disconnect')),w:()=>{const[s]=she();return`When a paired phone connects, this drops from the icon and slips back after eight seconds, unless the mouse rests on it. While the phone stays connected, a small phone takes the place of the dot, and while ${s} is asleep the menu keeps the words and Disconnect, which signs the phone out.`}}};
+ phone:{l:'Device connected',f:'speaking',st:'is asleep',h:()=>row('Device connected<small>Safari on iPhone, since 14:12</small>',b('Disconnect')),w:()=>{const[s]=she();return`When a paired device connects, this drops from the icon and slips back after eight seconds, unless the mouse rests on it. While the device stays connected, a small phone takes the place of the dot, and while ${s} is asleep the menu keeps the words and Disconnect, which signs the device out.`}}};
 
 const head=k=>{const box=document.createElement('div');box.innerHTML=S[k].h();const words=box.querySelector('.txt'),part=q=>box.querySelector(q)?.outerHTML??'';
  return ['asleep','thinking','type'].includes(k)?'':`<div class="head"><span>${DROPS.includes(k)||S[k].f==='needs'?`<b>${words.innerHTML}</b>`:words.innerHTML}</span>${part('.more')}${part('.top>.b')}</div>`};
@@ -243,10 +243,10 @@ const T={
   +g(r('Fast or smart','Moves to Smart by itself after two failed tries',pop('Fast')),r('Used today','',val('48,200 tokens')),r('Daily limit','Instant commands still work when it is reached',pop('Off'))),
  Control:()=>{const[s]=she();return g(r('Ask before','Deleting, paying and passwords always ask, and need a click',pop('Risky actions')),r('Work in',`With one app chosen, ${s} does nothing in the others`,pop('Any app')),r('Pace',`Slow shows each place for a moment before ${s} acts there`,pop('Normal')),r('Write messages in','With one app chosen, you don’t have to name it',pop('The app you name')),r('Return to your app',`After ${s} wrote in another one`,sw(true,'Return to your app')),r('Terminal commands',`${cap(s)} shows the command and always asks first`,sw(false,'Terminal commands')))
   +sh(`Apps ${s} never looks at`)+g(r('Password managers',MANAGERS,val('Always')),`<div>${btn('Add app…')}</div>`)},
- Remote:()=>g(r('Remote','Ready. Your paired phones can reach this Mac',sw(true,'Remote')))
-  +sh('Phones')+g(r('Safari on iPhone','Connected now',btn('Forget')),r('Chrome on Android','Last used yesterday',btn('Forget')),`<div><span></span>${btn('Pair a phone…')}</div>`)
-  +sh('While a phone uses this Mac')+g(r('Cover','Hides every screen from the phone’s first request. A touch at the Mac locks it',pop('Her animation')),r('Mac’s password','Sealed on this Mac. Unlocks it from your phone',btn('Change…')))
-  +note('A few strict networks block the direct link. The phone page says so when that happens.'),
+ Remote:()=>g(r('Remote','Ready. Your paired devices can reach this Mac',sw(true,'Remote')))
+  +sh('Devices')+g(r('Safari on iPhone','Connected now',btn('Forget')),r('Chrome on Android','Last used yesterday',btn('Forget')),`<div><span></span>${btn('Pair a device…')}</div>`)
+  +sh('While a device uses this Mac')+g(r('Cover','Hides every screen from the device’s first request. A touch at the Mac locks it',pop('Her animation')),r('Mac’s password','Sealed on this Mac. Unlocks it from your device',btn('Change…')))
+  +note('A few strict networks block the direct link. The page on the device says so when that happens.'),
  Learned:()=>{const[s,o]=she();return g(r(`Learn from what ${s} does`,`When a task works, ${s} keeps the steps, so next time ${s} knows which app and which way you mean`,sw(true,'Learn')))
   +knows()
   +`<div class="lr">${btn('Add…')}${btn('Forget All…')}</div>`
@@ -255,6 +255,6 @@ const T={
   +g(r('Turn a permission off','Under Privacy & Security in System Settings',btn('Open System Settings'))),
  Privacy:(to='Anthropic')=>{const n=P[who].n;return sh('History')+g(r('Keep history',`Your conversations and actions, day by day, on this Mac only. ${n} looks things up in it when you ask about earlier. Anything said about a password or code is left out, and card numbers are hidden. Older days are deleted`,pop('A month')),r(quiet('Search past days, or clear them'),'',btn('Show History…',' data-h="Conversations"')))
   +sh('Memory')+g(r('Remember past conversations',`When a conversation ends, ${n} keeps a short note of it, to pick up where you left off`,sw(true,'Remember past conversations')),r(quiet('Read the notes, or forget them'),'',btn('Show Memories…',' data-h="Memories"')))
-  +sh('What is sent')+sent(to)+note(`With Remote on, the conversation, ${n}’s voice, pictures of the screen and these settings also go to your phone, encrypted.`)
-  +g(r('Delete my data','Removes models, keys, settings, history, memories, what was learned, your own profiles, paired phones and the Mac’s password',btn('Delete…')))},
+  +sh('What is sent')+sent(to)+note(`With Remote on, the conversation, ${n}’s voice, pictures of the screen and these settings also go to the device you connect, encrypted.`)
+  +g(r('Delete my data','Removes models, keys, settings, history, memories, what was learned, your own profiles, paired devices and the Mac’s password',btn('Delete…')))},
  Help:()=>help(true)};

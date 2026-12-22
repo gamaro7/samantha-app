@@ -42,7 +42,7 @@ package final class MenuBarItem: NSObject, NSMenuDelegate {
         accent = Accent(model.status.profile.accentColor)
         let hasPhone = model.remote.visitor != nil
         look = MenuBarIcon.Look(pill, isAwake: isAwake, isMuted: model.isMuted, hasPhone: hasPhone, at: .now)
-        let title = (isAlone ? "\(model.doing), \(model.microphone)" : "\(name), \(model.microphone)") + (hasPhone ? ", phone connected" : "")
+        let title = (isAlone ? "\(model.doing), \(model.microphone)" : "\(name), \(model.microphone)") + (hasPhone ? ", device connected" : "")
         item.button?.setAccessibilityLabel(title)
         item.button?.toolTip = title
         if let inMenu, inMenu.question != nil, pill?.question == nil || pill?.number != inMenu.number { menu.cancelTracking() }

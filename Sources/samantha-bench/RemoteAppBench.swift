@@ -18,7 +18,7 @@ enum RemoteAppBench {
         let voice = folder.appending(path: "question.wav")
         _ = shell("/usr/bin/say", ["-o", voice.path, "--data-format=LEI16@48000", "\(question) [[slnc 8000]]"])
 
-        let phone = try await pair(built, page: page, host: host, sealer: sealer, folder: folder, voice: voice, phones: data.appending(path: "Phones.json"))
+        let phone = try await pair(built, page: page, host: host, sealer: sealer, folder: folder, voice: voice, phones: data.appending(path: "Devices.json"))
         defer { phone.stop() }
 
         let settings = UserDefaults(suiteName: identifier)!
@@ -41,7 +41,7 @@ enum RemoteAppBench {
             try await phone.when("document.querySelectorAll('#layer .group > *').length > 0")
             try await phone.shoot("app-\(pane.lowercased())", to: shots)
             rows.append("\(pane) \(try await phone.evaluate("({n: document.querySelectorAll('#layer .group > *').length})")["n"] as? Int ?? 0)")
-            if pane == "Remote" { try await phone.when("document.querySelectorAll('[data-forget]').length === 1 && document.getElementById('layer').textContent.includes('This phone, connected now')") }
+            if pane == "Remote" { try await phone.when("document.querySelectorAll('[data-forget]').length === 1 && document.getElementById('layer').textContent.includes('This device, connected now')") }
             try await phone.click("#back")
         }
         try await phone.click("#back")

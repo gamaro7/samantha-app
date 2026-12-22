@@ -13,7 +13,7 @@ package final class Cover {
             switch self {
             case .noGuard(let why): "The program that locks this Mac if Samantha stops couldn’t start: \(why)."
             case .notHeld: "Samantha couldn’t hold this Mac’s keyboard and trackpad under the cover."
-            case .notAllowed: "Samantha needs Accessibility on this Mac before she can work for your phone."
+            case .notAllowed: "Samantha needs Accessibility on this Mac before she can work for you."
             }
         }
     }
@@ -39,7 +39,7 @@ package final class Cover {
         guard !isUp else { return }
         try startGuard()
         isUp = true
-        awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleDisplaySleepDisabled], reason: "A phone uses this Mac")
+        awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleDisplaySleepDisabled], reason: "A device uses this Mac")
         fit(look, accent: accent)
     }
 
@@ -106,7 +106,7 @@ private struct CoverView: View {
             if look == .animation {
                 VStack(spacing: 32) {
                     RibbonView(pace: 0.5, look: Self.ribbon, ink: .white, ground: ground).frame(width: 480 + 2 * Ribbon.reach(Self.ribbon), height: 216)
-                    Text("Working from your phone").font(.system(size: 28, weight: .medium)).foregroundStyle(.white)
+                    Text("Working from another device").font(.system(size: 28, weight: .medium)).foregroundStyle(.white)
                 }
             }
         }

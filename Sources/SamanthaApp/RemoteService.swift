@@ -29,7 +29,7 @@ final class RemoteService {
     private var failure: String?
     private var isNetworkRefused = false
 
-    var problem: String? { failure ?? (isNetworkRefused ? "Phones on the same network can’t connect. Click Allow when macOS asks, or turn on Samantha in System Settings, Privacy & Security, Local Network" : nil) }
+    var problem: String? { failure ?? (isNetworkRefused ? "Devices on the same network can’t connect. Click Allow when macOS asks, or turn on Samantha in System Settings, Privacy & Security, Local Network" : nil) }
 
     @ObservationIgnored var session: () -> Session? = { nil }
     @ObservationIgnored var status: () -> Session.Status? = { nil }
@@ -145,7 +145,7 @@ final class RemoteService {
 
     func pairPhone(confirmed: Bool = false) async {
         guard visits != nil, let page = Self.page else { return }
-        if !confirmed { guard await Self.ownerConfirms("pair a phone") else { return } }
+        if !confirmed { guard await Self.ownerConfirms("pair a device") else { return } }
         guard let secret = visits?.invite() else { return }
         let until = Date.now + SignIn.invitationLife
         pairing = .showing(URL(string: page.absoluteString + "#pair=" + secret.base64URL) ?? page, until: until)
@@ -250,7 +250,7 @@ final class RemoteService {
             }
             switch effect {
             case .save:
-                do { try visits?.signIn.save(to: SignIn.file) } catch { failure = "Your phones couldn’t be saved: \(error.explained)" }
+                do { try visits?.signIn.save(to: SignIn.file) } catch { failure = "Your devices couldn’t be saved: \(error.explained)" }
                 devices = visits?.signIn.devices ?? devices
                 if let phones = visits?.phones { tell(phones) }
             case .offered(let pending):
@@ -258,7 +258,7 @@ final class RemoteService {
                 showPane()
             case .visit(let device):
                 visitor = device
-                phoneChanged(visits?.signIn.devices.first { $0.id == device }?.name ?? "A phone")
+                phoneChanged(visits?.signIn.devices.first { $0.id == device }?.name ?? "A device")
                 (mirror, sentSettings, askedToUnlock) = (PhoneMirror(), nil, nil)
                 followLock()
                 refreshSettings()
@@ -341,7 +341,7 @@ final class RemoteService {
 
     private func openMac(_ isChecked: Bool) async {
         guard !isUnlocking else { return }
-        guard isChecked else { return askToUnlock("Your phone couldn’t be checked. Try again.") }
+        guard isChecked else { return askToUnlock("Your device couldn’t be checked. Try again.") }
         isUnlocking = true
         let problem = await unlock()
         isUnlocking = false

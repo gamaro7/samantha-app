@@ -366,7 +366,7 @@ private let builtIn = BuiltInProfiles.folder
         let model = try alone()
         model.remote.phoneChanged("Safari on iPhone")
         let pill = try #require(model.floating)
-        #expect(pill.text.text == "Phone connected" && pill.button == .disconnect && pill.detail?.hasPrefix("Safari on iPhone, since ") == true)
+        #expect(pill.text.text == "Device connected" && pill.button == .disconnect && pill.detail?.hasPrefix("Safari on iPhone, since ") == true)
         model.putAway(pill)
         model.forgetWhatIsOver()
         #expect(model.floating == nil && model.pill == pill, "It went back in, and the menu keeps it")

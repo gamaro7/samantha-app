@@ -47,7 +47,7 @@ import Testing
         #expect {
             try Flac.encode(tone, rate: 0)
         } throws: { error in
-            String(describing: error).hasPrefix("The Mac couldn’t encode her voice for the phone (error ")
+            String(describing: error).hasPrefix("The Mac couldn’t encode her voice for the device (error ")
         }
     }
 

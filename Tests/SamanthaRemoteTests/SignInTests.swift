@@ -9,7 +9,7 @@ import Testing
 private let site = "example.github.io", origin = "https://example.github.io"
 
 @Suite struct SignInTests {
-    private let folder = FileManager.default.temporaryDirectory.appending(path: "samantha-phones-\(UUID().uuidString)", directoryHint: .isDirectory)
+    private let folder = FileManager.default.temporaryDirectory.appending(path: "samantha-devices-\(UUID().uuidString)", directoryHint: .isDirectory)
     private var sealer: Sealer { Sealer(file: folder.appending(path: "Seal"), chip: .software) }
     private let link = Data((0..<32).map { _ in UInt8.random(in: 0...255) })
 
@@ -35,17 +35,17 @@ private let site = "example.github.io", origin = "https://example.github.io"
         var other = SignIn(origin: origin, site: site)
         let made = phone.register(other.invite().challenge)
         #expect(throws: SignIn.Problem.nothingToPair) { try other.pair(sealer: sealer) }
-        _ = try other.offer(clientData: made.clientData, attestation: made.attestation, link: link, name: "Phone")
-        #expect(throws: SignIn.Problem.noInvitation) { try other.offer(clientData: made.clientData, attestation: made.attestation, link: link, name: "Phone") }
+        _ = try other.offer(clientData: made.clientData, attestation: made.attestation, link: link, name: "Device")
+        #expect(throws: SignIn.Problem.noInvitation) { try other.offer(clientData: made.clientData, attestation: made.attestation, link: link, name: "Device") }
         other.decline()
         #expect(throws: SignIn.Problem.nothingToPair) { try other.pair(sealer: sealer) }
 
         let start = Date.now
         let late = phone.register(other.invite(now: start).challenge)
-        #expect(throws: SignIn.Problem.expired) { try other.offer(clientData: late.clientData, attestation: late.attestation, link: link, name: "Phone", now: start + 121) }
+        #expect(throws: SignIn.Problem.expired) { try other.offer(clientData: late.clientData, attestation: late.attestation, link: link, name: "Device", now: start + 121) }
         let stale = phone.register(other.invite().challenge)
         _ = other.invite()
-        #expect(throws: SignIn.Problem.passkey(.wrongChallenge)) { try other.offer(clientData: stale.clientData, attestation: stale.attestation, link: link, name: "Phone") }
+        #expect(throws: SignIn.Problem.passkey(.wrongChallenge)) { try other.offer(clientData: stale.clientData, attestation: stale.attestation, link: link, name: "Device") }
 
         let again = try paired(phone, to: &signIn)
         #expect(signIn.devices.map(\.id) == [again.id])
@@ -54,16 +54,16 @@ private let site = "example.github.io", origin = "https://example.github.io"
     @Test func pairingRefusesAnotherSiteAPasskeyWithoutFaceIDABadKeyAndAStrangeName() throws {
         var signIn = SignIn(origin: origin, site: site)
         var made = SoftPasskey(site: "evil.github.io", origin: origin).register(signIn.invite().challenge)
-        #expect(throws: SignIn.Problem.passkey(.wrongSite)) { try signIn.offer(clientData: made.clientData, attestation: made.attestation, link: link, name: "Phone") }
+        #expect(throws: SignIn.Problem.passkey(.wrongSite)) { try signIn.offer(clientData: made.clientData, attestation: made.attestation, link: link, name: "Device") }
         made = SoftPasskey(site: site, origin: "https://evil.example").register(signIn.invite().challenge)
-        #expect(throws: SignIn.Problem.passkey(.wrongOrigin)) { try signIn.offer(clientData: made.clientData, attestation: made.attestation, link: link, name: "Phone") }
+        #expect(throws: SignIn.Problem.passkey(.wrongOrigin)) { try signIn.offer(clientData: made.clientData, attestation: made.attestation, link: link, name: "Device") }
         var noFace = SoftPasskey(site: site, origin: origin)
         noFace.hasFaceID = false
         made = noFace.register(signIn.invite().challenge)
-        #expect(throws: SignIn.Problem.passkey(.noFaceID)) { try signIn.offer(clientData: made.clientData, attestation: made.attestation, link: link, name: "Phone") }
+        #expect(throws: SignIn.Problem.passkey(.noFaceID)) { try signIn.offer(clientData: made.clientData, attestation: made.attestation, link: link, name: "Device") }
         let phone = SoftPasskey(site: site, origin: origin)
         made = phone.register(signIn.invite().challenge)
-        #expect(throws: SignIn.Problem.badLink) { try signIn.offer(clientData: made.clientData, attestation: made.attestation, link: link.prefix(16), name: "Phone") }
+        #expect(throws: SignIn.Problem.badLink) { try signIn.offer(clientData: made.clientData, attestation: made.attestation, link: link.prefix(16), name: "Device") }
         made = phone.register(signIn.invite().challenge)
         let offered = try signIn.offer(clientData: made.clientData, attestation: made.attestation, link: link, name: "<script>alert(1)</script>\nSafari on iPhone, really long name that goes on")
         #expect(offered.name == "script alert 1 script Safari on iPhone")
@@ -148,7 +148,7 @@ private let site = "example.github.io", origin = "https://example.github.io"
         defer { try? FileManager.default.removeItem(at: folder) }
         var signIn = SignIn(origin: origin, site: site)
         let device = try paired(SoftPasskey(site: site, origin: origin), to: &signIn, now: Date(timeIntervalSince1970: Date.now.timeIntervalSince1970.rounded(.down)))
-        let file = folder.appending(path: "Phones.json")
+        let file = folder.appending(path: "Devices.json")
         try signIn.save(to: file)
         let saved = try Data(contentsOf: file)
         #expect(saved.range(of: link) == nil && saved.range(of: Data(link.base64EncodedString().utf8)) == nil)
@@ -158,7 +158,7 @@ private let site = "example.github.io", origin = "https://example.github.io"
         #expect(throws: SignIn.Problem.self) {
             var refused = SignIn(origin: origin, site: site)
             let made = SoftPasskey(site: site, origin: origin).register(refused.invite().challenge)
-            _ = try refused.offer(clientData: made.clientData, attestation: made.attestation, link: link, name: "Phone")
+            _ = try refused.offer(clientData: made.clientData, attestation: made.attestation, link: link, name: "Device")
             _ = try refused.pair(sealer: Sealer(file: folder.appending(path: "none/Seal"), chip: .missing))
         }
         #expect(SignIn(from: folder.appending(path: "nothing.json"), origin: origin, site: site).devices.isEmpty)
@@ -171,7 +171,7 @@ private let site = "example.github.io", origin = "https://example.github.io"
             for _ in 0..<200 {
                 let junk = Data((0..<length).map { _ in UInt8.random(in: 0...255) })
                 let clientData = phone.clientData("webauthn.create", signIn.invite().challenge)
-                #expect(throws: (any Error).self) { try signIn.offer(clientData: clientData, attestation: junk, link: link, name: "Phone") }
+                #expect(throws: (any Error).self) { try signIn.offer(clientData: clientData, attestation: junk, link: link, name: "Device") }
             }
         }
         let made = phone.register(signIn.invite().challenge)

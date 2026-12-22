@@ -337,7 +337,7 @@ public actor Session {
     }
 
     static let saidHerName = "The user said your name, so this is for you."
-    static let spokeOnThePhone = "The user spoke into their phone, so this is for you."
+    static let spokeOnThePhone = "The user spoke into their paired device, so this is for you."
     static let leftOutHerName = " They didn't say your name. Settle first who they were talking to: you, or a person in the room or on the phone. If it was a person, call ignore and write nothing."
 
     private func tookTurn() {

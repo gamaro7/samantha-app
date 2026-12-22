@@ -43,6 +43,6 @@ import Testing
         message.settings = settings
         #expect(message.settings?.first?.id == "General/Chimes")
         var visits = Visits(signIn: SignIn(origin: "https://example.github.io", site: "example.github.io"), version: "1.6.0", mac: "MacBook Pro")
-        #expect(visits.heard("1", #"{"type":"setting","name":"General/Chimes","text":"Off"}"#) == [.close("1")], "Only a signed-in phone changes a setting")
+        #expect(visits.heard("1", #"{"type":"setting","name":"General/Chimes","text":"Off"}"#) == [.close("1")], "Only a signed-in device changes a setting")
     }
 }

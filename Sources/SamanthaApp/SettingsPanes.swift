@@ -244,7 +244,7 @@ struct PrivacyPane: View {
             } header: {
                 Text("What is sent")
             } footer: {
-                Note("With Remote on, the conversation, \(model.status.profile.name)’s voice, pictures of the screen and these settings also go to your phone, encrypted.")
+                Note("With Remote on, the conversation, \(model.status.profile.name)’s voice, pictures of the screen and these settings also go to the device you connect, encrypted.")
             }
             Section {
                 LabeledContent {
@@ -259,7 +259,7 @@ struct PrivacyPane: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Models, keys, settings, history, memories, what was learned, the profiles you made, paired phones and the Mac’s password. This can’t be undone. Export a profile first if you want to keep it.")
+            Text("Models, keys, settings, history, memories, what was learned, the profiles you made, paired devices and the Mac’s password. This can’t be undone. Export a profile first if you want to keep it.")
         }
     }
 }

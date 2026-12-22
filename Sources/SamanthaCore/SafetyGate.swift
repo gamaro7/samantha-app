@@ -14,7 +14,7 @@ public struct SafetyGate: Sendable {
     public func decide(_ action: Action, _ c: ActionContext) -> Decision {
         if let only = rules.onlyApp, action.acts, !isIn(only, action, c) { return .refuse("Settings only let me work in \(only)") }
         if c.place == .phone, c.isOwn, isOnlyAtTheMac(action, c) { return .refuse("that can only be changed at the Mac") }
-        if c.origin == .ai, c.isOwn, isConfirmingAPhone(action, c) { return .refuse("only you can confirm the number that pairs a phone") }
+        if c.origin == .ai, c.isOwn, isConfirmingAPhone(action, c) { return .refuse("only you can confirm the number that pairs a device") }
         let decision = judge(action, c)
         if case .ask(let risk) = decision, c.origin == .ai, !rules.asksEveryTime, !(risk == .send && c.sentBefore), !c.isOwn || isWanted(action, c), isAskedFor(risk, action, c) { return .allow }
         guard decision == .allow, rules.asksEveryTime || c.isOwn && !isWanted(action, c), c.origin == .ai, action.changes else { return decision }
@@ -116,7 +116,7 @@ public struct SafetyGate: Sendable {
 
     private static let noPasswords = Decision.refuse("password fields are never read or filled")
     private static let noCommands = Decision.refuse("running commands is switched off in Settings")
-    private static let onlyThePhoneUnlocks = Decision.refuse("only your phone unlocks this Mac, after Face ID, while it is locked")
+    private static let onlyThePhoneUnlocks = Decision.refuse("only your paired device unlocks this Mac, after Face ID, while it is locked")
     private static let nothingCopied = Decision.refuse("nothing was copied for this task, and the clipboard may hold something private")
 
     private func isPasteAskedFor(_ c: ActionContext) -> Bool {

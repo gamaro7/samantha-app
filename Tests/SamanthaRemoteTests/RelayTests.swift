@@ -3,7 +3,7 @@ import SamanthaRemote
 import Testing
 
 @Suite struct RelayTests {
-    private func open(_ link: String) -> HelperWire.Event { .init(open: .init(link: link, room: "phone")) }
+    private func open(_ link: String) -> HelperWire.Event { .init(open: .init(link: link, room: "device")) }
     private func heard(_ link: String, _ size: Int) -> HelperWire.Event { .init(heard: .init(link: link, text: String(repeating: "a", count: size))) }
 
     @Test func atMostFourStrangersAtOnce() {

@@ -9,7 +9,7 @@
   const SECONDS_FROM_1970_TO_2001 = 978307200, WAITING = 20000
 
   const ua = navigator.userAgent
-  const system = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Mac/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : 'phone'
+  const system = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Mac/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : /CrOS/.test(ua) ? 'Chromebook' : /Linux/.test(ua) ? 'Linux' : 'a device'
   const browser = navigator.brave ? 'Brave' : /EdgA?\/|EdgiOS/.test(ua) ? 'Edge' : /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /CriOS|Chrome/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : 'Browser'
   const deviceName = `${browser} on ${system}`
 
@@ -42,7 +42,7 @@
   async function asking(request) {
     const late = setTimeout(() => {
       const hint = document.getElementById('hint')
-      if (hint) hint.textContent = 'Your phone hasn’t answered. Restart it, then try again.'
+      if (hint) hint.textContent = 'Your device hasn’t answered. Restart it, then try again.'
     }, ASKING)
     try { return await request } finally { clearTimeout(late) }
   }
@@ -144,7 +144,7 @@
   const signed = got => ({passkey: url(got.rawId), clientData: url(got.response.clientDataJSON), authenticatorData: url(got.response.authenticatorData), signature: url(got.response.signature)})
 
   async function pair(secret) {
-    show(center('Pair with this Mac', 'Make a passkey on this phone, then confirm on your Mac.', button('make', 'Make a passkey') + '<span class="hint" id="hint"></span>'), {make: async () => {
+    show(center('Pair with this Mac', 'Make a passkey on this device, then confirm on your Mac.', button('make', 'Make a passkey') + '<span class="hint" id="hint"></span>'), {make: async () => {
       document.getElementById('make').disabled = true
       try {
         const made = await asking(navigator.credentials.create({publicKey: {
@@ -173,7 +173,7 @@
   }
 
   function signIn(why = '') {
-    show(center(state.mac === 'your Mac' ? 'Samantha' : state.mac, why || 'Your phone checks it’s you.', button('go', 'Continue') + '<span class="hint" id="hint"></span>'), {go: async () => {
+    show(center(state.mac === 'your Mac' ? 'Samantha' : state.mac, why || 'Your device checks it’s you.', button('go', 'Continue') + '<span class="hint" id="hint"></span>'), {go: async () => {
       document.getElementById('go').disabled = true
       try {
         const got = await verified(opening())
@@ -220,7 +220,7 @@
       case 'paired':
         leave()
         history.replaceState(null, '', location.pathname)
-        return signIn('Paired. Your phone checks it’s you each time you open this page.')
+        return signIn('Paired. Your device checks it’s you each time you open this page.')
       case 'declined': return show(center('Not paired', `Pairing was declined on ${state.mac}.`))
       case 'signedIn':
         state.visit = {key: state.key, token: message.token, seen: 0, sent: 0, outbox: []}
@@ -321,7 +321,7 @@
     })
     layer.querySelector('#back2')?.addEventListener('click', () => settings(paneName))
     layer.querySelector('#remote-off')?.addEventListener('click', () => {
-      if (confirm(`Turn off Remote? This visit ends, and ${state.mac} stops waiting for phones.`)) send({type: 'remoteOff'})
+      if (confirm(`Turn off Remote? This visit ends, and ${state.mac} stops waiting for devices.`)) send({type: 'remoteOff'})
     })
     for (const forget of layer.querySelectorAll('[data-forget]')) forget.addEventListener('click', () => {
       if (confirm(`Forget ${forget.dataset.name}? It can only be paired again at the Mac.`)) send({type: 'forget', id: forget.dataset.forget})
@@ -383,11 +383,11 @@
       const days = Math.round((midnight(new Date()) - midnight(used)) / 864e5)
       return days === 0 ? 'today' : days === 1 ? 'yesterday' : used.toLocaleDateString()
     }
-    const phones = state.phones.map(phone => r(`<span class="who">${ic('phone')}${html(phone.name)}</span>`, phone.here ? 'This phone, connected now' : `Last used ${day(phone.lastUsed)}`,
+    const phones = state.phones.map(phone => r(`<span class="who">${ic('phone')}${html(phone.name)}</span>`, phone.here ? 'This device, connected now' : `Last used ${day(phone.lastUsed)}`,
       `<button class="b" data-forget="${html(phone.id)}" data-name="${html(phone.name)}">Forget</button>`))
     return g(r('Remote', 'Turning it off ends this visit', '<button class="sw" role="switch" aria-checked="true" aria-label="Remote" id="remote-off"></button>'))
-      + sh('While a phone uses the Mac') + rows('Remote')
-      + sh('Phones') + (phones.length ? g(...phones) : '') + g(r('Pair a new phone', 'Only at the Mac', ''))
+      + sh('While a device uses the Mac') + rows('Remote')
+      + sh('Devices') + (phones.length ? g(...phones) : '') + g(r('Pair a new device', 'Only at the Mac', ''))
   }
 
   async function talking(on) {
@@ -558,7 +558,7 @@
     const asked = document.getElementById('asked')
     if (!asked) return
     const shown = Date.now()
-    asked.innerHTML = `<div class="card"><b>${html(message.text)}</b>${message.detail ? `<q>${html(message.detail)}</q>` : ''}${message.faceID ? '<span class="hint">Your phone checks it’s you first.</span>' : ''}<div class="acts"><button class="b" id="no">${html(message.choices?.[0] ?? 'No')}</button><button class="b go" id="yes">${html(message.choices?.[1] ?? 'Yes')}</button></div><span class="hint" id="hint"></span></div>`
+    asked.innerHTML = `<div class="card"><b>${html(message.text)}</b>${message.detail ? `<q>${html(message.detail)}</q>` : ''}${message.faceID ? '<span class="hint">Your device checks it’s you first.</span>' : ''}<div class="acts"><button class="b" id="no">${html(message.choices?.[0] ?? 'No')}</button><button class="b go" id="yes">${html(message.choices?.[1] ?? 'Yes')}</button></div><span class="hint" id="hint"></span></div>`
     const answer = async yes => {
       if (Date.now() - shown < 600) return
       asked.innerHTML = ''
