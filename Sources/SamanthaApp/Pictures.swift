@@ -97,7 +97,7 @@ package enum Pictures {
         }
         let bytes = { (folders: [ModelFolder]) in folders.flatMap(\.files).reduce(0) { $0 + $1.bytes } }
         let total = bytes(ModelStore.folders), hearing = bytes(ModelStore.folders.filter { ModelStore.hearing.contains($0.name) })
-        for step in 0..<5 {
+        for step in 0..<6 {
             let place = SetupWindow.Place()
             place.step = step
             model.download = step == 2 ? .init(done: hearing + (total - hearing) / 3, total: total, hearing: hearing) : nil

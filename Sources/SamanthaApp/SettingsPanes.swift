@@ -243,7 +243,13 @@ struct PrivacyPane: View {
                     Text("Read the notes, or forget them").foregroundStyle(.secondary)
                 }
             }
-            Section("What is sent") { SentList(to: model.ai.connection?.receiver ?? "the AI you choose").padding(.vertical, 4) }
+            Section {
+                SentList(to: model.ai.connection?.receiver ?? "the AI you choose").padding(.vertical, 4)
+            } header: {
+                Text("What is sent")
+            } footer: {
+                Note("With Remote on, the conversation, \(model.status.profile.name)’s voice, pictures of the screen and these settings also go to your phone, encrypted.")
+            }
             Section {
                 LabeledContent {
                     Button("Delete…", role: .destructive) { isDeleting = true }
@@ -257,7 +263,7 @@ struct PrivacyPane: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Models, keys, settings, history, memories, what was learned and the profiles you made. This can’t be undone. Export a profile first if you want to keep it.")
+            Text("Models, keys, settings, history, memories, what was learned, the profiles you made, paired phones and the Mac’s password. This can’t be undone. Export a profile first if you want to keep it.")
         }
     }
 }

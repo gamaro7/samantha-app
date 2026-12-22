@@ -158,7 +158,7 @@ extension PhoneSetting {
     }
 
     static func deleteMyData(problem: String? = nil) -> Self {
-        Self(.privacy, "Delete my data", note: problem ?? "Removes models, keys, settings, history, memories, what was learned and your own profiles", .info, value: "", isAtMacOnly: true)
+        Self(.privacy, "Delete my data", note: problem ?? "Removes models, keys, settings, history, memories, what was learned, your own profiles, paired phones and the Mac’s password", .info, value: "", isAtMacOnly: true)
     }
 }
 
