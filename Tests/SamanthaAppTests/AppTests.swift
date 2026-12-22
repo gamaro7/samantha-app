@@ -497,6 +497,25 @@ private let builtIn = BuiltInProfiles.folder
 }
 
 @MainActor @Suite struct PillWindowTests {
+    @Test func lettersTypedBeforeHerBoxHasTheCursorAreKept() async throws {
+        NSApplication.shared.setActivationPolicy(.accessory)
+        let window = PillWindow(AppModel(try ProfileStore(builtIn: builtIn)))
+        defer { window.update(nil) }
+        window.update(.typing)
+        for (letter, code) in [("h", 4), ("i", 34)] as [(String, UInt16)] {
+            let key = try #require(NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.panel.windowNumber,
+                context: nil, characters: letter, charactersIgnoringModifiers: letter, isARepeat: false, keyCode: code))
+            window.panel.sendEvent(key)
+        }
+        var box: NSText?
+        for _ in 0..<100 where box == nil {
+            try await Task.sleep(for: .milliseconds(20))
+            box = window.panel.firstResponder as? NSText
+        }
+        #expect(box?.string == "hi")
+    }
+
     @Test func onlyAPillThatWaitsForYouTakesAClickAndOnlyWhereItIsDrawn() async throws {
         NSApplication.shared.setActivationPolicy(.accessory)
         NSApp.finishLaunching()

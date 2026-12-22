@@ -18,13 +18,23 @@ package final class PillWindow {
     private var settling: Task<Void, Never>?, leavingItself: Task<Void, Never>?, focusing: Task<Void, Never>?
 
     final class Panel: NSPanel {
-        var takesKeyboard = false
+        var takesKeyboard = false { didSet { early = [] } }
+        private var early: [NSEvent] = []
         var takesClicks = false { didSet { ignoresMouseEvents = !takesClicks } }
         var lostKeyboard: () -> Void = {}
         override var canBecomeKey: Bool { takesKeyboard }
         override var ignoresMouseEvents: Bool {
             get { super.ignoresMouseEvents }
             set { super.ignoresMouseEvents = newValue || !takesClicks }
+        }
+        override func keyDown(with event: NSEvent) {
+            if takesKeyboard { early.append(event) } else { super.keyDown(with: event) }
+        }
+        func focus(_ box: NSTextField) {
+            guard makeFirstResponder(box) else { return }
+            let typed = early
+            early = []
+            typed.forEach(sendEvent)
         }
         override func resignKey() {
             super.resignKey()
@@ -98,7 +108,7 @@ package final class PillWindow {
     private func focusTheBox() async {
         for _ in 0..<40 where !Task.isCancelled && panel.takesKeyboard {
             if panel.firstResponder is NSText { return }
-            if let box = host.firstEditable { panel.makeFirstResponder(box) }
+            if let box = host.firstEditable { panel.focus(box) }
             try? await Task.sleep(for: .milliseconds(25))
         }
     }
