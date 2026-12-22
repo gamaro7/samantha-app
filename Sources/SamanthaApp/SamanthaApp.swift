@@ -1,5 +1,4 @@
 import AppKit
-import SamanthaBrain
 import SamanthaCore
 
 @MainActor
@@ -35,7 +34,6 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
             alert.runModal()
             return NSApp.terminate(nil)
         }
-        SavedKeys(settings: .standard).convert()
         let model = AppModel(store)
         self.model = model
         let settings = SettingsWindow(model)
