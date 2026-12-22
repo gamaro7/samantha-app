@@ -79,8 +79,9 @@ const Link = (() => {
     }
 
     wake() {
-      for (const [url, socket] of this.sockets) {
-        this.sockets.delete(url)
+      const sockets = [...this.sockets]
+      this.sockets.clear()
+      for (const [url, socket] of sockets) {
         try { socket.close() } catch {}
         this.join(url)
       }
