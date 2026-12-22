@@ -208,7 +208,7 @@ package final class AppModel {
         async let helper = try? VoiceHelper.start(voices: Set(profiles.map(\.voice)))
         let listener = try await ears
         let voice = await helper, speaker = Speaker(output: audio, voice: voice)
-        let computer = Computer(draw: { [weak self] marks in await self?.show(marks) })
+        let computer = Computer(draw: { [weak self] marks in await self?.show(marks) }, showSettings: { [weak self] pane in await self?.show(pane) })
         await computer.use(preferences.values.rules)
         let session = Session(
             profiles: profiles, active: status.profile, habits: preferences.habits(profiles), brain: ai.brain, voice: speaker, ears: listener,
@@ -249,6 +249,8 @@ package final class AppModel {
             }
         }
     }
+
+    private func show(_ pane: SettingsPane?) { openSettings(pane) }
 
     private func show(_ marks: [Computer.Mark]) { overlay.show(marks, status.profile) }
 

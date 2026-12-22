@@ -17,6 +17,7 @@ public enum Action: Equatable, Sendable {
     case copy
     case paste
     case open(String)
+    case settings(SettingsPane?)
     case menu([String])
     case window(app: String, Placement)
     case wait(milliseconds: Int)

@@ -119,6 +119,7 @@ She lives in the menu bar. While she is awake, her icon is white on the characte
 | Switch character | “Switch to Jarvis”, “Let me talk to Alfred” |
 | Send her to sleep | Say “Goodbye Samantha”, or just “Thanks, bye” right after she answers. A goodbye to someone else, without her name, doesn’t count. She also sleeps when your screen locks, and after a minute of quiet, or 5 or 30 if set in Settings, **Voice**. She keeps the conversation for 30 minutes after |
 | Teach her | “Remember that my list is the Shopping note in Notes” |
+| Change her settings | “Turn off your chimes”, “Ask me before every action”. She opens her Settings at that pane, changes it where you can see it, and says what it is now. Ask “How do I use a model on this Mac?” and she tells you where |
 
 You don't need her name again until she sleeps. When what she hears is clearly meant for someone else, like your side of a phone call or the TV, she usually stays quiet and carries on with what she was doing, and it doesn't keep her awake. You usually don't need headphones either: with the echo cancellation built into macOS, you can talk over her. She can hear her name while other people talk, when you are louder than they are.
 
@@ -181,6 +182,7 @@ Instant commands happen at once on your Mac, without the AI or the internet, and
 | “New tab”, “new window”, “close tab”, “reopen tab”, “next tab”, “previous tab” | ⌘T, ⌘N, ⌘W, ⇧⌘T, ⌃Tab, ⌃⇧Tab |
 | “Go back”, “go forward”, “reload”, “zoom in”, “zoom out”, “actual size” | ⌘[, ⌘], ⌘R, ⌘+, ⌘−, ⌘0 |
 | “Open Safari”, “open example.com”, “open Downloads”, “switch to Mail” | Opens the app, page or folder, or brings the app forward |
+| “Open your settings”, “open your privacy settings” | Opens her Settings, at that pane |
 | “Move Safari to the left”, “full screen”, “minimise this window” | Arranges the window |
 
 </details>

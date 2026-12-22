@@ -42,6 +42,18 @@ private func run(_ mac: SimulatedMac, _ action: Action) async -> ActionOutcome {
         #expect(lines.last == "Nothing in this window matches “zorp”.")
     }
 
+    @Test func herSettingsChangeInTheirPane() async throws {
+        let mac = SimulatedMac()
+        await run(mac, .settings(.control))
+        #expect(await mac.look().window == "Control")
+        await run(mac, .select(control: try await number(mac, "Pace"), option: "slow"))
+        await run(mac, .settings(.general))
+        await run(mac, .press(control: try await number(mac, "Chimes")))
+        let own = await mac.world.own
+        #expect(own.choices["Pace"] == "Slow" && own.switches["Chimes"] == false)
+        #expect(own.changed + own.approved == ["Pace", "Chimes"])
+    }
+
     @Test func onlyASliderSlides() async throws {
         let mac = SimulatedMac()
         await run(mac, .open("WhatsApp"))

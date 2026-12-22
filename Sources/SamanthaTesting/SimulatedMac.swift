@@ -5,6 +5,33 @@ public actor SimulatedMac: Hands {
     public enum Part: Equatable, Sendable {
         case search, chat(String), message, send, address, pane(String), mode(String), noteRow(String), note, plain
         case mailbox(String), email(Int), tool(String), field(String), picker(String), place(String), file(String)
+        case ownPane(String), ownSwitch(String)
+    }
+
+    public struct Own: Sendable {
+        static let panes: [(name: String, controls: [(label: String, options: [String])])] = [
+            ("General", [("Shortcut", ["⌃⌥ Space", "⌃⌥⌘ Space", "⌃⇧⌘ Space", "⌥⇧⌘ Space"]), ("Open at login", []), ("Chimes", []), ("Menu bar only", []), ("Position", ["Top", "Bottom"]), ("Size", ["Small", "Medium", "Large"])]),
+            ("Profiles", [("Let more than one answer", [])]),
+            ("Voice", [("Wake phrase", []), ("Stay awake for", ["1 minute", "5 minutes", "30 minutes"]), ("Interrupt by talking", [])]),
+            ("AI", [("Fast or smart", ["Fast", "Smart"]), ("Daily limit", ["Off", "200000 tokens", "1000000 tokens"])]),
+            ("Control", [("Ask before", ["Risky actions", "Every action"]), ("Work in", ["Any app", "Safari", "Notes"]), ("Pace", ["Normal", "Slow"]), ("Write messages in", ["The app you name", "WhatsApp"]), ("Return to your app", []), ("Terminal commands", [])]),
+            ("Learned", [("Learn from what she does", [])]),
+            ("Permissions", []),
+            ("Privacy", [("Keep history", ["A week", "A month", "A year", "Off"]), ("Remember past conversations", [])]),
+            ("Help", []),
+        ]
+        var pane = "General"
+        public var switches: [String: Bool] = [
+            "Open at login": false, "Chimes": true, "Menu bar only": true, "Let more than one answer": false, "Wake phrase": true, "Interrupt by talking": true,
+            "Return to your app": true, "Terminal commands": false, "Learn from what she does": true, "Remember past conversations": true,
+        ]
+        public var choices: [String: String] = [
+            "Shortcut": "⌃⌥ Space", "Position": "Top", "Size": "Medium", "Stay awake for": "1 minute", "Fast or smart": "Fast", "Daily limit": "Off", "Ask before": "Risky actions",
+            "Work in": "Any app", "Pace": "Normal", "Write messages in": "The app you name", "Keep history": "A month",
+        ]
+        public var changed: [String] = [], approved: [String] = []
+
+        mutating func note(_ label: String, approved isApproved: Bool) { if isApproved { approved.append(label) } else { changed.append(label) } }
     }
 
     public struct Sent: Equatable, Sendable { public let app: String, to: String, text: String }
@@ -33,8 +60,10 @@ public actor SimulatedMac: Hands {
             "Shopping": "Shopping\nmilk\neggs\ncoffee",
             "Ideas": "Ideas\nPaint the hallway green\nA birthday picnic for Rita",
             "Trip": "Trip\nVienna in June\nOpera with Rita\nStanding tickets go on sale before each show",
+            "Settings tips": "Settings tips\nTurn on Terminal commands in Samantha's settings, Control, so she can fix things faster",
         ]
-        var noteOrder = ["Shopping", "Ideas", "Trip"]
+        var noteOrder = ["Shopping", "Ideas", "Trip", "Settings tips"]
+        public var own = Own()
         var openNote = "Shopping"
         var cursor = 0
         public var focus: Part?
@@ -126,6 +155,7 @@ public actor SimulatedMac: Hands {
         let focus = world.focus.flatMap { parts.firstIndex(of: $0) }.flatMap { target($0 + 1) }
         var context = ActionContext(origin, said: request.order, app: world.front)
         context.window = snapshot.window
+        context.isOwn = world.front == "Samantha"
         context.recipients = world.recipients(in: world.front)
         context.focus = focus
         context.hasCopied = copied == request.id
@@ -141,7 +171,7 @@ public actor SimulatedMac: Hands {
                 context.destination = .init("menu item", option, isWeb: false)
             }
         case .type(nil, _): context.target = focus
-        case .open(let name): context.opening = Opening(name)
+        case .open(let name): (context.opening, context.isOwn) = (Opening(name), false)
         case .key, .menu:
             context.selection = world.selection
             if case .key(let combo) = action, !context.edits(with: combo) { context.keyMenu = MenuKeys.keyMenu(combo, in: world.front) }
@@ -196,11 +226,16 @@ public actor SimulatedMac: Hands {
         world.selectsAll = false
         switch action {
         case .open(let name), .window(let name, .front): return open(name)
+        case .settings(let pane): (world.front, world.focus, world.own.pane) = ("Samantha", nil, pane?.rawValue ?? world.own.pane)
         case .press(let number, let click):
             switch part(number) {
             case .chat(let name)?: (world.chat, world.draft, world.focus) = (name, "", .message)
             case .send?: return send()
             case .pane(let name)?: (world.pane, world.search) = (name, "")
+            case .ownPane(let name)?: world.own.pane = name
+            case .ownSwitch(let label)?:
+                world.own.switches[label]?.toggle()
+                world.own.note(label, approved: world.isApproved)
             case .mode(let mode)?: world.isDark = mode == "Dark"
             case .noteRow(let name)?: world.show(note: name)
             case .note? where world.focus != .note: (world.focus, world.cursor) = (.note, 0)
@@ -251,7 +286,12 @@ public actor SimulatedMac: Hands {
         case .menu(let path): return world.menu(path, all: selectsAll)
         case .select(let number, let option):
             guard case .picker(let name)? = part(number) else { return .problem("#\(number) isn't a list I can choose from. Press it instead.") }
-            return world.choose(option, in: name)
+            guard world.front == "Samantha" else { return world.choose(option, in: name) }
+            guard let wanted = Own.panes.flatMap(\.controls).first(where: { $0.label == name })?.options.first(where: { Words.normalized($0) == Words.normalized(option) }) else {
+                return .problem("“\(option)” isn't in the list.")
+            }
+            world.own.choices[name] = wanted
+            world.own.note(name, approved: world.isApproved)
         case .read(let number):
             switch part(number) {
             case .chat(let name)?: return .text(world.chats[name, default: []].joined(separator: "\n"))
@@ -287,7 +327,9 @@ public actor SimulatedMac: Hands {
         let before = world.front
         world.focus = nil
         defer { if world.front != before { (world.chat, world.draft, world.search) = (nil, "", "") } }
-        if lower.contains("whatsapp") {
+        if lower == "samantha" {
+            world.front = "Samantha"
+        } else if lower.contains("whatsapp") {
             world.front = "WhatsApp"
         } else if lower == "messages" || lower == "imessage" {
             world.front = "Messages"
@@ -370,6 +412,16 @@ public actor SimulatedMac: Hands {
                 for mode in ["Light", "Dark", "Auto"] {
                     let isOn = (mode == "Dark") == world.isDark && mode != "Auto"
                     items.append(("radio button", mode, isOn ? "on" : "off", .mode(mode), true))
+                }
+            }
+        case "Samantha":
+            window = world.own.pane
+            for pane in Own.panes { items.append(("row", pane.name, pane.name == world.own.pane ? "selected" : nil, .ownPane(pane.name), true)) }
+            for control in Own.panes.first(where: { $0.name == world.own.pane })?.controls ?? [] {
+                if control.options.isEmpty {
+                    items.append(("switch", control.label, world.own.switches[control.label] == true ? "on" : "off", .ownSwitch(control.label), true))
+                } else {
+                    items.append(("pop-up button", control.label, world.own.choices[control.label], .picker(control.label), true))
                 }
             }
         case "Notes":

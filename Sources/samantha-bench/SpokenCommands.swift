@@ -14,6 +14,7 @@ enum SpokenCommands {
         case .key(let combo, let times): return "key \(combo.text)" + (times > 1 ? " x\(times)" : "")
         case .find(let text): return "find \(plain(text))"
         case .open(let name): return "open \(name.lowercased())"
+        case .settings(let pane): return "settings" + (pane.map { " \($0.rawValue.lowercased())" } ?? "")
         case .switchTo(let app): return "switch \(app.lowercased())"
         case .arrange(let app, let place): return "window \(place)" + (app.map { " \($0.lowercased())" } ?? "")
         case .showNumbers: return "numbers on"

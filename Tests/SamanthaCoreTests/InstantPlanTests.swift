@@ -35,6 +35,7 @@ import Testing
         #expect(plan("Put Notes on the left.") == .act([.window(app: "Notes", .left)]))
         #expect(plan("Maximize the window.") == .act([.window(app: "Mail", .full)]))
         #expect(plan("Switch to Safari.") == .act([.window(app: "Safari", .front)]))
+        #expect(plan("Open your voice settings.") == .act([.settings(.voice)]))
         #expect(plan("Show numbers.") == .numbers(shown: true))
     }
 

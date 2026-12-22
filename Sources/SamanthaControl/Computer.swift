@@ -70,6 +70,7 @@ public actor Computer: Hands {
     var expected: Expected?
     let isAssistant: @Sendable (String) -> Bool
     private let draw: @Sendable ([Mark]) async -> Void
+    private let showSettings: @Sendable (SettingsPane?) async -> Void
     private var numbers: [Mark] = [], lesson: [Mark] = [], target: Mark?
     private var hasNumbers = false
     private var slidingWays: [SlideWay]?
@@ -78,8 +79,11 @@ public actor Computer: Hands {
     private static let fieldRoles: Set<String> = [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole]
     private var lessonTimer: Task<Void, Never>?, targetTimer: Task<Void, Never>?
 
-    public init(isAssistant: @escaping @Sendable (String) -> Bool = Assistant.isApp, draw: @escaping @Sendable ([Mark]) async -> Void = { _ in }) {
-        (self.isAssistant, self.draw) = (isAssistant, draw)
+    public init(
+        isAssistant: @escaping @Sendable (String) -> Bool = Assistant.isApp, draw: @escaping @Sendable ([Mark]) async -> Void = { _ in },
+        showSettings: @escaping @Sendable (SettingsPane?) async -> Void = { _ in }
+    ) {
+        (self.isAssistant, self.draw, self.showSettings) = (isAssistant, draw, showSettings)
     }
 
     public func use(_ rules: ControlRules) { gate.rules = rules }
@@ -419,7 +423,7 @@ public actor Computer: Hands {
     static func mayAct(_ action: Action, from origin: ActionContext.Origin, inHiddenApp isHidden: Bool) -> Bool {
         guard isHidden, origin == .ai else { return true }
         switch action {
-        case .open, .wait, .window: return true
+        case .open, .settings, .wait, .window: return true
         default: return false
         }
     }
@@ -496,6 +500,9 @@ public actor Computer: Hands {
             return Aim(action: action, app: app, context: plain(app, request))
         case .wait:
             let app = try await frontApp()
+            return Aim(action: action, app: app, context: plain(app, request))
+        case .settings:
+            let app = await Desktop.front ?? App(pid: 0, name: "", bundle: "", isBrowser: false, engine: nil)
             return Aim(action: action, app: app, context: plain(app, request))
         case .write(let name, let text, let send): return try await aimToWrite(name, text, send: send, request)
         case .click(let x, let y, let kind):
@@ -831,6 +838,7 @@ public actor Computer: Hands {
             if let opening = aim.context.opening { try await open(opening, aim) }
         case .menu: aim.element?.perform(kAXPressAction)
         case .window(_, let place): try await arrange(aim.app, place)
+        case .settings(let pane): await showSettings(pane)
         case .write(_, let text, _):
             told = try await write(aim)
             if told != nil, let box = aim.element { went = Went(request: request.words.id, box: box, text: text) }

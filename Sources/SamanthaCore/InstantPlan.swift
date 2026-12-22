@@ -50,6 +50,7 @@ extension InstantCommand {
         case .key(let combo, let times): return .act(Array(repeating: .key(combo), count: times))
         case .find(let text): return .act([.key(KeyCombo([.cmd], "f")), .type(control: nil, text: text)])
         case .open(let name): return .act([.open(name)])
+        case .settings(let pane): return .act([.settings(pane)])
         case .switchTo(let app): return .act([.window(app: app, .front)])
         case .arrange(let app, let place): return .act([.window(app: app ?? screen.app, place)])
         case .showNumbers: return .numbers(shown: true)

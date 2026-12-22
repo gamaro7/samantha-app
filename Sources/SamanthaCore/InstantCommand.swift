@@ -14,6 +14,7 @@ public enum InstantCommand: Equatable, Sendable {
     case key(KeyCombo, times: Int)
     case find(String)
     case open(String)
+    case settings(SettingsPane?)
     case switchTo(app: String)
     case arrange(app: String?, Action.Placement)
     case showNumbers, hideNumbers
@@ -285,6 +286,7 @@ extension InstantCommand {
         var phrase = start
         if phrase.words.first?.hasPrefix("open") == true, phrase.words.count > 1, let site = site(String(phrase.rest.dropFirst(4))), site.contains(".") { return .open(site) }
         guard let verb = phrase.take(["open up", "open", "launch", "go to", "visit", "switch to", "switch two", "switch over to", "focus on", "focus"]) else { return nil }
+        if verb.hasPrefix("open"), let own = ownSettings(phrase.rest) { return own }
         if let site = site(phrase.rest) { return verb.hasPrefix("switch") || verb.hasPrefix("focus") ? nil : .open(site) }
         _ = phrase.take(["the", "my"])
         _ = phrase.takeLast(["app", "application", "folder", "window"])
@@ -296,6 +298,12 @@ extension InstantCommand {
         case "go to", "visit": return nil
         default: return .switchTo(app: phrase.rest)
         }
+    }
+
+    private static func ownSettings(_ text: String) -> InstantCommand? {
+        var words = Words.normalized(text)
+        guard words.count >= 2, ["settings", "setting"].contains(words.removeLast()), ["your", "samantha", "samanthas", "samantha's"].contains(words.removeFirst()) else { return nil }
+        return words.isEmpty ? .settings(nil) : SettingsPane(named: words.joined(separator: " ")).map(InstantCommand.settings)
     }
 
     private static func site(_ text: String) -> String? {

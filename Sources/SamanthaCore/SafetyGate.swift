@@ -24,8 +24,9 @@ public struct SafetyGate: Sendable {
 
     private func isWanted(_ action: Action, _ c: ActionContext) -> Bool {
         let acted: (role: String, label: String)? = if case .menu(let path) = action { path.last.map { ("menu item", $0) } } else { c.named(by: action).map { ($0.role, $0.label) } }
-        guard !RequestKind.onlyAsks(c.said), let acted else { return false }
-        return Self.moving.contains(acted.role) || acted.label.hasSuffix("…") || acted.label.hasSuffix("...") || RequestKind.names(acted.label, in: c.said.replacing(Self.quotes, with: ""))
+        guard let acted else { return false }
+        if Self.moving.contains(acted.role) || acted.label.hasSuffix("…") || acted.label.hasSuffix("...") { return true }
+        return !RequestKind.onlyAsks(c.said) && RequestKind.names(acted.label, in: c.said.replacing(Self.quotes, with: ""))
     }
 
     private func isAskedFor(_ risk: Risk, _ action: Action, _ c: ActionContext) -> Bool {
@@ -55,6 +56,7 @@ public struct SafetyGate: Sendable {
     }
 
     private func isIn(_ only: String, _ action: Action, _ c: ActionContext) -> Bool {
+        if case .settings = action { return true }
         if case .open = action {
             if c.origin == .user { return true }
             if case .app(let name)? = c.opening { return name == only }
@@ -65,7 +67,7 @@ public struct SafetyGate: Sendable {
 
     private func judge(_ action: Action, _ c: ActionContext) -> Decision {
         switch action {
-        case .say, .ask, .done, .ignore, .resume, .look, .find, .wait, .point, .circle, .arrow, .clear, .scroll, .glide, .hover, .window, .history, .learn, .goal: return .allow
+        case .say, .ask, .done, .ignore, .resume, .look, .find, .wait, .point, .circle, .arrow, .clear, .scroll, .glide, .hover, .window, .settings, .history, .learn, .goal: return .allow
         case .read: return isSecure(c.target, evenShown: true) ? Self.noPasswords : .allow
         case .copy: return isSecure(c.focus, evenShown: true) ? Self.noPasswords : .allow
         case .open(let name): return settle(isStandIn(c.opening, for: name) ? .substitute : risk(opening: c.opening, c), c)

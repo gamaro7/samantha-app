@@ -545,6 +545,27 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect(gate.decide(.press(control: 1), c) == .allow)
     }
 
+    @Test func herPanesOpenWithoutAYesEvenWhenTheUserOnlyAsks() {
+        var c = context(.ai, "How do I use a model on this Mac with you?", app: "Samantha")
+        c.isOwn = true
+        #expect(press(Target("row", "AI"), c) == .allow)
+        #expect(press(Target("pop-up button", "Fast or smart"), c) == .allow)
+        #expect(press(Target("switch", "Chimes"), c) == .ask(.anything))
+        var everyTime = ControlRules()
+        everyTime.asksEveryTime = true
+        for origin in [ActionContext.Origin.ai, .user] {
+            for said in ["Summarize this page", "How do I use a model on this Mac with you?", ""] {
+                let any = context(origin, said, app: "Safari")
+                #expect(gate.decide(.settings(.privacy), any) == .allow)
+                #expect(SafetyGate(everyTime).decide(.settings(nil), any) == .allow)
+            }
+        }
+        var oneApp = ControlRules()
+        oneApp.onlyApp = "Safari"
+        #expect(SafetyGate(oneApp).decide(.settings(.control), context(.ai, "Turn off your chimes", app: "Safari")) == .allow)
+        #expect(!Action.settings(.control).changes)
+    }
+
     @Test func aDocumentInTheDockOpensWithOneClick() {
         var c = context(.ai, "Open Safari", app: "Dock", on: Target("dock item", "Cleaner", isWeb: false))
         c.opening = Opening(file: URL(filePath: "/nothing/Cleaner.command"))

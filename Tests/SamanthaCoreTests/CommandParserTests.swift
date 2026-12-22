@@ -26,6 +26,7 @@ import Testing
         ("read #9", .read(control: 9)),
         ("copy", .copy), ("paste", .paste), ("look", .look), ("clear", .clear),
         (#"open "Safari""#, .open("Safari")),
+        ("settings", .settings(nil)), (#"settings "Control""#, .settings(.control)),
         (#"menu "File > Export as > PDF""#, .menu(["File", "Export as", "PDF"])),
         (#"window "Notes" left"#, .window(app: "Notes", .left)),
         ("wait 300", .wait(milliseconds: 300)),

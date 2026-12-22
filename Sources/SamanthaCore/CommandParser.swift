@@ -84,6 +84,7 @@ public enum CommandParser {
             }
             return give(glide.map { .glide(control: target, $0) }, "use: glide down 80, glide down to 50%, or glide #3 down 80 to 50%")
         case "open": return give(one(rest, filled).map(Action.open), "use: open \"Safari\"")
+        case "settings": return rest.isEmpty ? .success(.settings(nil)) : give(one(rest, filled).flatMap(SettingsPane.init(named:)).map(Action.settings), "use: settings \"Control\"")
         case "menu":
             guard let path = exactly(rest, 1)?.first.flatMap(filled) else { return refuse("use: menu \"File > Export\"") }
             let items = path.split(separator: ">", omittingEmptySubsequences: false)

@@ -25,6 +25,7 @@ extension Action {
         case .copy: "copy"
         case .paste: "paste"
         case .open(let name): "open \(quote(name))"
+        case .settings(let pane): "settings" + (pane.map { " \(quote($0.rawValue))" } ?? "")
         case .menu(let path): "menu \(quote(path.joined(separator: " > ")))"
         case .window(let app, let place): "window \(quote(app)) \(place.rawValue)"
         case .wait(let time): "wait \(time)"
@@ -90,7 +91,7 @@ extension Action {
     public func did(on screen: Snapshot?) -> String {
         let past = words(on: screen).past
         switch self {
-        case .open, .window, .write, .run, .wait, .look, .history, .learn, .say, .ask, .done, .ignore, .resume, .clear, .circle, .arrow: return past
+        case .open, .settings, .window, .write, .run, .wait, .look, .history, .learn, .say, .ask, .done, .ignore, .resume, .clear, .circle, .arrow: return past
         default: return screen.map { $0.app.isEmpty ? past : "\(past) in \($0.app)" } ?? past
         }
     }
@@ -122,6 +123,7 @@ extension Action {
         case .copy: both("Copying", "Copied")
         case .paste: both("Pasting", "Pasted")
         case .open(let name): both("Opening", "Opened", name)
+        case .settings(let pane): both("Opening", "Opened", "my settings" + (pane.map { ", \($0.rawValue)" } ?? ""))
         case .menu(let path): both("Choosing", "Chose", path.last ?? "")
         case .window(let app, _): both("Arranging", "Arranged", app)
         case .wait: both("Waiting a moment", "Waited a moment")

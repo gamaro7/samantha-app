@@ -69,6 +69,7 @@ enum Tools {
         Tool(name: "copy", about: "Copy the selection."),
         Tool(name: "paste", about: "Paste what you copied in this task, or the clipboard when the user asks."),
         Tool(name: "open", about: "Open an app, a web address or a folder.", fields: [Field(name: "target", kind: .text, about: "Like Safari, wikipedia.org or Downloads")]),
+        Tool(name: "settings", about: "Open your own Settings window at a pane.", fields: [Field(name: "pane", kind: .choice(SettingsPane.allCases.map(\.rawValue)), about: "The pane")]),
         Tool(name: "menu", about: "Choose from the menu bar.", fields: [Field(name: "path", kind: .text, about: "Like File > Export")]),
         Tool(name: "window", about: "Arrange a window.", fields: [
             Field(name: "app", kind: .text, about: "The app"), Field(name: "placement", kind: .choice(["left", "right", "full", "front", "minimize"]), about: "Where"),
@@ -174,6 +175,7 @@ enum Tools {
                     : Action.arrow(fromX: number("from_x")!, fromY: number("from_y")!, toX: number("to_x")!, toY: number("to_y")!))
                 : nil
         case "open": text("target").map(Action.open)
+        case "settings": .settings(text("pane").flatMap(SettingsPane.init(named:)))
         case "menu": text("path").map { .menu($0.split(separator: ">").map { $0.trimmingCharacters(in: .whitespaces) }) }
         case "window": text("app").flatMap { app in text("placement").flatMap(Action.Placement.init).map { .window(app: app, $0) } }
         case "wait": number("milliseconds").map { .wait(milliseconds: $0) }
@@ -216,6 +218,7 @@ enum Tools {
         case .drag(let x, let y, let toX, let toY): ("drag", ["from_x": x, "from_y": y, "to_x": toX, "to_y": toY])
         case .arrow(let x, let y, let toX, let toY): ("arrow", ["from_x": x, "from_y": y, "to_x": toX, "to_y": toY])
         case .open(let target): ("open", ["target": target])
+        case .settings(let pane): ("settings", pane.map { ["pane": $0.rawValue] } ?? [:])
         case .menu(let path): ("menu", ["path": path.joined(separator: " > ")])
         case .window(let app, let placement): ("window", ["app": app, "placement": placement.rawValue])
         case .wait(let milliseconds): ("wait", ["milliseconds": milliseconds])

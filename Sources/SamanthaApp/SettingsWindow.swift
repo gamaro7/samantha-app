@@ -3,9 +3,8 @@ import SamanthaBrain
 import SamanthaCore
 import SwiftUI
 
-enum SettingsPane: String, CaseIterable, Identifiable {
-    case general = "General", profiles = "Profiles", voice = "Voice", ai = "AI", control = "Control", learned = "Learned", permissions = "Permissions", privacy = "Privacy", help = "Help"
-    var id: Self { self }
+extension SettingsPane: Identifiable {
+    public var id: Self { self }
     var symbol: String {
         switch self {
         case .general: "gearshape"
