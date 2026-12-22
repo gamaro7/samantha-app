@@ -2,8 +2,6 @@ import SamanthaCore
 import SamanthaSpeech
 import Testing
 
-@testable import SamanthaApp
-
 @Suite struct PhoneEarsTests {
     private let tone = [Float](repeating: 0.5, count: 1_200)
 

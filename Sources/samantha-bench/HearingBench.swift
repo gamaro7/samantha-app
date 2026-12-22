@@ -132,6 +132,30 @@ enum HearingBench {
         try await events(listener, [], silence: 0.5)
         let held = try await texts()
         report("A held shortcut waits through pauses", early.isEmpty && held.count == 1 && Words.normalized(held[0]).suffix(2) == ["of", "australia"], "\(early) \(held)")
+
+        let ears = PhoneEars(), browser = 48_000, piece = browser / 10
+        Task { for await frame in ears.frames { try? await listener.hear(frame) } }
+        let sent = try Resampler(from: 16_000, to: Double(browser)).convert(Recordings.inRoom(audio[2], before: 0.4, then: 1.5) + Recordings.inRoom(audio[3], then: 0.3), isLast: true)
+        await listener.startOver()
+        await listener.keepOpen(true)
+        _ = ears.talk(true)
+        for start in stride(from: 0, to: sent.count, by: piece) {
+            ears.hear(Array(sent[start..<min(start + piece, sent.count)]), rate: browser)
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        let during = try await texts()
+        await listener.keepOpen(false)
+        _ = ears.talk(false)
+        await listener.finishNow()
+        let stopped = ContinuousClock.now
+        var line: [String] = []
+        for _ in 0..<600 where line.isEmpty { line = try await texts() }
+        let waited = stopped.duration(to: .now), waitsForTheLine = ears.place == .phone
+        ears.ended()
+        report(
+            "A line from the phone is heard whole after the tap that ends it",
+            during.isEmpty && line.count == 1 && Words.normalized(line[0]).suffix(2) == ["of", "australia"] && waitsForTheLine && ears.place == .mac,
+            "\(during) \(line) \(ms(waited)) after the tap")
     }
 
     private static let endings = ["", "", "", "", "Scroll down.", "Open Safari.", "What's the time?", "Show numbers.", "How are you today?", "Stop."]

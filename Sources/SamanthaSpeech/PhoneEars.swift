@@ -1,9 +1,8 @@
 import SamanthaCore
-import SamanthaSpeech
 import Synchronization
 
-final class PhoneEars: Sendable {
-    let frames: AsyncStream<AudioEngine.Frame>
+public final class PhoneEars: Sendable {
+    public let frames: AsyncStream<AudioEngine.Frame>
     private let send: AsyncStream<AudioEngine.Frame>.Continuation
     private let line = Mutex(Line())
     private let tick: Duration
@@ -22,14 +21,14 @@ final class PhoneEars: Sendable {
     private static let silence = [Float](repeating: 0, count: size)
     private static let browserRates = 8_000...192_000
 
-    init(tick: Duration = .milliseconds(32), limit: Duration = .seconds(10)) {
+    public init(tick: Duration = .milliseconds(32), limit: Duration = .seconds(10)) {
         (frames, send) = AsyncStream.makeStream()
         (self.tick, self.limit) = (tick, limit)
     }
 
-    var place: UserRequest.Place { line.withLock { $0.place } }
+    public var place: UserRequest.Place { line.withLock { $0.place } }
 
-    func talk(_ on: Bool) -> Bool {
+    public func talk(_ on: Bool) -> Bool {
         let turn: Int? = line.withLock { line in
             guard on != line.isTalking else { return nil }
             line = on ? Line(place: .phone, isTalking: true, turn: line.turn + 1) : Line(place: line.place, turn: line.turn + 1)
@@ -40,7 +39,7 @@ final class PhoneEars: Sendable {
         return true
     }
 
-    func hear(_ samples: [Float], rate: Int) {
+    public func hear(_ samples: [Float], rate: Int) {
         guard Self.browserRates.contains(rate) else { return }
         let (ready, left): ([[Float]], Int) = line.withLock { line in
             guard line.isTalking else { return ([], 0) }
@@ -58,7 +57,7 @@ final class PhoneEars: Sendable {
         }
     }
 
-    func ended() { line.withLock { if !$0.isTalking { $0.place = .mac } } }
+    public func ended() { line.withLock { if !$0.isTalking { $0.place = .mac } } }
 
     private func finish(_ turn: Int) async {
         let end = ContinuousClock.now + limit

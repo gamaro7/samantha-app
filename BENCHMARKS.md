@@ -41,7 +41,7 @@
 | `downloads --all`, into an empty folder | Every checksum right | 920 MB in 179 s, none wrong | 2026-12-18, `9f0ac56` | Pass |
 | Everything loads with the network blocked | Works | Works | 2026-12-18, `7733d22` | Pass |
 
-`talk` speaks through Kokoro in-process, not the voice helper. The cross-check voices had no part in tuning, and their misses are words heard wrong, like "Hey Jarvis" as "Page R V". `shortcut` runs in `make test-models`.
+`talk` speaks through Kokoro in-process, not the voice helper. The cross-check voices had no part in tuning, and their misses are words heard wrong, like "Hey Jarvis" as "Page R V". `shortcut` runs in `make test-models`. It also plays a line with a 1.5 s pause through the phone's path, at the browser's 48 kHz in 0.1 s pieces in real time, and checks she hears it as one line only after the tap that ends it: 3 of 3 on 2026-12-22, the line ending 5.6 to 6.0 ms after the tap.
 
 ### `make e2e`
 
