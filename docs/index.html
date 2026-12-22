@@ -67,15 +67,21 @@
         <p>Ask how, and she points instead.</p>
       </div>
     </div>
-    <figure role="img" aria-label="A Safari window on a train booking page. Samantha has drawn a ring around the Search button, and her menu bar icon moves as she says: It’s the Search button, on the right">
-      <div class="desk" data-s="point" inert aria-hidden="true">
-        <svg class="hills" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><use href="#hills"/></svg>
-        <div class="menubar"><b>Safari</b><span class="hide">File</span><span class="hide">Edit</span><span class="hide">View</span>
-          <div class="r"><span class="mic" data-bar-state="point"></span><span>Sat 14:20</span></div></div>
-        <div class="app"><header><div class="lights"><i></i><i></i><i></i></div><div class="url">trains.example.com</div></header>
-          <div class="page"><h3>Where to?</h3>
-            <div class="srch"><span>Rome to Florence, Friday</span><em>Search<b class="ring"></b></em></div>
-            <div class="fake" style="width:72%"></div><div class="fake" style="width:88%"></div><div class="fake" style="width:54%"></div></div></div>
+    <figure class="story" role="img" aria-label="A Safari window on a train booking page. As you scroll, you say: Hey Samantha, find me a train from Rome to Florence on Friday. Her menu bar icon listens, then thinks. She rings the search field, types Rome to Florence, Friday, and presses Search. She says: The 9:15 is the cheapest, 19 euros. Shall I book it? A small pill drops from her icon: Book the 9:15 for 19 euros? A spoken yes isn’t enough for this, with Don’t book and Book buttons.">
+      <div class="stage">
+        <div class="desk" data-s="asleep" inert aria-hidden="true">
+          <svg class="hills" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><use href="#hills"/></svg>
+          <div class="menubar"><b>Safari</b><span class="hide">File</span><span class="hide">Edit</span><span class="hide">View</span>
+            <div class="r"><span class="mic" data-bar-state="asleep"></span><span>Sat 14:20</span></div></div>
+          <div class="loupe"></div>
+          <div class="app"><header><div class="lights"><i></i><i></i><i></i></div><div class="url">trains.example.com</div></header>
+            <div class="page"><h3>Where to?</h3>
+              <div class="srch"><div class="where"><span></span><b class="ring"></b></div><em>Search<b class="ring"></b></em></div>
+              <div class="fake" style="width:72%"></div><div class="fake" style="width:88%"></div><div class="fake" style="width:54%"></div>
+              <div class="trains" hidden><div><span>09:15 → 11:01</span><b>€19</b></div><div><span>10:40 → 12:18</span><b>€24</b></div><div><span>12:05 → 13:41</span><b>€29</b></div></div></div></div>
+          <div class="pill small" hidden></div>
+        </div>
+        <p class="said" aria-hidden="true"></p>
       </div>
     </figure>
   </div>
@@ -281,12 +287,13 @@ $$('[data-fill]').forEach(e=>e.innerHTML=fills[e.dataset.fill]());
 $$('[data-bar-state]').forEach(e=>e.innerHTML=icon(e.dataset.barState));
 $$('[data-scene]').forEach(e=>{e.innerHTML=scene(e.dataset.scene);const line=e.querySelector('.pill canvas');if(line)line.dataset.l=S[e.dataset.scene.split('|')[0]].f});
 $$('[data-head]').forEach(e=>e.innerHTML=head(e.dataset.head));
-const playHero=()=>{const k=still.matches?'speaking':PLAYED[played++%PLAYED.length];$('#here').innerHTML=icon(k);$('#hero').innerHTML=icon(k)+`<span>${S[k].l}</span>`};
+const playHero=()=>{const k=still.matches?'speaking':PLAYED[played++%PLAYED.length];$('#here').innerHTML=icon(k);$('#hero').innerHTML=enlarged(k)};
 playHero();setInterval(()=>{if(!still.matches)playHero()},2800);
 const owner=location.hostname.match(/^([a-z0-9-]+)\.github\.io$/i),repo=location.pathname.split('/')[1];
 if(owner&&repo)$$('a[data-gh]').forEach(a=>{const path=a.dataset.gh;a.href=`https://github.com/${owner[1]}/${path.startsWith('../')?path.slice(3):repo+path}`});
 tick(drawLines);
 }
 </script>
+<script src="story.js"></script>
 </body>
 </html>

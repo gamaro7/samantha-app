@@ -127,7 +127,7 @@ function barIcon(el,now){const c=surface(el,28,22);if(!c)return;
   c.fillStyle=`rgb(${plain})`;c.beginPath();c.arc(22.4,1.6,3.2,0,7);c.fill()}}
 
 const mark='<canvas aria-hidden="true"></canvas>';
-const icon=k=>`<canvas data-bar="${k}" aria-hidden="true"></canvas>`;
+const icon=k=>`<canvas data-bar="${k}" aria-hidden="true"></canvas>`,enlarged=k=>icon(k)+`<span>${S[k].l}</span>`;
 const shapes=()=>[['listening','Listening','Quick ripples that follow your voice'],['thinking','Thinking','A ribbon, turning'],['acting','Acting','An arrow reaching its target'],['speaking','Speaking','A slow, full swell'],['needs','Needs you','One raised point'],['paused','Paused','A gap'],['muted','Muted','Struck through'],['problem','Problem','A break']].map(x=>`<div><canvas data-l="${x[0]}" aria-hidden="true"></canvas><b>${x[1]}</b><span>${x[2]}</span></div>`).join('');
 const inSight=e=>{const r=e.getBoundingClientRect();return r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth};
 function drawLines(t){$$('canvas[data-l]').filter(inSight).forEach(e=>shape(e,e.dataset.l,'still' in e.dataset?null:t));
