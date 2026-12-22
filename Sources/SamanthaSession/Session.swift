@@ -425,7 +425,7 @@ public actor Session {
         case .stop: return await stop()
         case .sleep: return await sleep(because: .goodbye)
         case .skip: return await skipping()
-        case .carryOn where held != nil: return await carryOn()
+        case .carryOn where held != nil: return await carryOn(from: place)
         case .carryOn where reply != nil: return await hold(false)
         case .switchTo(let id):
             await endReply()
@@ -441,7 +441,7 @@ public actor Session {
             return await act(command, UserRequest(text, from: place), saying: saying, isTyped: isTyped, isAnswer: isAnswer)
         }
         if held != nil, let goesOn = Question.answer(text) {
-            if goesOn { return await carryOn() }
+            if goesOn { return await carryOn(from: place) }
             letGo()
             return await rest()
         }
@@ -651,8 +651,9 @@ public actor Session {
             answered: "done \(Snapshot.quote((left.work.ended + [Self.notFinished]).joined(separator: ", "), 8_000))")
     }
 
-    func carryOn() async {
-        guard let work = held?.work else { return }
+    func carryOn(from place: UserRequest.Place = .mac) async {
+        guard var work = held?.work else { return }
+        work.request.isAlso(from: place)
         held = nil
         status.notice = nil
         await endReply()
@@ -787,10 +788,12 @@ public actor Session {
     private func ask(_ text: String, isTyped: Bool, isAnswer: Bool, from place: UserRequest.Place = .mac) async {
         var next = Work(request: UserRequest(text, from: place), limits: limits)
         if let work, work.news.isEmpty, !isTyped, status.state == .thinking, reply?.heard.isEmpty == true, work.steps.isEmpty {
-            next.request = UserRequest(work.request.said + " " + text, from: place)
+            next.request = UserRequest(work.request.said + " " + text, from: work.request.place)
+            next.request.isAlso(from: place)
             next.isSecret = work.isSecret
         } else if var work = work ?? held?.work, work.news.isEmpty, let addition = RequestKind.addition(text) ?? (Question.agrees(text) ? text : nil) {
             work.request.add(addition, isExtra: true)
+            work.request.isAlso(from: place)
             work.results.append("The user added something to the request.")
             (work.doneOnScreen, work.doneNow, work.told) = ([], [], [])
             next = work

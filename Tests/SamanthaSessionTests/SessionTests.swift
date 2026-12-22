@@ -1864,6 +1864,28 @@ private struct Stage {
         #expect(last.contains("make a new note") && last.contains("add milk"))
     }
 
+    @Test func aRequestThePhoneAddsToOrContinuesKeepsThePhonesLimits() async {
+        for (first, second) in [(UserRequest.Place.mac, UserRequest.Place.phone), (.phone, .mac), (.mac, .mac)] {
+            for words in ["Also add milk.", "Continue"] {
+                let stage = Stage(["press #1", "press #1", #"done "Both done.""#])
+                func say(_ text: String, from place: UserRequest.Place) async { if place == .phone { await stage.session.fromPhone(text) } else { await stage.session.typed(text) } }
+                await stage.hands.take(.seconds(5))
+                await say("Make a new note", from: first)
+                await stage.until("she works") { await stage.hands.lines.count == 1 }
+                await stage.hands.take(.zero)
+                if words == "Continue" {
+                    await stage.session.userTookOver()
+                    await stage.speakAll(1)
+                    await stage.state(.paused)
+                }
+                await say(words, from: second)
+                await stage.until("the end") { await stage.mouth.sentences.last == "Both done." }
+                #expect(await stage.hands.requests.count == 2, "\(first) then \(second): \(words)")
+                #expect(await stage.hands.requests.map(\.place).last == (first == .mac && second == .mac ? .mac : .phone), "\(first) then \(second): \(words)")
+            }
+        }
+    }
+
     @Test func aYesWhileSheWorksStaysPartOfTheRequest() async {
         let stage = Stage(["press #1", "press #1", #"done "Sent.""#])
         await stage.hands.take(.seconds(5))

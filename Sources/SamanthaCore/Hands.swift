@@ -26,10 +26,12 @@ public struct UserRequest: Sendable, Equatable {
     public enum Place: Sendable { case mac, phone }
 
     public let id: UUID
-    public let place: Place
+    public private(set) var place: Place
     public private(set) var said: String
     public private(set) var order: String
     public init(_ said: String, from place: Place = .mac) { (id, self.place, self.said, order) = (UUID(), place, said, said) }
+
+    public mutating func isAlso(from other: Place) { if other == .phone { place = .phone } }
 
     public mutating func add(_ words: String, isExtra: Bool = false) {
         said += "\n" + words
