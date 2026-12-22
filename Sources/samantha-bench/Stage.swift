@@ -53,7 +53,7 @@ struct Stage {
         let kokoro = try await KokoroVoice.load(voices: Set(all.map(\.voice)))
         listener = try await Self.listener(for: all)
         output = SilentOutput()
-        speaker = Speaker(output: output, voice: kokoro)
+        speaker = Speaker(output: output, voice: .success(kokoro))
         session = Session(
             profiles: all, active: all[0], brain: brain, voice: speaker, ears: listener, hands: NoHands())
         Task { [session, notes] in for await update in session.updates { await notes.add(update) } }

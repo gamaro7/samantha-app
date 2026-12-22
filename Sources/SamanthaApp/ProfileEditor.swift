@@ -143,7 +143,7 @@ struct ProfileEditor: View {
     private func play() {
         isPlaying = true
         Task {
-            problem = await model.tryVoice(draft.voice, as: draft.name) ? nil : "This voice couldn’t be downloaded."
+            problem = await model.tryVoice(draft.voice, as: draft.name).map { "This voice couldn’t play: \($0.description)" }
             isPlaying = false
         }
     }

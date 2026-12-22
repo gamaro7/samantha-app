@@ -7,6 +7,18 @@ public protocol Synthesizer: Sendable {
     func speak(_ sentence: String, voice: String) -> AsyncThrowingStream<[Float], Error>
 }
 
+public struct VoiceFailure: Error, Equatable, CustomStringConvertible {
+    public let description: String
+
+    public init(_ description: String) { self.description = description }
+
+    public init(_ error: any Error) {
+        self.init((error as? VoiceFailure)?.description ?? (error as? LocalizedError)?.errorDescription ?? String(describing: error))
+    }
+
+    static let stopped = VoiceFailure("The voice program stopped")
+}
+
 enum VoiceWire {
     struct Request: Codable, Sendable {
         var id: UInt32
@@ -19,17 +31,20 @@ enum VoiceWire {
         let id: UInt32
         let count: Int32
         var samples: [Float] = []
+        var problem = ""
+
+        static func failed(_ id: UInt32, _ problem: String) -> Frame { Frame(id: id, count: -1 - Int32(problem.utf8.count), problem: problem) }
     }
 
     static let ready: UInt32 = 0
     static let ended: Int32 = 0
-    static let failed: Int32 = -1
 
     static func encode(_ frame: Frame) -> Data {
-        var data = Data(capacity: 8 + frame.samples.count * 4)
+        var data = Data(capacity: 8 + frame.samples.count * 4 + frame.problem.utf8.count)
         withUnsafeBytes(of: frame.id.littleEndian) { data.append(contentsOf: $0) }
         withUnsafeBytes(of: frame.count.littleEndian) { data.append(contentsOf: $0) }
         for sample in frame.samples { withUnsafeBytes(of: sample.bitPattern.littleEndian) { data.append(contentsOf: $0) } }
+        data.append(contentsOf: frame.problem.utf8)
         return data
     }
 
@@ -42,10 +57,14 @@ enum VoiceWire {
             var start = 0
             while buffer.count - start >= 8 {
                 let id = UInt32(littleEndian: word(at: start)), count = Int32(bitPattern: UInt32(littleEndian: word(at: start + 4)))
-                let length = 8 + max(0, Int(count)) * 4
+                let length = 8 + (count < 0 ? Int(-1 - count) : Int(count) * 4)
                 guard buffer.count - start >= length else { break }
-                let samples = (0..<max(0, Int(count))).map { Float(bitPattern: UInt32(littleEndian: word(at: start + 8 + $0 * 4))) }
-                frames.append(Frame(id: id, count: count, samples: samples))
+                if count < 0 {
+                    frames.append(.failed(id, String(decoding: buffer.subdata(in: (start + 8)..<(start + length)), as: UTF8.self)))
+                } else {
+                    let samples = (0..<Int(count)).map { Float(bitPattern: UInt32(littleEndian: word(at: start + 8 + $0 * 4))) }
+                    frames.append(Frame(id: id, count: count, samples: samples))
+                }
                 start += length
             }
             buffer = Data(buffer.dropFirst(start))
@@ -72,8 +91,12 @@ public enum VoiceServer {
 
     public static func run(voices: Set<String>) async -> Never {
         signal(SIGPIPE, SIG_IGN)
-        guard let voice = try? await KokoroVoice.load(voices: voices) else { exit(3) }
         let output = Output(), work = Work(), decoder = JSONDecoder()
+        let voice: KokoroVoice
+        do { voice = try await KokoroVoice.load(voices: voices) } catch {
+            await output.send(.failed(VoiceWire.ready, VoiceFailure(error).description))
+            exit(3)
+        }
         await output.send(.init(id: VoiceWire.ready, count: VoiceWire.ended))
         do {
             for try await line in FileHandle.standardInput.bytes.lines {
@@ -90,7 +113,7 @@ public enum VoiceServer {
                         }
                         await output.send(.init(id: request.id, count: VoiceWire.ended))
                     } catch {
-                        if !Task.isCancelled { await output.send(.init(id: request.id, count: VoiceWire.failed)) }
+                        if !Task.isCancelled { await output.send(.failed(request.id, VoiceFailure(error).description)) }
                     }
                 }
             }
@@ -102,7 +125,6 @@ public enum VoiceServer {
 private let voiceLog = Logger.samantha("voice")
 
 public actor VoiceHelper: Synthesizer {
-    struct Stopped: Error {}
     public static let executable = "samantha-voice"
 
     private let program: URL
@@ -122,7 +144,7 @@ public actor VoiceHelper: Synthesizer {
     init(program: URL, voices: Set<String>) { (self.program, self.voices) = (program, voices) }
 
     public static func start(voices: Set<String>, program: URL? = Bundle.main.url(forAuxiliaryExecutable: VoiceHelper.executable)) async throws -> VoiceHelper {
-        guard let program else { throw Stopped() }
+        guard let program else { throw VoiceFailure("The voice program isn’t in the app") }
         let helper = VoiceHelper(program: program, voices: voices)
         try await helper.launch()
         return helper
@@ -147,10 +169,10 @@ public actor VoiceHelper: Synthesizer {
                 feed.yield(chunk)
             }
         }
-        process.terminationHandler = { _ in Task { await self.ended(generation) } }
+        let reading = Task { for await chunk in chunks { self.received(chunk, generation) } }
+        process.terminationHandler = { _ in Task { await reading.value; await self.ended(generation) } }
         (input, reader, isReady) = (toHelper.fileHandleForWriting, VoiceWire.Reader(), false)
         try process.run()
-        Task { for await chunk in chunks { self.received(chunk, generation) } }
         try await withCheckedThrowingContinuation { waiting = $0 }
     }
 
@@ -158,33 +180,27 @@ public actor VoiceHelper: Synthesizer {
         guard from == generation else { return }
         for frame in reader.add(chunk) {
             if frame.id == VoiceWire.ready {
-                isReady = true
-                waiting?.resume()
+                isReady = frame.count == VoiceWire.ended
+                if isReady { waiting?.resume() } else { waiting?.resume(throwing: VoiceFailure(frame.problem)) }
                 waiting = nil
                 continue
             }
             guard let stream = streams[frame.id] else { continue }
-            switch frame.count {
-            case VoiceWire.ended:
-                stream.finish()
-                streams[frame.id] = nil
-            case VoiceWire.failed:
-                stream.finish(throwing: Stopped())
-                streams[frame.id] = nil
-            default: stream.yield(frame.samples)
-            }
+            if frame.count > 0 { stream.yield(frame.samples); continue }
+            stream.finish(throwing: frame.count < 0 ? VoiceFailure(frame.problem) : nil)
+            streams[frame.id] = nil
         }
     }
 
     private func ended(_ which: Int) {
         guard which == generation else { return }
         (isReady, input) = (false, nil)
-        for stream in streams.values { stream.finish(throwing: Stopped()) }
+        for stream in streams.values { stream.finish(throwing: VoiceFailure.stopped) }
         streams = [:]
-        waiting?.resume(throwing: Stopped())
+        waiting?.resume(throwing: VoiceFailure.stopped)
         waiting = nil
         guard launches.count < 3 else {
-            voiceLog.error("The voice stopped \(self.launches.count, privacy: .public) times in a minute, so the Mac voice takes over")
+            voiceLog.error("The voice stopped \(self.launches.count, privacy: .public) times in a minute, so it stays off")
             return
         }
         restarts += 1
@@ -215,14 +231,14 @@ public actor VoiceHelper: Synthesizer {
     private func begin(_ id: UInt32, _ sentence: String, _ voice: String, _ stream: AsyncThrowingStream<[Float], Error>.Continuation) {
         guard dropped.remove(id) == nil else { return }
         guard isReady, let input, let line = try? encoder.encode(VoiceWire.Request(id: id, text: sentence, voice: voice)) else {
-            return stream.finish(throwing: Stopped())
+            return stream.finish(throwing: VoiceFailure.stopped)
         }
         streams[id] = stream
         do {
             try input.write(contentsOf: line + Data("\n".utf8))
         } catch {
             streams[id] = nil
-            stream.finish(throwing: Stopped())
+            stream.finish(throwing: VoiceFailure("The voice program stopped: \(error.localizedDescription)"))
         }
     }
 

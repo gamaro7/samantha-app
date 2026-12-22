@@ -20,6 +20,7 @@ public protocol Ears: Sendable {
 
 public enum VoiceEvent: Equatable, Sendable {
     case began(String)
+    case failed(String)
     case finished(count: Int)
 }
 

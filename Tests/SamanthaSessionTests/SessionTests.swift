@@ -229,6 +229,19 @@ private struct Stage {
         #expect(await stage.log.status?.saying == "Canberra.")
     }
 
+    @Test func whenHerVoiceFailsSheShowsItsErrorOnce() async {
+        let stage = Stage([#"say "One. Two.""#])
+        await stage.session.listen()
+        await stage.hear("Count to two.")
+        await stage.until("both sentences") { await stage.mouth.said.count == 2 }
+        await stage.session.voice(.failed("No model here"))
+        await stage.session.voice(.failed("No model here"))
+        await stage.session.voice(.finished(count: 2))
+        await stage.state(.listening)
+        #expect(await stage.log.status?.notice?.text == "My voice failed: No model here")
+        #expect(await stage.log.moments.filter { $0.hasPrefix("failed ") } == ["failed My voice failed: No model here by Samantha"])
+    }
+
     @Test func aSentenceOnItsWayKeepsTheReplyGoing() async {
         let stage = Stage([#"say "One. Two.""#])
         await stage.session.listen()

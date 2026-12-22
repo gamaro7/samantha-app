@@ -1237,9 +1237,14 @@ public actor Session {
     }
 
     public func voice(_ event: VoiceEvent) async {
-        guard reply != nil else { return }
         switch event {
+        case .failed(let problem):
+            let notice = Notice("My voice failed: \(problem)")
+            guard status.notice != notice else { return }
+            status.notice = notice
+            happened(.failed, notice.text)
         case .began(let sentence):
+            guard reply != nil else { return }
             if let next = questionsAloud.first, next.sentence == sentence {
                 questionsAloud.removeFirst()
                 guard waiting != nil, next.number == status.questions else { return await voice.skip() }
@@ -1250,7 +1255,7 @@ public actor Session {
             restartWait(whileReading: true)
             if isHeld, status.state != .speaking { ready = sentence } else { await begin(sentence) }
         case .finished(let count):
-            guard count == given else { return }
+            guard reply != nil, count == given else { return }
             (isVoiceDone, quietSince, questionsAloud, readingQuestion) = (true, .now, [], nil)
             hasAsked = reply?.spoken.hasSuffix("?") == true
             tookTurn()

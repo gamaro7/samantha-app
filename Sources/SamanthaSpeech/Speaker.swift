@@ -11,7 +11,6 @@ public actor Speaker: Voice {
     private struct Piece { var id: Int; let sentence: Sentence, samples: [Float]; var isHanded = false }
 
     private let synthesis: Synthesis
-    private let fallback: @Sendable (_ sentence: String) -> AsyncThrowingStream<[Float], Error>
     private let output: any SpeechOutput
     private var waiting: [Sentence] = []
     private var making: Sentence?
@@ -24,17 +23,17 @@ public actor Speaker: Voice {
     private var count = 0
     private var given = 0
 
-    public init(
-        output: any SpeechOutput, fallback: (@Sendable (_ sentence: String) -> AsyncThrowingStream<[Float], Error>)? = nil,
-        synthesis: @escaping Synthesis
-    ) {
-        (self.output, self.synthesis, self.fallback) = (output, synthesis, fallback ?? { SystemVoice.speak($0) })
+    public init(output: any SpeechOutput, synthesis: @escaping Synthesis) {
+        (self.output, self.synthesis) = (output, synthesis)
         (events, send) = AsyncStream.makeStream()
     }
 
-    public init(output: any SpeechOutput, voice: (any Synthesizer)?) {
+    public init(output: any SpeechOutput, voice: Result<any Synthesizer, VoiceFailure>) {
         self.init(output: output) { sentence, name in
-            voice?.speak(sentence, voice: name) ?? SystemVoice.speak(sentence)
+            switch voice {
+            case .success(let voice): voice.speak(sentence, voice: name)
+            case .failure(let failure): AsyncThrowingStream { $0.finish(throwing: failure) }
+            }
         }
     }
 
@@ -93,10 +92,8 @@ public actor Speaker: Voice {
             while !Task.isCancelled, !waiting.isEmpty {
                 let sentence = waiting.removeFirst()
                 making = sentence
-                if await !make(sentence, synthesis(sentence.text, sentence.voice)), !Task.isCancelled,
-                    await !make(sentence, fallback(sentence.text)), !Task.isCancelled {
-                    let seconds = max(1.5, Double(sentence.text.count) * 0.06)
-                    add([Float](repeating: 0, count: Int(KokoroVoice.sampleRate * seconds)), sentence, isSilent: true)
+                if let failure = await make(sentence, synthesis(sentence.text, sentence.voice)), !Task.isCancelled {
+                    send.yield(.failed(failure.description))
                 }
                 guard !Task.isCancelled else { return }
                 making = nil
@@ -107,7 +104,7 @@ public actor Speaker: Voice {
         }
     }
 
-    private func make(_ sentence: Sentence, _ sound: AsyncThrowingStream<[Float], Error>) async -> Bool {
+    private func make(_ sentence: Sentence, _ sound: AsyncThrowingStream<[Float], Error>) async -> VoiceFailure? {
         var hasSound = false
         do {
             for try await samples in sound where !samples.isEmpty {
@@ -115,12 +112,12 @@ public actor Speaker: Voice {
                 hasSound = true
                 add(samples, sentence)
             }
-        } catch {}
-        return hasSound
+        } catch { return VoiceFailure(error) }
+        return hasSound || !sentence.text.contains(where: { $0.isLetter || $0.isNumber }) ? nil : VoiceFailure("Kokoro made no sound for “\(sentence.text)”")
     }
 
-    private func add(_ samples: [Float], _ sentence: Sentence, isSilent: Bool = false) {
-        let samples = playing.isEmpty && !isSilent ? Silence.trimmingLead(samples, keep: Int(KokoroVoice.sampleRate / 50)) : samples
+    private func add(_ samples: [Float], _ sentence: Sentence) {
+        let samples = playing.isEmpty ? Silence.trimmingLead(samples, keep: Int(KokoroVoice.sampleRate / 50)) : samples
         guard !samples.isEmpty else { return }
         playing.append(Piece(id: next(), sentence: sentence, samples: samples))
         announce()

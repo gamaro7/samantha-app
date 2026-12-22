@@ -35,7 +35,7 @@ import Testing
 
     @Test func framesSurviveBeingSplitAtAnyByte() {
         let frames = [
-            VoiceWire.Frame(id: 0, count: 0), .init(id: 7, count: 3, samples: [0.5, -1, 0.25]), .init(id: 7, count: 0), .init(id: 9, count: -1),
+            VoiceWire.Frame(id: 0, count: 0), .init(id: 7, count: 3, samples: [0.5, -1, 0.25]), .init(id: 7, count: 0), .failed(9, ""), .failed(8, "Kokoro’s model is missing"),
         ]
         let data = frames.map(VoiceWire.encode).reduce(Data(), +)
         for cut in 0...data.count {
@@ -58,7 +58,7 @@ import Testing
             echo $((runs + 1)) > "$0.runs"
             """# + "\n" + Self.ready + "\n" + #"[ "$runs" = 0 ] && read -r line && exit 1"# + "\n" + Self.answer)
         let helper = try await VoiceHelper.start(voices: ["af_aoede"], program: program)
-        await #expect(throws: VoiceHelper.Stopped.self) { try await collect(helper) }
+        await #expect(throws: VoiceFailure.stopped) { try await collect(helper) }
         var spoken: [Float]?
         for _ in 0..<100 where spoken == nil {
             spoken = try? await collect(helper)
@@ -70,7 +70,26 @@ import Testing
 
     @Test func aHelperThatNeverStartsIsReported() async throws {
         let folder = Folder()
-        await #expect(throws: VoiceHelper.Stopped.self) { try await VoiceHelper.start(voices: ["af_aoede"], program: folder.program("exit 3")) }
+        await #expect(throws: VoiceFailure.stopped) { try await VoiceHelper.start(voices: ["af_aoede"], program: folder.program("exit 3")) }
+    }
+
+    @Test func aHelperThatCannotLoadSaysWhy() async throws {
+        let folder = Folder()
+        let program = try folder.program(#"printf '\000\000\000\000\362\377\377\377No model here'; exit 3"#)
+        await #expect(throws: VoiceFailure("No model here")) { try await VoiceHelper.start(voices: ["af_aoede"], program: program) }
+    }
+
+    @Test func aSentenceThatFailsCarriesKokorosError() async throws {
+        let folder = Folder()
+        let program = try folder.program(Self.ready + "\n" + #"""
+            while read -r line; do
+              id=$(echo "$line" | sed -E 's/.*"id":([0-9]+).*/\1/')
+              o=$(printf '%03o' "$id")
+              printf "\\$o\\000\\000\\000\\362\\377\\377\\377No model here"
+            done
+            """#)
+        let helper = try await VoiceHelper.start(voices: ["af_aoede"], program: program)
+        await #expect(throws: VoiceFailure("No model here")) { try await collect(helper) }
     }
 
     @Test func stoppingASentenceTellsTheHelper() async throws {

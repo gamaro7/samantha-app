@@ -29,7 +29,7 @@ package final class AppModel {
         let listener: Listener
         let speaker: Speaker
         let route: SpeechRoute
-        let voice: VoiceHelper?
+        let voice: Result<VoiceHelper, VoiceFailure>
         let computer: Computer
     }
 
@@ -245,10 +245,14 @@ package final class AppModel {
         hideBrief()
         await updateMicrophone()
         if !isSettingUp { greet() }
-        if parts?.voice == nil {
-            log.error("The voice didn’t load")
-            show(Pill(.problem, "My voice didn’t load, so I’m using the Mac’s voice for now."), for: .seconds(10))
+        if case .failure(let failure) = parts?.voice {
+            log.error("The voice didn’t load: \(failure.description, privacy: .public)")
+            show(Pill(.problem, "My voice didn’t load: \(failure.description)"), for: nil)
         }
+    }
+
+    private static func startVoice(_ voices: Set<String>) async -> Result<VoiceHelper, VoiceFailure> {
+        do { return .success(try await VoiceHelper.start(voices: voices)) } catch { return .failure(VoiceFailure(error)) }
     }
 
     private func load() async throws {
@@ -256,9 +260,9 @@ package final class AppModel {
         async let ears = Listener.load(
             wakePhrases: { known.profiles.withLock { $0.map(WakePhrase.init) } },
             isComplete: { text in Session.isComplete(text, profiles: known.profiles.withLock { $0 }) })
-        async let helper = try? VoiceHelper.start(voices: Set(profiles.map(\.voice)))
+        async let helper = Self.startVoice(Set(profiles.map(\.voice)))
         let listener = try await ears
-        let voice = await helper, route = SpeechRoute(mac: audio), speaker = Speaker(output: route, voice: voice)
+        let voice = await helper, route = SpeechRoute(mac: audio), speaker = Speaker(output: route, voice: voice.map { $0 })
         let computer = Computer(draw: { [weak self] marks in await self?.show(marks) }, showSettings: { [weak self] pane in await self?.show(pane) })
         await computer.use(preferences.values.rules)
         let session = Session(
@@ -527,14 +531,14 @@ package final class AppModel {
             await parts.session.setProfiles(profiles)
             await parts.session.use(habits)
         }
-        if let helper = parts.voice { Task.detached(priority: .utility) { for voice in voices { try? await helper.prepare(voice) } } }
+        if case .success(let helper) = parts.voice { Task.detached(priority: .utility) { for voice in voices { try? await helper.prepare(voice) } } }
     }
 
-    func tryVoice(_ voice: String, as name: String) async -> Bool {
-        guard let parts, let helper = parts.voice else { return false }
-        do { try await helper.prepare(voice) } catch { return false }
+    func tryVoice(_ voice: String, as name: String) async -> VoiceFailure? {
+        guard let parts else { return VoiceFailure("Her voice is still loading") }
+        do { try await parts.voice.get().prepare(voice) } catch { return VoiceFailure(error) }
         await parts.session.tryVoice("Hello, I’m \(name). This is how I sound.", voice)
-        return true
+        return nil
     }
 
     func tryPhrase(_ phrase: String?) {

@@ -73,10 +73,9 @@ enum QueueBench {
     }
 
     private actor Counter: SpeechOutput {
-        private(set) var samples = 0, loudest: Float = 0
+        private(set) var samples = 0
         func play(_ samples: [Float], played: @escaping @Sendable () -> Void) {
             self.samples += samples.count
-            loudest = max(loudest, samples.map(abs).max() ?? 0)
             played()
         }
         func hold(_ on: Bool) {}
@@ -86,7 +85,7 @@ enum QueueBench {
     private static func failingVoices() async throws {
         let sentence = "Your train leaves at nine."
         func failing(after pieces: [[Float]]) -> Speaker.Synthesis {
-            { _, _ in AsyncThrowingStream { for piece in pieces { $0.yield(piece) }; $0.finish(throwing: BenchError("broken")) } }
+            { _, _ in AsyncThrowingStream { for piece in pieces { $0.yield(piece) }; $0.finish(throwing: VoiceFailure("Kokoro broke")) } }
         }
         func say(_ speaker: Speaker) async -> [VoiceEvent] {
             await speaker.say(sentence, as: "")
@@ -94,18 +93,14 @@ enum QueueBench {
             for await event in speaker.events { events.append(event); if case .finished = event { break } }
             return events
         }
-        let all: [VoiceEvent] = [.began(sentence), .finished(count: 1)]
-
-        let covered = Counter(), coveredEvents = await say(Speaker(output: covered, synthesis: failing(after: [])))
-        let seconds = Double(await covered.samples) / KokoroVoice.sampleRate, loudest = await covered.loudest
-        report("When Kokoro fails, the voice of macOS speaks", coveredEvents == all && seconds > 1 && loudest > 0.05, String(format: "%.1f s of sound", seconds))
-
         let half = Counter(), halfEvents = await say(Speaker(output: half, synthesis: failing(after: [[0.5, 0.5]])))
-        report("A sentence that breaks off isn't started again", await half.samples == 2 && halfEvents == all, "\(await half.samples) samples")
+        report(
+            "A sentence that breaks off isn't started again, and she says why",
+            await half.samples == 2 && halfEvents == [.began(sentence), .failed("Kokoro broke"), .finished(count: 1)], "\(await half.samples) samples, \(halfEvents)")
 
-        let mute = Counter(), broken = failing(after: [])
-        let muteEvents = await say(Speaker(output: mute, fallback: { broken($0, "") }, synthesis: broken))
-        let shown = Double(await mute.samples) / KokoroVoice.sampleRate
-        report("Without any voice the answer is shown long enough to read", await mute.loudest == 0 && muteEvents == all && shown >= 1.5, String(format: "%.1f s", shown))
+        let mute = Counter(), muteEvents = await say(Speaker(output: mute, synthesis: failing(after: [])))
+        report(
+            "When Kokoro fails, she says so with its error, and no other voice speaks",
+            await mute.samples == 0 && muteEvents == [.failed("Kokoro broke"), .finished(count: 1)], "\(await mute.samples) samples, \(muteEvents)")
     }
 }
