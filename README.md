@@ -89,7 +89,7 @@ A name alone proves nothing, since anyone can make a certificate called Samantha
 
 ## Setup
 
-Setup has five steps.
+Setup has six steps.
 
 <p align="center">
   <picture>
@@ -102,7 +102,8 @@ Setup has five steps.
 2. **Permissions.** Microphone, Accessibility and Screen Recording. Setup waits until all three are allowed. Screen Recording may need her reopened. Turn on **Open at login** here if you want her back after a restart.
 3. **Ears and voice.** About 920 MB, downloaded once. The first start takes a few minutes.
 4. **Your AI.** Set up a model on your Mac, or choose Claude, DeepSeek or OpenAI and paste its API key. Or skip: instant commands work without it.
-5. **How to talk to her.** A short guide, kept under **Help** in the menu bar.
+5. **Your phone.** Optional. **Set up Remote** turns it on and pairs a phone, as in [From your phone](#from-your-phone), or skip it.
+6. **How to talk to her.** A short guide, kept under **Help** in the menu bar.
 
 She lives in the menu bar. While she is awake, her icon is white on the character's colour, on a light and a dark menu bar. While she is muted, it has a line through it. It also [moves with what she does](#her-icon). The menu says what she is doing, and has **Go to sleep**, **Mute** (⌘M), **Type a request…** (⌘T), **Profile** to switch character, **History…** (⌘Y), **Settings…** (⌘,), **Help** and **Quit** (⌘Q). Opening Samantha again from Applications shows Settings too.
 
@@ -259,7 +260,7 @@ She sends only when you say send, tell, message, text or reply, so “Write in C
 
 ## From your phone
 
-Remote is off until you turn it on in Settings, **Remote**. Turning it on asks for Touch ID or the Mac's password.
+Remote is off until you turn it on in setup or in Settings, **Remote**. Turning it on asks for Touch ID or the Mac's password.
 
 1. Click **Pair a phone…** and scan the code with the phone's camera. The code works once, for 2 minutes.
 2. The phone makes a passkey for this Mac and shows a 4-digit number. Click **Pair** at the Mac only if the Mac shows the same number.

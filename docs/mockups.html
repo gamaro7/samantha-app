@@ -79,26 +79,26 @@
 
 <section class="band" style="padding-top:0"><div class="in">
 <h2>Setup</h2>
-<p class="lead">Five short screens, once. Continue on the permissions screen waits until all three are allowed. Connecting an AI can be skipped: instant commands work without one. When the download is done, the third screen reads “My ears and voice are ready” and its button Continue. The last screen is the same guide as Settings, Help.</p>
+<p class="lead">Six short screens, once. Continue on the permissions screen waits until all three are allowed. Connecting an AI can be skipped: instant commands work without one, and so can Remote, which stays off until it is set up. When the download is done, the third screen reads “My ears and voice are ready” and its button Continue. The last screen is the same guide as Settings, Help.</p>
 <div class="four">
   <div class="win"><header><div class="lights"><i></i><i></i><i></i></div><span class="ttl">Set up Samantha</span></header><div class="body">
     <h3>Who would you like to talk to?</h3><div class="who" id="pickwho"></div>
     <label class="fld"><span>What should I call you?</span><input class="inp" placeholder="Your name"></label>
     <p class="sub">Every character calls you by this name. You can change it later in Settings, or make a character of your own.</p></div>
-    <div class="foot"><div class="steps" role="img" aria-label="Step 1 of 5"><i class="on"></i><i></i><i></i><i></i><i></i></div><button class="b go">Continue</button></div></div>
+    <div class="foot"><div class="steps" role="img" aria-label="Step 1 of 6"><i class="on"></i><i></i><i></i><i></i><i></i><i></i></div><button class="b go">Continue</button></div></div>
   <div class="win"><header><div class="lights"><i></i><i></i><i></i></div><span class="ttl">Set up Samantha</span></header><div class="body">
     <h3>Three permissions</h3>
     <div id="perms"></div>
     <p class="sub">I need all three. macOS asks you to confirm each one.</p>
     <div class="group"><div><span>Open at login<small>Starts again after you restart the Mac</small></span><button class="sw" role="switch" aria-checked="false" aria-label="Open at login"></button></div></div></div>
-    <div class="foot"><div class="steps" role="img" aria-label="Step 2 of 5"><i></i><i class="on"></i><i></i><i></i><i></i></div><button class="b go" disabled>Continue</button></div></div>
+    <div class="foot"><div class="steps" role="img" aria-label="Step 2 of 6"><i></i><i class="on"></i><i></i><i></i><i></i><i></i></div><button class="b go" disabled>Continue</button></div></div>
   <div class="win"><header><div class="lights"><i></i><i></i><i></i></div><span class="ttl">Set up Samantha</span></header><div class="body">
     <h3>Downloading my ears and voice</h3>
     <div class="ready" role="img" aria-label="Getting ready"><canvas aria-hidden="true"></canvas></div>
     <div class="group"><div><span style="flex:1"><span class="lr">Listening<span class="val">Done</span></span><span class="prog" style="display:block"><i style="width:100%"></i></span></span></div>
     <div><span style="flex:1"><span class="lr">Voice<span class="val">145 of 436 MB, about 2 minutes left</span></span><span class="prog" style="display:block"><i style="width:33%"></i></span></span></div></div>
     <p class="sub">This happens once. Afterwards I hear and speak without the internet, and your voice never leaves this Mac.</p></div>
-    <div class="foot"><div class="steps" role="img" aria-label="Step 3 of 5"><i></i><i></i><i class="on"></i><i></i><i></i></div><button class="b go">Continue in background</button></div></div>
+    <div class="foot"><div class="steps" role="img" aria-label="Step 3 of 6"><i></i><i></i><i class="on"></i><i></i><i></i><i></i></div><button class="b go">Continue in background</button></div></div>
   <div class="win"><header><div class="lights"><i></i><i></i><i></i></div><span class="ttl">Set up Samantha</span></header><div class="body">
     <h3>Connect an AI</h3>
     <div class="group"><div><span>On this Mac<small>Ollama, LM Studio or llama.cpp</small></span><button class="b">Set up</button></div>
@@ -109,10 +109,16 @@
     <div><span>OpenAI<small>Not connected</small></span><button class="b">Add key</button></div></div>
     <p class="sub">Keys stay on this Mac, with Samantha’s settings. Without an AI, instant commands such as “scroll down” still work.</p>
     <div id="sent4"></div></div>
-    <div class="foot"><div class="steps" role="img" aria-label="Step 4 of 5"><i></i><i></i><i></i><i class="on"></i><i></i></div><button class="b">Skip for now</button></div></div>
+    <div class="foot"><div class="steps" role="img" aria-label="Step 4 of 6"><i></i><i></i><i></i><i class="on"></i><i></i><i></i></div><button class="b">Skip for now</button></div></div>
+  <div class="win"><header><div class="lights"><i></i><i></i><i></i></div><span class="ttl">Set up Samantha</span></header><div class="body">
+    <h3>Talk to me from your phone</h3>
+    <p class="sub">Remote lets you type to Samantha from your phone’s browser, also when you’re away from this Mac. It stays off until you set it up.</p>
+    <div class="group"><div><span>Your phone<small>Its browser, with nothing to install</small></span></div>
+    <div><span>Signing in<small>Face ID, a fingerprint or your phone’s&nbsp;passcode</small></span></div></div></div>
+    <div class="foot"><div class="steps" role="img" aria-label="Step 5 of 6"><i></i><i></i><i></i><i></i><i class="on"></i><i></i></div><span style="display:flex;gap:8px"><button class="b">Skip for now</button><button class="b go">Set up Remote</button></span></div></div>
   <div class="win"><header><div class="lights"><i></i><i></i><i></i></div><span class="ttl">Set up Samantha</span></header><div class="body">
     <h3>How to talk to me</h3><div id="howto" style="display:grid;gap:16px"></div></div>
-    <div class="foot"><div class="steps" role="img" aria-label="Step 5 of 5"><i></i><i></i><i></i><i></i><i class="on"></i></div><button class="b go">Start</button></div></div>
+    <div class="foot"><div class="steps" role="img" aria-label="Step 6 of 6"><i></i><i></i><i></i><i></i><i></i><i class="on"></i></div><button class="b go">Start</button></div></div>
 </div></div></section>
 
 <section class="band" style="padding-top:0"><div class="in">
@@ -174,7 +180,7 @@ const flags={setup:false,update:false};
 
 const mic=s=>s.muted?'Microphone off':s.notReady||s.broken?`Microphone off until ${P[who].n} is ready`:s.awake?'Microphone on':`Waiting for “${P[who].w}”`;
 const ICONS={asleep:'The ribbon, outlined and still',listening:'Quick ripples that follow your voice',thinking:'The ribbon turns',acting:'An arrow reaches its target, again and again',speaking:'A slow, full swell',needs:'One raised point, over a bar that runs out in 20 seconds',click:'The same raised point, with a dot. It drops, as a spoken yes isn’t enough',
- paused:'A gap in the line, breathing slowly',type:'The same gap, without colour. The field drops from it',muted:'Struck through and still',problem:'A break in the line that pulses, with a dot. It drops for eight seconds',allow:'The same break without colour, as she can’t work without the permission. It drops too',retry:'The same break without colour, as she isn’t ready. It drops too',download:'The arrow without colour, over a bar that fills',point:'The swell of speaking. The ring on the page still shows',phone:'The ribbon as it is, with a small phone at the corner while a phone is connected'};
+ paused:'A gap in the line, breathing slowly',type:'The same gap, without colour. The field drops from it',muted:'Struck through and still',problem:'A break in the line that pulses, with a dot. It drops for eight seconds',allow:'The same break without colour, as she can’t work without the permission. It drops too',retry:'The same break without colour, as she isn’t ready. It drops too',download:'The arrow without colour, over a bar that fills',point:'The swell of speaking. The ring on the page still shows',phone:'The ribbon as it is, with a small phone at the corner while a phone is&nbsp;connected'};
 function drawPill(){const s=S[state],isDrop=layout.isBar&&DROPS.includes(state);$('#pill').innerHTML=layout.isBar&&!isDrop?'':s.h();$('#desk .slot').hidden=layout.isBar&&!isDrop;seat($('#desk .slot'),$('#pill'),isDrop);
  $('#desk').dataset.s=state;$('#why').textContent=layout.isBar?ICONS[state]+'.':s.w();
  $('#mic').innerHTML=icon(layout.isBar?state:s.muted?'muted':s.awake?'awake':'asleep');$('#mic').title=layout.isBar?`${P[who].n} ${s.st}, ${mic(s)}`:`${P[who].n}, ${mic(s)}`;

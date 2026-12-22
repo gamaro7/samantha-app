@@ -234,10 +234,10 @@ figure{margin:0}
 .voices>div:nth-child(2){justify-self:center}
 .voices>div:nth-child(3){justify-self:end}
 .voices b{font-size:15px;color:var(--soft);font-weight:550;padding-left:16px}
-.setup{counter-reset:step;list-style:none;padding:0;margin:clamp(32px,4vw,48px) 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(216px,1fr));gap:40px 20px}
+.setup{counter-reset:step;list-style:none;padding:0;margin:clamp(32px,4vw,48px) 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:40px 20px}
 .setup>li{counter-increment:step;display:grid;align-content:start;gap:6px}
 .setup figure{width:216px}
-.setup .win{width:360px;height:350px;zoom:.6;display:flex;flex-direction:column}
+.setup .win{width:360px;height:350px;zoom:.6;display:flex;flex-direction:column}.setup .win.wide{width:420px;height:408px;zoom:.514}
 .setup .body{flex:1;min-height:0;overflow:hidden}
 .setup>li>h3{margin-top:16px;font-size:17px}
 .setup>li>h3:before{content:counter(step) ". "}
@@ -249,7 +249,7 @@ figure{margin:0}
 .colophon a{color:var(--ink)}
 .colophon p{max-width:72ch}
 @media(max-width:900px){.split,.duo,.every{grid-template-columns:minmax(0,1fr)}.split.flip>.copy{order:0}.voices>div:nth-child(n){justify-self:stretch}}
-@media(max-width:640px){.setup{grid-template-columns:minmax(0,1fr);gap:28px}.setup>li{grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto 1fr;column-gap:16px;align-items:start}.setup figure{grid-row:span 2;width:151px}.setup .win{zoom:.42}.setup>li>h3{margin-top:0}.every .lines{grid-template-columns:repeat(4,minmax(0,1fr));gap:18px 12px}.every .lines span{display:none}}
+@media(max-width:640px){.setup{grid-template-columns:minmax(0,1fr);gap:28px}.setup>li{grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto 1fr;column-gap:16px;align-items:start}.setup figure{grid-row:span 2;width:151px}.setup .win{zoom:.42}.setup .win.wide{zoom:.36}.setup>li>h3{margin-top:0}.every .lines{grid-template-columns:repeat(4,minmax(0,1fr));gap:18px 12px}.every .lines span{display:none}}
 .btn.go:focus-visible{outline-color:var(--ink)}
 @media(prefers-reduced-motion:no-preference){
 html:has(.site){scroll-behavior:smooth}

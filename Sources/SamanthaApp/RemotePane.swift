@@ -8,11 +8,9 @@ struct RemotePane: View {
     let name: String
 
     private var isOn: Bool { preferences.values.isRemoteOn }
-    private var canTurnOn: Bool { RemoteService.isSupported && RemoteService.page != nil }
 
     private var summary: String {
-        if !RemoteService.isSupported { return "Needs macOS 26 or later" }
-        if RemoteService.page == nil { return "Not part of this copy of Samantha" }
+        if let unavailable = RemoteService.unavailable { return unavailable }
         if let problem = remote.problem, isOn { return problem }
         if !isOn { return "Talk to \(name) from your phone’s browser. Off until you turn it on" }
         return remote.devices.isEmpty ? "Pair a phone to reach this Mac" : "Ready. Your paired phones can reach this Mac"
@@ -25,13 +23,9 @@ struct RemotePane: View {
                     Text("Remote")
                     Text(summary)
                 }
-                .disabled(!canTurnOn && !isOn)
+                .disabled(RemoteService.unavailable != nil && !isOn)
             }
-            switch remote.pairing {
-            case .showing(let link, let until): Section { Scan(link: link, until: until, cancel: { remote.cancelPairing() }) }
-            case .confirming(let phone, let code): Section { Confirm(phone: phone, code: code, answer: { remote.confirm($0) }) }
-            case .idle: EmptyView()
-            }
+            PairingCard(remote: remote)
             if isOn {
                 Section("Phones") {
                     ForEach(remote.devices) { device in
@@ -59,10 +53,18 @@ struct RemotePane: View {
 
     private func turn(_ on: Bool) {
         guard on else { return preferences.values.isRemoteOn = false }
-        Task {
-            guard await RemoteService.ownerConfirms("turn on Remote") else { return }
-            preferences.values.isRemoteOn = true
-            if remote.devices.isEmpty { await remote.pairPhone(confirmed: true) }
+        Task { await remote.turnOn(preferences) }
+    }
+}
+
+struct PairingCard: View {
+    let remote: RemoteService
+
+    var body: some View {
+        switch remote.pairing {
+        case .showing(let link, let until): Section { Scan(link: link, until: until, cancel: { remote.cancelPairing() }) }
+        case .confirming(let phone, let code): Section { Confirm(phone: phone, code: code, answer: { remote.confirm($0) }) }
+        case .idle: EmptyView()
         }
     }
 }

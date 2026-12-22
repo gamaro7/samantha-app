@@ -31,7 +31,7 @@ final class SetupWindow {
 
     func show() {
         if !window.isMade {
-            place.step = min(UserDefaults.standard.integer(forKey: "setupStep"), 4)
+            place.step = min(UserDefaults.standard.integer(forKey: "setupStep"), 5)
             place.moved = { UserDefaults.standard.set($0, forKey: "setupStep") }
             if place.step > 0 { place.begin() }
         }
@@ -55,7 +55,7 @@ struct SetupView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(["Who would you like to talk to?", "Three permissions", model.isReady ? "My ears and voice are ready" : "Downloading my ears and voice", "Connect an AI", "How to talk to me"][place.step])
+            Text(["Who would you like to talk to?", "Three permissions", model.isReady ? "My ears and voice are ready" : "Downloading my ears and voice", "Connect an AI", "Talk to me from your phone", "How to talk to me"][place.step])
                 .font(.title2.weight(.semibold)).padding([.horizontal, .top], 24).accessibilityAddTraits(.isHeader)
             Group {
                 switch place.step {
@@ -63,6 +63,7 @@ struct SetupView: View {
                 case 1: permissions
                 case 2: downloads
                 case 3: connect
+                case 4: phone
                 default: HowItWorks(model: model)
                 }
             }
@@ -70,16 +71,16 @@ struct SetupView: View {
             Divider()
             footer.padding(16)
         }
-        .frame(width: 540, height: [470, 560, 590, 620, 720][place.step])
+        .frame(width: 540, height: [470, 560, 590, 620, 600, 720][place.step])
     }
 
     private var footer: some View {
         HStack {
             HStack(spacing: 6) {
-                ForEach(0..<5) { Circle().fill($0 == place.step ? AnyShapeStyle(.primary) : AnyShapeStyle(.quaternary)).frame(width: 7, height: 7) }
+                ForEach(0..<6) { Circle().fill($0 == place.step ? AnyShapeStyle(.primary) : AnyShapeStyle(.quaternary)).frame(width: 7, height: 7) }
             }
             .accessibilityElement()
-            .accessibilityLabel("Step \(place.step + 1) of 5")
+            .accessibilityLabel("Step \(place.step + 1) of 6")
             Spacer()
             switch place.step {
             case 0: Button("Continue", action: begin).keyboardShortcut(.defaultAction)
@@ -90,6 +91,14 @@ struct SetupView: View {
                     Button("Continue") { place.step = 4 }.keyboardShortcut(.defaultAction)
                 } else {
                     Button("Skip for now") { place.step = 4 }
+                }
+            case 4:
+                if model.preferences.values.isRemoteOn {
+                    Button("Continue") { place.step = 5 }.keyboardShortcut(.defaultAction)
+                } else {
+                    Button("Skip for now") { place.step = 5 }
+                    Button("Set up Remote") { Task { await model.remote.turnOn(model.preferences) } }.keyboardShortcut(.defaultAction)
+                        .disabled(RemoteService.unavailable != nil)
                 }
             default: Button("Start", action: place.finish).keyboardShortcut(.defaultAction)
             }
@@ -184,6 +193,33 @@ struct SetupView: View {
         guard seconds > 3, done > 0 else { return "" }
         let minutes = Int((Double(download.total - download.done) / done * seconds / 60).rounded(.up))
         return minutes <= 1 ? ", less than a minute left" : ", about \(minutes) minutes left"
+    }
+
+    private var phone: some View {
+        let remote = model.remote
+        return VStack(alignment: .leading, spacing: 0) {
+            Note("Remote lets you type to \(model.status.profile.name) from your phone’s browser, also when you’re away from this Mac. It stays off until you set it up.")
+                .padding([.horizontal, .top], 24)
+            Form {
+                Section {
+                    LabeledContent { EmptyView() } label: {
+                        Text("Your phone")
+                        Text("Its browser, with nothing to install")
+                    }
+                    LabeledContent { EmptyView() } label: {
+                        Text("Signing in")
+                        Text("Face ID, a fingerprint or your phone’s passcode")
+                    }
+                } footer: {
+                    if let unavailable = RemoteService.unavailable { Note(unavailable) }
+                }
+                PairingCard(remote: remote)
+                if model.preferences.values.isRemoteOn, remote.pairing == .idle {
+                    Section { Text(remote.devices.isEmpty ? "Remote is on. Pair a phone any time in Settings, Remote." : "Remote is on, with \(remote.devices.map(\.name).formatted()).") }
+                }
+            }
+            .formStyle(.grouped)
+        }
     }
 
     private var connect: some View {

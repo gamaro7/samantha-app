@@ -94,6 +94,17 @@ final class RemoteService {
 
     static let isSupported = ProcessInfo.processInfo.isOperatingSystemAtLeast(.init(majorVersion: 26, minorVersion: 0, patchVersion: 0))
 
+    static var unavailable: String? {
+        if !isSupported { return "Needs macOS 26 or later" }
+        return page == nil ? "Not part of this copy of Samantha" : nil
+    }
+
+    func turnOn(_ preferences: Preferences) async {
+        guard await Self.ownerConfirms("turn on Remote") else { return }
+        preferences.values.isRemoteOn = true
+        if devices.isEmpty { await pairPhone(confirmed: true) }
+    }
+
     func pairPhone(confirmed: Bool = false) async {
         guard visits != nil, let page = Self.page else { return }
         if !confirmed { guard await Self.ownerConfirms("pair a phone") else { return } }
