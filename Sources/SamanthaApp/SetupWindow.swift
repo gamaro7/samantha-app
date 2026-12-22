@@ -22,7 +22,7 @@ final class SetupWindow {
 
     init(_ model: AppModel) {
         self.model = model
-        window = AppWindow("Set up Samantha") { [place] in SetupView(model: model, place: place) }
+        window = AppWindow(Samantha.setupWindow) { [place] in SetupView(model: model, place: place) }
         window.closed = { [weak self] in self?.closed() }
         place.begin = { model.isSettingUp = true; model.start() }
         place.finish = { [weak self] in self?.window.close() }

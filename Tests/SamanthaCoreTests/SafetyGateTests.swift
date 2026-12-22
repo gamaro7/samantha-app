@@ -659,6 +659,26 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect(press(button("Delete…"), c) == .ask(.erase))
     }
 
+    @Test func onlyAPersonAtTheMacConfirmsTheNumberThatPairsAPhone() {
+        for window in ["Remote", "Set up Samantha"] {
+            for place in [UserRequest.Place.mac, .phone] {
+                var c = context(.ai, "Pair my phone, press Pair", app: "Samantha")
+                (c.isOwn, c.window, c.place) = (true, window, place)
+                guard case .refuse = press(button("Pair"), c) else { Issue.record("Pair in \(window) from \(place)"); continue }
+            }
+            var phone = context(.ai, "Pair my phone", app: "Samantha")
+            (phone.isOwn, phone.window, phone.place) = (true, window, .phone)
+            guard case .refuse = press(button("Pair a phone…"), phone) else { Issue.record("Pair a phone… in \(window)"); continue }
+        }
+        var mac = context(.ai, "Pair my phone", app: "Samantha")
+        (mac.isOwn, mac.window) = (true, "Remote")
+        #expect(press(button("Pair a phone…"), mac) == .allow)
+        #expect(press(button("Don’t pair"), mac) != .refuse(""))
+        var said = context(.user, "Click Pair", app: "Samantha")
+        (said.isOwn, said.window) = (true, "Remote")
+        #expect(press(button("Pair"), said) == .allow)
+    }
+
     @Test func fromThePhoneTheWorstAndCommandsNeedFaceID() {
         let phone: ActionContext = {
             var c = context(.ai, "Tidy my downloads", app: "Finder", on: button("Delete"))
