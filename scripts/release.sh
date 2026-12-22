@@ -14,8 +14,8 @@ git fetch --quiet origin main
 last="$(git describe --tags --abbrev=0 --match 'v*')"
 ! git rev-parse --quiet --verify "refs/tags/v$version" > /dev/null || stop "v$version already exists."
 [[ "$(printf '%s\n%s\n' "${last#v}" "$version" | sort -V | tail -1)" == "$version" ]] || stop "v$version isn't newer than $last."
-app=(Sources/Samantha Sources/SamanthaApp Sources/SamanthaBrain Sources/SamanthaControl Sources/SamanthaCore Sources/SamanthaSession Sources/SamanthaSpeech
-    Sources/samantha-voice Support Profiles Package.swift Package.resolved
+app=(Sources/Samantha Sources/SamanthaApp Sources/SamanthaBrain Sources/SamanthaControl Sources/SamanthaCore Sources/SamanthaRemote Sources/SamanthaSession
+    Sources/SamanthaSpeech Sources/samantha-guard Sources/samantha-remote Sources/samantha-voice docs/remote/link.js Support Profiles Package.swift Package.resolved
     ':!Support/Bench-Info.plist' ':!Support/Fixture-Info.plist' ':!Support/Browser-Info.plist')
 ! git diff --quiet "$last" HEAD -- "${app[@]}" || stop "The app's code hasn't changed since $last, so there is nothing to release."
 [[ "$(cat .build/e2e-passed 2> /dev/null)" == "$(git rev-parse HEAD)" ]] || stop "make e2e hasn't passed on this commit. Run it with nothing uncommitted."
