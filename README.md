@@ -400,6 +400,7 @@ Open them from the menu bar. The first choice listed is the one she starts with.
 | | **Microphone** and **Speaker** | The ones macOS uses, also when they change. **Sound Settings…** opens the place to choose others |
 | **AI** | **Set up**, **Add key** and **Use** | Connects a model on your Mac, Claude, DeepSeek or OpenAI, as in [Choosing an AI](#choosing-an-ai) |
 | | **Fast or smart** | The model she thinks with: Fast or Smart. She moves to Smart by herself after two failed steps |
+| | **Used today** | The tokens she used today |
 | | **Daily limit** | Off, 100,000, 250,000, 500,000, 1,000,000 or 2,500,000 tokens |
 | **Control** | **Ask before** | Risky actions or Every action. Deleting, paying and passwords need a click or a typed yes either way |
 | | **Work in** | Any app, or one. With one chosen, she does nothing in the others |
@@ -413,6 +414,7 @@ Open them from the menu bar. The first choice listed is the one she starts with.
 | | **Cover** | **Her animation** or **Black**. What the Mac's screens show while a device uses it |
 | | **Mac's password** | Lets your device unlock this Mac. **Change…** saves a new one |
 | **Learned** | **Learn from what she does** | On or off. Keeps the steps of a task that worked |
+| | **What she knows** | What she learned and what you taught her, with **Edit** and **Forget** for each, **Add…** and **Forget All…** |
 | **Permissions** | | Shows the three permissions, with **Allow** for any that is missing |
 | **Privacy** | **Keep history** | A month, a week, a year or Off |
 | | **Remember past conversations** | On or off. Keeps a short note of each conversation |
