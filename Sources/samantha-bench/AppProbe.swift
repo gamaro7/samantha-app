@@ -145,15 +145,6 @@ enum AppProbe {
         _ = try await waitFor("the focus", seconds: 5) { element.element(kAXFocusedWindowAttribute) == window ? true : nil }
     }
 
-    private static func waitFor<T>(_ what: String, seconds: Int, _ find: () async -> T?) async throws -> T {
-        let deadline = ContinuousClock.now + .seconds(seconds)
-        while ContinuousClock.now < deadline {
-            if let found = await find() { return found }
-            try await Task.sleep(for: .milliseconds(250))
-        }
-        throw BenchError("couldn't find \(what)")
-    }
-
     private static func dump(_ name: String, finding words: String, typing text: String) async throws {
         guard let app = NSWorkspace.shared.runningApplications.first(where: { $0.localizedName == name }) else {
             throw BenchError("\(name) isn't running")

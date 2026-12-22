@@ -23,7 +23,7 @@
 
 <br>
 
-Say **“Hey Samantha”** and ask: she answers out loud, works in your apps, and asks before anything risky. She hears and speaks on your Mac, and thinks with Claude, DeepSeek or OpenAI, using your own API key.
+Say **“Hey Samantha”** and ask: she answers out loud, works in your apps, and asks before anything risky. She hears and speaks on your Mac, and thinks with Claude, DeepSeek or OpenAI, using your own API key, or with a model on your Mac through Ollama, LM Studio or llama.cpp.
 
 She is named after Samantha, the voice in the computer in Spike Jonze's film *Her*, and is a free, open-source alternative to OpenAI's Skydive.
 
@@ -271,12 +271,19 @@ Switch with “Switch to Jarvis”, or **Use** in Settings, **Profiles**. Only t
 | Claude | Claude Haiku 5.5 | Claude Sonnet 5.5 | [platform.claude.com](https://platform.claude.com/settings/keys) |
 | DeepSeek | DeepSeek Flash | DeepSeek Flash, thinking | [platform.deepseek.com](https://platform.deepseek.com/api_keys) |
 | OpenAI | GPT-6 Luna | GPT-6.1 Terra | [platform.openai.com](https://platform.openai.com/api-keys) |
+| On this Mac | The model you choose | The same model, thinking | No key. [ollama.com](https://ollama.com/download) |
 
 Fast suits most requests. After two failed steps in a task, she uses Smart for the rest of it. You can choose Smart for everything in Settings, **AI**. Claude then moves up to Claude Opus 5.5 after two failed steps.
 
-You can save a key for each, and **Use** switches between them. The **⋯** button has **Change key…**, **Billing** and **Remove key…**.
+You can save a key for each, and **Use** switches between them. The **⋯** button has **Change key…**, **Billing** and **Remove key…**, or **Change model…** and **Remove…** for a model on your Mac.
 
-You pay your provider for what you use. Settings, **AI** shows today's tokens and can set a **Daily limit**, from 100,000 to 2,500,000 tokens. When you reach it, she offers **Raise limit**, which adds the same amount again for today. Instant commands never use the AI, so they work without a key, offline and past the limit.
+**A model on your Mac.** Start Ollama, LM Studio or llama.cpp's server, and download a model that reads pictures and uses tools, such as `qwen3.5:9b` in Ollama. In Settings, **AI**, choose **Set up** next to **On this Mac**. The server starts as Ollama's, `http://localhost:11434/v1`. LM Studio's is usually `http://localhost:1234/v1`, and llama.cpp's `http://localhost:8080/v1`. Pick a model from the list and choose **Connect**.
+
+**Connect** tests the model before saving it: a screenshot with a code word on a sticker, her full instructions and tools, and the request to type the word into a search field. The model is saved only if it types the right word with her tools. Otherwise she says what is wrong: nothing answers at that address, the server has no models, the model can't read pictures or use tools, it read the screen but didn't use her tools, it misread the word, or her instructions don't fit in its context. The test can take a minute while the model loads.
+
+A model on your Mac costs nothing per use and needs no internet. It needs memory, and it is slower to start: the first request after it loads can take half a minute. Small models are also less often right than the cloud AIs. Ollama's cloud models, whose names end in `cloud`, work the same way once you sign in to Ollama, and then what she sends goes to Ollama's cloud.
+
+You pay your provider for what you use, except with a model on your Mac. Settings, **AI** shows today's tokens and can set a **Daily limit**, from 100,000 to 2,500,000 tokens. When you reach it, she offers **Raise limit**, which adds the same amount again for today. Instant commands never use the AI, so they work without a key, offline and past the limit.
 
 ## Privacy and memory
 
@@ -288,6 +295,7 @@ This is everything that leaves your Mac. Settings, **Privacy** shows a short ver
 - The words that wake, stop, skip, continue or switch her, or send her to sleep.
 - What is in password fields, password managers and apps you exclude.
 - Your API keys, kept with her settings and sealed by a key only this Mac has. Each goes only to its own AI.
+- With a model on your Mac, everything under “Goes to your AI” too. It leaves only for one of Ollama's cloud models, or a server you name on another computer.
 - Your history, notes, what she learned and settings. Only the parts below are sent.
 
 **Goes to your AI**
@@ -351,7 +359,7 @@ Open them from the menu bar. The first choice listed is the one she starts with.
 | | **Stay awake for** | 1, 5 or 30 minutes after you stop talking |
 | | **Interrupt by talking** | On or off. When off, only words like “Stop” and “Skip”, her name or the shortcut cut her short |
 | | **Microphone** and **Speaker** | The ones macOS uses, also when they change. **Sound Settings…** opens the place to choose others |
-| **AI** | **Add key** and **Use** | Connects Claude, DeepSeek or OpenAI, as in [Choosing an AI](#choosing-an-ai) |
+| **AI** | **Add key**, **Set up** and **Use** | Connects Claude, DeepSeek, OpenAI or a model on your Mac, as in [Choosing an AI](#choosing-an-ai) |
 | | **Fast or smart** | The model she thinks with: Fast or Smart. She moves to Smart by herself after two failed steps |
 | | **Daily limit** | Off, 100,000, 250,000, 500,000, 1,000,000 or 2,500,000 tokens |
 | **Control** | **Ask before** | Risky actions or Every action. Deleting, paying and passwords need a click or a typed yes either way |

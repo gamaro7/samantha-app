@@ -99,7 +99,7 @@ enum CommandBench {
                     }
                 }
             }
-            for try await event in brain.turn(input, patience: Session.Waits().firstWord) {
+            for try await event in brain.turn(input, patience: brain.firstWordWait ?? Session.Waits().firstWord) {
                 switch event {
                 case .text(let text):
                     if word == nil { word = start.millisecondsToNow }

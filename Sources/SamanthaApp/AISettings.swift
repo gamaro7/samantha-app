@@ -6,6 +6,8 @@ import SamanthaBrain
 final class AISettings {
     private(set) var connection: Connection?
     private(set) var connected: Set<Connection.Provider> = []
+    private(set) var local: LocalModel?
+    private(set) var localModels: [String] = []
     var draft: Connection?
     private(set) var problem: String?
     private(set) var isChecking = false
@@ -16,10 +18,11 @@ final class AISettings {
     @ObservationIgnored private let keys: SavedKeys
     @ObservationIgnored private var work: Task<Void, Never>?
 
-    init(picture connection: Connection?, connected: Set<Connection.Provider>, draft: Connection?, problem: String?) {
+    init(picture connection: Connection?, connected: Set<Connection.Provider>, draft: Connection?, problem: String?, localModels: [String] = []) {
         settings = UserDefaults()
         keys = SavedKeys(settings: settings)
         (self.connection, self.connected, self.draft, self.problem, brain) = (connection, connected, draft, problem, CurrentBrain(NoAI()))
+        self.localModels = localModels
     }
 
     init(settings: UserDefaults = .standard) {
@@ -27,17 +30,20 @@ final class AISettings {
         (self.settings, self.keys) = (settings, keys)
         let saved = settings.data(forKey: "connection").flatMap { try? JSONDecoder().decode(Connection.self, from: $0) }
         connection = saved
+        local = settings.data(forKey: Self.localKey).flatMap { try? JSONDecoder().decode(LocalModel.self, from: $0) }
         brain = CurrentBrain(saved.map { keys.brain(for: $0) } ?? NoAI())
     }
 
-    var quickBrain: (any Brain)? { connection.map { keys.brain(for: Connection($0.provider)) } }
+    var quickBrain: (any Brain)? { connection.map { keys.brain(for: Connection($0.provider, local: $0.local)) } }
+
+    private static let localKey = "local-model"
 
     func refresh() {
-        connected = Set(Connection.Provider.allCases.filter { keys.key(for: with($0)) != nil })
+        connected = Set(Connection.Provider.allCases.filter { $0 == .local ? local != nil : keys.key(for: with($0)) != nil })
     }
 
     private func with(_ provider: Connection.Provider) -> Connection {
-        Connection(provider, isSmart: connection?.isSmart ?? false)
+        Connection(provider, isSmart: connection?.isSmart ?? false, local: local)
     }
 
     func edit(_ provider: Connection.Provider) {
@@ -72,9 +78,41 @@ final class AISettings {
         }
     }
 
+    func findModels(at typed: String) async {
+        guard let server = Self.address(typed) else { return (localModels, problem) = ([], LocalTrial.Problem.noServer.text) }
+        do {
+            let found = try await LocalTrial.models(at: server)
+            (localModels, problem) = (found, nil)
+        } catch {
+            guard !Task.isCancelled else { return }
+            (localModels, problem) = ([], Self.describe(error))
+        }
+    }
+
+    func connect(server typed: String, model name: String) {
+        guard let draft, !isChecking, let server = Self.address(typed), !name.isEmpty else { return }
+        let model = LocalModel(server: server, name: name)
+        start { [self] in
+            try await LocalTrial.run(model)
+            settings.set(try JSONEncoder().encode(model), forKey: Self.localKey)
+            local = model
+            take(Connection(.local, isSmart: draft.isSmart, local: model))
+        }
+    }
+
+    private static func address(_ typed: String) -> URL? {
+        let url = URL(string: typed.trimmingCharacters(in: .whitespacesAndNewlines))
+        return url.flatMap { ["http", "https"].contains($0.scheme) && $0.host() != nil ? $0 : nil }
+    }
+
     func disconnect(_ provider: Connection.Provider) {
         cancel()
-        keys.forget(with(provider))
+        if provider == .local {
+            settings.removeObject(forKey: Self.localKey)
+            local = nil
+        } else {
+            keys.forget(with(provider))
+        }
         connected.remove(provider)
         if connection?.provider == provider, let other = Connection.Provider.allCases.first(where: connected.contains) {
             take(with(other))
@@ -118,11 +156,38 @@ final class AISettings {
         case BrainError.keyRejected: "This key wasn’t accepted."
         case BrainError.noCredit: "The key is right, but the account has no credit."
         case BrainError.limitReached: "The key is right, but its limit is reached for now."
+        case let problem as LocalTrial.Problem: problem.text
         case BrainError.failed(let status, let message):
             message.isEmpty ? "It answered with error \(status)." : "It answered: \(message.prefix(160))"
         case is BrainError: "It isn’t answering right now. Try again in a moment."
         default: "The key couldn’t be saved."
         }
+    }
+}
+
+extension LocalTrial.Problem {
+    package var text: String {
+        switch self {
+        case .noServer: "Nothing answers at that address. Start Ollama, LM Studio or llama.cpp’s server, or check the address."
+        case .noModels: "That server has no models yet. Download one that reads pictures and uses tools, like qwen3.5:9b in Ollama."
+        case .missingModel: "That server doesn’t have this model. Choose another one."
+        case .failedToLoad: "The server couldn’t run this model. It may need more memory than this Mac has free."
+        case .cloudOff: "This is one of Ollama’s cloud models. Sign in to Ollama and allow cloud models in its settings, then connect again."
+        case .cannotSee: "This model can’t read pictures, so it can’t see the screen. Choose a vision model."
+        case .toolsRefused: "This model can’t use tools, so it can’t act on the Mac. Choose one that supports tools."
+        case .toolsIgnored: "This model read the screen but didn’t use Samantha’s tools, so it can’t act on the Mac. Try a larger model."
+        case .contextTooSmall: "Samantha’s instructions don’t fit in this model’s context. Raise its context length to 16,000 tokens or more, in the server’s settings."
+        case .misread(let word, let answer) where answer.isEmpty: "This model got the screenshot but gave no answer. The code word on it was \(word). Try a larger vision model."
+        case .misread(let word, let answer): "This model got the screenshot but misread it: the code word was \(word), and it answered “\(answer.prefix(60))”. Try a larger vision model."
+        case .answered(let message): "It answered: \(message.prefix(160))"
+        }
+    }
+}
+
+extension Connection {
+    var receiver: String {
+        guard let local, !local.staysOnThisMac else { return provider.company }
+        return local.isCloud ? "Ollama’s cloud" : "the server at \(local.host)"
     }
 }
 
@@ -132,6 +197,7 @@ extension Connection.Provider {
         case .claude: "Claude"
         case .deepSeek: "DeepSeek"
         case .openAI: "OpenAI"
+        case .local: "On this Mac"
         }
     }
 
@@ -140,6 +206,7 @@ extension Connection.Provider {
         case .claude: "Anthropic"
         case .deepSeek: "DeepSeek"
         case .openAI: "OpenAI"
+        case .local: "the model on this Mac"
         }
     }
 
@@ -148,14 +215,16 @@ extension Connection.Provider {
         case .claude: URL(string: "https://platform.claude.com/settings/keys")!
         case .deepSeek: URL(string: "https://platform.deepseek.com/api_keys")!
         case .openAI: URL(string: "https://platform.openai.com/api-keys")!
+        case .local: URL(string: "https://ollama.com/download")!
         }
     }
 
-    var billingPage: URL {
+    var billingPage: URL? {
         switch self {
         case .claude: URL(string: "https://platform.claude.com/settings/billing")!
         case .deepSeek: URL(string: "https://platform.deepseek.com/top_up")!
         case .openAI: URL(string: "https://platform.openai.com/settings/organization/billing/overview")!
+        case .local: nil
         }
     }
 }

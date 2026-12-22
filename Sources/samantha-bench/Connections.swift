@@ -21,19 +21,28 @@ enum Connections {
         return key
     }
 
+    static func localModel(_ options: Options) throws -> LocalModel {
+        let model = LocalModel(server: URL(string: options.string("server", LocalModel.ollama.absoluteString)) ?? LocalModel.ollama, name: options.string("model", ""))
+        guard !model.name.isEmpty else { throw BenchError("Use --connection local --model NAME [--server URL]") }
+        return model
+    }
+
     private static let providers: [String: Connection.Provider] = ["claude": .claude, "deepseek": .deepSeek, "openai": .openAI]
 
     static func server(_ options: Options) -> URL? { providers[options.string("connection", "")].map { Connection($0).server } }
 
     static func brain(_ options: Options) throws -> (any Brain, name: String) {
         switch options.string("connection", "") {
+        case "local":
+            let model = try localModel(options)
+            return (Connection(.local, local: model).brain(key: nil), "\(model.name) on this Mac")
         case "claude": return (try claude(options, key: try savedKey(.claude)), "Claude \(options.string("model", "haiku"))")
         case "fake":
             let delay = options.int("delay", 600)
             return (FakeBrain(delay: .milliseconds(delay)), "fake AI, \(delay) ms")
         default: break
         }
-        guard let provider = providers[options.string("connection", "")] else { throw BenchError("Use --connection claude, deepseek, openai or fake") }
+        guard let provider = providers[options.string("connection", "")] else { throw BenchError("Use --connection claude, deepseek, openai, local or fake") }
         let connection = Connection(provider, isSmart: options.string("model", "fast") == "smart")
         let temperature = Double(options.string("temperature", ""))
         guard temperature == nil || provider == .deepSeek && !connection.isSmart else { throw BenchError("--temperature is only sent to DeepSeek's fast model") }
@@ -84,6 +93,7 @@ struct WatchedBrain: Brain {
     let brain: any Brain
     let log = Log()
     var pictureEdge: Int { brain.pictureEdge }
+    var firstWordWait: Duration? { brain.firstWordWait }
 
     actor Log {
         private(set) var turns: [(input: TurnInput, asked: ContinuousClock.Instant)] = []

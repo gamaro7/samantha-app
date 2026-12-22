@@ -1,0 +1,96 @@
+import Foundation
+import ImageIO
+import Testing
+@testable import SamanthaBrain
+@testable import SamanthaCore
+
+private let model = LocalModel(name: "seeing:9b")
+
+private func server(_ reply: FakeServer.Reply) -> EventStream { EventStream(session: FakeServer.session(reply)) }
+
+private func typing(_ text: String, read: Int) -> FakeServer.Reply {
+    let arguments = #"{\"control\":1,\"text\":\"\#(text)\"}"#
+    return .init(chunks: [
+        chunk(#""tool_calls":[{"index":0,"id":"c1","type":"function","function":{"name":"type","arguments":"\#(arguments)"}}]"#),
+        chunk("", #""tool_calls""#, usage: #"{"prompt_tokens":\#(read),"completion_tokens":9}"#), "data: [DONE]\n\n",
+    ])
+}
+
+private func trial(_ reply: FakeServer.Reply) async -> LocalTrial.Problem? {
+    let brain = CompatibleBrain(.local(model), events: server(reply), key: nil, temperature: 0)
+    do {
+        _ = try await LocalTrial.run(brain, word: "PELICAN")
+        return nil
+    } catch { return error as? LocalTrial.Problem ?? .answered("\(error)") }
+}
+
+@Suite struct LocalTrialTests {
+    @Test func aModelThatTypesTheWordFromTheScreenPasses() async {
+        #expect(await trial(typing("PELICAN", read: 7_000)) == nil)
+    }
+
+    @Test func aServerThatCutsTheRequestShortIsCaught() async {
+        #expect(await trial(typing("PELICAN", read: 4_096)) == .contextTooSmall)
+    }
+
+    @Test func eachWrongAnswerIsNamed() throws {
+        #expect(throws: Never.self) { try LocalTrial.judge([.action(.type(control: 3, text: "pelican."))], word: "PELICAN") }
+        #expect(throws: LocalTrial.Problem.toolsIgnored) { try LocalTrial.judge([.sentence("The code word is Pelican.")], word: "PELICAN") }
+        #expect(throws: LocalTrial.Problem.toolsIgnored) { try LocalTrial.judge([.action(.done("PELICAN"))], word: "PELICAN") }
+        #expect(throws: LocalTrial.Problem.misread(word: "PELICAN", answer: "PELICANS")) { try LocalTrial.judge([.action(.type(control: 1, text: "PELICANS"))], word: "PELICAN") }
+        #expect(throws: LocalTrial.Problem.misread(word: "PELICAN", answer: "")) { try LocalTrial.judge([], word: "PELICAN") }
+    }
+
+    @Test func whatTheServerSaysIsNamed() {
+        func named(_ status: Int, _ message: String) -> LocalTrial.Problem { LocalTrial.problem(.failed(status: status, message: message)) }
+        #expect(named(400, "Multimodal data provided, but model does not support multimodal requests.") == .cannotSee)
+        #expect(named(400, "registry.ollama.ai/library/gemma3:270m does not support tools") == .toolsRefused)
+        #expect(named(404, "model 'nothing-here:1b' not found") == .missingModel)
+        #expect(named(403, "ollama cloud is disabled: remote model is unavailable") == .cloudOff)
+        #expect(named(400, "the request exceeds the available context size, try increasing it") == .contextTooSmall)
+        #expect(named(400, "bad request") == .answered("bad request"))
+        #expect(LocalTrial.problem(.unavailable) == .failedToLoad && LocalTrial.problem(.offline) == .noServer)
+        #expect(LocalTrial.problem(.keyRejected, isCloud: true) == .cloudOff && LocalTrial.problem(.keyRejected) != .cloudOff)
+    }
+
+    @Test func theModelsComeFromTheServer() async throws {
+        let listed = FakeServer.Reply(chunks: [#"{"object":"list","data":[{"id":"b:9b"},{"id":"a:4b"}]}"#])
+        #expect(try await LocalTrial.models(at: model.server, events: server(listed)) == ["a:4b", "b:9b"])
+        await #expect(throws: LocalTrial.Problem.noModels) { try await LocalTrial.models(at: model.server, events: server(.init(chunks: [#"{"data":[]}"#]))) }
+        await #expect(throws: LocalTrial.Problem.noServer) { try await LocalTrial.models(at: model.server, events: server(.init(status: 503))) }
+    }
+
+    @Test func thePictureIsTheSizeOfAScreenshot() throws {
+        let source = try #require(CGImageSourceCreateWithData(try LocalTrial.picture(showing: "PELICAN") as CFData, nil))
+        let size = try #require(CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any])
+        #expect(size[kCGImagePropertyPixelWidth] as? Int == ScreenMap.longEdge && size[kCGImagePropertyPixelHeight] as? Int == ScreenMap.longEdge * 10 / 16)
+        #expect(!LocalTrial.screen.text.contains("PELICAN"))
+    }
+
+    @Test func aLocalModelGetsItsOwnWordsAndNoKey() throws {
+        let brain = CompatibleBrain(.local(model), key: nil, temperature: 0)
+        let quick = brain.body(TurnInput(instructions: "fixed", text: "now", screenshot: .init(jpeg: Data([1]))))
+        #expect(quick["model"] as? String == "seeing:9b" && quick["reasoning_effort"] as? String == "none" && quick["max_tokens"] as? Int == 2_048)
+        #expect(quick["temperature"] as? Double == 0 && CompatibleBrain(.local(model), key: nil).body(TurnInput(instructions: "fixed", text: "now"))["temperature"] == nil)
+        let thinking = brain.body(TurnInput(instructions: "fixed", text: "now", isSmart: true))
+        #expect(thinking["model"] as? String == "seeing:9b" && thinking["reasoning_effort"] as? String == "low")
+        let messages = try #require(quick["messages"] as? [[String: Any]])
+        let picture = try #require((messages.last?["content"] as? [[String: Any]])?.first?["image_url"] as? [String: String])
+        #expect(messages.first?["role"] as? String == "system" && picture["detail"] == nil)
+        #expect(Connection(.local, local: model).brain(key: nil).firstWordWait == .seconds(120) && Connection(.deepSeek).brain(key: "k").firstWordWait == nil)
+    }
+
+    @Test func theChosenModelIsSavedWithTheConnection() throws {
+        let connection = Connection(.local, isSmart: true, local: model)
+        #expect(try JSONDecoder().decode(Connection.self, from: JSONEncoder().encode(connection)) == connection)
+        #expect(Connection(.openAI, local: model).local == nil)
+        #expect(try JSONDecoder().decode(Connection.self, from: Data(#"{"provider":"deepSeek","isSmart":false}"#.utf8)) == Connection(.deepSeek))
+    }
+
+    @Test func onlyAModelServedHereKeepsEverythingOnThisMac() throws {
+        #expect(model.staysOnThisMac && !model.isCloud)
+        #expect(LocalModel(name: "gemma4:31b-cloud").isCloud && !LocalModel(name: "gemma4:cloud").staysOnThisMac)
+        #expect(!LocalModel(server: try #require(URL(string: "http://192.168.1.5:11434/v1")), name: "seeing:9b").staysOnThisMac)
+        #expect(LocalModel(server: try #require(URL(string: "http://127.0.0.1:1234/v1")), name: "seeing:9b").staysOnThisMac)
+    }
+}

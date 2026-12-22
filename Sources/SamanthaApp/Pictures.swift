@@ -58,6 +58,8 @@ package enum Pictures {
             return ("settings-\(pane.rawValue.lowercased())", draw(SettingsView(model: model, place: place), scheme))
         }
         pictures.append(("settings-ai-busy", draw(AIPane(ai: busy, spent: Spent()).frame(width: 540, height: 620), scheme)))
+        let local = AISettings(picture: Connection(.deepSeek), connected: [.deepSeek], draft: Connection(.local), problem: nil, localModels: ["qwen3.5:9b", "gemma4:e4b"])
+        pictures.append(("settings-ai-local", draw(AIPane(ai: local, spent: Spent()).frame(width: 540, height: 720), scheme)))
         pictures.append(("editor", draw(ProfileEditor(model: model, original: store.profiles[0]), scheme)))
         pictures.append(("editor-new", draw(ProfileEditor(model: model, original: store.copy(of: store.profiles[1]), isNew: true, wakePhrase: "Hey Friday"), scheme)))
         let today = Calendar.current.startOfDay(for: .now)

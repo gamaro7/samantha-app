@@ -113,6 +113,7 @@ public enum BrainError: Error, Equatable, Sendable {
 
 public protocol Brain: Sendable {
     var pictureEdge: Int { get }
+    var firstWordWait: Duration? { get }
     func prepare(instructions: String, tools: Toolset?) async throws
     func turn(_ input: TurnInput) -> AsyncThrowingStream<BrainEvent, Error>
     func interrupt() async
@@ -120,6 +121,7 @@ public protocol Brain: Sendable {
 
 extension Brain {
     public var pictureEdge: Int { ScreenMap.longEdge }
+    public var firstWordWait: Duration? { nil }
 
     public func check() async throws {
         do {
@@ -144,6 +146,7 @@ public final class CurrentBrain: Brain {
     public func use(_ new: any Brain) { brain.withLock { $0 = new } }
 
     public var pictureEdge: Int { brain.withLock { $0 }.pictureEdge }
+    public var firstWordWait: Duration? { brain.withLock { $0 }.firstWordWait }
 
     public func prepare(instructions: String, tools: Toolset?) async throws { try await brain.withLock { $0 }.prepare(instructions: instructions, tools: tools) }
     public func turn(_ input: TurnInput) -> AsyncThrowingStream<BrainEvent, Error> { brain.withLock { $0 }.turn(input) }

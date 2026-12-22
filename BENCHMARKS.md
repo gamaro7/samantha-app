@@ -89,6 +89,20 @@
 
 In `ai`, a sensible reply finishes the task, or makes only right first steps. Screenshots were last counted on 2026-12-18, `6425418`: 3 of 3. Of the asking cases, "her from before" passed 9 of 12, and "Amy and Lena are both coming to dinner. Tell her…" asked who in 12 of 12.
 
+### A model on this Mac
+
+2026-12-22, uncommitted, on `8982fec`. Ollama 0.40.23 with `qwen3.5:9b` (9.7B, nvfp4, its MLX runner, a 32,768-token context by default on this Mac), through its Chat Completions address. The bench was a debug build.
+
+| Test | Target | Result | |
+|---|---|---|---|
+| `ai --connection local --model qwen3.5:9b`, 21 turns with the tools, 3 runs, the first from cold | 95% of calls valid, pictures accepted, first word under 1.0 s typical | Valid 29 of 29, 27 of 28 and 29 of 29. Pictures 3 of 3, 2 of 3 and 3 of 3: the miss was a tool call Ollama couldn't parse ("XML syntax error"). First word 1,280, 645 and 451 ms typical, 10.9, 2.2 and 7.6 s slow. The cold first turn took 30.1 s. Sensible 10, 9 and 7 of 22, done in one reply 8, 7 and 7 | Valid calls pass 3 of 3, pictures and speed 2 of 3. Sensible far below DeepSeek's 20 of 21 |
+| `tasks --connection local --model qwen3.5:9b --as samantha --times 3`, her 21 tasks | Every task | 24 of 63: 6, 8 and 10 of 21 in each round. 3 of 3 in "yesterday's message", "not there" and "just chat"; 0 of 3 in 9 tasks, among them both asking cases, "bananas" and "then search". 13 failures said words and did nothing. 10.0 s typical per task, 78.0 s slow; the first reply in a round 1.9 s typical, 5.6 s slow | Fail. DeepSeek passes 21 of 21 |
+| `check --connection local --model qwen3.5:9b`, 3 runs | Passes | 3 of 3, in 46.3, 44.7 and 14.4 s. The server read 7,151 tokens, against about 6,297 estimated | Pass |
+| `local-settings`, in the release build of the app, from a cold model | Connect saves the model and puts it in use, and Use goes back | Saved and in use after 52.8 s. **Use** switched back to DeepSeek | Pass |
+| `check` on each way to fail, once each | Its own message | A text-only model, `qwen3:0.6b`: can't read pictures, 2.5 s. A model with no tools, `gemma3:270m`: can't use tools, 0.1 s. A model the server doesn't have: 0.1 s. A cloud model, `gemma4:31b-cloud`, with Ollama's cloud off: sign in to Ollama, 0.1 s. Nothing at the address: 33 ms | Pass |
+
+Ollama's own answers, measured with direct requests the same day: a 12,524-token prompt took 58.8 s to its first word cold and 0.28 s once cached, and a word at its start was still found. A 1440 × 900 screenshot was 1,298 tokens, read right 3 of 3, in 9.6 s cold and 0.3 s cached. A model set to a 4,096-token context still read all 12,524 tokens on the MLX runner. A text-only model given a picture answers 400, "Multimodal data provided, but model does not support multimodal requests"; a model with no tools, 400, "… does not support tools"; a missing model, 404; a cloud model with the cloud off, 403, "ollama cloud is disabled".
+
 ### Music and YouTube, with DeepSeek
 
 2026-12-19 and 20, on v1.0.2's code, default temperature, one run each. These have no target.
@@ -281,6 +295,10 @@ Nothing crashed. The time grows in step with the elements, about 100 µs each in
 
 ## 3. Comparisons that set defaults
 
+**Thinking off for a model on the Mac,** 2026-12-22, `qwen3.5:9b` in Ollama, a one-word answer, warm: by default it thought for 146 pieces and answered in 7.5 s; with `reasoning_effort: none` it answered in 0.65 s with no thinking. Fast sends `none` and Smart `low`, as for OpenAI.
+
+**What the setup check asks a model on the Mac,** 2026-12-22, `qwen3.5:9b`: asked to read the code word and call `done` with it, it said the word aloud instead in 4 of 4 runs, as her instructions tell her to answer a question. Asked to type the word from a sticker into the search field, it passed 3 of 3. The check asks for the typing.
+
 **How her ribbon is drawn,** 2026-12-20: `ribbon`, 300 frames a run, 3 runs, each frame drawn at 2x. Filled outlines with a smooth fade were chosen: the ribbon is cut into runs of at most 8 points, and each run is filled with a gradient from the brightness at its start to the brightness at its end, so the fade has no steps. Worst 95th percentile a frame, against a budget of 2 ms for the pill and 4 ms for the setup panel:
 
 | | Pill, 68 × 30 | Setup panel, 169 × 72 |
@@ -408,7 +426,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 - `make cert` once, then `make bench-app` builds `dist/SamanthaBench.app`, a signed developer tool with `FixtureApp` inside.
 - Start a test that needs a permission with `open -W -n dist/SamanthaBench.app --args TEST … --log "$PWD/.build/TEST.txt"`, so macOS asks for SamanthaBench, not the terminal. `-W` waits until the log is complete. The log path must be absolute.
 - Permissions for SamanthaBench, in System Settings, Privacy & Security, are listed per test below. `e2e`, `seeing`, `media`, `finding`, `goals` and `sending` need Samantha quit. They and `searching` need nobody at the mouse or keyboard.
-- AI tests use the key saved in Samantha's AI settings. `--connection fake [--delay MS]` is a stand-in with no key. `--temperature T` sets the temperature of DeepSeek's fast model only.
+- AI tests use the key saved in Samantha's AI settings, or with `--connection local` a model the server lists. `--connection fake [--delay MS]` is a stand-in with no key. `--temperature T` sets the temperature of DeepSeek's fast model only.
 - The other tests can run directly: `B=dist/SamanthaBench.app/Contents/MacOS/samantha-bench`, then `$B TEST`. `$B` alone lists every test. `parakeet` and `falsewakes` read LibriSpeech `dev-clean`, and `test-clean` for `falsewakes`, from `models-local/librispeech/LibriSpeech/`, so run them from the repo root.
 - Recordings are made once, into `~/Library/Application Support/Samantha/Bench`. For timings, close other programs and turn off Low Power Mode.
 
@@ -435,6 +453,9 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `ai --connection deepseek\|openai [--model fast\|smart] [--picture FILE] [--only glide]` | Key |
 | `ai --connection claude [--model haiku\|sonnet\|opus] [--thinking both\|off\|lowEffort] [--picture FILE]`, `both` by default | Key |
 | `check --connection claude\|deepseek\|openai`: one small request | Key |
+| `ai --connection local --model NAME [--server URL]`, and `tasks`, `memory`, `hostile` the same way | A model in Ollama, LM Studio or llama.cpp's server. `--server` is Ollama's by default |
+| `check --connection local --model NAME [--server URL]`: the setup check of a model on the Mac, with the message the user would see | The same |
+| `local-settings [--model NAME]`: opens Samantha's Settings, AI, presses **Set up** and **Connect** for that model, checks it is saved and in use, then presses **Use** on the AI used before | Accessibility, Samantha running, the model in Ollama |
 | `memory`, `hostile`: `--connection … [--model …]` | Key |
 | `overheard --connection … [--model …] [--set tuning\|held-out\|stopped\|stopped-held-out] [--times N] [--case NAME] [--show all]` | Key |
 | `tasks --connection … [--model …] [--as samantha\|jarvis\|alfred\|both\|all] [--times N] [--case NAME] [--show all] [--learning off] [--context short\|long] [--speaking "a rule"]` | Key |

@@ -192,7 +192,7 @@ struct SetupView: View {
             Section {
                 ForEach(Connection.Provider.allCases, id: \.self) { ProviderRow(provider: $0, ai: ai) }
             } footer: { Note("Keys stay on this Mac, with Samantha’s settings. Without an AI, instant commands such as “scroll down” still work.") }
-            Section { SentList(to: (ai.draft ?? ai.connection)?.provider.company ?? "the AI you choose").padding(.vertical, 4) }
+            Section { SentList(to: (ai.draft ?? ai.connection)?.receiver ?? "the AI you choose").padding(.vertical, 4) }
         }
         .formStyle(.grouped)
         .task { ai.refresh() }

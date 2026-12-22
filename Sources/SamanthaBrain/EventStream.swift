@@ -3,9 +3,9 @@ import Foundation
 struct EventStream: Sendable {
     let session: URLSession
 
-    init() {
+    init(silence: TimeInterval = 60) {
         let configuration = URLSessionConfiguration.ephemeral
-        configuration.timeoutIntervalForRequest = 60
+        configuration.timeoutIntervalForRequest = silence
         configuration.waitsForConnectivity = false
         configuration.urlCache = nil
         configuration.httpCookieStorage = nil
@@ -41,11 +41,13 @@ struct EventStream: Sendable {
         }
     }
 
-    func check(_ request: URLRequest, failure: (Int, Data, HTTPURLResponse) -> BrainError) async throws {
+    @discardableResult
+    func check(_ request: URLRequest, failure: (Int, Data, HTTPURLResponse) -> BrainError) async throws -> Data {
         do {
             let (data, response) = try await session.data(for: request)
             guard let http = response as? HTTPURLResponse else { throw BrainError.unavailable }
             if http.statusCode != 200 { throw failure(http.statusCode, data, http) }
+            return data
         } catch let error as URLError {
             throw Self.translate(error)
         }

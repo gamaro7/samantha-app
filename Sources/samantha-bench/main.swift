@@ -1,4 +1,6 @@
 import Foundation
+import SamanthaApp
+import SamanthaBrain
 
 let usage = """
 samantha-bench <test> [options]
@@ -114,6 +116,14 @@ do {
     case "readme-pictures": try drawReadmePictures(to: URL(filePath: options.string("to", ".")))
     case "network": await ConnectionSpeed.show(options)
     case "ai": try await CommandBench.run(options)
+    case "check" where options.string("connection", "") == "local":
+        let model = try Connections.localModel(options), start = ContinuousClock.now
+        do {
+            let passed = try await LocalTrial.run(model)
+            report("\(model.name) passes the setup check", true, "\(Int(start.millisecondsToNow)) ms, read \(passed.read.map(String.init) ?? "?") tokens of about \(passed.sent) sent")
+        } catch let problem as LocalTrial.Problem {
+            report("\(model.name) passes the setup check", false, "\(Int(start.millisecondsToNow)) ms: \(problem.text)")
+        }
     case "check":
         let (brain, name) = try Connections.brain(options)
         try await brain.check()
@@ -136,6 +146,7 @@ do {
         }
     case "hits": try await HitsProbe.run(options)
     case "probe": try await AppProbe.run(options)
+    case "local-settings": try await LocalSettingsProbe.run(options)
     case "media":
         EndToEnd.start {
             await ConnectionSpeed.show(options)

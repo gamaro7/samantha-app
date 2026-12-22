@@ -38,3 +38,12 @@ func report(_ name: String, _ passed: Bool, _ detail: String) -> Bool {
     print("\(passed ? "PASS" : "FAIL")  \(name): \(detail)")
     return passed
 }
+
+func waitFor<T>(_ what: String, seconds: Int, _ find: () async -> T?) async throws -> T {
+    let deadline = ContinuousClock.now + .seconds(seconds)
+    while ContinuousClock.now < deadline {
+        if let found = await find() { return found }
+        try await Task.sleep(for: .milliseconds(250))
+    }
+    throw BenchError("couldn't find \(what)")
+}

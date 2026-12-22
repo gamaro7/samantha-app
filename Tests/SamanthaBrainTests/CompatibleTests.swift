@@ -9,7 +9,7 @@ private func brain(_ reply: FakeServer.Reply = .init(), _ server: Server = .deep
     CompatibleBrain(server, isSmart: isSmart, events: EventStream(session: FakeServer.session(reply)), key: "test", temperature: temperature)
 }
 
-private func chunk(_ delta: String, _ ending: String = "null", usage: String = "null") -> String {
+func chunk(_ delta: String, _ ending: String = "null", usage: String = "null") -> String {
     "data: {\"object\":\"chat.completion.chunk\",\"choices\":[{\"index\":0,\"delta\":{\(delta)},\"finish_reason\":\(ending)}],\"usage\":\(usage)}\n\n"
 }
 private func word(_ text: String) -> String { chunk("\"content\":\"\(text)\"") }

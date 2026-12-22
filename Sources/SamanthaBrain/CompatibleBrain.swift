@@ -2,7 +2,7 @@ import Foundation
 
 struct CompatibleBrain: Brain {
     struct Server: Equatable, Sendable {
-        enum Dialect: Sendable { case deepSeek, openAI }
+        enum Dialect: Sendable { case deepSeek, openAI, local }
 
         let base: URL
         let fast: String, smart: String
@@ -12,6 +12,7 @@ struct CompatibleBrain: Brain {
             base: URL(string: "https://api.deepseek.com")!, fast: "deepseek-flash", smart: "deepseek-flash", dialect: .deepSeek)
         static let openAI = Server(
             base: URL(string: "https://api.openai.com/v1")!, fast: "gpt-6-luna", smart: "gpt-6.1-terra", dialect: .openAI)
+        static func local(_ model: LocalModel) -> Server { Server(base: model.server, fast: model.name, smart: model.name, dialect: .local) }
     }
 
     private let server: Server
@@ -22,15 +23,23 @@ struct CompatibleBrain: Brain {
     private let runner = TurnRunner()
 
     init(_ server: Server, isSmart: Bool = false, key: String?, temperature: Double? = nil) {
-        self.init(server, isSmart: isSmart, events: EventStream(), key: key, temperature: temperature)
+        self.init(server, isSmart: isSmart, events: EventStream(silence: server.dialect == .local ? 300 : 60), key: key, temperature: temperature)
     }
 
     init(_ server: Server, isSmart: Bool = false, events: EventStream, key: String?, temperature: Double? = nil) {
         (self.server, self.isSmart, self.events, self.key, self.temperature) = (server, isSmart, events, key, temperature)
     }
 
+    var firstWordWait: Duration? { server.dialect == .local ? .seconds(120) : nil }
+
     func prepare(instructions: String, tools: Toolset?) async throws {
-        try await events.check(request("models"), failure: Self.failure)
+        guard server.dialect == .local else {
+            try await events.check(request("models"), failure: Self.failure)
+            return
+        }
+        var warming = body(TurnInput(instructions: instructions, text: "Ready?", tools: tools))
+        (warming["max_tokens"], warming["stream"], warming["stream_options"]) = (1, false, nil)
+        try await events.check(request("chat/completions", warming), failure: Self.failure)
     }
 
     func turn(_ input: TurnInput) -> AsyncThrowingStream<BrainEvent, Error> {
@@ -120,13 +129,17 @@ struct CompatibleBrain: Brain {
         case .openAI:
             body["max_completion_tokens"] = longest
             body["reasoning_effort"] = isSmart ? "low" : "none"
+        case .local:
+            body["max_tokens"] = longest
+            body["reasoning_effort"] = isSmart ? "low" : "none"
+            if let temperature { body["temperature"] = temperature }
         }
         return body
     }
 
     private func request(_ path: String, _ body: [String: Any]? = nil) throws -> URLRequest {
-        guard let key else { throw BrainError.notConnected }
-        let url = server.base.appending(path: path), headers = ["Authorization": "Bearer \(key)"]
+        guard key != nil || server.dialect == .local else { throw BrainError.notConnected }
+        let url = server.base.appending(path: path), headers = key.map { ["Authorization": "Bearer \($0)"] } ?? [:]
         if let body { return try EventStream.post(url, body, headers: headers) }
         var request = URLRequest(url: url)
         for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }

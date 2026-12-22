@@ -45,11 +45,14 @@ struct ProviderRow: View {
     let provider: Connection.Provider
     let ai: AISettings
     @State private var key = ""
+    @State private var server = LocalModel.ollama.absoluteString
+    @State private var model = ""
     @State private var confirmsRemoval = false
 
     private var isInUse: Bool { ai.connection?.provider == provider }
     private var isConnected: Bool { ai.connected.contains(provider) }
     private var isOpen: Bool { ai.draft?.provider == provider }
+    private var isLocal: Bool { provider == .local }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -64,50 +67,56 @@ struct ProviderRow: View {
             }
             if isOpen { fields }
         }
-        .onChange(of: isOpen) { key = "" }
-        .confirmationDialog("Remove your \(provider.name) key?", isPresented: $confirmsRemoval) {
-            Button("Remove Key", role: .destructive) { ai.disconnect(provider) }
+        .onChange(of: isOpen) {
+            key = ""
+            server = (ai.local?.server ?? LocalModel.ollama).absoluteString
+        }
+        .confirmationDialog(isLocal ? "Remove \(ai.local?.name ?? "the model")?" : "Remove your \(provider.name) key?", isPresented: $confirmsRemoval) {
+            Button(isLocal ? "Remove" : "Remove Key", role: .destructive) { ai.disconnect(provider) }
         } message: {
             Text(afterRemoval)
         }
     }
 
     private var afterRemoval: String {
-        guard isInUse else { return "It is deleted from this Mac." }
+        let gone = isLocal ? "Samantha stops using it, and it stays on its server" : "It is deleted from this Mac"
+        guard isInUse else { return gone + "." }
         if let other = Connection.Provider.allCases.first(where: { $0 != provider && ai.connected.contains($0) }) {
-            return "It is deleted from this Mac, and Samantha switches to \(other.name)."
+            return "\(gone), and Samantha switches to \(other == .local ? other.company : other.name)."
         }
-        return "It is deleted from this Mac. Until you add a key, only instant commands work."
+        return "\(gone). Until you add \(isLocal ? "an AI" : "a key"), only instant commands work."
     }
 
-    private var about: String { isConnected ? "Key saved on this Mac" : "Not connected" }
+    private var about: String {
+        guard isConnected else { return isLocal ? "Ollama, LM Studio or llama.cpp" : "Not connected" }
+        guard isLocal else { return "Key saved on this Mac" }
+        guard let local = ai.local else { return "" }
+        return local.staysOnThisMac ? local.name : "\(local.name), \(local.isCloud ? "in Ollama’s cloud" : "at \(local.host)")"
+    }
 
     @ViewBuilder private var buttons: some View {
         if isConnected {
             if !isInUse { Button("Use") { ai.use(provider) } }
             Menu {
-                Button("Change key…") { ai.edit(provider) }
-                Button("Billing") { NSWorkspace.shared.open(provider.billingPage) }
-                Button("Remove key…") { confirmsRemoval = true }
+                Button(isLocal ? "Change model…" : "Change key…") { ai.edit(provider) }
+                if let billing = provider.billingPage { Button("Billing") { NSWorkspace.shared.open(billing) } }
+                Button(isLocal ? "Remove…" : "Remove key…") { confirmsRemoval = true }
             } label: { Image(systemName: "ellipsis").accessibilityLabel("More for \(provider.name)") }
                 .menuIndicator(.hidden)
                 .fixedSize()
         } else {
-            Button("Add key") { ai.edit(provider) }
+            Button(isLocal ? "Set up" : "Add key") { ai.edit(provider) }
         }
     }
 
     @ViewBuilder private var fields: some View {
         VStack(alignment: .leading, spacing: 10) {
-            LabeledContent("API key") {
-                SecureField("API key", text: $key, prompt: Text("Paste your \(provider.name) key"))
-                    .labelsHidden().textFieldStyle(.roundedBorder).onSubmit(connect)
-            }
+            if isLocal { localFields } else { keyField }
             HStack {
-                Link("Get a key", destination: provider.keyPage)
+                Link(isLocal ? "Get Ollama" : "Get a key", destination: provider.keyPage)
                 Spacer()
                 if ai.isChecking { ProgressView().controlSize(.small) }
-                Button("Connect", action: connect).buttonStyle(.borderedProminent).disabled(ai.isChecking)
+                Button("Connect", action: connect).buttonStyle(.borderedProminent).disabled(ai.isChecking || isLocal && model.isEmpty)
             }
             if let problem = ai.problem {
                 Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
@@ -115,5 +124,36 @@ struct ProviderRow: View {
         }
     }
 
-    private func connect() { ai.connect(key: key) }
+    private var keyField: some View {
+        LabeledContent("API key") {
+            SecureField("API key", text: $key, prompt: Text("Paste your \(provider.name) key"))
+                .labelsHidden().textFieldStyle(.roundedBorder).onSubmit(connect)
+        }
+    }
+
+    @ViewBuilder private var localFields: some View {
+        LabeledContent("Server") {
+            TextField("Server", text: $server, prompt: Text(LocalModel.ollama.absoluteString))
+                .labelsHidden().textFieldStyle(.roundedBorder).onSubmit(connect)
+        }
+        .task(id: server) {
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled else { return }
+            await ai.findModels(at: server)
+        }
+        LabeledContent {
+            Picker("Model", selection: $model) {
+                ForEach(ai.localModels, id: \.self) { Text($0).tag($0) }
+            }
+            .labelsHidden().fixedSize().disabled(ai.localModels.isEmpty)
+        } label: {
+            Text("Model")
+            Text("Found on that server. It must read pictures and use tools")
+        }
+        .onChange(of: ai.localModels, initial: true) {
+            if !ai.localModels.contains(model) { model = ai.localModels.first { $0 == ai.local?.name } ?? ai.localModels.first ?? "" }
+        }
+    }
+
+    private func connect() { isLocal ? ai.connect(server: server, model: model) : ai.connect(key: key) }
 }

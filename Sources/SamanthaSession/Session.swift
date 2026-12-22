@@ -956,7 +956,7 @@ public actor Session {
         var letters: Int?, isCounted = false
         defer { if let letters, !isCounted { send.yield(.used(Usage(brokenOff: input, after: letters))) } }
         do {
-            answer: for try await event in brain.turn(input, patience: waits.firstWord) {
+            answer: for try await event in brain.turn(input, patience: brain.firstWordWait ?? waits.firstWord) {
                 if letters == nil { letters = 0 }
                 if case .usage(let usage) = event {
                     isCounted = true

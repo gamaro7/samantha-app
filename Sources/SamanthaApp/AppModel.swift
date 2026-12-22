@@ -517,7 +517,7 @@ package final class AppModel {
             show(Pill(.speaking, "Today’s limit is now \(spent.todaysLimit.formatted()) tokens. Ask me again."), for: .seconds(5))
         case .addCredit:
             Task { await session?.dismiss() }
-            if let provider = ai.connection?.provider { NSWorkspace.shared.open(provider.billingPage) } else { openSettings(.ai) }
+            if let billing = ai.connection?.provider.billingPage { NSWorkspace.shared.open(billing) } else { openSettings(.ai) }
         case .connect, .changeKey, .aiSettings:
             Task { await session?.dismiss() }
             if button == .changeKey, let provider = ai.connection?.provider { ai.edit(provider) }

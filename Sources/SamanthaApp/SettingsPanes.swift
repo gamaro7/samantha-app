@@ -283,7 +283,7 @@ struct PrivacyPane: View {
                     Text("Read the notes, or forget them").foregroundStyle(.secondary)
                 }
             }
-            Section("What is sent") { SentList(to: model.ai.connection?.provider.company ?? "the AI you choose").padding(.vertical, 4) }
+            Section("What is sent") { SentList(to: model.ai.connection?.receiver ?? "the AI you choose").padding(.vertical, 4) }
             Section {
                 LabeledContent {
                     Button("Delete…", role: .destructive) { isDeleting = true }
