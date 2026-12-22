@@ -54,7 +54,10 @@ art:
 	"$$(swift build -c $(CONFIG) --show-bin-path)/samantha-bench" icon --to .build/AppIcon.iconset
 	iconutil -c icns .build/AppIcon.iconset -o Support/AppIcon.icns
 	"$$(swift build -c $(CONFIG) --show-bin-path)/samantha-bench" dmg-background --to Support
-	"$$(swift build -c $(CONFIG) --show-bin-path)/samantha-bench" readme-pictures --to docs/images
+	rm -rf .build/pictures
+	"$$(swift build -c $(CONFIG) --show-bin-path)/samantha-bench" readme-pictures --to .build/pictures
+	for picture in .build/pictures/*.png; do cwebp -quiet -q 88 -m 6 "$$picture" -o "docs/images/$$(basename "$$picture" .png).webp" || exit 1; done
+	cp .build/pictures/samantha.gif docs/images/
 
 dmg: app
 	python3 -m venv .build/dmgbuild

@@ -90,8 +90,8 @@ Setup has five steps.
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/characters-dark.png">
-    <img src="docs/images/characters-light.png" width="480" alt="The first setup step: choose Samantha, Jarvis or Alfred, and type your name">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/characters-dark.webp">
+    <img src="docs/images/characters-light.webp" width="480" alt="The first setup step: choose Samantha, Jarvis or Alfred, and type your name">
   </picture>
 </p>
 
@@ -126,7 +126,7 @@ You don't need her name again until she sleeps. When what she hears is clearly m
 Her icon in the menu bar shows what she is doing: it ripples while you talk, turns while she thinks, shows an arrow while she acts and swells while she speaks. A bar under it counts a download, or the time you have left to answer. Click it to read the words, at the top of the menu.
 
 <p align="center">
-  <img src="docs/images/menu-bar.png" width="640" alt="Her icon in the menu bar with a dot, and a small pill dropped from it with a problem and its button. Below, her icon enlarged in eight states: listening, thinking, acting, speaking, needs you, paused, muted and problem">
+  <img src="docs/images/menu-bar.webp" width="640" alt="Her icon in the menu bar with a dot, and a small pill dropped from it with a problem and its button. Below, her icon enlarged in eight states: listening, thinking, acting, speaking, needs you, paused, muted and problem">
 </p>
 
 When the icon and her voice aren't enough, a small pill drops out of the icon:
@@ -147,7 +147,7 @@ If you'd rather have her words on the screen as she hears and says them, turn of
 - **Size:** Large or Small. It starts large. Small is about two thirds of that.
 
 <p align="center">
-  <img src="docs/images/places.png" width="640" alt="A Mac screen with her pill in all six places: under the menu bar at the left, center and right, and at the same three places at the bottom, above the Dock">
+  <img src="docs/images/places.webp" width="640" alt="A Mac screen with her pill in all six places: under the menu bar at the left, center and right, and at the same three places at the bottom, above the Dock">
 </p>
 
 After a change, the pill shows “I'll be here” in its new place. It lets every click through to the app under it. Only while it waits for you, with a question, a problem to fix or the box you type in, does the pill itself take your click.
@@ -155,7 +155,7 @@ After a change, the pill shows “I'll be here” in its new place. It lets ever
 ### Her states
 
 <p align="center">
-  <img src="docs/images/states.png" width="100%" alt="Her states. Asleep turns to Listening when you say “Hey Samantha” or press Control Option Space, and back to Asleep on “Goodbye” or after a quiet spell. In Listening an instant command happens at once. When you pause she is Thinking: an answer goes to Speaking, a task to Acting. While Acting, something risky makes her ask you, and your yes lets her go on. Using the mouse or keys pauses her until you say Continue. When the task is done she speaks, then listens again.">
+  <img src="docs/images/states.webp" width="100%" alt="Her states. Asleep turns to Listening when you say “Hey Samantha” or press Control Option Space, and back to Asleep on “Goodbye” or after a quiet spell. In Listening an instant command happens at once. When you pause she is Thinking: an answer goes to Speaking, a task to Acting. While Acting, something risky makes her ask you, and your yes lets her go on. Using the mouse or keys pauses her until you say Continue. When the task is done she speaks, then listens again.">
 </p>
 
 ## Instant commands
@@ -319,7 +319,7 @@ This is everything that leaves your Mac. Settings, **Privacy** shows a short ver
 - Nothing else. There is no telemetry.
 
 <p align="center">
-  <img src="docs/images/how-it-works.png" width="100%" alt="On your Mac, the microphone, a voice detector and Parakeet turn your speech into text, and your voice never leaves it. A whole instant command goes straight to the safety gate and your apps. Anything else goes to your AI as text, with the app in front and her notes, and during a task the screen goes too: a picture, and the controls she looks up. Your AI sends back steps to take, which pass the safety gate before they reach your apps, and words to say, which Kokoro speaks.">
+  <img src="docs/images/how-it-works.webp" width="100%" alt="On your Mac, the microphone, a voice detector and Parakeet turn your speech into text, and your voice never leaves it. A whole instant command goes straight to the safety gate and your apps. Anything else goes to your AI as text, with the app in front and her notes, and during a task the screen goes too: a picture, and the controls she looks up. Your AI sends back steps to take, which pass the safety gate before they reach your apps, and words to say, which Kokoro speaks.">
 </p>
 
 **Memory**
@@ -332,8 +332,8 @@ This is everything that leaves your Mac. Settings, **Privacy** shows a short ver
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/learned-dark.png">
-    <img src="docs/images/learned-light.png" width="480" alt="Settings, Learned: what she was taught, what she learned from tasks that worked, and what didn't work lately">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/learned-dark.webp">
+    <img src="docs/images/learned-light.webp" width="480" alt="Settings, Learned: what she was taught, what she learned from tasks that worked, and what didn't work lately">
   </picture>
 </p>
 

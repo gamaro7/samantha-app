@@ -40,7 +40,7 @@ Commit with your GitHub noreply address. The scan refuses any other.
 | `Support` | The app's property lists, entitlements and icon, the disk image layout, and the public half of the release certificate |
 | `scripts` | Signing certificates for local builds and releases, the scan for secrets and personal details, and tagging a release |
 
-`make art` redraws the README pictures, the icon and the disk image background with the app's own code.
+`make art` redraws the README pictures, the icon and the disk image background with the app's own code. It saves the pictures as WebP with `cwebp`, from `brew install webp`.
 
 ## How she works inside
 
