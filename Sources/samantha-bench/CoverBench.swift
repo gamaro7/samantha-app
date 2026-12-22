@@ -149,9 +149,9 @@ enum CoverBench {
         return try await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(display: display, excludingWindows: []), configuration: how)
     }
 
-    private static func coverWindows() -> Int {
+    nonisolated static func coverWindows(of app: pid_t = getpid()) -> Int {
         let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
-        return all.filter { ($0[kCGWindowOwnerPID as String] as? pid_t) == getpid() && ($0[kCGWindowLayer as String] as? Int) == Int(CGShieldingWindowLevel()) }.count
+        return all.filter { ($0[kCGWindowOwnerPID as String] as? pid_t) == app && ($0[kCGWindowLayer as String] as? Int) == Int(CGShieldingWindowLevel()) }.count
     }
 
     private static func key(_ code: CGKeyCode, isHers: Bool) {

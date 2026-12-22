@@ -14,8 +14,21 @@ enum UnlockBench {
         let folder = URL.temporaryDirectory.appending(path: "samantha-unlock-\(UUID().uuidString)", directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: folder) }
         let password = MacPassword(sealer: Sealer(folder: folder), file: folder.appending(path: "MacPassword"))
-        guard let typed = askForPassword() else { throw BenchError("No password was given, so nothing was locked") }
+        let app = options.string("app", "")
+        guard let typed = askForPassword(minutes: app.isEmpty ? 1 : 6) else { throw BenchError("No password was given, so nothing was locked") }
         try await password.save(typed)
+        try await rounds(runs, asleep: asleep, password)
+        guard !app.isEmpty else { return }
+        defer { endAll(in: folder) }
+        do {
+            try await RemoteAppBench.run(URL(fileURLWithPath: app), folder: folder.appending(path: "app"), password: typed, shots: options.string("shots", ""))
+        } catch { report("remote app", false, "\(error)") }
+        guard ScreenLock.isLocked, options.string("stay", "") != "locked" else { return }
+        let outcome = await Computer().unlock(typed, isCheckedByFaceID: true)
+        report("unlocked again at the end", !ScreenLock.isLocked, "\(outcome)")
+    }
+
+    private static func rounds(_ runs: Int, asleep: Int, _ password: MacPassword) async throws {
         let cover = Cover(), monitor = InputMonitor { _ in }, computer = Computer()
         defer {
             monitor.isCovered = false
@@ -38,17 +51,17 @@ enum UnlockBench {
             if case .problem(let why) = outcome { problem = why }
             let passed = problem == nil && !ScreenLock.isLocked && isAsleep == sleeps
             if !passed { failed += 1 }
-            _ = report("unlock round \(round)", passed, "locked in \(locked) ms, display \(isAsleep ? "asleep" : "awake"), " + (problem ?? "unlocked \(took) ms after the phone's answer"))
+            report("unlock round \(round)", passed, "locked in \(locked) ms, display \(isAsleep ? "asleep" : "awake"), " + (problem ?? "unlocked \(took) ms after the phone's answer"))
             guard problem == nil else { break }
             try await Task.sleep(for: .seconds(2))
         }
-        _ = report("unlock: \(failed) rounds failed", failed == 0, "\(runs) rounds, \(asleep) with the display asleep")
+        report("unlock: \(failed) rounds failed", failed == 0, "\(runs) rounds, \(asleep) with the display asleep")
     }
 
-    private static func askForPassword() -> String? {
+    private static func askForPassword(minutes: Int) -> String? {
         let alert = NSAlert(), field = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
         alert.messageText = "This test locks and unlocks this Mac"
-        alert.informativeText = "Type this Mac’s password. It is checked here, sealed for this test and deleted at its end. Then leave the Mac alone for about a minute."
+        alert.informativeText = "Type this Mac’s password. It is checked here, sealed for this test and deleted at its end. Then leave the Mac alone for about \(minutes == 1 ? "a minute" : "\(minutes) minutes")."
         alert.accessoryView = field
         alert.addButton(withTitle: "Start")
         alert.addButton(withTitle: "Cancel")

@@ -1,0 +1,199 @@
+import AppKit
+import SamanthaApp
+import SamanthaBrain
+import SamanthaControl
+import SamanthaCore
+import SamanthaRemote
+
+enum RemoteAppBench {
+    private static let identifier = "app.samantha.bench", signer = "Samantha Local Signing"
+    private static let question = "What is the capital of Japan?", answer = "Tokyo"
+
+    static func run(_ built: URL, folder: URL, password: String? = nil, shots: String) async throws {
+        guard let repository = Bundle(url: built)?.object(forInfoDictionaryKey: "SamanthaRepository") as? String, let slash = repository.firstIndex(of: "/") else { throw BenchError("build the app first, with make app") }
+        let host = "\(repository[..<slash].lowercased()).github.io", page = "https://\(host)/\(repository[slash...].dropFirst())/remote/"
+        let home = folder.appending(path: "home"), data = home.appending(path: "Library/Application Support/Samantha"), sealer = Sealer(folder: data)
+        try FileManager.default.createDirectory(at: data, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: data.appending(path: "Models"), withDestinationURL: Samantha.folder.appending(path: "Models"))
+        let voice = folder.appending(path: "question.wav")
+        _ = shell("/usr/bin/say", ["-o", voice.path, "--data-format=LEI16@48000", "\(question) [[slnc 8000]]"])
+
+        let phone = try await pair(built, page: page, host: host, sealer: sealer, folder: folder, voice: voice, phones: data.appending(path: "Phones.json"))
+        defer { phone.stop() }
+
+        let settings = UserDefaults(suiteName: identifier)!
+        defer { settings.removePersistentDomain(forName: identifier) }
+        settings.set(Data(#"{"isRemoteOn":true,"wakesByName":false,"hasChimes":false,"rules":{"neverSeen":["com.apple.Safari"]}}"#.utf8), forKey: "preferences")
+        for key in ["isSetUp", "greeted"] { settings.set(true, forKey: key) }
+        if let password {
+            try useAI(in: settings, folder: data)
+            try await MacPassword(sealer: sealer, file: data.appending(path: "MacPassword")).save(password)
+        }
+        let app = try await launch(try copy(of: built, in: folder), home: home), pid = app.processIdentifier
+        defer { app.forceTerminate() }
+
+        try await signIn(phone)
+        try await phone.click("#gear")
+        var rows: [String] = []
+        for pane in ["General", "Voice", "Control", "Privacy", "Profiles", "Remote"] {
+            try await phone.click("[data-pane=\(pane)]")
+            try await phone.when("document.querySelectorAll('#layer .group > *').length > 0")
+            try await phone.shoot("app-\(pane.lowercased())", to: shots)
+            rows.append("\(pane) \(try await phone.evaluate("({n: document.querySelectorAll('#layer .group > *').length})")["n"] as? Int ?? 0)")
+            if pane == "Remote" { try await phone.when("document.querySelectorAll('[data-forget]').length === 1 && document.getElementById('layer').textContent.includes('This phone, connected now')") }
+            try await phone.click("#back")
+        }
+        try await phone.click("#back")
+        report("remote app: her settings and this phone show", true, rows.joined(separator: ", "))
+
+        try await timed("her screen shows") {
+            try await phone.click("#screen")
+            try await phone.when("document.querySelector('#chat img.shot')?.naturalWidth > 0")
+        }
+        try await phone.shoot("app-screen", to: shots)
+        try await timed("signs out, with the reason on the page") {
+            try await phone.click("#out")
+            try await phone.when("document.body.innerText.includes('You signed out.')", seconds: 5)
+        }
+        try await signIn(phone)
+        report("remote app: nothing asked", !ScreenLock.isLocked && CoverBench.coverWindows(of: pid) == 0, "no cover, and the Mac stays unlocked")
+        guard password != nil else { return try await turnOff(phone) }
+
+        try await ready(phone)
+        report("remote app: covered from the first request", CoverBench.coverWindows(of: pid) > 0, "\(CoverBench.coverWindows(of: pid)) windows")
+        try await phone.shoot("app-asked", to: shots)
+        report("remote app: her voice plays on the phone", try await phone.evaluate("({n: window.starts})")["n"] as? Int ?? 0 > 0, "")
+        try await timed("Chimes turned on from the phone's settings") {
+            try await phone.click("#gear")
+            try await phone.click("[data-pane=General]")
+            try await phone.click("[data-id=\"General/Chimes\"]")
+            try await phone.when("document.querySelector('[data-id=\"General/Chimes\"]')?.getAttribute('aria-checked') === 'true'", seconds: 90)
+            try await phone.click("#back")
+        }
+        try await timed("Safari removed from the apps she never looks at, after Face ID") {
+            try await phone.click("[data-pane=Control]")
+            _ = try await phone.evaluate("(() => { window.confirm = () => true; document.querySelector('[data-item=Safari]').click(); return {} })()")
+            try await phone.click("#back")
+            try await phone.click("#back")
+            try await phone.when("document.getElementById('yes')", seconds: 90)
+            try await phone.shoot("app-question", to: shots)
+            try await Task.sleep(for: .milliseconds(700))
+            try await phone.click("#yes")
+            try await phone.click("#gear")
+            try await phone.click("[data-pane=Control]")
+            try await phone.when("!document.querySelector('[data-item=Safari]')", seconds: 90)
+            try await phone.click("#back")
+            try await phone.click("#back")
+        }
+        try await timed("a question spoken on the phone is heard and answered") {
+            let before = try await answers(phone)
+            try await phone.click("#mic")
+            try await Task.sleep(for: .seconds(4))
+            try await phone.click("#mic")
+            try await phone.when("[...document.querySelectorAll('.chat .you')].filter(p => p.textContent.includes('Japan')).length > 1 && [...document.querySelectorAll('.chat .her')].filter(p => p.textContent.includes('\(answer)')).length > \(before)", seconds: 60)
+        }
+        try await phone.shoot("app-talked", to: shots)
+        try await leave(phone, pid)
+        try await signIn(phone)
+        try await timed("unlocked from the phone, under the cover") {
+            try await phone.when("document.querySelector('#locked #unlock')")
+            try await phone.shoot("app-locked", to: shots)
+            try await phone.click("#unlock")
+            try await phone.when("!document.getElementById('locked')", seconds: 60)
+            guard !ScreenLock.isLocked, CoverBench.coverWindows(of: pid) > 0 else { throw BenchError("the Mac isn't unlocked under the cover") }
+        }
+        try await leave(phone, pid)
+    }
+
+    private static func pair(_ built: URL, page: String, host: String, sealer: Sealer, folder: URL, voice: URL, phones: URL) async throws -> ChromePhone {
+        let scripts = try ["link", "remote-helper"].map { try String(contentsOf: built.appending(path: "Contents/Resources/Remote/\($0).js"), encoding: .utf8) }
+        let helper = try HelperProcess(built.appending(path: "Contents/MacOS/samantha-remote"), echo: false)
+        defer { helper.stop() }
+        var visits = Visits(signIn: SignIn(origin: "https://\(host)", site: host), version: "1.6.0", mac: "Test Mac")
+        func apply(_ effects: [Visits.Effect]) { effects.compactMap { visits.command(for: $0, sealer: sealer) }.forEach(helper.send) }
+        try await helper.next { $0.ready == true }
+        helper.send(.init(load: scripts.joined(separator: "\n")))
+        let secret = visits.invite()
+        apply([.rooms])
+        _ = try await helper.services(atLeast: 1, seconds: 15)
+        let phone = try await ChromePhone(page: nil, address: "\(page)#pair=\(secret.base64URL)", folder: folder.appending(path: "phone"), microphone: voice)
+        try await phone.addPasskeys()
+        try await phone.when("document.getElementById('make')")
+        _ = try await phone.evaluate("(() => { window.starts = 0; const start = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...all) { window.starts++; return start.apply(this, all) }; document.getElementById('make').click(); return {} })()")
+        while visits.signIn.pending == nil { apply(visits.received(try await helper.next { _ in true })) }
+        apply(visits.pair(sealer: sealer))
+        try await phone.when("document.getElementById('go')")
+        try visits.signIn.save(to: phones)
+        report("remote app: paired on the published page", true, page)
+        return phone
+    }
+
+    private static func timed(_ what: String, _ body: () async throws -> Void) async throws {
+        let start = ContinuousClock.now
+        try await body()
+        report("remote app: \(what)", true, ms(start.duration(to: .now)))
+    }
+
+    private static func signIn(_ phone: ChromePhone) async throws {
+        try await phone.when("document.getElementById('go')")
+        try await timed("signed in") {
+            try await phone.click("#go")
+            try await phone.when("document.getElementById('words')", seconds: 60)
+        }
+    }
+
+    private static func turnOff(_ phone: ChromePhone) async throws {
+        try await timed("Remote turned off from the phone, with the reason on the page") {
+            _ = try await phone.evaluate("(() => { window.confirm = () => true; return {} })()")
+            try await phone.click("#gear")
+            try await phone.click("[data-pane=Remote]")
+            try await phone.click("#remote-off")
+            try await phone.when("document.body.innerText.includes('Remote was turned off.')", seconds: 5)
+        }
+    }
+
+    private static func answers(_ phone: ChromePhone) async throws -> Int {
+        try await phone.evaluate("({n: [...document.querySelectorAll('.chat .her')].filter(p => p.textContent.includes('\(answer)')).length})")["n"] as? Int ?? 0
+    }
+
+    private static func ready(_ phone: ChromePhone) async throws {
+        try await timed("a typed question answered, once her models loaded") {
+            for _ in 0..<30 {
+                _ = try await phone.evaluate("(() => { document.getElementById('chat').innerHTML = ''; document.getElementById('words').value = '\(question)'; document.getElementById('ask').requestSubmit(); return {} })()")
+                try await phone.when("[...document.querySelectorAll('.chat .her, .chat .step')].length > 0", seconds: 60)
+                if try await phone.evaluate("({isNotReady: document.getElementById('chat').innerText.includes('Not ready yet')})")["isNotReady"] as? Bool != true { break }
+                try await Task.sleep(for: .seconds(5))
+            }
+            try await phone.when("[...document.querySelectorAll('.chat .her')].some(p => p.textContent.includes('\(answer)'))", seconds: 60)
+        }
+    }
+
+    private static func leave(_ phone: ChromePhone, _ pid: pid_t) async throws {
+        try await timed("the Mac locks when the visit ends, then the cover goes") {
+            try await phone.click("#out")
+            for _ in 0..<300 where !ScreenLock.isLocked || CoverBench.coverWindows(of: pid) > 0 { try await Task.sleep(for: .milliseconds(100)) }
+            guard ScreenLock.isLocked, CoverBench.coverWindows(of: pid) == 0 else { throw BenchError("locked \(ScreenLock.isLocked), \(CoverBench.coverWindows(of: pid)) cover windows") }
+        }
+    }
+
+    private static func useAI(in settings: UserDefaults, folder: URL) throws {
+        guard let saved = UserDefaults(suiteName: Samantha.identifier)?.data(forKey: "connection") else { throw BenchError("Connect an AI in Samantha first") }
+        let connection = try JSONDecoder().decode(Connection.self, from: saved)
+        settings.set(saved, forKey: "connection")
+        if connection.provider != .local { try SavedKeys(settings: settings, folder: folder).save(try Connections.savedKey(connection.provider), for: connection) }
+    }
+
+    private static func copy(of built: URL, in folder: URL) throws -> URL {
+        let copy = folder.appending(path: "Trial.app")
+        try FileManager.default.copyItem(at: built, to: copy)
+        _ = shell("/usr/bin/plutil", ["-replace", "CFBundleIdentifier", "-string", identifier, copy.appending(path: "Contents/Info.plist").path])
+        _ = shell("/usr/bin/codesign", ["--force", "--preserve-metadata=entitlements,flags,runtime", "--sign", signer, copy.path])
+        return copy
+    }
+
+    private static func launch(_ app: URL, home: URL) async throws -> NSRunningApplication {
+        let how = NSWorkspace.OpenConfiguration()
+        (how.environment, how.createsNewApplicationInstance, how.activates, how.addsToRecentItems) = (["CFFIXED_USER_HOME": home.path], true, false, false)
+        return try await NSWorkspace.shared.openApplication(at: app, configuration: how)
+    }
+}

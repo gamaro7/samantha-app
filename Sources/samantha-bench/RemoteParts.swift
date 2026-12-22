@@ -60,6 +60,12 @@ final class HelperProcess: @unchecked Sendable {
     func stop() { end(process) }
 }
 
+func endAll(in folder: URL) {
+    let left = { shell("/usr/bin/pgrep", ["-f", folder.lastPathComponent]).split(separator: "\n").compactMap { Int32($0) }.filter { $0 != getpid() } }
+    for pid in left() { kill(pid, SIGKILL) }
+    for _ in 0..<30 where !left().isEmpty { usleep(100_000) }
+}
+
 func end(_ process: Process) {
     guard process.isRunning else { return }
     process.terminate()
