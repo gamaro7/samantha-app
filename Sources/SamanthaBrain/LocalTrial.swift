@@ -8,7 +8,7 @@ import UniformTypeIdentifiers
 public enum LocalTrial {
     public enum Problem: Error, Equatable, Sendable {
         case noServer, noModels, missingModel, failedToLoad, cloudOff, cannotSee, toolsRefused, toolsIgnored
-        case contextTooSmall(Int?)
+        case contextTooSmall(Int?), contextUnknown
         case misread(word: String, answer: String)
         case answered(String)
     }
@@ -74,14 +74,13 @@ public enum LocalTrial {
         let loaded = await read("api/ps")?["models"] as? [[String: Any]] ?? []
         let names = [model.name, model.name + ":latest"]
         if let ollama = loaded.first(where: { names.contains($0["name"] as? String ?? "") })?["context_length"] as? Int { return ollama }
-        if let studio = await read("api/v0/models/\(model.name)"), let size = (studio["loaded_context_length"] ?? studio["max_context_length"]) as? Int {
-            return size
-        }
+        if let studio = await read("api/v0/models/\(model.name)")?["loaded_context_length"] as? Int { return studio }
         return (await read("props")?["default_generation_settings"] as? [String: Any])?["n_ctx"] as? Int
     }
 
     static func check(context: Int?) throws {
-        if let context, context < LocalModel.leastContext { throw Problem.contextTooSmall(context) }
+        guard let context else { throw Problem.contextUnknown }
+        if context < LocalModel.leastContext { throw Problem.contextTooSmall(context) }
     }
 
     private static func root(of model: LocalModel) -> URL {

@@ -72,7 +72,7 @@ private func trial(_ reply: FakeServer.Reply) async -> LocalTrial.Problem? {
         #expect(await context(#"{"models":[{"name":"other:4b","context_length":4096},{"name":"seeing:9b","context_length":32768}]}"#) == 32_768)
         #expect(await LocalTrial.context(of: LocalModel(name: "seeing"), events: server(.init(chunks: [#"{"models":[{"name":"seeing:latest","context_length":8192}]}"#]))) == 8_192)
         #expect(await context(#"{"id":"seeing:9b","state":"loaded","max_context_length":262144,"loaded_context_length":8192}"#) == 8_192)
-        #expect(await context(#"{"id":"seeing:9b","state":"not-loaded","max_context_length":131072}"#) == 131_072)
+        #expect(await context(#"{"id":"seeing:9b","state":"not-loaded","max_context_length":131072}"#) == nil)
         #expect(await context(#"{"default_generation_settings":{"n_ctx":16384},"total_slots":1}"#) == 16_384)
         #expect(await LocalTrial.context(of: model, events: server(.init(status: 404))) == nil)
     }
@@ -80,7 +80,7 @@ private func trial(_ reply: FakeServer.Reply) async -> LocalTrial.Problem? {
     @Test func aModelWithLessThanTheLeastContextIsRefused() {
         #expect(throws: LocalTrial.Problem.contextTooSmall(8_192)) { try LocalTrial.check(context: 8_192) }
         #expect(throws: Never.self) { try LocalTrial.check(context: 32_768) }
-        #expect(throws: Never.self) { try LocalTrial.check(context: nil) }
+        #expect(throws: LocalTrial.Problem.contextUnknown) { try LocalTrial.check(context: nil) }
     }
 
     @Test func aRequestToALocalModelDropsItsOldestExchangesToFit() {

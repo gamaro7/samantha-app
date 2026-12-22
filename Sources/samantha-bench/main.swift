@@ -123,7 +123,7 @@ do {
             let size = await LocalTrial.billions(of: model).map { "\($0)B, \(LocalModel.isSmall($0) ? "under" : "at or over") the baseline" } ?? "size unknown"
             report("\(model.name) passes the setup check", true, "\(Int(start.millisecondsToNow)) ms, read \(passed.read.map(String.init) ?? "?") tokens of about \(passed.sent) sent, \(size), context \(passed.context.map(String.init) ?? "unknown")")
         } catch let problem as LocalTrial.Problem {
-            report("\(model.name) passes the setup check", false, "\(Int(start.millisecondsToNow)) ms: \(problem.text)")
+            report("\(model.name) passes the setup check", false, "\(Int(start.millisecondsToNow)) ms: \(problem.text) Context \(await LocalTrial.context(of: model).map(String.init) ?? "unknown")")
         }
     case "check":
         let (brain, name) = try Connections.brain(options)

@@ -194,6 +194,7 @@ extension LocalTrial.Problem {
         case .toolsRefused: "This model can’t use tools, so it can’t act on the Mac. Choose one that supports tools."
         case .toolsIgnored: "This model read the screen but didn’t use Samantha’s tools, so it can’t act on the Mac. Try a larger model."
         case .contextTooSmall(let tokens?): "This model holds \(Self.counted(tokens)) tokens, and Samantha needs at least \(Self.counted(LocalModel.leastContext)). Raise its context length in the server’s settings, then connect again."
+        case .contextUnknown: "This server doesn’t say how much context the model holds, so Samantha can’t check that it has the \(Self.counted(LocalModel.leastContext)) tokens she needs. Use a recent Ollama, LM Studio or llama.cpp."
         case .contextTooSmall(nil): "Samantha’s instructions don’t fit in this model’s context. Raise its context length to \(Self.counted(LocalModel.leastContext)) tokens or more in the server’s settings, then connect again."
         case .misread(let word, let answer) where answer.isEmpty: "This model got the screenshot but gave no answer. The code word on it was \(word). Try a larger vision model."
         case .misread(let word, let answer): "This model got the screenshot but misread it: the code word was \(word), and it answered “\(answer.prefix(60))”. Try a larger vision model."

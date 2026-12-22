@@ -25,6 +25,7 @@ private let builtIn = BuiltInProfiles.folder
 @Test func aModelWithTooSmallAContextIsToldHowMuchSheNeeds() {
     #expect(LocalTrial.Problem.contextTooSmall(8_192).text == "This model holds 8,192 tokens, and Samantha needs at least 32,768. Raise its context length in the server’s settings, then connect again.")
     #expect(LocalTrial.Problem.contextTooSmall(nil).text.contains("to 32,768 tokens or more"))
+    #expect(LocalTrial.Problem.contextUnknown.text.contains("doesn’t say how much context") && LocalTrial.Problem.contextUnknown.text.contains("32,768"))
 }
 
 @MainActor @Suite struct PreferencesTests {
