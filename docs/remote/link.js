@@ -213,11 +213,14 @@ const Link = (() => {
         connections.push(connection)
         connection.ondatachannel = event => {
           if (event.channel.label !== 'samantha' || caller.taken) return connection.close()
-          caller.taken = true
-          event.channel.onopen = () => {
+          event.channel.binaryType = 'arraybuffer'
+          event.channel.onmessage = first => {
+            if (caller.taken) return connection.close()
+            caller.taken = true
             connections.filter(other => other !== connection).forEach(other => other.close())
             this.pending.delete(caller)
             this.opened(room, new Channel(event.channel, connection))
+            event.channel.onmessage(first)
           }
         }
         try {

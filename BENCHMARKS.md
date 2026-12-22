@@ -347,6 +347,8 @@ All 9 rounds passed. The helper runs sandboxed with network client access only. 
 
 **The phone page,** `remote --page --runs 3 --sandbox client`: headless Chrome opens `docs/remote/` from `localhost` with a virtual passkey that has the PRF key, pairs from the invitation, signs in with the passkey's key, asks, approves a step with Face ID, then opens Settings, turns Chimes off, sets Ask before to Every action, removes an app from the apps she never looks at, and edits a profile's Calls you and Voice. All 3 rounds passed, 2026-12-22: the 4-digit code on the page matched the Mac's each time, the offer reached the Mac at 1.50 to 1.93 s, sign-in finished at 2.38 to 2.73 s, the approval came back checked at 3.19 to 3.52 s, and all four changes reached the Mac, exactly as chosen, by 3.59 to 3.94 s.
 
+**Which link both sides keep,** the same bench: the page tries 4 links at once, keeps the first that opens on its side and speaks first on it, and the Mac's side keeps the link the page first speaks on. 2026-12-22, 21 rounds: 19 passed and every sign-in that started worked. The 2 that failed never reached the Mac to pair: the public services didn't introduce them. When each side kept the first link to open on its own side, they sometimes kept different ones and closed each other's: 4 of 12 sign-ins failed with the link closing, 3 of them traced to this.
+
 ## 3. Comparisons that set defaults
 
 **Thinking off for a model on the Mac,** 2026-12-22, `qwen3.5:9b` in Ollama, a one-word answer, warm: by default it thought for 146 pieces and answered in 7.5 s; with `reasoning_effort: none` it answered in 0.65 s with no thinking. Fast sends `none` and Smart `low`, as for OpenAI.
