@@ -71,7 +71,6 @@ const Mac = (() => {
       channel.close()
       out({closed: {link}})
     },
-    wake() { signals.wake() },
     status() { out({status: {services: signals.connected, refused: signals.refused, links: links.size}}) },
   }
 })()

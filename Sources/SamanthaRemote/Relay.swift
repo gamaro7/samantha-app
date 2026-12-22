@@ -22,13 +22,12 @@ public enum HelperWire {
         public var send: Message?
         public var trust: String?
         public var close: String?
-        public var wake: Bool?
         public var status: Bool?
         public var hear: Hearing?
         public init(
-            load: String? = nil, listen: [Room]? = nil, send: Message? = nil, trust: String? = nil, close: String? = nil, wake: Bool? = nil, status: Bool? = nil, hear: Hearing? = nil
+            load: String? = nil, listen: [Room]? = nil, send: Message? = nil, trust: String? = nil, close: String? = nil, status: Bool? = nil, hear: Hearing? = nil
         ) {
-            (self.load, self.listen, self.send, self.trust, self.close, self.wake, self.status, self.hear) = (load, listen, send, trust, close, wake, status, hear)
+            (self.load, self.listen, self.send, self.trust, self.close, self.status, self.hear) = (load, listen, send, trust, close, status, hear)
         }
     }
 
