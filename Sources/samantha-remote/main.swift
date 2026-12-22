@@ -1,0 +1,84 @@
+import AppKit
+import SamanthaRemote
+import WebKit
+
+@MainActor
+final class Helper: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
+    private var relay = Relay()
+    private var waiting: [(String, [String: Any])]? = []
+    private let view: WKWebView
+    private let window = NSWindow(contentRect: .init(x: -20_000, y: -20_000, width: 10, height: 10), styleMask: .borderless, backing: .buffered, defer: false)
+    private let encoder = JSONEncoder(), decoder = JSONDecoder()
+
+    override init() {
+        let setup = WKWebViewConfiguration()
+        setup.preferences.inactiveSchedulingPolicy = .none
+        setup.websiteDataStore = .nonPersistent()
+        view = WKWebView(frame: .init(x: 0, y: 0, width: 10, height: 10), configuration: setup)
+        super.init()
+        setup.userContentController.add(self, name: "out")
+        view.navigationDelegate = self
+        window.contentView = view
+        window.alphaValue = 0
+        window.ignoresMouseEvents = true
+        window.orderFrontRegardless()
+    }
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard let text = message.body as? String, let event = try? decoder.decode(HelperWire.Event.self, from: Data(text.utf8)) else { return }
+        switch relay.check(event) {
+        case .pass: write(event)
+        case .drop: break
+        case .close: if let link = relay.link(event) { call("Mac.close(link)", ["link": link]) }
+        }
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        let held = waiting ?? []
+        waiting = nil
+        for (body, arguments) in held { call(body, arguments) }
+    }
+
+    func command(_ line: String) {
+        guard let command = try? decoder.decode(HelperWire.Command.self, from: Data(line.utf8)) else { return }
+        if let script = command.load {
+            waiting = waiting ?? []
+            view.loadHTMLString("<!DOCTYPE html><meta charset=utf-8><script>\(script)</script>", baseURL: URL(string: "https://localhost/"))
+        }
+        if let rooms = command.listen, let list = try? encoder.encode(rooms) { call("Mac.listen(JSON.parse(list))", ["list": String(decoding: list, as: UTF8.self)]) }
+        if let send = command.send {
+            if let text = send.text { call("Mac.send(link, text)", ["link": send.link, "text": text]) }
+            if let kind = send.kind, let data = send.data { call("Mac.sendBytes(link, kind, data)", ["link": send.link, "kind": Int(kind), "data": data]) }
+        }
+        if let link = command.trust { relay.trust(link) }
+        if let link = command.close { call("Mac.close(link)", ["link": link]) }
+        if command.wake == true { call("Mac.wake()", [:]) }
+        if command.status == true { call("Mac.status()", [:]) }
+    }
+
+    func closeOverdue() { for link in relay.overdue() { call("Mac.close(link)", ["link": link]) } }
+
+    func write(_ event: HelperWire.Event) {
+        guard var line = try? encoder.encode(event) else { return }
+        line.append(0x0A)
+        try? FileHandle.standardOutput.write(contentsOf: line)
+    }
+
+    private func call(_ body: String, _ arguments: [String: Any]) {
+        guard waiting == nil else { return waiting?.append((body, arguments)) ?? () }
+        view.callAsyncJavaScript(body, arguments: arguments, in: nil, in: .page) { _ in }
+    }
+}
+
+signal(SIGPIPE, SIG_IGN)
+NSApplication.shared.setActivationPolicy(.prohibited)
+let awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "Remote")
+let helper = Helper()
+Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in MainActor.assumeIsolated { helper.closeOverdue() } }
+Thread.detachNewThread {
+    while let line = readLine(strippingNewline: true) { DispatchQueue.main.async { MainActor.assumeIsolated { helper.command(line) } } }
+    exit(0)
+}
+helper.write(.init(ready: true))
+NSApplication.shared.run()
+withExtendedLifetime(awake) {}

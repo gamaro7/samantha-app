@@ -161,6 +161,7 @@ do {
     case "requests": try RequestsBench.run(options)
     case "seal": try SealBench.run(options)
     case "signin": try SignInBench.run(options)
+    case "remote": try await RemoteBench.run(options)
     case "fitting": try await FittingBench.run(options)
     case "watch": EndToEnd.start { try await WatchBench.run(options) }
     case "read": EndToEnd.start { try await ReadBench.run(options) }

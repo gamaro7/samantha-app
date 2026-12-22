@@ -1,0 +1,293 @@
+import Foundation
+import SamanthaRemote
+
+enum RemoteBench {
+    static func run(_ options: Options) async throws {
+        let limit = options.int("limit", 600)
+        Task.detached {
+            try await Task.sleep(for: .seconds(limit))
+            report("remote", false, "no result in \(limit) s")
+            exit(1)
+        }
+        let repo = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+        let link = try String(contentsOf: repo.appending(path: "docs/remote/link.js"), encoding: .utf8)
+        let script = try link + "\n" + String(contentsOf: repo.appending(path: "Support/remote-helper.js"), encoding: .utf8)
+        let built = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent().appending(path: "samantha-remote")
+        let folder = FileManager.default.temporaryDirectory.appending(path: "samantha-remote-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let sandbox = options.string("sandbox", "none")
+        let helperFile = try sandboxed(built, as: sandbox, in: folder)
+        var failures = 0
+        for round in (0..<options.int("runs", 3)).map({ $0 + 1 }) {
+            let key = Data((0..<32).map { _ in UInt8.random(in: 0...255) })
+            let helper = try HelperProcess(helperFile)
+            defer { helper.stop() }
+            let started = ContinuousClock.now
+            try await helper.next { $0.ready == true }
+            helper.send(.init(load: script))
+            helper.send(.init(listen: [.init(room: "test", key: key)]))
+            try await helper.next { $0.listening == ["test"] }
+            let services = try await helper.services(atLeast: 1, seconds: 15)
+            let joined = started.duration(to: .now)
+            let phone = try await ChromePhone(page: phonePage(link: link, key: key), folder: folder.appending(path: "chrome-\(round)"))
+            defer { phone.stop() }
+            let result = try await phone.evaluate("phone.run()")
+            let flood = try await phone.evaluate("phone.flood(200)")
+            let after = try await phone.evaluate("phone.dialAgain()")
+            try await Task.sleep(for: .seconds(1))
+            helper.send(.init(status: true))
+            let status = try await helper.next { $0.status != nil }.status
+            let passed = result["connected"] as? Bool == true && after["connected"] as? Bool == true && result["strangerClosed"] as? Bool == true
+            if !passed { failures += 1 }
+            report("remote round \(round)", passed, """
+                sandbox \(sandbox), \(services) of 2 services in \(ms(joined)); \
+                connected in \(result["connectMs"] ?? "-") ms; 20 round trips \(result["trips"] ?? "-") ms; \
+                a \(result["pictureSize"] ?? "-") byte picture in \(result["pictureMs"] ?? "-") ms; \
+                a link that never signed in closed after \(result["strangerMs"] ?? "-") ms; \
+                \(flood["sent"] ?? "-") offers with another key, helper refused \(status?.refused ?? -1); \
+                then connected again in \(after["connectMs"] ?? "-") ms
+                """)
+        }
+        if options.int("idle", 0) > 0 { try await idle(helperFile, script: script, seconds: options.int("idle", 0)) }
+        report("remote", failures == 0, "\(failures) rounds failed")
+    }
+
+    private static func sandboxed(_ built: URL, as kind: String, in folder: URL) throws -> URL {
+        guard kind != "none" else { return built }
+        let copy = folder.appending(path: "samantha-remote"), entitlements = folder.appending(path: "remote.entitlements")
+        try FileManager.default.copyItem(at: built, to: copy)
+        let server = kind == "server" ? "<key>com.apple.security.network.server</key><true/>" : ""
+        try """
+            <?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+            <plist version="1.0"><dict><key>com.apple.security.app-sandbox</key><true/><key>com.apple.security.network.client</key><true/>\(server)</dict></plist>
+            """.write(to: entitlements, atomically: true, encoding: .utf8)
+        let sign = Process()
+        sign.executableURL = URL(fileURLWithPath: "/usr/bin/codesign")
+        sign.arguments = ["--force", "--sign", "-", "--entitlements", entitlements.path, copy.path]
+        try sign.run()
+        sign.waitUntilExit()
+        guard sign.terminationStatus == 0 else { throw BenchError("codesign failed") }
+        return copy
+    }
+
+    private static func idle(_ file: URL, script: String, seconds: Int) async throws {
+        let before = Set(webKitProcesses())
+        let helper = try HelperProcess(file)
+        defer { helper.stop() }
+        try await helper.next { $0.ready == true }
+        helper.send(.init(load: script))
+        helper.send(.init(listen: [.init(room: "idle", key: Data(repeating: 5, count: 32))]))
+        try await helper.next { $0.listening != nil }
+        try await Task.sleep(for: .seconds(5))
+        let pids = [helper.pid] + webKitProcesses().filter { !before.contains($0) }
+        let start = cpuSeconds(pids)
+        try await Task.sleep(for: .seconds(seconds))
+        let used = cpuSeconds(pids) - start
+        report("remote idle", true, String(format: "%d processes used %.2f s of CPU in %d s, %.2f%% of one core", pids.count, used, seconds, used / Double(seconds) * 100))
+    }
+
+    private static func webKitProcesses() -> [Int32] {
+        shell("/bin/ps", ["-axo", "pid=,comm="]).split(separator: "\n").compactMap { line in
+            let parts = line.split(separator: " ", maxSplits: 1)
+            return parts.count == 2 && parts[1].contains("com.apple.WebKit") ? Int32(parts[0]) : nil
+        }
+    }
+
+    private static func cpuSeconds(_ pids: [Int32]) -> Double {
+        shell("/bin/ps", ["-o", "time=", "-p", pids.map(String.init).joined(separator: ",")]).split(separator: "\n").reduce(0) { total, line in
+            let parts = line.trimmingCharacters(in: .whitespaces).split(separator: ":").compactMap { Double($0) }
+            return total + parts.reduce(0) { $0 * 60 + $1 }
+        }
+    }
+
+    private static func shell(_ tool: String, _ arguments: [String]) -> String {
+        let process = Process(), pipe = Pipe()
+        process.executableURL = URL(fileURLWithPath: tool)
+        process.arguments = arguments
+        process.standardOutput = pipe
+        try? process.run()
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    private static func phonePage(link: String, key: Data) -> String {
+        """
+        <!DOCTYPE html><meta charset=utf-8><script>\(link)</script><script>
+        const KEY = Link.unbase64('\(key.base64EncodedString())')
+        const phone = {
+          async start() {
+            this.signals = new Link.Signals(() => {})
+            this.room = await Link.Room.of(KEY, 'test')
+            this.signals.add(this.room)
+            for (let i = 0; i < 100 && !this.signals.connected; i++) await Link.pause(100)
+          },
+          async dial() {
+            const start = performance.now(), channel = await Link.dial(this.signals, this.room)
+            return {channel, connectMs: Math.round(performance.now() - start)}
+          },
+          async run() {
+            await this.start()
+            const first = await this.dial()
+            if (!first.channel) return {connected: false}
+            const channel = first.channel, trips = []
+            channel.send('trust')
+            await Link.pause(300)
+            for (let i = 0; i < 20; i++) {
+              const start = performance.now(), back = new Promise(go => channel.onText = go)
+              channel.send('ping ' + i)
+              await back
+              trips.push(performance.now() - start)
+            }
+            trips.sort((a, b) => a - b)
+            const asked = performance.now(), picture = new Promise(go => channel.onBytes = (kind, bytes) => go(bytes.length))
+            channel.send('picture')
+            const pictureSize = await picture, pictureMs = Math.round(performance.now() - asked)
+            const stranger = await this.dial()
+            let strangerMs = null
+            if (stranger.channel) {
+              const opened = performance.now()
+              await new Promise(go => { stranger.channel.onClose = go; setTimeout(go, 15000) })
+              strangerMs = Math.round(performance.now() - opened)
+            }
+            return {connected: true, connectMs: first.connectMs, trips: `${trips[10].toFixed(1)} typical, ${trips.at(-1).toFixed(1)} worst`, pictureSize, pictureMs, strangerClosed: strangerMs !== null && strangerMs < 12000, strangerMs}
+          },
+          async flood(count) {
+            const wrong = await Link.Room.of(Link.random(32), 'wrong')
+            wrong.hash = this.room.hash
+            let sent = 0
+            for (let i = 0; i < count; i += 10) {
+              const offers = []
+              for (let j = 0; j < 10; j++) offers.push({offer_id: String(i + j).padStart(20, 'x'), offer: {type: 'offer', sdp: await wrong.seal({kind: 'offer', at: Date.now(), sdps: ['v=0']})}})
+              for (const socket of this.signals.sockets.values()) this.signals.announce(socket, this.room, {numwant: 10, offers})
+              sent += offers.length
+            }
+            await Link.pause(2000)
+            return {sent}
+          },
+          async dialAgain() {
+            const again = await this.dial()
+            return {connected: !!again.channel, connectMs: again.connectMs}
+          },
+        }
+        </script>
+        """
+    }
+}
+
+private final class HelperProcess: @unchecked Sendable {
+    private let process = Process(), input = Pipe(), output = Pipe()
+    private let encoder = JSONEncoder()
+    private var iterator: AsyncStream<HelperWire.Event>.Iterator
+    var pid: Int32 { process.processIdentifier }
+
+    init(_ file: URL) throws {
+        process.executableURL = file
+        process.standardInput = input
+        process.standardOutput = output
+        let (events, continuation) = AsyncStream<HelperWire.Event>.makeStream()
+        iterator = events.makeAsyncIterator()
+        try process.run()
+        let handle = output.fileHandleForReading
+        Task { [weak self] in
+            for try await line in handle.bytes.lines {
+                guard let event = try? JSONDecoder().decode(HelperWire.Event.self, from: Data(line.utf8)) else { continue }
+                if let heard = event.heard { self?.answer(heard) } else { continuation.yield(event) }
+            }
+            continuation.finish()
+        }
+    }
+
+    func send(_ command: HelperWire.Command) {
+        guard var data = try? encoder.encode(command) else { return }
+        data.append(0x0A)
+        try? input.fileHandleForWriting.write(contentsOf: data)
+    }
+
+    @discardableResult
+    func next(seconds: Int = 20, _ wanted: (HelperWire.Event) -> Bool) async throws -> HelperWire.Event {
+        let deadline = ContinuousClock.now + .seconds(seconds)
+        while ContinuousClock.now < deadline {
+            guard let event = await iterator.next() else { throw BenchError("the helper stopped") }
+            if wanted(event) { return event }
+        }
+        throw BenchError("the helper didn't answer in \(seconds) s")
+    }
+
+    func services(atLeast count: Int, seconds: Int) async throws -> Int {
+        let deadline = ContinuousClock.now + .seconds(seconds)
+        while ContinuousClock.now < deadline {
+            send(.init(status: true))
+            if let status = try await next(seconds: 5, { $0.status != nil }).status, status.services >= count { return status.services }
+            try await Task.sleep(for: .milliseconds(300))
+        }
+        throw BenchError("no introduction service reached in \(seconds) s")
+    }
+
+    private func answer(_ heard: HelperWire.Message) {
+        guard let text = heard.text else { return }
+        if text == "trust" { send(.init(trust: heard.link)) }
+        if text.hasPrefix("ping") { send(.init(send: .init(link: heard.link, text: text))) }
+        if text == "picture" { send(.init(send: .init(link: heard.link, kind: 1, data: Data((0..<300_000).map { UInt8(truncatingIfNeeded: $0 &* 31) })))) }
+    }
+
+    func stop() {
+        process.terminate()
+        process.waitUntilExit()
+    }
+}
+
+private final class ChromePhone: @unchecked Sendable {
+    private let process = Process(), folder: URL
+    private var socket: URLSessionWebSocketTask?
+    private var number = 0
+
+    init(page: String, folder: URL) async throws {
+        self.folder = folder
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appending(path: "phone.html")
+        try page.write(to: file, atomically: true, encoding: .utf8)
+        process.executableURL = URL(fileURLWithPath: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+        process.arguments = ["--headless=new", "--remote-debugging-port=0", "--user-data-dir=\(folder.appending(path: "profile").path)", "--no-first-run", "--no-default-browser-check", file.absoluteString]
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+        let portFile = folder.appending(path: "profile/DevToolsActivePort")
+        for _ in 0..<100 where !FileManager.default.fileExists(atPath: portFile.path) { try await Task.sleep(for: .milliseconds(100)) }
+        guard let port = try String(contentsOf: portFile, encoding: .utf8).split(separator: "\n").first else { throw BenchError("Chrome gave no port") }
+        for _ in 0..<50 {
+            let (data, _) = try await URLSession.shared.data(from: URL(string: "http://127.0.0.1:\(port)/json/list")!)
+            let targets = (try JSONSerialization.jsonObject(with: data) as? [[String: Any]]) ?? []
+            if let page = targets.first(where: { $0["type"] as? String == "page" && ($0["url"] as? String)?.hasSuffix("phone.html") == true }),
+                let address = page["webSocketDebuggerUrl"] as? String
+            {
+                socket = URLSession.shared.webSocketTask(with: URL(string: address)!)
+                socket?.maximumMessageSize = 16 << 20
+                socket?.resume()
+                return
+            }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        throw BenchError("Chrome didn't open the page")
+    }
+
+    func evaluate(_ expression: String) async throws -> [String: Any] {
+        number += 1
+        let id = number
+        let request: [String: Any] = ["id": id, "method": "Runtime.evaluate", "params": ["expression": expression, "awaitPromise": true, "returnByValue": true]]
+        try await socket?.send(.string(String(decoding: try JSONSerialization.data(withJSONObject: request), as: UTF8.self)))
+        while let message = try await socket?.receive() {
+            guard case .string(let text) = message, let reply = try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any], reply["id"] as? Int == id else { continue }
+            let result = (reply["result"] as? [String: Any])?["result"] as? [String: Any]
+            if let thrown = (reply["result"] as? [String: Any])?["exceptionDetails"] { throw BenchError("the page threw: \(thrown)") }
+            return result?["value"] as? [String: Any] ?? [:]
+        }
+        throw BenchError("Chrome closed")
+    }
+
+    func stop() {
+        socket?.cancel()
+        process.terminate()
+        process.waitUntilExit()
+    }
+}

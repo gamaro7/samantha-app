@@ -333,6 +333,18 @@ The kinds: another passkey's signature, an answer used before, another page, ano
 
 Broken and oversized messages were each refused in under 0.6 ms in all 3 runs: a 1 MB answer, a 1 MB pairing, 100,000 nested arrays, a length of 4 GB, and 1,000 repeated keys.
 
+### Reaching her from a phone, on this Mac
+
+2026-12-22, `remote --runs 3`, a debug build. The helper `samantha-remote` waits in a room of the WebTorrent trackers; headless Chrome stands in for the phone, on the same Mac, so this measures the parts, not a phone's network. Each round: connect, 20 round trips, a 300 KB picture to the phone, a second link that never signs in, 200 offers sealed with another key, then connect again.
+
+| Helper | Connected | Round trip, typical | 300 KB picture | Never signed in, closed after | Connected again |
+|---|---|---|---|---|---|
+| Sandboxed, network client only | 0.75, 0.79, 0.80 s | 0.8, 0.9, 1.0 ms | 69, 72, 77 ms | 10.3, 10.4, 10.4 s | 0.71, 0.70, 0.66 s |
+| Sandboxed, client and server | 0.77, 0.77, 0.79 s | 0.8, 0.9, 0.8 ms | 69, 71, 69 ms | 10.4, 10.4, 10.4 s | 0.66, 0.67, 0.65 s |
+| Not sandboxed | 0.77, 3.18, 0.76 s | 1.1, 1.0, 1.0 ms | 78, 78, 81 ms | 10.4, 10.8, 10.4 s | 0.67, 0.66, 0.69 s |
+
+All 9 rounds passed. The helper runs sandboxed with network client access only. Of the 200 offers sealed with another key, 34 to 40 reached the helper, as each tracker passes on one offer per announce, and every one was refused. Idle in a room with nobody calling, `remote --runs 0 --idle 60`, the helper and its web processes used 0.05 to 0.08% of one core, 3 runs.
+
 ## 3. Comparisons that set defaults
 
 **Thinking off for a model on the Mac,** 2026-12-22, `qwen3.5:9b` in Ollama, a one-word answer, warm: by default it thought for 146 pieces and answered in 7.5 s; with `reasoning_effort: none` it answered in 0.65 s with no thinking. Fast sends `none` and Smart `low`, as for OpenAI.
@@ -527,6 +539,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `requests [--show all]` | Your own history on this Mac |
 | `seal [--runs 100] [--wait SECONDS]`: seals and opens a secret with this Mac's security chip, on a key of its own in a temporary folder. `--wait` tries every 2 s, to lock the Mac meanwhile | A Mac with the chip |
 | `signin [--runs 1000]`: pairs a software passkey, then sends forged, replayed, broken and oversized answers, and checks that none gets in and the real phone still can | Nothing |
+| `remote [--runs 3] [--sandbox none, client or server] [--idle SECONDS]`: runs the helper `samantha-remote` with headless Chrome as the phone, through the public trackers, and times connecting, round trips, a picture, a link that never signs in, and a flood of offers. `--idle` measures its CPU with nobody calling | Google Chrome, the internet |
 | `ribbon [--frames 300] [--runs 3] [--long 20000]` | |
 | `states [--frames 300] [--runs 3] [--long 20000]` | |
 | `menubar [--seconds 4] [--runs 3] [--rate 30] [--long 20000]` | |
