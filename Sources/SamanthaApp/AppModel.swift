@@ -84,7 +84,7 @@ package final class AppModel {
     let history = History(folder: OwnData.history)
     let recall = Recall(file: OwnData.memories)
     let lessons = Lessons(file: OwnData.lessons)
-    private(set) var pastChanged = 0
+    private(set) var pastChanged = 0 { didSet { remote.refreshSettings() } }
     @ObservationIgnored var openSettings: (SettingsPane?) -> Void = { _ in }
     @ObservationIgnored var openSetup: () -> Void = {}
     @ObservationIgnored var iconFromRight: () -> Double? = { nil }
@@ -152,7 +152,7 @@ package final class AppModel {
         remote.turnOff = { [weak self] in self?.preferences.values.isRemoteOn = false }
         remote.showPane = { [weak self] in self?.openSettings(.remote) }
         remote.phoneChanged = { [weak self] name in self?.phone = name.map { Pill.phone($0, since: .now) } }
-        remote.settings = { [weak self] in self?.phoneSettings ?? [] }
+        remote.settings = { [weak self] in await self?.phoneSettings() ?? [] }
     }
 
     private func preferencesChanged(from old: Preferences.Values) {

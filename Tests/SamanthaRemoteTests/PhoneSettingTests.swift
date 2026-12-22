@@ -16,6 +16,9 @@ import Testing
         #expect(PhoneSetting(.general, "Version", .info, value: "1.6.0").request("1.7.0") == nil)
         let microphone = PhoneSetting(.voice, "Microphone", .choice, value: "MacBook Pro Microphone", options: ["MacBook Pro Microphone", "AirPods"], isAtMacOnly: true)
         #expect(microphone.request("AirPods") == nil)
+        let unseen = PhoneSetting(.control, "Apps she never looks at", .list, value: "", options: ["Safari"], action: "Remove")
+        #expect(unseen.request("Safari") == "Remove “Safari” under Apps she never looks at in your Settings, Control.")
+        #expect(unseen.request("Mail") == nil)
         #expect(PhoneSetting(.general, "Size", .choice, value: "Large", options: ["Small", "Large"], isDisabled: true).request("Small") == nil)
     }
 

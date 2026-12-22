@@ -217,6 +217,13 @@
       if (control.tagName === 'SELECT') control.addEventListener('change', () => change(control.value))
       else control.addEventListener('click', () => change(control.getAttribute('aria-checked') === 'true' ? 'Off' : 'On'))
     }
+    for (const button of layer.querySelectorAll('[data-list]')) button.addEventListener('click', () => {
+      if (!confirm(`${button.textContent} “${button.dataset.item}”?`)) return
+      button.setAttribute('aria-busy', 'true')
+      button.disabled = true
+      send({type: 'setting', name: button.dataset.list, text: button.dataset.item})
+      setTimeout(() => state.pane === pane && settings(pane), WAITING)
+    })
     layer.querySelector('#remote-off')?.addEventListener('click', () => {
       if (confirm(`Turn off Remote? This visit ends, and ${state.mac} stops waiting for phones.`)) send({type: 'remoteOff'})
     })
@@ -238,7 +245,20 @@
       }
       return r(label, sub, setting.value === 'Allowed' ? ok('Allowed') : val(html(setting.value || 'Only at the Mac')))
     }
-    return g(...shown.map(row)) + (pane === 'Permissions' ? note('Permissions change only at the Mac, in System Settings.') : '')
+    const list = setting => {
+      const id = html(`${setting.pane}/${setting.label}`), items = setting.options ?? []
+      const item = name => r(html(name), '', `<button class="b" data-list="${id}" data-item="${html(name)}">${html(setting.action)}</button>`)
+      return sh(html(setting.label)) + g(...(setting.note ? [r(html(setting.note), '', '')] : []), ...(items.length ? items.map(item) : [r('None', '', '')]))
+    }
+    let out = '', plain = []
+    for (const setting of shown) {
+      if (setting.kind !== 'list') { plain.push(row(setting)); continue }
+      if (plain.length) out += g(...plain)
+      plain = []
+      out += list(setting)
+    }
+    if (plain.length) out += g(...plain)
+    return out + (pane === 'Permissions' ? note('Permissions change only at the Mac, in System Settings.') : '')
   }
 
   function remote() {

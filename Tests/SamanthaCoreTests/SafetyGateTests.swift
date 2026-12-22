@@ -629,6 +629,12 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect(gate.decide(.menu(["A week"]), history) == .ask(.anything))
         let spoken = own("Set my shortcut to control option command space", "General")
         #expect(gate.decide(.menu(["⌃⌥⌘ Space"]), spoken) == .ask(.anything))
+        let unseen = own("Remove “Safari” under Apps she never looks at in your Settings, Control.", "Control")
+        #expect(press(button("Remove", nearby: "Safari"), unseen) == .ask(.erase))
+        #expect(Question(about: .press(control: 1), .erase, unseen).needsFaceID)
+        let lesson = own("Forget “Turn on dark mode” under What she knows in your Settings, Learned.", "Learned")
+        #expect(press(button("Forget", nearby: "“Turn on dark mode”"), lesson) == .allow)
+        #expect(press(button("Edit", nearby: "“Turn on dark mode”"), lesson) == .ask(.anything))
     }
 
     @Test func fromThePhoneTheWorstAndCommandsNeedFaceID() {

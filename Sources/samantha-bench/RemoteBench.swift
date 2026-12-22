@@ -102,6 +102,7 @@ enum RemoteBench {
                             PhoneSetting(.general, "Chimes", note: "When she wakes, sleeps, asks or is stopped", .toggle, value: "On"),
                             PhoneSetting(.control, "Ask before", note: "Deleting, paying and passwords always ask, and need a click", .choice, value: "Risky actions", options: ["Risky actions", "Every action"]),
                             PhoneSetting(.voice, "Microphone", .info, value: "MacBook Pro Microphone", isAtMacOnly: true),
+                            PhoneSetting(.control, "Apps she never looks at", note: "Password managers, always", .list, value: "", options: ["Safari", "Mail"], action: "Remove"),
                         ]
                         apply(visits.tell(settings) + visits.tell(visits.phones))
                     case .ask(let text):
@@ -171,6 +172,8 @@ enum RemoteBench {
                 try await when("document.querySelector('[data-id=\"Control/Ask before\"]')")
                 _ = try await phone.evaluate("(() => { const s = document.querySelector('[data-id=\"Control/Ask before\"]'); s.value = 'Every action'; s.dispatchEvent(new Event('change')); return {} })()")
                 for _ in 0..<100 where changes.count < 2 { try await Task.sleep(for: .milliseconds(100)) }
+                _ = try await phone.evaluate("(() => { window.confirm = () => true; document.querySelector('[data-item=Mail]').click(); return {} })()")
+                for _ in 0..<100 where changes.count < 3 { try await Task.sleep(for: .milliseconds(100)) }
                 try await shoot("control")
                 try await click("#back")
                 try await click("[data-pane=Voice]")
@@ -181,7 +184,7 @@ enum RemoteBench {
                 try await shoot("remote")
             } catch { log.append("\(error)") }
             let passed = log.first == "code \(phoneCode) from Chrome on Mac" && answered?.yes == true && answered?.faceID == true && visits.signIn.devices.count == 1
-                && changes == ["General/Chimes to Off", "Control/Ask before to Every action"]
+                && changes == ["General/Chimes to Off", "Control/Ask before to Every action", "Control/Apps she never looks at to Mail"]
             if !passed { failures += 1 }
             report("remote page round \(round)", passed, "\(log.joined(separator: "; ")), the page showed \(phoneCode); " + ["offered", "signed in", "asked", "answered", "changed"].map { "\($0) at \(times[$0].map(ms) ?? "never")" }.joined(separator: ", ") + "; Face ID answer \(answered.map { "yes \($0.yes), checked \($0.faceID)" } ?? "none"); changed \(changes.joined(separator: ", "))")
         }

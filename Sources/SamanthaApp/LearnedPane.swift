@@ -48,7 +48,7 @@ struct LearnedPane: View {
                     }
                 }
             } header: {
-                Text("What \(she) knows")
+                Text(PhoneSetting.knows([], she).label)
             } footer: {
                 HStack {
                     Button("Add…") { draft = Draft(when: "", how: "") }

@@ -109,8 +109,10 @@ extension PhoneSetting {
     }
 
     static func neverSeen(_ apps: [String], _ she: String) -> Self {
-        Self(.control, "Apps \(she) never looks at", .info, value: (["Password managers"] + apps).joined(separator: ", "))
+        Self(.control, "Apps \(she) never looks at", note: "Password managers, always", .list, value: "", options: apps, action: "Remove")
     }
+
+    static func knows(_ lessons: [String], _ she: String) -> Self { Self(.learned, "What \(she) knows", .list, value: "", options: lessons, action: "Forget") }
 
     static func learns(_ isOn: Bool, _ she: String) -> Self {
         Self(.learned, "Learn from what \(she) does", note: "When a task works, \(she) keeps the steps, so next time \(she) knows which app and which way you mean", .toggle, value: onOff(isOn))
@@ -136,7 +138,8 @@ extension PhoneSetting {
 }
 
 extension AppModel {
-    var phoneSettings: [PhoneSetting] {
+    func phoneSettings() async -> [PhoneSetting] {
+        let lessons = await lessons.all.map(\.when)
         let values = preferences.values, profile = status.profile, she = profile.pronouns.subject, apps = ControlPane.apps(values)
         return [
             .shortcut(values.shortcut, isTaken: problem == .shortcutTaken), .openAtLogin(SMAppService.mainApp.status == .enabled), .chimes(values.hasChimes, she),
@@ -146,7 +149,7 @@ extension AppModel {
             .aiInUse(ai.connection), .fastOrSmart(ai.connection), .usedToday(spent.tokens), .dailyLimit(spent.limit),
             .askBefore(values.rules.asksEveryTime), .workIn(values.rules.onlyApp, apps: apps, she), .pace(values.rules.isSlow, she), .writeIn(values.writesIn, apps: apps),
             .returnToApp(values.rules.goesBack, she), .terminal(values.rules.mayRunCommands, she), .neverSeen(values.rules.neverSeen.map(ControlPane.name).sorted(), she),
-            .learns(values.learns, she),
+            .learns(values.learns, she), .knows(lessons, she),
         ] + Permission.allCases.map { .permission($0, isAllowed: allowed.contains($0)) } + [.keepHistory(values.historyDays, profile.name), .remembers(values.remembers, profile.name), .deleteMyData()]
     }
 }
