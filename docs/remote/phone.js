@@ -1,0 +1,257 @@
+(() => {
+  const SALT = new TextEncoder().encode('samantha link'), PICTURE = 1, ASKING = 30000
+  const app = document.getElementById('app')
+  const url = bytes => Link.base64(new Uint8Array(bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
+  const html = text => esc(String(text ?? ''))
+  const state = {mac: 'your Mac', signals: null, channel: null, passkey: null, picture: null, screen: false, question: null}
+
+  const ua = navigator.userAgent
+  const system = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Mac/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : 'phone'
+  const browser = navigator.brave ? 'Brave' : /EdgA?\/|EdgiOS/.test(ua) ? 'Edge' : /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /CriOS|Chrome/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : 'Browser'
+  const deviceName = `${browser} on ${system}`
+
+  const logo = (look = 'speaking') => `<canvas data-l="${look}" data-still aria-hidden="true"></canvas>`
+  const center = (title, text, more = '') => `<div class="mid2">${logo()}<h3>${html(title)}</h3><p>${html(text)}</p>${more}</div>`
+  const button = (id, text, go = true) => `<button class="b${go ? ' go' : ''}" id="${id}">${html(text)}</button>`
+  const show = (body, actions = {}) => {
+    app.innerHTML = body
+    for (const [id, act] of Object.entries(actions)) document.getElementById(id)?.addEventListener('click', act)
+  }
+
+  async function hmac(secret, label, more = new Uint8Array()) {
+    const key = await crypto.subtle.importKey('raw', secret, {name: 'HMAC', hash: 'SHA-256'}, false, ['sign'])
+    const data = new Uint8Array([...new TextEncoder().encode(label), ...more])
+    return new Uint8Array(await crypto.subtle.sign('HMAC', key, data))
+  }
+
+  async function code(secret, passkey) {
+    const mac = await hmac(secret, 'code', passkey)
+    return String(new DataView(mac.buffer).getUint32(0) % 10000).padStart(4, '0')
+  }
+
+  function opening() {
+    const challenge = new Uint8Array(32)
+    new DataView(challenge.buffer).setBigUint64(0, BigInt(Date.now()))
+    challenge.set(Link.random(24), 8)
+    return challenge
+  }
+
+  async function asking(request) {
+    const late = setTimeout(() => {
+      const hint = document.getElementById('hint')
+      if (hint) hint.textContent = 'Your phone hasn’t answered. Restart it, then try again.'
+    }, ASKING)
+    try { return await request } finally { clearTimeout(late) }
+  }
+
+  const prf = credential => credential.getClientExtensionResults?.().prf?.results?.first
+
+  async function missing() {
+    const needs = []
+    if (!window.isSecureContext || !crypto?.subtle) needs.push('a secure page')
+    if (!window.RTCPeerConnection) needs.push('direct links (WebRTC)')
+    if (!window.PublicKeyCredential) needs.push('passkeys')
+    if (!window.CompressionStream) needs.push('compression streams')
+    const capabilities = await PublicKeyCredential?.getClientCapabilities?.().catch(() => null)
+    if (capabilities && capabilities['extension:prf'] === false) needs.push('passkey keys (PRF)')
+    return needs
+  }
+
+  async function connect(secret, name) {
+    state.signals ??= new Link.Signals(() => {})
+    const room = await Link.Room.of(new Uint8Array(secret), name)
+    state.signals.add(room)
+    for (let i = 0; i < 50 && !state.signals.connected; i++) await Link.pause(100)
+    const channel = await Link.dial(state.signals, room)
+    state.signals.remove(room)
+    if (!channel) return null
+    channel.onText = text => { try { hear(JSON.parse(text)) } catch {} }
+    channel.onBytes = (kind, bytes) => kind === PICTURE && picture(bytes)
+    channel.onClose = () => { if (state.channel === channel) { state.channel = null; signIn('The link to your Mac closed.') } }
+    state.channel = channel
+    return channel
+  }
+
+  const send = message => state.channel?.send(JSON.stringify(message))
+
+  function unreachable(retry) {
+    show(center(`Can’t reach ${state.mac}`, 'Check that Samantha is open with Remote on. A few strict networks block the direct link.', button('again', 'Try again')), {again: retry})
+  }
+
+  async function pair(secret) {
+    show(center('Pair with this Mac', 'Make a passkey on this phone, then confirm on your Mac.', button('make', 'Make a passkey') + '<span class="hint" id="hint"></span>'), {make: async () => {
+      document.getElementById('make').disabled = true
+      try {
+        const made = await asking(navigator.credentials.create({publicKey: {
+          challenge: await hmac(secret, 'pair'),
+          rp: {id: location.hostname, name: 'Samantha'},
+          user: {id: Link.random(16), name: 'Samantha', displayName: 'Samantha'},
+          pubKeyCredParams: [{type: 'public-key', alg: -7}],
+          authenticatorSelection: {residentKey: 'required', userVerification: 'required'},
+          attestation: 'none',
+          extensions: {prf: {eval: {first: SALT}}},
+        }}))
+        let key = prf(made)
+        if (!key) {
+          const checked = await asking(navigator.credentials.get({publicKey: {challenge: Link.random(32), rpId: location.hostname, allowCredentials: [{type: 'public-key', id: made.rawId}], userVerification: 'required', extensions: {prf: {eval: {first: SALT}}}}}))
+          key = prf(checked)
+        }
+        if (!key) return show(center('This browser can’t pair', 'It made the passkey but not the key Samantha needs. Try Safari or Chrome.'))
+        show(center('Connecting…', `Finding ${state.mac}.`))
+        if (!await connect(secret, 'invitation')) return unreachable(() => pair(secret))
+        state.code = await code(secret, new Uint8Array(made.rawId))
+        send({type: 'pair', name: deviceName, clientData: url(made.response.clientDataJSON), attestation: url(made.response.attestationObject), link: url(key)})
+      } catch {
+        pair(secret)
+      }
+    }})
+  }
+
+  function signIn(why = '') {
+    show(center(state.mac === 'your Mac' ? 'Samantha' : state.mac, why || 'Your phone checks it’s you.', button('go', 'Continue') + '<span class="hint" id="hint"></span>'), {go: async () => {
+      document.getElementById('go').disabled = true
+      try {
+        const got = await asking(navigator.credentials.get({publicKey: {challenge: opening(), rpId: location.hostname, userVerification: 'required', extensions: {prf: {eval: {first: SALT}}}}}))
+        const key = prf(got)
+        if (!key) return show(center('This browser can’t sign in', 'Samantha needs a key from your passkey, and this browser didn’t give one. Try Safari or Chrome.'))
+        state.passkey = got.rawId
+        show(center('Connecting…', `Finding ${state.mac}.`))
+        if (!await connect(key, 'phone')) return unreachable(() => signIn())
+        send({type: 'open', passkey: url(got.rawId), clientData: url(got.response.clientDataJSON), authenticatorData: url(got.response.authenticatorData), signature: url(got.response.signature)})
+      } catch {
+        signIn('That didn’t work. Try again.')
+      }
+    }})
+  }
+
+  async function newer(version) {
+    if (!location.hostname.endsWith('.github.io')) return null
+    const repository = location.pathname.split('/')[1]
+    try {
+      const latest = await (await fetch(`https://api.github.com/repos/${location.hostname.split('.')[0]}/${repository}/releases/latest`)).json()
+      const tag = String(latest.tag_name ?? '').replace(/^v/, '')
+      const parts = text => text.split('.').map(Number)
+      const [a, b] = [parts(version), parts(tag)]
+      for (let i = 0; i < 3; i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) < (b[i] ?? 0) ? tag : null
+    } catch {}
+    return null
+  }
+
+  async function hear(message) {
+    switch (message.type) {
+      case 'hello': {
+        state.mac = message.name || state.mac
+        const tag = await newer(message.version ?? '0')
+        if (tag) {
+          state.channel?.close()
+          show(center('Update Samantha', `${state.mac} has Samantha ${message.version}. Update it to ${tag} on your Mac, then come back.`))
+        }
+        break
+      }
+      case 'offered': return show(center('Confirm on your Mac', `Click Pair on ${state.mac} if it shows this number.`, `<span class="big">${html(state.code)}</span>`))
+      case 'paired':
+        state.channel?.close()
+        state.channel = null
+        history.replaceState(null, '', location.pathname)
+        return signIn('Paired. Your phone checks it’s you each time you open this page.')
+      case 'declined': return show(center('Not paired', `Pairing was declined on ${state.mac}.`))
+      case 'signedIn': return talk()
+      case 'signedOut': {
+        const channel = state.channel
+        state.channel = null
+        channel?.close()
+        return signIn(message.text)
+      }
+      case 'problem': return show(center('That didn’t work', message.text ?? '', button('again', 'Try again')), {again: () => location.reload()})
+      case 'state': return head(message.name ?? 'speaking', message.text ?? '')
+      case 'said': return say(message.name ?? 'her', message.text ?? '')
+      case 'question': return question(message)
+    }
+  }
+
+  function talk() {
+    show(`<div class="ptop"><span></span><button class="b" id="out">Sign Out</button></div>
+      <div class="pill"><div class="top"><canvas data-l="speaking" aria-hidden="true"></canvas><div class="txt" id="said">${html(`I’m here, on ${state.mac}.`)}</div></div></div>
+      <div class="chat" id="chat"></div><div id="asked"></div>
+      <div class="tools"><button class="b" id="screen" aria-pressed="${state.screen}">Screen</button><button class="b" id="stop">Stop</button><button class="b" id="skip">Skip</button></div>
+      <form class="ask" id="ask"><input id="words" autocomplete="off" enterkeyhint="send" aria-label="Ask" placeholder="Ask"><button class="b go">Send</button></form>`, {
+      out: () => send({type: 'signOut'}),
+      screen: event => { state.screen = !state.screen; event.currentTarget.setAttribute('aria-pressed', state.screen); send({type: 'screen', on: state.screen}) },
+      stop: () => send({type: 'stop'}),
+      skip: () => send({type: 'skip'}),
+    })
+    document.getElementById('ask').addEventListener('submit', event => {
+      event.preventDefault()
+      const words = document.getElementById('words'), text = words.value.trim()
+      if (!text) return
+      words.value = ''
+      say('you', text)
+      send({type: 'ask', text})
+    })
+  }
+
+  function head(look, text) {
+    const canvas = app.querySelector('.pill canvas'), said = document.getElementById('said')
+    if (canvas) canvas.dataset.l = look
+    if (said) said.textContent = text
+  }
+
+  function say(who, text) {
+    const chat = document.getElementById('chat')
+    if (!chat) return
+    const line = document.createElement('p')
+    line.className = ['you', 'her', 'step'].includes(who) ? who : 'her'
+    line.textContent = text
+    chat.append(line)
+    line.scrollIntoView({block: 'end'})
+  }
+
+  function picture(bytes) {
+    if (state.picture) URL.revokeObjectURL(state.picture)
+    state.picture = URL.createObjectURL(new Blob([bytes], {type: 'image/jpeg'}))
+    const chat = document.getElementById('chat')
+    if (!chat) return
+    chat.querySelector('img.shot')?.remove()
+    const image = document.createElement('img')
+    image.className = 'shot'
+    image.alt = `A picture of ${state.mac}’s screen`
+    image.src = state.picture
+    chat.append(image)
+    image.scrollIntoView({block: 'end'})
+  }
+
+  function question(message) {
+    const asked = document.getElementById('asked')
+    if (!asked) return
+    const shown = Date.now()
+    asked.innerHTML = `<div class="card"><b>${html(message.text)}</b>${message.faceID ? '<span class="hint">Your phone checks it’s you first.</span>' : ''}<div class="acts"><button class="b" id="no">No</button><button class="b go" id="yes">Yes</button></div><span class="hint" id="hint"></span></div>`
+    const answer = async yes => {
+      if (Date.now() - shown < 600) return
+      asked.innerHTML = ''
+      if (!yes || !message.faceID) return send({type: 'answer', id: message.id, yes})
+      try {
+        const got = await asking(navigator.credentials.get({publicKey: {challenge: Link.unbase64(message.challenge), rpId: location.hostname, allowCredentials: state.passkey ? [{type: 'public-key', id: state.passkey}] : [], userVerification: 'required'}}))
+        send({type: 'answer', id: message.id, yes: true, passkey: url(got.rawId), clientData: url(got.response.clientDataJSON), authenticatorData: url(got.response.authenticatorData), signature: url(got.response.signature)})
+      } catch {
+        send({type: 'answer', id: message.id, yes: false})
+      }
+    }
+    document.getElementById('yes').addEventListener('click', () => answer(true))
+    document.getElementById('no').addEventListener('click', () => answer(false))
+  }
+
+  async function start() {
+    const dark = matchMedia('(prefers-color-scheme: dark)'), look = () => { document.documentElement.dataset.look = dark.matches ? 'dark' : 'light'; tint() }
+    look()
+    dark.addEventListener('change', look)
+    tick(drawLines)
+    const needs = await missing()
+    if (needs.length) return show(center('This browser can’t connect', `It lacks ${needs.join(', ')}. Use a current Safari or Chrome.`))
+    const invitation = new URLSearchParams(location.hash.slice(1)).get('pair')
+    if (invitation) return pair(Link.unbase64(invitation))
+    signIn()
+  }
+
+  window.addEventListener('pageshow', () => state.signals?.wake())
+  start()
+})()

@@ -1,5 +1,7 @@
 import Foundation
+import SamanthaCore
 import SamanthaRemote
+import SamanthaTesting
 
 enum RemoteBench {
     static func run(_ options: Options) async throws {
@@ -18,10 +20,11 @@ enum RemoteBench {
         defer { try? FileManager.default.removeItem(at: folder) }
         let sandbox = options.string("sandbox", "none")
         let helperFile = try sandboxed(built, as: sandbox, in: folder)
+        if options.string("page", "") == "true" { return try await page(helperFile, script: script, folder: folder, repo: repo, runs: options.int("runs", 3), shots: options.string("shots", "")) }
         var failures = 0
         for round in (0..<options.int("runs", 3)).map({ $0 + 1 }) {
             let key = Data((0..<32).map { _ in UInt8.random(in: 0...255) })
-            let helper = try HelperProcess(helperFile)
+            let helper = try HelperProcess(helperFile, echo: true)
             defer { helper.stop() }
             let started = ContinuousClock.now
             try await helper.next { $0.ready == true }
@@ -30,7 +33,7 @@ enum RemoteBench {
             try await helper.next { $0.listening == ["test"] }
             let services = try await helper.services(atLeast: 1, seconds: 15)
             let joined = started.duration(to: .now)
-            let phone = try await ChromePhone(page: phonePage(link: link, key: key), folder: folder.appending(path: "chrome-\(round)"))
+            let phone = try await ChromePhone(page: phonePage(link: link, key: key), address: nil, folder: folder.appending(path: "chrome-\(round)"))
             defer { phone.stop() }
             let result = try await phone.evaluate("phone.run()")
             let flood = try await phone.evaluate("phone.flood(200)")
@@ -53,6 +56,105 @@ enum RemoteBench {
         report("remote", failures == 0, "\(failures) rounds failed")
     }
 
+    @MainActor
+    private static func page(_ helperFile: URL, script: String, folder: URL, repo: URL, runs: Int, shots: String) async throws {
+        let port = 8_767, origin = "http://localhost:\(port)"
+        let server = Process()
+        server.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
+        server.arguments = ["-m", "http.server", String(port), "--bind", "127.0.0.1", "--directory", repo.appending(path: "docs").path]
+        server.standardOutput = FileHandle.nullDevice
+        server.standardError = FileHandle.nullDevice
+        try server.run()
+        defer { end(server) }
+        try await Task.sleep(for: .seconds(1))
+        var failures = 0
+        for round in 1...runs {
+            let sealer = Sealer(file: folder.appending(path: "seal-\(round)/Seal"), chip: .software)
+            var visits = Visits(signIn: SignIn(origin: origin, site: "localhost"), version: "1.6.0", mac: "Test Mac")
+            let helper = try HelperProcess(helperFile, echo: false)
+            defer { helper.stop() }
+            try await helper.next { $0.ready == true }
+            helper.send(.init(load: script))
+            let secret = visits.invite()
+            helper.send(.init(listen: visits.rooms(sealer: sealer)))
+            _ = try await helper.services(atLeast: 1, seconds: 15)
+            let phone = try await ChromePhone(page: nil, address: "\(origin)/remote/#pair=\(secret.base64URL)", folder: folder.appending(path: "page-\(round)"))
+            defer { phone.stop() }
+            _ = try await phone.command("WebAuthn.enable", [:])
+            _ = try await phone.command("WebAuthn.addVirtualAuthenticator", ["options": ["protocol": "ctap2", "ctap2Version": "ctap2_1", "transport": "internal", "hasResidentKey": true, "hasUserVerification": true, "isUserVerified": true, "automaticPresenceSimulation": true, "hasPrf": true]])
+            var log: [String] = [], times: [String: Duration] = [:], step = Data(repeating: 9, count: 32), answered: (yes: Bool, faceID: Bool)?
+            let clock = ContinuousClock(), start = clock.now
+            func apply(_ effects: [Visits.Effect]) {
+                for effect in effects {
+                    switch effect {
+                    case .send(let link, let message): helper.send(.init(send: .init(link: link, text: String(decoding: try! JSONEncoder().encode(message), as: UTF8.self))))
+                    case .close(let link): helper.send(.init(close: link))
+                    case .trust(let link): helper.send(.init(trust: link))
+                    case .rooms: helper.send(.init(listen: visits.rooms(sealer: sealer)))
+                    case .offered(let pending):
+                        times["offered"] = start.duration(to: clock.now)
+                        log.append("code \(pending.code) from \(pending.name)")
+                    case .visit:
+                        times["signed in"] = start.duration(to: clock.now)
+                        apply(visits.tell(.init(.state, text: "Listening", name: "listening")))
+                    case .ask(let text):
+                        times["asked"] = start.duration(to: clock.now)
+                        apply(visits.tell(.init(.said, text: "You said: \(text)", name: "her")))
+                        step = Data(text.utf8)
+                        apply(visits.ask("Delete “Budget.xlsx”?", about: step, faceID: true))
+                    case .answer(_, let yes, let faceID):
+                        times["answered"] = start.duration(to: clock.now)
+                        answered = (yes, faceID)
+                    default: break
+                    }
+                }
+            }
+            let pump = Task { @MainActor in
+                while !Task.isCancelled, let event = try? await helper.next(seconds: 120, { _ in true }) {
+                    if let open = event.open { apply(visits.opened(open.link, room: open.room)) }
+                    if let heard = event.heard, let text = heard.text { apply(visits.heard(heard.link, text)) }
+                    if let closed = event.closed { apply(visits.closed(closed.link)) }
+                }
+            }
+            defer { pump.cancel() }
+            func when(_ test: String, seconds: Int = 30) async throws {
+                for _ in 0..<(seconds * 10) {
+                    if try await phone.evaluate("(() => ({ok: !!(\(test))}))()")["ok"] as? Bool == true { return }
+                    try await Task.sleep(for: .milliseconds(100))
+                }
+                throw BenchError("the page never showed \(test): \(try await phone.evaluate("({text: document.body.innerText.slice(0, 300)})")["text"] ?? "")")
+            }
+            var phoneCode = ""
+            do {
+                try await when("document.getElementById('make')")
+                _ = try await phone.evaluate("(() => { document.getElementById('make').click(); return {} })()")
+                try await when("document.querySelector('.big')")
+                phoneCode = try await phone.evaluate("({code: document.querySelector('.big').textContent})")["code"] as? String ?? ""
+                apply(visits.pair(sealer: sealer))
+                try await when("document.getElementById('go')")
+                _ = try await phone.evaluate("(() => { document.getElementById('go').click(); return {} })()")
+                try await when("document.getElementById('words')")
+                _ = try await phone.evaluate("(() => { document.getElementById('words').value = 'Open Safari'; document.getElementById('ask').requestSubmit(); return {} })()")
+                try await when("[...document.querySelectorAll('.chat .her')].some(p => p.textContent === 'You said: Open Safari')")
+                try await when("document.getElementById('yes')")
+                try await Task.sleep(for: .milliseconds(700))
+                if !shots.isEmpty {
+                    _ = try await phone.command("Emulation.setDeviceMetricsOverride", ["width": 390, "height": 844, "deviceScaleFactor": 2, "mobile": true])
+                    _ = try await phone.command("Emulation.setEmulatedMedia", ["features": [["name": "prefers-color-scheme", "value": round % 2 == 0 ? "dark" : "light"]]])
+                    try await Task.sleep(for: .milliseconds(500))
+                    let shot = try await phone.command("Page.captureScreenshot", ["format": "png"])
+                    if let data = (shot["data"] as? String).flatMap({ Data(base64Encoded: $0) }) { try data.write(to: URL(fileURLWithPath: shots).appending(path: "talk-\(round).png")) }
+                }
+                _ = try await phone.evaluate("(() => { document.getElementById('yes').click(); return {} })()")
+                for _ in 0..<100 where answered == nil { try await Task.sleep(for: .milliseconds(100)) }
+            } catch { log.append("\(error)") }
+            let passed = log.first == "code \(phoneCode) from Chrome on Mac" && answered?.yes == true && answered?.faceID == true && visits.signIn.devices.count == 1
+            if !passed { failures += 1 }
+            report("remote page round \(round)", passed, "\(log.joined(separator: "; ")), the page showed \(phoneCode); " + ["offered", "signed in", "asked", "answered"].map { "\($0) at \(times[$0].map(ms) ?? "never")" }.joined(separator: ", ") + "; Face ID answer \(answered.map { "yes \($0.yes), checked \($0.faceID)" } ?? "none")")
+        }
+        report("remote page", failures == 0, "\(failures) rounds failed")
+    }
+
     private static func sandboxed(_ built: URL, as kind: String, in folder: URL) throws -> URL {
         guard kind != "none" else { return built }
         let copy = folder.appending(path: "samantha-remote"), entitlements = folder.appending(path: "remote.entitlements")
@@ -73,7 +175,7 @@ enum RemoteBench {
 
     private static func idle(_ file: URL, script: String, seconds: Int) async throws {
         let before = Set(webKitProcesses())
-        let helper = try HelperProcess(file)
+        let helper = try HelperProcess(file, echo: true)
         defer { helper.stop() }
         try await helper.next { $0.ready == true }
         helper.send(.init(load: script))
@@ -182,7 +284,7 @@ private final class HelperProcess: @unchecked Sendable {
     private var iterator: AsyncStream<HelperWire.Event>.Iterator
     var pid: Int32 { process.processIdentifier }
 
-    init(_ file: URL) throws {
+    init(_ file: URL, echo: Bool) throws {
         process.executableURL = file
         process.standardInput = input
         process.standardOutput = output
@@ -193,7 +295,7 @@ private final class HelperProcess: @unchecked Sendable {
         Task { [weak self] in
             for try await line in handle.bytes.lines {
                 guard let event = try? JSONDecoder().decode(HelperWire.Event.self, from: Data(line.utf8)) else { continue }
-                if let heard = event.heard { self?.answer(heard) } else { continuation.yield(event) }
+                if echo, let heard = event.heard { self?.answer(heard) } else { continuation.yield(event) }
             }
             continuation.finish()
         }
@@ -206,7 +308,7 @@ private final class HelperProcess: @unchecked Sendable {
     }
 
     @discardableResult
-    func next(seconds: Int = 20, _ wanted: (HelperWire.Event) -> Bool) async throws -> HelperWire.Event {
+    func next(seconds: Int = 20, _ wanted: @Sendable (HelperWire.Event) -> Bool) async throws -> HelperWire.Event {
         let deadline = ContinuousClock.now + .seconds(seconds)
         while ContinuousClock.now < deadline {
             guard let event = await iterator.next() else { throw BenchError("the helper stopped") }
@@ -232,10 +334,14 @@ private final class HelperProcess: @unchecked Sendable {
         if text == "picture" { send(.init(send: .init(link: heard.link, kind: 1, data: Data((0..<300_000).map { UInt8(truncatingIfNeeded: $0 &* 31) })))) }
     }
 
-    func stop() {
-        process.terminate()
-        process.waitUntilExit()
-    }
+    func stop() { end(process) }
+}
+
+private func end(_ process: Process) {
+    guard process.isRunning else { return }
+    process.terminate()
+    for _ in 0..<30 where process.isRunning { usleep(100_000) }
+    if process.isRunning { kill(process.processIdentifier, SIGKILL) }
 }
 
 private final class ChromePhone: @unchecked Sendable {
@@ -243,13 +349,14 @@ private final class ChromePhone: @unchecked Sendable {
     private var socket: URLSessionWebSocketTask?
     private var number = 0
 
-    init(page: String, folder: URL) async throws {
+    init(page: String?, address: String?, folder: URL) async throws {
         self.folder = folder
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let file = folder.appending(path: "phone.html")
-        try page.write(to: file, atomically: true, encoding: .utf8)
+        try page?.write(to: file, atomically: true, encoding: .utf8)
+        let start = address ?? file.absoluteString
         process.executableURL = URL(fileURLWithPath: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
-        process.arguments = ["--headless=new", "--remote-debugging-port=0", "--user-data-dir=\(folder.appending(path: "profile").path)", "--no-first-run", "--no-default-browser-check", file.absoluteString]
+        process.arguments = ["--headless=new", "--remote-debugging-port=0", "--user-data-dir=\(folder.appending(path: "profile").path)", "--no-first-run", "--no-default-browser-check", start]
         process.standardError = FileHandle.nullDevice
         try process.run()
         let portFile = folder.appending(path: "profile/DevToolsActivePort")
@@ -258,7 +365,7 @@ private final class ChromePhone: @unchecked Sendable {
         for _ in 0..<50 {
             let (data, _) = try await URLSession.shared.data(from: URL(string: "http://127.0.0.1:\(port)/json/list")!)
             let targets = (try JSONSerialization.jsonObject(with: data) as? [[String: Any]]) ?? []
-            if let page = targets.first(where: { $0["type"] as? String == "page" && ($0["url"] as? String)?.hasSuffix("phone.html") == true }),
+            if let page = targets.first(where: { $0["type"] as? String == "page" && ($0["url"] as? String)?.hasPrefix(String(start.prefix(24))) == true }),
                 let address = page["webSocketDebuggerUrl"] as? String
             {
                 socket = URLSession.shared.webSocketTask(with: URL(string: address)!)
@@ -272,22 +379,26 @@ private final class ChromePhone: @unchecked Sendable {
     }
 
     func evaluate(_ expression: String) async throws -> [String: Any] {
+        let reply = try await command("Runtime.evaluate", ["expression": expression, "awaitPromise": true, "returnByValue": true])
+        if let thrown = reply["exceptionDetails"] { throw BenchError("the page threw: \(thrown)") }
+        return (reply["result"] as? [String: Any])?["value"] as? [String: Any] ?? [:]
+    }
+
+    func command(_ method: String, _ params: [String: Any]) async throws -> [String: Any] {
         number += 1
         let id = number
-        let request: [String: Any] = ["id": id, "method": "Runtime.evaluate", "params": ["expression": expression, "awaitPromise": true, "returnByValue": true]]
+        let request: [String: Any] = ["id": id, "method": method, "params": params]
         try await socket?.send(.string(String(decoding: try JSONSerialization.data(withJSONObject: request), as: UTF8.self)))
         while let message = try await socket?.receive() {
             guard case .string(let text) = message, let reply = try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any], reply["id"] as? Int == id else { continue }
-            let result = (reply["result"] as? [String: Any])?["result"] as? [String: Any]
-            if let thrown = (reply["result"] as? [String: Any])?["exceptionDetails"] { throw BenchError("the page threw: \(thrown)") }
-            return result?["value"] as? [String: Any] ?? [:]
+            if let error = reply["error"] { throw BenchError("Chrome refused \(method): \(error)") }
+            return reply["result"] as? [String: Any] ?? [:]
         }
         throw BenchError("Chrome closed")
     }
 
     func stop() {
         socket?.cancel()
-        process.terminate()
-        process.waitUntilExit()
+        end(process)
     }
 }

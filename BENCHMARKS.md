@@ -345,6 +345,8 @@ Broken and oversized messages were each refused in under 0.6 ms in all 3 runs: a
 
 All 9 rounds passed. The helper runs sandboxed with network client access only. Of the 200 offers sealed with another key, 34 to 40 reached the helper, as each tracker passes on one offer per announce, and every one was refused. Idle in a room with nobody calling, `remote --runs 0 --idle 60`, the helper and its web processes used 0.05 to 0.08% of one core, 3 runs.
 
+**The phone page,** `remote --page --runs 3 --sandbox client`: headless Chrome opens `docs/remote/` from `localhost` with a virtual passkey that has the PRF key, pairs from the invitation, signs in with the passkey's key, asks, and approves a step with Face ID. All 3 rounds passed: the 4-digit code on the page matched the Mac's each time, the offer reached the Mac at 1.51 to 1.58 s, sign-in finished at 2.22 to 2.42 s, and the approval came back checked at 3.11 to 3.37 s.
+
 ## 3. Comparisons that set defaults
 
 **Thinking off for a model on the Mac,** 2026-12-22, `qwen3.5:9b` in Ollama, a one-word answer, warm: by default it thought for 146 pieces and answered in 7.5 s; with `reasoning_effort: none` it answered in 0.65 s with no thinking. Fast sends `none` and Smart `low`, as for OpenAI.
@@ -539,7 +541,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `requests [--show all]` | Your own history on this Mac |
 | `seal [--runs 100] [--wait SECONDS]`: seals and opens a secret with this Mac's security chip, on a key of its own in a temporary folder. `--wait` tries every 2 s, to lock the Mac meanwhile | A Mac with the chip |
 | `signin [--runs 1000]`: pairs a software passkey, then sends forged, replayed, broken and oversized answers, and checks that none gets in and the real phone still can | Nothing |
-| `remote [--runs 3] [--sandbox none, client or server] [--idle SECONDS]`: runs the helper `samantha-remote` with headless Chrome as the phone, through the public trackers, and times connecting, round trips, a picture, a link that never signs in, and a flood of offers. `--idle` measures its CPU with nobody calling | Google Chrome, the internet |
+| `remote [--runs 3] [--sandbox none, client or server] [--idle SECONDS] [--page] [--shots FOLDER]`: runs the helper `samantha-remote` with headless Chrome as the phone, through the public trackers, and times connecting, round trips, a picture, a link that never signs in, and a flood of offers. `--idle` measures its CPU with nobody calling. `--page` runs the phone page instead, from pairing to an approval with a virtual passkey, and `--shots` keeps a picture of it | Google Chrome, Python 3, the internet |
 | `ribbon [--frames 300] [--runs 3] [--long 20000]` | |
 | `states [--frames 300] [--runs 3] [--long 20000]` | |
 | `menubar [--seconds 4] [--runs 3] [--rate 30] [--long 20000]` | |
