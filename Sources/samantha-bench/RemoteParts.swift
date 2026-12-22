@@ -154,7 +154,11 @@ final class ChromePhone: @unchecked Sendable {
         _ = try await command("Emulation.setEmulatedMedia", ["features": [["name": "prefers-color-scheme", "value": isDark ? "dark" : "light"]]])
         try await Task.sleep(for: .milliseconds(500))
         let shot = try await command("Page.captureScreenshot", ["format": "png"])
-        if let data = (shot["data"] as? String).flatMap({ Data(base64Encoded: $0) }) { try data.write(to: URL(fileURLWithPath: folder).appending(path: "\(name).png")) }
+        if let data = (shot["data"] as? String).flatMap({ Data(base64Encoded: $0) }) {
+            let pictures = URL(fileURLWithPath: folder)
+            try FileManager.default.createDirectory(at: pictures, withIntermediateDirectories: true)
+            try data.write(to: pictures.appending(path: "\(name).png"))
+        }
     }
 
     func stop() {

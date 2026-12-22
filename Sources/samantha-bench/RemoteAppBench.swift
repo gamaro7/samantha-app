@@ -29,8 +29,9 @@ enum RemoteAppBench {
             try useAI(in: settings, folder: data)
             try await MacPassword(sealer: sealer, file: data.appending(path: "MacPassword")).save(password)
         }
-        let app = try await launch(try copy(of: built, in: folder), home: home), pid = app.processIdentifier
-        defer { app.forceTerminate() }
+        let trial = try copy(of: built)
+        defer { endAll(in: trial) }
+        let app = try await launch(trial, home: home), pid = app.processIdentifier
 
         try await signIn(phone)
         try await phone.click("#gear")
@@ -183,8 +184,9 @@ enum RemoteAppBench {
         if connection.provider != .local { try SavedKeys(settings: settings, folder: folder).save(try Connections.savedKey(connection.provider), for: connection) }
     }
 
-    private static func copy(of built: URL, in folder: URL) throws -> URL {
-        let copy = folder.appending(path: "Trial.app")
+    private static func copy(of built: URL) throws -> URL {
+        let copy = built.deletingLastPathComponent().appending(path: "SamanthaTrial.app")
+        if FileManager.default.fileExists(atPath: copy.path) { try FileManager.default.removeItem(at: copy) }
         try FileManager.default.copyItem(at: built, to: copy)
         _ = shell("/usr/bin/plutil", ["-replace", "CFBundleIdentifier", "-string", identifier, copy.appending(path: "Contents/Info.plist").path])
         _ = shell("/usr/bin/codesign", ["--force", "--preserve-metadata=entitlements,flags,runtime", "--sign", signer, copy.path])
