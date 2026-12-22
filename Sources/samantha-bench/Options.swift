@@ -47,3 +47,7 @@ func waitFor<T>(_ what: String, seconds: Int, _ find: () async -> T?) async thro
     }
     throw BenchError("couldn't find \(what)")
 }
+
+func ms(_ time: Duration) -> String { String(format: "%.2f ms", Double(time.components.attoseconds) / 1e15 + Double(time.components.seconds) * 1000) }
+
+func spread(_ times: [Duration]) -> String { let sorted = times.sorted(); return "\(ms(sorted[sorted.count / 2])) typical, \(ms(sorted.last!)) worst" }

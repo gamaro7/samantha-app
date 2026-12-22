@@ -12,12 +12,14 @@ let package = Package(
         .target(name: "SamanthaBrain", dependencies: ["SamanthaCore"]),
         .target(name: "SamanthaControl", dependencies: ["SamanthaCore"]),
         .target(name: "SamanthaSession", dependencies: ["SamanthaCore", "SamanthaBrain"]),
-        .target(name: "SamanthaTesting", dependencies: ["SamanthaCore"]),
+        .target(name: "SamanthaRemote", dependencies: ["SamanthaCore"]),
+        .target(name: "SamanthaTesting", dependencies: ["SamanthaCore", "SamanthaRemote"]),
         .testTarget(name: "SamanthaCoreTests", dependencies: ["SamanthaCore", "SamanthaTesting"]),
         .testTarget(name: "SamanthaBrainTests", dependencies: ["SamanthaBrain", "SamanthaTesting"]),
         .testTarget(name: "SamanthaControlTests", dependencies: ["SamanthaControl"]),
         .testTarget(name: "SamanthaSessionTests", dependencies: ["SamanthaSession", "SamanthaTesting"]),
         .testTarget(name: "SamanthaTestingTests", dependencies: ["SamanthaTesting"]),
+        .testTarget(name: "SamanthaRemoteTests", dependencies: ["SamanthaRemote", "SamanthaTesting"]),
     ],
     swiftLanguageModes: [.v6]
 )
@@ -45,6 +47,6 @@ if !logicOnly {
         .executableTarget(name: "FixtureApp", dependencies: ["SamanthaTesting"]),
         .executableTarget(
             name: "samantha-bench",
-            dependencies: ["SamanthaCore", "SamanthaBrain", "SamanthaControl", "SamanthaSession", "SamanthaSpeech", "SamanthaApp", "SamanthaTesting"]),
+            dependencies: ["SamanthaCore", "SamanthaBrain", "SamanthaControl", "SamanthaSession", "SamanthaSpeech", "SamanthaApp", "SamanthaRemote", "SamanthaTesting"]),
     ]
 }

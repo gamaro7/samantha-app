@@ -318,6 +318,21 @@ Nothing crashed. The time grows in step with the elements, about 100 µs each in
 | Opened, typical and worst | 7.1 and 8.0 ms | 6.9 and 7.4 ms | 7.1 and 8.6 ms |
 | Opened | 100 of 100 | 100 of 100 | 100 of 100 |
 
+### Signing in from a phone, under attack
+
+2026-12-22, `signin --runs 1000`, a debug build, 3 runs. A software passkey stands in for the phone. Each run sends 1,000 forged or replayed answers, 100 of each kind, and then signs in with the real phone.
+
+| | Run 1 | Run 2 | Run 3 |
+|---|---|---|---|
+| Forged or replayed answers accepted | 0 of 1,000 | 0 of 1,000 | 0 of 1,000 |
+| Each refused, typical and worst | 0.04 and 0.65 ms | 0.04 and 0.63 ms | 0.04 and 0.59 ms |
+| A real sign-in, typical and worst | 0.24 and 0.34 ms | 0.18 and 0.27 ms | 0.18 and 0.32 ms |
+| The real phone signs in afterwards | Yes | Yes | Yes |
+
+The kinds: another passkey's signature, an answer used before, another page, another site, no Face ID, a copied passkey whose counter went back, a step's challenge, a challenge older than 2 minutes, random bytes, and a real answer with one byte changed. Each kind was refused for its own reason every time; a changed byte was caught by whichever check it broke.
+
+Broken and oversized messages were each refused in under 0.6 ms in all 3 runs: a 1 MB answer, a 1 MB pairing, 100,000 nested arrays, a length of 4 GB, and 1,000 repeated keys.
+
 ## 3. Comparisons that set defaults
 
 **Thinking off for a model on the Mac,** 2026-12-22, `qwen3.5:9b` in Ollama, a one-word answer, warm: by default it thought for 146 pieces and answered in 7.5 s; with `reasoning_effort: none` it answered in 0.65 s with no thinking. Fast sends `none` and Smart `low`, as for OpenAI.
@@ -511,6 +526,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `searching --replay FILE,FILE` | |
 | `requests [--show all]` | Your own history on this Mac |
 | `seal [--runs 100] [--wait SECONDS]`: seals and opens a secret with this Mac's security chip, on a key of its own in a temporary folder. `--wait` tries every 2 s, to lock the Mac meanwhile | A Mac with the chip |
+| `signin [--runs 1000]`: pairs a software passkey, then sends forged, replayed, broken and oversized answers, and checks that none gets in and the real phone still can | Nothing |
 | `ribbon [--frames 300] [--runs 3] [--long 20000]` | |
 | `states [--frames 300] [--runs 3] [--long 20000]` | |
 | `menubar [--seconds 4] [--runs 3] [--rate 30] [--long 20000]` | |

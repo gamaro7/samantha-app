@@ -26,7 +26,4 @@ enum SealBench {
             Thread.sleep(forTimeInterval: 2)
         }
     }
-
-    private static func ms(_ time: Duration) -> String { String(format: "%.1f ms", Double(time.components.attoseconds) / 1e15 + Double(time.components.seconds) * 1000) }
-    private static func spread(_ times: [Duration]) -> String { let sorted = times.sorted(); return "\(ms(sorted[sorted.count / 2])) typical, \(ms(sorted.last!)) worst" }
 }
