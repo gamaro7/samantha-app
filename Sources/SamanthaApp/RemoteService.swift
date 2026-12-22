@@ -142,9 +142,9 @@ final class RemoteService {
     }
 
     func follow(_ status: Session.Status) {
-        guard visitor != nil, let visits else { return }
+        guard visitor != nil else { return }
         let (line, question) = mirror.follow(status)
-        if let line { apply(visits.tell(line)) }
+        if let line { tell(line) }
         if let question { Task { await ask(question.0, question.number) } }
         if showsScreen, status.state == .acting, Date.now.timeIntervalSince(lastPicture) > 1 { Task { await showScreen() } }
     }
@@ -154,16 +154,16 @@ final class RemoteService {
     private func sendSettings() async {
         guard visitor != nil else { return }
         let now = await settings()
-        guard let visits, visitor != nil, now != sentSettings else { return }
+        guard visitor != nil, now != sentSettings else { return }
         sentSettings = now
         var message = PhoneMessage(.settings)
         message.settings = now
-        apply(visits.tell(message))
+        tell(message)
     }
 
     func record(_ moment: Moment) {
-        guard visitor != nil, let visits, let said = PhoneMirror.said(moment) else { return }
-        apply(visits.tell(said))
+        guard visitor != nil, let said = PhoneMirror.said(moment) else { return }
+        tell(said)
         if showsScreen, moment.kind == .did { Task { await showScreen() } }
     }
 
@@ -218,7 +218,7 @@ final class RemoteService {
             case .save:
                 try? visits?.signIn.save(to: SignIn.file)
                 devices = visits?.signIn.devices ?? devices
-                if let visits { apply(visits.tell(visits.phones)) }
+                if let phones = visits?.phones { tell(phones) }
             case .offered(let pending):
                 pairing = .confirming(name: pending.name, code: pending.code)
                 showPane()
@@ -227,7 +227,7 @@ final class RemoteService {
                 visitor = device
                 phoneChanged(visits?.signIn.devices.first { $0.id == device }?.name ?? "A phone")
                 (mirror, sentSettings) = (PhoneMirror(), nil)
-                if let visits { apply(visits.tell(visits.phones)) }
+                if let phones = visits?.phones { tell(phones) }
                 refreshSettings()
                 if let status = status() { follow(status) }
             case .left(let device):
@@ -258,16 +258,17 @@ final class RemoteService {
     }
 
     func speak(_ say: SpeechRoute.ToPhone) {
-        guard let visits else { return }
         switch say {
-        case .voice(let id, let flac): apply(visits.voice(id, flac))
-        case .failed(let problem): apply(visits.tell(.init(.said, text: problem, name: "step")))
-        case .hold(let on): apply(visits.tell(.init(.hold, on: on)))
-        case .silence: apply(visits.tell(.init(.silence)))
+        case .voice(let id, let flac): apply(visits?.voice(id, flac) ?? [])
+        case .failed(let problem): tell(.init(.said, text: problem, name: "step"))
+        case .hold(let on): tell(.init(.hold, on: on))
+        case .silence: tell(.init(.silence))
         }
     }
 
-    func echo(_ words: String) { apply(visits?.tell(.init(.said, text: words, name: "you")) ?? []) }
+    func echo(_ words: String) { tell(.init(.said, text: words, name: "you")) }
+
+    private func tell(_ message: PhoneMessage) { apply(visits?.tell(message) ?? []) }
 
     private func change(_ id: String, to wanted: String) async {
         guard let words = await settings().first(where: { $0.id == id })?.request(wanted) else { return }
@@ -284,7 +285,7 @@ final class RemoteService {
     }
 
     private func fromPhone(_ text: String) {
-        guard let session = session() else { return apply(visits?.tell(.init(.said, text: "Not ready yet. Try again in a moment.", name: "step")) ?? []) }
+        guard let session = session() else { return tell(.init(.said, text: "Not ready yet. Try again in a moment.", name: "step")) }
         Task { await session.fromPhone(text) }
     }
 
@@ -295,18 +296,18 @@ final class RemoteService {
     }
 
     private func showScreen() async {
-        guard let jpeg = await picture(), let visits else { return }
-        apply(visits.show(jpeg))
+        guard let jpeg = await picture() else { return }
+        apply(visits?.show(jpeg) ?? [])
     }
 
     private func ask(_ question: Question, _ number: Int) async {
         let jpeg = await picture()
-        if let jpeg, let visits { apply(visits.show(jpeg)) }
+        if let jpeg { apply(visits?.show(jpeg) ?? []) }
         let words = [question.text, question.detail ?? "", question.no, question.yes].joined(separator: "\n")
         let step = Data(SHA256.hash(data: Data(words.utf8) + (jpeg ?? Data())))
-        let asked = visits?.ask(question.text, detail: question.detail, choices: (question.no, question.yes), about: step, faceID: question.needsFaceID)
-        guard let effects = asked else { return }
-        for case .send(_, let message) in effects { if let id = message.id { questions[id] = number } }
+        let id = UUID().uuidString
+        guard let effects = visits?.ask(question.text, detail: question.detail, choices: (question.no, question.yes), about: step, faceID: question.needsFaceID, id: id), visitor != nil else { return }
+        questions[id] = number
         apply(effects)
     }
 }

@@ -1,9 +1,9 @@
 (() => {
-  const SALT = new TextEncoder().encode('samantha link'), PICTURE = 1, VOICE = 2, ASKING = 30000
+  const SALT = new TextEncoder().encode('samantha link'), PICTURE = 1, VOICE = 2, ASKING = 30000, AWAY = 55000, KEPT = 200
   const app = document.getElementById('app')
   const url = bytes => Link.base64(new Uint8Array(bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
   const html = text => esc(String(text ?? ''))
-  const state = {mac: 'your Mac', signals: null, channel: null, passkey: null, picture: null, screen: false, question: null, settings: [], phones: [], pane: null, mic: null, clock: null, ending: null}
+  const state = {mac: 'your Mac', signals: null, channel: null, passkey: null, picture: null, screen: false, question: null, settings: [], phones: [], pane: null, mic: null, clock: null, ending: null, key: null, visit: null, reaching: null, look: ['speaking', '', '']}
   const voice = {context: null, playhead: 0, round: 0, decoding: Promise.resolve(), playing: new Set(), held: false}
   const PANES = {General: 'gear', Profiles: 'people', Voice: 'wave', AI: 'spark', Control: 'cursor', Remote: 'phone', Learned: 'bulb', Permissions: 'lockshield', Privacy: 'hand'}
   const SECONDS_FROM_1970_TO_2001 = 978307200, WAITING = 20000
@@ -70,13 +70,69 @@
     state.signals.remove(room)
     if (!channel) return null
     channel.onText = text => { try { hear(JSON.parse(text)) } catch {} }
-    channel.onBytes = (kind, bytes) => kind === PICTURE ? picture(bytes) : kind === VOICE && play(bytes)
-    channel.onClose = () => { if (state.channel === channel) { quiet(); state.channel = null; signIn('The link to your Mac closed.') } }
-    state.channel = channel
+    channel.onBytes = (kind, bytes) => {
+      if (bytes.length < 4 || !fresh(new DataView(bytes.buffer, bytes.byteOffset).getUint32(0))) return
+      if (kind === PICTURE) picture(bytes.subarray(4))
+      if (kind === VOICE) play(bytes.subarray(4))
+    }
+    channel.onClose = () => closed(channel)
     return channel
   }
 
-  const send = message => state.channel?.send(JSON.stringify(message))
+  function send(message) {
+    const visit = state.visit
+    if (visit) {
+      message.number = ++visit.sent
+      visit.outbox.push(message)
+      if (visit.outbox.length > KEPT) visit.outbox.shift()
+    }
+    state.channel?.send(JSON.stringify(message))
+  }
+
+  function fresh(number) {
+    const visit = state.visit
+    if (number === undefined || !visit) return true
+    if (number <= visit.seen) return false
+    visit.seen = number
+    return true
+  }
+
+  function closed(channel) {
+    if (state.channel !== channel && state.reaching !== channel) return
+    state.channel = state.reaching = null
+    channel.close()
+    dropped()
+  }
+
+  async function dropped() {
+    const visit = state.visit
+    if (!visit) {
+      quiet()
+      return signIn('The link to your Mac closed.')
+    }
+    unmic()
+    head('thinking', `Reconnecting to ${state.mac}…`)
+    state.signals?.wake()
+    for (let wait = 500, until = Date.now() + AWAY; Date.now() < until; wait = Math.min(wait * 2, 4000)) {
+      const channel = await connect(visit.key, 'phone')
+      if (state.visit !== visit) return channel?.close()
+      if (channel) {
+        state.reaching = channel
+        return channel.send(JSON.stringify({type: 'resume', token: visit.token, last: visit.seen}))
+      }
+      await Link.pause(wait)
+    }
+    state.visit = null
+    quiet()
+    signIn('The link to your Mac closed.')
+  }
+
+  function leave() {
+    quiet()
+    const channels = [state.channel, state.reaching]
+    state.channel = state.reaching = state.visit = null
+    channels.forEach(channel => channel?.close())
+  }
 
   function unreachable(retry) {
     show(center(`Can’t reach ${state.mac}`, 'Check that Samantha is open with Remote on. A few strict networks block the direct link.', button('again', 'Try again')), {again: retry})
@@ -102,7 +158,8 @@
         }
         if (!key) return show(center('This browser can’t pair', 'It made the passkey but not the key Samantha needs. Try Safari or Chrome.'))
         show(center('Connecting…', `Finding ${state.mac}.`))
-        if (!await connect(secret, 'invitation')) return unreachable(() => pair(secret))
+        state.channel = await connect(secret, 'invitation')
+        if (!state.channel) return unreachable(() => pair(secret))
         state.code = await code(secret, new Uint8Array(made.rawId))
         send({type: 'pair', name: deviceName, clientData: url(made.response.clientDataJSON), attestation: url(made.response.attestationObject), link: url(key)})
       } catch {
@@ -120,7 +177,9 @@
         if (!key) return show(center('This browser can’t sign in', 'Samantha needs a key from your passkey, and this browser didn’t give one. Try Safari or Chrome.'))
         state.passkey = got.rawId
         show(center('Connecting…', `Finding ${state.mac}.`))
-        if (!await connect(key, 'phone')) return unreachable(() => signIn())
+        state.channel = await connect(key, 'phone')
+        if (!state.channel) return unreachable(() => signIn())
+        state.key = key
         send({type: 'open', passkey: url(got.rawId), clientData: url(got.response.clientDataJSON), authenticatorData: url(got.response.authenticatorData), signature: url(got.response.signature)})
       } catch {
         signIn('That didn’t work. Try again.')
@@ -142,33 +201,44 @@
   }
 
   async function hear(message) {
+    if (!fresh(message.number)) return
     switch (message.type) {
       case 'hello': {
         state.mac = message.name || state.mac
         const tag = await newer(message.version ?? '0')
         if (tag) {
-          state.channel?.close()
+          leave()
           show(center('Update Samantha', `${state.mac} has Samantha ${message.version}. Update it to ${tag} on your Mac, then come back.`))
         }
         break
       }
       case 'offered': return show(center('Confirm on your Mac', `Click Pair on ${state.mac} if it shows this number.`, `<span class="big">${html(state.code)}</span>`))
       case 'paired':
-        state.channel?.close()
-        state.channel = null
+        leave()
         history.replaceState(null, '', location.pathname)
         return signIn('Paired. Your phone checks it’s you each time you open this page.')
       case 'declined': return show(center('Not paired', `Pairing was declined on ${state.mac}.`))
-      case 'signedIn': return talk()
-      case 'signedOut': {
-        quiet()
-        const channel = state.channel
-        state.channel = null
-        channel?.close()
-        return signIn(message.text)
+      case 'signedIn':
+        state.visit = {key: state.key, token: message.token, seen: 0, sent: 0, outbox: []}
+        state.key = null
+        return talk()
+      case 'resumed': {
+        const visit = state.visit, channel = state.reaching
+        if (!visit || !channel) return
+        state.reaching = null
+        state.channel = channel
+        visit.token = message.token
+        visit.outbox = visit.outbox.filter(sent => sent.number > (message.last ?? 0))
+        for (const sent of visit.outbox) channel.send(JSON.stringify(sent))
+        return head(...state.look)
       }
+      case 'signedOut':
+        leave()
+        return signIn(message.text)
       case 'problem': return show(center('That didn’t work', message.text ?? '', button('again', 'Try again')), {again: () => location.reload()})
-      case 'state': return head(message.name ?? 'speaking', message.text ?? '', message.detail ?? '')
+      case 'state':
+        state.look = [message.name ?? 'speaking', message.text ?? '', message.detail ?? '']
+        return head(...state.look)
       case 'said': return say(message.name ?? 'her', message.text ?? '')
       case 'question': return question(message)
       case 'settings': state.settings = message.settings ?? []; return editing() || settings(state.pane)
@@ -317,8 +387,9 @@
   }
 
   async function talking(on) {
-    const mic = document.getElementById('mic'), rec = document.getElementById('rec'), clock = document.getElementById('clock')
+    const clock = document.getElementById('clock')
     if (on) {
+      if (!state.channel) return
       finishTalking()
       try {
         state.mic = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true}})
@@ -337,6 +408,11 @@
       state.ending = {tracks: state.mic?.getTracks() ?? [], timer: setTimeout(finishTalking, 300)}
       state.mic = null
     }
+    showMic(on)
+  }
+
+  function showMic(on) {
+    const mic = document.getElementById('mic'), rec = document.getElementById('rec'), clock = document.getElementById('clock')
     mic?.classList.toggle('on', on)
     mic?.setAttribute('aria-pressed', String(on))
     if (rec) rec.hidden = !on
@@ -352,11 +428,16 @@
     silence(ending.tracks)
   }
 
-  function quiet() {
+  function unmic() {
     clearTimeout(state.ending?.timer)
     clearInterval(state.clock)
     silence([...state.ending?.tracks ?? [], ...state.mic?.getTracks() ?? []])
     state.ending = state.mic = null
+    showMic(false)
+  }
+
+  function quiet() {
+    unmic()
     hush()
     hold(false)
   }
@@ -367,7 +448,7 @@
   }
 
   function play(bytes) {
-    const id = String(new DataView(bytes.buffer).getUint32(0)), round = voice.round
+    const id = String(new DataView(bytes.buffer, bytes.byteOffset).getUint32(0)), round = voice.round
     voice.decoding = voice.decoding.then(async () => {
       if (!voice.context) throw new Error('the page wasn’t tapped yet, so it may not play sound')
       const sound = await voice.context.decodeAudioData(bytes.slice(4).buffer)

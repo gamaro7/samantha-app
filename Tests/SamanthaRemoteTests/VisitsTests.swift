@@ -1,19 +1,48 @@
 import CryptoKit
 import Foundation
 import SamanthaCore
+import Synchronization
 import SamanthaTesting
 import Testing
 
 @testable import SamanthaRemote
 
 private let site = "example.github.io", origin = "https://example.github.io"
+private let numbers = Atomic<Int>(0)
 
 @Suite struct VisitsTests {
     private let folder = FileManager.default.temporaryDirectory.appending(path: "samantha-visits-\(UUID().uuidString)", directoryHint: .isDirectory)
     private var sealer: Sealer { Sealer(file: folder.appending(path: "Seal"), chip: .software) }
     private let link = Data((0..<32).map { _ in UInt8.random(in: 0...255) })
 
-    private func text(_ message: PhoneMessage) -> String { message.json }
+    private func text(_ message: PhoneMessage) -> String { text(message, number: numbers.add(1, ordering: .relaxed).newValue) }
+
+    private func text(_ message: PhoneMessage, number: Int) -> String {
+        var numbered = message
+        numbered.number = number
+        return numbered.json
+    }
+
+    private func told(_ message: PhoneMessage, _ number: Int) -> PhoneMessage {
+        var numbered = message
+        numbered.number = number
+        return numbered
+    }
+
+    private func bytes(_ number: Int) -> Data { Data([0, 0, UInt8(number >> 8), UInt8(number & 255)]) }
+
+    private func resume(_ token: String?, last: Int) -> String {
+        var message = PhoneMessage(.resume)
+        (message.token, message.last) = (token, last)
+        return message.json
+    }
+
+    private func token(_ effects: [Visits.Effect]) -> String? {
+        effects.lazy.compactMap { effect -> String? in
+            guard case .send(_, let message) = effect, [.signedIn, .resumed].contains(message.type) else { return nil }
+            return message.token
+        }.first
+    }
 
     private func signed(_ type: PhoneMessage.Kind, _ answer: (clientData: Data, authenticatorData: Data, signature: Data), by phone: SoftPasskey, id: String? = nil, yes: Bool? = nil) -> String {
         var message = PhoneMessage(type, id: id, yes: yes)
@@ -69,15 +98,18 @@ private let site = "example.github.io", origin = "https://example.github.io"
         #expect(visits.heard("5", text(PhoneMessage(.ask, text: "Open Safari"))) == [.close("5")])
         #expect(visits.heard("5", "not json") == [.close("5")])
         let effects = opened(&visits, device, &phone, as: "6")
-        #expect(effects == [.trust("6"), .save, .send("6", .init(.signedIn, name: "Safari on iPhone")), .visit(device.id)])
+        var signedIn = PhoneMessage(.signedIn, name: "Safari on iPhone")
+        signedIn.token = token(effects)
+        #expect(effects == [.trust("6"), .save, .send("6", signedIn), .visit(device.id)])
+        #expect(signedIn.token.flatMap(Data.init(base64URL:))?.count == 32)
         #expect(visits.visitor == device.id)
         #expect(visits.heard("6", text(PhoneMessage(.ask, text: "Open Safari"))) == [.tookCharge, .ask("Open Safari")])
         #expect(visits.heard("6", text(PhoneMessage(.stop))) == [.stop])
         #expect(visits.heard("6", text(PhoneMessage(.skip))) == [.skip])
         #expect(visits.heard("6", text(PhoneMessage(.screen, on: true))) == [.screen(true)])
         #expect(visits.heard("6", text(PhoneMessage(.remoteOff))) == [.remoteOff])
-        #expect(visits.tell(.init(.said, text: "Done")) == [.send("6", .init(.said, text: "Done"))])
-        #expect(visits.show(Data([1, 2])) == [.picture("6", Data([1, 2]))])
+        #expect(visits.tell(.init(.said, text: "Done")) == [.send("6", told(.init(.said, text: "Done"), 1))])
+        #expect(visits.show(Data([1, 2])) == [.picture("6", bytes(2) + Data([1, 2]))])
         #expect(visits.heard("6", text(PhoneMessage(.signOut))) == [.close("6"), .left(device.id)])
         #expect(visits.visitor == nil && visits.tell(.init(.said, text: "Done")).isEmpty && visits.show(Data([1])).isEmpty)
     }
@@ -181,7 +213,7 @@ private let site = "example.github.io", origin = "https://example.github.io"
         #expect(visits.heard("6", text(PhoneMessage(.talk, on: true))) == [.tookCharge, .hear("6", true), .talk(true)])
         #expect(visits.heard("6", text(PhoneMessage(.ask, text: "Open Safari"))) == [.ask("Open Safari")])
         #expect(visits.isInCharge)
-        #expect(visits.voice(7, Data([1, 2])) == [.voice("6", Data([0, 0, 0, 7, 1, 2]))])
+        #expect(visits.voice(7, Data([1, 2])) == [.voice("6", bytes(1) + Data([0, 0, 0, 7, 1, 2]))])
         #expect(visits.heard("6", text(PhoneMessage(.played, id: "7"))) == [.played(7)])
         #expect(visits.heard("6", text(PhoneMessage(.played, id: "seven"))).isEmpty)
         #expect(visits.heard("6", text(PhoneMessage(.signOut))) == [.close("6"), .left(device.id)])
@@ -213,7 +245,7 @@ private let site = "example.github.io", origin = "https://example.github.io"
         #expect(visits.received(.init(heard: .init(link: "8", text: text(.init(.ask, text: "Hi"))))) == [.close("8")])
         #expect(visits.received(.init(bytes: .init(link: "7", kind: 1, data: Data([1])))).isEmpty)
         #expect(visits.received(.init(closed: .init(link: "7"))).isEmpty)
-        #expect(visits.command(for: .send("7", hello), sealer: sealer) == .init(send: .init(link: "7", text: text(hello))))
+        #expect(visits.command(for: .send("7", hello), sealer: sealer) == .init(send: .init(link: "7", text: hello.json)))
         #expect(visits.command(for: .picture("7", Data([1, 2])), sealer: sealer) == .init(send: .init(link: "7", kind: HelperWire.Message.picture, data: Data([1, 2]))))
         #expect(visits.command(for: .voice("7", Data([1, 2])), sealer: sealer) == .init(send: .init(link: "7", kind: HelperWire.Message.voice, data: Data([1, 2]))))
         #expect(visits.command(for: .close("7"), sealer: sealer) == .init(close: "7"))
@@ -222,4 +254,105 @@ private let site = "example.github.io", origin = "https://example.github.io"
         #expect(visits.command(for: .rooms, sealer: sealer) == .init(listen: visits.rooms(sealer: sealer)))
         #expect([Visits.Effect.save, .stop, .skip, .remoteOff, .screen(true), .ask("Hi"), .tookCharge, .played(1)].allSatisfy { visits.command(for: $0, sealer: sealer) == nil })
     }
+
+    @Test func aDroppedLinkResumesWithItsTokenAndNothingIsLostOrDoneTwice() throws {
+        var visits = Visits(signIn: SignIn(origin: origin, site: site), version: "1.6.0", mac: "MacBook Pro")
+        var phone = SoftPasskey(site: site, origin: origin)
+        let device = try paired(&visits, phone)
+        let start = Date.now
+        let first = token(opened(&visits, device, &phone, as: "6", now: start))
+        #expect(visits.tell(.init(.said, text: "One")) == [.send("6", told(.init(.said, text: "One"), 1))])
+        #expect(visits.heard("6", text(.init(.ask, text: "Hi"), number: 10), now: start) == [.tookCharge, .ask("Hi")])
+        #expect(visits.heard("6", text(.init(.ask, text: "Hi"), number: 10), now: start).isEmpty)
+        #expect(visits.heard("6", text(.init(.stop), number: 9), now: start).isEmpty)
+        #expect(visits.heard("6", text(.init(.talk, on: true), number: 11), now: start) == [.hear("6", true), .talk(true)])
+
+        #expect(visits.closed("6", now: start) == [.talk(false)])
+        #expect(visits.visitor == device.id && visits.isInCharge)
+        #expect(visits.tell(.init(.said, text: "Two")).isEmpty)
+        #expect(visits.voice(3, Data([9])).isEmpty)
+        #expect(visits.show(Data([1])).isEmpty && visits.show(Data([2])).isEmpty)
+        #expect(visits.received(.init(sound: .init(link: "6", rate: 48_000, data: Data([0, 64]).base64EncodedString()))).isEmpty)
+
+        _ = visits.opened("7", room: device.id.uuidString)
+        #expect(visits.heard("7", text(.init(.ask, text: "Hi"), number: 12)) == [.close("7")])
+        _ = visits.opened("8", room: device.id.uuidString)
+        let refused: [Visits.Effect] = [.send("8", .init(.signedOut, text: "The link to your Mac closed.")), .close("8")]
+        #expect(visits.heard("8", resume(Data(repeating: 1, count: 32).base64URL, last: 1), now: start + 5) == refused)
+        #expect(visits.heard("8", resume(first, last: 9), now: start + 5) == refused)
+        _ = visits.opened("9", room: device.id.uuidString)
+        let back = visits.heard("9", resume(first, last: 1), now: start + 5)
+        var resumed = PhoneMessage(.resumed)
+        (resumed.token, resumed.last) = (token(back), 11)
+        #expect(back == [.trust("9"), .send("9", resumed), .send("9", told(.init(.said, text: "Two"), 2)), .voice("9", bytes(3) + Data([0, 0, 0, 3, 9])), .picture("9", bytes(5) + Data([2]))])
+        #expect(resumed.token != first && resumed.token.flatMap(Data.init(base64URL:))?.count == 32)
+        #expect(visits.heard("9", text(.init(.talk, on: true), number: 11), now: start + 5).isEmpty)
+        #expect(visits.heard("9", text(.init(.ask, text: "Still there?"), number: 12), now: start + 5) == [.ask("Still there?")])
+        #expect(visits.tell(.init(.said, text: "Three")) == [.send("9", told(.init(.said, text: "Three"), 6))])
+
+        _ = visits.closed("9", now: start + 6)
+        _ = visits.opened("10", room: device.id.uuidString)
+        #expect(visits.heard("10", resume(first, last: 6), now: start + 7).first == .send("10", .init(.signedOut, text: "The link to your Mac closed.")))
+    }
+
+    @Test func aPhoneAwayForAMinuteHasLeftAndMustSignInAgain() throws {
+        var visits = Visits(signIn: SignIn(origin: origin, site: site), version: "1.6.0", mac: "MacBook Pro")
+        var phone = SoftPasskey(site: site, origin: origin)
+        let device = try paired(&visits, phone)
+        let start = Date.now
+        let first = token(opened(&visits, device, &phone, as: "6", now: start))
+        #expect(visits.closed("6", now: start).isEmpty)
+        #expect(visits.tick(now: start + 59).isEmpty)
+        #expect(visits.tick(now: start + 60) == [.left(device.id)])
+        #expect(visits.visitor == nil && !visits.isInCharge)
+        _ = visits.opened("7", room: device.id.uuidString)
+        #expect(visits.heard("7", resume(first, last: 0), now: start + 61) == [.send("7", .init(.signedOut, text: "The link to your Mac closed.")), .close("7")])
+
+        let again = token(opened(&visits, device, &phone, as: "8", now: start + 62))
+        _ = visits.closed("8", now: start + 63)
+        #expect(visits.disconnect() == [.left(device.id)])
+        _ = visits.opened("9", room: device.id.uuidString)
+        #expect(visits.heard("9", resume(again, last: 0), now: start + 64).last == .close("9"))
+
+        _ = opened(&visits, device, &phone, as: "10", now: start + 65)
+        _ = visits.closed("10", now: start + 66)
+        let replaced = opened(&visits, device, &phone, as: "11", now: start + 67)
+        #expect(replaced.contains(.left(device.id)) && !replaced.contains(.close("10")) && visits.visitor == device.id)
+    }
+
+    @Test func onlyTheNewestPictureWaitsAndTooMuchWhileAwayMeansSigningInAgain() throws {
+        var visits = Visits(signIn: SignIn(origin: origin, site: site), version: "1.6.0", mac: "MacBook Pro")
+        var phone = SoftPasskey(site: site, origin: origin)
+        let device = try paired(&visits, phone)
+        let first = token(opened(&visits, device, &phone, as: "6"))
+        _ = visits.closed("6")
+        let piece = Data(count: Visits.keptBytes / 2 + 1)
+        _ = visits.voice(1, piece)
+        _ = visits.voice(2, piece)
+        _ = visits.opened("7", room: device.id.uuidString)
+        #expect(visits.heard("7", resume(first, last: 0)).last == .close("7"))
+        _ = visits.opened("8", room: device.id.uuidString)
+        let back = visits.heard("8", resume(first, last: 1))
+        #expect(back.count == 3 && back.last == .voice("8", bytes(2) + Data([0, 0, 0, 2]) + piece))
+    }
+
+    @Test func aResumeReplacesALinkTheMacHasNotSeenDrop() throws {
+        var visits = Visits(signIn: SignIn(origin: origin, site: site), version: "1.6.0", mac: "MacBook Pro")
+        var phone = SoftPasskey(site: site, origin: origin)
+        let device = try paired(&visits, phone)
+        let first = token(opened(&visits, device, &phone, as: "6"))
+        #expect(visits.heard("6", text(.init(.talk, on: true), number: 1)) == [.tookCharge, .hear("6", true), .talk(true)])
+        #expect(visits.tell(.init(.said, text: "One")) == [.send("6", told(.init(.said, text: "One"), 1))])
+        _ = visits.opened("7", room: device.id.uuidString)
+        let back = visits.heard("7", resume(first, last: 0))
+        var resumed = PhoneMessage(.resumed)
+        (resumed.token, resumed.last) = (token(back), 1)
+        #expect(back == [.close("6"), .talk(false), .trust("7"), .send("7", resumed), .send("7", told(.init(.said, text: "One"), 1))])
+        #expect(visits.closed("6").isEmpty && visits.visitor == device.id)
+        #expect(visits.heard("7", text(.init(.ask, text: "Hi"), number: 2)) == [.ask("Hi")])
+        _ = visits.opened("8", room: device.id.uuidString)
+        #expect(visits.heard("8", resume(first, last: 1)).last == .close("8"))
+        #expect(visits.heard("7", resume(token(back), last: 1)).last == .close("7"))
+    }
 }
+

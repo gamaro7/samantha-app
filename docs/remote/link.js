@@ -132,7 +132,7 @@ const Link = (() => {
       channel.binaryType = 'arraybuffer'
       channel.onmessage = event => typeof event.data === 'string' ? this.onText?.(event.data) : this.piece(new Uint8Array(event.data))
       channel.onclose = () => this.onClose?.()
-      connection.addEventListener('connectionstatechange', () => ['failed', 'closed'].includes(connection.connectionState) && this.onClose?.())
+      connection.addEventListener('connectionstatechange', () => ['disconnected', 'failed', 'closed'].includes(connection.connectionState) && this.onClose?.())
     }
 
     get open() { return this.channel.readyState === 'open' }

@@ -21,7 +21,7 @@ enum RemoteBench {
         defer { try? FileManager.default.removeItem(at: folder) }
         let sandbox = options.string("sandbox", "none")
         let helperFile = try sandboxed(built, as: sandbox, in: folder)
-        if options.string("page", "") == "true" { return try await page(helperFile, script: script, folder: folder, repo: repo, runs: options.int("runs", 3), shots: options.string("shots", "")) }
+        if options.string("page", "") == "true" { return try await page(helperFile, script: script, folder: folder, repo: repo, runs: options.int("runs", 3), drops: options.int("drops", 1), shots: options.string("shots", "")) }
         var failures = 0
         for round in (0..<options.int("runs", 3)).map({ $0 + 1 }) {
             let key = Data((0..<32).map { _ in UInt8.random(in: 0...255) })
@@ -58,7 +58,7 @@ enum RemoteBench {
     }
 
     @MainActor
-    private static func page(_ helperFile: URL, script: String, folder: URL, repo: URL, runs: Int, shots: String) async throws {
+    private static func page(_ helperFile: URL, script: String, folder: URL, repo: URL, runs: Int, drops: Int, shots: String) async throws {
         let port = 8_767, origin = "http://localhost:\(port)"
         let server = Process()
         server.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
@@ -90,9 +90,11 @@ enum RemoteBench {
             _ = try await phone.command("WebAuthn.enable", [:])
             _ = try await phone.command("WebAuthn.addVirtualAuthenticator", ["options": ["protocol": "ctap2", "ctap2Version": "ctap2_1", "transport": "internal", "hasResidentKey": true, "hasUserVerification": true, "isUserVerified": true, "automaticPresenceSimulation": true, "hasPrf": true]])
             var log: [String] = [], times: [String: Duration] = [:], step = Data(repeating: 9, count: 32), answered: (yes: Bool, faceID: Bool)?, changes: [String] = [], sound: (rate: Int, samples: [Float], afterOff: Int) = (0, [], 0), isTalking = false, played: [(id: Int, at: ContinuousClock.Instant)] = [], sentAt: [Int: ContinuousClock.Instant] = [:]
+            var link = "", trusts: [ContinuousClock.Instant] = [], asks: [String] = [], left = 0, awayShown: [String] = [], backs: [Duration] = []
             let clock = ContinuousClock(), start = clock.now
             func apply(_ effects: [Visits.Effect]) {
                 for effect in effects {
+                    if case .trust(let trusted) = effect { (link, trusts) = (trusted, trusts + [clock.now]) }
                     if let command = visits.command(for: effect, sealer: sealer) {
                         helper.send(command)
                         continue
@@ -116,6 +118,8 @@ enum RemoteBench {
                         ]
                         apply(visits.tell(settings) + visits.tell(visits.phones))
                     case .ask(let text):
+                        asks.append(text)
+                        guard asks.count == 1 else { break }
                         times["asked"] = start.duration(to: clock.now)
                         apply(visits.tell(.init(.said, text: "You said: \(text)", name: "her")))
                         step = Data(text.utf8)
@@ -135,6 +139,7 @@ enum RemoteBench {
                         if isTalking { sound.samples += samples } else { sound.afterOff += samples.count }
                     case .played(let id):
                         played.append((id, clock.now))
+                    case .left: left += 1
                     case .edit(let group, let fields):
                         times["changed"] = start.duration(to: clock.now)
                         changes.append("\(group): " + fields.sorted { $0.key < $1.key }.map { "\($0.key) to \($0.value)" }.joined(separator: ", "))
@@ -244,6 +249,21 @@ enum RemoteBench {
                 apply(visits.voice(6, Data("not a sound".utf8)))
                 try await when("[...document.querySelectorAll('.chat .step')].some(p => p.textContent.startsWith('This browser couldn’t play part of her voice: '))")
                 for _ in 0..<50 where played.count < 5 { try await Task.sleep(for: .milliseconds(100)) }
+                for drop in 1...drops {
+                    let dropped = clock.now, before = trusts.count
+                    helper.send(.init(close: link))
+                    try await when("document.getElementById('said')?.textContent === 'Reconnecting to Test Mac…'", seconds: 60)
+                    if drop == 1 { try await shoot("reconnecting") }
+                    apply(visits.tell(.init(.said, text: "While you were away \(drop)", name: "her")))
+                    _ = try await phone.evaluate("(() => { document.getElementById('words').value = 'Are you there? \(drop)'; document.getElementById('ask').requestSubmit(); return {} })()")
+                    try await when("[...document.querySelectorAll('.chat .her')].some(p => p.textContent === 'While you were away \(drop)')", seconds: 60)
+                    if trusts.count > before { backs.append(dropped.duration(to: trusts[before])) }
+                    for _ in 0..<100 where asks.count < drop + 1 { try await Task.sleep(for: .milliseconds(100)) }
+                }
+                apply(visits.tell(.init(.said, text: "Back", name: "her")))
+                try await when("[...document.querySelectorAll('.chat .her')].some(p => p.textContent === 'Back') && !document.getElementById('said')?.textContent.startsWith('Reconnecting')")
+                try await Task.sleep(for: .seconds(1))
+                awayShown = try await phone.evaluate("({lines: [...document.querySelectorAll('.chat .her')].map(p => p.textContent).filter(text => text.startsWith('While you were away'))})")["lines"] as? [String] ?? []
             } catch { log.append("\(error)") }
             let seconds = sound.rate > 0 ? Double(sound.samples.count) / Double(sound.rate) : 0, loudest = sound.samples.map(abs).max() ?? 0
             let heard = played.map(\.id), endedAt = Dictionary(played.map { ($0.id, $0.at) }) { first, _ in first }
@@ -253,8 +273,10 @@ enum RemoteBench {
                 && heard == [1, 2, 3, 5, 6] && firstStart.map { $0 < .milliseconds(500) } == true && heldExtra.map { $0 > .milliseconds(900) && $0 < .milliseconds(1_500) } == true
                 && log.first == "code \(phoneCode) from Chrome on Mac" && answered?.yes == true && answered?.faceID == true && visits.signIn.devices.count == 1
                 && changes == ["General/Chimes to Off", "Control/Ask before to Every action", "Control/Apps she never looks at to Mail", "Jarvis: Calls you to Tony, Voice to Lewis, British"]
+                && asks == ["Open Safari"] + (1...drops).map { "Are you there? \($0)" } && trusts.count == drops + 1 && left == 0
+                && awayShown == (1...drops).map { "While you were away \($0)" } && backs.count == drops
             if !passed { failures += 1 }
-            report("remote page round \(round)", passed, "\(log.joined(separator: "; ")), the page showed \(phoneCode); " + ["offered", "signed in", "asked", "answered", "changed"].map { "\($0) at \(times[$0].map(ms) ?? "never")" }.joined(separator: ", ") + "; Face ID answer \(answered.map { "yes \($0.yes), checked \($0.faceID)" } ?? "none"); changed \(changes.joined(separator: ", ")); sound \(String(format: "%.2f", seconds)) s at \(sound.rate) Hz, loudest \(String(format: "%.2f", loudest)), talk at \(times["talk"].map(ms) ?? "never"), first sound at \(times["sound"].map(ms) ?? "never"), \(sound.afterOff) samples after stopping; her voice played \(heard), the first piece began \(firstStart.map(ms) ?? "never") after sending, the third ended \(lastLate.map(ms) ?? "never") after its length, the silenced piece \(heard.contains(4) ? "finished" : "never finished"), the held piece ended \(heldExtra.map(ms) ?? "never") after its length, a broken piece \(heard.contains(6) ? "was shown as failed and reported" : "never reported")")
+            report("remote page round \(round)", passed, "\(log.joined(separator: "; ")), the page showed \(phoneCode); " + ["offered", "signed in", "asked", "answered", "changed"].map { "\($0) at \(times[$0].map(ms) ?? "never")" }.joined(separator: ", ") + "; Face ID answer \(answered.map { "yes \($0.yes), checked \($0.faceID)" } ?? "none"); changed \(changes.joined(separator: ", ")); sound \(String(format: "%.2f", seconds)) s at \(sound.rate) Hz, loudest \(String(format: "%.2f", loudest)), talk at \(times["talk"].map(ms) ?? "never"), first sound at \(times["sound"].map(ms) ?? "never"), \(sound.afterOff) samples after stopping; her voice played \(heard), the first piece began \(firstStart.map(ms) ?? "never") after sending, the third ended \(lastLate.map(ms) ?? "never") after its length, the silenced piece \(heard.contains(4) ? "finished" : "never finished"), the held piece ended \(heldExtra.map(ms) ?? "never") after its length, a broken piece \(heard.contains(6) ? "was shown as failed and reported" : "never reported"); after \(drops) dropped links the page was back \(backs.count) times, in \(backs.sorted().dropFirst(backs.count / 2).first.map(ms) ?? "never") at the median and \(backs.max().map(ms) ?? "never") at the slowest; of the lines said while away, \(awayShown.count) were shown, \(Set(awayShown).count) different and in order \(awayShown == awayShown.sorted { $0.localizedStandardCompare($1) == .orderedAscending }); \(asks.count - 1) requests asked while away were heard, \(Set(asks).count - 1) different; the visit ended \(left) times")
         }
         report("remote page", failures == 0, "\(failures) rounds failed")
     }
