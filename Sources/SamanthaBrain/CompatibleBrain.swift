@@ -99,8 +99,8 @@ struct CompatibleBrain: Brain {
 
     func body(_ asked: TurnInput) -> [String: Any] {
         let isSmart = isSmart || asked.isSmart, model = isSmart ? server.smart : server.fast
-        let longest = isSmart ? 16_384 : 2_048
-        let input = server.context.map { asked.fitting(into: $0 - longest) } ?? asked
+        let (input, longest) = server.context.map { asked.fitting(into: $0, replying: isSmart ? 16_384 : 2_048, atLeast: isSmart ? 8_192 : 2_048) }
+            ?? (asked, isSmart ? 16_384 : 2_048)
         var messages: [[String: Any]] = [["role": server.dialect == .openAI ? "developer" : "system", "content": input.instructions]]
         let turns = Tools.turns(input)
         for (index, turn) in turns.enumerated() {
@@ -180,15 +180,52 @@ struct CompatibleBrain: Brain {
 }
 
 extension TurnInput {
-    func fitting(into tokens: Int) -> TurnInput {
-        func cost(_ text: String) -> Int { text.utf8.count / 2 + 6 }
-        let tools = tools.flatMap { try? JSONSerialization.data(withJSONObject: Tools.openAI($0)) }?.count ?? 0
-        let room = tokens - cost(instructions) - cost(text) - tools / 2 - (screenshot == nil ? 0 : 2_000)
-        var fitted = self, used = history.reduce(0) { $0 + cost($1.text) }
+    func fitting(into context: Int, replying longest: Int, atLeast least: Int) -> (TurnInput, Int) {
+        func cost(_ text: String) -> Int { Self.tokens(in: text) + 12 }
+        let tools = tools.flatMap { try? JSONSerialization.data(withJSONObject: Tools.openAI($0)) }.map { Self.tokens(in: String(decoding: $0, as: UTF8.self)) } ?? 0
+        let fixed = cost(instructions) + tools + (screenshot == nil ? 0 : 2_000), room = context - least
+        var fitted = self, used = fixed + cost(text) + history.reduce(0) { $0 + cost($1.text) }
         while used > room, fitted.history.count >= 2 {
             used -= cost(fitted.history[0].text) + cost(fitted.history[1].text)
             fitted.history.removeFirst(2)
         }
-        return fitted
+        if used > room {
+            fitted.text = Self.cut(text, toTokens: room - fixed - 12 - fitted.history.reduce(0) { $0 + cost($1.text) })
+            used = fixed + cost(fitted.text) + fitted.history.reduce(0) { $0 + cost($1.text) }
+        }
+        return (fitted, min(longest, context - used))
     }
+
+    static func tokens(in text: String) -> Int {
+        let scalars = Array(text.unicodeScalars), joinsTheNext = Set("|\"'(-#[{<".unicodeScalars)
+        var count = 0, letters = 0
+        for (index, scalar) in scalars.enumerated() {
+            if scalar.isASCIILetter {
+                letters += 1
+                continue
+            }
+            count += (letters + 3) / 4
+            letters = 0
+            if scalar == " " {
+                let next = index + 1 < scalars.count ? scalars[index + 1] : nil
+                count += next.map { $0.isASCIILetter || joinsTheNext.contains($0) } == true ? 0 : 1
+            } else {
+                count += scalar.value > 0xFFFF ? 2 : 1
+            }
+        }
+        return (count + (letters + 3) / 4) * 11 / 10
+    }
+
+    static func cut(_ text: String, toTokens budget: Int) -> String {
+        var kept = text.count, cut = text
+        while kept > 0, case let size = tokens(in: cut), size > budget {
+            kept = min(kept - 1, kept * max(budget, 0) / size)
+            cut = text.prefix(kept / 2) + "\n…\n" + text.suffix(kept / 2)
+        }
+        return cut
+    }
+}
+
+private extension Unicode.Scalar {
+    var isASCIILetter: Bool { ("a"..."z").contains(self) || ("A"..."Z").contains(self) }
 }

@@ -86,12 +86,31 @@ private func trial(_ reply: FakeServer.Reply) async -> LocalTrial.Problem? {
     @Test func aRequestToALocalModelDropsItsOldestExchangesToFit() {
         let history = (0..<400).flatMap { [TurnInput.Message(.user, "asked \($0) " + String(repeating: "a", count: 300)), .init(.assistant, "say \"answered \($0)\"")] }
         let input = TurnInput(instructions: "rules", history: history, text: "now", screenshot: .init(jpeg: Data([1])), isSmart: true, tools: .mac)
-        let fitted = input.fitting(into: 32_768 - 16_384)
+        let (fitted, reply) = input.fitting(into: 32_768, replying: 16_384, atLeast: 8_192)
         #expect(fitted.history.count < history.count && fitted.history.first?.text.hasPrefix("asked ") == true && fitted.history.last == history.last)
-        #expect(fitted.history.reduce(0) { $0 + $1.text.utf8.count } / 2 < 16_384 && input.fitting(into: 1_000_000).history.count == history.count)
-        func sent(_ server: CompatibleBrain.Server, _ input: TurnInput) -> Int { (CompatibleBrain(server, key: nil).body(input)["messages"] as? [Any])?.count ?? 0 }
-        #expect(sent(.local(LocalModel(name: "seeing:9b", context: 32_768)), input) == sent(.deepSeek, fitted))
-        #expect(sent(.local(model), input) == sent(.deepSeek, fitted) && sent(.deepSeek, input) > sent(.deepSeek, fitted))
+        #expect(reply >= 8_192 && reply <= 16_384 && fitted.text == "now")
+        let (all, fullReply) = input.fitting(into: 1_000_000, replying: 16_384, atLeast: 8_192)
+        #expect(all.history.count == history.count && fullReply == 16_384)
+        func sent(_ server: CompatibleBrain.Server, _ input: TurnInput) -> [String: Any] { CompatibleBrain(server, key: nil).body(input) }
+        let local = sent(.local(LocalModel(name: "seeing:9b", context: 32_768)), input)
+        #expect((local["messages"] as? [Any])?.count == (sent(.deepSeek, fitted)["messages"] as? [Any])?.count && local["max_tokens"] as? Int == reply)
+        #expect((sent(.local(model), input)["messages"] as? [Any])?.count == (local["messages"] as? [Any])?.count)
+        #expect(sent(.deepSeek, input)["max_tokens"] as? Int == 16_384)
+    }
+
+    @Test func aTurnTooLongForTheModelLosesItsMiddle() {
+        let text = "Now\n12:00\n\nResults\n" + String(repeating: "#12 cell \"B17\" = \"1,284.50\"\n", count: 3_000) + "\nUser said\n\"add the totals\""
+        let (fitted, reply) = TurnInput(instructions: "rules", text: text, tools: .mac).fitting(into: 32_768, replying: 2_048, atLeast: 2_048)
+        #expect(fitted.text.hasPrefix("Now\n12:00") && fitted.text.hasSuffix("User said\n\"add the totals\"") && fitted.text.contains("\n…\n"))
+        #expect(fitted.text.utf8.count < text.utf8.count && reply == 2_048)
+        #expect(TurnInput.cut("short", toTokens: 100) == "short" && TurnInput.cut(text, toTokens: 0) == "\n…\n")
+    }
+
+    @Test func numbersCountAsManyTokensAsTheyTake() {
+        #expect(TurnInput.tokens(in: "Row 17: 1,284.50 | hello world") >= 17)
+        let prose = String(repeating: "The meeting is tomorrow afternoon. ", count: 100)
+        #expect(TurnInput.tokens(in: prose) < prose.utf8.count / 3)
+        #expect(TurnInput.tokens(in: "🎉🎉") >= 4)
     }
 
     @Test func aLocalModelGetsItsOwnWordsAndNoKey() throws {

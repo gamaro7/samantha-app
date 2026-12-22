@@ -158,6 +158,7 @@ do {
     case "tabs": EndToEnd.start { try await TabBench.run(options) }
     case "gliding": EndToEnd.start { try await GlideBench.run(options) }
     case "requests": try RequestsBench.run(options)
+    case "fitting": try await FittingBench.run(options)
     case "watch": EndToEnd.start { try await WatchBench.run(options) }
     case "read": EndToEnd.start { try await ReadBench.run(options) }
     case "watch-traces": try await WatchTraceBench.run(options)

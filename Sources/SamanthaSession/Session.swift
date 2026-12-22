@@ -1298,11 +1298,13 @@ public actor Session {
     }
 }
 
-struct Memory: Sendable {
-    static let characters = 160_000
-    private(set) var messages: [TurnInput.Message] = []
+public struct Memory: Sendable {
+    public static let characters = 160_000
+    public private(set) var messages: [TurnInput.Message] = []
 
-    mutating func add(asked: String, answered: String, replacingTheSame: Bool = false) {
+    public init() {}
+
+    public mutating func add(asked: String, answered: String, replacingTheSame: Bool = false) {
         if replacingTheSame, messages.last?.text == answered { messages.removeLast(2) }
         messages += [.init(.user, asked), .init(.assistant, answered)]
         var size = messages.reduce(0) { $0 + $1.text.count }
