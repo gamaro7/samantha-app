@@ -666,7 +666,7 @@ public actor Session {
         let mayBeHers = !byHand && place == .mac && isOverheard, hers = reply?.spoken ?? ""
         let tellsHerToGoOn = SpokenControl.parse(text, active: status.profile, all: profiles) == .carryOn
         switch tellsHerToGoOn ? true : status.question.map({ $0.answer(text) }) ?? Question.answer(text) {
-        case true?: if byHand || !mayBeHers && status.question?.needsHand == false { answer(true) }
+        case true?: if byHand || !mayBeHers && (place == .phone ? status.question?.needsFaceID : status.question?.needsHand) == false { answer(true) }
         case false?: answer(false)
         case nil where mayBeHers && (EchoCheck.isEcho(heard: text, of: hers) || Set(words).isSubset(of: Words.normalized(hers))): return
         case nil:

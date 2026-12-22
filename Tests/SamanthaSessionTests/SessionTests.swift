@@ -1270,6 +1270,28 @@ private struct Stage {
         #expect(await stage.log.status?.state == .needsYou)
     }
 
+    @Test func fromThePhoneACommandNeedsFaceIDNotJustAYes() async {
+        for way in ["said", "typed", "tapped", "Face ID"] {
+            let stage = Stage(), hands = stage.hands
+            await hands.will(.question(Question(about: .run("ls ~/Downloads"), .command, ActionContext(.ai, said: "List my downloads", app: "Finder"))) {
+                await hands.add("ran")
+                return .done
+            })
+            await stage.session.listen()
+            await stage.hear("Click send.")
+            await stage.until("a question") { await stage.log.questions == ["Run this command?"] }
+            switch way {
+            case "said":
+                await stage.session.heard(.started, from: .phone)
+                await stage.session.heard(.finished("Yes, run it", lastSound: .now), from: .phone)
+            case "typed": await stage.session.fromPhone("Yes, run it")
+            default: await stage.session.answerFromPhone(true, to: await stage.log.status?.questions ?? 0, faceID: way == "Face ID")
+            }
+            if way == "Face ID" { await stage.state(.listening) } else { try? await Task.sleep(for: .milliseconds(50)) }
+            #expect(await stage.hands.done == (way == "Face ID" ? ["ran"] : []), "\(way)")
+        }
+    }
+
     @Test func everythingElseMeansNo() async {
         for text in ["No.", "Stop.", "Don't send it.", "Never mind."] {
             let stage = await asking(false)
