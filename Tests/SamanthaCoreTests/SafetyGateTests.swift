@@ -566,6 +566,34 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect(!Action.settings(.control).changes)
     }
 
+    @Test func permissionsChangeOnlyAtTheMac() {
+        var c = context(.ai, "Turn on screen recording in your permissions", app: "Samantha", on: Target("switch", "Screen recording"))
+        (c.isOwn, c.window) = (true, "Permissions")
+        #expect(gate.decide(.press(control: 1), c) == .allow)
+        c.place = .phone
+        #expect(gate.decide(.press(control: 1), c) == .refuse("that can only be changed at the Mac"))
+        #expect(press(button("Open System Settings"), c) == .refuse("that can only be changed at the Mac"))
+        #expect(press(Target("row", "Privacy"), c) == .allow)
+        #expect(gate.decide(.settings(.permissions), c) == .allow)
+        c.window = "Control"
+        c.target = Target("switch", "Screen recording")
+        #expect(gate.decide(.press(control: 1), c) == .allow)
+    }
+
+    @Test func fromThePhoneTheWorstAndCommandsNeedFaceID() {
+        let phone: ActionContext = {
+            var c = context(.ai, "Tidy my downloads", app: "Finder", on: button("Delete"))
+            c.place = .phone
+            return c
+        }()
+        #expect(Question(about: .press(control: 1), .erase, phone).needsFaceID)
+        #expect(Question(about: .press(control: 1), .pay, phone).needsFaceID)
+        #expect(Question(about: .run("rm -rf ~/Downloads/old"), .command, phone).needsFaceID)
+        #expect(!Question(about: .press(control: 1), .quit, phone).needsFaceID)
+        #expect(!Question(about: .press(control: 1), .unclear, phone).needsFaceID)
+        #expect(Question("Really?", yes: "Yes", no: "No", needsHand: true).needsFaceID)
+    }
+
     @Test func aDocumentInTheDockOpensWithOneClick() {
         var c = context(.ai, "Open Safari", app: "Dock", on: Target("dock item", "Cleaner", isWeb: false))
         c.opening = Opening(file: URL(filePath: "/nothing/Cleaner.command"))

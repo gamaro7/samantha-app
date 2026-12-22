@@ -1192,6 +1192,41 @@ private struct Stage {
         #expect(await stage.hands.done.count == 1)
     }
 
+    @Test func fromThePhoneOnlyFaceIDSaysYesToTheWorst() async {
+        let stage = await asking(true)
+        let question = await stage.log.status?.questions ?? 0
+        await stage.session.fromPhone("Yes, do it")
+        await stage.session.answerFromPhone(true, to: question, faceID: false)
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(await stage.hands.done.isEmpty)
+        #expect(await stage.log.status?.state == .needsYou)
+        await stage.session.answerFromPhone(true, to: question, faceID: true)
+        await stage.state(.listening)
+        #expect(await stage.hands.done == ["did it"])
+    }
+
+    @Test func fromThePhoneATapOrAYesIsEnoughForMostThings() async {
+        for way in ["tap", "words"] {
+            let stage = await asking(false)
+            if way == "tap" {
+                await stage.session.answerFromPhone(true, to: await stage.log.status?.questions ?? 0, faceID: false)
+            } else {
+                await stage.session.fromPhone("Yes, please.")
+            }
+            await stage.state(.listening)
+            #expect(await stage.hands.done == ["did it"], "\(way)")
+        }
+    }
+
+    @Test func aRequestSaysWhereItCameFrom() async {
+        let stage = Stage(["press #1", #"done "Said hello.""#, "press #1", #"done "Said hello again.""#])
+        await stage.session.fromPhone("Use the button on this page that greets me")
+        await stage.until("the first answer") { await stage.mouth.sentences == ["Said hello."] }
+        await stage.session.typed("Use the button on this page that greets me")
+        await stage.until("the second answer") { await stage.mouth.sentences.last == "Said hello again." }
+        #expect(await stage.hands.requests.map(\.place) == [.phone, .mac])
+    }
+
     @Test func everythingElseMeansNo() async {
         for text in ["No.", "Stop.", "Don't send it.", "Never mind."] {
             let stage = await asking(false)

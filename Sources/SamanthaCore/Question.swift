@@ -22,6 +22,9 @@ public struct Question: Hashable, Sendable {
     public let isMessage: Bool
     let window: String
     private(set) var step = ""
+    private(set) var isCommand = false
+
+    public var needsFaceID: Bool { needsHand || isCommand }
 
     public init(_ text: String, detail: String? = nil, yes: String, no: String, needsHand: Bool = false, isMessage: Bool = false, window: String = "") {
         (self.text, self.detail, self.yes, self.no, self.needsHand, self.isMessage, self.window) = (text, detail, yes, no, needsHand, isMessage, window)
@@ -38,8 +41,13 @@ public struct Question: Hashable, Sendable {
     }
 
     public init(about action: Action, _ risk: Risk, _ c: ActionContext) {
+        self.init(asked: action, risk, c)
+        isCommand = risk == .command
+    }
+
+    private init(asked action: Action, _ risk: Risk, _ c: ActionContext) {
         if case .key(let combo) = action, !c.edits(with: combo), case .item(let path) = c.keyMenu {
-            self.init(about: .menu(path), risk, c)
+            self.init(asked: .menu(path), risk, c)
             step = String(action.line.prefix { $0 != " " })
             return
         }

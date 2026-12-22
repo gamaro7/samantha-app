@@ -547,7 +547,7 @@ public actor Computer: Hands {
 
     private func plain(_ app: App, _ request: Request) -> ActionContext {
         var context = ActionContext(request.origin, said: request.said, app: app.name)
-        context.isOwn = app.isSamantha
+        (context.isOwn, context.place) = (app.isSamantha, request.words.place)
         return context
     }
 
@@ -725,7 +725,7 @@ public actor Computer: Hands {
         let window = reading.window ?? window(of: app), title = window?.label ?? ""
         let page = app.isBrowser && !reading.tree.hasPage ? window?.firstPage : nil
         var context = ActionContext(request.origin, said: request.said, app: app.name, isBrowser: app.isBrowser, window: title, page: page, tree: reading.tree)
-        context.isOwn = app.isSamantha
+        (context.isOwn, context.place) = (app.isSamantha, request.words.place)
         if !app.isBrowser {
             let isEdited = window?.element(kAXCloseButtonAttribute)?.bool(kAXEditedAttribute) ?? window?.bool(kAXEditedAttribute)
             context.hasUnsavedWork = title.hasPrefix("●") ? true : isEdited

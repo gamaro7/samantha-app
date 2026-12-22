@@ -13,6 +13,7 @@ public struct SafetyGate: Sendable {
 
     public func decide(_ action: Action, _ c: ActionContext) -> Decision {
         if let only = rules.onlyApp, action.acts, !isIn(only, action, c) { return .refuse("Settings only let me work in \(only)") }
+        if c.place == .phone, c.isOwn, c.window == SettingsPane.permissions.rawValue, action.changes, acted(action, c).map(Self.isMoving) != true { return .refuse("that can only be changed at the Mac") }
         let decision = judge(action, c)
         if case .ask(let risk) = decision, c.origin == .ai, !rules.asksEveryTime, !(risk == .send && c.sentBefore), !c.isOwn || isWanted(action, c), isAskedFor(risk, action, c) { return .allow }
         guard decision == .allow, rules.asksEveryTime || c.isOwn && !isWanted(action, c), c.origin == .ai, action.changes else { return decision }
@@ -23,10 +24,16 @@ public struct SafetyGate: Sendable {
     private static let moving: Set<String> = ["row", "cell", "list item", "tab", "link", "heading", "disclosure triangle", "pop-up button", "menu button", "menu", "scroll bar"]
 
     private func isWanted(_ action: Action, _ c: ActionContext) -> Bool {
-        let acted: (role: String, label: String)? = if case .menu(let path) = action { path.last.map { ("menu item", $0) } } else { c.named(by: action).map { ($0.role, $0.label) } }
-        guard let acted else { return false }
-        if Self.moving.contains(acted.role) || acted.label.hasSuffix("…") || acted.label.hasSuffix("...") { return true }
-        return !RequestKind.onlyAsks(c.said) && RequestKind.names(acted.label, in: c.said.replacing(Self.quotes, with: ""))
+        guard let acted = acted(action, c) else { return false }
+        return Self.isMoving(acted) || !RequestKind.onlyAsks(c.said) && RequestKind.names(acted.label, in: c.said.replacing(Self.quotes, with: ""))
+    }
+
+    private func acted(_ action: Action, _ c: ActionContext) -> (role: String, label: String)? {
+        if case .menu(let path) = action { path.last.map { ("menu item", $0) } } else { c.named(by: action).map { ($0.role, $0.label) } }
+    }
+
+    private static func isMoving(_ acted: (role: String, label: String)) -> Bool {
+        moving.contains(acted.role) || acted.label.hasSuffix("…") || acted.label.hasSuffix("...")
     }
 
     private func isAskedFor(_ risk: Risk, _ action: Action, _ c: ActionContext) -> Bool {

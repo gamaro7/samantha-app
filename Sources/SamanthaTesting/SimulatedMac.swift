@@ -155,7 +155,7 @@ public actor SimulatedMac: Hands {
         let focus = world.focus.flatMap { parts.firstIndex(of: $0) }.flatMap { target($0 + 1) }
         var context = ActionContext(origin, said: request.order, app: world.front)
         context.window = snapshot.window
-        context.isOwn = world.front == "Samantha"
+        (context.isOwn, context.place) = (world.front == "Samantha", request.place)
         context.recipients = world.recipients(in: world.front)
         context.focus = focus
         context.hasCopied = copied == request.id

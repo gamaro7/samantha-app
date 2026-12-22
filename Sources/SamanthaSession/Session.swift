@@ -207,12 +207,21 @@ public actor Session {
 
     public func finishTalking() async { await ears.finishNow() }
 
-    public func typed(_ text: String) async {
+    public func typed(_ text: String) async { await typed(text, from: .mac) }
+
+    public func fromPhone(_ text: String) async { await typed(text, from: .phone) }
+
+    public func answerFromPhone(_ yes: Bool, to question: Int, faceID: Bool) {
+        guard !yes || faceID || status.question?.needsFaceID == false else { return }
+        answer(yes, to: question)
+    }
+
+    private func typed(_ text: String, from place: UserRequest.Place) async {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
-        if waiting != nil { return await answered(text, byHand: true) }
+        if waiting != nil { return await answered(text, byHand: place == .mac, from: place) }
         if !isBusy { await wake() }
-        await take(text, isTyped: true, isForHer: true)
+        await take(text, isTyped: true, isForHer: true, from: place)
     }
 
     public func stop() async {
@@ -394,7 +403,7 @@ public actor Session {
         }
     }
 
-    private func take(_ text: String, isTyped: Bool = false, isForHer: Bool) async {
+    private func take(_ text: String, isTyped: Bool = false, isForHer: Bool, from place: UserRequest.Place = .mac) async {
         let isAnswer = answers(text)
         status.notice = nil
         status.heard = LiveText(final: text)
@@ -419,14 +428,14 @@ public actor Session {
         if let command = InstantCommand.parse(words).flatMap({ $0.resolved(after: lastDone) }) {
             await endReply()
             let saying = isAnswer || Secret.isMentioned(in: words) ? Secret.notKept : words.prefix(1).uppercased() + words.dropFirst()
-            return await act(command, UserRequest(text), saying: saying, isTyped: isTyped, isAnswer: isAnswer)
+            return await act(command, UserRequest(text, from: place), saying: saying, isTyped: isTyped, isAnswer: isAnswer)
         }
         if held != nil, let goesOn = Question.answer(text) {
             if goesOn { return await carryOn() }
             letGo()
             return await rest()
         }
-        await ask(words.isEmpty ? text : words, isTyped: isTyped, isAnswer: isAnswer)
+        await ask(words.isEmpty ? text : words, isTyped: isTyped, isAnswer: isAnswer, from: place)
     }
 
     private enum Ending: Equatable {
@@ -504,7 +513,7 @@ public actor Session {
     private func handOver(_ request: UserRequest, _ id: Int, isTyped: Bool, isAnswer: Bool) async {
         guard id == acts else { return }
         acting = nil
-        await ask(request.said, isTyped: isTyped, isAnswer: isAnswer)
+        await ask(request.said, isTyped: isTyped, isAnswer: isAnswer, from: request.place)
     }
 
     private func acted(_ ending: Ending, _ id: Int) async {
@@ -640,11 +649,11 @@ public actor Session {
         await start(work)
     }
 
-    private func answered(_ text: String, byHand: Bool) async {
+    private func answered(_ text: String, byHand: Bool, from place: UserRequest.Place = .mac) async {
         let text = WakePhrase(status.profile).withoutName(text)
         let words = Words.normalized(text)
         guard !words.isEmpty else { return }
-        let mayBeHers = !byHand && isOverheard, hers = reply?.spoken ?? ""
+        let mayBeHers = !byHand && place == .mac && isOverheard, hers = reply?.spoken ?? ""
         let tellsHerToGoOn = SpokenControl.parse(text, active: status.profile, all: profiles) == .carryOn
         switch tellsHerToGoOn ? true : status.question.map({ $0.answer(text) }) ?? Question.answer(text) {
         case true?: if byHand || !mayBeHers && status.question?.needsHand == false { answer(true) }
@@ -656,7 +665,7 @@ public actor Session {
                 self.work?.endings[step] = Self.ended(work.steps[step], .declined)
             }
             answer(false)
-            await take(text, isTyped: byHand, isForHer: true)
+            await take(text, isTyped: byHand || place == .phone, isForHer: true, from: place)
         }
     }
 
@@ -765,10 +774,10 @@ public actor Session {
         Task { [brain] in try? await brain.prepare(instructions: instructions, tools: tools) }
     }
 
-    private func ask(_ text: String, isTyped: Bool, isAnswer: Bool) async {
-        var next = Work(request: UserRequest(text), limits: limits)
+    private func ask(_ text: String, isTyped: Bool, isAnswer: Bool, from place: UserRequest.Place = .mac) async {
+        var next = Work(request: UserRequest(text, from: place), limits: limits)
         if let work, work.news.isEmpty, !isTyped, status.state == .thinking, reply?.heard.isEmpty == true, work.steps.isEmpty {
-            next.request = UserRequest(work.request.said + " " + text)
+            next.request = UserRequest(work.request.said + " " + text, from: place)
             next.isSecret = work.isSecret
         } else if var work = work ?? held?.work, work.news.isEmpty, let addition = RequestKind.addition(text) ?? (Question.agrees(text) ? text : nil) {
             work.request.add(addition, isExtra: true)
