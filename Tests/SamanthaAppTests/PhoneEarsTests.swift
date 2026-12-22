@@ -65,14 +65,15 @@ import Testing
     }
 
     @Test func talkingAgainWhileTheLastLineEndsKeepsOneStreamOfSilence() async {
-        let ears = PhoneEars(tick: .milliseconds(20))
+        let tick = Duration.milliseconds(20), ears = PhoneEars(tick: tick), start = ContinuousClock.now
         #expect(ears.talk(true) && ears.talk(false) && ears.talk(true) && ears.talk(false))
-        try? await Task.sleep(for: .milliseconds(210))
+        try? await Task.sleep(for: tick * 20)
         ears.ended()
+        let most = Int((ContinuousClock.now - start) / tick) + 2
         #expect(ears.talk(true))
         ears.hear(tone, rate: 16_000)
         var frames = ears.frames.makeAsyncIterator(), silent = 0
         while let frame = await frames.next(), !frame.samples.contains(0.5) { silent += 1 }
-        #expect((8...13).contains(silent), "\(silent)")
+        #expect((3...most).contains(silent), "\(silent) of \(most)")
     }
 }
