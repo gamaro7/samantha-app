@@ -39,10 +39,18 @@ enum RemoteBench {
             let result = try await phone.evaluate("phone.run()")
             let flood = try await phone.evaluate("phone.flood(200)")
             let after = try await phone.evaluate("phone.dialAgain()")
+            helper.send(.init(listen: []))
+            try await helper.next { $0.listening == [] }
+            let late = Task {
+                try await Task.sleep(for: .seconds(5))
+                helper.send(.init(listen: [.init(room: "test", key: key)]))
+            }
+            let early = try await phone.evaluate("phone.dialAgain()")
+            try await late.value
             try await Task.sleep(for: .seconds(1))
             helper.send(.init(status: true))
             let status = try await helper.next { $0.status != nil }.status
-            let passed = result["connected"] as? Bool == true && after["connected"] as? Bool == true && result["strangerClosed"] as? Bool == true
+            let passed = result["connected"] as? Bool == true && after["connected"] as? Bool == true && early["connected"] as? Bool == true && result["strangerClosed"] as? Bool == true
             if !passed { failures += 1 }
             report("remote round \(round)", passed, """
                 sandbox \(sandbox), \(services) of 2 services in \(ms(joined)); \
@@ -50,7 +58,8 @@ enum RemoteBench {
                 a \(result["pictureSize"] ?? "-") byte picture in \(result["pictureMs"] ?? "-") ms; \
                 a link that never signed in closed after \(result["strangerMs"] ?? "-") ms; \
                 \(flood["sent"] ?? "-") offers with another key, helper refused \(status?.refused ?? -1); \
-                then connected again in \(after["connectMs"] ?? "-") ms
+                then connected again in \(after["connectMs"] ?? "-") ms, \
+                and in \(early["connectMs"] ?? "-") ms when it called 5 s before the Mac listened
                 """)
         }
         if options.int("idle", 0) > 0 { try await idle(helperFile, script: script, seconds: options.int("idle", 0)) }
@@ -87,8 +96,7 @@ enum RemoteBench {
             _ = try await helper.services(atLeast: 1, seconds: 15)
             let phone = try await ChromePhone(page: nil, address: "\(origin)/remote/#pair=\(secret.base64URL)", folder: folder.appending(path: "page-\(round)"), microphone: voice)
             defer { phone.stop() }
-            _ = try await phone.command("WebAuthn.enable", [:])
-            _ = try await phone.command("WebAuthn.addVirtualAuthenticator", ["options": ["protocol": "ctap2", "ctap2Version": "ctap2_1", "transport": "internal", "hasResidentKey": true, "hasUserVerification": true, "isUserVerified": true, "automaticPresenceSimulation": true, "hasPrf": true]])
+            try await phone.addPasskeys()
             var log: [String] = [], times: [String: Duration] = [:], step = Data(repeating: 9, count: 32), answered: (yes: Bool, faceID: Bool)?, changes: [String] = [], sound: (rate: Int, samples: [Float], afterOff: Int) = (0, [], 0), isTalking = false, played: [(id: Int, at: ContinuousClock.Instant)] = [], sentAt: [Int: ContinuousClock.Instant] = [:]
             var link = "", trusts: [ContinuousClock.Instant] = [], asks: [String] = [], unlocks: [Bool] = [], left = 0, awayShown: [String] = [], backs: [Duration] = []
             let clock = ContinuousClock(), start = clock.now
@@ -155,95 +163,74 @@ enum RemoteBench {
                 }
             }
             defer { pump.cancel() }
-            func when(_ test: String, seconds: Int = 30) async throws {
-                for _ in 0..<(seconds * 10) {
-                    if try await phone.evaluate("(() => ({ok: !!(\(test))}))()")["ok"] as? Bool == true { return }
-                    try await Task.sleep(for: .milliseconds(100))
-                }
-                throw BenchError("the page never showed \(test): \(try await phone.evaluate("({text: document.body.innerText.slice(0, 300)})")["text"] ?? "")")
-            }
-            func shoot(_ name: String) async throws {
-                guard !shots.isEmpty else { return }
-                _ = try await phone.command("Emulation.setDeviceMetricsOverride", ["width": 390, "height": 844, "deviceScaleFactor": 2, "mobile": true])
-                _ = try await phone.command("Emulation.setEmulatedMedia", ["features": [["name": "prefers-color-scheme", "value": round % 2 == 0 ? "dark" : "light"]]])
-                try await Task.sleep(for: .milliseconds(500))
-                let shot = try await phone.command("Page.captureScreenshot", ["format": "png"])
-                if let data = (shot["data"] as? String).flatMap({ Data(base64Encoded: $0) }) { try data.write(to: URL(fileURLWithPath: shots).appending(path: "\(name)-\(round).png")) }
-            }
-            func click(_ selector: String) async throws {
-                try await when("document.querySelector('\(selector)')")
-                let box = try await phone.evaluate("(() => { const e = document.querySelector('\(selector)'); e.scrollIntoView({block: 'center'}); const r = e.getBoundingClientRect(); return {x: r.x + r.width / 2, y: r.y + r.height / 2} })()")
-                for type in ["mousePressed", "mouseReleased"] {
-                    _ = try await phone.command("Input.dispatchMouseEvent", ["type": type, "x": box["x"] ?? 0, "y": box["y"] ?? 0, "button": "left", "clickCount": 1])
-                }
-            }
+            func shoot(_ name: String) async throws { try await phone.shoot("\(name)-\(round)", to: shots, isDark: round % 2 == 0) }
             var phoneCode = ""
             do {
-                try await when("document.getElementById('make')")
+                try await phone.when("document.getElementById('make')")
                 _ = try await phone.evaluate("(() => { document.getElementById('make').click(); return {} })()")
-                try await when("document.querySelector('.big')")
+                try await phone.when("document.querySelector('.big')")
                 phoneCode = try await phone.evaluate("({code: document.querySelector('.big').textContent})")["code"] as? String ?? ""
                 if round == 1 {
                     try await Task.sleep(for: .seconds(Relay.signInTime + 2))
-                    try await when("document.querySelector('.big')?.textContent === '\(phoneCode)'", seconds: 1)
+                    try await phone.when("document.querySelector('.big')?.textContent === '\(phoneCode)'", seconds: 1)
                 }
                 apply(visits.pair(sealer: sealer))
-                try await when("document.getElementById('go')")
+                try await phone.when("document.getElementById('go')")
                 _ = try await phone.evaluate("(() => { document.getElementById('go').click(); return {} })()")
-                try await when("document.getElementById('words')")
+                try await phone.when("document.getElementById('words')")
                 apply(visits.askToUnlock("Samantha can unlock it and work under the cover."))
-                try await when("document.querySelector('#locked #unlock')")
+                try await phone.when("document.querySelector('#locked #unlock')")
                 try await shoot("locked")
-                try await click("#unlock")
+                try await phone.click("#unlock")
                 for _ in 0..<100 where unlocks.isEmpty { try await Task.sleep(for: .milliseconds(100)) }
                 apply(visits.tell(.init(.locked, on: false)))
-                try await when("!document.getElementById('locked')")
+                try await phone.when("!document.getElementById('locked')")
                 _ = try await phone.evaluate("(() => { document.getElementById('words').value = 'Open Safari'; document.getElementById('ask').requestSubmit(); return {} })()")
-                try await when("[...document.querySelectorAll('.chat .her')].some(p => p.textContent === 'You said: Open Safari')")
-                try await when("document.getElementById('yes')?.textContent === 'Delete' && document.getElementById('no')?.textContent === 'Keep it' && document.querySelector('.card q')?.textContent === 'From Documents, with its 3 versions'")
+                try await phone.when("[...document.querySelectorAll('.chat .her')].some(p => p.textContent === 'You said: Open Safari')")
+                try await phone.when("document.getElementById('yes')?.textContent === 'Delete' && document.getElementById('no')?.textContent === 'Keep it' && document.querySelector('.card q')?.textContent === 'From Documents, with its 3 versions'")
                 try await Task.sleep(for: .milliseconds(700))
                 try await shoot("talk")
                 _ = try await phone.evaluate("(() => { document.getElementById('yes').click(); return {} })()")
                 for _ in 0..<100 where answered == nil { try await Task.sleep(for: .milliseconds(100)) }
-                try await click("#gear")
+                try await phone.click("#gear")
                 try await shoot("settings")
-                try await click("[data-pane=General]")
-                try await click("[data-id=\"General/Chimes\"]")
+                try await phone.click("[data-pane=General]")
+                try await phone.click("[data-id=\"General/Chimes\"]")
                 for _ in 0..<100 where changes.count < 1 { try await Task.sleep(for: .milliseconds(100)) }
-                try await click("#back")
-                try await click("[data-pane=Control]")
-                try await when("document.querySelector('[data-id=\"Control/Ask before\"]')")
+                try await phone.click("#back")
+                try await phone.click("[data-pane=Control]")
+                try await phone.when("document.querySelector('[data-id=\"Control/Ask before\"]')")
                 _ = try await phone.evaluate("(() => { const s = document.querySelector('[data-id=\"Control/Ask before\"]'); s.value = 'Every action'; s.dispatchEvent(new Event('change')); return {} })()")
                 for _ in 0..<100 where changes.count < 2 { try await Task.sleep(for: .milliseconds(100)) }
                 _ = try await phone.evaluate("(() => { window.confirm = () => true; document.querySelector('[data-item=Mail]').click(); return {} })()")
                 for _ in 0..<100 where changes.count < 3 { try await Task.sleep(for: .milliseconds(100)) }
                 try await shoot("control")
-                try await click("#back")
-                try await click("[data-pane=Profiles]")
-                try await click("[data-edit=Jarvis]")
-                try await when("document.querySelector('[data-field=\"Calls you\"]')")
+                try await phone.click("#back")
+                try await phone.click("[data-pane=Profiles]")
+                try await phone.click("[data-edit=Jarvis]")
+                try await phone.when("document.querySelector('[data-field=\"Calls you\"]')")
                 _ = try await phone.evaluate("(() => { document.querySelector('[data-field=\"Calls you\"]').value = 'Tony'; document.querySelector('[data-field=\"Voice\"]').value = 'Lewis, British'; return {} })()")
                 try await shoot("profile")
-                try await click("#save")
+                try await phone.click("#save")
                 for _ in 0..<100 where changes.count < 4 { try await Task.sleep(for: .milliseconds(100)) }
-                try await click("#back")
-                try await click("[data-pane=Voice]")
-                try await when("document.querySelector('.layer select, .layer .sw') === null && document.querySelector('.layer .val')?.textContent === 'MacBook Pro Microphone'")
-                try await click("#back")
-                try await click("[data-pane=Remote]")
-                try await when("document.querySelector('[data-forget]')")
+                try await phone.click("#back")
+                try await phone.click("[data-pane=Voice]")
+                try await phone.when("document.querySelector('.layer select, .layer .sw') === null && document.querySelector('.layer .val')?.textContent === 'MacBook Pro Microphone'")
+                try await phone.click("#back")
+                try await phone.click("[data-pane=Remote]")
+                try await phone.when("document.querySelector('[data-forget]')")
                 try await shoot("remote")
-                try await click("#back")
-                try await click("#back")
-                try await click("#mic")
-                try await when("document.getElementById('rec')?.hidden === false")
+                try await phone.click("#back")
+                try await phone.click("#back")
+                try await phone.click("#mic")
+                try await phone.when("document.getElementById('rec')?.hidden === false")
                 var live = PhoneMessage(.state, text: "Find trains to Florence", name: "listening")
                 live.detail = "on fri"
                 apply(visits.tell(live))
-                try await when("document.getElementById('said')?.textContent === 'Find trains to Florence on fri' && document.querySelector('#said .un')?.textContent === ' on fri' && getComputedStyle(document.querySelector('#said .un')).opacity === '0.5'")
+                try await phone.when("document.getElementById('said')?.textContent === 'Find trains to Florence on fri' && document.querySelector('#said .un')?.textContent === ' on fri' && getComputedStyle(document.querySelector('#said .un')).opacity === '0.5'")
                 try await Task.sleep(for: .seconds(4))
                 try await shoot("talking")
-                try await click("#mic")
+                try await phone.click("#mic")
                 try await Task.sleep(for: .seconds(1))
                 sentAt[1] = clock.now
                 apply(pieces.enumerated().flatMap { visits.voice($0.offset + 1, $0.element) })
@@ -260,23 +247,25 @@ enum RemoteBench {
                 apply(visits.tell(.init(.hold, on: false)))
                 for _ in 0..<100 where played.count < 4 { try await Task.sleep(for: .milliseconds(100)) }
                 apply(visits.voice(6, Data("not a sound".utf8)))
-                try await when("[...document.querySelectorAll('.chat .step')].some(p => p.textContent.startsWith('This browser couldn’t play part of her voice: '))")
+                try await phone.when("[...document.querySelectorAll('.chat .step')].some(p => p.textContent.startsWith('This browser couldn’t play part of her voice: '))")
                 for _ in 0..<50 where played.count < 5 { try await Task.sleep(for: .milliseconds(100)) }
                 for drop in 1...drops {
                     let dropped = clock.now, before = trusts.count
                     helper.send(.init(close: link))
-                    try await when("document.getElementById('said')?.textContent === 'Reconnecting to Test Mac…'", seconds: 60)
+                    try await phone.when("document.getElementById('said')?.textContent === 'Reconnecting to Test Mac…'", seconds: 60)
                     if drop == 1 { try await shoot("reconnecting") }
                     apply(visits.tell(.init(.said, text: "While you were away \(drop)", name: "her")))
                     _ = try await phone.evaluate("(() => { document.getElementById('words').value = 'Are you there? \(drop)'; document.getElementById('ask').requestSubmit(); return {} })()")
-                    try await when("[...document.querySelectorAll('.chat .her')].some(p => p.textContent === 'While you were away \(drop)')", seconds: 60)
+                    try await phone.when("[...document.querySelectorAll('.chat .her')].some(p => p.textContent === 'While you were away \(drop)')", seconds: 60)
                     if trusts.count > before { backs.append(dropped.duration(to: trusts[before])) }
                     for _ in 0..<100 where asks.count < drop + 1 { try await Task.sleep(for: .milliseconds(100)) }
                 }
                 apply(visits.tell(.init(.said, text: "Back", name: "her")))
-                try await when("[...document.querySelectorAll('.chat .her')].some(p => p.textContent === 'Back') && !document.getElementById('said')?.textContent.startsWith('Reconnecting')")
+                try await phone.when("[...document.querySelectorAll('.chat .her')].some(p => p.textContent === 'Back') && !document.getElementById('said')?.textContent.startsWith('Reconnecting')")
                 try await Task.sleep(for: .seconds(1))
                 awayShown = try await phone.evaluate("({lines: [...document.querySelectorAll('.chat .her')].map(p => p.textContent).filter(text => text.startsWith('While you were away'))})")["lines"] as? [String] ?? []
+                apply(visits.disconnect(saying: "Disconnected at the Mac."))
+                try await phone.when("document.getElementById('go') && document.body.innerText.includes('Disconnected at the Mac.')", seconds: 5)
             } catch { log.append("\(error)") }
             let seconds = sound.rate > 0 ? Double(sound.samples.count) / Double(sound.rate) : 0, loudest = sound.samples.map(abs).max() ?? 0
             let heard = played.map(\.id), endedAt = Dictionary(played.map { ($0.id, $0.at) }) { first, _ in first }
@@ -286,7 +275,7 @@ enum RemoteBench {
                 && heard == [1, 2, 3, 5, 6] && firstStart.map { $0 < .milliseconds(500) } == true && heldExtra.map { $0 > .milliseconds(900) && $0 < .milliseconds(1_500) } == true
                 && log.first == "code \(phoneCode) from Chrome on Mac" && answered?.yes == true && answered?.faceID == true && visits.signIn.devices.count == 1
                 && changes == ["General/Chimes to Off", "Control/Ask before to Every action", "Control/Apps she never looks at to Mail", "Jarvis: Calls you to Tony, Voice to Lewis, British"]
-                && asks == ["Open Safari"] + (1...drops).map { "Are you there? \($0)" } && trusts.count == drops + 2 && left == 0 && unlocks == [true]
+                && asks == ["Open Safari"] + (1...drops).map { "Are you there? \($0)" } && trusts.count == drops + 2 && left == 1 && unlocks == [true]
                 && awayShown == (1...drops).map { "While you were away \($0)" } && backs.count == drops
             if !passed { failures += 1 }
             report("remote page round \(round)", passed, "\(log.joined(separator: "; ")), the page showed \(phoneCode); " + ["offered", "signed in", "asked", "answered", "changed"].map { "\($0) at \(times[$0].map(ms) ?? "never")" }.joined(separator: ", ") + "; Face ID answer \(answered.map { "yes \($0.yes), checked \($0.faceID)" } ?? "none"); changed \(changes.joined(separator: ", ")); sound \(String(format: "%.2f", seconds)) s at \(sound.rate) Hz, loudest \(String(format: "%.2f", loudest)), talk at \(times["talk"].map(ms) ?? "never"), first sound at \(times["sound"].map(ms) ?? "never"), \(sound.afterOff) samples after stopping; her voice played \(heard), the first piece began \(firstStart.map(ms) ?? "never") after sending, the third ended \(lastLate.map(ms) ?? "never") after its length, the silenced piece \(heard.contains(4) ? "finished" : "never finished"), the held piece ended \(heldExtra.map(ms) ?? "never") after its length, a broken piece \(heard.contains(6) ? "was shown as failed and reported" : "never reported"); after \(drops) dropped links the page was back \(backs.count) times, in \(backs.sorted().dropFirst(backs.count / 2).first.map(ms) ?? "never") at the median and \(backs.max().map(ms) ?? "never") at the slowest; of the lines said while away, \(awayShown.count) were shown, \(Set(awayShown).count) different and in order \(awayShown == awayShown.sorted { $0.localizedStandardCompare($1) == .orderedAscending }); \(asks.count - 1) requests asked while away were heard, \(Set(asks).count - 1) different; the visit ended \(left) times")
@@ -339,17 +328,6 @@ enum RemoteBench {
             let parts = line.trimmingCharacters(in: .whitespaces).split(separator: ":").compactMap { Double($0) }
             return total + parts.reduce(0) { $0 * 60 + $1 }
         }
-    }
-
-    private static func shell(_ tool: String, _ arguments: [String]) -> String {
-        let process = Process(), pipe = Pipe()
-        process.executableURL = URL(fileURLWithPath: tool)
-        process.arguments = arguments
-        process.standardOutput = pipe
-        try? process.run()
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        return String(decoding: data, as: UTF8.self)
     }
 
     private static func phonePage(link: String, key: Data) -> String {
@@ -413,130 +391,5 @@ enum RemoteBench {
         }
         </script>
         """
-    }
-}
-
-private final class HelperProcess: @unchecked Sendable {
-    private let process = Process(), input = Pipe(), output = Pipe()
-    private var iterator: AsyncStream<HelperWire.Event>.Iterator
-    var pid: Int32 { process.processIdentifier }
-    var isRunning: Bool { process.isRunning }
-
-    init(_ file: URL, echo: Bool) throws {
-        process.executableURL = file
-        process.standardInput = input
-        process.standardOutput = output
-        let (events, continuation) = AsyncStream<HelperWire.Event>.makeStream()
-        iterator = events.makeAsyncIterator()
-        try process.run()
-        let handle = output.fileHandleForReading
-        Task { [weak self] in
-            for try await line in handle.bytes.lines {
-                guard let event = try? JSONDecoder().decode(HelperWire.Event.self, from: Data(line.utf8)) else { continue }
-                if echo, let heard = event.heard { self?.answer(heard) } else { continuation.yield(event) }
-            }
-            continuation.finish()
-        }
-    }
-
-    func send(_ command: HelperWire.Command) {
-        guard let line = HelperWire.line(command) else { return }
-        try? input.fileHandleForWriting.write(contentsOf: line)
-    }
-
-    @discardableResult
-    func next(seconds: Int = 20, _ wanted: @Sendable (HelperWire.Event) -> Bool) async throws -> HelperWire.Event {
-        let deadline = ContinuousClock.now + .seconds(seconds)
-        while ContinuousClock.now < deadline {
-            guard let event = await iterator.next() else { throw BenchError("the helper stopped") }
-            if wanted(event) { return event }
-        }
-        throw BenchError("the helper didn't answer in \(seconds) s")
-    }
-
-    func services(atLeast count: Int, seconds: Int) async throws -> Int {
-        let deadline = ContinuousClock.now + .seconds(seconds)
-        while ContinuousClock.now < deadline {
-            send(.init(status: true))
-            if let status = try await next(seconds: 5, { $0.status != nil }).status, status.services >= count { return status.services }
-            try await Task.sleep(for: .milliseconds(300))
-        }
-        throw BenchError("no introduction service reached in \(seconds) s")
-    }
-
-    private func answer(_ heard: HelperWire.Message) {
-        guard let text = heard.text else { return }
-        if text == "trust" { send(.init(trust: heard.link)) }
-        if text.hasPrefix("ping") { send(.init(send: .init(link: heard.link, text: text))) }
-        if text == "picture" { send(.init(send: .init(link: heard.link, kind: HelperWire.Message.picture, data: Data((0..<300_000).map { UInt8(truncatingIfNeeded: $0 &* 31) })))) }
-    }
-
-    func stop() { end(process) }
-}
-
-private func end(_ process: Process) {
-    guard process.isRunning else { return }
-    process.terminate()
-    for _ in 0..<30 where process.isRunning { usleep(100_000) }
-    if process.isRunning { kill(process.processIdentifier, SIGKILL) }
-}
-
-private final class ChromePhone: @unchecked Sendable {
-    private let process = Process(), folder: URL
-    private var socket: URLSessionWebSocketTask?
-    private var number = 0
-
-    init(page: String?, address: String?, folder: URL, microphone: URL? = nil) async throws {
-        self.folder = folder
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let file = folder.appending(path: "phone.html")
-        try page?.write(to: file, atomically: true, encoding: .utf8)
-        let start = address ?? file.absoluteString
-        process.executableURL = URL(fileURLWithPath: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
-        let fakeMicrophone = microphone.map { ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--disable-features=AudioServiceSandbox", "--use-file-for-fake-audio-capture=\($0.path)"] } ?? []
-        process.arguments = ["--headless=new", "--mute-audio", "--remote-debugging-port=0", "--user-data-dir=\(folder.appending(path: "profile").path)", "--no-first-run", "--no-default-browser-check"] + fakeMicrophone + [start]
-        process.standardError = FileHandle.nullDevice
-        try process.run()
-        let portFile = folder.appending(path: "profile/DevToolsActivePort")
-        for _ in 0..<100 where !FileManager.default.fileExists(atPath: portFile.path) { try await Task.sleep(for: .milliseconds(100)) }
-        guard let port = try String(contentsOf: portFile, encoding: .utf8).split(separator: "\n").first else { throw BenchError("Chrome gave no port") }
-        for _ in 0..<50 {
-            let (data, _) = try await URLSession.shared.data(from: URL(string: "http://127.0.0.1:\(port)/json/list")!)
-            let targets = (try JSONSerialization.jsonObject(with: data) as? [[String: Any]]) ?? []
-            if let page = targets.first(where: { $0["type"] as? String == "page" && ($0["url"] as? String)?.hasPrefix(String(start.prefix(24))) == true }),
-                let address = page["webSocketDebuggerUrl"] as? String
-            {
-                socket = URLSession.shared.webSocketTask(with: URL(string: address)!)
-                socket?.maximumMessageSize = 16 << 20
-                socket?.resume()
-                return
-            }
-            try await Task.sleep(for: .milliseconds(100))
-        }
-        throw BenchError("Chrome didn't open the page")
-    }
-
-    func evaluate(_ expression: String) async throws -> [String: Any] {
-        let reply = try await command("Runtime.evaluate", ["expression": expression, "awaitPromise": true, "returnByValue": true])
-        if let thrown = reply["exceptionDetails"] { throw BenchError("the page threw: \(thrown)") }
-        return (reply["result"] as? [String: Any])?["value"] as? [String: Any] ?? [:]
-    }
-
-    func command(_ method: String, _ params: [String: Any]) async throws -> [String: Any] {
-        number += 1
-        let id = number
-        let request: [String: Any] = ["id": id, "method": method, "params": params]
-        try await socket?.send(.string(String(decoding: try JSONSerialization.data(withJSONObject: request), as: UTF8.self)))
-        while let message = try await socket?.receive() {
-            guard case .string(let text) = message, let reply = try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any], reply["id"] as? Int == id else { continue }
-            if let error = reply["error"] { throw BenchError("Chrome refused \(method): \(error)") }
-            return reply["result"] as? [String: Any] ?? [:]
-        }
-        throw BenchError("Chrome closed")
-    }
-
-    func stop() {
-        socket?.cancel()
-        end(process)
     }
 }

@@ -125,7 +125,7 @@ private let numbers = Atomic<Int>(0)
         #expect(visits.heard("6", text(PhoneMessage(.remoteOff))) == [.remoteOff])
         #expect(visits.tell(.init(.said, text: "Done")) == [.send("6", told(.init(.said, text: "Done"), 1))])
         #expect(visits.show(Data([1, 2])) == [.picture("6", bytes(2) + Data([1, 2]))])
-        #expect(visits.heard("6", text(PhoneMessage(.signOut))) == [.close("6"), .left(device.id)])
+        #expect(visits.heard("6", text(PhoneMessage(.signOut))) == [.send("6", .init(.signedOut, text: "You signed out.")), .close("6"), .left(device.id)])
         #expect(visits.visitor == nil && visits.tell(.init(.said, text: "Done")).isEmpty && visits.show(Data([1])).isEmpty)
     }
 
@@ -261,7 +261,7 @@ private let numbers = Atomic<Int>(0)
         #expect(visits.voice(7, Data([1, 2])) == [.voice("6", bytes(1) + Data([0, 0, 0, 7, 1, 2]))])
         #expect(visits.heard("6", text(PhoneMessage(.played, id: "7"))) == [.played(7)])
         #expect(visits.heard("6", text(PhoneMessage(.played, id: "seven"))).isEmpty)
-        #expect(visits.heard("6", text(PhoneMessage(.signOut))) == [.close("6"), .left(device.id)])
+        #expect(visits.heard("6", text(PhoneMessage(.signOut))) == [.send("6", .init(.signedOut, text: "You signed out.")), .close("6"), .left(device.id)])
         #expect(!visits.isInCharge && visits.voice(8, Data([1])).isEmpty)
         var edit = PhoneMessage(.edit, name: "Jarvis")
         edit.fields = ["Calls you": "Tony"]

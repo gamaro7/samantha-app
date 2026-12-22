@@ -228,7 +228,7 @@ public struct Visits: Sendable {
         case .screen: return [.screen(message.on == true)]
         case .signOut:
             signIn.signOut(device)
-            return end()
+            return end(saying: "You signed out.")
         case .remoteOff: return [.remoteOff]
         case .setting:
             guard let name = message.name, let wanted = message.text else { return [] }

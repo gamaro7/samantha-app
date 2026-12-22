@@ -102,13 +102,15 @@ final class RemoteService {
     }
 
     func stop() {
+        disconnect(saying: "Remote was turned off.")
+        send(.init(listen: []))
         ticker?.cancel()
-        let process = helper
-        if visitor != nil { phoneChanged(nil) }
-        talks(false)
-        inCharge(false)
-        (helper, input, ticker, visits, visitor, pairing, showsScreen, sentSettings, askedToUnlock) = (nil, nil, nil, nil, nil, .idle, false, nil, nil)
-        process?.terminate()
+        Task { [helper, input] in
+            try? await Task.sleep(for: .seconds(1))
+            helper?.terminate()
+            try? input?.close()
+        }
+        (helper, input, ticker, visits, pairing, askedToUnlock) = (nil, nil, nil, nil, .idle, nil)
         questions = [:]
     }
 

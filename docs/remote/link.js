@@ -1,7 +1,7 @@
 const Link = (() => {
   const TRACKERS = ['wss://tracker.openwebtorrent.com', 'wss://tracker.webtorrent.dev']
   const ICE = {iceServers: [{urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478']}]}
-  const LINKS = 4, CALLERS = 4, DIAL = 12, GATHERING = 2500, FRESH = 60000, BEAT = 50000, CHUNK = 16000, UNFINISHED = 16e6, FRAME = 1009
+  const LINKS = 4, CALLERS = 4, DIAL = 12, AGAIN = 2000, PARTING = 2000, GATHERING = 2500, FRESH = 60000, BEAT = 50000, CHUNK = 16000, UNFINISHED = 16e6, FRAME = 1009
   const encoder = new TextEncoder(), decoder = new TextDecoder()
   const latin = bytes => { let text = ''; for (let i = 0; i < bytes.length; i += 4096) text += String.fromCharCode(...bytes.subarray(i, i + 4096)); return text }
   const random = count => crypto.getRandomValues(new Uint8Array(count))
@@ -106,8 +106,11 @@ const Link = (() => {
     async call(room, body, seconds) {
       const id = latin(random(20).map(b => 97 + b % 26)), sdp = await room.seal(body)
       const answered = new Promise(go => this.waiting.set(id, go))
-      for (const socket of this.sockets.values()) this.announce(socket, room, {numwant: 1, offers: [{offer_id: id, offer: {type: 'offer', sdp}}]})
+      const offer = () => { for (const socket of this.sockets.values()) this.announce(socket, room, {numwant: 1, offers: [{offer_id: id, offer: {type: 'offer', sdp}}]}) }
+      offer()
+      const again = setInterval(offer, AGAIN)
       const answer = await Promise.race([answered, pause(seconds * 1000)])
+      clearInterval(again)
       this.waiting.delete(id)
       return answer
     }
@@ -171,8 +174,12 @@ const Link = (() => {
     }
 
     close() {
-      try { this.channel.close() } catch {}
-      try { this.connection.close() } catch {}
+      const end = () => this.connection.close()
+      this.onText = this.onBytes = null
+      if (!this.open) return end()
+      this.channel.addEventListener('close', end)
+      this.channel.close()
+      setTimeout(end, PARTING)
     }
   }
 
