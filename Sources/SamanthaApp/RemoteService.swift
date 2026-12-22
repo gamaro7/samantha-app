@@ -13,6 +13,7 @@ import os
 final class RemoteService {
     enum Pairing: Equatable {
         case idle
+        case password(problem: String?)
         case showing(URL, until: Date)
         case confirming(name: String, code: String)
     }
@@ -30,7 +31,8 @@ final class RemoteService {
     @ObservationIgnored var session: () -> Session? = { nil }
     @ObservationIgnored var status: () -> Session.Status? = { nil }
     @ObservationIgnored var hidden: () -> Set<String> = { [] }
-    @ObservationIgnored var turnOff: () -> Void = {}
+    @ObservationIgnored var turn: (Bool) -> Void = { _ in }
+    @ObservationIgnored var unlock: () async -> String? = { nil }
     @ObservationIgnored var showPane: () -> Void = {}
     @ObservationIgnored var phoneChanged: (String?) -> Void = { _ in }
     @ObservationIgnored var settings: () async -> [PhoneSetting] = { [] }
@@ -48,7 +50,10 @@ final class RemoteService {
     @ObservationIgnored private var showsScreen = false
     @ObservationIgnored private var lastPicture = Date.distantPast
     @ObservationIgnored private var sentSettings: [PhoneSetting]?
+    @ObservationIgnored private var askedToUnlock: Date?
+    @ObservationIgnored private var isUnlocking = false
     @ObservationIgnored private let sealer = Sealer()
+    @ObservationIgnored let password = MacPassword()
     @ObservationIgnored private let log = Logger(subsystem: Samantha.identifier, category: "remote")
 
     init() { devices = Self.signIn()?.devices ?? [] }
@@ -96,7 +101,7 @@ final class RemoteService {
         if visitor != nil { phoneChanged(nil) }
         talks(false)
         inCharge(false)
-        (helper, input, ticker, visits, visitor, pairing, showsScreen, sentSettings) = (nil, nil, nil, nil, nil, .idle, false, nil)
+        (helper, input, ticker, visits, visitor, pairing, showsScreen, sentSettings, askedToUnlock) = (nil, nil, nil, nil, nil, .idle, false, nil, nil)
         process?.terminate()
         questions = [:]
     }
@@ -108,9 +113,23 @@ final class RemoteService {
         return page == nil ? "Not part of this copy of Samantha" : nil
     }
 
-    func turnOn(_ preferences: Preferences) async {
+    func turnOn() async {
         guard await Self.ownerConfirms("turn on Remote") else { return }
-        preferences.values.isRemoteOn = true
+        askForPassword()
+    }
+
+    func turnedOff() {
+        stop()
+        password.forget()
+    }
+
+    func askForPassword() { pairing = .password(problem: nil) }
+
+    func save(_ typed: String) async {
+        do { try await password.save(typed) } catch { return pairing = .password(problem: error.explained) }
+        pairing = .idle
+        guard !isRunning else { return refreshSettings() }
+        turn(true)
         if devices.isEmpty { await pairPhone(confirmed: true) }
     }
 
@@ -196,6 +215,7 @@ final class RemoteService {
 
     private func tick() {
         apply(visits?.tick() ?? [])
+        followLock()
         refreshSettings()
         if case .showing(_, let until) = pairing, until < .now {
             pairing = .idle
@@ -229,7 +249,8 @@ final class RemoteService {
             case .visit(let device):
                 visitor = device
                 phoneChanged(visits?.signIn.devices.first { $0.id == device }?.name ?? "A phone")
-                (mirror, sentSettings) = (PhoneMirror(), nil)
+                (mirror, sentSettings, askedToUnlock) = (PhoneMirror(), nil, nil)
+                followLock()
                 if let phones = visits?.phones { tell(phones) }
                 refreshSettings()
                 if let status = status() { follow(status) }
@@ -250,7 +271,8 @@ final class RemoteService {
             case .screen(let on):
                 showsScreen = on
                 if on { Task { await showScreen() } }
-            case .remoteOff: turnOff()
+            case .remoteOff: turn(false)
+            case .unlock(let isChecked): Task { await openMac(isChecked) }
             case .talk(let on): talks(on)
             case .sound(let rate, let samples): heard(samples, rate)
             case .tookCharge: inCharge(true)
@@ -287,13 +309,38 @@ final class RemoteService {
         fromPhone(words)
     }
 
+    func followLock() {
+        guard visitor != nil, !isUnlocking else { return }
+        if ScreenLock.isLocked {
+            if askedToUnlock.map({ Date.now.timeIntervalSince($0) > SignIn.challengeLife * 0.75 }) ?? true { askToUnlock() }
+        } else if askedToUnlock != nil {
+            askedToUnlock = nil
+            tell(.init(.locked, on: false))
+        }
+    }
+
+    private func askToUnlock(_ problem: String? = nil) {
+        askedToUnlock = .now
+        guard password.isSaved else { return tell(.init(.locked, text: problem ?? MacPassword.Problem.notSaved.explained, on: true)) }
+        apply(visits?.askToUnlock(problem ?? "\(status()?.profile.name ?? "Samantha") can unlock it and work under the cover.") ?? [])
+    }
+
+    private func openMac(_ isChecked: Bool) async {
+        guard isChecked else { return askToUnlock("Your phone couldn’t be checked. Try again.") }
+        isUnlocking = true
+        let problem = await unlock()
+        isUnlocking = false
+        if let problem, visitor != nil, ScreenLock.isLocked { askToUnlock(problem) } else { followLock() }
+    }
+
     private func fromPhone(_ text: String) {
+        guard !ScreenLock.isLocked else { return askToUnlock() }
         guard let session = session() else { return tell(.init(.said, text: "Not ready yet. Try again in a moment.", name: "step")) }
         Task { await session.fromPhone(text) }
     }
 
     private func picture() async -> Data? {
-        guard ScreenCapture.isAllowed else { return nil }
+        guard ScreenCapture.isAllowed, !ScreenLock.isLocked else { return nil }
         lastPicture = .now
         return try? await ScreenCapture.picture(hidden: hidden())
     }

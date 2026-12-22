@@ -19,7 +19,7 @@ package final class Cover {
     }
 
     private var windows: [NSWindow] = [], screens: [String] = []
-    private var watchdog: Process?, toWatchdog: FileHandle?, beat: Task<Void, Never>?
+    private var watchdog: Process?, toWatchdog: FileHandle?, beat: Task<Void, Never>?, awake: (any NSObjectProtocol)?
 
     package init() {}
 
@@ -38,6 +38,7 @@ package final class Cover {
         guard !isUp else { return }
         try startGuard()
         screens = Self.layout
+        awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleDisplaySleepDisabled], reason: "A phone uses this Mac")
         windows = NSScreen.screens.map { screen in
             let window = NSWindow(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
@@ -59,6 +60,8 @@ package final class Cover {
     package func lower() {
         windows.forEach { $0.close() }
         windows = []
+        awake.map(ProcessInfo.processInfo.endActivity)
+        awake = nil
         beat?.cancel()
         try? toWatchdog?.write(contentsOf: Data("d".utf8))
         try? toWatchdog?.close()

@@ -17,6 +17,7 @@
   const center = (title, text, more = '') => `<div class="mid2">${logo()}<h3>${html(title)}</h3><p>${html(text)}</p>${more}</div>`
   const button = (id, text, go = true) => `<button class="b${go ? ' go' : ''}" id="${id}">${html(text)}</button>`
   const show = (body, actions = {}) => {
+    document.getElementById('locked')?.remove()
     app.innerHTML = body
     for (const [id, act] of Object.entries(actions)) document.getElementById(id)?.addEventListener('click', act)
   }
@@ -243,6 +244,7 @@
       case 'question': return question(message)
       case 'settings': state.settings = message.settings ?? []; return editing() || settings(state.pane)
       case 'devices': state.phones = message.devices ?? []; return editing() || settings(state.pane)
+      case 'locked': return locked(message)
       case 'hold': return hold(message.on === true)
       case 'silence': return hush()
     }
@@ -522,6 +524,36 @@
     image.scrollIntoView({block: 'end'})
   }
 
+  async function proof(message) {
+    try {
+      const got = await asking(navigator.credentials.get({publicKey: {challenge: Link.unbase64(message.challenge), rpId: location.hostname, allowCredentials: state.passkey ? [{type: 'public-key', id: state.passkey}] : [], userVerification: 'required'}}))
+      return {type: 'answer', id: message.id, yes: true, passkey: url(got.rawId), clientData: url(got.response.clientDataJSON), authenticatorData: url(got.response.authenticatorData), signature: url(got.response.signature)}
+    } catch {
+      return null
+    }
+  }
+
+  function locked(message) {
+    let layer = document.getElementById('locked')
+    if (!message.on) return layer?.remove()
+    if (!layer) {
+      layer = document.createElement('div')
+      layer.id = 'locked'
+      layer.className = 'layer'
+      document.body.append(layer)
+    }
+    const unlock = message.challenge ? button('unlock', 'Unlock it') + '<span class="hint" id="hint">Its password stays on your Mac</span>' : ''
+    layer.innerHTML = center('Your Mac is locked', message.text ?? '', unlock)
+    document.getElementById('unlock')?.addEventListener('click', async event => {
+      const pressed = event.currentTarget
+      pressed.disabled = true
+      const signed = await proof(message)
+      if (!signed) return pressed.disabled = false
+      pressed.textContent = 'Unlocking…'
+      send(signed)
+    })
+  }
+
   function question(message) {
     const asked = document.getElementById('asked')
     if (!asked) return
@@ -531,12 +563,7 @@
       if (Date.now() - shown < 600) return
       asked.innerHTML = ''
       if (!yes || !message.faceID) return send({type: 'answer', id: message.id, yes})
-      try {
-        const got = await asking(navigator.credentials.get({publicKey: {challenge: Link.unbase64(message.challenge), rpId: location.hostname, allowCredentials: state.passkey ? [{type: 'public-key', id: state.passkey}] : [], userVerification: 'required'}}))
-        send({type: 'answer', id: message.id, yes: true, passkey: url(got.rawId), clientData: url(got.response.clientDataJSON), authenticatorData: url(got.response.authenticatorData), signature: url(got.response.signature)})
-      } catch {
-        send({type: 'answer', id: message.id, yes: false})
-      }
+      send(await proof(message) ?? {type: 'answer', id: message.id, yes: false})
     }
     document.getElementById('yes').addEventListener('click', () => answer(true))
     document.getElementById('no').addEventListener('click', () => answer(false))

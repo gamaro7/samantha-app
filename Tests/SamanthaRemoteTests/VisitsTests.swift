@@ -170,6 +170,36 @@ private let numbers = Atomic<Int>(0)
         #expect(visits.phones.devices?.map(\.name) == ["Safari on iPhone"] && visits.phones.devices?.first?.here == true)
     }
 
+    @Test func aLockedMacIsUnlockedOnlyByFaceIDOnItsOwnChallengeAndThenThePhoneTakesCharge() throws {
+        var visits = Visits(signIn: SignIn(origin: origin, site: site), version: "1.6.0", mac: "MacBook Pro")
+        var phone = SoftPasskey(site: site, origin: origin)
+        let device = try paired(&visits, phone)
+        #expect(visits.askToUnlock("Samantha can unlock it").isEmpty)
+        _ = opened(&visits, device, &phone, as: "8")
+        func asked(now: Date = .now) throws -> (id: String, challenge: Data) {
+            guard case .send("8", let message) = visits.askToUnlock("Samantha can unlock it", now: now).first, message.type == .locked, message.on == true, message.text == "Samantha can unlock it",
+                let id = message.id, let challenge = message.challenge.flatMap(Data.init(base64URL:))
+            else { throw SignIn.Problem.unknownChallenge }
+            return (id, challenge)
+        }
+        let first = try asked(), second = try asked()
+        #expect(visits.heard("8", text(PhoneMessage(.answer, id: first.id, yes: true))) == [.unlock(false)])
+        #expect(visits.heard("8", signed(.answer, phone.sign(first.challenge), by: phone, id: second.id, yes: true)) == [.unlock(false)])
+        #expect(!visits.isInCharge)
+        let third = try asked(), answer = phone.sign(third.challenge)
+        #expect(visits.heard("8", signed(.answer, answer, by: phone, id: third.id, yes: true)) == [.tookCharge, .unlock(true)])
+        #expect(visits.isInCharge)
+        #expect(visits.heard("8", signed(.answer, answer, by: phone, id: third.id, yes: true)).isEmpty)
+        let late = try asked()
+        #expect(visits.heard("8", signed(.answer, phone.sign(late.challenge), by: phone, id: late.id, yes: true), now: .now + 121) == [.unlock(false)])
+        guard case .send(_, let question) = visits.ask("Delete “Budget.xlsx”?", about: Data([1]), faceID: true).first, let id = question.id, let challenge = question.challenge.flatMap(Data.init(base64URL:)) else {
+            throw SignIn.Problem.unknownChallenge
+        }
+        let unlocking = try asked()
+        #expect(visits.heard("8", signed(.answer, phone.sign(challenge), by: phone, id: unlocking.id, yes: true)) == [.unlock(false)])
+        #expect(visits.heard("8", signed(.answer, phone.sign(unlocking.challenge), by: phone, id: id, yes: true)) == [.answer(id, yes: false, faceID: false)])
+    }
+
     @Test func aQuestionCarriesItsDetailAndItsOwnButtons() throws {
         var visits = Visits(signIn: SignIn(origin: origin, site: site), version: "1.6.0", mac: "MacBook Pro")
         var phone = SoftPasskey(site: site, origin: origin)

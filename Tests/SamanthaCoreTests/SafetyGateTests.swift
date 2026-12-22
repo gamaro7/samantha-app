@@ -587,6 +587,7 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         c.place = .phone
         #expect(gate.decide(.press(control: 1), c) == .refuse("that can only be changed at the Mac"))
         #expect(press(button("Pair"), c) == .refuse("that can only be changed at the Mac"))
+        #expect(press(button("Change…", nearby: "Mac’s password"), c) == .refuse("that can only be changed at the Mac"))
         var off = context(.ai, "Turn off remote and forget the Android phone in your remote settings", app: "Samantha", on: Target("switch", "Remote"))
         (off.isOwn, off.window, off.place) = (true, "Remote", .phone)
         #expect(gate.decide(.press(control: 1), off) == .allow)

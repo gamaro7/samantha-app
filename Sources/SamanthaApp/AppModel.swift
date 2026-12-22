@@ -163,7 +163,8 @@ package final class AppModel {
         remote.session = { [weak self] in self?.parts?.session }
         remote.status = { [weak self] in self?.status }
         remote.hidden = { [weak self] in self?.preferences.values.rules.neverSeen ?? [] }
-        remote.turnOff = { [weak self] in self?.preferences.values.isRemoteOn = false }
+        remote.turn = { [weak self] in self?.preferences.values.isRemoteOn = $0 }
+        remote.unlock = { [weak self] in await self?.unlock() }
         remote.showPane = { [weak self] in self?.openSettings(.remote) }
         remote.phoneChanged = { [weak self] name in self?.phone = name.map { Pill.phone($0, since: .now) } }
         remote.settings = { [weak self] in await self?.phoneSettings() ?? [] }
@@ -213,6 +214,14 @@ package final class AppModel {
         }
     }
 
+    private func unlock() async -> String? {
+        guard cover.isUp, monitor?.isHolding == true, let computer = parts?.computer else { return "Not ready yet. Try again in a moment." }
+        do {
+            guard case .problem(let why) = await computer.unlock(try await remote.password.opened(), isCheckedByFaceID: true) else { return nil }
+            return why
+        } catch { return error.explained }
+    }
+
     private func dressCover() { cover.wear(preferences.values.coverLook, accent: status.profile.accentColor) }
 
     private func leaveCover(_ why: String) {
@@ -232,7 +241,7 @@ package final class AppModel {
     private func preferencesChanged(from old: Preferences.Values) {
         let new = preferences.values
         if new.isRemoteOn != old.isRemoteOn {
-            if new.isRemoteOn, RemoteService.isSupported { remote.start() } else { remote.stop() }
+            if new.isRemoteOn, RemoteService.isSupported { remote.start() } else { remote.turnedOff() }
         }
         if new.shortcut != old.shortcut {
             if keys?.use(new.shortcut) == false { problem = .shortcutTaken } else if problem == .shortcutTaken { problem = nil }
@@ -614,7 +623,10 @@ package final class AppModel {
         NSApp.terminate(nil)
     }
 
+    func screenUnlocked() { remote.followLock() }
+
     func screenLocked() {
+        remote.followLock()
         type(nil)
         sleep(because: .screenLocked)
     }

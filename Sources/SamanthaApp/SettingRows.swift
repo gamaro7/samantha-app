@@ -139,6 +139,10 @@ extension PhoneSetting {
         Self(.remote, "Cover", note: "Hides every screen from the phone’s first request. A touch at the Mac locks it", .choice, value: look.rawValue, options: Cover.Look.allCases.map(\.rawValue))
     }
 
+    static func macPassword(isSaved: Bool) -> Self {
+        Self(.remote, "Mac’s password", note: isSaved ? "Sealed on this Mac. Unlocks it from your phone" : "Not saved, so your phone can’t unlock this Mac", .info, value: "", isAtMacOnly: true)
+    }
+
     static func permission(_ permission: Permission, isAllowed: Bool) -> Self {
         Self(.permissions, permission.rawValue, note: permission.why, .info, value: isAllowed ? "Allowed" : "Not allowed", isAtMacOnly: true)
     }
@@ -170,7 +174,7 @@ extension AppModel {
             .aiInUse(ai.connection), .fastOrSmart(ai.connection), .usedToday(spent.tokens), .dailyLimit(spent.limit),
             .askBefore(values.rules.asksEveryTime), .workIn(values.rules.onlyApp, apps: apps, she), .pace(values.rules.isSlow, she), .writeIn(values.writesIn, apps: apps),
             .returnToApp(values.rules.goesBack, she), .terminal(values.rules.mayRunCommands, she), .neverSeen(values.rules.neverSeen.map(ControlPane.name).sorted(), she),
-            .cover(values.coverLook), .learns(values.learns, she), .knows(lessons, she),
+            .cover(values.coverLook), .macPassword(isSaved: remote.password.isSaved), .learns(values.learns, she), .knows(lessons, she),
         ] + profiles.flatMap(PhoneSetting.fields) + Permission.allCases.map { .permission($0, isAllowed: allowed.contains($0)) } + [.keepHistory(values.historyDays, profile.name), .remembers(values.remembers, profile.name), .deleteMyData()]
     }
 }

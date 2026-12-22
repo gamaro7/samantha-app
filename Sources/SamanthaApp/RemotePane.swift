@@ -51,6 +51,11 @@ struct RemotePane: View {
                     } label: {
                         rowTitle(.cover(preferences.values.coverLook))
                     }
+                    LabeledContent {
+                        Button("Change…") { remote.askForPassword() }.disabled(remote.pairing != .idle)
+                    } label: {
+                        rowTitle(.macPassword(isSaved: remote.password.isSaved))
+                    }
                 }
                 Section { Note("A few strict networks block the direct link. The phone page says so when that happens.") }
             }
@@ -60,7 +65,7 @@ struct RemotePane: View {
 
     private func turn(_ on: Bool) {
         guard on else { return preferences.values.isRemoteOn = false }
-        Task { await remote.turnOn(preferences) }
+        Task { await remote.turnOn() }
     }
 }
 
@@ -69,9 +74,42 @@ struct PairingCard: View {
 
     var body: some View {
         switch remote.pairing {
+        case .password(let problem): Section { PasswordCard(problem: problem, cancel: { remote.cancelPairing() }, save: { await remote.save($0) }) }
         case .showing(let link, let until): Section { Scan(link: link, until: until, cancel: { remote.cancelPairing() }) }
         case .confirming(let phone, let code): Section { Confirm(phone: phone, code: code, answer: { remote.confirm($0) }) }
         case .idle: EmptyView()
+        }
+    }
+}
+
+private struct PasswordCard: View {
+    let problem: String?
+    let cancel: () -> Void
+    let save: (String) async -> Void
+    @State private var typed = ""
+    @State private var isChecking = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Your Mac’s password").font(.headline)
+            Text("So you can unlock this Mac from your phone, once your phone confirms it’s you. It is sealed by this Mac’s security chip and never leaves this Mac.").foregroundStyle(.secondary)
+            SecureField("Password", text: $typed).labelsHidden().textFieldStyle(.roundedBorder).onSubmit(go)
+            if let problem, !isChecking { Text(problem).foregroundStyle(.red) }
+            HStack {
+                Spacer()
+                Button("Cancel", action: cancel)
+                Button("Continue", action: go).buttonStyle(.borderedProminent).disabled(typed.isEmpty || isChecking)
+            }
+        }
+        .padding(.vertical, 6)
+    }
+
+    private func go() {
+        guard !typed.isEmpty, !isChecking else { return }
+        isChecking = true
+        Task {
+            await save(typed)
+            (typed, isChecking) = ("", false)
         }
     }
 }

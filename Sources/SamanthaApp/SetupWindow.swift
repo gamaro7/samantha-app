@@ -97,8 +97,8 @@ struct SetupView: View {
                     Button("Continue") { place.step = 5 }.keyboardShortcut(.defaultAction)
                 } else {
                     Button("Skip for now") { place.step = 5 }
-                    Button("Set up Remote") { Task { await model.remote.turnOn(model.preferences) } }.keyboardShortcut(.defaultAction)
-                        .disabled(RemoteService.unavailable != nil)
+                    Button("Set up Remote") { Task { await model.remote.turnOn() } }.keyboardShortcut(.defaultAction)
+                        .disabled(RemoteService.unavailable != nil || model.remote.pairing != .idle)
                 }
             default: Button("Start", action: place.finish).keyboardShortcut(.defaultAction)
             }
@@ -209,6 +209,10 @@ struct SetupView: View {
                     LabeledContent { EmptyView() } label: {
                         Text("Signing in")
                         Text("Face ID, a fingerprint or your phone’s passcode")
+                    }
+                    LabeledContent { EmptyView() } label: {
+                        Text("Your Mac’s password")
+                        Text("Asked once, so you can unlock this Mac from your phone. It stays on this Mac")
                     }
                 } footer: {
                     if let unavailable = RemoteService.unavailable { Note(unavailable) }

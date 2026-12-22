@@ -5,7 +5,7 @@ import SamanthaCore
 public struct PhoneMessage: Codable, Equatable, Sendable {
     public enum Kind: String, Codable, Sendable {
         case pair, open, resume, ask, answer, stop, skip, screen, signOut, remoteOff, forget, setting, edit, talk, played
-        case hello, offered, paired, declined, signedIn, resumed, signedOut, state, said, question, devices, problem, settings, hold, silence
+        case hello, offered, paired, declined, signedIn, resumed, signedOut, state, said, question, devices, problem, settings, hold, silence, locked
     }
 
     public var type: Kind
@@ -69,6 +69,7 @@ public struct Visits: Sendable {
         case left(UUID)
         case ask(String)
         case answer(String, yes: Bool, faceID: Bool)
+        case unlock(Bool)
         case stop, skip, remoteOff
         case screen(Bool)
         case setting(String, String)
@@ -120,7 +121,7 @@ public struct Visits: Sendable {
         var away: Date?
         var token = Visits.token()
         var isInCharge = false, isTalking = false
-        var questions: [String: Data] = [:]
+        var questions: [String: Data] = [:], unlocks: [String: Data] = [:]
         var posted = 0, heard = 0, forgotten = 0, kept = 0
         var outbox: [(number: Int, item: Posted)] = []
 
@@ -277,6 +278,13 @@ public struct Visits: Sendable {
         return tell(message)
     }
 
+    public mutating func askToUnlock(_ text: String, now: Date = .now) -> [Effect] {
+        guard let device = visitor else { return [] }
+        let id = UUID().uuidString, step = Data("unlock \(id)".utf8)
+        current?.unlocks[id] = step
+        return tell(.init(.locked, text: text, id: id, on: true, faceID: true, challenge: signIn.challenge(forStep: step, of: device, now: now).base64URL))
+    }
+
     public mutating func tell(_ message: PhoneMessage) -> [Effect] {
         current?.post { number in
             var numbered = message
@@ -341,10 +349,21 @@ public struct Visits: Sendable {
     }
 
     private mutating func answer(_ device: UUID, _ message: PhoneMessage, now: Date) -> [Effect] {
-        guard let id = message.id, let step = current?.questions.removeValue(forKey: id) else { return [] }
-        let yes = message.yes == true
-        guard yes, let signed = message.answer else { return [.answer(id, yes: yes, faceID: false)] }
-        let checked = (try? signIn.approve(step, by: device, passkey: signed.passkey, clientData: signed.clientData, authenticatorData: signed.authenticatorData, signature: signed.signature, now: now)) != nil
+        guard let id = message.id else { return [] }
+        if let step = current?.unlocks.removeValue(forKey: id) {
+            guard isApproved(step, device, message, now: now) else { return [.unlock(false)] }
+            let takesCharge = current?.isInCharge == false
+            current?.isInCharge = true
+            return (takesCharge ? [.tookCharge] : []) + [.unlock(true)]
+        }
+        guard let step = current?.questions.removeValue(forKey: id) else { return [] }
+        guard message.yes == true, message.answer != nil else { return [.answer(id, yes: message.yes == true, faceID: false)] }
+        let checked = isApproved(step, device, message, now: now)
         return [.answer(id, yes: checked, faceID: checked)]
+    }
+
+    private mutating func isApproved(_ step: Data, _ device: UUID, _ message: PhoneMessage, now: Date) -> Bool {
+        guard message.yes == true, let signed = message.answer else { return false }
+        return (try? signIn.approve(step, by: device, passkey: signed.passkey, clientData: signed.clientData, authenticatorData: signed.authenticatorData, signature: signed.signature, now: now)) != nil
     }
 }

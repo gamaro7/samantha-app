@@ -42,6 +42,7 @@ body{margin:0;background:var(--bg);color:var(--ink);overscroll-behavior:none}
 .ptop .lnk:last-child{text-align:right}
 .layer{position:fixed;inset:0;z-index:5;background:var(--bg);overflow-y:auto;overscroll-behavior:contain}
 .layer>div{box-sizing:border-box;max-width:560px;margin:0 auto;display:grid;gap:14px;padding:max(12px,env(safe-area-inset-top)) 14px max(16px,env(safe-area-inset-bottom))}
+.layer>.mid2{min-height:100dvh}
 .layer .sh{margin-bottom:-6px}
 .group>button{display:flex;align-items:center;gap:10px;width:100%;min-height:50px;padding:11px 14px;border:0;background:none;color:inherit;font:inherit;text-align:left}
 .group>button+button{border-top:1px solid var(--line)}

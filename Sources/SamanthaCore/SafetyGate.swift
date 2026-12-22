@@ -36,7 +36,7 @@ public struct SafetyGate: Sendable {
     private func isOnlyAtTheMac(_ action: Action, _ c: ActionContext) -> Bool {
         let control = acted(action, c)
         if c.window == SettingsPane.permissions.rawValue { return action.changes && control.map(Self.isMoving) != true }
-        if c.window == SettingsPane.remote.rawValue { return control.map { Words.normalized($0.label).first == "pair" } == true }
+        if c.window == SettingsPane.remote.rawValue { return control.flatMap { Words.normalized($0.label).first }.map(["pair", "change"].contains) == true }
         return false
     }
 

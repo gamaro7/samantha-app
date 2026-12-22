@@ -76,6 +76,7 @@ public actor Computer: Hands {
     private var slidingWays: [SlideWay]?
     private var lessonID: UUID?
     private var typed: Typed?
+    private static let unlockTries = 3
     private static let fieldRoles: Set<String> = [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole]
     private var lessonTimer: Task<Void, Never>?, targetTimer: Task<Void, Never>?
 
@@ -127,6 +128,25 @@ public actor Computer: Hands {
         guard Self.isAllowed else { return .problem("I need Accessibility in System Settings before I can press or type.") }
         if lessonID != request.id { await endLesson() }
         return await run(actions[...], Request(origin: .ai, words: request))
+    }
+
+    public func unlock(_ password: String, isCheckedByFaceID: Bool) async -> ActionOutcome {
+        guard Self.isAllowed else { return .problem("I need Accessibility in System Settings before I can press or type.") }
+        var context = ActionContext(.user, said: "", app: "")
+        (context.place, context.isCheckedByFaceID) = (.phone, isCheckedByFaceID)
+        for _ in 1...Self.unlockTries {
+            context.isLocked = ScreenLock.isLocked
+            if case .refuse(let why) = gate.decide(.unlock, context) { return .problem("I can’t: \(why).") }
+            await ScreenLock.wake()
+            ScreenLock.releaseModifiers()
+            await fingers.press(0, .maskCommand)
+            await fingers.press(51, [])
+            ScreenLock.releaseModifiers()
+            await fingers.type(password) { ScreenLock.isLocked }
+            if ScreenLock.isLocked { await fingers.press(36, []) }
+            if await ScreenLock.opens(within: .seconds(4)) { return .done }
+        }
+        return .problem("The lock screen didn’t take the password. Unlock this Mac at its keyboard.")
     }
 
     private func screen(for command: InstantCommand) async throws -> Snapshot {

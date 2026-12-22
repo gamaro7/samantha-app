@@ -1,4 +1,5 @@
 import CoreGraphics
+import IOKit.pwr_mgt
 import SamanthaCore
 
 public enum ScreenLock {
@@ -21,6 +22,19 @@ public enum ScreenLock {
             lock()
             for _ in 0..<40 where !isLocked { try? await Task.sleep(for: .milliseconds(50)) }
         }
+    }
+
+    static func wake() async {
+        let isAsleep = CGDisplayIsAsleep(CGMainDisplayID()) != 0
+        var activity = IOPMAssertionID(0)
+        IOPMAssertionDeclareUserActivity("Unlocking" as CFString, kIOPMUserActiveLocal, &activity)
+        try? await Task.sleep(for: .milliseconds(isAsleep ? 1_500 : 300))
+    }
+
+    static func opens(within limit: Duration) async -> Bool {
+        let end = ContinuousClock.now + limit
+        while isLocked, .now < end { try? await Task.sleep(for: .milliseconds(20)) }
+        return !isLocked
     }
 
     static func releaseModifiers() {

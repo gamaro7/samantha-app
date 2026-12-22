@@ -29,10 +29,10 @@ actor Fingers {
         post(up)
     }
 
-    func type(_ text: String) async {
+    func type(_ text: String, while mayGoOn: () -> Bool = { true }) async {
         let units = Array(text.utf16)
         var start = 0
-        while start < units.count, !Task.isCancelled {
+        while start < units.count, !Task.isCancelled, mayGoOn() {
             var end = min(start + 20, units.count)
             if end < units.count, UTF16.isTrailSurrogate(units[end]) { end -= 1 }
             let part = Array(units[start..<end])
