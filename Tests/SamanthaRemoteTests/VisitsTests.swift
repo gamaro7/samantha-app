@@ -44,8 +44,8 @@ private let numbers = Atomic<Int>(0)
         }.first
     }
 
-    private func signed(_ type: PhoneMessage.Kind, _ answer: (clientData: Data, authenticatorData: Data, signature: Data), by phone: SoftPasskey, id: String? = nil, yes: Bool? = nil) -> String {
-        var message = PhoneMessage(type, id: id, yes: yes)
+    private func signed(_ type: PhoneMessage.Kind, _ answer: (clientData: Data, authenticatorData: Data, signature: Data), by phone: SoftPasskey, name: String? = nil, id: String? = nil, yes: Bool? = nil) -> String {
+        var message = PhoneMessage(type, name: name, id: id, yes: yes)
         (message.passkey, message.clientData, message.authenticatorData, message.signature) = (phone.id.base64URL, answer.clientData.base64URL, answer.authenticatorData.base64URL, answer.signature.base64URL)
         return text(message)
     }
@@ -88,6 +88,18 @@ private let numbers = Atomic<Int>(0)
         #expect(visits.decline() == [.send("3", .init(.declined)), .close("3"), .rooms])
         #expect(!visits.rooms(sealer: sealer).map(\.room).contains(Visits.invitationRoom))
         #expect(!visits.rooms(sealer: sealer, now: .now + 121).map(\.room).contains(Visits.invitationRoom))
+    }
+
+    @Test func aPasskeyUsedInAnotherBrowserShowsThatBrowserOnlyOnceItIsChecked() throws {
+        var visits = Visits(signIn: SignIn(origin: origin, site: site), version: "1.6.0", mac: "MacBook Pro"), phone = SoftPasskey(site: site, origin: origin), stranger = SoftPasskey(site: site, origin: origin)
+        let device = try paired(&visits, phone)
+        _ = visits.opened("2", room: device.id.uuidString)
+        _ = visits.heard("2", signed(.open, stranger.sign(SoftPasskey.opening(at: .now)), by: stranger, name: "Edge on Windows"))
+        #expect(visits.signIn.devices.map(\.name) == ["Safari on iPhone"])
+        _ = visits.opened("3", room: device.id.uuidString)
+        let effects = visits.heard("3", signed(.open, phone.sign(SoftPasskey.opening(at: .now)), by: phone, name: "Chrome <b>on</b> Mac"))
+        #expect(visits.signIn.devices.map(\.name) == ["Chrome b on b Mac"] && effects.last == .save)
+        #expect(visits.phones.devices?.map(\.name) == ["Chrome b on b Mac"])
     }
 
     @Test func aPhoneTheChipCannotSealIsNotPairedAndBothSidesAreTold() throws {

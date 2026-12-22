@@ -4,7 +4,7 @@ import SamanthaCore
 
 public struct PairedDevice: Codable, Equatable, Sendable, Identifiable {
     public let id: UUID
-    public let name: String
+    public internal(set) var name: String
     public internal(set) var passkey: Passkey
     let sealedLink: Data
     public internal(set) var lastUsed: Date
@@ -117,6 +117,11 @@ public struct SignIn: Sendable {
     public mutating func used(_ device: UUID, now: Date = .now) throws(Problem) {
         guard isSignedIn(device, now: now) else { throw .signedOut }
         lastUse[device] = now
+    }
+
+    mutating func rename(_ device: UUID, _ name: String) {
+        guard let index = devices.firstIndex(where: { $0.id == device }) else { return }
+        devices[index].name = Self.plain(name)
     }
 
     public mutating func signOut(_ device: UUID) { lastUse[device] = nil }

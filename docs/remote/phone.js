@@ -150,7 +150,7 @@
         const made = await asking(navigator.credentials.create({publicKey: {
           challenge: await hmac(secret, 'pair'),
           rp: {id: location.hostname, name: 'Samantha'},
-          user: {id: Link.random(16), name: 'Samantha', displayName: 'Samantha'},
+          user: {id: Link.random(16), name: `Samantha, ${deviceName}`, displayName: `Samantha, ${deviceName}`},
           pubKeyCredParams: [{type: 'public-key', alg: -7}],
           authenticatorSelection: {residentKey: 'required', userVerification: 'required'},
           attestation: 'none',
@@ -184,7 +184,7 @@
         state.channel = await connect(key)
         if (!state.channel) return unreachable(() => signIn())
         state.key = key
-        send({type: 'open', ...signed(got)})
+        send({type: 'open', name: deviceName, ...signed(got)})
       } catch {
         signIn('That didn’t work. Try again.')
       }
@@ -377,13 +377,15 @@
     return g(...fields.map(field)) + `<p class="sub" id="why">${html(state.mac)} makes the change in ${html(group)}’s editor, then saves it.</p><div class="acts"><button class="b" id="back2">Cancel</button><button class="b go" id="save">Save</button></div>`
   }
 
+  const shape = name => /iPad$/.test(name) ? 'tablet' : /(Mac|Windows|Linux|Chromebook)$/.test(name) ? 'laptop' : 'phone'
+
   function remote() {
     const day = seconds => {
       const used = new Date((seconds + SECONDS_FROM_1970_TO_2001) * 1000), midnight = date => new Date(date.toDateString())
       const days = Math.round((midnight(new Date()) - midnight(used)) / 864e5)
       return days === 0 ? 'today' : days === 1 ? 'yesterday' : used.toLocaleDateString()
     }
-    const phones = state.phones.map(phone => r(`<span class="who">${ic('phone')}${html(phone.name)}</span>`, phone.here ? 'This device, connected now' : `Last used ${day(phone.lastUsed)}`,
+    const phones = state.phones.map(phone => r(`<span class="who">${ic(shape(phone.name))}${html(phone.name)}</span>`, phone.here ? 'This device, connected now' : `Last used ${day(phone.lastUsed)}`,
       `<button class="b" data-forget="${html(phone.id)}" data-name="${html(phone.name)}">Forget</button>`))
     return g(r('Remote', 'Turning it off ends this visit', '<button class="sw" role="switch" aria-checked="true" aria-label="Remote" id="remote-off"></button>'))
       + sh('While a device uses the Mac') + rows('Remote')

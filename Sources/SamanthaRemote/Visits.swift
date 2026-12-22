@@ -331,6 +331,7 @@ public struct Visits: Sendable {
         guard let answer = message.answer,
             (try? signIn.signIn(device, passkey: answer.passkey, clientData: answer.clientData, authenticatorData: answer.authenticatorData, signature: answer.signature, now: now)) != nil
         else { return [.send(link, .init(.problem, text: "Your device couldn’t be checked. Try again.")), .close(link)] }
+        if let name = message.name { signIn.rename(device, name) }
         var effects: [Effect] = [.trust(link)]
         if let previous = current, previous.link != link { effects += end(saying: "Another device signed in.") }
         let visit = Visit(device: device, link: link)

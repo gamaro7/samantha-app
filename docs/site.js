@@ -160,6 +160,8 @@ const IC={gear:'M9 6.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6ZM9 1.5v2M9 14.5v2
  ear:'M5 7.5a4 4 0 0 1 8 0c0 3-2.6 3.4-2.6 6a2.2 2.2 0 0 1-4.2.9M7.2 7.6a1.8 1.8 0 0 1 3.6 0c0 1.3-1.4 1.5-1.4 2.9',
  search:'M7.5 2.5a5 5 0 1 0 0 10 5 5 0 0 0 0-10ZM11 11l4.5 4.5',
  mic:'M9 2a2.5 2.5 0 0 1 2.5 2.5v4a2.5 2.5 0 0 1-5 0v-4A2.5 2.5 0 0 1 9 2ZM4.5 8.5a4.5 4.5 0 0 0 9 0M9 13v3',
+ laptop:'M4 3.5h10a1 1 0 0 1 1 1V12H3V4.5a1 1 0 0 1 1-1ZM1.5 14.5h15',
+ tablet:'M4.5 1.5h9A1.5 1.5 0 0 1 15 3v12a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 3 15V3a1.5 1.5 0 0 1 1.5-1.5ZM8 13.5h2',
  phone:'M6 1.5h6a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 15V3A1.5 1.5 0 0 1 6 1.5ZM8 13.5h2'};
 const ic=(k,c)=>`<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${c?` style="color:${c};flex:none"`:''}><path d="${IC[k]}"/></svg>`;
 

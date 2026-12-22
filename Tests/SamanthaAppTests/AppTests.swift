@@ -76,6 +76,14 @@ private let builtIn = BuiltInProfiles.folder
     @Test(arguments: ["", "[]", "nonsense"]) func damaged(_ text: String) { #expect(read(text) == nil) }
 }
 
+@Suite struct DeviceIconTests {
+    @Test(arguments: [("Safari on iPhone", "iphone"), ("Chrome on Android", "iphone"), ("Safari on iPad", "ipad"), ("Chrome on Mac", "laptopcomputer"), ("Edge on Windows", "laptopcomputer"), ("A device", "iphone")])
+    func eachDeviceHasAnIconOfItsOwnKind(name: String, icon: String) {
+        #expect(symbol(for: name) == icon)
+        #expect(NSImage(systemSymbolName: icon, accessibilityDescription: nil) != nil)
+    }
+}
+
 @Suite struct ShortcutTests {
     private func macOS(_ enabled: Bool, keyCode: Int = 49, flags: Int) -> [String: Any] {
         ["61": ["enabled": enabled, "value": ["parameters": [32, keyCode, flags], "type": "standard"]]]

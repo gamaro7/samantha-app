@@ -36,7 +36,7 @@ struct RemotePane: View {
                                 Text(device.name)
                                 Text(remote.visitor == device.id ? "Connected now" : "Last used \(device.lastUsed.formatted(.relative(presentation: .named)))")
                             } icon: {
-                                Image(systemName: "iphone")
+                                Image(systemName: symbol(for: device.name))
                             }
                         }
                     }
@@ -66,6 +66,14 @@ struct RemotePane: View {
     private func turn(_ on: Bool) {
         guard on else { return preferences.values.isRemoteOn = false }
         Task { await remote.turnOn() }
+    }
+}
+
+func symbol(for device: String) -> String {
+    switch device.split(separator: " ").last {
+    case "iPad": "ipad"
+    case "Mac", "Windows", "Linux", "Chromebook": "laptopcomputer"
+    default: "iphone"
     }
 }
 
@@ -165,7 +173,7 @@ private struct Confirm: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            Image(systemName: "iphone").font(.title)
+            Image(systemName: symbol(for: phone)).font(.title)
             Text("“\(phone)” wants to pair").font(.headline)
             Text("Pair only if your device shows this number").foregroundStyle(.secondary).multilineTextAlignment(.center)
             Text(code).font(.system(size: 34, weight: .semibold, design: .rounded).monospacedDigit()).tracking(6)
