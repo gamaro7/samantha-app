@@ -219,7 +219,7 @@ struct SetupView: View {
                 }
                 PairingCard(remote: remote)
                 if model.preferences.values.isRemoteOn, remote.pairing == .idle {
-                    Section { Text(remote.devices.isEmpty ? "Remote is on. Pair a phone any time in Settings, Remote." : "Remote is on, with \(remote.devices.map(\.name).formatted()).") }
+                    Section { Text(remote.problem ?? (remote.devices.isEmpty ? "Remote is on. Pair a phone any time in Settings, Remote." : "Remote is on, with \(remote.devices.map(\.name).formatted()).")) }
                 }
             }
             .formStyle(.grouped)

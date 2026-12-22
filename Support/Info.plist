@@ -24,6 +24,8 @@
 	<string>15.0</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>To hear her name and what you ask. Your voice goes nowhere but this Mac.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>To connect to your phone when it’s on the same network as this Mac. Only a phone you paired can use it.</string>
 	<key>LSUIElement</key>
 	<true/>
 </dict>

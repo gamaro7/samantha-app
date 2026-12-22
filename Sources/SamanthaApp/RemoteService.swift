@@ -26,7 +26,10 @@ final class RemoteService {
     private(set) var pairing = Pairing.idle
     private(set) var devices: [PairedDevice] = []
     private(set) var visitor: UUID?
-    private(set) var problem: String?
+    private var failure: String?
+    private var isNetworkRefused = false
+
+    var problem: String? { failure ?? (isNetworkRefused ? "Phones on the same network can’t connect. Click Allow when macOS asks, or turn on Samantha in System Settings, Privacy & Security, Local Network" : nil) }
 
     @ObservationIgnored var session: () -> Session? = { nil }
     @ObservationIgnored var status: () -> Session.Status? = { nil }
@@ -64,7 +67,7 @@ final class RemoteService {
     func start() {
         guard helper == nil else { return }
         guard let signIn = Self.signIn(), let executable = Bundle.main.url(forAuxiliaryExecutable: "samantha-remote"), let script = Self.script() else {
-            problem = "Remote isn’t part of this copy of Samantha."
+            failure = "Remote isn’t part of this copy of Samantha."
             return
         }
         visits = Visits(signIn: signIn, version: Updates.current, mac: Host.current().localizedName ?? "this Mac")
@@ -75,10 +78,10 @@ final class RemoteService {
         process.standardOutput = fromHelper
         process.terminationHandler = { [weak self] _ in Task { @MainActor in self?.ended(process) } }
         do { try process.run() } catch {
-            problem = "Remote couldn’t start."
+            failure = "Remote couldn’t start."
             return
         }
-        (helper, input, problem, startedAt) = (process, toHelper.fileHandleForWriting, nil, .now)
+        (helper, input, failure, startedAt) = (process, toHelper.fileHandleForWriting, nil, .now)
         let reading = fromHelper.fileHandleForReading
         Task.detached { [weak self] in
             for try await line in reading.bytes.lines {
@@ -94,6 +97,7 @@ final class RemoteService {
                 self?.tick()
             }
         }
+        checkNetwork()
         log.notice("Remote started")
     }
 
@@ -107,6 +111,8 @@ final class RemoteService {
         process?.terminate()
         questions = [:]
     }
+
+    private func checkNetwork() { Task { isNetworkRefused = await LocalNetwork.isRefused() } }
 
     static let isSupported = ProcessInfo.processInfo.isOperatingSystemAtLeast(.init(majorVersion: 26, minorVersion: 0, patchVersion: 0))
 
@@ -211,7 +217,7 @@ final class RemoteService {
         log.error("Remote's helper stopped")
         let lasted = startedAt.duration(to: .now)
         stop()
-        if lasted > .seconds(60) { start() } else { problem = "Remote stopped. Turn it off and on again." }
+        if lasted > .seconds(60) { start() } else { failure = "Remote stopped. Turn it off and on again." }
     }
 
     private func received(_ event: HelperWire.Event) { apply(visits?.received(event) ?? []) }
@@ -220,6 +226,7 @@ final class RemoteService {
         apply(visits?.tick() ?? [])
         followLock()
         refreshSettings()
+        if isNetworkRefused { checkNetwork() }
         if case .showing(_, let until) = pairing, until < .now {
             pairing = .idle
             listen()
@@ -241,7 +248,7 @@ final class RemoteService {
             }
             switch effect {
             case .save:
-                do { try visits?.signIn.save(to: SignIn.file) } catch { problem = "Your phones couldn’t be saved: \(error.explained)" }
+                do { try visits?.signIn.save(to: SignIn.file) } catch { failure = "Your phones couldn’t be saved: \(error.explained)" }
                 devices = visits?.signIn.devices ?? devices
                 if let phones = visits?.phones { tell(phones) }
             case .offered(let pending):
@@ -278,7 +285,7 @@ final class RemoteService {
             case .tookCharge:
                 inCharge(true)
                 if visitor == nil { return }
-            case .failed(let why): problem = why
+            case .failed(let why): failure = why
             case .played(let id): played(id)
             case .send, .picture, .voice, .close, .trust, .rooms, .hear: continue
             }
