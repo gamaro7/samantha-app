@@ -595,6 +595,42 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect(press(button("Pair a phone…"), c) == .allow)
     }
 
+    @Test func aSettingChangedOnThePhoneIsMadeOnlyAsItsWordsSay() {
+        func own(_ said: String, _ pane: String) -> ActionContext {
+            var c = context(.ai, said, app: "Samantha")
+            (c.isOwn, c.window, c.place) = (true, pane, .phone)
+            return c
+        }
+        let chimes = own("Turn Chimes off in your Settings, General.", "General")
+        #expect(press(Target("switch", "Chimes"), chimes) == .allow)
+        #expect(press(Target("switch", "Menu bar only"), chimes) == .ask(.anything))
+        let asks = own("Set Ask before to Every action in your Settings, Control.", "Control")
+        #expect(press(Target("pop-up button", "Ask before"), asks) == .allow)
+        #expect(gate.decide(.menu(["Every action"]), asks) == .allow)
+        #expect(gate.decide(.menu(["Risky actions"]), asks) == .ask(.anything))
+        let awake = own("Set Stay awake for to 5 minutes in your Settings, Voice.", "Voice")
+        #expect(gate.decide(.menu(["5 minutes"]), awake) == .allow)
+        #expect(gate.decide(.menu(["30 minutes"]), awake) == .ask(.anything))
+        let app = own("Set Work in to Safari in your Settings, Control.", "Control")
+        #expect(gate.decide(.menu(["Safari"]), app) == .allow)
+        #expect(gate.decide(.menu(["Any app"]), app) == .ask(.anything))
+        let keys = own("Set Shortcut to ⌃⌥⌘ Space in your Settings, General.", "General")
+        #expect(gate.decide(.menu(["⌃⌥⌘ Space"]), keys) == .allow)
+        #expect(gate.decide(.menu(["⌃⌥ Space"]), keys) == .ask(.anything))
+        #expect(gate.decide(.menu(["⌥⇧⌘ Space"]), keys) == .ask(.anything))
+        let limit = own("Set Daily limit to 250,000 tokens in your Settings, AI.", "AI")
+        #expect(gate.decide(.menu(["250,000 tokens"]), limit) == .allow)
+        #expect(gate.decide(.menu(["2,500,000 tokens"]), limit) == .ask(.anything))
+        let place = own("Set Position to Top left in your Settings, General.", "General")
+        #expect(gate.decide(.menu(["Top left"]), place) == .allow)
+        #expect(gate.decide(.menu(["Top center"]), place) == .ask(.anything))
+        let history = own("Set Keep history to Off in your Settings, Privacy.", "Privacy")
+        #expect(gate.decide(.menu(["Off"]), history) == .allow)
+        #expect(gate.decide(.menu(["A week"]), history) == .ask(.anything))
+        let spoken = own("Set my shortcut to control option command space", "General")
+        #expect(gate.decide(.menu(["⌃⌥⌘ Space"]), spoken) == .ask(.anything))
+    }
+
     @Test func fromThePhoneTheWorstAndCommandsNeedFaceID() {
         let phone: ActionContext = {
             var c = context(.ai, "Tidy my downloads", app: "Finder", on: button("Delete"))

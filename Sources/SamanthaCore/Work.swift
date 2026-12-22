@@ -101,7 +101,7 @@ public enum RequestKind {
 
     static func names(_ label: String, in request: String) -> Bool {
         let wanted = Set(Words.normalized(label).filter { $0.count >= 3 && !small.contains($0) || $0.allSatisfy(\.isNumber) }.map(stem))
-        guard !wanted.isEmpty else { return false }
+        guard !wanted.isEmpty, !label.contains(where: modifierKeys.contains) || request.localizedStandardContains(label) else { return false }
         return sentences(of: request).filter(isOrdered).contains { sentence in
             clauses(of: sentence).contains { wanted.isSubset(of: $0.prefix { !negations.contains($0) && !dictating.contains($0) }.map(stem)) }
         }
@@ -123,7 +123,15 @@ public enum RequestKind {
         zip(clause, clause.dropFirst()).filter { ["in", "on"].contains($0.0) && $0.1.allSatisfy(\.isLetter) && !notAPlace.union(["the", "a", "an"]).contains($0.1) }.map(\.1)
     }
 
-    private static func clauses(of text: String) -> [[String]] { text.split(separator: ",").map { Words.normalized(String($0)) } }
+    private static func clauses(of text: String) -> [[String]] {
+        let characters = Array(text)
+        let breaks = characters.indices.filter { i in
+            characters[i] == "," && !(i > 0 && i + 1 < characters.count && characters[i - 1].isNumber && characters[i + 1].isNumber)
+        }
+        return zip([-1] + breaks, breaks + [characters.count]).map { Words.normalized(String(characters[($0 + 1)..<$1])) }
+    }
+
+    private static let modifierKeys: Set<Character> = ["⌃", "⌥", "⇧", "⌘"]
 
     private static func isOrder(_ clauses: [[String]]) -> Bool { !clauses.allSatisfy(isLeadIn) }
 
