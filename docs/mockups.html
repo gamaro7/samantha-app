@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Samantha app mockups</title>
-<meta name="claude:search" content="Interactive mockups of Samantha, a voice agent for the Mac, mirroring the app as built. Shows her menu bar icon moving in every state on a Mac desktop, the small pill that drops out of it, the setting with its live preview, the optional floating pill in six places and two sizes, her eight line shapes, five setup screens, nine settings panes, the profile editor, the menu bar menu and the History window. A reviewer switches profile and light or dark appearance and clicks through states. Also called a UI prototype or design review page.">
+<meta name="claude:search" content="Interactive mockups of Samantha, a voice agent for the Mac, mirroring the app as built. Shows her menu bar icon moving in every state on a Mac desktop, the small pill that drops out of it, the setting with its live preview, the optional floating pill in six places and two sizes, her eight line shapes, six setup screens, ten settings panes, pairing a phone, the cover a Mac wears while a phone uses it, the profile editor, the menu bar menu and the History window. A reviewer switches profile and light or dark appearance and clicks through states. Also called a UI prototype or design review page.">
 <link rel="icon" href="favicon.png">
 <link rel="stylesheet" href="site.css">
 </head>
@@ -114,7 +114,8 @@
     <h3>Talk to me from your phone</h3>
     <p class="sub">Remote lets you write or talk to Samantha from your phone’s browser, also when you’re away from this Mac. It stays off until you set it up.</p>
     <div class="group"><div><span>Your phone<small>Its browser, with nothing to install</small></span></div>
-    <div><span>Signing in<small>Face ID, a fingerprint or your phone’s&nbsp;passcode</small></span></div></div></div>
+    <div><span>Signing in<small>Face ID, a fingerprint or your phone’s&nbsp;passcode</small></span></div>
+    <div><span>Your Mac’s password<small>Asked once, so you can unlock this Mac from your phone. It stays on this Mac</small></span></div></div></div>
     <div class="foot"><div class="steps" role="img" aria-label="Step 5 of 6"><i></i><i></i><i></i><i></i><i class="on"></i><i></i></div><span style="display:flex;gap:8px"><button class="b">Skip for now</button><button class="b go">Set up Remote</button></span></div></div>
   <div class="win"><header><div class="lights"><i></i><i></i><i></i></div><span class="ttl">Set up Samantha</span></header><div class="body">
     <h3>How to talk to me</h3><div id="howto" style="display:grid;gap:16px"></div></div>
@@ -123,8 +124,30 @@
 
 <section class="band" style="padding-top:0"><div class="in">
 <h2>Settings</h2>
-<p class="lead">Nine panes, in this order. The sidebar works. Settings… in the menu bar opens it, and Help opens it on the Help pane.</p>
+<p class="lead">Ten panes, in this order. The sidebar works. Settings… in the menu bar opens it, and Help opens it on the Help pane.</p>
 <div class="win set"><nav id="tabs"></nav><div class="pane" id="pane"></div></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="in">
+<h2 id="yourphone">Your phone</h2>
+<p class="lead">Turning Remote on asks for Touch ID or the Mac’s password, and then for the password that will unlock this Mac from the phone. A code pairs a phone, once the same number shows on both. These cards show in setup and in Settings, Remote.</p>
+<div class="two">
+<div class="win"><header><div class="lights"><i></i><i></i><i></i></div><span class="ttl">Settings, Remote</span></header><div class="body"><div class="group"><div style="display:grid;gap:10px;justify-content:stretch">
+  <b>Your Mac’s password</b>
+  <p class="sub" style="margin:0">So you can unlock this Mac from your phone, once your phone confirms it’s you. It is sealed by this Mac’s security chip and never leaves this Mac.</p>
+  <span class="inp" style="color:var(--soft)">Password</span>
+  <div class="lr"><span></span><span style="display:flex;gap:8px"><button class="b">Cancel</button><button class="b go" disabled>Continue</button></span></div></div></div></div></div>
+<div class="win"><header><div class="lights"><i></i><i></i><i></i></div><span class="ttl">Settings, Remote</span></header><div class="body"><div class="group"><div style="display:grid;gap:10px;justify-content:stretch">
+  <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap"><svg viewBox="-1.5 -1.5 24 24" width="150" height="150" style="background:#fff;border-radius:10px;flex:none" aria-hidden="true"><rect x="0.5" y="0.5" width="6" height="6" fill="none" stroke="#000"/><rect x="2" y="2" width="3" height="3"/><rect x="14.5" y="0.5" width="6" height="6" fill="none" stroke="#000"/><rect x="16" y="2" width="3" height="3"/><rect x="0.5" y="14.5" width="6" height="6" fill="none" stroke="#000"/><rect x="2" y="16" width="3" height="3"/><path d="M8 0h1v1h-1zM9 0h1v1h-1zM10 0h1v1h-1zM11 0h1v1h-1zM12 0h1v1h-1zM10 1h1v1h-1zM12 1h1v1h-1zM9 2h1v1h-1zM10 2h1v1h-1zM12 2h1v1h-1zM12 3h1v1h-1zM10 4h1v1h-1zM11 4h1v1h-1zM12 4h1v1h-1zM10 5h1v1h-1zM8 6h1v1h-1zM11 6h1v1h-1zM12 6h1v1h-1zM8 7h1v1h-1zM10 7h1v1h-1zM0 8h1v1h-1zM1 8h1v1h-1zM8 8h1v1h-1zM10 8h1v1h-1zM11 8h1v1h-1zM12 8h1v1h-1zM13 8h1v1h-1zM14 8h1v1h-1zM17 8h1v1h-1zM0 9h1v1h-1zM1 9h1v1h-1zM2 9h1v1h-1zM3 9h1v1h-1zM4 9h1v1h-1zM11 9h1v1h-1zM17 9h1v1h-1zM19 9h1v1h-1zM1 10h1v1h-1zM2 10h1v1h-1zM5 10h1v1h-1zM6 10h1v1h-1zM7 10h1v1h-1zM10 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM17 10h1v1h-1zM1 11h1v1h-1zM4 11h1v1h-1zM5 11h1v1h-1zM6 11h1v1h-1zM7 11h1v1h-1zM9 11h1v1h-1zM10 11h1v1h-1zM11 11h1v1h-1zM13 11h1v1h-1zM14 11h1v1h-1zM17 11h1v1h-1zM1 12h1v1h-1zM2 12h1v1h-1zM3 12h1v1h-1zM4 12h1v1h-1zM6 12h1v1h-1zM10 12h1v1h-1zM14 12h1v1h-1zM16 12h1v1h-1zM17 12h1v1h-1zM14 13h1v1h-1zM18 13h1v1h-1zM19 13h1v1h-1zM20 13h1v1h-1zM9 14h1v1h-1zM12 14h1v1h-1zM14 14h1v1h-1zM18 14h1v1h-1zM19 14h1v1h-1zM8 15h1v1h-1zM11 15h1v1h-1zM15 15h1v1h-1zM16 15h1v1h-1zM17 15h1v1h-1zM19 15h1v1h-1zM20 15h1v1h-1zM8 16h1v1h-1zM9 16h1v1h-1zM11 16h1v1h-1zM12 16h1v1h-1zM16 16h1v1h-1zM18 16h1v1h-1zM20 16h1v1h-1zM8 17h1v1h-1zM9 17h1v1h-1zM10 17h1v1h-1zM11 17h1v1h-1zM12 17h1v1h-1zM14 17h1v1h-1zM16 17h1v1h-1zM17 17h1v1h-1zM18 17h1v1h-1zM19 17h1v1h-1zM20 17h1v1h-1zM10 18h1v1h-1zM14 18h1v1h-1zM18 18h1v1h-1zM19 18h1v1h-1zM20 18h1v1h-1zM9 19h1v1h-1zM10 19h1v1h-1zM11 19h1v1h-1zM12 19h1v1h-1zM13 19h1v1h-1zM14 19h1v1h-1zM15 19h1v1h-1zM19 19h1v1h-1zM8 20h1v1h-1zM9 20h1v1h-1zM10 20h1v1h-1zM11 20h1v1h-1zM12 20h1v1h-1zM13 20h1v1h-1zM14 20h1v1h-1zM15 20h1v1h-1z"/></svg>
+  <div style="flex:1;min-width:170px;display:grid;gap:8px;justify-items:start"><b>Scan with your phone’s camera</b><span class="sub" style="margin:0">Works once, for 2 minutes</span><span class="prog" style="display:block;width:100%"><i style="width:78%"></i></span><button class="b">Cancel</button></div></div></div></div></div></div>
+<div class="win"><header><div class="lights"><i></i><i></i><i></i></div><span class="ttl">Settings, Remote</span></header><div class="body"><div class="group"><div style="display:grid;gap:10px;justify-content:stretch">
+  <div style="display:grid;gap:8px;justify-items:center;text-align:center"><b>“Safari on iPhone” wants to pair</b><span class="sub" style="margin:0">Pair only if the phone in your hand shows this number</span><b style="font-size:34px;letter-spacing:6px;font-variant-numeric:tabular-nums">4827</b><span style="display:flex;gap:8px"><button class="b">Don’t pair</button><button class="b go">Pair</button></span></div></div></div></div></div>
+</div>
+<p class="lead" style="margin-top:28px">From the phone’s first request, every screen of the Mac wears the cover, in one of two looks. Its keys and mouse do nothing, and a touch ends the visit and locks the Mac.</p>
+<div class="two">
+<figure role="img" aria-label="Her animation: her line turning slowly in white on a dark shade of her colour, over the words Working from your phone"><div class="covered whole"><canvas data-l="thinking"></canvas><span>Working from your phone</span></div></figure>
+<figure role="img" aria-label="Black: nothing shows"><div class="covered whole" style="background:#000"></div></figure>
+</div>
 </div></section>
 
 <section class="band" style="padding-top:0"><div class="in">
@@ -192,10 +215,10 @@ function drawMenu(){const p=P[who],s=S[state],it=(t,k='',off)=>`<div${off?' clas
   +(s.broken?it('Try again'):s.missing?it(`Allow ${s.missing}…`):it(mic(s),'',1))+'<hr>'
   +(s.awake?it('Go to sleep'):'')+it(s.muted?'Unmute':'Mute','⌘M')+it('Type a request…','⌘T',s.notReady||s.broken)
   +`<div class="h"><span>Profile</span><span>›</span><div class="menu sm">${Object.values(P).map(x=>`<div><span><b class="ck">${x===p?'✓':''}</b>${x.n}</span></div>`).join('')}</div></div><hr>`
-  +it('History…','⌘Y')+it('Settings…','⌘,')+it('Help')+(flags.update?it('Version 1.6.0 is available…'):'')+it('Quit','⌘Q');
+  +it('History…','⌘Y')+it('Settings…','⌘,')+it('Help')+(flags.update?it('Version 1.7.0 is available…'):'')+it('Quit','⌘Q');
  $$('#menuflags button').forEach(e=>e.setAttribute('aria-pressed',flags[e.dataset.f]))}
 
-const NAV={General:'gear',Profiles:'people',Voice:'wave',AI:'spark',Control:'cursor',Learned:'bulb',Permissions:'lockshield',Privacy:'hand',Help:'question'};
+const NAV={General:'gear',Profiles:'people',Voice:'wave',AI:'spark',Control:'cursor',Remote:'phone',Learned:'bulb',Permissions:'lockshield',Privacy:'hand',Help:'question'};
 function drawPane(){$('#tabs').innerHTML='<div class="lights"><i></i><i></i><i></i></div>'+Object.keys(T).map(k=>`<button data-t="${k}" aria-pressed="${k===tab}">${ic(NAV[k])}${k}</button>`).join('');$('#pane').innerHTML=`<h3>${tab}</h3>`+T[tab]()}
 
 const DAYS=[['Today',[['09:42','reply','Jarvis','Done. Amy has it.'],['09:42','did','Done','Sent a message in Messages'],['09:41','question','Jarvis asked','Send the message to Amy in Messages?','You answered Yes'],['09:41','you','You said','Tell Amy I’m running ten minutes late'],['09:20','overheard','Overheard','I’ll call you back after lunch'],['09:12','did','Done','Opened Safari']]],

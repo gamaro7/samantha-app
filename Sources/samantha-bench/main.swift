@@ -78,7 +78,17 @@ From the signed developer tool, `make bench-app`. It reads the key saved in Sama
                                                                 --live has her wait for them herself, in apps not used to set the rule
   searching --replay FILE,FILE                                  every way of waiting, on such recordings
   requests [--show all]                                        how the gate reads every request spoken in your own history
-  seal      [--runs 100] [--wait SECONDS]                     seal and open with this Mac's security chip, on a key of its own. --wait tries every 2 s, to lock the Mac meanwhile
+  seal      [--runs 100] [--wait SECONDS]                       seal and open with this Mac's security chip, on a key of its own. --wait tries every 2 s, to lock the Mac meanwhile
+  signin    [--runs 1000]                                       forged, replayed, broken and oversized answers to a phone's sign-in
+  remote    [--runs 3] [--sandbox none|client|server] [--idle SECONDS] [--page] [--drops N] [--shots FOLDER]
+                                                                the link to the phone, with headless Chrome as the phone. --page runs the phone page.
+                                                                It needs samantha-remote beside it, so run it from .build, in the repo root
+  cover     [--runs 3] [--pictures 50] [--shots FOLDER]         covers the screens, and checks what her pictures show and which keys get through
+  unlock    [--runs 5] [--asleep 2]                             asks for the Mac's password, then locks this Mac and unlocks it as from the phone
+  tabs      [--app "Firefox,Safari"] [--count 3] [--only tabs|hanging]
+                                                                ways to open a page while a blank tab is in front, in each browser
+  fitting   --connection …                                      requests that fill the context of a model on this Mac
+  local-settings [--model …]                                    connects a model on this Mac in Settings, then goes back
   read      [--runs 3] [--scene wide|slow|frozen|deep|changing|endless] [--count N] [--delay 100-200] [--seconds 20]
                                                                 reads the front window of every open app, only reading. --scene reads a dummy-app window instead
   watch     [--minutes 24] [--seed 1] [--save FILE] [--rounds 1,2] [--show reads]

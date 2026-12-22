@@ -102,7 +102,7 @@ Setup has six steps.
 2. **Permissions.** Microphone, Accessibility and Screen Recording. Setup waits until all three are allowed. Screen Recording may need her reopened. Turn on **Open at login** here if you want her back after a restart.
 3. **Ears and voice.** About 920 MB, downloaded once. The first start takes a few minutes.
 4. **Your AI.** Set up a model on your Mac, or choose Claude, DeepSeek or OpenAI and paste its API key. Or skip: instant commands work without it.
-5. **Your phone.** Optional. **Set up Remote** turns it on and pairs a phone, as in [From your phone](#from-your-phone), or skip it.
+5. **Your phone.** Optional, on macOS 26 or later. **Set up Remote** turns it on and pairs a phone, as in [From your phone](#from-your-phone), or skip it.
 6. **How to talk to her.** A short guide, kept under **Help** in the menu bar.
 
 She lives in the menu bar. While she is awake, her icon is white on the character's colour, on a light and a dark menu bar. While she is muted, it has a line through it. It also [moves with what she does](#her-icon). The menu says what she is doing, and has **Go to sleep**, **Mute** (⌘M), **Type a request…** (⌘T), **Profile** to switch character, **History…** (⌘Y), **Settings…** (⌘,), **Help** and **Quit** (⌘Q). Opening Samantha again from Applications shows Settings too.
@@ -254,7 +254,7 @@ She sends only when you say send, tell, message, text or reply, so “Write in C
 - **Apps she never looks at,** password managers and any you add in Settings, **Control**, are never read or pictured. The AI can only open them or move their windows. Your own keys, typing and scrolling still work there. Password fields are never read or filled.
 - **Your clipboard** is pasted by the AI only after the same task copied something, or when your words ask for it, like “Paste it here” or “Put what I copied in the note”.
 - **Terminal commands** from the AI are off until you turn them on in Settings, **Control**. Then each one asks, as your own do.
-- **From your phone,** a step that would need a click at the Mac, and any command, needs the phone to check it's you, with Face ID or its screen lock. **Permissions** and pairing a new phone change only at the Mac.
+- **From your phone,** a step that would need a click at the Mac, and any command, needs the phone to check it's you, with Face ID or its screen lock. **Permissions**, the Mac's password and pairing a new phone change only at the Mac.
 
 [Settings](#settings), **Control** can also make her ask before every action, keep to one app, or slow down.
 
@@ -262,19 +262,20 @@ She sends only when you say send, tell, message, text or reply, so “Write in C
 
 Remote is off until you turn it on in setup or in Settings, **Remote**. Turning it on asks for Touch ID or the Mac's password, and then for the Mac's password, so that your phone can unlock the Mac.
 
-1. Click **Pair a phone…** and scan the code with the phone's camera. The code works once, for 2 minutes.
+1. Scan the code with the phone's camera. It works once, for 2 minutes. The first time it shows by itself; later, click **Pair a phone…**, which asks for Touch ID or the Mac's password.
 2. The phone makes a passkey for this Mac and shows a 4-digit number. Click **Pair** at the Mac only if the Mac shows the same number.
-3. From then on, open the page on the phone and sign in with Face ID or the phone's screen lock. It signs out after 10 minutes without use.
+3. From then on, open the page on the phone and sign in with Face ID or the phone's screen lock. It signs out after 10 minutes without use. One phone at a time: when another signs in, the first is signed out.
 
-The page shows her line as the pill does, what you said and what she did, and asks you her questions. To talk, tap the microphone, speak, and tap it again; there's no wake phrase on the phone. Your words appear as she hears them, the ones she isn't sure of yet lighter, as in the pill, and stay in the conversation when you stop. Your voice goes encrypted to the Mac, which turns it into text as it does at the Mac, and nowhere else. A request you say there counts as from the phone, as one you type does. She answers on the phone in her own voice, sent from the Mac encrypted and lossless. From the phone's first request until it signs out, or stays away a minute after losing the link, the Mac's speakers, microphone and chimes stay quiet. **Screen** shows a picture of the Mac's screen at each step, without the apps she never looks at. **Stop** and **Skip** work as they do by voice.
+The page shows her line as the pill does, what you said and what she did, and asks you her questions. To talk, tap the microphone, speak, and tap it again; there's no wake phrase on the phone. Your words appear as she hears them, the ones she isn't sure of yet lighter, as in the pill, and stay in the conversation when you stop. Your voice goes encrypted to the Mac, which turns it into text as it does at the Mac, and nowhere else. A request you say there counts as from the phone, as one you type does. She answers on the phone in her own voice, sent from the Mac encrypted and lossless. From the phone's first request until it signs out, or stays away a minute after losing the link, the Mac's speakers, microphone and chimes stay quiet. **Screen** shows a picture of the Mac's screen at each step, and each question she asks comes with one, without the apps she never looks at. **Stop** and **Skip** work as they do by voice.
 
-**Settings** on the page has the same panes and rows as at the Mac, apart from Help. A change there reaches her as a request, like “Turn Chimes off in your Settings, General.”, and she makes it in her Settings window and says what it is now. **Edit** on a profile opens its fields on the phone, and **Save** sends one request for the fields you changed. The microphone, the speaker, the AI and its keys, a profile's wake phrase, new, imported, exported, reset or deleted profiles, **Permissions** and **Delete my data** are shown there, or noted, and change only at the Mac.
+**Settings** on the page has the same panes as at the Mac, apart from Help. A change there reaches her as a request, like “Turn Chimes off in your Settings, General.”, and she makes it in her Settings window and says what it is now. **Edit** on a profile opens its fields on the phone, and **Save** sends one request for the fields you changed. The microphone, the speaker, the AI and its keys, a profile's wake phrase, **Permissions** and **Delete my data** are shown there without a control. Reading History and Memories, adding an app or a lesson, making, importing, exporting, resetting or deleting a profile, and looking for a new version are only at the Mac.
 
 - **Direct.** The phone and the Mac connect directly, encrypted. Public services only introduce them: they pass on sealed messages they can't read, and tell each one its address on the internet. A few strict networks block the direct link; the page says so when that happens.
 - **A dropped link.** The page connects again by itself for up to a minute, and nothing she says or you ask in the meantime is lost or done twice. After a minute it asks you to sign in again.
-- **The Mac is covered.** From the phone's first request, every screen of the Mac shows her animation, or black, and its keyboard, mouse and trackpad do nothing. A touch there, or a display plugged in or out, ends the visit. When a visit ends, the Mac locks. If Samantha stops working while the cover is up, a small program that runs beside her locks the Mac. The pictures she takes leave the cover out, so she still sees her work.
+- **The Mac is covered.** From the phone's first request, every screen of the Mac shows her animation, or black, and its keyboard, mouse and trackpad do nothing. A touch there, or a display plugged in or out, ends the visit. When a covered visit ends, the Mac locks. If Samantha stops working while the cover is up, a small program that runs beside her locks the Mac. The pictures she takes leave the cover out, so she still sees her work.
 - **A locked Mac.** The phone says so and offers **Unlock it**. Once the phone has checked it's you, the Mac puts up the cover and types its own password. That password never goes to the phone, the AI or History: the Mac checks it when you save it, seals it with its security chip, and deletes it when you turn Remote off. After a restart, log in at the Mac first.
 - **Nothing kept on the page.** The key to reach this Mac comes from the phone's passkey each time it checks it's you, so the page keeps no key, conversation or picture. The Mac keeps that key sealed by its security chip.
+- **The newest version.** The page is always the newest, and works only with the newest Samantha. When one is out, it says so and signs out until you update her on the Mac.
 - **What it needs.** macOS 26 or later, and Safari on iOS 18.4 or later, or a current Chrome on Android. The page needs a key from the phone's passkey, checks for it when it opens, and says if the browser can't give one. The Mac has to be awake: with Remote on it doesn't go to sleep by itself, but closing the lid can still put it to sleep.
 - **Forget** a phone, or turn Remote off, in Settings, **Remote**, at the Mac or on the phone. Only the Mac can pair a new phone.
 
@@ -318,7 +319,7 @@ You pay your provider for what you use, except with a model on your Mac. Setting
 
 ## Privacy and memory
 
-This is everything that leaves your Mac. With a model on your Mac, nothing goes to an AI cloud. Settings, **Privacy** shows a short version.
+This is everything that leaves your Mac. With a model on your Mac, nothing goes to an AI cloud. With Remote off, nothing goes to a phone. Settings, **Privacy** shows a short version.
 
 **Stays on your Mac**
 
@@ -343,10 +344,15 @@ This is everything that leaves your Mac. With a model on your Mac, nothing goes 
 - The part of your history she looked up, when you ask about earlier.
 - When a conversation ends, the conversation itself, so your AI can write its note.
 
+**Goes to your phone, with Remote on**
+
+- The conversation, her voice, her questions, pictures of the screen and her settings, without your API keys and the Mac's password. They go encrypted, straight to the phone.
+
 **Other connections**
 
 - GitHub, once a day, to check for updates.
 - Hugging Face, for the speech models, and for each extra voice when first used.
+- With Remote on, openwebtorrent.com and webtorrent.dev, which introduce your phone to your Mac. They see your internet address and sealed messages they can't read. When a phone connects, Google and Cloudflare tell each side its own address. The phone opens the page from GitHub, and asks it for the newest version.
 - Nothing else. There is no telemetry.
 
 <p align="center">
@@ -370,7 +376,7 @@ This is everything that leaves your Mac. With a model on your Mac, nothing goes 
 
 Settings, **Privacy** sets how long history is kept, and can turn history or memory off. Anything said about a password or code is left out of history, notes and learning, and card numbers are hidden.
 
-**Delete my data,** in Settings, **Privacy**, removes your keys, settings, the login item, the speech models, caches, history, notes, what she learned and your own characters, then quits.
+**Delete my data,** in Settings, **Privacy**, removes your keys, settings, the login item, the speech models, caches, history, notes, what she learned, your own characters, your paired phones and the Mac's password that Remote keeps, then quits.
 
 ## Settings
 
@@ -424,6 +430,8 @@ Open them from the menu bar. The first choice listed is the one she starts with.
 | She stops mid-sentence | Her voice reaches the microphone. Lower the volume, use headphones, or turn off **Interrupt by talking** in Settings, **Voice** |
 | She mishears | She understands English only |
 | Her icon isn't in the menu bar | macOS hides icons that don't fit, for example beside the notch. Quit other menu bar apps to make room. Or open Samantha again from Applications, and turn off **Menu bar only** in Settings, **General**, to have her pill |
+| She shows “My voice failed” or “My ears failed” | She tried twice, and the words after it say why. Quit and open her again |
+| The phone can't reach the Mac | Check that the Mac is awake, Samantha is open and Remote is on. A few strict networks block the direct link: try the phone on another one |
 | You want her words on the screen | Turn off **Menu bar only** in Settings, **General** |
 | The AI doesn't answer | A small pill under her icon says why, and so does the menu. When you can fix it, it has a button, such as **Change key**, **Add credit** or **Raise limit** |
 

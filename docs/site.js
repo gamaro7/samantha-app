@@ -230,7 +230,7 @@ function drawPreviews(){const k=still.matches?'speaking':PLAYED[played%PLAYED.le
 const knows=()=>sh(`What ${she()[0]} knows`)+g(...LESSONS.map(([when,how,at])=>r(`“${when}”<br>${how}`,at,two(btn('Edit'),btn('Forget')))));
 const T={
  General:()=>g(r('Shortcut','Tap to talk, hold to push to talk, tap twice to type',pop('⌃⌥ Space')),r('Open at login','Starts again after you restart the Mac',sw(true,'Open at login')),r('Chimes',`When ${she()[0]} wakes, sleeps, asks or is stopped`,sw(true,'Chimes')))+pillRows()
-  +g(r('Version 1.5.2','Up to date. Checked 2 hours ago',btn('Check now'))),
+  +g(r('Version 1.6.0','Up to date. Checked 2 hours ago',btn('Check now'))),
  Profiles:()=>g(...Object.entries(P).map(([k,p])=>{const v=voice(p.v);return r(`<i class="dot" style="background:var(--c-${k})"></i>${p.n}`,`“${p.w}”. ${v.n}, ${about(v)}`,two(k===who?val('In use'):btn('Use',` data-use="${k}"`),btn('Edit')))}))
   +`<div class="acts" style="max-width:360px">${btn('New profile')}${btn('Import…')}<button class="b pop">Export</button></div>`
   +g(r('Let more than one answer','Each answers to its own name. This can wake them by mistake more often',sw(false,'Let more than one answer'))),
@@ -243,6 +243,10 @@ const T={
   +g(r('Fast or smart','Moves to Smart by itself after two failed tries',pop('Fast')),r('Used today','',val('48,200 tokens')),r('Daily limit','Instant commands still work when it is reached',pop('Off'))),
  Control:()=>{const[s]=she();return g(r('Ask before','Deleting, paying and passwords always ask, and need a click',pop('Risky actions')),r('Work in',`With one app chosen, ${s} does nothing in the others`,pop('Any app')),r('Pace',`Slow shows each place for a moment before ${s} acts there`,pop('Normal')),r('Write messages in','With one app chosen, you don’t have to name it',pop('The app you name')),r('Return to your app',`After ${s} wrote in another one`,sw(true,'Return to your app')),r('Terminal commands',`${cap(s)} shows the command and always asks first`,sw(false,'Terminal commands')))
   +sh(`Apps ${s} never looks at`)+g(r('Password managers',MANAGERS,val('Always')),`<div>${btn('Add app…')}</div>`)},
+ Remote:()=>g(r('Remote','Ready. Your paired phones can reach this Mac',sw(true,'Remote')))
+  +sh('Phones')+g(r('Safari on iPhone','Connected now',btn('Forget')),r('Chrome on Android','Last used yesterday',btn('Forget')),`<div><span></span>${btn('Pair a phone…')}</div>`)
+  +sh('While a phone uses this Mac')+g(r('Cover','Hides every screen from the phone’s first request. A touch at the Mac locks it',pop('Her animation')),r('Mac’s password','Sealed on this Mac. Unlocks it from your phone',btn('Change…')))
+  +note('A few strict networks block the direct link. The phone page says so when that happens.'),
  Learned:()=>{const[s,o]=she();return g(r(`Learn from what ${s} does`,`When a task works, ${s} keeps the steps, so next time ${s} knows which app and which way you mean`,sw(true,'Learn')))
   +knows()
   +`<div class="lr">${btn('Add…')}${btn('Forget All…')}</div>`
@@ -251,6 +255,6 @@ const T={
   +g(r('Turn a permission off','Under Privacy & Security in System Settings',btn('Open System Settings'))),
  Privacy:(to='Anthropic')=>{const n=P[who].n;return sh('History')+g(r('Keep history',`Your conversations and actions, day by day, on this Mac only. ${n} looks things up in it when you ask about earlier. Anything said about a password or code is left out, and card numbers are hidden. Older days are deleted`,pop('A month')),r(quiet('Search past days, or clear them'),'',btn('Show History…',' data-h="Conversations"')))
   +sh('Memory')+g(r('Remember past conversations',`When a conversation ends, ${n} keeps a short note of it, to pick up where you left off`,sw(true,'Remember past conversations')),r(quiet('Read the notes, or forget them'),'',btn('Show Memories…',' data-h="Memories"')))
-  +sh('What is sent')+sent(to)
-  +g(r('Delete my data','Removes models, keys, settings, history, memories, what was learned and your own profiles',btn('Delete…')))},
+  +sh('What is sent')+sent(to)+note(`With Remote on, the conversation, ${n}’s voice, pictures of the screen and these settings also go to your phone, encrypted.`)
+  +g(r('Delete my data','Removes models, keys, settings, history, memories, what was learned, your own profiles, paired phones and the Mac’s password',btn('Delete…')))},
  Help:()=>help(true)};
