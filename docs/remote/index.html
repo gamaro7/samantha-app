@@ -11,7 +11,19 @@
 <link rel="stylesheet" href="remote.css">
 </head>
 <body>
+<svg class="hills" viewBox="0 250 1000 350" preserveAspectRatio="none" aria-hidden="true"><use href="#hills"/></svg>
 <main id="app" aria-live="polite"></main>
+<section class="gate" id="gate">
+  <p class="wordmark">Samantha</p>
+  <div class="panel" aria-live="polite">
+    <canvas data-l="speaking" aria-hidden="true"></canvas>
+    <h1 data-slot="title"></h1>
+    <div class="text"><p data-slot="text"></p><ol class="steps"><li><span>In Samantha’s Settings on your Mac, <b>Remote</b>, click <b>Pair a device…</b></span></li><li><span>Scan the code, or click <b>Copy link</b> and paste it here.</span></li></ol></div>
+    <div class="act" data-slot="main"></div>
+    <div class="act" data-slot="other"></div>
+    <span class="hint" id="hint" data-slot="hint"></span>
+  </div>
+</section>
 <script src="../site.js"></script>
 <script src="link.js"></script>
 <script src="phone.js"></script>

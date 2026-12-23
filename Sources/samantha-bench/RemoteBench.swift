@@ -170,10 +170,19 @@ enum RemoteBench {
             }
             defer { pump.cancel() }
             func shoot(_ name: String, isWide: Bool = false) async throws { try await phone.shoot("\(name)-\(round)", to: shots, isDark: round % 2 == 0, isWide: isWide) }
-            var phoneCode = "", offeredPasskeys = 0
+            var phoneCode = "", offeredPasskeys = 0, places: [String] = []
+            func place() async throws {
+                places.append(try await phone.evaluate("""
+                    ({at: ['.wordmark', '.panel', '[data-slot=title]', '[data-slot=main]'].map(part => {
+                        const box = document.querySelector(part).getBoundingClientRect()
+                        return [box.x, box.y + document.getElementById('gate').scrollTop, box.width, box.height].map(Math.round)
+                    }).join(' ')})
+                    """)["at"] as? String ?? "")
+            }
             do {
                 try await phone.when("document.getElementById('go') && document.getElementById('new')")
                 try await shoot("sign-in")
+                try await place()
                 _ = try await phone.evaluate("""
                     navigator.credentials.create({publicKey: {challenge: new Uint8Array(32), rp: {id: 'localhost', name: 'Samantha'}, user: {id: new Uint8Array(16), name: 'Old', displayName: 'Old'},
                         pubKeyCredParams: [{type: 'public-key', alg: -7}], authenticatorSelection: {residentKey: 'required', userVerification: 'required'}}}).then(() => ({}))
@@ -188,12 +197,15 @@ enum RemoteBench {
                     try await paste("short")
                     try await phone.when("document.getElementById('hint').textContent.startsWith('That isn’t a pairing link.')")
                     try await shoot("pair")
+                    try await place()
                     try await paste(secret.base64URL)
                 }
                 try await Task.sleep(for: .seconds(1))
                 try await phone.when("document.getElementById('make')")
+                try await place()
                 _ = try await phone.evaluate("(() => { document.getElementById('make').click(); return {} })()")
                 try await phone.when("document.querySelector('.big')")
+                try await place()
                 phoneCode = try await phone.evaluate("({code: document.querySelector('.big').textContent})")["code"] as? String ?? ""
                 if round == 1 {
                     try await Task.sleep(for: .seconds(Relay.signInTime + 2))
@@ -210,12 +222,13 @@ enum RemoteBench {
                 apply(visits.tell(.init(.state, text: "Asleep", name: "paused")))
                 try await phone.when("['words', 'mic'].every(id => !document.getElementById(id).disabled) && document.activeElement?.id === 'words'")
                 apply(visits.askToUnlock("Samantha can unlock it and work under the cover."))
-                try await phone.when("document.querySelector('#locked #unlock')")
+                try await phone.when("document.getElementById('unlock')")
                 try await shoot("locked")
+                try await place()
                 try await phone.click("#unlock")
                 for _ in 0..<100 where unlocks.isEmpty { try await Task.sleep(for: .milliseconds(100)) }
                 apply(visits.tell(.init(.locked, on: false)))
-                try await phone.when("!document.getElementById('locked')")
+                try await phone.when("document.getElementById('gate').hidden")
                 _ = try await phone.evaluate("(() => { document.getElementById('words').value = 'Open Safari'; document.getElementById('ask').requestSubmit(); return {} })()")
                 try await phone.when("[...document.querySelectorAll('.chat .her')].some(p => p.textContent === 'You said: Open Safari')")
                 try await phone.when("document.getElementById('yes')?.textContent === 'Delete' && document.getElementById('no')?.textContent === 'Keep it' && document.querySelector('.card q')?.textContent === 'From Documents, with its 3 versions'")
@@ -303,14 +316,14 @@ enum RemoteBench {
             let heard = played.map(\.id), endedAt = Dictionary(played.map { ($0.id, $0.at) }) { first, _ in first }
             func late(_ id: Int, from sent: Int, length: Double) -> Duration? { endedAt[id].flatMap { end in sentAt[sent].map { $0.duration(to: end) - .seconds(length) } } }
             let firstStart = late(1, from: 1, length: pieceSeconds), lastLate = late(3, from: 1, length: 3 * pieceSeconds), heldExtra = late(5, from: 5, length: pieceSeconds)
-            let passed = log.count == 1 && offeredPasskeys == 1 && seconds >= 3.5 && loudest > 0.05 && sound.afterOff == 0
+            let passed = log.count == 1 && offeredPasskeys == 1 && places.count == (round.isMultiple(of: 2) ? 4 : 5) && Set(places).count == 1 && seconds >= 3.5 && loudest > 0.05 && sound.afterOff == 0
                 && heard == [1, 2, 3, 5, 6] && firstStart.map { $0 < .milliseconds(500) } == true && heldExtra.map { $0 > .milliseconds(900) && $0 < .milliseconds(1_500) } == true
                 && log.first == "code \(phoneCode) from Chrome on Mac" && answered?.yes == true && answered?.faceID == true && visits.signIn.devices.count == 1
                 && changes == ["General/Chimes to Off", "Control/Ask before to Every action", "Control/Apps she never looks at to Mail", "Jarvis: Calls you to Tony, Voice to Lewis, British"]
                 && asks == ["Open Safari"] + (1...drops).map { "Are you there? \($0)" } && trusts.count == drops + 2 && left == 1 && unlocks == [true]
                 && awayShown == (1...drops).map { "While you were away \($0)" } && backs.count == drops
             if !passed { failures += 1 }
-            report("remote page round \(round)", passed, "\(log.joined(separator: "; ")), the page showed \(phoneCode); " + ["offered", "signed in", "asked", "answered", "changed"].map { "\($0) at \(times[$0].map(ms) ?? "never")" }.joined(separator: ", ") + "; Face ID answer \(answered.map { "yes \($0.yes), checked \($0.faceID)" } ?? "none"); changed \(changes.joined(separator: ", ")); sound \(String(format: "%.2f", seconds)) s at \(sound.rate) Hz, loudest \(String(format: "%.2f", loudest)), talk at \(times["talk"].map(ms) ?? "never"), first sound at \(times["sound"].map(ms) ?? "never"), \(sound.afterOff) samples after stopping; her voice played \(heard), the first piece began \(firstStart.map(ms) ?? "never") after sending, the third ended \(lastLate.map(ms) ?? "never") after its length, the silenced piece \(heard.contains(4) ? "finished" : "never finished"), the held piece ended \(heldExtra.map(ms) ?? "never") after its length, a broken piece \(heard.contains(6) ? "was shown as failed and reported" : "never reported"); after \(drops) dropped links the page was back \(backs.count) times, in \(backs.sorted().dropFirst(backs.count / 2).first.map(ms) ?? "never") at the median and \(backs.max().map(ms) ?? "never") at the slowest; of the lines said while away, \(awayShown.count) were shown, \(Set(awayShown).count) different and in order \(awayShown == awayShown.sorted { $0.localizedStandardCompare($1) == .orderedAscending }); \(asks.count - 1) requests asked while away were heard, \(Set(asks).count - 1) different; the visit ended \(left) times")
+            report("remote page round \(round)", passed, "\(log.joined(separator: "; ")), the page showed \(phoneCode); its card in \(Set(places).count) place over \(places.count) views; " + ["offered", "signed in", "asked", "answered", "changed"].map { "\($0) at \(times[$0].map(ms) ?? "never")" }.joined(separator: ", ") + "; Face ID answer \(answered.map { "yes \($0.yes), checked \($0.faceID)" } ?? "none"); changed \(changes.joined(separator: ", ")); sound \(String(format: "%.2f", seconds)) s at \(sound.rate) Hz, loudest \(String(format: "%.2f", loudest)), talk at \(times["talk"].map(ms) ?? "never"), first sound at \(times["sound"].map(ms) ?? "never"), \(sound.afterOff) samples after stopping; her voice played \(heard), the first piece began \(firstStart.map(ms) ?? "never") after sending, the third ended \(lastLate.map(ms) ?? "never") after its length, the silenced piece \(heard.contains(4) ? "finished" : "never finished"), the held piece ended \(heldExtra.map(ms) ?? "never") after its length, a broken piece \(heard.contains(6) ? "was shown as failed and reported" : "never reported"); after \(drops) dropped links the page was back \(backs.count) times, in \(backs.sorted().dropFirst(backs.count / 2).first.map(ms) ?? "never") at the median and \(backs.max().map(ms) ?? "never") at the slowest; of the lines said while away, \(awayShown.count) were shown, \(Set(awayShown).count) different and in order \(awayShown == awayShown.sorted { $0.localizedStandardCompare($1) == .orderedAscending }); \(asks.count - 1) requests asked while away were heard, \(Set(asks).count - 1) different; the visit ended \(left) times")
         }
         report("remote page", failures == 0, "\(failures) rounds failed")
     }

@@ -95,10 +95,10 @@ enum RemoteAppBench {
         report("remote app: locked for \(locked) s with the display asleep", ScreenLock.isLocked && isKeptAwake(by: pid), "still kept from sleeping")
         try await signIn(phone)
         try await timed("unlocked from the device, under the cover") {
-            try await phone.when("document.querySelector('#locked #unlock')")
+            try await phone.when("document.getElementById('unlock')")
             try await phone.shoot("app-locked", to: shots)
             try await phone.click("#unlock")
-            try await phone.when("!document.getElementById('locked')", seconds: 60)
+            try await phone.when("document.getElementById('gate').hidden", seconds: 60)
             guard !ScreenLock.isLocked, CoverBench.coverWindows(of: pid) > 0 else { throw BenchError("the Mac isn't unlocked under the cover") }
         }
         try await quit(app, phone)
