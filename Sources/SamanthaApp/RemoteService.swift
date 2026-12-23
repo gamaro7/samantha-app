@@ -50,6 +50,7 @@ final class RemoteService {
     @ObservationIgnored private var mirror = PhoneMirror()
     @ObservationIgnored private var helper: Process?
     @ObservationIgnored private var input: FileHandle?
+    @ObservationIgnored private let sending = DispatchQueue(label: "samantha.remote.sending")
     @ObservationIgnored private var ticker: Task<Void, Never>?
     @ObservationIgnored private var questions: [String: Int] = [:]
     @ObservationIgnored private var changes: [String: Change] = [:]
@@ -110,10 +111,10 @@ final class RemoteService {
         disconnect(saying: why)
         send(.init(listen: []))
         ticker?.cancel()
-        Task { [helper, input] in
+        Task { [helper, input, sending] in
             try? await Task.sleep(for: .seconds(1))
             helper?.terminate()
-            try? input?.close()
+            sending.async { try? input?.close() }
         }
         (helper, input, ticker, visits, pairing, askedToUnlock) = (nil, nil, nil, nil, .idle, nil)
         questions = [:]
@@ -275,8 +276,8 @@ final class RemoteService {
     private func listen() { apply([.rooms]) }
 
     private func send(_ command: HelperWire.Command) {
-        guard let line = HelperWire.line(command) else { return }
-        try? input?.write(contentsOf: line)
+        guard let input else { return }
+        sending.async { HelperWire.line(command).map { try? input.write(contentsOf: $0) } }
     }
 
     private func apply(_ effects: [Visits.Effect]) {
@@ -416,7 +417,7 @@ final class RemoteService {
     }
 
     private func picture(ringing spot: CGRect?) async -> Data? {
-        guard ScreenCapture.isAllowed, !ScreenLock.isLocked else { return nil }
+        guard await !Permission.allowed(checking: [.screenRecording]).isEmpty, !ScreenLock.isLocked else { return nil }
         lastPicture = .now
         let accent = Accent(status()?.profile.accentColor ?? "")
         return try? await ScreenCapture.picture(hidden: hidden(), ringing: spot, in: CGColor(srgbRed: accent.red, green: accent.green, blue: accent.blue, alpha: 1))

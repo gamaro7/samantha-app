@@ -189,10 +189,10 @@ struct ProfileField {
 extension AppModel {
     func settingRows() async -> [SettingRow] {
         let learned = await lessons.all
-        let values = preferences.values, profile = status.profile, she = profile.pronouns.subject, apps = ControlPane.apps(values)
+        let values = preferences.values, profile = status.profile, she = profile.pronouns.subject, apps = await ControlPane.apps(now: values)
         let general = [
             row(.shortcut(values.shortcut, isTaken: problem == .shortcutTaken), \.shortcut, Shortcut.Keys.allCases.map { ($0, $0.name) }),
-            SettingRow(.openAtLogin(OpenAtLogin.isOn)) { OpenAtLogin.set($0 == "On") },
+            SettingRow(.openAtLogin(login.isOn)) { [login] in await login.set($0 == "On") },
             row(.keepAwake(values.keepsMacAwake, she), \.keepsMacAwake), row(.chimes(values.hasChimes, she), \.hasChimes), row(.menuBarOnly(values.isMenuBarOnly), \.isMenuBarOnly),
             row(.position(values, she), \.pillPlace, PillPlace.allCases.map { ($0, $0.name) }), row(.size(values), \.pillSize, PillSize.allCases.map { ($0, $0.name) }),
             SettingRow(PhoneSetting(.general, "Version", .info, value: Updates.current)),

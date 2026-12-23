@@ -21,7 +21,7 @@ struct GeneralPane: View {
                     let isTaken = model.problem == .shortcutTaken
                     rowTitle(.shortcut(preferences.values.shortcut, isTaken: isTaken), isProblem: isTaken)
                 }
-                LoginToggle()
+                LoginToggle(login: model.login)
                 Toggle(isOn: $preferences.values.keepsMacAwake) { rowTitle(.keepAwake(preferences.values.keepsMacAwake, she)) }
                 Toggle(isOn: $preferences.values.hasChimes) { rowTitle(.chimes(preferences.values.hasChimes, she)) }
             }
@@ -64,35 +64,49 @@ struct GeneralPane: View {
     }
 }
 
-@MainActor
-enum OpenAtLogin {
-    static var isOn: Bool { SMAppService.mainApp.status == .enabled }
-    static var waitsForYou: Bool { SMAppService.mainApp.status == .requiresApproval }
+@MainActor @Observable
+final class OpenAtLogin {
+    private var status = SMAppService.Status.notRegistered
+    @ObservationIgnored private var changes = 0
 
-    static func set(_ on: Bool) -> String? {
-        do {
-            if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
-        } catch {
-            return "macOS didn’t allow this. Look under Login Items in System Settings."
-        }
+    var isOn: Bool { status == .enabled }
+    var waitsForYou: Bool { status == .requiresApproval }
+
+    func look() async {
+        let before = changes, now = await Self.now()
+        if before == changes { status = now }
+    }
+
+    func set(_ on: Bool) async -> String? {
+        changes += 1
+        let isTaken = await Self.change(to: on)
+        status = await Self.now()
+        guard isTaken else { return "macOS didn’t allow this. Look under Login Items in System Settings." }
         return on && waitsForYou ? "Allow Samantha under Login Items in System Settings." : nil
+    }
+
+    @concurrent private static func now() async -> SMAppService.Status { SMAppService.mainApp.status }
+
+    @concurrent private static func change(to on: Bool) async -> Bool {
+        do { if on { try SMAppService.mainApp.register() } else { try await SMAppService.mainApp.unregister() } } catch { return false }
+        return true
     }
 }
 
 struct LoginToggle: View {
-    @State private var isOn = OpenAtLogin.isOn
+    let login: OpenAtLogin
     @State private var problem: String?
 
     var body: some View {
-        Toggle(isOn: Binding { isOn } set: { set($0) }) {
-            rowTitle(.openAtLogin(isOn, problem: problem), isProblem: problem != nil)
+        Toggle(isOn: Binding { login.isOn } set: { on in Task { await set(on) } }) {
+            rowTitle(.openAtLogin(login.isOn, problem: problem), isProblem: problem != nil)
         }
+        .task { await login.look() }
     }
 
-    private func set(_ on: Bool) {
-        problem = OpenAtLogin.set(on)
-        if on, OpenAtLogin.waitsForYou { SMAppService.openSystemSettingsLoginItems() }
-        isOn = OpenAtLogin.isOn
+    private func set(_ on: Bool) async {
+        problem = await login.set(on)
+        if on, login.waitsForYou { SMAppService.openSystemSettingsLoginItems() }
     }
 }
 
@@ -167,7 +181,9 @@ struct ControlPane: View {
     private var apps: [String] { Self.apps(preferences.values) }
     private var she: String { pronouns.subject }
 
-    static func apps(_ values: Preferences.Values) -> [String] {
+    @concurrent static func apps(now values: Preferences.Values) async -> [String] { apps(values) }
+
+    private nonisolated static func apps(_ values: Preferences.Values) -> [String] {
         let open = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && $0.processIdentifier != getpid() }
             .compactMap { $0.bundleURL?.deletingPathExtension().lastPathComponent }
         return Set(open + [values.rules.onlyApp, values.writesIn].compactMap { $0 }).sorted()

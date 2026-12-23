@@ -14,7 +14,9 @@ package enum Permission: String, CaseIterable {
         }
     }
 
-    var isAllowed: Bool {
+    @concurrent static func allowed(checking some: [Self] = allCases, known: Set<Self> = []) async -> Set<Self> { known.subtracting(some).union(some.filter(\.isAllowed)) }
+
+    private var isAllowed: Bool {
         switch self {
         case .microphone: AudioEngine.isMicrophoneAllowed
         case .accessibility: Computer.isAllowed
@@ -68,7 +70,7 @@ struct PermissionList: View {
                 Note(isInSettings ? "I work only with all three allowed." : "I need all three. macOS asks you to confirm each one.")
             }
             if !isInSettings {
-                Section { LoginToggle() }
+                Section { LoginToggle(login: model.login) }
             } else {
                 Section {
                     LabeledContent {

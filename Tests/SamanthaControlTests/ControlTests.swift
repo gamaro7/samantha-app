@@ -373,10 +373,10 @@ extension Slider.Landing {
         #expect(Desktop.engine(["Sparkle.framework"], isBrowser: false) == nil && Desktop.engine([], isBrowser: true) == nil)
     }
 
-    @MainActor @Test func openingMissionControlItselfDoesNotCloseItFirst() {
+    @MainActor @Test func openingMissionControlItselfDoesNotCloseItFirst() async {
         let apps = ["Mission Control": URL(filePath: "/System/Applications/Mission Control.app"), "Safari": URL(filePath: "/Applications/Safari.app")]
         #expect(Desktop.isMissionControl(.app("Mission Control"), among: apps))
-        #expect(Desktop.isMissionControl(.app("Mission Control"), among: Desktop.installed), "As this Mac lists it")
+        #expect(await Desktop.isMissionControl(.app("Mission Control"), among: Desktop.installed()), "As this Mac lists it")
         #expect(Desktop.isMissionControl(.app("Folder"), among: ["Folder": URL(filePath: "/System/Applications/Mission Control.app", directoryHint: .isDirectory)]))
         #expect(Desktop.isMissionControl(.app("Control"), among: ["Control": URL(filePath: "/System/Applications/../Applications/Mission Control.app")]))
         #expect(!Desktop.isMissionControl(.app("Safari"), among: apps))

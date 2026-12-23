@@ -148,7 +148,7 @@ struct ProfileEditor: View {
         }
     }
 
-    static func names(in text: String) -> [String] { text.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } }
+    nonisolated static func names(in text: String) -> [String] { text.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } }
 
     nonisolated static func name(of voice: SpokenVoice) -> String { "\(voice.name), \(voice.isBritish ? "British" : "American")" }
 

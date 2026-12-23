@@ -100,6 +100,7 @@ package final class AppModel {
     @ObservationIgnored var openHistory: (HistoryTab) -> Void = { _ in }
     @ObservationIgnored private var keys: Shortcut?
     @ObservationIgnored private let keepAwake = KeepAwake("Keep this Mac awake")
+    @ObservationIgnored let login = OpenAtLogin()
 
     package convenience init(_ store: ProfileStore) { self.init(store, Preferences()) }
 
@@ -115,6 +116,7 @@ package final class AppModel {
 
     func start() {
         Task { await prepare() }
+        lookAtLogin()
         Task { for await change in audio.changes { await changed(change) } }
         let keys = Shortcut(act: { [weak self] in self?.shortcut($0) }, hold: { [weak self] in self?.shortcutIsDown($0) })
         self.keys = keys
@@ -129,14 +131,23 @@ package final class AppModel {
             }
         }
         Task { [weak self] in
-            while true {
-                self?.recheckPermissions()
+            for second in 0... {
+                guard let self else { return }
+                let isWhole = missing != nil || second % 5 == 0
+                recheckPermissions(await Permission.allowed(checking: isWhole ? Permission.allCases : [.accessibility], known: allowed))
                 try? await Task.sleep(for: .seconds(1))
             }
         }
     }
 
-    func recheckPermissions(_ now: Set<Permission> = Set(Permission.allCases.filter(\.isAllowed))) {
+    func lookAtLogin() {
+        Task {
+            await login.look()
+            remote.refreshSettings()
+        }
+    }
+
+    func recheckPermissions(_ now: Set<Permission>) {
         guard now != allowed else { return }
         let couldWork = missing == nil
         allowed = now
@@ -173,7 +184,10 @@ package final class AppModel {
         remote.turn = { [weak self] in self?.preferences.values.isRemoteOn = $0 }
         remote.unlock = { [weak self] in await self?.unlock() }
         remote.showPane = { [weak self] in self?.openSettings(.remote) }
-        remote.phoneChanged = { [weak self] name in self?.phone = name.map { Pill.phone($0, since: .now) } }
+        remote.phoneChanged = { [weak self] name in
+            self?.phone = name.map { Pill.phone($0, since: .now) }
+            if name != nil { self?.lookAtLogin() }
+        }
         remote.settings = { [weak self] in await self?.settingRows() ?? [] }
         remote.edit = { [weak self] name, wanted in self?.edit(name, wanted) }
         remote.talks = { [weak self] on in self?.phoneTalks(on) }
@@ -423,6 +437,7 @@ package final class AppModel {
                 UserDefaults.standard.set(new.profile.id, forKey: "profile")
                 remote.refreshSettings()
             }
+            if old.state == .asleep, new.state != .asleep { lookAtLogin() }
             if new.state == .asleep, old.state != .asleep, isCalled {
                 isCalled = false
                 if !preferences.values.wakesByName { Task { await updateMicrophone() } }

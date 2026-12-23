@@ -529,7 +529,7 @@ public actor Computer: Hands {
             guard let frame = element.frame else { throw Problem("It isn't there any more.") }
             return Aim(action: action, app: app, context: plain(app, request), element: element, point: CGPoint(x: frame.midX, y: frame.midY))
         case .open(let name):
-            guard let opening = Opening(name, apps: Array(await Desktop.installed.keys), home: .homeDirectory) else { throw Problem("I can't find “\(name)”.") }
+            guard let opening = Opening(name, apps: Array(await Desktop.installed().keys), home: .homeDirectory) else { throw Problem("I can't find “\(name)”.") }
             let app = await Desktop.front ?? App(pid: 0, name: "", bundle: "", isBrowser: false, engine: nil)
             var aim = Aim(action: action, app: app, context: plain(app, request))
             (aim.context.opening, aim.context.isOwn) = (opening, false)

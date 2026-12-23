@@ -64,7 +64,7 @@ public struct Reading: Sendable {
             _ = reading.add(element, node(element), to: parent)
             reading.tree.isWhole = false
         }
-        let button = zip(above, nodes).lazy.filter { $0.1.role == kAXWindowRole || $0.1.isDialog }.compactMap { $0.0.element(kAXDefaultButtonAttribute) }.first
+        let button = zip(above, nodes).filter { $0.1.role == kAXWindowRole || $0.1.isDialog }.compactMap { $0.0.element(kAXDefaultButtonAttribute) }.first
         reading.find(focus ?? element, button)
         return reading
     }

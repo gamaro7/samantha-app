@@ -42,6 +42,7 @@ final class SettingsWindow {
     func show(_ pane: SettingsPane?) {
         model.ai.refresh()
         model.updates.checkDaily()
+        model.lookAtLogin()
         if let pane { place.pane = pane }
         window.show()
     }

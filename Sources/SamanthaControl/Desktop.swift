@@ -1,5 +1,6 @@
 import AppKit
 import SamanthaCore
+import Synchronization
 
 struct App: Sendable, Equatable {
     let pid: pid_t
@@ -68,10 +69,10 @@ enum Desktop {
         NSWorkspace.shared.runningApplications.filter { $0.bundleIdentifier.map(fits) ?? false }.map(app)
     }
 
-    private static var found: (apps: [String: URL], at: ContinuousClock.Instant)?
+    private nonisolated static let found = Mutex<(apps: [String: URL], at: ContinuousClock.Instant)?>(nil)
 
-    static var installed: [String: URL] {
-        if let found, .now - found.at < .seconds(60) { return found.apps }
+    @concurrent static func installed() async -> [String: URL] {
+        if let found = found.withLock({ $0 }), .now - found.at < .seconds(60) { return found.apps }
         var apps = ["Finder": Opening.finder]
         var folders = Opening.appFolders
         while let folder = folders.popLast() {
@@ -86,7 +87,7 @@ enum Desktop {
                 }
             }
         }
-        found = (apps, .now)
+        found.withLock { [apps] in $0 = (apps, .now) }
         return apps
     }
 
@@ -140,6 +141,7 @@ enum Desktop {
     }
 
     static func open(_ opening: Opening, in browser: URL? = nil) async throws(Problem) {
+        let installed = await installed()
         if !isMissionControl(opening, among: installed) { await leaveMissionControl() }
         let how = NSWorkspace.OpenConfiguration()
         how.activates = true
