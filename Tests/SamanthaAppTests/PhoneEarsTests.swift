@@ -67,13 +67,13 @@ import Testing
     @Test func talkingAgainWhileTheLastLineEndsKeepsOneStreamOfSilence() async {
         let tick = Duration.milliseconds(20), ears = PhoneEars(tick: tick), start = ContinuousClock.now
         #expect(ears.talk(true) && ears.talk(false) && ears.talk(true) && ears.talk(false))
-        try? await Task.sleep(for: tick * 20)
+        var frames = ears.frames.makeAsyncIterator(), silent = 20
+        for _ in 0..<silent { #expect(await frames.next()?.samples.contains(0.5) == false) }
         ears.ended()
         let most = Int((ContinuousClock.now - start) / tick) + 2
         #expect(ears.talk(true))
         ears.hear(tone, rate: 16_000)
-        var frames = ears.frames.makeAsyncIterator(), silent = 0
         while let frame = await frames.next(), !frame.samples.contains(0.5) { silent += 1 }
-        #expect((3...most).contains(silent), "\(silent) of \(most)")
+        #expect(silent <= most, "\(silent) of \(most)")
     }
 }
