@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="site.css">
 </head>
 <body>
+<main>
 <div class="band" style="padding-bottom:20px"><div class="in">
 <h1>Samantha app mockups</h1>
 <p class="lead">These mockups mirror the app as built: every text, step, row and button here matches the app’s code. She is one line. It ripples when you talk, turns as a ribbon while she thinks, reaches out when she acts and swells when she speaks. Everything else stays out of the way. Names, messages and steps below are samples.</p>
@@ -55,12 +56,12 @@
 <h2>The pill: six places, two sizes</h2>
 <p class="lead">It shows once Menu bar only is turned off. Settings, General sets where it sits and how big it is. It keeps 10 points from the menu bar or notch, the Dock and the sides of the screen. After a change it says “I’ll be here” there for three seconds. Here the pill and its distances are to scale, on a smaller screen.</p>
 <div class="two">
-<figure role="img" aria-label="A Mac screen with the large pill in all six places: top left, top center, top right, bottom left, bottom center and bottom right. Each says: I’ll be here.">
-  <div class="desk places" inert aria-hidden="true" data-places="large"></div>
+<figure>
+  <div role="img" aria-label="A Mac screen with the large pill in all six places: top left, top center, top right, bottom left, bottom center and bottom right. Each says: I’ll be here."><div class="desk places" inert aria-hidden="true" data-places="large"></div></div>
   <figcaption class="sub" style="margin-top:12px">Large, up to 480 points wide</figcaption>
 </figure>
-<figure role="img" aria-label="The same screen with the small pill in all six places. It is about two thirds as wide and as tall as the large one.">
-  <div class="desk places" inert aria-hidden="true" data-places="small"></div>
+<figure>
+  <div role="img" aria-label="The same screen with the small pill in all six places. It is about two thirds as wide and as tall as the large one."><div class="desk places" inert aria-hidden="true" data-places="small"></div></div>
   <figcaption class="sub" style="margin-top:12px">Small, up to 340 points wide</figcaption>
 </figure>
 </div>
@@ -190,6 +191,7 @@
 <div id="hbody"></div></div>
 </div></section>
 
+</main>
 <script src="site.js"></script>
 <script>
 {
@@ -222,8 +224,8 @@ const NOTES=[['18 Dec 2026','The user’s usual coffee is a flat white with oat 
 const KIND={you:['person','var(--soft)'],overheard:['ear','var(--soft)'],reply:['wave','var(--tint)'],did:['check','var(--ok)'],failed:['warn','var(--warn)'],question:['bubble','var(--tint)']};
 function drawHist(){$$('#htabs button').forEach(e=>e.setAttribute('aria-pressed',e.dataset.h===htab));
  $('#hbody').innerHTML=htab==='Conversations'
-  ?`<div class="hl">${DAYS.map(([d,ms])=>`<p class="day">${d}</p>`+ms.map(([at,k,by,t,n])=>`<div class="mo"><time>${at}</time>${ic(...KIND[k])}<span><small>${by}</small>${t}${n?`<small${k==='failed'?' style="color:var(--warn)"':''}>${n}</small>`:''}</span></div>`).join('')).join('')}</div><div class="lr hf"><span class="sub">Kept for a month, on this Mac only</span>${btn('Clear History…')}</div>`
-  :`<div class="hl">${NOTES.map(([d,t])=>`<div class="mo mm"><span><small>${d}</small>${t}</span>${btn('Forget')}</div>`).join('')}<p class="sub" style="padding:8px 16px">These notes go to your AI with each request, so ${P[who].n} remembers. Forget any you’d rather keep to yourself.</p></div><div class="lr hf"><span></span>${btn('Forget All…')}</div>`}
+  ?`<div class="hl" tabindex="0" role="group" aria-label="History">${DAYS.map(([d,ms])=>`<p class="day">${d}</p>`+ms.map(([at,k,by,t,n])=>`<div class="mo"><time>${at}</time>${ic(...KIND[k])}<span><small>${by}</small>${t}${n?`<small${k==='failed'?' style="color:var(--warn)"':''}>${n}</small>`:''}</span></div>`).join('')).join('')}</div><div class="lr hf"><span class="sub">Kept for a month, on this Mac only</span>${btn('Clear History…')}</div>`
+  :`<div class="hl" tabindex="0" role="group" aria-label="Memories">${NOTES.map(([d,t])=>`<div class="mo mm"><span><small>${d}</small>${t}</span>${btn('Forget')}</div>`).join('')}<p class="sub" style="padding:8px 16px">These notes go to your AI with each request, so ${P[who].n} remembers. Forget any you’d rather keep to yourself.</p></div><div class="lr hf"><span></span>${btn('Forget All…')}</div>`}
 
 function trial(){const phrase=$('#f-wake').value,changed=phrase!==P[who].w,box=$('#trial');box.hidden=!changed;
  box.querySelector('.three').innerHTML=heard<0?'<button class="b" id="start">Start</button>':[0,1,2].map(i=>`<i class="${i<heard?'on':''}">${i<heard?'✓':i+1}</i>`).join('');
