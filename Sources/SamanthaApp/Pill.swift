@@ -88,7 +88,7 @@ struct PillView: View {
     var answer: (Bool, Int) -> Void = { _, _ in }
     var drew: (CGRect) -> Void = { _ in }
 
-    static let stage = "stage"
+    nonisolated static let stage = "stage"
     static let changeSeconds = 0.35
     @State private var typed = ""
     @Environment(\.accessibilityReduceMotion) private var isStill

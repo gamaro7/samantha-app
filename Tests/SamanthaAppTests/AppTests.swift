@@ -36,7 +36,7 @@ private let builtIn = BuiltInProfiles.folder
     for shown in await model.settingRows().map(\.shown) where [.toggle, .choice, .profile].contains(shown.kind) && shown.group == nil && shown.label != "Open at login" {
         if shown.label == "Position" { preferences.values.isMenuBarOnly = false }
         for wanted in (shown.options ?? ["On", "Off"]).filter({ $0 != shown.value }) + [shown.value] where try await row(shown.id).shown.takes(wanted) {
-            #expect(await try row(shown.id).set?(wanted) == nil)
+            #expect(try await row(shown.id).set?(wanted) == nil)
             #expect(try await row(shown.id).shown.value == wanted, "\(shown.id)")
             changed.insert(shown.label)
         }

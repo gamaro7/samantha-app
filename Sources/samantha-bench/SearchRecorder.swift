@@ -103,7 +103,7 @@ enum SearchRecorder {
         }
         let read = await reading.value, went = await waiting.value
         guard let last = sights.last, let end = read.last else { throw BenchError("nothing was recorded") }
-        if target.app == "Safari" { await Keys.press(KeyCombo([.cmd], "w"), to: app.processIdentifier) }
+        if target.app == "Safari" { Keys.press(KeyCombo([.cmd], "w"), to: app.processIdentifier) }
         return SearchTrace(
             name: name, isKeptOut: target.isKeptOut, isPage: target.isPage, hangs: hangs,
             looks: sights.enumerated().map { index, now in

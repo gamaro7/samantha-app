@@ -18,7 +18,7 @@ private final class ReadAloud: NSView {
 
 private final class Heard: NSObject {
     nonisolated(unsafe) var values: [Double] = []
-    @objc func slid(_ slider: NSSlider) { values.append(slider.doubleValue) }
+    @MainActor @objc func slid(_ slider: NSSlider) { values.append(slider.doubleValue) }
 }
 
 private final class Stand {

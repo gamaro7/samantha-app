@@ -66,7 +66,7 @@ final class TestSite: Sendable {
         let words = (1...8).map { "<p style='height:70px;margin:8px;color:white;background:hsl(\($0 * 40) 60% 35%)'>Part \($0) of a page that has come at last</p>" }.joined()
         let page = "<!doctype html><title>Page \(path)</title><h1>This is \(path)</h1>" + words
         switch path.split(separator: "/").first {
-        case "never", "silent" where isFirst: hold(connection)
+        case "silent" where isFirst, "never": hold(connection)
         case "shell" where isFirst: send("<!doctype html><title>Loading</title><body></body>", on: connection)
         case "script" where isFirst: send("<!doctype html><title>Loading</title><body><script src=/never></script>" + words, on: connection)
         case "long": send(Self.long(isBox: false), on: connection)
