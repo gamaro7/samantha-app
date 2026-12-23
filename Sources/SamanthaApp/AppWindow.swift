@@ -2,12 +2,27 @@ import AppKit
 import SamanthaControl
 import SwiftUI
 
+extension EnvironmentValues {
+    @Entry package var isOnScreen = true
+}
+
+@MainActor @Observable
+private final class Sight {
+    var isOnScreen = false
+}
+
+private struct Seen: View {
+    let content: AnyView, sight: Sight
+    var body: some View { content.environment(\.isOnScreen, sight.isOnScreen) }
+}
+
 @MainActor
 package final class AppWindow: NSObject, NSWindowDelegate {
     private let title: String
     private let style: NSWindow.StyleMask
     private let content: () -> AnyView
     private var window: NSWindow?
+    private let sight = Sight()
     private static let dockKeepsIconsUnder = Duration.seconds(1)
     private static var inDockSince = ContinuousClock.now
     var closed: () -> Void = {}
@@ -18,14 +33,18 @@ package final class AppWindow: NSObject, NSWindowDelegate {
 
     var isMade: Bool { window != nil }
 
+    func make() {
+        guard window == nil else { return }
+        let new = NSWindow(contentViewController: NSHostingController(rootView: Seen(content: content(), sight: sight)))
+        (new.title, new.styleMask, new.isReleasedWhenClosed) = (title, style, false)
+        new.delegate = self
+        new.center()
+        new.layoutIfNeeded()
+        window = new
+    }
+
     package func show() {
-        if window == nil {
-            let new = NSWindow(contentViewController: NSHostingController(rootView: content()))
-            (new.title, new.styleMask, new.isReleasedWhenClosed) = (title, style, false)
-            new.delegate = self
-            new.center()
-            window = new
-        }
+        make()
         if NSApp.activationPolicy() != .regular {
             NSApp.setActivationPolicy(.regular)
             Self.inDockSince = .now
@@ -39,6 +58,8 @@ package final class AppWindow: NSObject, NSWindowDelegate {
     }
 
     package func close() { window?.close() }
+
+    package func windowDidChangeOcclusionState(_ notification: Notification) { sight.isOnScreen = window?.occlusionState.contains(.visible) == true }
 
     package func windowWillClose(_ notification: Notification) {
         closed()

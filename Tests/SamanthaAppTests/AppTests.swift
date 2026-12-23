@@ -8,6 +8,7 @@ import SamanthaRemote
 import SamanthaSession
 import SamanthaSpeech
 import SamanthaTesting
+import SwiftUI
 import Testing
 
 @testable import SamanthaApp
@@ -114,6 +115,19 @@ private let builtIn = BuiltInProfiles.folder
     }
 
     @Test(arguments: ["", "[]", "nonsense"]) func damaged(_ text: String) { #expect(read(text) == nil) }
+}
+
+@MainActor @Test func previewsStandStillUntilTheirWindowShows() async throws {
+    final class Seen { var isOnScreen: Bool? }
+    struct Probe: View {
+        let seen: Seen
+        @Environment(\.isOnScreen) private var isOnScreen
+        var body: some View { Color.clear.frame(width: 10, height: 10).onAppear { seen.isOnScreen = isOnScreen } }
+    }
+    let seen = Seen(), window = AppWindow("Test") { Probe(seen: seen) }
+    window.make()
+    for _ in 0..<100 where seen.isOnScreen == nil { try await Task.sleep(for: .milliseconds(10)) }
+    #expect(seen.isOnScreen == false)
 }
 
 @Suite struct DeviceIconTests {

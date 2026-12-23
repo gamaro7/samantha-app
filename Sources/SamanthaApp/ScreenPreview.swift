@@ -12,9 +12,10 @@ struct ScreenPreview: View {
     private static let loupe = CGSize(width: 104, height: 92)
     private static let iconFromRight = 138.0
     @Environment(\.accessibilityReduceMotion) private var isStill
+    @Environment(\.isOnScreen) private var isOnScreen
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: Self.secondsEach)) { context in
+        TimelineView(.animation(minimumInterval: Self.secondsEach, paused: isStill || !isOnScreen)) { context in
             let turn = Int(context.date.timeIntervalSinceReferenceDate / Self.secondsEach), shown = Self.shown(for: profile)
             screen(isStill ? shown[shown.count - 1] : shown[turn % shown.count])
         }
@@ -125,9 +126,10 @@ struct MovingLook: View {
     let isStill: Bool
     var scale = 1.0
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.isOnScreen) private var isOnScreen
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: isStill || !look.moves)) { context in
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: isStill || !look.moves || !isOnScreen)) { context in
             let seconds = isStill ? nil : context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3_600)
             Canvas { canvas, _ in
                 canvas.withCGContext { cg in
