@@ -61,6 +61,33 @@ private let builtIn = BuiltInProfiles.folder
     #expect(drawn.withLock { $0 } > 200_000)
 }
 
+@MainActor @Test func readingHerSettingsForTheAITakesNoTime() async throws {
+    let model = AppModel(try ProfileStore(builtIn: builtIn))
+    var fastest = Duration.seconds(60)
+    for _ in 0..<30 {
+        let started = ContinuousClock.now
+        _ = await model.ownSettings()
+        fastest = min(fastest, .now - started)
+    }
+    #expect(fastest < .milliseconds(50))
+}
+
+@MainActor @Test func theAIReadsHerSettingsButNothingPrivate() async throws {
+    let name = "samantha test \(UUID().uuidString)", store = try #require(UserDefaults(suiteName: name))
+    defer { store.removePersistentDomain(forName: name) }
+    let preferences = Preferences(store), model = AppModel(try ProfileStore(builtIn: builtIn), preferences)
+    preferences.values.rules.neverSeen = ["com.apple.Safari"]
+    preferences.values.faceAfter = 25
+    let told = await model.ownSettings(), shown = await model.settingRows().map(\.shown)
+    let labels = Set(told.map(\.label)), changeable = shown.filter { [.toggle, .choice].contains($0.kind) && $0.group == nil }.map(\.label)
+    #expect(labels.isSuperset(of: changeable) && labels.isSuperset(of: ["Remote", "Profile", "AI in use", "Version"] + Permission.allCases.map(\.rawValue)))
+    #expect(told.first { $0.label == "Comes up after" }?.value == "25 minutes")
+    #expect(!told.contains { $0.pane == .voice && $0.label == "Microphone" } && labels.isDisjoint(with: ["Speaker", "Used today", "Apps she never looks at", "What she knows", "Calls you", "Personality", "How it speaks"]))
+    let list = OwnSetting.list(told), devices = shown.filter { $0.pane == "Voice" && ["Microphone", "Speaker"].contains($0.label) && $0.value != "None" }.map(\.value)
+    #expect(!list.contains("Safari\n") && !devices.contains(where: list.contains))
+    #expect(list.count < 6_000, "\(list.count) characters:\n\(list)")
+}
+
 @MainActor @Test func aDeviceEditsAProfileAndIsToldWhatIsWrong() throws {
     let name = "samantha test \(UUID().uuidString)", store = try #require(UserDefaults(suiteName: name)), own = Folder()
     defer { store.removePersistentDomain(forName: name) }

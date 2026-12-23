@@ -177,6 +177,11 @@ struct SettingRow {
     var set: (@MainActor (String) async -> String?)?
 
     init(_ shown: PhoneSetting, _ set: (@MainActor (String) async -> String?)? = nil) { (self.shown, self.set) = (shown, set) }
+
+    var told: OwnSetting? {
+        guard let pane = SettingsPane(rawValue: shown.pane) else { return nil }
+        return OwnSetting(pane, shown.label, shown.value, note: shown.note ?? "", isFixed: shown.isDisabled)
+    }
 }
 
 struct ProfileField {
@@ -206,10 +211,10 @@ struct ProfileField {
 }
 
 extension AppModel {
-    func settingRows() async -> [SettingRow] {
-        let learned = await lessons.all
+    func settingRows(forAI: Bool = false) async -> [SettingRow] {
+        let learned = forAI ? [] : await lessons.all
         let values = preferences.values, profile = status.profile, she = profile.pronouns.subject, apps = await ControlPane.apps(now: values)
-        let general = [
+        let general: [SettingRow?] = [
             row(.shortcut(values.shortcut, isTaken: problem == .shortcutTaken), \.shortcut, Shortcut.Keys.allCases.map { ($0, $0.name) }),
             SettingRow(.openAtLogin(login.isOn)) { [login] in await login.set($0 == "On") },
             row(.keepAwake(values.keepsMacAwake, she), \.keepsMacAwake), row(.chimes(values.hasChimes, she), \.hasChimes),
@@ -218,40 +223,45 @@ extension AppModel {
             row(.position(values, she), \.pillPlace, PillPlace.allCases.map { ($0, $0.name) }), row(.size(values), \.pillSize, PillSize.allCases.map { ($0, $0.name) }),
             SettingRow(PhoneSetting(.general, "Version", .info, value: Updates.current)),
         ]
-        let speaking = [
+        let speaking: [SettingRow?] = [
             SettingRow(.profile(profile, of: profiles)) { [weak self] name in self?.profiles.first { $0.name == name }.map { self?.use($0.id) }; return nil },
             row(.moreThanOne(values.everyoneAnswers), \.everyoneAnswers), row(.wakePhrase(values.wakesByName, profile.wakePhrase), \.wakesByName),
             row(.stayAwake(values.minutesAwake, goodbye: profile.goodbye), \.minutesAwake, PhoneSetting.awake),
-            row(.interrupt(values.mayBeInterrupted, profile), \.mayBeInterrupted), SettingRow(.microphone), SettingRow(.speaker),
+            row(.interrupt(values.mayBeInterrupted, profile), \.mayBeInterrupted), forAI ? nil : SettingRow(.microphone), forAI ? nil : SettingRow(.speaker),
         ]
-        let thinking = [
+        let thinking: [SettingRow?] = [
             SettingRow(.aiInUse(ai.connection)),
             SettingRow(.fastOrSmart(ai.connection)) { [ai] name in ai.setSmart(PhoneSetting.thinking.first { $0.1 == name }?.0 == true); return nil },
-            SettingRow(.usedToday(spent.tokens)),
+            forAI ? nil : SettingRow(.usedToday(spent.tokens)),
             SettingRow(.dailyLimit(spent.limit)) { [spent] name in spent.limit = PhoneSetting.dailyLimits(around: spent.limit).first { PhoneSetting.tokens($0) == name }; return nil },
         ]
-        let working = [
+        let working: [SettingRow?] = [
             row(.askBefore(values.rules.asksEveryTime), \.rules.asksEveryTime, PhoneSetting.asking),
             row(.workIn(values.rules.onlyApp, apps: apps, she), \.rules.onlyApp, [(nil, PhoneSetting.anyApp)] + apps.map { ($0, $0) }),
             row(.pace(values.rules.isSlow, she), \.rules.isSlow, PhoneSetting.paces),
             row(.writeIn(values.writesIn, apps: apps), \.writesIn, [(nil, PhoneSetting.namedApp)] + apps.map { ($0, $0) }),
             row(.returnToApp(values.rules.goesBack, she), \.rules.goesBack), row(.terminal(values.rules.mayRunCommands, she), \.rules.mayRunCommands),
-            SettingRow(.neverSeen(values.rules.neverSeen.map(ControlPane.name).sorted(), she)) { [preferences] name in
+            forAI ? nil : SettingRow(.neverSeen(values.rules.neverSeen.map(ControlPane.name).sorted(), she)) { [preferences] name in
                 preferences.values.rules.neverSeen = preferences.values.rules.neverSeen.filter { ControlPane.name($0) != name }
                 return nil
             },
             row(.cover(values.coverLook), \.coverLook, Cover.Look.allCases.map { ($0, $0.rawValue) }), SettingRow(.macPassword(isSaved: remote.password.isSaved)),
         ]
-        let keeping = [
+        let keeping: [SettingRow?] = [
             row(.learns(values.learns, she), \.learns),
-            SettingRow(.knows(learned.map(\.when), she)) { [weak self] when in
+            forAI ? nil : SettingRow(.knows(learned.map(\.when), she)) { [weak self] when in
                 if let lesson = learned.first(where: { $0.when == when }) { await self?.forget(lesson: lesson.id) }
                 return nil
             },
             row(.keepHistory(values.historyDays, profile.name), \.historyDays, PhoneSetting.histories), row(.remembers(values.remembers, profile.name), \.remembers), SettingRow(.deleteMyData()),
         ]
-        return general + speaking + thinking + working + keeping
-            + Permission.allCases.map { SettingRow(.permission($0, isAllowed: allowed.contains($0))) } + profiles.flatMap(ProfileField.all).map { SettingRow($0.shown) }
+        return (general + speaking + thinking + working + keeping).compactMap(\.self)
+            + Permission.allCases.map { SettingRow(.permission($0, isAllowed: allowed.contains($0))) } + (forAI ? [] : profiles.flatMap(ProfileField.all).map { SettingRow($0.shown) })
+    }
+
+    func ownSettings() async -> [OwnSetting] {
+        let isOn = preferences.values.isRemoteOn
+        return await [OwnSetting(.remote, "Remote", PhoneSetting.onOff(isOn), note: remote.summary(isOn: isOn, status.profile.name))] + settingRows(forAI: true).compactMap(\.told)
     }
 
     func edit(_ name: String, _ wanted: [String: String]) -> String? {

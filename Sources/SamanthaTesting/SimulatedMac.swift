@@ -10,7 +10,7 @@ public actor SimulatedMac: Hands {
 
     public struct Own: Sendable {
         static let panes: [(name: String, controls: [(label: String, options: [String])])] = [
-            ("General", [("Shortcut", ["⌃⌥ Space", "⌃⌥⌘ Space", "⌃⇧⌘ Space", "⌥⇧⌘ Space"]), ("Open at login", []), ("Keep this Mac awake", []), ("Chimes", []), ("Menu bar only", []), ("Position", ["Top", "Bottom"]), ("Size", ["Small", "Medium", "Large"])]),
+            ("General", [("Shortcut", ["⌃⌥ Space", "⌃⌥⌘ Space", "⌃⇧⌘ Space", "⌥⇧⌘ Space"]), ("Open at login", []), ("Face to Face", []), ("Comes up after", ["1 minute", "5 minutes", "10 minutes", "1 hour"]), ("Show the work", []), ("Keep this Mac awake", []), ("Chimes", []), ("Menu bar only", []), ("Position", ["Top", "Bottom"]), ("Size", ["Small", "Medium", "Large"])]),
             ("Profiles", [("Let more than one answer", [])]),
             ("Voice", [("Wake phrase", []), ("Stay awake for", ["1 minute", "5 minutes", "30 minutes"]), ("Interrupt by talking", [])]),
             ("AI", [("Fast or smart", ["Fast", "Smart"]), ("Daily limit", ["Off", "200000 tokens", "1000000 tokens"])]),
@@ -22,14 +22,19 @@ public actor SimulatedMac: Hands {
         ]
         var pane = "General"
         public var switches: [String: Bool] = [
-            "Open at login": false, "Keep this Mac awake": true, "Chimes": true, "Menu bar only": true, "Let more than one answer": false, "Wake phrase": true, "Interrupt by talking": true,
+            "Open at login": false, "Face to Face": true, "Show the work": true, "Keep this Mac awake": true, "Chimes": true, "Menu bar only": true, "Let more than one answer": false, "Wake phrase": true, "Interrupt by talking": true,
             "Return to your app": true, "Terminal commands": false, "Learn from what she does": true, "Remember past conversations": true,
         ]
         public var choices: [String: String] = [
-            "Shortcut": "⌃⌥ Space", "Position": "Top", "Size": "Medium", "Stay awake for": "1 minute", "Fast or smart": "Fast", "Daily limit": "Off", "Ask before": "Risky actions",
+            "Shortcut": "⌃⌥ Space", "Position": "Top", "Size": "Medium", "Stay awake for": "1 minute", "Comes up after": "5 minutes", "Fast or smart": "Fast", "Daily limit": "Off", "Ask before": "Risky actions",
             "Work in": "Any app", "Pace": "Normal", "Write messages in": "The app you name", "Keep history": "A month",
         ]
         public var changed: [String] = [], approved: [String] = []
+        public var settings: [OwnSetting] {
+            Self.panes.flatMap { pane in
+                pane.controls.compactMap { control in SettingsPane(rawValue: pane.name).map { OwnSetting($0, control.label, choices[control.label] ?? (switches[control.label] == true ? "On" : "Off")) } }
+            }
+        }
 
         mutating func note(_ label: String, approved isApproved: Bool) { if isApproved { approved.append(label) } else { changed.append(label) } }
     }

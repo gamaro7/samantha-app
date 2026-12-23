@@ -26,6 +26,24 @@ private let profiles = BuiltInProfiles.folder
         }
     }
 
+    @Test func herSettingsComeLastUnderTheirPanes() throws {
+        let profile = try ProfileStore(builtIn: profiles).profiles[0]
+        let text = Instructions.text(for: profile, settings: [
+            OwnSetting(.privacy, "Keep history", "A month"), OwnSetting(.general, "Chimes", "On", note: "When she wakes,\nsleeps or asks"),
+            OwnSetting(.general, "Comes up after", "5 minutes", isFixed: true), OwnSetting(.privacy, "Delete my data", "", note: "Removes models"),
+        ])
+        #expect(text.hasPrefix(Instructions.text(for: profile)))
+        #expect(text.hasSuffix("""
+            # Your settings now
+            General
+            - Chimes: On. When she wakes, sleeps or asks
+            - Comes up after: 5 minutes, can't be changed now
+            Privacy
+            - Keep history: A month
+            - Delete my data. Removes models
+            """))
+    }
+
     @Test func theAppForMessagesIsOnlyMentionedWhenChosen() throws {
         let profile = try ProfileStore(builtIn: profiles).profiles[0]
         #expect(Instructions.text(for: profile, writesIn: "") == Instructions.text(for: profile))

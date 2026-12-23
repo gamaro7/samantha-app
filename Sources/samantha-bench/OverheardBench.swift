@@ -63,7 +63,7 @@ enum OverheardBench {
         let profiles = try Stage.store().profiles
         guard let samantha = profiles.first(where: { $0.id == "samantha" }) else { throw BenchError("Samantha's profile is missing") }
         let set = options.string("set", "tuning"), only = options.string("case", ""), times = options.int("times", 1)
-        let sets = ["tuning": Overheard.tuning, "held-out": Overheard.heldOut, "stopped": Overheard.stopped, "stopped-held-out": Overheard.stoppedHeldOut]
+        let sets = ["tuning": Overheard.tuning, "held-out": Overheard.heldOut, "stopped": Overheard.stopped, "stopped-held-out": Overheard.stoppedHeldOut, "aware": Overheard.aware]
         guard let all = sets[set] else { throw BenchError("Use --set \(sets.keys.sorted().joined(separator: ", "))") }
         let cases = all.filter { only.isEmpty || $0.name == only }
         let local = sets.values.joined().flatMap(\.said).filter { SpokenControl.parse($0, active: samantha, all: profiles) != nil || InstantCommand.parse($0) != nil }
@@ -119,7 +119,7 @@ enum OverheardBench {
         habits.awake = .seconds(600)
         let session = Session(
             profiles: profiles, active: profile, habits: habits, brain: current, voice: mute, ears: mute, hands: mac, history: History(folder: folder),
-            lessons: Lessons(file: folder.appending(path: "Lessons.json")), clock: { .now + ahead.withLock { $0 } })
+            lessons: Lessons(file: folder.appending(path: "Lessons.json")), clock: { .now + ahead.withLock { $0 } }, settings: { await mac.world.own.settings })
         let voice = Task { for await event in mute.events { await session.voice(event) } }
         let updates = Task {
             var answered = test.stop == .question ? 1 : 0
@@ -142,7 +142,7 @@ enum OverheardBench {
         func hear(_ text: String, after gap: Duration = .seconds(3)) async -> ContinuousClock.Instant {
             ahead.withLock { $0 += gap }
             let start = ContinuousClock.now
-            await session.hear(text)
+            if test.device == nil { await session.hear(text) } else if test.isTyped { await session.fromPhone(text) } else { await session.hear(text, from: .phone) }
             return start
         }
         func settle(since start: ContinuousClock.Instant) async {
@@ -154,6 +154,8 @@ enum OverheardBench {
             timedOut = true
         }
 
+        await session.showsFace(test.isFaceUp)
+        await session.isUsed(from: test.device)
         await session.listen()
         while await !watch.isListening { try? await Task.sleep(for: .milliseconds(10)) }
         for line in test.before { await settle(since: await hear(line.said)) }
@@ -191,7 +193,7 @@ enum OverheardBench {
         }
         if task == nil { spoke = Array(await mute.said.dropFirst(saidBefore)) }
         return Played(
-            spoke: spoke, acted: acted, isFinished: test.isFinished(await mac.world), reacted: test.during == nil ? await watch.reaction(since: start) : nil, usage: await brain.log.usage,
+            spoke: spoke, acted: acted, isFinished: test.isFinished(await mac.world, saying: spoke.joined(separator: " ")), reacted: test.during == nil ? await watch.reaction(since: start) : nil, usage: await brain.log.usage,
             notices: await watch.notices, errors: await brain.log.errors, replies: shown, timedOut: timedOut)
     }
 }

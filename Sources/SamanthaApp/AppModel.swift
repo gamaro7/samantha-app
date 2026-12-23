@@ -194,6 +194,8 @@ package final class AppModel {
         remote.phoneChanged = { [weak self] name in
             self?.phone = name.map { Pill.phone($0, since: .now) }
             if name != nil { self?.lookAtLogin() }
+            guard let session = self?.parts?.session else { return }
+            Task { await session.isUsed(from: name) }
         }
         remote.settings = { [weak self] in await self?.settingRows() ?? [] }
         remote.edit = { [weak self] name, wanted in self?.edit(name, wanted) }
@@ -392,7 +394,8 @@ package final class AppModel {
         let session = Session(
             profiles: profiles, active: status.profile, habits: preferences.habits(profiles), brain: ai.brain, voice: speaker, ears: listener,
             hands: hands,
-            history: history, lessons: lessons, mayAsk: { [weak self] in await self?.spent.isLimitReached != true })
+            history: history, lessons: lessons, mayAsk: { [weak self] in await self?.spent.isLimitReached != true },
+            settings: { [weak self] in await self?.ownSettings() ?? [] })
         parts = Parts(session: session, listener: listener, speaker: speaker, route: route, voice: voice, computer: computer)
         ai.changed = { Task { await session.changedAI() } }
         monitor = InputMonitor { [weak self] event in

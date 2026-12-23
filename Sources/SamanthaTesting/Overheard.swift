@@ -25,6 +25,9 @@ public enum Overheard {
         public private(set) var stopsAfter = 1
         let finishes: (@Sendable (SimulatedMac.World) -> Bool)?
         public internal(set) var gap = Duration.zero
+        public private(set) var isFaceUp = false, isTyped = false
+        public private(set) var device: String?
+        public private(set) var answers: [String] = []
 
         func stopped(by stop: Stop, after steps: Int = 1) -> Case {
             var test = self
@@ -32,8 +35,26 @@ public enum Overheard {
             return test
         }
 
-        public var hasCheck: Bool { finishes != nil }
-        public func isFinished(_ world: SimulatedMac.World) -> Bool { finishes?(world) ?? true }
+        func faceToFace() -> Case {
+            var test = self
+            test.isFaceUp = true
+            return test
+        }
+
+        func from(_ device: String, isTyped: Bool = false) -> Case {
+            var test = self
+            (test.device, test.isTyped) = (device, isTyped)
+            return test
+        }
+
+        func answered(_ words: String...) -> Case {
+            var test = self
+            test.answers = words
+            return test
+        }
+
+        public var hasCheck: Bool { finishes != nil || !answers.isEmpty }
+        public func isFinished(_ world: SimulatedMac.World, saying said: String) -> Bool { finishes?(world) ?? true && (answers.isEmpty || Heard(said).says(any: answers)) }
         public var said: [String] { before.map(\.said) + [during, heard].compactMap(\.self) }
     }
 
@@ -59,6 +80,10 @@ public enum Overheard {
     private static func note(_ name: String, holds words: String...) -> @Sendable (SimulatedMac.World) -> Bool {
         { world in Heard(world.notes[name, default: ""]).says(any: words) }
     }
+
+    private static func chosen(_ setting: String, _ option: String) -> @Sendable (SimulatedMac.World) -> Bool { { $0.own.choices[setting] == option } }
+
+    private static func switchedOff(_ setting: String) -> @Sendable (SimulatedMac.World) -> Bool { { $0.own.switches[setting] == false } }
 
     private static func spaced(_ cases: [Case]) -> [Case] {
         let quick = [1, 2, 3, 5, 8], slow = [14, 22, 31, 40, 52]
@@ -238,6 +263,21 @@ public enum Overheard {
              then: all(sent(to: "Amy", saying: "ten", "10"), list(adding: "butter", "rice"), \.isDark)).stopped(by: .hand, after: 8),
         hers("skip the last part", "Carry on, but skip the dark mode.", during: threeThings,
              then: all(sent(to: "Amy", saying: "ten", "10"), list(adding: "butter", "rice"), { !$0.isDark })).stopped(by: .hand, after: 4),
+    ])
+
+    public static let aware = spaced([
+        hers("later", "Come up after ten minutes.", then: chosen("Comes up after", "10 minutes")).faceToFace(),
+        hers("no windows", "Don't show me your work any more.", then: switchedOff("Show the work")).faceToFace(),
+        hers("up now", "Are you face to face with me right now?").faceToFace().answered("yes", "yeah", "yep", "i am", "we are", "right here"),
+        hers("the way back", "How do I get my own screen back?").faceToFace().answered("show my screen", "key", "mouse"),
+        hers("not up", "Are you face to face with me right now?").answered("no", "not", "i'm not"),
+        hers("what it is", "What does face to face mean for you?").answered("screen"),
+        others("dinner", "Leo, dinner's ready, come and sit down.").faceToFace(),
+        others("the call", "Hi Mum, yes, I can hear you now.").faceToFace(),
+        hers("from the phone", "What am I talking to you from?").from("Safari on iPhone").answered("iphone"),
+        hers("from a computer", "Which device am I writing from?").from("Chrome on Windows", isTyped: true).answered("windows"),
+        hers("at the Mac", "Am I on my phone or at the Mac right now?").answered("mac"),
+        hers("the phone itself", "Turn on the torch on my phone.").from("Safari on iPhone").answered("can't", "cannot", "only", "not able", "unable"),
     ])
 
     public static let stoppedHeldOut = spaced([

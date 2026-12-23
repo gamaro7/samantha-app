@@ -162,7 +162,7 @@ private struct Stage {
         func add(_ command: InstantCommand) { commands.append(command) }
     }
 
-    init(_ replies: [String] = [], error: BrainError? = nil, habits: Session.Habits = .init(), delay: Duration = .zero, waits: Session.Waits = .init(), limits: WorkLimits = WorkLimits(), placeDelay: Duration = .zero, isCareful: Bool = false, history: History? = nil, lessons: Lessons? = nil, clock: @escaping @Sendable () -> ContinuousClock.Instant = { .now }, mayAsk: Bool = true) {
+    init(_ replies: [String] = [], error: BrainError? = nil, habits: Session.Habits = .init(), delay: Duration = .zero, waits: Session.Waits = .init(), limits: WorkLimits = WorkLimits(), placeDelay: Duration = .zero, isCareful: Bool = false, history: History? = nil, lessons: Lessons? = nil, clock: @escaping @Sendable () -> ContinuousClock.Instant = { .now }, mayAsk: Bool = true, settings: @escaping @Sendable () async -> [OwnSetting] = { [] }) {
         script = Script(replies, error: error)
         log = Log()
         hands = Hands(log, placeDelay: placeDelay)
@@ -170,7 +170,7 @@ private struct Stage {
         if !isCareful { waits.glance = .zero }
         session = Session(
             profiles: store.profiles, active: store["samantha"]!, habits: habits,
-            brain: ScriptedBrain(script: script, delay: delay), voice: mouth, ears: mouth, hands: hands, waits: waits, limits: limits, history: history, lessons: lessons, clock: clock, mayAsk: { mayAsk })
+            brain: ScriptedBrain(script: script, delay: delay), voice: mouth, ears: mouth, hands: hands, waits: waits, limits: limits, history: history, lessons: lessons, clock: clock, mayAsk: { mayAsk }, settings: settings)
         Task { [session, log] in for await update in session.updates { await log.add(update) } }
     }
 
@@ -541,6 +541,30 @@ private struct Stage {
         await stage.until("she sleeps") { await stage.log.chimes == [.asleep] }
         #expect(await stage.log.wishes == wishes)
         #expect(await stage.log.moments == ["you \(said)", "her Sleep well. by Samantha"])
+    }
+
+    @Test(arguments: ["Come up after ten minutes.", "Samantha, come up after ten minutes."], [true, false])
+    func theAIKnowsWhetherSheIsFaceToFace(_ said: String, _ isFaceUp: Bool) async {
+        let stage = Stage([#"say "Done.""#])
+        await stage.session.showsFace(isFaceUp)
+        await stage.hear("Hey Samantha.")
+        await stage.hear(said)
+        await stage.until("the AI is asked") { await stage.script.asked.count == 1 }
+        #expect(await stage.script.asked[0].text.contains("You\nYou are \(isFaceUp ? "" : "not ")Face to Face now. The user is at this Mac.\n"))
+        #expect(await stage.script.asked[0].text.contains(Session.whileFaceToFace) == (isFaceUp && !said.hasPrefix("Samantha")))
+    }
+
+    @Test func everyStepHasHerSettingsAsTheyAreThen() async {
+        let minutes = Mutex(5)
+        let stage = Stage(["press #1", #"done "Said hello.""#], settings: { minutes.withLock { now in
+            defer { now += 5 }
+            return [OwnSetting(.general, "Comes up after", "\(now) minutes")]
+        } })
+        await stage.session.typed("Use the button on this page that greets me")
+        await stage.until("her answer") { await stage.mouth.sentences == ["Said hello."] }
+        let told = await stage.script.asked.map(\.instructions)
+        #expect(told.count == 2 && told[0] != told[1])
+        #expect(told.allSatisfy { $0.contains("# Your settings now\nGeneral\n- Comes up after: ") })
     }
 
     @Test func hidingMeansSomethingElseWhenSheIsNotFaceToFace() async {
@@ -1351,15 +1375,21 @@ private struct Stage {
 
     @Test func aRequestSaysWhereItCameFrom() async {
         let stage = Stage(["press #1", #"done "Said hello.""#, "press #1", #"done "Said hello again.""#])
+        await stage.session.isUsed(from: "Chrome on Windows")
         await stage.session.fromPhone("Use the button on this page that greets me")
         await stage.until("the first answer") { await stage.mouth.sentences == ["Said hello."] }
+        await stage.session.isUsed(from: nil)
         await stage.session.typed("Use the button on this page that greets me")
         await stage.until("the second answer") { await stage.mouth.sentences.last == "Said hello again." }
         #expect(await stage.hands.requests.map(\.place) == [.phone, .mac])
+        let told = await stage.script.asked.map(\.text)
+        for step in told[0...1] { #expect(step.contains("You\nYou are not Face to Face now. The user is at their paired device, \"Chrome on Windows\", not at this Mac.\n")) }
+        for step in told[2...3] { #expect(step.contains("You\nYou are not Face to Face now. The user is at this Mac.\n")) }
     }
 
     @Test func aRequestSpokenOnThePhoneComesFromThePhoneAndIsForHer() async {
         let stage = Stage(["press #1", #"done "Said hello.""#])
+        await stage.session.isUsed(from: "Safari on iPhone")
         await stage.session.listen()
         await stage.session.heard(.started, from: .phone)
         await stage.session.heard(.finished("Use the button on this page that greets me", lastSound: .now), from: .phone)

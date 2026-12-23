@@ -411,6 +411,13 @@ final class RemoteService {
         if let problem, visitor != nil, ScreenLock.isLocked { askToUnlock(problem) } else { followLock() }
     }
 
+    func summary(isOn: Bool, _ name: String) -> String {
+        if let unavailable = Self.unavailable { return unavailable }
+        if let problem, isOn { return problem }
+        if !isOn { return "Talk to \(name) from another device’s browser. Off until you turn it on" }
+        return devices.isEmpty ? "Pair a device to reach this Mac" : "Ready. Your paired devices can reach this Mac"
+    }
+
     private func fromPhone(_ text: String) {
         guard !ScreenLock.isLocked else { return askToUnlock() }
         Task { await session()?.fromPhone(text) }

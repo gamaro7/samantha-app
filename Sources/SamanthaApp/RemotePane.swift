@@ -9,19 +9,12 @@ struct RemotePane: View {
 
     private var isOn: Bool { preferences.values.isRemoteOn }
 
-    private var summary: String {
-        if let unavailable = RemoteService.unavailable { return unavailable }
-        if let problem = remote.problem, isOn { return problem }
-        if !isOn { return "Talk to \(name) from another device’s browser. Off until you turn it on" }
-        return remote.devices.isEmpty ? "Pair a device to reach this Mac" : "Ready. Your paired devices can reach this Mac"
-    }
-
     var body: some View {
         Form {
             Section {
                 Toggle(isOn: Binding(get: { isOn }, set: { turn($0) })) {
                     Text("Remote")
-                    Text(summary)
+                    Text(remote.summary(isOn: isOn, name))
                 }
                 .disabled(RemoteService.unavailable != nil && !isOn)
             }

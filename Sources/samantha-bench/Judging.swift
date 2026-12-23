@@ -46,9 +46,9 @@ extension Troubled {
 }
 
 extension Session {
-    func hear(_ line: String) async {
-        await heard(.started)
-        await heard(.finished(line, lastSound: .now))
+    func hear(_ line: String, from place: UserRequest.Place = .mac) async {
+        await heard(.started, from: place)
+        await heard(.finished(line, lastSound: .now), from: place)
     }
 }
 

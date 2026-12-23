@@ -403,6 +403,7 @@ This is everything that leaves your Mac. Settings, **Privacy** shows a short ver
 
 - What you say, as text, with the date, the time, the app and window in front, and the instant commands she just carried out.
 - The character in use, with the name it calls you.
+- Her settings, whether she is Face to Face, and whether you are at the Mac or on a device, like “Safari on iPhone”. Never the apps she never looks at, or the names of your microphone and speaker.
 - During a task, at each step: a picture of the screen, the control with the cursor, and the controls she looks up by name.
 - The text of a page or box she has to read, the answer of an AI tool she wrote to, and what a terminal command you said yes to prints.
 - The goal of a task she is in the middle of, and what is left.

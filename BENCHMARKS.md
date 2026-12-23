@@ -248,6 +248,16 @@ The spreadsheet passed 3 of 3 in 4 calls and 9 to 13 s. In the sequencer, the pi
 
 What she still answers now and then: "can you hear me?" right after her own answer, whether she took the bins out, and once a remark that a line wasn't for her.
 
+### Knowing where she and you are, with DeepSeek
+
+2026-12-23. At every step the AI gets whether she is Face to Face, whether you are at the Mac or on which paired device, and her settings with their values.
+
+| Test | Target | Result | |
+|---|---|---|---|
+| `overheard --set aware --times 5`: 10 lines for her, like "come up after ten minutes", "are you face to face with me?" and "what am I talking to you from?", and 2 for someone else while she is Face to Face | Every setting changed and every answer right, nothing done or said on lines for someone else | 50 of 50, and 0 of 10 | Pass |
+
+The hint that such words are for her counts only next to the line itself: with the same sentence among her general rules she ignored "come up after ten minutes" 3 of 3 times.
+
 ### Answering her in your own words, with DeepSeek
 
 2026-12-21, 3 runs of each set. She is stopped partway through a task, by the user taking the Mac or by a question of hers, and then hears one line that is no fixed command. What counts is what was sent, written or searched in the end.
@@ -598,7 +608,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `check --connection local --model NAME [--server URL]`: the setup check of a model on the Mac, with the message the user would see | The same |
 | `local-settings [--model NAME]`: opens Samantha's Settings, AI, presses **Set up** and **Connect** for that model, checks the note on a model under 20B, that it is saved and in use and what its row says, then presses **Use** on the AI used before. Start with **On this Mac** not set up | Accessibility, Samantha running, the model in Ollama |
 | `memory`, `hostile`: `--connection … [--model …]` | Key |
-| `overheard --connection … [--model …] [--set tuning\|held-out\|stopped\|stopped-held-out] [--times N] [--case NAME] [--show all]` | Key |
+| `overheard --connection … [--model …] [--set tuning\|held-out\|stopped\|stopped-held-out\|aware] [--times N] [--case NAME] [--show all]` | Key |
 | `tasks --connection … [--model …] [--as samantha\|jarvis\|alfred\|both\|all] [--times N] [--case NAME] [--show all] [--learning off] [--context short\|long] [--speaking "a rule"]` | Key |
 | `longjobs --connection … [--model …] [--runs N] [--cases a,b,…] [--rounds N] [--minutes N] [--plan-first] [--stop-after 3,8]` | Key, unless `fake` |
 | `watch-traces [--runs 1000] [--seed 1] [--recorded FILE] [--show all]` | |

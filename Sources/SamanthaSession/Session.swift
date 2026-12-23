@@ -164,6 +164,9 @@ public actor Session {
     private var asking: Task<Void, Never>?
     private var watching: Task<Void, Never>?
     private var isHearing = false, isFaceUp = false
+    private var device: String?
+    private var own: [OwnSetting] = []
+    private let settings: @Sendable () async -> [OwnSetting]
     private var warmed: (instructions: String, tools: Toolset, at: ContinuousClock.Instant)?
     private var given = 0
     private var isVoiceDone = true
@@ -184,9 +187,10 @@ public actor Session {
     public init(
         profiles: [Profile], active: Profile, habits: Habits = Habits(), brain: any Brain, voice: any Voice, ears: any Ears,
         hands: any Hands, waits: Waits = Waits(), limits: WorkLimits = WorkLimits(), history: History? = nil, lessons: Lessons? = nil,
-        clock: @escaping @Sendable () -> ContinuousClock.Instant = { .now }, mayAsk: @escaping @Sendable () async -> Bool = { true }
+        clock: @escaping @Sendable () -> ContinuousClock.Instant = { .now }, mayAsk: @escaping @Sendable () async -> Bool = { true },
+        settings: @escaping @Sendable () async -> [OwnSetting] = { [] }
     ) {
-        self.clock = clock
+        (self.clock, self.settings) = (clock, settings)
         (self.profiles, self.habits, self.brain, self.voice, self.ears) = (profiles, habits, brain, voice, ears)
         (self.hands, self.waits, self.limits, self.history, self.lessons, self.mayAsk) = (hands, waits, limits, history, lessons, mayAsk)
         status = Status(profile: active)
@@ -295,7 +299,7 @@ public actor Session {
 
     private var remembered = ""
     private var instructions: String {
-        let text = Instructions.text(for: status.profile, writesIn: habits.writesIn)
+        let text = Instructions.text(for: status.profile, writesIn: habits.writesIn, settings: own)
         return remembered.isEmpty ? text : text + "\n\n" + remembered
     }
 
@@ -304,6 +308,7 @@ public actor Session {
     public func remember(_ notes: String) { remembered = notes }
 
     public func showsFace(_ isUp: Bool) { isFaceUp = isUp }
+    public func isUsed(from device: String?) { self.device = device }
 
     public func heard(_ event: HearingEvent, from place: UserRequest.Place = .mac) async {
         switch event {
@@ -350,6 +355,12 @@ public actor Session {
     static let saidHerName = "The user said your name, so this is for you."
     static let spokeOnThePhone = "The user spoke into their paired device, so this is for you."
     static let leftOutHerName = " They didn't say your name. Settle first who they were talking to: you, or a person in the room or on the phone. If it was a person, call ignore and write nothing."
+    static let whileFaceToFace = " Words about when you come up, go away or show your work are for you."
+
+    private func you(from place: UserRequest.Place) -> String {
+        let device = device.map { ", \(Snapshot.quote($0, 60))," } ?? ""
+        return (isFaceUp ? "You are Face to Face now." : "You are not Face to Face now.") + (place == .phone ? " The user is at their paired device\(device) not at this Mac." : " The user is at this Mac.")
+    }
 
     private func tookTurn(_ was: String? = nil) {
         turn = (clock(), was ?? (status.state == .asleep ? "you woke" : hasAsked ? "your question" : "your last turn"))
@@ -807,10 +818,13 @@ public actor Session {
     }
 
     private func warmUp() {
-        let (instructions, tools) = (instructions, tools)
-        if let last = warmed, last.instructions == instructions, last.tools == tools, .now - last.at < .seconds(30) { return }
-        warmed = (instructions, tools, .now)
-        Task { [brain] in try? await brain.prepare(instructions: instructions, tools: tools) }
+        Task {
+            own = await settings()
+            let (instructions, tools) = (instructions, tools)
+            if let last = warmed, last.instructions == instructions, last.tools == tools, .now - last.at < .seconds(30) { return }
+            warmed = (instructions, tools, .now)
+            try? await brain.prepare(instructions: instructions, tools: tools)
+        }
     }
 
     private func ask(_ text: String, isTyped: Bool, isAnswer: Bool, parting: SpokenControl? = nil, tried: String? = nil, from place: UserRequest.Place) async {
@@ -828,7 +842,7 @@ public actor Session {
         }
         next.isSecret = next.isSecret || isAnswer || Secret.isMentioned(in: next.request.said)
         next.isTyped = isTyped
-        next.heard = isTyped ? "" : place == .phone ? Self.spokeOnThePhone : isNamed ? Self.saidHerName : began + Self.leftOutHerName
+        next.heard = isTyped ? "" : place == .phone ? Self.spokeOnThePhone : isNamed ? Self.saidHerName : began + Self.leftOutHerName + (isFaceUp ? Self.whileFaceToFace : "")
         (next.parting, next.tried) = (parting, tried)
         if let tried { next.results.append("You tried this at once, and it didn't work: \(tried)") }
         let isHidden = next.isSecret || Secret.hasCard(next.request.said) && !Secret.hasCard(text)
@@ -953,6 +967,7 @@ public actor Session {
         let started = ContinuousClock.now
         waited = .zero
         if !now.rounds.isEmpty, let unsettled = await hands.settle() { now.results.append(unsettled) }
+        own = await settings()
         guard reply?.id == id else { return .gone }
         let place = await hands.place()
         var screen = place + "\n" + Snapshot.unread, picture: Photograph?, failure: String?
@@ -997,7 +1012,7 @@ public actor Session {
 
         let input = TurnInput(
             instructions: instructions, history: memory.messages + now.rounds,
-            text: Snapshot.turn(now.request.said, on: screen, results: now.results, at: .now, learned: learned, goal: await lessons?.goal?.written ?? "", heard: now.rounds.isEmpty ? now.heard : ""), screenshot: picture.map { .init(jpeg: $0.jpeg) },
+            text: Snapshot.turn(now.request.said, on: screen, results: now.results, at: .now, learned: learned, goal: await lessons?.goal?.written ?? "", you: you(from: now.request.place), heard: now.rounds.isEmpty ? now.heard : ""), screenshot: picture.map { .init(jpeg: $0.jpeg) },
             isSmart: now.limits.needsSmart, tools: tools)
         let asked = Snapshot.turn(now.request.said, on: place, results: now.results, at: .now, learned: learned)
         now.results = []

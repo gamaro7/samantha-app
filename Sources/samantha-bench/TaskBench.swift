@@ -259,7 +259,7 @@ enum TaskBench {
             let mute = Mute()
             let session = Session(
                 profiles: profiles, active: profile, habits: habits, brain: current, voice: mute, ears: mute, hands: hands, limits: limits, history: history,
-                lessons: lessons)
+                lessons: lessons, settings: { await (hands as? SimulatedMac)?.world.own.settings ?? [] })
             await session.remember([remembered, await recall.remembered].filter { !$0.isEmpty }.joined(separator: "\n\n"))
             let voice = Task { for await event in mute.events { await session.voice(event) } }
             let updates = Task { [history, recall] in
