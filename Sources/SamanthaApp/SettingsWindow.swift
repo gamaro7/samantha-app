@@ -35,6 +35,7 @@ final class SettingsWindow {
     init(_ model: AppModel) {
         self.model = model
         window = AppWindow("Samantha Settings", style: [.titled, .closable, .miniaturizable, .fullSizeContentView]) { [place] in SettingsView(model: model, place: place) }
+        model.makeSettings = { [window] in window.make() }
         model.openSettings = { [weak self] in self?.show($0) }
         place.bringForward = { [weak self] in self?.show(nil) }
     }

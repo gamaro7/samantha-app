@@ -94,6 +94,7 @@ package final class AppModel {
     let recall = Recall(file: OwnData.memories)
     let lessons = Lessons(file: OwnData.lessons)
     private(set) var pastChanged = 0 { didSet { remote.refreshSettings() } }
+    @ObservationIgnored var makeSettings: () -> Void = {}
     @ObservationIgnored var openSettings: (SettingsPane?) -> Void = { _ in }
     @ObservationIgnored var openSetup: () -> Void = {}
     @ObservationIgnored var iconFromRight: () -> Double? = { nil }
@@ -327,6 +328,7 @@ package final class AppModel {
             }
         }
         if isFirstTime { show(Pill(.thinking, "Getting ready", detail: "The first time takes a few minutes"), for: nil) }
+        makeSettings()
         do {
             try await load()
         } catch {
