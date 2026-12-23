@@ -278,7 +278,7 @@ Remote is off until you turn it on in setup or in Settings, **Remote**. It asks 
 
 1. Scan the code with the device, or click **Copy link** and open the link on it, as on another computer. It works once, for 2 minutes. If the page is already open, click **Pair this device** there and paste the link. For another device, click **Pair a device…**, which asks for Touch ID or the Mac's password.
 2. The device makes a passkey and shows a 4-digit number. Click **Pair** at the Mac only if the numbers match.
-3. From then on, open the page, linked on the website as **Connect your device**, and sign in with Face ID or the device's screen lock. It signs out after 10 minutes without use, or when another device signs in.
+3. From then on, open the page, linked on the website as **Connect device**, and sign in with Face ID or the device's screen lock. It signs out after 10 minutes without use, or when another device signs in.
 
 - **The conversation.** The page shows her line, what you said and what she did, and asks you her questions. **Stop** and **Skip** work as they do by voice.
 - **Talking.** Tap the microphone, speak, and tap it again; there's no wake phrase. Your words appear as she hears them, the unsure ones lighter. Your voice goes encrypted to the Mac, which turns it into text, and nowhere else. She answers in her own voice, encrypted and lossless.
