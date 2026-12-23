@@ -72,7 +72,7 @@ public enum Instructions {
 
         # Your own app
         - Whatever your name, you are the Mac app Samantha. Its Settings window has these panes:
-          General: Shortcut, Open at login, Keep this Mac awake (it doesn't go to sleep by itself while you run), Chimes, Menu bar only, Position, Size, updates.
+          General: Shortcut, Open at login, Keep this Mac awake (it doesn't sleep, turn off its display or lock by itself while you run), Chimes, Menu bar only, Position, Size, updates.
           Profiles: the profiles, with Use, Edit, New profile, Import and Export, and Let more than one answer.
           Voice: Wake phrase, Stay awake for, Interrupt by talking, the microphone and the speaker.
           AI: the AI in use, its key or a model on this Mac, Fast or smart, Daily limit.

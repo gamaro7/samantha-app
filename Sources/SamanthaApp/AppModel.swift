@@ -99,7 +99,7 @@ package final class AppModel {
     @ObservationIgnored var iconFromRight: () -> Double? = { nil }
     @ObservationIgnored var openHistory: (HistoryTab) -> Void = { _ in }
     @ObservationIgnored private var keys: Shortcut?
-    @ObservationIgnored private let keepAwake = KeepAwake()
+    @ObservationIgnored private let keepAwake = KeepAwake("Keep this Mac awake")
 
     package convenience init(_ store: ProfileStore) { self.init(store, Preferences()) }
 
@@ -120,7 +120,7 @@ package final class AppModel {
         self.keys = keys
         if !keys.use(preferences.values.shortcut) { problem = .shortcutTaken }
         preferences.changed = { [weak self] in self?.preferencesChanged(from: $0) }
-        keepAwake.isOn = preferences.values.keepsMacAwake
+        (keepAwake.isOn, keepAwake.keepsDisplayOn) = (preferences.values.keepsMacAwake, !ScreenLock.isLocked)
         if preferences.values.isRemoteOn, RemoteService.isSupported { remote.start() }
         Task { [weak self] in
             while true {
@@ -665,9 +665,13 @@ package final class AppModel {
         await uncovering?.value
     }
 
-    func screenUnlocked() { remote.followLock() }
+    func screenUnlocked() {
+        keepAwake.keepsDisplayOn = true
+        remote.followLock()
+    }
 
     func screenLocked() {
+        keepAwake.keepsDisplayOn = false
         remote.followLock()
         type(nil)
         sleep(because: .screenLocked)

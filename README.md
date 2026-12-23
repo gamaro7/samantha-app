@@ -432,7 +432,7 @@ The first choice listed is the one she starts with.
 |---|---|---|
 | **General** | **Shortcut** | The keys to talk or type: ⌃⌥ Space, ⌃⌥⌘ Space, ⌃⇧⌘ Space or ⌥⇧⌘ Space |
 | | **Open at login** | Off or on. Starts her again after you restart the Mac |
-| | **Keep this Mac awake** | On or off. The Mac doesn't go to sleep by itself while she runs, also on battery or locked. The display still turns off. Closing the lid or choosing Sleep can still put it to sleep |
+| | **Keep this Mac awake** | On or off. While she runs, the Mac doesn't sleep, turn off its display or lock by itself, also on battery. Once you lock it, only the display turns off. Closing the lid or choosing Sleep can still put it to sleep |
 | | **Chimes** | On or off. Sounds when she wakes, sleeps, asks or is stopped |
 | | **Menu bar only** | On or off. When off, [her pill](#her-pill) floats on the screen |
 | | **Position** | Where her pill sits: Top center, Top left, Top right, Bottom left, Bottom center or Bottom right |

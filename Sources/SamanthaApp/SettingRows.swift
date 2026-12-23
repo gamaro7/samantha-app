@@ -35,7 +35,7 @@ extension PhoneSetting {
     }
 
     static func keepAwake(_ isOn: Bool, _ she: String) -> Self {
-        Self(.general, "Keep this Mac awake", note: "It doesn’t go to sleep by itself while \(she) runs, also on battery. The display still turns off", .toggle, value: onOff(isOn))
+        Self(.general, "Keep this Mac awake", note: "While \(she) runs, it doesn’t sleep, turn off its display or lock by itself, also on battery", .toggle, value: onOff(isOn))
     }
 
     static func chimes(_ isOn: Bool, _ she: String) -> Self { Self(.general, "Chimes", note: "When \(she) wakes, sleeps, asks or is stopped", .toggle, value: onOff(isOn)) }

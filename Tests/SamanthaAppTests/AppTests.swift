@@ -212,15 +212,20 @@ private let builtIn = BuiltInProfiles.folder
     }
 
     @Test func theMacIsKeptFromSleepingOnlyWhileTheSettingIsOn() {
-        func isHeld() -> Bool {
+        func isHeld(_ kind: String = kIOPMAssertPreventUserIdleSystemSleep) -> Bool {
             var all: Unmanaged<CFDictionary>?
             guard IOPMCopyAssertionsByProcess(&all) == kIOReturnSuccess, let mine = (all?.takeRetainedValue() as? [Int: [[String: Any]]])?[Int(getpid())] else { return false }
-            return mine.contains { $0[kIOPMAssertionTypeKey] as? String == kIOPMAssertPreventUserIdleSystemSleep && $0[kIOPMAssertionNameKey] as? String == "Keep this Mac awake" }
+            let kinds = mine.filter { $0[kIOPMAssertionNameKey] as? String == "Keep this Mac awake" }.compactMap { $0[kIOPMAssertionTypeKey] as? String }
+            return kinds.contains(kind)
         }
-        let keepAwake = KeepAwake()
+        let keepAwake = KeepAwake("Keep this Mac awake")
         #expect(Preferences.Values().keepsMacAwake && !isHeld())
         keepAwake.isOn = true
-        #expect(isHeld())
+        #expect(isHeld() && isHeld(kIOPMAssertPreventUserIdleDisplaySleep))
+        keepAwake.keepsDisplayOn = false
+        #expect(isHeld() && !isHeld(kIOPMAssertPreventUserIdleDisplaySleep), "A locked Mac may turn its display off")
+        keepAwake.keepsDisplayOn = true
+        #expect(isHeld(kIOPMAssertPreventUserIdleDisplaySleep))
         keepAwake.isOn = false
         #expect(!isHeld())
     }
