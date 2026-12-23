@@ -66,6 +66,27 @@ func drawReadmePictures(to folder: URL) throws {
     }
 }
 
+func drawDevicePictures(to folder: URL) async throws {
+    let port = 8_767, work = FileManager.default.temporaryDirectory.appending(path: "samantha-picture-\(UUID().uuidString)", directoryHint: .isDirectory)
+    let server = try await serveDocs(of: URL(filePath: FileManager.default.currentDirectoryPath), on: port)
+    defer { end(server) }
+    let website = try await ChromePhone(page: nil, address: "http://localhost:\(port)/index.html", folder: work)
+    defer {
+        website.stop()
+        try? FileManager.default.removeItem(at: work)
+    }
+    try await website.when("document.querySelector('.away') && document.getElementById('hills')")
+    _ = try await website.command("Emulation.setDefaultBackgroundColorOverride", ["color": ["r": 0, "g": 0, "b": 0, "a": 0]])
+    let place = "position:fixed;top:20px;left:20px;width:600px;box-sizing:border-box;visibility:visible"
+    _ = try await website.evaluate(
+        "(() => { const away = document.querySelector('.away'); document.body.append(away); away.style.cssText = '\(place)'; for (const e of [document.documentElement, document.body]) e.style.background = 'none'; document.body.style.visibility = 'hidden'; return {} })()"
+    )
+    for (name, isDark) in [("light", false), ("dark", true)] {
+        let picture = try await website.picture(isDark: isDark, isWide: true, clip: ["x": 0, "y": 0, "width": 640, "height": 426, "scale": 1])
+        try picture.write(to: folder.appending(path: "device-\(name).png"))
+    }
+}
+
 private struct Banner: View {
     static let size = CGSize(width: 1_280, height: 720)
     let seconds: Double

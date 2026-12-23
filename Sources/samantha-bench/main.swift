@@ -33,7 +33,7 @@ Without permissions:
   pictures  --to FOLDER                                         the pill in every state, as images
   icon      --to FOLDER.iconset                                 the app icon at every size, for iconutil
   dmg-background --to FOLDER                                    the disk image window, at 1x and 2x
-  readme-pictures --to FOLDER                                   the animation, pills and diagrams shown in the README
+  readme-pictures --to FOLDER                                   the pictures shown in the README. Needs Chrome
   network   --connection claude|deepseek|openai                 the round trip to the AI and the connection's speed. Every test that uses an AI starts with it
   ribbon    [--frames 300] [--runs 3] [--long 20000]           ways to draw her ribbon, frame by frame, also with every core busy and over a long run
   states    [--frames 300] [--runs 3] [--long 20000]           ways to draw her other pill states, frame by frame, also with every core busy and over a long run
@@ -125,7 +125,10 @@ do {
     case "pictures": try drawPictures(to: URL(filePath: options.string("to", ".")))
     case "icon": try drawIcon(to: URL(filePath: options.string("to", "AppIcon.iconset")))
     case "dmg-background": try drawDiskImageBackground(to: URL(filePath: options.string("to", ".")))
-    case "readme-pictures": try drawReadmePictures(to: URL(filePath: options.string("to", ".")))
+    case "readme-pictures":
+        let folder = URL(filePath: options.string("to", "."))
+        try drawReadmePictures(to: folder)
+        try await drawDevicePictures(to: folder)
     case "network": await ConnectionSpeed.show(options)
     case "ai": try await CommandBench.run(options)
     case "check" where options.string("connection", "") == "local":

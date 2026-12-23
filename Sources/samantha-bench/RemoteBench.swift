@@ -81,14 +81,8 @@ enum RemoteBench {
     @MainActor
     private static func page(_ helperFile: URL, script: String, folder: URL, repo: URL, runs: Int, drops: Int, shots: String) async throws {
         let port = 8_767, origin = "http://localhost:\(port)"
-        let server = Process()
-        server.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
-        server.arguments = ["-m", "http.server", String(port), "--bind", "127.0.0.1", "--directory", repo.appending(path: "docs").path]
-        server.standardOutput = FileHandle.nullDevice
-        server.standardError = FileHandle.nullDevice
-        try server.run()
+        let server = try await serveDocs(of: repo, on: port)
         defer { end(server) }
-        try await Task.sleep(for: .seconds(1))
         let voice = folder.appending(path: "voice.wav")
         _ = shell("/usr/bin/say", ["-o", voice.path, "--data-format=LEI16@48000", "Find trains to Florence on Friday, and put the cheapest one in my calendar."])
         let herFile = folder.appending(path: "her.wav"), rate = KokoroVoice.sampleRate

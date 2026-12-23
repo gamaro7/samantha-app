@@ -73,6 +73,17 @@ func end(_ process: Process) {
     if process.isRunning { kill(process.processIdentifier, SIGKILL) }
 }
 
+func serveDocs(of repo: URL, on port: Int) async throws -> Process {
+    let server = Process()
+    server.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
+    server.arguments = ["-m", "http.server", String(port), "--bind", "127.0.0.1", "--directory", repo.appending(path: "docs").path]
+    server.standardOutput = FileHandle.nullDevice
+    server.standardError = FileHandle.nullDevice
+    try server.run()
+    try await Task.sleep(for: .seconds(1))
+    return server
+}
+
 final class ChromePhone: @unchecked Sendable {
     private let process = Process(), folder: URL
     private var socket: URLSessionWebSocketTask?
@@ -150,15 +161,18 @@ final class ChromePhone: @unchecked Sendable {
 
     func shoot(_ name: String, to folder: String, isDark: Bool = false, isWide: Bool = false) async throws {
         guard !folder.isEmpty else { return }
+        let pictures = URL(fileURLWithPath: folder)
+        try FileManager.default.createDirectory(at: pictures, withIntermediateDirectories: true)
+        try await picture(isDark: isDark, isWide: isWide).write(to: pictures.appending(path: "\(name).png"))
+    }
+
+    func picture(isDark: Bool, isWide: Bool, clip: [String: Any]? = nil) async throws -> Data {
         _ = try await command("Emulation.setDeviceMetricsOverride", ["width": isWide ? 1_280 : 390, "height": isWide ? 800 : 844, "deviceScaleFactor": 2, "mobile": !isWide])
         _ = try await command("Emulation.setEmulatedMedia", ["features": [["name": "prefers-color-scheme", "value": isDark ? "dark" : "light"]]])
         try await Task.sleep(for: .milliseconds(500))
-        let shot = try await command("Page.captureScreenshot", ["format": "png"])
-        if let data = (shot["data"] as? String).flatMap({ Data(base64Encoded: $0) }) {
-            let pictures = URL(fileURLWithPath: folder)
-            try FileManager.default.createDirectory(at: pictures, withIntermediateDirectories: true)
-            try data.write(to: pictures.appending(path: "\(name).png"))
-        }
+        let shot = try await command("Page.captureScreenshot", ["format": "png"].merging(clip.map { ["clip": $0] } ?? [:]) { $1 })
+        guard let data = (shot["data"] as? String).flatMap({ Data(base64Encoded: $0) }) else { throw BenchError("Chrome gave no picture") }
+        return data
     }
 
     func stop() {

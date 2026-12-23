@@ -267,6 +267,13 @@ It is the yes for one message. Another to the same people in the same task asks 
 
 ## From another device
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/device-dark.webp">
+    <img src="docs/images/device-light.webp" width="560" alt="Your conversation with Samantha in a phone's browser, in front of the Mac, whose screen is covered and says Working from another device">
+  </picture>
+</p>
+
 Remote is off until you turn it on in setup or in Settings, **Remote**. It asks for Touch ID or the Mac's password, then for the password itself, so that your device can unlock the Mac. When macOS asks about devices on local networks, or about incoming connections with the firewall on, click **Allow**. Without the first, a device on the same network can't connect.
 
 1. Scan the code with the device, or click **Copy link** and open the link on it, as on another computer. It works once, for 2 minutes. If the page is already open, click **Pair this device** there and paste the link. For another device, click **Pair a device…**, which asks for Touch ID or the Mac's password.
