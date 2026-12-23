@@ -133,11 +133,12 @@ function barIcon(el,now){const c=surface(el,28,22);if(!c)return;
 const mark='<canvas aria-hidden="true"></canvas>';
 const icon=k=>`<canvas data-bar="${k}" aria-hidden="true"></canvas>`,enlarged=k=>icon(k)+`<span>${S[k].l}</span>`;
 const shapes=()=>[['listening','Listening','Quick ripples that follow your voice'],['thinking','Thinking','A ribbon, turning'],['acting','Acting','An arrow reaching its target'],['speaking','Speaking','A slow, full swell'],['needs','Needs you','One raised point'],['paused','Paused','A gap'],['muted','Muted','Struck through'],['problem','Problem','A break']].map(x=>`<div><canvas data-l="${x[0]}" aria-hidden="true"></canvas><b>${x[1]}</b><span>${x[2]}</span></div>`).join('');
-const inSight=e=>{const r=e.getBoundingClientRect();return r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth};
+const inSight=e=>{const r=e.getBoundingClientRect(),near=innerHeight/2;return r.bottom>-near&&r.top<innerHeight+near&&r.right>0&&r.left<innerWidth};
 function drawLines(t){$$('canvas[data-l]').filter(inSight).forEach(e=>shape(e,e.dataset.l,'still' in e.dataset?null:t));
  $$('.ready canvas').filter(inSight).forEach(e=>readying(e,t));$$('canvas[data-bar]').filter(inSight).forEach(e=>barIcon(e,t))}
-function tick(draw){const t0=performance.now();
- const frame=now=>{draw(still.matches?.4:(now-t0)/1000);requestAnimationFrame(frame)};requestAnimationFrame(frame)}
+function tick(draw){const t0=performance.now(),now=()=>draw(still.matches?.4:(performance.now()-t0)/1000);
+ const frame=()=>{now();requestAnimationFrame(frame)};requestAnimationFrame(frame);
+ new MutationObserver(now).observe(document.body,{childList:true,subtree:true})}
 
 const IC={gear:'M9 6.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6ZM9 1.5v2M9 14.5v2M1.5 9h2M14.5 9h2M3.7 3.7l1.4 1.4M12.9 12.9l1.4 1.4M3.7 14.3l1.4-1.4M12.9 5.1l1.4-1.4',
  people:'M6.5 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM1.5 15a5 5 0 0 1 10 0M12 8a2.2 2.2 0 1 0 0-4.4M13 10.3a4.5 4.5 0 0 1 3.5 4.4',

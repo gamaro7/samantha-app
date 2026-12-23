@@ -9,7 +9,7 @@ body{margin:0;background:linear-gradient(var(--sky1),var(--sky2) 70%) fixed;colo
 body:has(.gate:not([hidden])) #app{visibility:hidden}
 .gate{position:fixed;inset:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable both-edges;display:grid;justify-items:center;align-content:safe center;gap:clamp(12px,3.4vh,34px);padding:max(18px,env(safe-area-inset-top)) 18px max(18px,env(safe-area-inset-bottom))}
 .wordmark{font-size:clamp(68px,min(13vw,18vh),168px);line-height:.86;letter-spacing:-.055em;font-weight:700;color:var(--ink)}
-.panel{width:min(100%,430px);display:grid;gap:12px;padding:14px 14px 16px;border-radius:30px;text-align:center;background:var(--glass);border:1px solid var(--glassline);color:var(--glassink);backdrop-filter:blur(26px) saturate(1.5);box-shadow:var(--shadow);animation:appear .4s ease-out}
+.panel{width:min(100%,430px);display:grid;gap:12px;padding:14px 14px 16px;border-radius:30px;text-align:center;background:var(--glass);border:1px solid var(--glassline);color:var(--glassink);backdrop-filter:blur(26px) saturate(1.5);box-shadow:var(--shadow)}
 .panel canvas{width:100%;height:clamp(72px,16vh,138px);border-radius:20px;background:var(--acc);color:#fff;margin-bottom:6px}
 .panel h1{font-size:26px;letter-spacing:-.018em;margin:0;min-height:1lh}
 .text{display:grid}
@@ -29,8 +29,8 @@ body:has(.gate:not([hidden])) #app{visibility:hidden}
 .hint svg{width:15px;height:15px;vertical-align:-2.5px;margin-right:5px}
 #how{color:var(--glassink);background:var(--glass);border:1px solid var(--glassline);backdrop-filter:blur(20px)}
 #guide{width:min(100% - 24px,600px);max-width:none;max-height:calc(100dvh - 24px);margin:auto;padding:0;border:0;border-radius:26px;background:var(--bg);color:var(--ink);box-shadow:var(--shadow);overflow:hidden}
-#guide[open]{display:flex;flex-direction:column;animation:rise .35s cubic-bezier(.2,.9,.3,1)}
-#guide::backdrop{background:#0006;backdrop-filter:blur(6px)}
+#guide[open]{display:flex;flex-direction:column;animation:slide .4s cubic-bezier(.2,.9,.3,1)}
+#guide::backdrop{background:#0009;animation:dim .3s ease-out}
 #guide form{display:flex;align-items:center;justify-content:space-between;padding:14px 14px 12px 20px;border-bottom:1px solid var(--line)}
 #guide h2{font-size:22px;margin:0}
 .read{overflow-y:auto;overscroll-behavior:contain;display:grid;gap:16px;padding:18px 14px 20px}
@@ -40,9 +40,9 @@ body:has(.gate:not([hidden])) #app{visibility:hidden}
 #guide .group span{font-weight:600}
 #guide .group small{margin-top:2px;font-size:15px;line-height:1.4;font-weight:400}
 #guide .group small b{font-weight:600;color:var(--ink)}
-@keyframes appear{from{opacity:0}}
-@keyframes rise{from{opacity:0;transform:translateY(14px)}}
-@media (prefers-reduced-motion:reduce){.panel,#guide[open]{animation:none}}
+@keyframes slide{from{transform:translateY(100dvh)}}
+@keyframes dim{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){#guide[open],#guide::backdrop{animation:none}}
 @media (prefers-reduced-transparency:reduce){.panel,#how{background:var(--win);backdrop-filter:none}}
 .chat{flex:1;display:flex;flex-direction:column;gap:9px;min-height:0;overflow-y:auto;padding-bottom:4px}
 .chat>:first-child{margin-top:auto}
