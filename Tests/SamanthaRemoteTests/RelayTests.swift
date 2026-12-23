@@ -40,6 +40,14 @@ import Testing
         #expect(relay.check(.init(bytes: .init(link: "1", kind: 1, data: Data([1])))) == .close)
     }
 
+    @Test func nothingFromThePageCanQuitHer() {
+        var relay = Relay()
+        _ = relay.check(open("1"))
+        relay.trust("1")
+        #expect(relay.check(.init(quit: true)) == .drop)
+        #expect(relay.check(.init(open: .init(link: "2", room: "device"), quit: true)) == .drop)
+    }
+
     @Test func aStrangerHasTenSecondsToSignIn() {
         var relay = Relay()
         let start = Date.now

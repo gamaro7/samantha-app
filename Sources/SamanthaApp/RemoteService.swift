@@ -255,7 +255,10 @@ final class RemoteService {
         if lasted > .seconds(60) { start() } else { failure = "Remote stopped. Turn it off and on again." }
     }
 
-    private func received(_ event: HelperWire.Event) { apply(visits?.received(event) ?? []) }
+    private func received(_ event: HelperWire.Event) {
+        guard event.quit != true else { return SamanthaApp.quit() }
+        apply(visits?.received(event) ?? [])
+    }
 
     private func tick() {
         apply(visits?.tick() ?? [])

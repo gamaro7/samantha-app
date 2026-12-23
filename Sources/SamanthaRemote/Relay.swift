@@ -73,10 +73,13 @@ public enum HelperWire {
         public var closed: Link?
         public var status: Status?
         public var sound: Sound?
+        public var quit: Bool?
         public init(
-            ready: Bool? = nil, listening: [String]? = nil, open: Opened? = nil, heard: Message? = nil, bytes: Message? = nil, closed: Link? = nil, status: Status? = nil, sound: Sound? = nil
+            ready: Bool? = nil, listening: [String]? = nil, open: Opened? = nil, heard: Message? = nil, bytes: Message? = nil, closed: Link? = nil, status: Status? = nil, sound: Sound? = nil,
+            quit: Bool? = nil
         ) {
-            (self.ready, self.listening, self.open, self.heard, self.bytes, self.closed, self.status, self.sound) = (ready, listening, open, heard, bytes, closed, status, sound)
+            (self.ready, self.listening, self.open, self.heard, self.bytes, self.closed, self.status, self.sound, self.quit) =
+                (ready, listening, open, heard, bytes, closed, status, sound, quit)
         }
     }
 }
@@ -92,6 +95,7 @@ public struct Relay: Sendable {
     public init() {}
 
     public mutating func check(_ event: HelperWire.Event, now: Date = .now) -> Verdict {
+        guard event.quit == nil else { return .drop }
         if let open = event.open {
             guard links.values.filter({ !$0.trusted }).count < Self.strangers else { return .close }
             links[open.link] = (now, false)

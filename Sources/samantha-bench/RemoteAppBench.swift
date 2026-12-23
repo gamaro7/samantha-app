@@ -66,7 +66,8 @@ enum RemoteAppBench {
         try await changeSettings(phone, shots: shots)
         try check("nothing asked", !ScreenLock.isLocked && CoverBench.coverWindows(of: pid) == 0, "no cover, and the Mac stays unlocked")
         guard password != nil else {
-            try await quit(app, phone)
+            guard let helper = programs("samantha-remote", of: trial).first.flatMap(NSRunningApplication.init(processIdentifier:)) else { throw BenchError("Remote's helper isn't running") }
+            try await quit(app, phone, asking: helper)
             app = try await own.launch(trial)
             try await signIn(phone)
             try await turnOff(phone)
@@ -99,7 +100,7 @@ enum RemoteAppBench {
             try await phone.when("document.getElementById('gate').hidden", seconds: 60)
             guard !ScreenLock.isLocked, CoverBench.coverWindows(of: pid) > 0 else { throw BenchError("the Mac isn't unlocked under the cover") }
         }
-        try await quit(app, phone)
+        try await quit(app, phone, asking: app)
         try check("quit under the cover", ScreenLock.isLocked && CoverBench.coverWindows(of: pid) == 0, ScreenLock.isLocked ? "the Mac is locked" : "the Mac is NOT locked")
     }
 
@@ -200,17 +201,21 @@ enum RemoteAppBench {
         try await phone.when("[...document.querySelectorAll('.chat .her')].some(p => p.textContent.includes('\(answer)'))", seconds: 60)
     }
 
-    private static func quit(_ app: NSRunningApplication, _ phone: ChromePhone) async throws {
+    private static func quit(_ app: NSRunningApplication, _ phone: ChromePhone, asking asked: NSRunningApplication) async throws {
         try await timed("she is quit during the visit, with the reason on the page") {
-            app.terminate()
+            asked.terminate()
             try await phone.when("document.body.innerText.includes('was closed on your Mac.')", seconds: 5)
         }
         guard await TrialHome.ended(app, within: 30) else { throw BenchError("Samantha didn't quit") }
     }
 
+    private static func programs(_ name: String, of app: URL) -> [pid_t] {
+        shell("/usr/bin/pgrep", ["-f", "\(app.lastPathComponent)/Contents/MacOS/\(name)"]).split(separator: "\n").compactMap { pid_t($0) }
+    }
+
     private static func restartVoice(_ phone: ChromePhone, of trial: URL) async throws {
         try await timed("her voice program killed, and she speaks again") {
-            for pid in shell("/usr/bin/pgrep", ["-f", "\(trial.lastPathComponent)/Contents/MacOS/samantha-voice"]).split(separator: "\n").compactMap({ Int32($0) }) { kill(pid, SIGKILL) }
+            for pid in programs("samantha-voice", of: trial) { kill(pid, SIGKILL) }
             _ = try await phone.evaluate("(() => { window.starts = 0; return {} })()")
             try await ask(phone)
             try await phone.when("window.starts > 0", seconds: 90)

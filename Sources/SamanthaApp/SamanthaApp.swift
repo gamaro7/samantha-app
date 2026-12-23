@@ -13,6 +13,8 @@ public enum SamanthaApp {
         app.run()
         exit(0)
     }
+
+    static func quit() { RunLoop.main.perform { MainActor.assumeIsolated { NSApp.terminate(nil) } } }
 }
 
 @MainActor

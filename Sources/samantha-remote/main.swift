@@ -3,7 +3,7 @@ import SamanthaRemote
 import WebKit
 
 @MainActor
-final class Helper: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
+final class Helper: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationDelegate {
     private var relay = Relay()
     private var waiting: [(String, [String: Any])]? = []
     private let view: WKWebView
@@ -37,6 +37,11 @@ final class Helper: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         let held = waiting ?? []
         waiting = nil
         for (body, arguments) in held { call(body, arguments) }
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        write(.init(quit: true))
+        return .terminateLater
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { exit(1) }
@@ -75,6 +80,7 @@ signal(SIGPIPE, SIG_IGN)
 NSApplication.shared.setActivationPolicy(.prohibited)
 let activity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "Remote")
 let helper = Helper()
+NSApplication.shared.delegate = helper
 Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in MainActor.assumeIsolated { helper.closeOverdue() } }
 Thread.detachNewThread {
     while let line = readLine(strippingNewline: true) { DispatchQueue.main.async { MainActor.assumeIsolated { helper.command(line) } } }
