@@ -6,33 +6,31 @@ import SamanthaCore
 import SamanthaRemote
 
 enum RemoteAppBench {
-    private static let identifier = "app.samantha.bench", signer = "Samantha Local Signing"
+    private static let signer = "Samantha Local Signing"
     private static let locked = 60
     private static let question = "What is the capital of Japan?", answer = "Tokyo"
 
     static func run(_ built: URL, folder: URL, password: String? = nil, shots: String) async throws {
-        guard let repository = Bundle(url: built)?.object(forInfoDictionaryKey: "SamanthaRepository") as? String, let slash = repository.firstIndex(of: "/") else { throw BenchError("build the app first, with make app") }
+        let bundle = Bundle(url: built)
+        guard let repository = bundle?.object(forInfoDictionaryKey: "SamanthaRepository") as? String, let slash = repository.firstIndex(of: "/"),
+              let version = bundle?.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String else { throw BenchError("build the app first, with make app") }
         let host = "\(repository[..<slash].lowercased()).github.io", page = "https://\(host)/\(repository[slash...].dropFirst())/remote/"
-        let home = folder.appending(path: "home"), data = home.appending(path: "Library/Application Support/Samantha"), sealer = Sealer(folder: data)
-        try FileManager.default.createDirectory(at: data, withIntermediateDirectories: true)
-        try FileManager.default.createSymbolicLink(at: data.appending(path: "Models"), withDestinationURL: Samantha.folder.appending(path: "Models"))
+        let own = try TrialHome(in: folder), data = own.data, sealer = Sealer(folder: data)
         let voice = folder.appending(path: "question.wav")
         _ = shell("/usr/bin/say", ["-o", voice.path, "--data-format=LEI16@48000", "\(question) [[slnc 8000]]"])
 
-        let phone = try await pair(built, page: page, host: host, sealer: sealer, folder: folder, voice: voice, phones: data.appending(path: "Devices.json"))
+        let phone = try await pair(built, version: version, page: page, host: host, sealer: sealer, folder: folder, voice: voice, phones: data.appending(path: "Devices.json"))
         defer { phone.stop() }
 
-        guard let settings = Bundle.main.bundleIdentifier == identifier ? .standard : UserDefaults(suiteName: identifier) else { throw BenchError("no settings for \(identifier)") }
-        defer { settings.removePersistentDomain(forName: identifier) }
-        settings.set(Data(#"{"isRemoteOn":true,"wakesByName":false,"hasChimes":false,"rules":{"neverSeen":["com.apple.Safari"]}}"#.utf8), forKey: "preferences")
-        for key in ["isSetUp", "greeted"] { settings.set(true, forKey: key) }
+        defer { own.forgetSettings() }
+        own.use(#"{"isRemoteOn":true,"wakesByName":false,"hasFace":false,"hasChimes":false,"rules":{"neverSeen":["com.apple.Safari"]}}"#)
         if let password {
-            try useAI(in: settings, folder: data)
+            try own.useAI()
             try await MacPassword(sealer: sealer, file: data.appending(path: "MacPassword")).save(password)
         }
         let trial = try copy(of: built)
         defer { endAll(in: trial) }
-        var app = try await launch(trial, home: home), pid = app.processIdentifier
+        var app = try await own.launch(trial), pid = app.processIdentifier
 
         try await signIn(phone)
         try await timed("ready, after the page said she wasn't") {
@@ -40,7 +38,7 @@ enum RemoteAppBench {
             try await phone.shoot("app-waiting", to: shots)
             try await ready(phone)
         }
-        report("remote app: she keeps the Mac from sleeping by itself", isKeptAwake(by: pid), "")
+        try check("she keeps the Mac from sleeping by itself", isKeptAwake(by: pid))
         try await phone.click("#gear")
         var rows: [String] = []
         for pane in ["General", "AI", "Voice", "Control", "Privacy", "Profiles", "Remote"] {
@@ -66,20 +64,20 @@ enum RemoteAppBench {
         }
         try await signIn(phone)
         try await changeSettings(phone, shots: shots)
-        report("remote app: nothing asked", !ScreenLock.isLocked && CoverBench.coverWindows(of: pid) == 0, "no cover, and the Mac stays unlocked")
+        try check("nothing asked", !ScreenLock.isLocked && CoverBench.coverWindows(of: pid) == 0, "no cover, and the Mac stays unlocked")
         guard password != nil else {
             try await quit(app, phone)
-            app = try await launch(trial, home: home)
+            app = try await own.launch(trial)
             try await signIn(phone)
             try await turnOff(phone)
-            report("remote app: she keeps the Mac awake with Remote off too", isKeptAwake(by: app.processIdentifier), "")
+            try check("she keeps the Mac awake with Remote off too", isKeptAwake(by: app.processIdentifier))
             return
         }
 
         try await timed("a typed question answered") { try await ask(phone) }
-        report("remote app: covered from the first request", CoverBench.coverWindows(of: pid) > 0, "\(CoverBench.coverWindows(of: pid)) windows")
+        try check("covered from the first request", CoverBench.coverWindows(of: pid) > 0, "\(CoverBench.coverWindows(of: pid)) windows")
         try await phone.shoot("app-asked", to: shots)
-        report("remote app: her voice plays on the device", try await phone.evaluate("({n: window.starts})")["n"] as? Int ?? 0 > 0, "")
+        try check("her voice plays on the device", await phone.evaluate("({n: window.starts})")["n"] as? Int ?? 0 > 0)
         try await restartVoice(phone, of: trial)
         try await timed("a question spoken on the device is heard and answered") {
             let before = try await answers(phone)
@@ -92,7 +90,7 @@ enum RemoteAppBench {
         try await leave(phone, pid)
         _ = shell("/usr/bin/pmset", ["displaysleepnow"])
         try await Task.sleep(for: .seconds(locked))
-        report("remote app: locked for \(locked) s with the display asleep", ScreenLock.isLocked && isKeptAwake(by: pid), "still kept from sleeping")
+        try check("locked for \(locked) s with the display asleep", ScreenLock.isLocked && isKeptAwake(by: pid), "still kept from sleeping")
         try await signIn(phone)
         try await timed("unlocked from the device, under the cover") {
             try await phone.when("document.getElementById('unlock')")
@@ -102,7 +100,7 @@ enum RemoteAppBench {
             guard !ScreenLock.isLocked, CoverBench.coverWindows(of: pid) > 0 else { throw BenchError("the Mac isn't unlocked under the cover") }
         }
         try await quit(app, phone)
-        report("remote app: quit under the cover", ScreenLock.isLocked && CoverBench.coverWindows(of: pid) == 0, ScreenLock.isLocked ? "the Mac is locked" : "the Mac is NOT locked")
+        try check("quit under the cover", ScreenLock.isLocked && CoverBench.coverWindows(of: pid) == 0, ScreenLock.isLocked ? "the Mac is locked" : "the Mac is NOT locked")
     }
 
     private static func changeSettings(_ phone: ChromePhone, shots: String) async throws {
@@ -134,11 +132,11 @@ enum RemoteAppBench {
         for _ in 1...3 { try await phone.click("#back") }
     }
 
-    private static func pair(_ built: URL, page: String, host: String, sealer: Sealer, folder: URL, voice: URL, phones: URL) async throws -> ChromePhone {
+    private static func pair(_ built: URL, version: String, page: String, host: String, sealer: Sealer, folder: URL, voice: URL, phones: URL) async throws -> ChromePhone {
         let scripts = try ["link", "remote-helper"].map { try String(contentsOf: built.appending(path: "Contents/Resources/Remote/\($0).js"), encoding: .utf8) }
         let helper = try HelperProcess(built.appending(path: "Contents/MacOS/samantha-remote"), echo: false)
         defer { helper.stop() }
-        var visits = Visits(signIn: SignIn(origin: "https://\(host)", site: host), version: "1.6.0", mac: "Test Mac")
+        var visits = Visits(signIn: SignIn(origin: "https://\(host)", site: host), version: version, mac: "Test Mac")
         func apply(_ effects: [Visits.Effect]) { effects.compactMap { visits.command(for: $0, sealer: sealer) }.forEach(helper.send) }
         try await helper.next { $0.ready == true }
         helper.send(.init(load: scripts.joined(separator: "\n")))
@@ -155,6 +153,10 @@ enum RemoteAppBench {
         try visits.signIn.save(to: phones)
         report("remote app: paired on the published page", true, page)
         return phone
+    }
+
+    private static func check(_ what: String, _ isTrue: Bool, _ detail: String = "") throws {
+        guard report("remote app: \(what)", isTrue, detail) else { throw BenchError("not as it should be: \(what)") }
     }
 
     private static func timed(_ what: String, _ body: () async throws -> Void) async throws {
@@ -203,9 +205,7 @@ enum RemoteAppBench {
             app.terminate()
             try await phone.when("document.body.innerText.includes('was closed on your Mac.')", seconds: 5)
         }
-        let isOpen = { kill(app.processIdentifier, 0) == 0 }
-        for _ in 0..<300 where isOpen() { try await Task.sleep(for: .milliseconds(100)) }
-        guard !isOpen() else { throw BenchError("Samantha didn't quit") }
+        guard await TrialHome.ended(app, within: 30) else { throw BenchError("Samantha didn't quit") }
     }
 
     private static func restartVoice(_ phone: ChromePhone, of trial: URL) async throws {
@@ -225,25 +225,12 @@ enum RemoteAppBench {
         }
     }
 
-    private static func useAI(in settings: UserDefaults, folder: URL) throws {
-        guard let saved = UserDefaults(suiteName: Samantha.identifier)?.data(forKey: "connection") else { throw BenchError("Connect an AI in Samantha first") }
-        let connection = try JSONDecoder().decode(Connection.self, from: saved)
-        settings.set(saved, forKey: "connection")
-        if connection.provider != .local { try SavedKeys(settings: settings, folder: folder).save(try Connections.savedKey(connection.provider), for: connection) }
-    }
-
     private static func copy(of built: URL) throws -> URL {
         let copy = built.deletingLastPathComponent().appending(path: "SamanthaTrial.app")
         if FileManager.default.fileExists(atPath: copy.path) { try FileManager.default.removeItem(at: copy) }
         try FileManager.default.copyItem(at: built, to: copy)
-        _ = shell("/usr/bin/plutil", ["-replace", "CFBundleIdentifier", "-string", identifier, copy.appending(path: "Contents/Info.plist").path])
+        _ = shell("/usr/bin/plutil", ["-replace", "CFBundleIdentifier", "-string", TrialHome.identifier, copy.appending(path: "Contents/Info.plist").path])
         _ = shell("/usr/bin/codesign", ["--force", "--preserve-metadata=entitlements,flags,runtime", "--sign", signer, copy.path])
         return copy
-    }
-
-    private static func launch(_ app: URL, home: URL) async throws -> NSRunningApplication {
-        let how = NSWorkspace.OpenConfiguration()
-        (how.environment, how.createsNewApplicationInstance, how.activates, how.addsToRecentItems) = (["CFFIXED_USER_HOME": home.path], true, false, false)
-        return try await NSWorkspace.shared.openApplication(at: app, configuration: how)
     }
 }
