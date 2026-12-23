@@ -817,12 +817,26 @@ public actor Computer: Hands {
     }
 
     private func openMenu(of control: AXElement) async throws -> [AXElement] {
+        if let open = Self.menu(of: control) { return open }
         if control.perform(kAXPressAction) != .success { control.perform(kAXShowMenuAction) }
         for _ in 0..<20 {
             try await Task.sleep(for: .milliseconds(25))
-            if let menu = control.children.first(where: { $0.role == kAXMenuRole }), !menu.children.isEmpty { return menu.children }
+            if let open = Self.menu(of: control) { return open }
         }
         throw Problem("Its list didn't open.")
+    }
+
+    private static func menu(of control: AXElement) -> [AXElement]? {
+        control.children.first { $0.role == kAXMenuRole }.map(\.children).flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    private static func openList(of control: AXElement) async -> [String]? {
+        guard control.role == kAXPopUpButtonRole else { return nil }
+        for _ in 0..<8 {
+            if let open = menu(of: control) { return open.map(\.label).filter { !$0.isEmpty } }
+            try? await Task.sleep(for: .milliseconds(25))
+        }
+        return nil
     }
 
     private func choice(_ option: String, in control: AXElement) async throws -> (item: AXElement, label: String) {
@@ -853,7 +867,10 @@ public actor Computer: Hands {
         case .click(_, _, let kind): if let element = aim.element { try await click(element, kind, aim) }
         case .drag: if let start = aim.point, let end = aim.end { await fingers.drag(from: start, to: end) }
         case .press(let number, let kind):
-            if let element = aim.element { try await press(element, kind, aim, byNumber: number != nil) }
+            if let element = aim.element {
+                try await press(element, kind, aim, byNumber: number != nil)
+                if let options = await Self.openList(of: element) { told = "This opened a list, and nothing is chosen yet. Choose with select: \(Snapshot.quote(options.joined(separator: ", "), 600))" }
+            }
         case .type(let number, let text):
             if number != nil, let element = aim.element { try await focus(element, aim) } else { try isStillThere(aim) }
             try await insert(text, aim, in: request.words.id, replacing: number != nil && aim.context.target.map { $0.isText && $0.role != "text area" } == true)
