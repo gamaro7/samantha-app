@@ -100,11 +100,24 @@ public enum RequestKind {
     private static let dictating: Set<String> = ["type", "write", "say", "tell", "text", "message", "email", "reply", "send", "post", "dictate"]
 
     static func names(_ label: String, in request: String) -> Bool {
-        let wanted = Set(Words.normalized(label).filter { $0.count >= 3 && !small.contains($0) || $0.allSatisfy(\.isNumber) }.map(stem))
+        let wanted = stems(Words.normalized(label).filter { $0.count >= 3 && !small.contains($0) || $0.allSatisfy(\.isNumber) })
         guard !wanted.isEmpty, !label.contains(where: modifierKeys.contains) || request.localizedStandardContains(label) else { return false }
         return sentences(of: request).filter(isOrdered).contains { sentence in
-            clauses(of: sentence).contains { wanted.isSubset(of: $0.prefix { !negations.contains($0) && !dictating.contains($0) }.map(stem)) }
+            clauses(of: sentence).contains { wanted.isSubset(of: stems($0.prefix { !negations.contains($0) && !dictating.contains($0) })) }
         }
+    }
+
+    private static func stems(_ words: some Sequence<String>) -> Set<String> {
+        var stems: Set<String> = [], rest = Array(words)[...]
+        while let word = rest.popFirst() {
+            if let next = rest.first, let number = Words.number([word, next]) {
+                rest.removeFirst()
+                stems.insert(String(number))
+            } else {
+                stems.insert(Words.number([word]).map(String.init) ?? stem(word))
+            }
+        }
+        return stems
     }
 
     private static func stem(_ word: String) -> String {

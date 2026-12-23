@@ -532,6 +532,14 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         c.said = "Stay awake for 5 minutes"
         #expect(press(Target("menu item", "5 minutes"), c) == .allow)
         #expect(press(Target("menu item", "1 minute"), c) == .ask(.anything))
+        c.said = "Come up after twenty five minutes"
+        #expect(press(Target("menu item", "25 minutes"), c) == .allow)
+        for other in ["5 minutes", "20 minutes", "2 hours", "25 hours"] { #expect(press(Target("menu item", other), c) == .ask(.anything), "\(other)") }
+        for (said, option) in [("Come up after ten minutes", "10 minutes"), ("Come up after one hour", "1 hour"), ("Come up after 10 minutes", "10 minutes")] {
+            c.said = said
+            #expect(press(Target("menu item", option), c) == .allow, "\(said)")
+            #expect(press(Target("menu item", "15 minutes"), c) == .ask(.anything), "\(said)")
+        }
         var phrase = c
         phrase.target = Target("text field", "Wake phrase")
         phrase.said = "Change your wake phrase to hey Sam"
