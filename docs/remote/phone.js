@@ -134,8 +134,30 @@
     channels.forEach(channel => channel?.close())
   }
 
-  function unreachable(retry) {
-    show(center(`Can’t reach ${state.mac}`, 'Check that Samantha is open with Remote on. A few strict networks block the direct link.', button('again', 'Try again')), {again: retry})
+  const anew = button('new', 'Pair this device', false)
+
+  function invitation(link) {
+    try {
+      const secret = Link.unbase64(new URLSearchParams(new URL(link).hash.slice(1)).get('pair') ?? '')
+      return secret.length === 32 ? secret : null
+    } catch {
+      return null
+    }
+  }
+
+  function join() {
+    show(center('Pair this device', 'On your Mac, open Samantha’s Settings, Remote, and click Pair a device. Scan the code with this device, or paste its link here.', `<form class="ask" id="paste"><input id="link" autocomplete="off" aria-label="Link from your Mac" placeholder="Link from your Mac"><button class="b go">Pair</button></form><span class="hint" id="hint"></span>` + button('back', 'Back', false)), {back: () => signIn()})
+    document.getElementById('paste').addEventListener('submit', event => {
+      event.preventDefault()
+      const link = document.getElementById('link').value.trim()
+      if (!invitation(link)) return document.getElementById('hint').textContent = 'That isn’t a pairing link. Click Copy link on your Mac.'
+      history.replaceState(null, '', new URL(link).hash)
+      location.reload()
+    })
+  }
+
+  function unreachable(retry, why = 'Check that Samantha is open with Remote on. A few strict networks block the direct link.') {
+    show(center(`Can’t reach ${state.mac}`, why, button('again', 'Try again') + anew), {again: retry, new: join})
   }
 
   const verified = (challenge, passkey) => asking(navigator.credentials.get({publicKey: {
@@ -143,14 +165,15 @@
   }}))
   const signed = got => ({passkey: url(got.rawId), clientData: url(got.response.clientDataJSON), authenticatorData: url(got.response.authenticatorData), signature: url(got.response.signature)})
 
-  async function pair(secret) {
-    show(center('Pair with this Mac', 'Make a passkey on this device, then confirm on your Mac.', button('make', 'Make a passkey') + '<span class="hint" id="hint"></span>'), {make: async () => {
+  function pair(secret, why = 'Make a passkey on this device, then confirm on your Mac.') {
+    show(center('Pair with this Mac', why, button('make', 'Make a passkey') + '<span class="hint" id="hint"></span>'), {make: async () => {
       document.getElementById('make').disabled = true
       try {
+        const named = `Samantha, ${deviceName}, ${new Date().toLocaleString([], {dateStyle: 'medium', timeStyle: 'short'})}`
         const made = await asking(navigator.credentials.create({publicKey: {
           challenge: await hmac(secret, 'pair'),
           rp: {id: location.hostname, name: 'Samantha'},
-          user: {id: Link.random(16), name: `Samantha, ${deviceName}`, displayName: `Samantha, ${deviceName}`},
+          user: {id: Link.random(16), name: named, displayName: named},
           pubKeyCredParams: [{type: 'public-key', alg: -7}],
           authenticatorSelection: {residentKey: 'required', userVerification: 'required'},
           attestation: 'none',
@@ -161,32 +184,41 @@
           key = prf(await verified(Link.random(32), made.rawId))
         }
         if (!key) return show(center('This browser can’t pair', 'It made the passkey but not the key Samantha needs. Try Safari or Chrome.'))
-        show(center('Connecting…', `Finding ${state.mac}.`))
-        state.channel = await connect(secret)
-        if (!state.channel) return unreachable(() => pair(secret))
-        state.code = await code(secret, new Uint8Array(made.rawId))
-        send({type: 'pair', name: deviceName, clientData: url(made.response.clientDataJSON), attestation: url(made.response.attestationObject), link: url(key)})
+        await offer(secret, made, key)
       } catch {
-        pair(secret)
+        pair(secret, 'That didn’t work. Try again.')
       }
     }})
   }
 
+  async function offer(secret, made, key) {
+    show(center('Connecting…', `Finding ${state.mac}.`))
+    state.channel = await connect(secret)
+    if (!state.channel) return unreachable(() => offer(secret, made, key), 'Check that the code still shows on your Mac. It works once, for 2 minutes. A few strict networks block the direct link.')
+    state.passkey = made.rawId
+    state.code = await code(secret, new Uint8Array(made.rawId))
+    send({type: 'pair', name: deviceName, clientData: url(made.response.clientDataJSON), attestation: url(made.response.attestationObject), link: url(key)})
+  }
+
   function signIn(why = '') {
-    show(center(state.mac === 'your Mac' ? 'Samantha' : state.mac, why || 'Your device checks it’s you.', button('go', 'Continue') + '<span class="hint" id="hint"></span>'), {go: async () => {
+    show(center(state.mac === 'your Mac' ? 'Samantha' : state.mac, why || 'Your device checks it’s you.', button('go', 'Continue') + '<span class="hint" id="hint"></span>' + anew), {new: join, go: async () => {
       document.getElementById('go').disabled = true
       try {
-        const got = await verified(opening())
+        const got = await verified(opening(), state.passkey)
         const key = prf(got)
         if (!key) return show(center('This browser can’t sign in', 'Samantha needs a key from your passkey, and this browser didn’t give one. Try Safari or Chrome.'))
         state.passkey = got.rawId
         show(center('Connecting…', `Finding ${state.mac}.`))
         state.channel = await connect(key)
-        if (!state.channel) return unreachable(() => signIn())
+        if (!state.channel) {
+          state.passkey = null
+          return unreachable(() => signIn())
+        }
         state.key = key
         send({type: 'open', name: deviceName, ...signed(got)})
       } catch {
-        signIn('That didn’t work. Try again.')
+        state.passkey = null
+        signIn('That didn’t work. Try again, or pair this device.')
       }
     }})
   }
@@ -221,7 +253,7 @@
         leave()
         history.replaceState(null, '', location.pathname)
         return signIn('Paired. Your device checks it’s you each time you open this page.')
-      case 'declined': return show(center('Not paired', `Pairing was declined on ${state.mac}.`))
+      case 'declined': return show(center('Not paired', `Pairing was declined on ${state.mac}.`, anew), {new: join})
       case 'signedIn':
         state.visit = {key: state.key, token: message.token, seen: 0, sent: 0, outbox: []}
         state.key = null
@@ -239,7 +271,7 @@
       case 'signedOut':
         leave()
         return signIn(message.text)
-      case 'problem': return show(center('That didn’t work', message.text ?? '', button('again', 'Try again')), {again: () => location.reload()})
+      case 'problem': return show(center('That didn’t work', message.text ?? '', button('again', 'Try again') + anew), {again: () => location.reload(), new: join})
       case 'state':
         state.look = [message.name ?? 'speaking', message.text ?? '', message.detail ?? '']
         ready(message.on !== false)
@@ -591,11 +623,12 @@
     tick(drawLines)
     const needs = await missing()
     if (needs.length) return show(center('This browser can’t connect', `It lacks ${needs.join(', ')}. Use a current Safari or Chrome.`))
-    const invitation = new URLSearchParams(location.hash.slice(1)).get('pair')
-    if (invitation) return pair(Link.unbase64(invitation))
-    signIn()
+    const secret = invitation(location.href)
+    if (secret) pair(secret)
+    else signIn()
   }
 
+  window.addEventListener('hashchange', () => { if (invitation(location.href)) location.reload() })
   window.addEventListener('pageshow', () => state.signals?.wake())
   for (const gesture of ['click', 'touchend', 'keydown']) document.addEventListener(gesture, wake, true)
   start()

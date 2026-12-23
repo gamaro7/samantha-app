@@ -269,7 +269,7 @@ It is the yes for one message. Another to the same people in the same task asks 
 
 Remote is off until you turn it on in setup or in Settings, **Remote**. It asks for Touch ID or the Mac's password, then for the password itself, so that your device can unlock the Mac. When macOS asks about devices on local networks, or about incoming connections with the firewall on, click **Allow**. Without the first, a device on the same network can't connect.
 
-1. Scan the code with the device, or click **Copy link** and open the link on it, as on another computer. It works once, for 2 minutes. For another device, click **Pair a device…**, which asks for Touch ID or the Mac's password.
+1. Scan the code with the device, or click **Copy link** and open the link on it, as on another computer. It works once, for 2 minutes. If the page is already open, click **Pair this device** there and paste the link. For another device, click **Pair a device…**, which asks for Touch ID or the Mac's password.
 2. The device makes a passkey and shows a 4-digit number. Click **Pair** at the Mac only if the numbers match.
 3. From then on, open the page and sign in with Face ID or the device's screen lock. It signs out after 10 minutes without use, or when another device signs in.
 

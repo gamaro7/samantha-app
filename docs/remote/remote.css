@@ -9,6 +9,7 @@ body{margin:0;background:var(--bg);color:var(--ink);overscroll-behavior:none}
 .mid2 h3{font-size:21px;margin:0;text-wrap:balance}
 .mid2 p{color:var(--soft);font-size:15px;margin:0;text-wrap:balance}
 .mid2 .b{min-height:44px;padding:0 22px;font-size:16px}
+.mid2 .ask{width:min(100%,420px)}
 .big{font-size:40px;font-weight:650;letter-spacing:.2em;font-variant-numeric:tabular-nums;margin-left:.2em}
 .hint{color:var(--soft);font-size:13.5px;text-wrap:balance}
 .chat{flex:1;display:flex;flex-direction:column;gap:9px;min-height:0;overflow-y:auto;padding-bottom:4px}

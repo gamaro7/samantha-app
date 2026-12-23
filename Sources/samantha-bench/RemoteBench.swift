@@ -106,7 +106,7 @@ enum RemoteBench {
             let secret = visits.invite()
             helper.send(.init(listen: visits.rooms(sealer: sealer)))
             _ = try await helper.services(atLeast: 1, seconds: 15)
-            let phone = try await ChromePhone(page: nil, address: "\(origin)/remote/#pair=\(secret.base64URL)", folder: folder.appending(path: "page-\(round)"), microphone: voice)
+            let phone = try await ChromePhone(page: nil, address: "\(origin)/remote/", folder: folder.appending(path: "page-\(round)"), microphone: voice)
             defer { phone.stop() }
             try await phone.addPasskeys()
             var log: [String] = [], times: [String: Duration] = [:], step = Data(repeating: 9, count: 32), answered: (yes: Bool, faceID: Bool)?, changes: [String] = [], sound: (rate: Int, samples: [Float], afterOff: Int) = (0, [], 0), isTalking = false, played: [(id: Int, at: ContinuousClock.Instant)] = [], sentAt: [Int: ContinuousClock.Instant] = [:]
@@ -176,8 +176,27 @@ enum RemoteBench {
             }
             defer { pump.cancel() }
             func shoot(_ name: String, isWide: Bool = false) async throws { try await phone.shoot("\(name)-\(round)", to: shots, isDark: round % 2 == 0, isWide: isWide) }
-            var phoneCode = ""
+            var phoneCode = "", offeredPasskeys = 0
             do {
+                try await phone.when("document.getElementById('go') && document.getElementById('new')")
+                try await shoot("sign-in")
+                _ = try await phone.evaluate("""
+                    navigator.credentials.create({publicKey: {challenge: new Uint8Array(32), rp: {id: 'localhost', name: 'Samantha'}, user: {id: new Uint8Array(16), name: 'Old', displayName: 'Old'},
+                        pubKeyCredParams: [{type: 'public-key', alg: -7}], authenticatorSelection: {residentKey: 'required', userVerification: 'required'}}}).then(() => ({}))
+                    """)
+                if round.isMultiple(of: 2) {
+                    _ = try await phone.evaluate("(() => { location.hash = 'pair=\(secret.base64URL)'; return {} })()")
+                } else {
+                    try await phone.click("#new")
+                    func paste(_ code: String) async throws {
+                        _ = try await phone.evaluate("(() => { document.getElementById('link').value = '\(origin)/remote/#pair=\(code)'; document.getElementById('paste').requestSubmit(); return {} })()")
+                    }
+                    try await paste("short")
+                    try await phone.when("document.getElementById('hint').textContent.startsWith('That isn’t a pairing link.')")
+                    try await shoot("pair")
+                    try await paste(secret.base64URL)
+                }
+                try await Task.sleep(for: .seconds(1))
                 try await phone.when("document.getElementById('make')")
                 _ = try await phone.evaluate("(() => { document.getElementById('make').click(); return {} })()")
                 try await phone.when("document.querySelector('.big')")
@@ -188,8 +207,9 @@ enum RemoteBench {
                 }
                 apply(visits.pair(sealer: sealer))
                 try await phone.when("document.getElementById('go')")
-                _ = try await phone.evaluate("(() => { document.getElementById('go').click(); return {} })()")
+                _ = try await phone.evaluate("(() => { const get = navigator.credentials.get.bind(navigator.credentials); navigator.credentials.get = asked => { window.offered = asked.publicKey.allowCredentials.length; return get(asked) }; document.getElementById('go').click(); return {} })()")
                 try await phone.when("document.getElementById('words')")
+                offeredPasskeys = try await phone.evaluate("({count: window.offered})")["count"] as? Int ?? 0
                 apply(visits.tell(.init(.state, text: "Samantha is getting ready", name: "thinking", on: false)))
                 try await phone.when("['words', 'mic'].every(id => document.getElementById(id).disabled) && document.getElementById('said').textContent === 'Samantha is getting ready'")
                 try await shoot("waiting")
@@ -289,7 +309,7 @@ enum RemoteBench {
             let heard = played.map(\.id), endedAt = Dictionary(played.map { ($0.id, $0.at) }) { first, _ in first }
             func late(_ id: Int, from sent: Int, length: Double) -> Duration? { endedAt[id].flatMap { end in sentAt[sent].map { $0.duration(to: end) - .seconds(length) } } }
             let firstStart = late(1, from: 1, length: pieceSeconds), lastLate = late(3, from: 1, length: 3 * pieceSeconds), heldExtra = late(5, from: 5, length: pieceSeconds)
-            let passed = log.count == 1 && seconds >= 3.5 && loudest > 0.05 && sound.afterOff == 0
+            let passed = log.count == 1 && offeredPasskeys == 1 && seconds >= 3.5 && loudest > 0.05 && sound.afterOff == 0
                 && heard == [1, 2, 3, 5, 6] && firstStart.map { $0 < .milliseconds(500) } == true && heldExtra.map { $0 > .milliseconds(900) && $0 < .milliseconds(1_500) } == true
                 && log.first == "code \(phoneCode) from Chrome on Mac" && answered?.yes == true && answered?.faceID == true && visits.signIn.devices.count == 1
                 && changes == ["General/Chimes to Off", "Control/Ask before to Every action", "Control/Apps she never looks at to Mail", "Jarvis: Calls you to Tony, Voice to Lewis, British"]
