@@ -63,6 +63,7 @@ art:
 	swift build -c $(CONFIG) --product samantha-bench
 	"$$(swift build -c $(CONFIG) --show-bin-path)/samantha-bench" icon --to .build/AppIcon.iconset
 	iconutil -c icns .build/AppIcon.iconset -o Support/AppIcon.icns
+	"$$(swift build -c $(CONFIG) --show-bin-path)/samantha-bench" touch-icon --to docs/touch-icon.png
 	"$$(swift build -c $(CONFIG) --show-bin-path)/samantha-bench" dmg-background --to Support
 	rm -rf .build/pictures
 	"$$(swift build -c $(CONFIG) --show-bin-path)/samantha-bench" readme-pictures --to .build/pictures

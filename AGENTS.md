@@ -48,5 +48,5 @@ A standalone, open-source voice agent for the Mac, in native Swift. It listens w
 | `make scan` | Look for secrets and personal details. Run it before every push |
 | `make dmg` | Build the disk image into `dist/` |
 | `make release V=1.2.3` | Tag a release. Refuses unless the app's code changed, `main` is pushed, and `make e2e` passed on this commit with nothing uncommitted. Runs the tests and the scan first |
-| `make art` | Draw the icon, the disk image background and the README's pictures |
+| `make art` | Draw the icon, the disk image background and the pictures of the README and the website |
 | `make clean` | Remove the build output |

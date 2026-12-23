@@ -533,7 +533,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `falsewakes [--hours 8] [--names usual\|invented] [--room near\|talk] [--save FILE] [--texts FILE]` | LibriSpeech |
 | `downloads [--all]`: `--all` fetches every model, about 920 MB | Network |
 | `pictures --to FOLDER`: the pill, the teaching marks and every window, light and dark | |
-| `icon --to FOLDER.iconset`, `dmg-background --to FOLDER`, `readme-pictures --to FOLDER`, all run by `make art` | |
+| `icon --to FOLDER.iconset`, `touch-icon --to FILE.png`, `dmg-background --to FOLDER`, `readme-pictures --to FOLDER`, all run by `make art` | |
 | `network --connection claude\|deepseek\|openai`: round trip and `networkQuality` | Network |
 | `ai --connection deepseek\|openai [--model fast\|smart] [--picture FILE] [--only glide]` | Key |
 | `ai --connection claude [--model haiku\|sonnet\|opus] [--thinking both\|off\|lowEffort] [--picture FILE]`, `both` by default | Key |

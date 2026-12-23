@@ -32,8 +32,9 @@ Without permissions:
   downloads [--all]                                             cut off, damaged, offline and full disk. --all also fetches every model, about 920 MB
   pictures  --to FOLDER                                         the pill in every state, as images
   icon      --to FOLDER.iconset                                 the app icon at every size, for iconutil
+  touch-icon --to FILE.png                                      the icon a device shows for the website on its Home Screen
   dmg-background --to FOLDER                                    the disk image window, at 1x and 2x
-  readme-pictures --to FOLDER                                   the pictures shown in the README. Needs Chrome
+  readme-pictures --to FOLDER                                   the pictures shown in the README, and the one a shared link shows. Needs Chrome
   network   --connection claude|deepseek|openai                 the round trip to the AI and the connection's speed. Every test that uses an AI starts with it
   ribbon    [--frames 300] [--runs 3] [--long 20000]           ways to draw her ribbon, frame by frame, also with every core busy and over a long run
   states    [--frames 300] [--runs 3] [--long 20000]           ways to draw her other pill states, frame by frame, also with every core busy and over a long run
@@ -124,6 +125,7 @@ do {
     case "downloads": try await DownloadBench.run(options)
     case "pictures": try drawPictures(to: URL(filePath: options.string("to", ".")))
     case "icon": try drawIcon(to: URL(filePath: options.string("to", "AppIcon.iconset")))
+    case "touch-icon": try drawTouchIcon(to: URL(filePath: options.string("to", "touch-icon.png")))
     case "dmg-background": try drawDiskImageBackground(to: URL(filePath: options.string("to", ".")))
     case "readme-pictures":
         let folder = URL(filePath: options.string("to", "."))
