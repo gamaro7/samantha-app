@@ -208,7 +208,7 @@ public struct AXElement: @unchecked Sendable, Hashable {
         while let next = queue.popFirst(), !Task.isCancelled {
             if matches(next) { return next }
             guard let below = next.answeredChildren else { return nil }
-            queue += below
+            queue += below.filter { $0 != next }
         }
         return nil
     }
