@@ -262,4 +262,4 @@ const T={
   +sh('What is sent')+sent(to)+note(`With Remote on, the conversation, ${n}’s voice, pictures of the screen and these settings also go to the device you connect, encrypted.`)
   +g(r('Delete my data','Removes models, keys, settings, history, memories, what was learned, your own profiles, paired devices and the Mac’s password',btn('Delete…')))},
  Help:()=>help(true)};
-$$('.join i').forEach(e=>e.addEventListener('animationiteration',()=>e.parentElement.classList.toggle('wide')));
+document.addEventListener('animationiteration',({target,animationName})=>animationName==='reach'&&target.parentElement.classList.toggle('wide'));
