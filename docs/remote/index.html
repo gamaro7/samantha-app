@@ -14,7 +14,8 @@
 </head>
 <body>
 <svg class="hills" viewBox="0 250 1000 350" preserveAspectRatio="none" aria-hidden="true"><use href="#hills"/></svg>
-<main id="app" aria-live="polite"></main>
+<main>
+<div id="app" aria-live="polite"></div>
 <section class="gate" id="gate" hidden>
   <p class="wordmark">Samantha</p>
   <div class="panel" aria-live="polite">
@@ -27,9 +28,10 @@
   </div>
   <button class="b" id="how">How it works</button>
 </section>
+</main>
 <dialog id="guide" aria-labelledby="guide-title">
-  <form method="dialog"><h2 id="guide-title">How it works</h2><button class="b">Done</button></form>
-  <div class="read">
+  <form method="dialog"><h2 id="guide-title" tabindex="-1" autofocus>How it works</h2><button class="b">Done</button></form>
+  <div class="read" tabindex="0" role="group" aria-labelledby="guide-title">
     <div class="intro"><div class="join" aria-hidden="true"><div><canvas data-l="speaking"></canvas></div><i></i><div><canvas data-l="speaking"></canvas></div></div>
     <p>Samantha runs on your Mac. This page lets you use her there from this device.</p></div>
     <h3 class="sh">Getting in</h3>

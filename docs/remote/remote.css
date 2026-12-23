@@ -32,7 +32,8 @@ body:has(.gate:not([hidden])) #app{visibility:hidden}
 #guide[open]{display:flex;flex-direction:column;animation:slide .4s cubic-bezier(.2,.9,.3,1)}
 #guide::backdrop{background:#0009;animation:dim .3s ease-out}
 #guide form{display:flex;align-items:center;justify-content:space-between;padding:14px 14px 12px 20px;border-bottom:1px solid var(--line)}
-#guide h2{font-size:22px;margin:0}
+#guide h2{font-size:22px;margin:0;outline:0}
+.read:focus-visible{outline-offset:-4px;border-radius:0 0 26px 26px}
 .read{overflow-y:auto;overscroll-behavior:contain;display:grid;gap:16px;padding:18px 14px 20px}
 .intro{display:grid;justify-items:center;gap:20px;padding:8px 10px 6px;text-align:center;text-wrap:balance}
 #guide .group>div{justify-content:start;align-items:start}
@@ -40,6 +41,13 @@ body:has(.gate:not([hidden])) #app{visibility:hidden}
 #guide .group span{font-weight:600}
 #guide .group small{margin-top:2px;font-size:15px;line-height:1.4;font-weight:400}
 #guide .group small b{font-weight:600;color:var(--ink)}
+@media (max-height:480px) and (min-width:640px){
+.gate{grid-template-columns:minmax(0,1fr) minmax(0,400px);align-content:safe center;align-items:center;gap:10px 24px;padding-block:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-bottom));padding-inline:max(18px,env(safe-area-inset-left)) max(18px,env(safe-area-inset-right))}
+.wordmark{align-self:end;font-size:clamp(32px,calc((100vw - 424px - max(18px,env(safe-area-inset-left)) - max(18px,env(safe-area-inset-right))) / 4.35),96px)}
+.panel{grid-area:1/2/3/3;gap:9px}
+.panel canvas{display:none}
+#how{align-self:start}
+}
 @keyframes slide{from{transform:translateY(100dvh)}}
 @keyframes dim{from{opacity:0}}
 @media (prefers-reduced-motion:reduce){#guide[open],#guide::backdrop{animation:none}}
