@@ -23,38 +23,44 @@ function tint(){R.style.setProperty('--acc',SW[P[who].c]);for(const k in P)R.sty
 
 const RB={turn:1.2,fade:.6,offset:.042,twist:3.93,height:.18,blunt:.75,peak:.92,keep:.75,halo:.07},FILM=[207,64,42],CREAM=[234,229,198],RUN_POINTS=8;
 const level=v=>RB.peak*v,smooth=(a,b,x)=>{const u=Math.min(1,Math.max(0,(x-a)/(b-a)));return u*u*(3-2*u)};
+const ROUND_BEND=.4,GLOW_REACH=[2.4,1.1],FINEST=6;
+const across=(x,y)=>{const d=Math.hypot(x,y)||1;return[-y/d,x/d]};
+function runsOf(pts,closed){const n=pts.length,steps=closed?n:n-1;if(n<2)return[];
+ const ways=Array.from({length:steps},(_,i)=>{const p=pts[i],q=pts[(i+1)%n],x=q.x-p.x,y=q.y-p.y,l=Math.hypot(x,y)||1e-9;return{x:x/l,y:y/l,l}}),way=i=>ways[(i+steps)%steps];
+ const bends=pts.map((p,i)=>{if(!closed&&(i===0||i===n-1))return null;const a=way(i-1),b=way(i),bend=Math.abs(Math.atan2(a.x*b.y-a.y*b.x,a.x*b.x+a.y*b.y));
+  return bend>ROUND_BEND||bend*p.w>Math.min(a.l,b.l)?null:across(a.x+b.x,a.y+b.y)});
+ const front=i=>pts[i%n].front>.5,start=closed?Math.max(0,pts.findIndex((_,i)=>front(i)!==front(i+n-1))):0,runs=[];
+ for(let k=0;k<n;){const from=(start+k)%n;let len=1;while(k+len<n&&len<RUN_POINTS&&front(start+k+len)===front(from))len++;k+=len;
+  const last=closed?Math.min(len+1,n):Math.min(len+1,n-1-from);if(last<1)continue;
+  const mean=key=>{let sum=0;for(let j=0;j<len;j++)sum+=pts[(from+j)%n][key];return sum/len};
+  const run={a:pts[from],b:pts[(from+last)%n],level:mean('level'),depth:mean('front'),strips:[],rounds:[]};let strip=[];
+  for(let i=from;i<=from+last;i++){const p=pts[i%n],bend=bends[i%n];if(bend){strip.push([p,bend]);continue}
+   const a=way(i-1),b=way(i);run.rounds.push(p);if(strip.length)run.strips.push([...strip,[p,across(a.x,a.y)]]);strip=i<from+last?[[p,across(b.x,b.y)]]:[]}
+  if(strip.length>1)run.strips.push(strip);runs.push(run)}
+ return closed?runs.sort((p,q)=>p.depth-q.depth):runs}
+function trace(run,extra,path=new Path2D()){
+ for(const strip of run.strips){const side=(sign,[p,[x,y]])=>[p.x+x*sign*(p.w/2+extra),p.y+y*sign*(p.w/2+extra)];
+  [...strip.map(rib=>side(1,rib)),...strip.map(rib=>side(-1,rib)).reverse()].forEach(([x,y],i)=>i?path.lineTo(x,y):path.moveTo(x,y));path.closePath()}
+ for(const p of run.rounds){const r=p.w/2+extra;path.moveTo(p.x+r,p.y);path.arc(p.x,p.y,r,0,-2*Math.PI,true);path.closePath()}
+ return path}
 function paint(c,groups,{ink,glow=0,ground}){
- const color=(l,alpha=1)=>ground?`rgb(${ground.map((g,i)=>Math.round(g+(ink[i]-g)*l))})`:`rgba(${ink},${l*alpha})`;
- for(const [pts,closed] of groups){const n=pts.length;if(n<2)continue;
-  const at=i=>pts[closed?(i%n+n)%n:Math.min(n-1,Math.max(0,i))],front=i=>at(i).front>.5;
-  pts.forEach((p,i)=>{const a=at(i-1),b=at(i+1),dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1;p.nx=-dy/d;p.ny=dx/d});
-  let start=0;if(closed){while(start<n&&front(start)===front(start+n-1))start++;if(start===n)start=0}
-  const runs=[];
-  for(let k=0;k<n;){const from=(start+k)%n;let len=1,depth=pts[from].front,sum=pts[from].level;
-   while(k+len<n&&len<RUN_POINTS&&front(start+k+len)===front(from)){const p=pts[(from+len)%n];depth+=p.front;sum+=p.level;len++}
-   runs.push({from,len,level:sum/len,depth:depth/len});k+=len}
-  if(closed)runs.sort((p,q)=>p.depth-q.depth);
-  const last=run=>closed?Math.min(run.len+1,n):Math.min(run.len+1,n-1-run.from);
-  const outline=(run,extra,path=new Path2D())=>{const end=last(run);if(end<1)return null;
-   for(let j=0;j<=end;j++){const p=pts[(run.from+j)%n],h=p.w/2+extra;j?path.lineTo(p.x+p.nx*h,p.y+p.ny*h):path.moveTo(p.x+p.nx*h,p.y+p.ny*h)}
-   for(let j=end;j>=0;j--){const p=pts[(run.from+j)%n],h=p.w/2+extra;path.lineTo(p.x-p.nx*h,p.y-p.ny*h)}
-   path.closePath();return path};
+ const color=l=>ground?`rgb(${ground.map((g,i)=>Math.round(g+(ink[i]-g)*l))})`:`rgba(${ink},${l})`;
+ for(const[pts,closed]of groups){const runs=runsOf(pts,closed);
   if(glow){const lit=runs.filter(r=>r.level>=.3),mean=lit.reduce((s,r)=>s+r.level,0)/(lit.length||1);
-   for(const extra of[2.4*glow,1.1*glow]){const halo=new Path2D();for(const run of lit)outline(run,extra,halo);c.fillStyle=`rgba(${ink},${mean*RB.halo})`;c.fill(halo)}}
-  for(const run of runs){if(run.level<=0)continue;const path=outline(run,0);if(!path)continue;
-   if(!ground){c.globalCompositeOperation='destination-out';c.fillStyle='#000';c.fill(path);c.globalCompositeOperation='source-over'}
-   const a=pts[run.from],b=pts[(run.from+last(run))%n];
+   for(const reach of GLOW_REACH){const halo=new Path2D();for(const run of lit)trace(run,reach*glow,halo);c.fillStyle=`rgba(${ink},${mean*RB.halo})`;c.fill(halo)}}
+  for(const run of runs){if(run.level<=0)continue;const path=trace(run,0),{a,b}=run;
+   if(!ground){c.globalCompositeOperation='destination-out';c.fillStyle='#000';c.fill(path);c.globalCompositeOperation='lighter'}
    if(Math.hypot(b.x-a.x,b.y-a.y)<1e-6)c.fillStyle=color(run.level);
    else{const g=c.createLinearGradient(a.x,a.y,b.x,b.y);g.addColorStop(0,color(a.level));g.addColorStop(1,color(b.level));c.fillStyle=g}
-   c.fill(path)}}}
-function ribbon(t,[ax,ay,aw,ah],{thin,thick,floor=.02,tall=1,glow=0,depth=.5}){
- const n=160,ph=t===null?.5:((t/RB.fade+RB.offset)%1+1)%1,g=floor+(1-floor)*Math.sin(Math.PI*ph),turn=2*Math.PI*(t===null?RB.fade*(.5-RB.offset):t)/RB.turn;
- const half=Math.max(0,aw/2-(thin+thick)/2-2.4*glow),cx=ax+aw/2,cy=ay+ah/2,pts=[];
+   c.fill(path);c.globalCompositeOperation='source-over'}}}
+function ribbon(t,[ax,ay,aw,ah],{thin,thick,floor=.02,tall=1,glow=0,depth=.5,n=240}){
+ const ph=t===null?.5:((t/RB.fade+RB.offset)%1+1)%1,g=floor+(1-floor)*Math.sin(Math.PI*ph),turn=2*Math.PI*(t===null?RB.fade*(.5-RB.offset):t)/RB.turn;
+ const half=Math.max(0,aw/2-(thin+thick)/2-GLOW_REACH[0]*glow),cx=ax+aw/2,cy=ay+ah/2,pts=[];
  for(let i=0;i<n;i++){const s=i/n*2*Math.PI,x=Math.cos(s),side=Math.sin(s),r=RB.height*Math.sign(side)*Math.abs(side)**RB.blunt,a=RB.twist*x+turn,front=(r*Math.cos(a)/RB.height+1)/2;
   const lit=g+(1-g)*RB.keep*smooth(.6,.95,x);
   pts.push({x:cx+x*half,y:cy+r*Math.sin(a)*half*tall,front,w:(thin+thick*front**1.5)*(.45+.55*lit),level:level(lit*(1-depth+depth*front))})}
  return[[pts,true]]}
-const READY={thin:1.04,thick:3.46,glow:160/185},PILLRIBBON={thin:1.3,thick:2.6,floor:.33},MENU={thin:1.1,thick:1.3,tall:2.2,depth:.25};
+const READY={thin:1.04,thick:3.46,glow:160/185},PILLRIBBON={thin:1.3,thick:2.6,floor:.33},MENU={thin:1.1,thick:1.3,tall:2.2,depth:.25,n:160};
 
 const PAUSED_BREATH_SECONDS=4,PAUSED_DIMMEST=.7,PAUSED_DRIFT_POINTS=1;
 const MUTED_SHEEN_SECONDS=6,MUTED_BRIGHTNESS=.65;
@@ -64,37 +70,38 @@ const STRANDS={listening:{twist:4,turn:1.4,n:70,thin:1.3,thick:2.4},speaking:{tw
  acting:{twist:1.5,turn:-1.4,n:40,thin:1.9,thick:1.5,ends:.45},paused:{twist:1.4,turn:0,n:24,thin:1.3,thick:2.4,ends:.3},
  muted:{twist:2.6,turn:MUTED_SHEEN_SECONDS,n:48,thin:1.1,thick:2,ends:.3,bright:MUTED_BRIGHTNESS},problem:{twist:3,turn:0,n:72,thin:1.3,thick:2.4,ends:.3}};
 const ARROW={n:16,w:3.1,ends:.55},STRIKE={n:12,w:3.2,ends:.55},RING={n:28,w:2.2,grows:.9,dim:.6,r:4};
+const taper=(u,ends)=>{const arch=Math.sin(Math.PI*u);return ends+(1-ends)*arch*(2-arch)};
 function band(f,{twist,turn,n,thin,thick,ends=.35,bright=1},t,lightAt=()=>bright,swell=()=>1){const pts=[],spin=turn?2*Math.PI*t/turn:0;
- for(let i=0;i<=n;i++){const u=i/n,[x,y]=f(u),face=Math.abs(Math.cos(twist*(2*u-1)+spin)),taper=ends+(1-ends)*Math.sin(Math.PI*u)**.5;
-  pts.push({x,y,front:face,w:(thin+thick*face**1.5)*taper*swell(u),level:level(lightAt(u)*(.5+.5*face))})}
+ for(let i=0;i<=n;i++){const u=i/n,[x,y]=f(u),face=Math.abs(Math.cos(twist*(2*u-1)+spin));
+  pts.push({x,y,front:face,w:(thin+thick*face**1.5)*taper(u,ends)*swell(u),level:level(lightAt(u)*(.5+.5*face))})}
  return pts}
 function solid(f,{n,w,ends=1,closed=false,bright=1}){const pts=[];
- for(let i=0;i<=(closed?n-1:n);i++){const u=i/n,[x,y]=f(u),taper=closed?1:ends+(1-ends)*Math.sin(Math.PI*u)**.5;pts.push({x,y,front:1,w:w*taper,level:level(bright)})}
+ for(let i=0;i<=(closed?n-1:n);i++){const u=i/n,[x,y]=f(u);pts.push({x,y,front:1,w:closed?w:w*taper(u,ends),level:level(bright)})}
  return pts}
 const flat=(a,b,y=15)=>u=>[a+(b-a)*u,y],seg=(p,q)=>u=>[p[0]+(q[0]-p[0])*u,p[1]+(q[1]-p[1])*u];
 const poly=ps=>{const L=[];let tot=0;for(let i=1;i<ps.length;i++){const l=Math.hypot(ps[i][0]-ps[i-1][0],ps[i][1]-ps[i-1][1]);L.push(l);tot+=l}
  return u=>{let d=u*tot;for(let i=0;i<L.length;i++){if(d<=L[i]||i===L.length-1){const k=L[i]?Math.min(1,d/L[i]):0;return[ps[i][0]+(ps[i+1][0]-ps[i][0])*k,ps[i][1]+(ps[i+1][1]-ps[i][1])*k]}d-=L[i]}}};
 const cycle=(t,seconds)=>(1-Math.cos(2*Math.PI*t/seconds))/2;
-function strand(s,t){const sin=Math.sin,PI=Math.PI,T=t===null?.4:t;
+function strand(s,t,finer){const sin=Math.sin,PI=Math.PI,T=t===null?.4:t,soft=(f,look,...rest)=>band(f,{...look,n:look.n*finer},...rest),firm=(f,look)=>solid(f,{...look,n:look.n*finer});
  if(s==='thinking')return ribbon(t,[2,0,64,30],PILLRIBBON);
  if(s==='listening'){const lv=t===null?STILL_LEVEL:.55+.3*sin(t*2.1)*sin(t*.7);
-  return[[band(u=>[4+60*u,15+sin(PI*u)*(4*sin(u*26+T*4.5)+2.6*sin(u*36-T*6))*(.25+.7*lv)],{...STRANDS.listening,bright:.75+.25*lv},T),false]]}
- if(s==='speaking')return[[band(u=>[4+60*u,15+sin(PI*u)*11*sin(u*9.4-T*5)*(.75+.25*sin(T*2.3))],STRANDS.speaking,T),false]];
- if(s==='needs')return[[band(u=>[4+60*u,15-12*Math.exp(-((u-.5)**2)/.012)*(.8+.2*sin(T*2.6))],STRANDS.needs,T),false]];
+  return[[soft(u=>[4+60*u,15+sin(PI*u)*(4*sin(u*26+T*4.5)+2.6*sin(u*36-T*6))*(.25+.7*lv)],{...STRANDS.listening,bright:.75+.25*lv},T),false]]}
+ if(s==='speaking')return[[soft(u=>[4+60*u,15+sin(PI*u)*11*sin(u*9.4-T*5)*(.75+.25*sin(T*2.3))],STRANDS.speaking,T),false]];
+ if(s==='needs')return[[soft(u=>[4+60*u,15-12*Math.exp(-((u-.5)**2)/.012)*(.8+.2*sin(T*2.6))],STRANDS.needs,T),false]];
  if(s==='acting'){const A=t===null?.3:t,e=t===null?50:8+42*Math.min(1,((A*.7)%1+1)%1*1.5),hit=t===null?1:smooth(46,50,e);
-  return[[band(flat(4,e),{...STRANDS.acting,twist:STRANDS.acting.twist+ACTING_TWIST_PER_POINT*e},A),false],[solid(poly([[e-6,9],[e,15],[e-6,21]]),ARROW),false],
-   [solid(u=>[62+RING.r*Math.cos(2*PI*u),15+RING.r*Math.sin(2*PI*u)],{n:RING.n,w:RING.w+RING.grows*hit,closed:true,bright:RING.dim+(1-RING.dim)*hit}),true]]}
+  return[[soft(flat(4,e),{...STRANDS.acting,twist:STRANDS.acting.twist+ACTING_TWIST_PER_POINT*e,n:Math.ceil(STRANDS.acting.n*(e-4)/46)},A),false],[firm(poly([[e-6,9],[e,15],[e-6,21]]),ARROW),false],
+   [firm(u=>[62+RING.r*Math.cos(2*PI*u),15+RING.r*Math.sin(2*PI*u)],{n:RING.n,w:RING.w+RING.grows*hit,closed:true,bright:RING.dim+(1-RING.dim)*hit}),true]]}
  if(s==='paused'){const breath=t===null?1:cycle(t,PAUSED_BREATH_SECONDS),away=PAUSED_DRIFT_POINTS*(1-breath),look={...STRANDS.paused,bright:PAUSED_DIMMEST+(1-PAUSED_DIMMEST)*breath};
-  return[[band(flat(4-away,27-away),look,0),false],[band(flat(41+away,64+away),look,0),false]]}
- if(s==='muted')return[[band(flat(4,64),STRANDS.muted,t===null?0:t),false],[solid(seg([24,25],[44,5]),STRIKE),false]];
+  return[[soft(flat(4-away,27-away),look,0),false],[soft(flat(41+away,64+away),look,0),false]]}
+ if(s==='muted')return[[soft(flat(4,64),STRANDS.muted,t===null?0:t),false],[firm(seg([24,25],[44,5]),STRIKE),false]];
  if(s==='problem'){const pulse=t===null?1:cycle(t,PROBLEM_PULSE_SECONDS),near=u=>pulse*Math.exp(-(((u-.5)/PROBLEM_BREAK_WIDTH)**2));
-  return[[band(poly([[4,15],[25,15],[30,7],[38,23],[43,15],[64,15]]),STRANDS.problem,0,u=>PROBLEM_REST_BRIGHTNESS+(1-PROBLEM_REST_BRIGHTNESS)*near(u),u=>1+PROBLEM_SWELL*near(u)),false]]}
+  return[[soft(poly([[4,15],[25,15],[30,7],[38,23],[43,15],[64,15]]),STRANDS.problem,0,u=>PROBLEM_REST_BRIGHTNESS+(1-PROBLEM_REST_BRIGHTNESS)*near(u),u=>1+PROBLEM_SWELL*near(u)),false]]}
  return[]}
 function surface(el,w,h){const cw=el.clientWidth,ch=el.clientHeight,d=devicePixelRatio||1;if(!cw||!ch)return null;
  if(el.width!==Math.round(cw*d)||el.height!==Math.round(ch*d)){el.width=Math.round(cw*d);el.height=Math.round(ch*d)}
- const c=el.getContext('2d'),k=Math.min(cw/w,ch/h);c.setTransform(d,0,0,d,0,0);c.clearRect(0,0,cw,ch);c.translate((cw-w*k)/2,(ch-h*k)/2);c.scale(k,k);return c}
+ const c=el.getContext('2d'),k=Math.min(cw/w,ch/h);c.setTransform(d,0,0,d,0,0);c.clearRect(0,0,cw,ch);c.translate((cw-w*k)/2,(ch-h*k)/2);c.scale(k,k);c.finer=Math.min(FINEST,Math.max(1,Math.ceil(k)));return c}
 const inkOf=el=>(getComputedStyle(el).color.match(/[\d.]+/g)||[0,0,0]).slice(0,3).map(Number);
-function shape(el,form,t){const c=surface(el,80,36);if(!c)return;const groups=strand(form,still.matches?null:t),dy=CENTRE_SHIFT[form]||0;
+function shape(el,form,t){const c=surface(el,80,36);if(!c)return;const groups=strand(form,still.matches?null:t,c.finer),dy=CENTRE_SHIFT[form]||0;
  c.translate(6,3+dy);paint(c,groups,{ink:inkOf(el)})}
 function readying(el,t){const c=surface(el,170,72);if(c)paint(c,ribbon(still.matches?null:t,[.67,0,168.66,72],READY),{ink:CREAM,glow:READY.glow,ground:FILM})}
 const BAR={asleep:{f:'asleep'},awake:{f:'asleep',on:1},listening:{f:'listening',on:1},thinking:{f:'thinking',on:1},acting:{f:'acting',on:1},speaking:{f:'speaking',on:1},needs:{f:'needs',on:1,count:'left'},click:{f:'needs',on:1,count:'left',dot:1},

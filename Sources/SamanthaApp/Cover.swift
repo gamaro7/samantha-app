@@ -96,14 +96,13 @@ package final class Cover {
 private struct CoverView: View {
     let look: Cover.Look
     let ground: Color
-    private static let ribbon = Ribbon.Look(thin: 3.1, thick: 10.4, glow: 160.0 / 185)
 
     var body: some View {
         ZStack {
             look == .black ? Color.black : ground
             if look == .animation {
                 VStack(spacing: 32) {
-                    RibbonView(pace: 0.5, look: Self.ribbon, ink: .white, ground: ground).frame(width: 480 + 2 * Ribbon.reach(Self.ribbon), height: 216)
+                    HerAtRest(size: CGSize(width: 480, height: 216))
                     Text("Working from another device").font(.system(size: 28, weight: .medium)).foregroundStyle(.white)
                 }
             }

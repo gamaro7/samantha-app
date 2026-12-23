@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import IOKit.pwr_mgt
+import Metal
 import SamanthaBrain
 import SamanthaControl
 import SamanthaCore
@@ -8,6 +9,7 @@ import SamanthaRemote
 import SamanthaSession
 import SamanthaSpeech
 import SamanthaTesting
+import Synchronization
 import SwiftUI
 import Testing
 
@@ -115,6 +117,16 @@ private let builtIn = BuiltInProfiles.folder
     }
 
     @Test(arguments: ["", "[]", "nonsense"]) func damaged(_ text: String) { #expect(read(text) == nil) }
+}
+
+@MainActor @Test func theIconDrawsForHoursWithoutGettingDeeper() {
+    let brush = IconBrush(), drawn = Mutex(0)
+    brush.move {
+        drawn.withLock { $0 += 1 }
+        return nil
+    }
+    for _ in 0..<200_000 { brush.draw() }
+    #expect(drawn.withLock { $0 } > 200_000)
 }
 
 @MainActor @Test func previewsStandStillUntilTheirWindowShows() async throws {
@@ -702,6 +714,67 @@ private let builtIn = BuiltInProfiles.folder
 @Suite struct BandTests {
     private let pill = CGRect(origin: .zero, size: Band.size)
 
+    private func shapes(_ form: Band.Form, at seconds: Double?, level: Double = Band.stillLevel, in area: CGRect) -> [Ribbon.Shape] {
+        LineShape(Band.pieces(form, at: seconds, level: level, in: area)).outlines
+    }
+
+    private struct Drawing {
+        let form: Band.Form?
+        var size: CGSize { form == nil ? CGSize(width: 250, height: 108) : CGSize(width: 204, height: 90) }
+        var name: String { form.map { "\($0)" } ?? "at rest" }
+
+        func shape(_ seconds: Double) -> LineShape {
+            let area = CGRect(origin: .zero, size: size), look = Ribbon.Look(thin: 1.6, thick: 5.2, glow: 0.43)
+            return form.map { LineShape(Band.pieces($0, at: seconds, in: area)) }
+                ?? LineShape([Band.Piece(spots: Ribbon.spots(at: seconds, in: area, look: look), isClosed: true)], glow: look.glow)
+        }
+
+        static let all = Band.Form.allCases.map { Drawing(form: $0) } + [Drawing(form: nil)]
+    }
+
+    @Test func everyEndAndTipIsRoundAtEveryMoment() {
+        for drawing in Drawing.all {
+            for step in 0..<120 {
+                let shape = drawing.shape(Double(step) * 0.031)
+                for piece in shape.pieces {
+                    let drawn = Ribbon.outlines(piece.spots, isClosed: piece.isClosed).map(\.path)
+                    for end in piece.isClosed ? [piece.spots[0], piece.spots[piece.spots.count / 2]] : [piece.spots[0], piece.spots[piece.spots.count - 1]] {
+                        let isRound = (0..<16).allSatisfy { turn in
+                            let angle = Double(turn) * .pi / 8, reach = end.width * 0.45, point = CGPoint(x: end.x + reach * cos(angle), y: end.y + reach * sin(angle))
+                            return drawn.contains { $0.contains(point) }
+                        }
+                        #expect(isRound, "\(drawing.name) at \(Double(step) * 0.031) s, near \(end.x), \(end.y)")
+                    }
+                }
+            }
+        }
+    }
+
+    @Test(.enabled(if: MTLCreateSystemDefaultDevice() != nil)) func theGraphicsChipDrawsWhatAPictureShows() throws {
+        let gpu = try #require(LineGPU.make()), scale = 2.0
+        for drawing in Drawing.all {
+            for seconds in [0.2, 0.75, 1.3] {
+                let shape = drawing.shape(seconds), width = Int(drawing.size.width * scale), height = Int(drawing.size.height * scale)
+                let space = try #require(CGColorSpace(name: CGColorSpace.sRGB)), info = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+                let cg = try #require(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: space, bitmapInfo: info))
+                cg.translateBy(x: 0, y: Double(height))
+                cg.scaleBy(x: scale, y: -scale)
+                Ribbon.paint(shape.outlines, in: cg, ink: CGColor(gray: 1, alpha: 1), ground: nil)
+                let picture = UnsafeRawBufferPointer(start: cg.data, count: width * height * 4)
+                let how = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: false)
+                (how.usage, how.storageMode) = (.renderTarget, .shared)
+                let texture = try #require(gpu.device.makeTexture(descriptor: how)), work = try #require(gpu.draw(shape, ink: SIMD4(repeating: 1), scale: scale, on: texture, LinePages()))
+                work.commit()
+                work.waitUntilCompleted()
+                var drawn = [UInt8](repeating: 0, count: width * height * 4)
+                texture.getBytes(&drawn, bytesPerRow: width * 4, from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
+                let apart = (0..<width * height).map { abs(Int(drawn[$0 * 4 + 3]) - Int(picture[$0 * 4 + 3])) }, far = apart.count { $0 > 48 }
+                #expect(drawn.contains { $0 > 100 }, "\(drawing.name) at \(seconds) s is empty")
+                #expect(Double(far) < 0.002 * Double(apart.count), "\(drawing.name) at \(seconds) s: \(far) of \(apart.count) pixels differ, the worst by \(apart.max() ?? 0)")
+            }
+        }
+    }
+
     private func same(_ a: [Ribbon.Shape], _ b: [Ribbon.Shape]) -> Bool {
         a.map(\.path) == b.map(\.path) && a.map(\.level) == b.map(\.level)
     }
@@ -714,7 +787,7 @@ private let builtIn = BuiltInProfiles.folder
             for area in areas {
                 for seconds in [nil, 0, 0.31, 0.9, 2.2, 41.7] as [Double?] {
                     for level in [0, 0.5, 1.0] {
-                        let shapes = Band.shapes(form, at: seconds, level: level, in: area), room = area.insetBy(dx: -0.01, dy: -0.01)
+                        let shapes = shapes(form, at: seconds, level: level, in: area), room = area.insetBy(dx: -0.01, dy: -0.01)
                         #expect(!shapes.isEmpty, "\(form)")
                         #expect(shapes.allSatisfy { room.contains($0.path.boundingRect) }, "\(form) in \(area) at \(String(describing: seconds))")
                         #expect(shapes.allSatisfy { $0.level > 0 && $0.level <= 1 })
@@ -722,7 +795,7 @@ private let builtIn = BuiltInProfiles.folder
                 }
             }
         }
-        #expect(Band.shapes(.speaking, at: 0, in: .zero).isEmpty)
+        #expect(shapes(.speaking, at: 0, in: .zero).isEmpty)
     }
 
     @Test func everyStateIsCentredOnTheMiddleOverItsWholeMotion() {
@@ -730,7 +803,7 @@ private let builtIn = BuiltInProfiles.folder
             var top = Double.infinity, bottom = -Double.infinity
             for step in 0...240 {
                 let seconds = Double(step) * 0.05, level = 0.55 + 0.3 * sin(seconds * 2.1) * sin(seconds * 0.7)
-                let extent = box(Band.shapes(form, at: seconds, level: level, in: pill))
+                let extent = box(shapes(form, at: seconds, level: level, in: pill))
                 (top, bottom) = (min(top, extent.minY), max(bottom, extent.maxY))
             }
             #expect(abs((top + bottom) / 2 - Band.size.height / 2) <= 0.5, "\(form) spans \(top) to \(bottom)")
@@ -739,30 +812,30 @@ private let builtIn = BuiltInProfiles.folder
 
     @Test func everyStateMoves() {
         for form in Band.Form.allCases {
-            #expect(!same(Band.shapes(form, at: 0.2, in: pill), Band.shapes(form, at: 1.1, in: pill)), "\(form)")
+            #expect(!same(shapes(form, at: 0.2, in: pill), shapes(form, at: 1.1, in: pill)), "\(form)")
         }
     }
 
     @Test func heldStillEachStateKeepsOnePoseAtItsBrightest() {
         for form in Band.Form.allCases {
-            let still = Band.shapes(form, at: nil, in: pill)
-            #expect(same(still, Band.shapes(form, at: nil, level: 0.05, in: pill)), "\(form)")
-            #expect(same(still, Band.shapes(form, at: nil, level: 0.95, in: pill)), "\(form)")
+            let still = shapes(form, at: nil, in: pill)
+            #expect(same(still, shapes(form, at: nil, level: 0.05, in: pill)), "\(form)")
+            #expect(same(still, shapes(form, at: nil, level: 0.95, in: pill)), "\(form)")
         }
-        #expect(same(Band.shapes(.paused, at: nil, in: pill), Band.shapes(.paused, at: Band.pausedBreathSeconds / 2, in: pill)))
-        #expect(same(Band.shapes(.problem, at: nil, in: pill), Band.shapes(.problem, at: Band.problemPulseSeconds / 2, in: pill)))
-        #expect(same(Band.shapes(.muted, at: nil, in: pill), Band.shapes(.muted, at: 0, in: pill)))
-        let pausedLevels = (0..<40).flatMap { Band.shapes(.paused, at: Double($0) * 0.1, in: pill).map(\.level) }
-        #expect((pausedLevels.max() ?? 0) <= (Band.shapes(.paused, at: nil, in: pill).map(\.level).max() ?? 0))
+        #expect(same(shapes(.paused, at: nil, in: pill), shapes(.paused, at: Band.pausedBreathSeconds / 2, in: pill)))
+        #expect(same(shapes(.problem, at: nil, in: pill), shapes(.problem, at: Band.problemPulseSeconds / 2, in: pill)))
+        #expect(same(shapes(.muted, at: nil, in: pill), shapes(.muted, at: 0, in: pill)))
+        let pausedLevels = (0..<40).flatMap { shapes(.paused, at: Double($0) * 0.1, in: pill).map(\.level) }
+        #expect((pausedLevels.max() ?? 0) <= (shapes(.paused, at: nil, in: pill).map(\.level).max() ?? 0))
     }
 
     @Test func listeningGrowsAndBrightensWithHerVoice() {
         for seconds in [0.4, 1.3, 7.9] {
-            let quiet = Band.shapes(.listening, at: seconds, level: 0.1, in: pill), loud = Band.shapes(.listening, at: seconds, level: 0.9, in: pill)
+            let quiet = shapes(.listening, at: seconds, level: 0.1, in: pill), loud = shapes(.listening, at: seconds, level: 0.9, in: pill)
             #expect(box(loud).height > box(quiet).height)
             #expect((loud.map(\.level).max() ?? 0) >= (quiet.map(\.level).max() ?? 0))
-            #expect(same(Band.shapes(.listening, at: seconds, level: 7, in: pill), Band.shapes(.listening, at: seconds, level: 1, in: pill)))
-            #expect(same(Band.shapes(.listening, at: seconds, level: -3, in: pill), Band.shapes(.listening, at: seconds, level: 0, in: pill)))
+            #expect(same(shapes(.listening, at: seconds, level: 7, in: pill), shapes(.listening, at: seconds, level: 1, in: pill)))
+            #expect(same(shapes(.listening, at: seconds, level: -3, in: pill), shapes(.listening, at: seconds, level: 0, in: pill)))
         }
     }
 }

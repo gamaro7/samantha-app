@@ -115,7 +115,7 @@ struct SetupView: View {
                     let isChosen = profile.id == active.id, accent = Color(profile: profile.accentColor)
                     Button { model.use(profile.id) } label: {
                         VStack(spacing: 6) {
-                            HerLine(form: .speaking, accent: accent, moves: false)
+                            HerLine(form: .speaking, accent: accent).environment(\.holdsStill, true)
                             Text(profile.name).fontWeight(.semibold)
                             Text(Self.characters[profile.id] ?? "Your own").font(.callout).foregroundStyle(.secondary)
                         }
@@ -246,7 +246,8 @@ private struct Readying: View {
     var body: some View {
         ZStack {
             Her.film
-            RibbonView(isTurning: !isReady, look: Self.look, ink: Her.cream, ground: Her.film)
+            HerRibbon(look: Self.look, ink: Her.cream)
+                .environment(\.holdsStill, isReady)
                 .frame(width: 160 + 2 * Ribbon.reach(Self.look), height: 72)
         }
         .frame(height: 124)

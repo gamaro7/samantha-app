@@ -82,7 +82,7 @@ struct PillView: View {
     let profile: Profile
     var side = HorizontalAlignment.center
     var hangsAt: Double?
-    var level: () -> Double = { 0.7 }
+    var level: @Sendable () -> Double = { Band.stillLevel }
     var press: (Pill.Button) -> Void = { _ in }
     var type: (String?) -> Void = { _ in }
     var answer: (Bool, Int) -> Void = { _, _ in }

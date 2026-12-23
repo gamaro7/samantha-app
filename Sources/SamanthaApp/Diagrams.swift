@@ -17,7 +17,7 @@ private struct MarkView: View {
     var body: some View {
         switch mark {
         case .form(let form):
-            HerLine(form: form, accent: Her.ember, moves: false).environment(\.pillSize, .small)
+            HerLine(form: form, accent: Her.ember).environment(\.pillSize, .small).environment(\.holdsStill, true)
         case .symbol(let name):
             Image(systemName: name).font(.system(size: 19, weight: .semibold)).foregroundStyle(Her.ember)
         }

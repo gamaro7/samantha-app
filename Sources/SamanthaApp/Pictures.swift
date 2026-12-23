@@ -42,6 +42,7 @@ package enum Pictures {
         .background(scheme == .dark ? Color(white: 0.22) : Color(white: 0.8))
         .environment(\.colorScheme, scheme)
         .environment(\.isGlassAvailable, false)
+        .environment(\.holdsStill, true)
         let renderer = ImageRenderer(content: sheet)
         renderer.scale = 2
         return renderer.nsImage
@@ -176,14 +177,14 @@ package enum Pictures {
     }
 
     package static func png(_ view: some View, scale: Double) -> Data? {
-        let renderer = ImageRenderer(content: view)
+        let renderer = ImageRenderer(content: view.environment(\.holdsStill, true))
         renderer.scale = scale
         guard let image = renderer.cgImage else { return nil }
         return NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
     }
 
     private static func draw(_ view: some View, _ scheme: ColorScheme) -> NSImage {
-        let host = NSHostingView(rootView: view.background(Color(nsColor: .windowBackgroundColor)).environment(\.colorScheme, scheme))
+        let host = NSHostingView(rootView: view.background(Color(nsColor: .windowBackgroundColor)).environment(\.colorScheme, scheme).environment(\.holdsStill, true))
         let window = NSWindow(contentRect: NSRect(origin: .zero, size: host.fittingSize), styleMask: [.titled], backing: .buffered, defer: false)
         window.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
         window.contentView = host

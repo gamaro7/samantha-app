@@ -48,6 +48,9 @@ package enum Ribbon {
     static let keep = 0.75
     static let halo = 0.07
     static let runPoints = 8
+    static let roundPoints = 32
+    static let sharpest = 0.4
+    static let glowReach = [2.4, 1.1]
     static let brightest = fade * (0.5 - offset)
 
     package static func points(at seconds: Double, count: Int) -> [Point] {
@@ -71,7 +74,7 @@ package enum Ribbon {
 
     static func level(_ brightness: Double) -> Double { peak * brightness }
 
-    package static func reach(_ look: Look) -> Double { (look.thin + look.thick) / 2 + 2.4 * look.glow }
+    package static func reach(_ look: Look) -> Double { (look.thin + look.thick) / 2 + glowReach[0] * look.glow }
 
     package static func spots(at seconds: Double?, in area: CGRect, look: Look, count: Int = 240) -> [Spot] {
         guard area.width > 0, area.height > 0 else { return [] }
@@ -89,60 +92,109 @@ package enum Ribbon {
         outlines(spots(at: seconds, in: area, look: look, count: count), isClosed: true, glow: look.glow)
     }
 
-    static func outlines(_ spots: [Spot], isClosed: Bool, glow: Double = 0) -> [Shape] {
-        let n = spots.count
-        guard n > 1 else { return [] }
-        func at(_ i: Int) -> Spot { spots[isClosed ? (i % n + n) % n : min(n - 1, max(0, i))] }
-        let normals = (0..<n).map { i in
-            let before = at(i - 1), after = at(i + 1)
-            let dx = after.x - before.x, dy = after.y - before.y, length = max(hypot(dx, dy), 0.0001)
-            return (x: -dy / length, y: dx / length)
-        }
-        func isFront(_ i: Int) -> Bool { at(i).front > 0.5 }
-        let start = isClosed ? (0..<n).first { isFront($0) != isFront($0 + n - 1) } ?? 0 : 0
-        var runs: [(from: Int, count: Int, level: Double, depth: Double)] = []
-        var k = 0
-        while k < n {
-            let from = (start + k) % n
-            var count = 1
-            while k + count < n, count < runPoints, isFront(start + k + count) == isFront(from) { count += 1 }
-            let members = (0..<count).map { spots[(from + $0) % n] }
-            runs.append((from, count, members.map(\.level).reduce(0, +) / Double(count), members.map(\.front).reduce(0, +) / Double(count)))
-            k += count
-        }
-        if isClosed { runs.sort { $0.depth < $1.depth } }
-        func last(_ run: (from: Int, count: Int, level: Double, depth: Double)) -> Int { isClosed ? min(run.count + 1, n) : min(run.count + 1, n - 1 - run.from) }
-        func outline(_ run: (from: Int, count: Int, level: Double, depth: Double), extra: Double) -> Path? {
-            guard last(run) >= 1 else { return nil }
-            let side = (0...last(run)).map { (run.from + $0) % n }
-            func edge(_ i: Int, _ sign: Double) -> CGPoint {
-                let h = (spots[i].width / 2 + extra) * sign
-                return CGPoint(x: spots[i].x + normals[i].x * h, y: spots[i].y + normals[i].y * h)
-            }
-            return Path { path in
-                path.addLines(side.map { edge($0, 1) } + side.reversed().map { edge($0, -1) })
-                path.closeSubpath()
-            }
-        }
-        let lit = runs.filter { $0.level >= 0.3 }, mean = lit.map(\.level).reduce(0, +) / Double(max(lit.count, 1))
-        let glows = glow > 0 && !lit.isEmpty ? [2.4, 1.1].map { extra in
-            Shape(path: Path { halo in lit.compactMap { outline($0, extra: extra * glow) }.forEach { halo.addPath($0) } }, level: mean * halo, isGlow: true)
-        } : []
-        return glows + runs.filter { $0.level > 0 }.compactMap { run in
-            outline(run, extra: 0).map { path in
-                let first = spots[run.from], end = spots[(run.from + last(run)) % n]
-                return Shape(path: path, level: run.level, isGlow: false, from: CGPoint(x: first.x, y: first.y), to: CGPoint(x: end.x, y: end.y),
-                             start: first.level, end: end.level)
+    struct Rib: Sendable {
+        let spot: Spot
+        let across: CGPoint
+
+        func side(_ reach: Double) -> CGPoint { CGPoint(x: spot.x + across.x * reach, y: spot.y + across.y * reach) }
+    }
+
+    struct Run: Sendable {
+        let from: Spot
+        let to: Spot
+        let level: Double
+        let depth: Double
+        var strips: [[Rib]] = []
+        var rounds: [Spot] = []
+
+        var isLit: Bool { level >= 0.3 }
+
+        func outline(_ extra: Double) -> Path {
+            Path { path in
+                for strip in strips {
+                    path.addLines(strip.map { $0.side($0.spot.width / 2 + extra) } + strip.reversed().map { $0.side(-$0.spot.width / 2 - extra) })
+                    path.closeSubpath()
+                }
+                for spot in rounds {
+                    let radius = spot.width / 2 + extra
+                    path.addLines((0..<roundPoints).map { i in
+                        let angle = -2 * .pi * Double(i) / Double(roundPoints)
+                        return CGPoint(x: spot.x + radius * cos(angle), y: spot.y + radius * sin(angle))
+                    })
+                    path.closeSubpath()
+                }
             }
         }
     }
 
+    static func runs(_ spots: [Spot], isClosed: Bool) -> [Run] {
+        let n = spots.count, steps = isClosed ? n : n - 1
+        guard n > 1 else { return [] }
+        let ways = (0..<steps).map { i in
+            let from = spots[i], to = spots[(i + 1) % n], dx = to.x - from.x, dy = to.y - from.y, length = max(hypot(dx, dy), 1e-9)
+            return (x: dx / length, y: dy / length, length: length)
+        }
+        func across(_ x: Double, _ y: Double) -> CGPoint {
+            let length = max(hypot(x, y), 1e-9)
+            return CGPoint(x: -y / length, y: x / length)
+        }
+        let bends = (0..<n).map { i -> CGPoint? in
+            guard isClosed || i > 0 && i < n - 1 else { return nil }
+            let before = ways[(i + steps - 1) % steps], after = ways[i]
+            let bend = abs(atan2(before.x * after.y - before.y * after.x, before.x * after.x + before.y * after.y))
+            return bend > sharpest || bend * spots[i].width > min(before.length, after.length) ? nil : across(before.x + after.x, before.y + after.y)
+        }
+        func isFront(_ i: Int) -> Bool { spots[i % n].front > 0.5 }
+        let start = isClosed ? (0..<n).first { isFront($0) != isFront($0 + n - 1) } ?? 0 : 0
+        var runs: [Run] = [], k = 0
+        while k < n {
+            let from = (start + k) % n
+            var count = 1
+            while k + count < n, count < runPoints, isFront(start + k + count) == isFront(from) { count += 1 }
+            k += count
+            let last = isClosed ? min(count + 1, n) : min(count + 1, n - 1 - from)
+            guard last >= 1 else { continue }
+            let members = (0..<count).map { spots[(from + $0) % n] }
+            var run = Run(from: spots[from], to: spots[(from + last) % n], level: members.map(\.level).reduce(0, +) / Double(count), depth: members.map(\.front).reduce(0, +) / Double(count))
+            var strip: [Rib] = []
+            for i in from...from + last {
+                let spot = spots[i % n], before = ways[(i + steps - 1) % steps], after = ways[i % steps]
+                if let across = bends[i % n] {
+                    strip.append(Rib(spot: spot, across: across))
+                    continue
+                }
+                run.rounds.append(spot)
+                if !strip.isEmpty { run.strips.append(strip + [Rib(spot: spot, across: across(before.x, before.y))]) }
+                strip = i < from + last ? [Rib(spot: spot, across: across(after.x, after.y))] : []
+            }
+            if strip.count > 1 { run.strips.append(strip) }
+            runs.append(run)
+        }
+        return isClosed ? runs.sorted { $0.depth < $1.depth } : runs
+    }
+
+    static func halo(_ runs: [Run]) -> Double {
+        let lit = runs.filter(\.isLit)
+        return lit.isEmpty ? 0 : lit.map(\.level).reduce(0, +) / Double(lit.count) * halo
+    }
+
+    static func outlines(_ spots: [Spot], isClosed: Bool, glow: Double = 0) -> [Shape] {
+        let runs = runs(spots, isClosed: isClosed), light = halo(runs)
+        let glows = glow > 0 && light > 0 ? glowReach.map { reach in
+            Shape(path: Path { path in runs.filter(\.isLit).forEach { path.addPath($0.outline(reach * glow)) } }, level: light, isGlow: true)
+        } : []
+        return glows + runs.filter { $0.level > 0 }.map { run in
+            Shape(path: run.outline(0), level: run.level, isGlow: false, from: CGPoint(x: run.from.x, y: run.from.y), to: CGPoint(x: run.to.x, y: run.to.y), start: run.from.level, end: run.to.level)
+        }
+    }
+
+    static func parts(_ color: CGColor) -> [CGFloat] {
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB), let parts = color.converted(to: space, intent: .defaultIntent, options: nil)?.components, parts.count == 4 else { return [0, 0, 0, 1] }
+        return parts
+    }
+
     package static func paint(_ shapes: [Shape], in cg: CGContext, ink: CGColor, ground: CGColor?) {
         guard let space = CGColorSpace(name: CGColorSpace.sRGB) else { return }
-        func parts(_ color: CGColor) -> [CGFloat] {
-            let parts = color.converted(to: space, intent: .defaultIntent, options: nil)?.components ?? []
-            return parts.count == 4 ? parts : [0, 0, 0, 1]
-        }
         let inkParts = parts(ink), groundParts = ground.map(parts)
         func color(_ level: Double, isGlow: Bool = false) -> CGColor? {
             guard let groundParts, !isGlow else { return CGColor(colorSpace: space, components: Array(inkParts[0..<3]) + [inkParts[3] * level]) }
@@ -159,12 +211,7 @@ package enum Ribbon {
                 continue
             }
             cg.saveGState()
-            if isSeeThrough {
-                cg.setBlendMode(.destinationOut)
-                cg.addPath(outline)
-                cg.fillPath()
-                cg.setBlendMode(.normal)
-            }
+            if isSeeThrough { cg.setBlendMode(.copy) }
             cg.addPath(outline)
             cg.clip()
             if hypot(shape.to.x - shape.from.x, shape.to.y - shape.from.y) > 1e-6, let from = color(shape.start), let to = color(shape.end),
@@ -188,25 +235,5 @@ package enum Ribbon {
 
     package static func draw(in context: GraphicsContext, at seconds: Double?, in area: CGRect, look: Look, ink: Color, ground: Color? = nil) {
         paint(shapes(at: seconds, in: area, look: look), in: context, ink: ink, ground: ground)
-    }
-}
-
-struct RibbonView: View {
-    var isTurning = true
-    var pace = 1.0
-    let look: Ribbon.Look
-    let ink: Color
-    var ground: Color?
-    @Environment(\.accessibilityReduceMotion) private var reducesMotion
-
-    var body: some View {
-        let isStill = reducesMotion || !isTurning
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: isStill)) { context in
-            let seconds = (context.date.timeIntervalSinceReferenceDate * pace).truncatingRemainder(dividingBy: 3_600)
-            Canvas { canvas, size in
-                Ribbon.draw(in: canvas, at: isStill ? nil : seconds, in: CGRect(origin: .zero, size: size), look: look, ink: ink, ground: ground)
-            }
-        }
-        .accessibilityHidden(true)
     }
 }

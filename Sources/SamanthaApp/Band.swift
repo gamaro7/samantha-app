@@ -22,9 +22,11 @@ package enum Band {
         let ends: Double
     }
 
-    package struct Piece {
+    package struct Piece: Sendable {
         package let spots: [Ribbon.Spot]
         package let isClosed: Bool
+
+        package init(spots: [Ribbon.Spot], isClosed: Bool) { (self.spots, self.isClosed) = (spots, isClosed) }
     }
 
     package static let size = CGSize(width: 68, height: 30)
@@ -34,6 +36,7 @@ package enum Band {
     package static let stillLevel = 0.7
     static let ribbon = Ribbon.Look(thin: 1.3, thick: 2.6, floor: 0.33)
     static let ribbonInset = 2.0
+    static let finest = 6
     static let centreShift: [Form: Double] = [.listening: -0.04, .speaking: -0.03, .needsYou: 6.12]
 
     static let listening = Strand(twist: 4, turn: 1.4, points: 70, thin: 1.3, thick: 2.4)
@@ -69,7 +72,7 @@ package enum Band {
             let look = Ribbon.Look(thin: ribbon.thin * scale, thick: ribbon.thick * scale, floor: ribbon.floor)
             return [Piece(spots: Ribbon.spots(at: seconds, in: CGRect(x: corner.x, y: corner.y, width: far.x - corner.x, height: far.y - corner.y), look: look), isClosed: true)]
         }
-        return unitPieces(form, at: seconds, level: level).map { spots, isClosed in
+        return unitPieces(form, at: seconds, level: level, finer: min(finest, max(1, Int(scale.rounded(.up))))).map { spots, isClosed in
             Piece(spots: spots.map { spot in
                 let point = place(spot.x, spot.y)
                 return Ribbon.Spot(x: point.x, y: point.y, front: spot.front, width: spot.width * scale, level: spot.level)
@@ -77,19 +80,19 @@ package enum Band {
         }
     }
 
-    package static func shapes(_ form: Form, at seconds: Double?, level: Double = stillLevel, in area: CGRect) -> [Ribbon.Shape] {
-        pieces(form, at: seconds, level: level, in: area).flatMap { Ribbon.outlines($0.spots, isClosed: $0.isClosed) }
-    }
-
-    package static func draw(in context: GraphicsContext, _ form: Form, at seconds: Double?, level: Double = stillLevel, in area: CGRect, ink: Color) {
-        Ribbon.paint(shapes(form, at: seconds, level: level, in: area), in: context, ink: ink)
-    }
-
     typealias Curve = (Double) -> CGPoint
 
-    private static func unitPieces(_ form: Form, at seconds: Double?, level: Double) -> [([Ribbon.Spot], Bool)] {
+    private static func unitPieces(_ form: Form, at seconds: Double?, level: Double, finer: Int) -> [([Ribbon.Spot], Bool)] {
         let t = seconds ?? still, voice = seconds == nil ? stillLevel : min(1, max(0, level.isFinite ? level : stillLevel))
         func wave(_ height: @escaping (Double) -> Double) -> Curve { { u in CGPoint(x: 4 + 60 * u, y: middle + height(u)) } }
+        func band(_ curve: Curve, _ strand: Strand, at t: Double, bright: ((Double) -> Double)? = nil, swell: (Double) -> Double = { _ in 1 }) -> [Ribbon.Spot] {
+            var strand = strand
+            strand.points *= finer
+            return Self.band(curve, strand, at: t, bright: bright, swell: swell)
+        }
+        func solid(_ curve: Curve, _ solid: Solid, isClosed: Bool = false, bright: Double = 1) -> [Ribbon.Spot] {
+            Self.solid(curve, Solid(points: solid.points * finer, width: solid.width, ends: solid.ends), isClosed: isClosed, bright: bright)
+        }
         switch form {
         case .thinking:
             return []
@@ -104,10 +107,11 @@ package enum Band {
         case .acting:
             let t = seconds ?? stillActing
             let cycle = (t * 0.7).truncatingRemainder(dividingBy: 1)
-            let tip = seconds == nil ? 50 : 8 + 42 * min(1, (cycle < 0 ? cycle + 1 : cycle) * 1.5)
+            let tip = seconds == nil ? 50.0 : 8 + 42 * min(1, (cycle < 0 ? cycle + 1 : cycle) * 1.5)
             let hit = seconds == nil ? 1 : Ribbon.smoothstep(46, 50, tip)
             var strand = acting
             strand.twist += actingTwistPerPoint * tip
+            strand.points = Int((Double(strand.points) * (tip - 4) / 46).rounded(.up))
             return [
                 (band(line(CGPoint(x: 4, y: middle), CGPoint(x: tip, y: middle)), strand, at: t), false),
                 (solid(polyline([CGPoint(x: tip - 6, y: 9), CGPoint(x: tip, y: middle), CGPoint(x: tip - 6, y: 21)]), arrowHead), false),
@@ -132,13 +136,18 @@ package enum Band {
         }
     }
 
+    private static func taper(_ u: Double, ends: Double) -> Double {
+        let arch = sin(.pi * u)
+        return ends + (1 - ends) * arch * (2 - arch)
+    }
+
     static func cycle(_ t: Double, _ seconds: Double) -> Double { (1 - cos(2 * .pi * t / seconds)) / 2 }
 
     static func band(_ curve: Curve, _ strand: Strand, at t: Double, bright: ((Double) -> Double)? = nil, swell: (Double) -> Double = { _ in 1 }) -> [Ribbon.Spot] {
         let spin = strand.turn == 0 ? 0 : 2 * .pi * t / strand.turn
         return (0...strand.points).map { i in
             let u = Double(i) / Double(strand.points), point = curve(u)
-            let face = abs(cos(strand.twist * (2 * u - 1) + spin)), taper = strand.ends + (1 - strand.ends) * sin(.pi * u).squareRoot()
+            let face = abs(cos(strand.twist * (2 * u - 1) + spin)), taper = taper(u, ends: strand.ends)
             return Ribbon.Spot(x: point.x, y: point.y, front: face, width: (strand.thin + strand.thick * pow(face, 1.5)) * taper * swell(u),
                                level: Ribbon.level((bright?(u) ?? strand.bright) * (1 - strand.depth + strand.depth * face)))
         }
@@ -147,7 +156,7 @@ package enum Band {
     static func solid(_ curve: Curve, _ solid: Solid, isClosed: Bool = false, bright: Double = 1) -> [Ribbon.Spot] {
         (0...(isClosed ? solid.points - 1 : solid.points)).map { i in
             let u = Double(i) / Double(solid.points), point = curve(u)
-            let taper = isClosed ? 1 : solid.ends + (1 - solid.ends) * sin(.pi * u).squareRoot()
+            let taper = isClosed ? 1 : taper(u, ends: solid.ends)
             return Ribbon.Spot(x: point.x, y: point.y, front: 1, width: solid.width * taper, level: Ribbon.level(bright))
         }
     }

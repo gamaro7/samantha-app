@@ -50,12 +50,12 @@ enum StatesBench {
             for seconds in [nil, 0, -12.3, 1e9] as [Double?] {
                 for level in [0, 1, -3, 7, .nan] as [Double] {
                     for form in Band.Form.allCases {
-                        let shapes = Band.shapes(form, at: seconds, level: level, in: CGRect(origin: .zero, size: size))
+                        let shapes = LineShape(Band.pieces(form, at: seconds, level: level, in: CGRect(origin: .zero, size: size))).outlines
                         if shapes.contains(where: { !FrameTimes.isFinite($0.path.boundingRect) || !$0.level.isFinite }) {
                             odd.append("\(name(form)) \(size) at \(seconds.map { "\($0)" } ?? "still"), level \(level)")
                         }
                         _ = FrameTimes.render(CGSize(width: max(size.width, 1), height: max(size.height, 1))) { context, area in
-                            Band.draw(in: context, form, at: seconds, level: level, in: area, ink: Her.coral)
+                            LineShape(Band.pieces(form, at: seconds, level: level, in: area)).draw(in: context, ink: Her.coral)
                         }
                     }
                 }
@@ -93,7 +93,7 @@ enum StatesBench {
                                    with: .color(Her.coral.opacity((a.level + b.level) / 2)), style: .init(lineWidth: (a.width + b.width) / 2, lineCap: .round))
                 }
             }
-        case .outlines: Band.draw(in: context, form, at: seconds, level: level, in: area, ink: Her.coral)
+        case .outlines: LineShape(Band.pieces(form, at: seconds, level: level, in: area)).draw(in: context, ink: Her.coral)
         }
     }
 }

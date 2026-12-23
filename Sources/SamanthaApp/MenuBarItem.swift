@@ -1,6 +1,7 @@
 import AppKit
 import SamanthaCore
 import SwiftUI
+import Synchronization
 
 @MainActor
 package final class MenuBarItem: NSObject, NSMenuDelegate {
@@ -13,7 +14,7 @@ package final class MenuBarItem: NSObject, NSMenuDelegate {
     private let menu = NSMenu()
     private var look = MenuBarIcon.Look(nil), pill: Pill?, inMenu: Pill?, lastFromRight: Double?
     private var accent = Accent("")
-    private var timer: Timer?
+    private var isMoving = false
 
     package init(_ model: AppModel) {
         self.model = model
@@ -47,31 +48,24 @@ package final class MenuBarItem: NSObject, NSMenuDelegate {
         item.button?.toolTip = title
         if let inMenu, inMenu.question != nil, pill?.question == nil || pill?.number != inMenu.number { menu.cancelTracking() }
         let isSettled = pill.map(model.isPutAway) ?? false, rate = isStill || isSettled ? 1 : Self.framesPerSecond
-        let isMoving = look.moves && !isSettled && (!isStill || pill?.question != nil)
-        if !isMoving || timer?.timeInterval != 1 / rate {
-            timer?.invalidate()
-            timer = nil
-        }
-        if isMoving, timer == nil {
-            let new = Timer(timeInterval: 1 / rate, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.draw() } }
-            RunLoop.main.add(new, forMode: .common)
-            timer = new
-        }
-        draw()
+        isMoving = look.moves && !isSettled && (!isStill || pill?.question != nil)
+        draw(rate)
     }
 
-    private func draw() {
+    private func draw(_ rate: Double? = nil) {
         guard let button = item.button else { return }
-        guard timer != nil else {
-            moving.layer?.contents = nil
+        guard isMoving else {
+            moving.brush.move(nil)
             button.image = MenuBarIcon.image(look, accent)
             return
         }
         if button.image !== MenuBarIcon.room { button.image = MenuBarIcon.room }
-        if let pill, pill.question != nil { look.count = pill.timeLeft(at: .now) }
-        let isDark = button.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-        let seconds = isStill ? nil : Date.now.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3_600)
-        moving.layer?.contents = MenuBarIcon.bitmap(look, accent, isDark: isDark, at: seconds, level: model.meter.level, scale: button.window.map { Double($0.backingScaleFactor) } ?? 2)
+        let isDark = button.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua, scale = button.window.map { Double($0.backingScaleFactor) } ?? 2
+        moving.brush.move(at: rate) { [look, accent, isStill, meter = model.meter, asking = pill.flatMap { $0.question == nil ? nil : $0 }] in
+            var look = look
+            if let asking { look.count = asking.timeLeft(at: .now) }
+            return MenuBarIcon.bitmap(look, accent, isDark: isDark, at: isStill ? nil : LineThread.seconds(at: CACurrentMediaTime()), level: meter.level, scale: scale)
+        }
     }
 
     private func findFromRight() -> Double? {
@@ -166,7 +160,44 @@ final class MenuAction: NSMenuItem {
     @objc private func run() { act?() }
 }
 
+final class IconBrush: @unchecked Sendable {
+    let layer = CALayer()
+    private let wanted = Mutex(Wanted())
+    private var timer: Timer?
+
+    private struct Wanted { var picture: (@Sendable () -> CGImage?)? }
+
+    @MainActor func move(at rate: Double? = nil, _ picture: (@Sendable () -> CGImage?)?) {
+        wanted.withLock { $0.picture = picture }
+        draw()
+        let moves = picture != nil
+        LineThread.run { [self] in turn(moves, rate) }
+    }
+
+    private func turn(_ moves: Bool, _ rate: Double?) {
+        if !moves || rate != nil && timer?.timeInterval != rate.map({ 1 / $0 }) {
+            timer?.invalidate()
+            timer = nil
+        }
+        draw()
+        guard moves, timer == nil, let rate else { return }
+        let new = Timer(timeInterval: 1 / rate, repeats: true) { [weak self] _ in self?.draw() }
+        RunLoop.current.add(new, forMode: .common)
+        timer = new
+    }
+
+    func draw() {
+        let picture = wanted.withLock { $0 }.picture?()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer.contents = picture
+        CATransaction.commit()
+        CATransaction.flush()
+    }
+}
+
 private final class MovingIcon: NSView {
+    let brush = IconBrush()
     var changedLook: () -> Void = {}
 
     override init(frame: NSRect) {
@@ -176,6 +207,8 @@ private final class MovingIcon: NSView {
     }
 
     required init?(coder: NSCoder) { fatalError("Views are made in code") }
+
+    override func makeBackingLayer() -> CALayer { brush.layer }
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 

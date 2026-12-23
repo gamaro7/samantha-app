@@ -57,6 +57,8 @@ enum MenuBarBench {
         report("a frame takes as long after \(long) frames, and memory holds still", last < first * 1.25 && growth < 10, "\(format(first)) ms, then \(format(last)) ms, \(format(growth)) MB more")
     }
 
+    private static let menuBar = ["WindowServer", "ControlCenter"]
+
     private static func measure(_ way: Way, on item: NSStatusItem, for seconds: Double, rate: Int) -> Cost {
         guard let button = item.button else { return Cost() }
         button.subviews.filter { $0 is NSHostingView<Moving> || $0 is Plain }.forEach { $0.removeFromSuperview() }
@@ -80,7 +82,7 @@ enum MenuBarBench {
         pump(1)
         var cost = Cost()
         let isDark = button.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-        let own = ownSeconds(), others = menuBarSeconds(), start = Date.now
+        let own = FrameTimes.ownSeconds(), others = FrameTimes.seconds(of: menuBar), start = Date.now
         let timer = Timer(timeInterval: 1 / Double(rate), repeats: true) { _ in
             MainActor.assumeIsolated {
                 let t = Date.now.timeIntervalSince(start), look = MenuBarIcon.Look(forms[Int(t / 2.5) % forms.count], isFilled: true)
@@ -97,8 +99,8 @@ enum MenuBarBench {
         pump(seconds)
         timer.invalidate()
         let passed = Date.now.timeIntervalSince(start)
-        cost.own = (ownSeconds() - own) / passed * 100
-        cost.menuBar = (menuBarSeconds() - others) / passed * 100
+        cost.own = (FrameTimes.ownSeconds() - own) / passed * 100
+        cost.menuBar = (FrameTimes.seconds(of: menuBar) - others) / passed * 100
         return cost
     }
 
@@ -125,26 +127,6 @@ enum MenuBarBench {
         let end = Date.now.addingTimeInterval(seconds)
         while Date.now < end {
             if let event = NSApp.nextEvent(matching: .any, until: end, inMode: .default, dequeue: true) { NSApp.sendEvent(event) }
-        }
-    }
-
-    private static func ownSeconds() -> Double {
-        var usage = rusage()
-        getrusage(RUSAGE_SELF, &usage)
-        func seconds(_ time: timeval) -> Double { Double(time.tv_sec) + Double(time.tv_usec) / 1e6 }
-        return seconds(usage.ru_utime) + seconds(usage.ru_stime)
-    }
-
-    private static func menuBarSeconds() -> Double {
-        let process = Process(), pipe = Pipe()
-        process.executableURL = URL(filePath: "/bin/ps")
-        process.arguments = ["-A", "-o", "time=,comm="]
-        process.standardOutput = pipe
-        guard (try? process.run()) != nil else { return 0 }
-        let lines = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).split(separator: "\n")
-        return lines.filter { $0.hasSuffix("/WindowServer") || $0.hasSuffix("/ControlCenter") }.reduce(0) { sum, line in
-            let clock = line.split(separator: " ").first?.split(separator: ":").compactMap { Double($0) } ?? []
-            return sum + clock.reduce(0) { $0 * 60 + $1 }
         }
     }
 

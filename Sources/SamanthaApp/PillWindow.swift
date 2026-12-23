@@ -201,7 +201,7 @@ private struct PillStage: View {
         ZStack {
             if let pill = shown.pill {
                 PillView(
-                    pill: pill, profile: model.status.profile, side: layout.pillPlace.alignment.horizontal, hangsAt: shown.hangsAt, level: { model.meter.level }, press: { model.press($0) }, type: { model.type($0) },
+                    pill: pill, profile: model.status.profile, side: layout.pillPlace.alignment.horizontal, hangsAt: shown.hangsAt, level: { [meter = model.meter] in meter.level }, press: { model.press($0) }, type: { model.type($0) },
                     answer: { model.answer($0, to: $1) }, drew: { shown.drew($0) })
                     .transition(isStill ? .opacity : arrival(layout.pillPlace))
             }

@@ -35,6 +35,26 @@ enum FrameTimes {
     static func mean<S: Collection<Double>>(_ values: S) -> Double { values.isEmpty ? 0 : values.reduce(0, +) / Double(values.count) }
     static func format(_ value: Double) -> String { String(format: "%.2f", value) }
 
+    static func ownSeconds() -> Double {
+        var usage = rusage()
+        getrusage(RUSAGE_SELF, &usage)
+        func seconds(_ time: timeval) -> Double { Double(time.tv_sec) + Double(time.tv_usec) / 1e6 }
+        return seconds(usage.ru_utime) + seconds(usage.ru_stime)
+    }
+
+    static func seconds(of names: [String]) -> Double {
+        let process = Process(), pipe = Pipe()
+        process.executableURL = URL(filePath: "/bin/ps")
+        process.arguments = ["-A", "-o", "time=,comm="]
+        process.standardOutput = pipe
+        guard (try? process.run()) != nil else { return 0 }
+        let lines = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).split(separator: "\n")
+        return lines.filter { line in names.contains { line.hasSuffix("/\($0)") } }.reduce(0) { sum, line in
+            let clock = line.split(separator: " ").first?.split(separator: ":").compactMap { Double($0) } ?? []
+            return sum + clock.reduce(0) { $0 * 60 + $1 }
+        }
+    }
+
     static func residentMegabytes() -> Double {
         var info = mach_task_basic_info()
         var count = mach_msg_type_number_t(MemoryLayout<mach_task_basic_info>.size / MemoryLayout<natural_t>.size)
@@ -53,4 +73,27 @@ private final class Busy: @unchecked Sendable {
     var isOn: Bool { lock.withLock { on } }
     func stop() { lock.withLock { on = false } }
     func keep(_ sum: Double) { lock.withLock { kept += sum } }
+}
+
+@MainActor
+final class Heartbeat {
+    private var longest = 0.0, last = CACurrentMediaTime(), beating: Timer?
+
+    init() {
+        let beating = Timer(timeInterval: 0.002, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.beat() } }
+        RunLoop.main.add(beating, forMode: .common)
+        self.beating = beating
+    }
+
+    private func beat() {
+        let now = CACurrentMediaTime()
+        (longest, last) = (max(longest, now - last), now)
+    }
+
+    func held() -> Double {
+        defer { longest = 0 }
+        return longest * 1_000
+    }
+
+    func stop() { beating?.invalidate() }
 }
