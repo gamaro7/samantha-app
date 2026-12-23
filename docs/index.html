@@ -333,6 +333,7 @@ const playHero=()=>{const k=still.matches?'speaking':PLAYED[played++%PLAYED.leng
 playHero();setInterval(()=>{if(!still.matches)playHero()},2800);
 const owner=location.hostname.match(/^([a-z0-9-]+)\.github\.io$/i),repo=location.pathname.split('/')[1];
 if(owner&&repo)$$('a[data-gh]').forEach(a=>{const path=a.dataset.gh;a.href=`https://github.com/${owner[1]}/${path.startsWith('../')?path.slice(3):repo+path}`});
+$('.join i').addEventListener('animationiteration',()=>$('.join').classList.toggle('wide'));
 tick(drawLines);
 }
 </script>
