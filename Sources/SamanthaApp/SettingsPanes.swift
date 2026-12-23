@@ -10,7 +10,8 @@ import UniformTypeIdentifiers
 struct GeneralPane: View {
     let model: AppModel
     @Bindable var preferences: Preferences
-    private var she: String { model.status.profile.pronouns.subject }
+    private var profile: Profile { model.status.profile }
+    private var she: String { profile.pronouns.subject }
 
     var body: some View {
         Form {
@@ -25,8 +26,20 @@ struct GeneralPane: View {
                 Toggle(isOn: $preferences.values.keepsMacAwake) { rowTitle(.keepAwake(preferences.values.keepsMacAwake, she)) }
                 Toggle(isOn: $preferences.values.hasChimes) { rowTitle(.chimes(preferences.values.hasChimes, she)) }
             }
+            Section {
+                HStack(spacing: 12) {
+                    FacePreview(profile: profile)
+                    Toggle(isOn: $preferences.values.hasFace) { rowTitle(.faceToFace(preferences.values.hasFace, profile)) }
+                }
+                Picker(selection: $preferences.values.faceAfter) {
+                    ForEach(PhoneSetting.faceAfter, id: \.0) { Text($0.1).tag($0.0) }
+                } label: { rowTitle(.comesUpAfter(preferences.values)) }
+                .disabled(!preferences.values.hasFace)
+                Toggle(isOn: $preferences.values.showsWork) { rowTitle(.showTheWork(preferences.values, profile)) }
+                    .disabled(!preferences.values.hasFace)
+            }
             Section("Pill") {
-                ScreenPreview(profile: model.status.profile, layout: preferences.values).listRowInsets(.init(top: 7, leading: 7, bottom: 7, trailing: 7))
+                ScreenPreview(profile: profile, layout: preferences.values).listRowInsets(.init(top: 7, leading: 7, bottom: 7, trailing: 7))
                 Toggle(isOn: $preferences.values.isMenuBarOnly) { rowTitle(.menuBarOnly(preferences.values.isMenuBarOnly)) }
                 Picker(selection: $preferences.values.pillPlace) {
                     ForEach(PillPlace.allCases, id: \.self) { Text($0.name).tag($0) }

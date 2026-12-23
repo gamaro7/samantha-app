@@ -84,6 +84,20 @@
   </div>
 </section>
 
+<section class="sec wide" aria-labelledby="face">
+  <div class="in">
+    <div class="duo">
+      <h2 id="face">Face to Face</h2>
+      <div class="copy">
+        <p>Leave your Mac alone for five minutes and she fills the screen, still listening, talking and working.</p>
+        <p>You see the real window she’s working in. A film in full screen plays on, with her line below it.</p>
+        <p>Touch the mouse or a key and your screen is back. It isn’t a lock. Choose when she comes up, or turn it off, in Settings.</p>
+      </div>
+    </div>
+    <figure class="face" role="img" aria-label="A Mac nobody is using turns dark red, with her line in the middle. You ask: What’s on tomorrow? The Calendar window comes up on the red, with her line below it, and she says: Two meetings, then dinner with Amy. You ask for your film, and it plays in full screen with her line below it. After Good night the screen is black. A touch of the mouse brings the desktop back."><div data-fill="face" inert aria-hidden="true"></div></figure>
+  </div>
+</section>
+
 <section class="sec" aria-labelledby="charge">
   <div class="in split">
     <div class="copy">
@@ -219,7 +233,7 @@
   <div class="in">
     <div class="copy mid">
       <h2 id="privacy">Nothing has to leave your Mac</h2>
-      <p>Listening and speaking run on your Mac. With a cloud AI, what you say goes to it as text, and the screen only during a task. With Remote on, both voices, the conversation, pictures of the screen and her settings pass between your device and the Mac, encrypted. No telemetry.</p>
+      <p>Listening and speaking run on your Mac. With a cloud AI, what you say goes to it as text, with her notes and settings, and the screen only during a task. With Remote on, both voices, the conversation, pictures of the screen and her settings pass between your device and the Mac, encrypted. No telemetry.</p>
     </div>
     <figure class="diagram" tabindex="0" role="group" aria-label="How she works, in a diagram"><img src="images/how-it-works.webp" width="2800" height="1320" loading="lazy" alt="On your Mac, the microphone, a voice detector and Parakeet turn your speech into text, and your voice goes nowhere else. A whole instant command goes straight to the safety gate and your apps. Anything else goes to your AI as text, with the app in front and her notes, and during a task the screen goes too: a picture, and the controls she looks up. Your AI sends back steps to take, which pass the safety gate before they reach your apps, and words to say, which Kokoro speaks. Your AI is a model on your Mac, through Ollama, LM Studio or llama.cpp, and then nothing leaves your Mac. Or it is in the cloud, Claude, DeepSeek or OpenAI with your own key, and then what goes to your AI leaves your Mac."></figure>
   </div>
@@ -299,7 +313,7 @@
   <div class="in every">
     <div class="copy">
       <h2 id="every">Every screen</h2>
-      <p>Every state, place and size, setup, settings, pairing, the menu and History, as built.</p>
+      <p>Every state, place and size, Face to Face, setup, settings, pairing, the menu and History, as built.</p>
       <p><a href="mockups.html">See every screen</a></p>
     </div>
     <figure role="img" aria-label="Her line takes eight shapes: listening, thinking, acting, speaking, needs you, paused, muted and problem.">
@@ -326,7 +340,7 @@
 <script>
 {
 $$('[data-pill]').forEach(e=>{const[state,k]=e.dataset.pill.split(' ');e.innerHTML=S[state].h(k);e.querySelector('canvas').dataset.l=S[state].f;if(k)e.style.setProperty('--acc',`var(--c-${k})`)});
-const fills={who:whoCards,perms:setupPermissions,help:()=>help(false),shapes,places,knows};
+const fills={who:whoCards,perms:setupPermissions,help:()=>help(false),shapes,places,knows,face:faceDesk};
 $$('[data-fill]').forEach(e=>e.innerHTML=fills[e.dataset.fill]());
 $$('[data-bar-state]').forEach(e=>e.innerHTML=icon(e.dataset.barState));
 $$('[data-scene]').forEach(e=>{e.innerHTML=scene(e.dataset.scene);const line=e.querySelector('.pill canvas');if(line)line.dataset.l=S[e.dataset.scene.split('|')[0]].f});

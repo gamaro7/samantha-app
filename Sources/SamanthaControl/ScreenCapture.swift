@@ -27,6 +27,12 @@ public enum ScreenCapture {
     private static let notMade = Problem("The picture couldn't be made.")
     private static let notAllowed = Problem("I need Screen Recording in System Settings before I can look at the screen.")
 
+    @MainActor static var ownWindows: Set<CGWindowID> {
+        Set(NSApplication.shared.windows.filter { $0.level == .normal && $0.canBecomeKey && $0.windowNumber > 0 }.map { CGWindowID($0.windowNumber) })
+    }
+
+    static func isSecret(_ bundle: String, _ hidden: Set<String>) -> Bool { passwordManagers.union(hidden).contains { belongs(bundle, to: $0) } }
+
     package static func belongs(_ bundle: String, to app: String) -> Bool { bundle == app || bundle.hasPrefix(app + ".") }
 
     package static func shade(of app: pid_t, showing area: CGRect, isBrowser: Bool, longEdge: Int = 320) async throws -> Shade {
@@ -69,12 +75,11 @@ public enum ScreenCapture {
         guard let display = await Desktop.display(showing: area) else { throw Problem("I can't find a display.") }
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         guard let source = content.displays.first(where: { $0.displayID == display.id }) else { throw Problem("I can't find a display.") }
-        let secret = passwordManagers.union(hidden)
-        let left = content.applications.filter { app in app.processID == getpid() || secret.contains { Self.belongs(app.bundleIdentifier, to: $0) } }
+        let own = await ownWindows, left = content.applications.filter { $0.processID == getpid() || isSecret($0.bundleIdentifier, hidden) }
         let map = ScreenMap(area: display.frame, scale: display.scale, longEdge: longEdge)
         let how = SCStreamConfiguration()
         (how.width, how.height, how.showsCursor, how.captureResolution) = (map.width, map.height, false, .best)
-        let screen = try await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(display: source, excludingApplications: left, exceptingWindows: content.windows.filter { $0.owningApplication?.processID == getpid() && $0.windowLayer == 0 }), configuration: how)
+        let screen = try await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(display: source, excludingApplications: left, exceptingWindows: content.windows.filter { own.contains($0.windowID) }), configuration: how)
         let image = try ring.map { try ringed(screen, around: $0.spot, on: map, in: $0.color) } ?? screen, data = NSMutableData()
         guard let file = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else { throw notMade }
         CGImageDestinationAddImage(file, image, [kCGImageDestinationLossyCompressionQuality: 0.7] as CFDictionary)

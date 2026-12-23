@@ -43,6 +43,7 @@ public actor Session {
         case used(Usage)
         case happened(Moment)
         case conversationEnded
+        case face(FaceWish)
     }
 
     public struct Habits: Equatable, Sendable {
@@ -119,6 +120,7 @@ public actor Session {
         var allowed: Set<Question> = []
         var isTyped = false
         var heard = ""
+        var parting: SpokenControl?
         var stoppedFor = ""
         var ended: [String] { steps.indices.map { endings[$0] ?? "\(steps[$0]) (cut off, so it may not have happened)" } }
     }
@@ -160,7 +162,7 @@ public actor Session {
     private var replies = 0
     private var asking: Task<Void, Never>?
     private var watching: Task<Void, Never>?
-    private var isHearing = false
+    private var isHearing = false, isFaceUp = false
     private var warmed: (instructions: String, tools: Toolset, at: ContinuousClock.Instant)?
     private var given = 0
     private var isVoiceDone = true
@@ -300,6 +302,8 @@ public actor Session {
 
     public func remember(_ notes: String) { remembered = notes }
 
+    public func showsFace(_ isUp: Bool) { isFaceUp = isUp }
+
     public func heard(_ event: HearingEvent, from place: UserRequest.Place = .mac) async {
         switch event {
         case .started:
@@ -325,11 +329,15 @@ public actor Session {
             await finished(text, from: place)
         case .nothing:
             isHearing = false
-            status.heard = LiveText()
-            if waiting != nil || acting != nil { return }
-            if isBusy { await hold(false) } else { await rest() }
+            await goOn()
         case .failed(let problem): failed(Notice("My ears failed: \(problem)"))
         }
+    }
+
+    private func goOn() async {
+        status.heard = LiveText()
+        if waiting != nil || acting != nil { return }
+        if isBusy { await hold(false) } else { await rest() }
     }
 
     private func failed(_ notice: Notice) {
@@ -414,6 +422,7 @@ public actor Session {
         return switch control {
         case .sleep where !isForHer: nil
         case .stop where !isForHer && !isAtWork: nil
+        case .face(.goAway) where !isForHer, .face(.show) where !isForHer && !isFaceUp, .face(.hide) where !isFaceUp, .face(.justHer) where !isFaceUp: nil
         default: control
         }
     }
@@ -424,9 +433,10 @@ public actor Session {
         status.heard = LiveText(final: text)
         let profile = status.profile, words = WakePhrase(profile).withoutName(text)
         if isGliding, Glide.isPaused(by: words) { return await stop() }
-        switch control(in: text, isForHer: isForHer) {
+        let control = control(in: text, isForHer: isForHer)
+        switch control {
         case .stop: return await stop()
-        case .sleep: return await sleep(because: .goodbye)
+        case .sleep, .face: return await follow(control)
         case .skip: return await skipping()
         case .carryOn where held != nil: return await carryOn(from: place)
         case .carryOn where reply != nil: return await hold(false)
@@ -448,7 +458,20 @@ public actor Session {
             letGo()
             return await rest()
         }
-        await ask(words.isEmpty ? text : words, isTyped: isTyped, isAnswer: isAnswer, from: place)
+        await ask(words.isEmpty ? text : words, isTyped: isTyped, isAnswer: isAnswer, parting: isForHer ? nil : self.control(in: text, isForHer: true), from: place)
+    }
+
+    private func follow(_ control: SpokenControl?) async {
+        switch control {
+        case .sleep:
+            if isFaceUp { send.yield(.face(.rest)) }
+            await sleep(because: .goodbye)
+        case .face(let wish):
+            send.yield(.face(wish))
+            tookTurn()
+            if wish == .goAway { await sleep(because: .goodbye) } else { await goOn() }
+        default: await rest()
+        }
     }
 
     private enum Ending: Equatable {
@@ -789,7 +812,7 @@ public actor Session {
         Task { [brain] in try? await brain.prepare(instructions: instructions, tools: tools) }
     }
 
-    private func ask(_ text: String, isTyped: Bool, isAnswer: Bool, from place: UserRequest.Place) async {
+    private func ask(_ text: String, isTyped: Bool, isAnswer: Bool, parting: SpokenControl? = nil, from place: UserRequest.Place) async {
         var next = Work(request: UserRequest(text, from: place), limits: limits)
         if let work, work.news.isEmpty, !isTyped, status.state == .thinking, reply?.heard.isEmpty == true, work.steps.isEmpty {
             next.request = UserRequest(work.request.said + " " + text, from: work.request.place)
@@ -805,6 +828,7 @@ public actor Session {
         next.isSecret = next.isSecret || isAnswer || Secret.isMentioned(in: next.request.said)
         next.isTyped = isTyped
         next.heard = isTyped ? "" : place == .phone ? Self.spokeOnThePhone : isNamed ? Self.saidHerName : began + Self.leftOutHerName
+        next.parting = parting
         let isHidden = next.isSecret || Secret.hasCard(next.request.said) && !Secret.hasCard(text)
         let before = Before(work: work, held: held, glide: acting != nil && isGliding ? lastDone : nil, memory: memory, said: Moment(.you, isHidden ? Secret.notKept : text, detail: isTyped ? "Typed" : nil))
         dropAction()
@@ -1297,9 +1321,10 @@ public actor Session {
     private func completeReply() async {
         wasHers()
         remember()
+        let parting = work?.steps.isEmpty == true && !hasAsked ? work?.parting : nil
         (reply, work, status.isWorking) = (nil, nil, false)
         if isHeld { await hold(false) }
-        await rest()
+        await follow(parting)
     }
 
     private func endReply(isOver: Bool = true) async {

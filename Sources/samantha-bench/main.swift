@@ -37,6 +37,8 @@ Without permissions:
   readme-pictures --to FOLDER                                   the pictures shown in the README, and the one a shared link shows. Needs Chrome
   network   --connection claude|deepseek|openai                 the round trip to the AI and the connection's speed. Every test that uses an AI starts with it
   ribbon    [--frames 300] [--runs 3] [--long 20000]           ways to draw her ribbon, frame by frame, also with every core busy and over a long run
+  smooth    [--runs 3] [--seconds 4]                           ways to draw her line, filmed on the screen, also while her main thread is held up
+  smooth    --window yes [--runs 3]                            her line Face to Face, filmed while a window opens and goes
   states    [--frames 300] [--runs 3] [--long 20000]           ways to draw her other pill states, frame by frame, also with every core busy and over a long run
   menubar   [--seconds 4] [--runs 3] [--rate 30] [--long 20000] ways to animate her menu bar icon, on a real icon, with the time macOS spends on the menu bar
   watch-traces [--runs 1000] [--seed 1] [--recorded FILE] [--show all]
@@ -86,7 +88,7 @@ From the signed developer tool, `make bench-app`. It reads the key saved in Sama
                                                                 It needs samantha-remote beside it, so run it from .build, in the repo root
   own-window [--runs 20]                                       opens her Settings window over another app, and checks that it comes to the front
   cover     [--runs 3] [--pictures 50] [--shots FOLDER] [--full] covers the screens, and checks what her pictures show and which keys get through, or with --full only that it covers an app in full screen
-  face      [--runs 3] [--film "QuickTime Player"]              her background right behind a real window, then behind another one, or her line over a full-screen film, filmed to find any flicker
+  face      [--runs 3] [--film "QuickTime Player"] [--others] [--beside] [--job] [--talk [film]]   her background right behind a real window, then behind another one, or her line over a full-screen film, filmed to find any flicker
   unlock    [--runs 5] [--asleep 2] [--app PATH] [--visits 1] [--stay locked] asks for the Mac's password, then locks this Mac and unlocks it as from the device
   tabs      [--app "Firefox,Safari"] [--count 3] [--only tabs|hanging]
                                                                 ways to open a page while a blank tab is in front, in each browser
@@ -181,6 +183,8 @@ do {
     case "remote": try await RemoteBench.run(options)
     case "cover": EndToEnd.start { try await CoverBench.run(options) }
     case "own-window": EndToEnd.start { try await OwnWindowBench.run(options) }
+    case "face" where !options.string("talking", "").isEmpty: FaceTalkBench.talk(options)
+    case "face" where !options.string("talk", "").isEmpty: EndToEnd.start { try await FaceTalkBench.run(options) }
     case "face": EndToEnd.start { try await FaceBench.run(options) }
     case "unlock": EndToEnd.start { try await UnlockBench.run(options) }
     case "fitting": try await FittingBench.run(options)
@@ -189,6 +193,7 @@ do {
     case "watch-traces": try await WatchTraceBench.run(options)
     case "ribbon": try RibbonBench.run(options)
     case "states": try StatesBench.run(options)
+    case "smooth": EndToEnd.start { try await SmoothBench.run(options) }
     case "menubar": try await MenuBarBench.run(options)
     case "echo":
         CueWindow.open { cue in

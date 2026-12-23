@@ -18,39 +18,28 @@ package final class Cover {
         }
     }
 
-    private var windows: [NSWindow] = [], screens: [String] = []
-    private var watchdog: Process?, toWatchdog: FileHandle?, beat: Task<Void, Never>?, awake: (any NSObjectProtocol)?
+    private var windows: [NSWindow] = []
+    private var watchdog: Process?, toWatchdog: FileHandle?, beat: Task<Void, Never>?
+    private let awake = KeepAwake("A device uses this Mac")
 
     private(set) var isUp = false
     package var guardEnded: () -> Void = {}
 
     package init() {}
 
-    package static func ground(_ accent: String) -> [Double] {
-        let shade = Accent(accent)
-        return [shade.red, shade.green, shade.blue].map { $0 * 0.55 }
-    }
-
-    var hasNewScreens: Bool { isUp && Self.layout != screens }
-
-    private static var layout: [String] { NSScreen.screens.map { "\($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] ?? 0) \($0.frame)" } }
-
     package func raise(_ look: Look, accent: String) throws {
         guard !isUp else { return }
         try startGuard()
         isUp = true
-        awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleDisplaySleepDisabled], reason: "A device uses this Mac")
+        awake.isOn = true
         fit(look, accent: accent)
     }
 
     func fit(_ look: Look, accent: String) {
         let before = windows
-        screens = Self.layout
         windows = NSScreen.screens.map { screen in
-            let window = NSPanel(floating: screen.frame.size)
-            window.level = NSWindow.Level(rawValue: Int(CGShieldingWindowLevel()))
-            (window.isOpaque, window.backgroundColor) = (true, .black)
-            window.setFrame(screen.frame, display: true)
+            let window = NSPanel(over: screen, .black)
+            window.isOpaque = true
             return window
         }
         wear(look, accent: accent)
@@ -59,15 +48,13 @@ package final class Cover {
     }
 
     func wear(_ look: Look, accent: String) {
-        let ground = Self.ground(accent)
-        for window in windows { window.contentView = NSHostingView(rootView: CoverView(look: look, ground: Color(.sRGB, red: ground[0], green: ground[1], blue: ground[2]))) }
+        for window in windows { window.contentView = NSHostingView(rootView: CoverView(look: look, ground: Color(nsColor: Backdrop.color(accent)))) }
     }
 
     package func lower() {
         windows.forEach { $0.close() }
         (windows, isUp) = ([], false)
-        awake.map(ProcessInfo.processInfo.endActivity)
-        awake = nil
+        awake.isOn = false
         beat?.cancel()
         watchdog?.terminationHandler = nil
         try? toWatchdog?.write(contentsOf: Data("d".utf8))

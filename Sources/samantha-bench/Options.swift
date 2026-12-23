@@ -49,6 +49,16 @@ func waitFor<T>(_ what: String, seconds: Int, _ find: () async -> T?) async thro
     throw BenchError("couldn't find \(what)")
 }
 
+@MainActor
+func until(seconds: Double = 3, every pause: Duration = .milliseconds(10), _ isSo: () async -> Bool) async -> Bool {
+    let end = ContinuousClock.now + .seconds(seconds)
+    while ContinuousClock.now < end {
+        if await isSo() { return true }
+        try? await Task.sleep(for: pause)
+    }
+    return await isSo()
+}
+
 func ms(_ time: Duration) -> String { String(format: "%.2f ms", time.milliseconds) }
 
 func spread(_ times: [Duration]) -> String { let sorted = times.sorted(); return "\(ms(sorted[sorted.count / 2])) typical, \(ms(sorted.last!)) worst" }

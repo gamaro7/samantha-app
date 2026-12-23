@@ -8,6 +8,9 @@ final class Preferences {
     struct Values: Codable, Equatable {
         var shortcut = Shortcut.Keys.controlOption
         var keepsMacAwake = true
+        var hasFace = true
+        var faceAfter = 5
+        var showsWork = true
         var hasChimes = true
         var everyoneAnswers = false
         var wakesByName = true

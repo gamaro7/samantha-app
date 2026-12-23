@@ -1,20 +1,23 @@
 import AppKit
 import SamanthaCore
+import SamanthaSpeech
 
 @MainActor
 public enum SamanthaApp {
     private static var delegate: AppDelegate?
 
-    public static func run() -> Never {
+    public static func run() -> Never { run(hearing: nil) { _ in } }
+
+    package static func run(hearing: AsyncStream<AudioEngine.Frame>?, _ started: @escaping (AppModel) -> Void) -> Never {
         let app = NSApplication.shared
-        delegate = AppDelegate()
+        delegate = AppDelegate(hearing, started)
         app.delegate = delegate
         app.setActivationPolicy(.accessory)
         app.run()
         exit(0)
     }
 
-    static func quit() { RunLoop.main.perform { MainActor.assumeIsolated { NSApp.terminate(nil) } } }
+    package static func quit() { RunLoop.main.perform { MainActor.assumeIsolated { NSApp.terminate(nil) } } }
 }
 
 @MainActor
@@ -24,6 +27,9 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     private var setup: SetupWindow?
     private var settings: SettingsWindow?
     private var history: HistoryWindow?
+    private let hearing: AsyncStream<AudioEngine.Frame>?, started: (AppModel) -> Void
+
+    init(_ hearing: AsyncStream<AudioEngine.Frame>?, _ started: @escaping (AppModel) -> Void) { (self.hearing, self.started) = (hearing, started) }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         guard let resources = Bundle.main.resourceURL,
@@ -36,7 +42,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
             alert.runModal()
             return NSApp.terminate(nil)
         }
-        let model = AppModel(store)
+        let model = AppModel(store, Preferences(), hearing: hearing)
         self.model = model
         let settings = SettingsWindow(model)
         self.settings = settings
@@ -57,11 +63,13 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
             model.openSetup = { setup.show() }
             setup.show()
         }
+        started(model)
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard let model, model.remote.visitor != nil else { return .terminateNow }
+        guard let model, model.remote.visitor != nil || model.face?.needsTime == true else { return .terminateNow }
         Task {
+            await model.face?.quit()
             await model.leaveRemote()
             sender.reply(toApplicationShouldTerminate: true)
         }

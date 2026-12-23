@@ -17,6 +17,8 @@ extension Action {
         }
     }
 
+    public var isArranging: Bool { if case .window(_, let place) = self { place != .front } else { false } }
+
     var changes: Bool {
         switch self {
         case .scroll, .glide, .copy, .window, .settings: false

@@ -143,7 +143,7 @@ private struct Stage {
         var commands: [InstantCommand] = []
         var used: [Usage] = []
         var moments: [String] = []
-        var conversationsEnded = 0
+        var conversationsEnded = 0, wishes: [FaceWish] = []
         var states: [Session.State] = [], questions: [String] = [], doing: [String] = []
         func add(_ update: Session.Update) {
             switch update {
@@ -156,6 +156,7 @@ private struct Stage {
             case .used(let usage): used.append(usage)
             case .happened(let moment): moments.append([moment.kind.rawValue, moment.text, moment.detail, moment.by.map { "by \($0)" }].compactMap(\.self).joined(separator: " "))
             case .conversationEnded: conversationsEnded += 1
+            case .face(let wish): wishes.append(wish)
             }
         }
         func add(_ command: InstantCommand) { commands.append(command) }
@@ -466,12 +467,52 @@ private struct Stage {
         #expect(await quick.mouth.attention == .asleep)
     }
 
-    @Test func whatFollowsWhatSheDidNeedsNoName() async {
+    @Test func faceToFaceComesAndGoesByVoiceWithoutTheAI() async {
+        let stage = Stage()
+        await stage.hear("Hey Samantha.")
+        await stage.hear("Samantha, show yourself.")
+        await stage.until("she comes up") { await stage.log.wishes == [.show] }
+        await stage.session.showsFace(true)
+        for phrase in ["Samantha, stop showing it.", "Samantha, hide."] { await stage.hear(phrase) }
+        await stage.until("both wishes") { await stage.log.wishes == [.show, .justHer, .hide] }
+        await stage.state(.listening)
+        #expect(await stage.script.asked.isEmpty)
+    }
+
+    @Test func aGoodbyeInFaceToFaceTurnsItBlackAndGoAwayDoesNot() async {
+        for (phrase, wish) in [("Goodbye, Samantha.", FaceWish.rest), ("Go away, Samantha.", .goAway)] {
+            let stage = Stage()
+            await stage.session.showsFace(true)
+            await stage.hear("Hey Samantha.")
+            await stage.hear(phrase)
+            await stage.state(.asleep)
+            await stage.until("the wish") { await stage.log.wishes == [wish] }
+        }
+        let stage = Stage()
+        await stage.hear("Hey Samantha.")
+        await stage.hear("Goodbye, Samantha.")
+        await stage.state(.asleep)
+        #expect(await stage.log.wishes.isEmpty)
+    }
+
+    @Test func faceToFaceNeedsNoNameLongAfterSheSpokeButGoAwayDoes() async {
+        let stage = Stage(["ignore"], waits: longAfter)
+        await stage.session.listen()
+        await stage.session.showsFace(true)
+        for phrase in ["Stop showing it.", "Show my screen.", "Show yourself."] { await stage.hear(phrase) }
+        await stage.until("the three wishes") { await stage.log.wishes == [.justHer, .hide, .show] }
+        #expect(await stage.script.asked.isEmpty)
+        await stage.hear("Go away.")
+        await stage.until("the AI is asked who that was for") { await stage.log.moments == ["overheard Go away."] }
+        #expect(await stage.log.wishes.count == 3)
+    }
+
+    @Test(arguments: ["Scroll down.", "Samantha, show yourself."]) func whatFollowsWhatSheDidNeedsNoName(_ said: String) async {
         let time = Mutex(ContinuousClock.now), stage = Stage(clock: { time.withLock { $0 } })
         await stage.hear("Hey Samantha.")
         time.withLock { $0 += .seconds(8) }
-        await stage.hear("Scroll down.")
-        await stage.until("she did it") { await stage.log.commands.count == 1 }
+        await stage.hear(said)
+        await stage.until("she did it") { await stage.log.commands.count + stage.log.wishes.count == 1 }
         await stage.state(.listening)
         time.withLock { $0 += .seconds(8) }
         await stage.hear("Bye.")
@@ -488,6 +529,26 @@ private struct Stage {
         await stage.hear("Bye.")
         await stage.until("she sleeps") { await stage.log.chimes == [.awake, .awake, .asleep] }
         #expect(await stage.script.asked.isEmpty)
+    }
+
+    @Test(arguments: [("Good night.", true, [FaceWish.rest]), ("Good night.", false, []), ("Go away.", true, [.goAway])])
+    func aGoodbyeTheAITakesAsHersSendsHerToSleep(_ said: String, _ isFaceUp: Bool, _ wishes: [FaceWish]) async {
+        let stage = Stage([#"say "Sleep well.""#], waits: longAfter)
+        await stage.session.listen()
+        await stage.session.showsFace(isFaceUp)
+        await stage.hear(said)
+        await stage.speakAll(1)
+        await stage.until("she sleeps") { await stage.log.chimes == [.asleep] }
+        #expect(await stage.log.wishes == wishes)
+        #expect(await stage.log.moments == ["you \(said)", "her Sleep well. by Samantha"])
+    }
+
+    @Test func hidingMeansSomethingElseWhenSheIsNotFaceToFace() async {
+        let stage = Stage([#"say "Hide what?""#])
+        await stage.hear("Hey Samantha.")
+        await stage.hear("Samantha, hide.")
+        await stage.until("the AI is asked") { await stage.script.asked.count == 1 }
+        #expect(await stage.log.wishes.isEmpty)
     }
 
     private var longAfter: Session.Waits {

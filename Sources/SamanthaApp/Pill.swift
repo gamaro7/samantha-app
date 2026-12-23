@@ -4,7 +4,7 @@ import SamanthaSession
 import SwiftUI
 
 package struct Pill: Equatable {
-    enum Button: String { case raiseLimit = "Raise limit", connect = "Connect", changeKey = "Change key", addCredit = "Add credit", aiSettings = "AI Settings", dismiss = "Dismiss", unmute = "Unmute", disconnect = "Disconnect", retry = "Try again", allow = "Allow", otherShortcut = "Choose another" }
+    package enum Button: String { case raiseLimit = "Raise limit", connect = "Connect", changeKey = "Change key", addCredit = "Add credit", aiSettings = "AI Settings", dismiss = "Dismiss", unmute = "Unmute", disconnect = "Disconnect", retry = "Try again", allow = "Allow", otherShortcut = "Choose another" }
 
     var form: Band.Form
     var text = LiveText()
@@ -17,7 +17,7 @@ package struct Pill: Equatable {
     var answerBy: Date?
     var isAloud = true
 
-    init(_ form: Band.Form, _ text: String, detail: String? = nil, button: Button? = nil, fraction: Double? = nil) {
+    package init(_ form: Band.Form, _ text: String, detail: String? = nil, button: Button? = nil, fraction: Double? = nil) {
         (self.form, self.text, self.detail, self.button, self.fraction) = (form, LiveText(final: text).withoutLastDot(), detail, button, fraction)
     }
 
@@ -77,6 +77,13 @@ package struct Pill: Equatable {
     @MainActor static var isPressedByHer: Bool { NSApp.currentEvent?.cgEvent?.getIntegerValueField(.eventSourceUserData) == OwnInput.mark }
 }
 
+extension LiveText {
+    var shown: Text {
+        let (sure, open) = (settled.joined(separator: " "), changing.joined(separator: " "))
+        return Text("\(Text(sure))\(Text(sure.isEmpty || open.isEmpty ? "" : " "))\(Text(open).foregroundStyle(.primary.opacity(0.5)))")
+    }
+}
+
 struct PillView: View {
     let pill: Pill
     let profile: Profile
@@ -129,8 +136,7 @@ struct PillView: View {
             if pill.text.isEmpty {
                 Text("Listening").foregroundStyle(.secondary)
             } else {
-                let settled = pill.text.settled.joined(separator: " "), changing = pill.text.changing.joined(separator: " ")
-                Text("\(Text(settled))\(Text(settled.isEmpty || changing.isEmpty ? "" : " "))\(Text(changing).foregroundStyle(.primary.opacity(0.5)))")
+                pill.text.shown
                     .lineLimit(5)
                     .truncationMode(.head)
                     .fixedSize(horizontal: false, vertical: true)

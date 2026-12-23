@@ -47,16 +47,28 @@ struct MovingWindow {
         throw BenchError("the window of \(name) didn't open")
     }
 
+    private func element() async throws -> (AXElement, CGRect) {
+        let frame = try await window().frame
+        guard let element = AXElement.app(app.processIdentifier).elements(kAXWindowsAttribute).first(where: { $0.frame == frame }) else { throw BenchError("\(name)'s window can't be found") }
+        return (element, frame)
+    }
+
+    func move(to point: CGPoint) async throws {
+        var point = point
+        guard let place = AXValueCreate(.cgPoint, &point) else { return }
+        try await element().0.set(kAXPositionAttribute, place)
+        try await Task.sleep(for: .seconds(1))
+    }
+
     func fillScreen() async throws {
-        let number = try await window(), windows = AXElement.app(app.processIdentifier).elements(kAXWindowsAttribute)
-        guard let element = windows.first(where: { $0.frame == number.frame }) else { throw BenchError("\(name)'s window can't be found") }
+        let (element, frame) = try await element()
         app.activate()
         try await Task.sleep(for: .milliseconds(500))
-        if knowsTime { EndToEnd.clickByHand(at: CGPoint(x: number.frame.midX, y: number.frame.midY)) } else { element.set("AXFullScreen", kCFBooleanTrue) }
+        if knowsTime { EndToEnd.clickByHand(at: CGPoint(x: frame.midX, y: frame.midY)) } else { element.fillScreen(true) }
         try await Task.sleep(for: .seconds(3))
     }
 
-    func isFilmFull(_ element: AXElement) -> Bool { !knowsTime || (element.value(kAXTitleAttribute) as? String)?.contains(Self.fullTitle) == true }
+    func isFilmFull(_ window: ShownWindow) -> Bool { !knowsTime || window.title?.contains(Self.fullTitle) == true }
 
     func moved(from old: Int, to new: Int) -> String { String(format: "%.1f", Double((new - old + Self.wrap) % Self.wrap) / (knowsTime ? 1_000 : 60)) }
 

@@ -121,6 +121,18 @@ package enum Pictures {
         return renderer.nsImage
     }
 
+    package static func faces(_ profile: Profile) -> [(name: String, picture: Data?)] {
+        let shown: [(String, Pill?, CGFloat?, Bool)] = [
+            ("waiting", nil, nil, false), ("listening", Pill(hearing: LiveText(settled: ["What’s", "on"], changing: ["tomorrow?"])), nil, false), ("speaking", Pill(.speaking, "Two meetings, then dinner with Amy at half past seven"), nil, false),
+            ("asking", Pill(asking: Question("Send this to Amy in Messages?", yes: "Send", no: "Don’t send")), nil, false), ("strip", Pill(.acting, "Opening your calendar"), 90, false), ("black", nil, nil, true),
+        ]
+        return shown.map { name, pill, strip, isBlack in
+            let scene = FaceScene()
+            (scene.strip, scene.isBlack, scene.ground) = (strip, isBlack, Color(nsColor: Backdrop.color(profile.accentColor)))
+            return (name, png(FaceView(scene, pill: { pill }).frame(width: 1_728, height: 1_117).background(scene.ground), scale: 1))
+        }
+    }
+
     package static func places(_ profile: Profile) -> Data? {
         let glass = Color.white.opacity(0.35)
         let screen = VStack(spacing: 10) {

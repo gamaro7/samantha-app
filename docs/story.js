@@ -42,8 +42,27 @@ whenSeen($('[data-scene^="type|"]'),async el=>{const pill=el.querySelector('.pil
  pill.style.visibility='hidden';mic.dataset.bar='thinking';await wait(1300);mic.dataset.bar='speaking';await wait(2600);
  input.value='';send.disabled=true;pill.style.visibility='';mic.dataset.bar='type'});
 
+const facing=$('.face .desk'),lines=[...facing.querySelectorAll('.her,.strip')],clock=facing.querySelector('time');
+const POINTER='<svg class="pointer" viewBox="0 0 22 30"><path d="M2 2v22l6-6 4 9 4-2-4-9h8Z" fill="#111" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+facing.insertAdjacentHTML('beforeend',POINTER);
+const line=(form,words='')=>lines.forEach(e=>{e.querySelector('canvas').dataset.l=form;e.querySelector('p').innerHTML=words});
+const view=(name,ms)=>{facing.dataset.v=name;return wait(ms)};
+const hear=async text=>{const words=text.split(' ');for(let i=1;i<=words.length;i++){const at=Math.max(0,i-2);line('listening',`${esc(words.slice(0,at).join(' '))} <span class="un">${esc(words.slice(at,i).join(' '))}</span>`);await wait(210)}
+ line('listening',esc(text));await wait(600)};
+const tell=async text=>{line('speaking',esc(text));await wait(900+text.length*46)};
+if(still.matches){facing.dataset.v='work';line('speaking','Two meetings, then dinner with Amy')}else facing.dataset.v='desk';
+whenSeen(facing,async el=>{const hand=el.querySelector('.pointer');
+ line('thinking');clock.textContent='14:20';await wait(1100);clock.textContent='14:25';await wait(700);await view('her',2200);
+ await hear('What’s on tomorrow?');line('thinking','Thinking');await wait(900);line('acting','Opening your calendar');await view('work',1500);
+ await tell('Two meetings, then dinner with Amy');line('thinking');await view('her',1300);
+ await hear('Play our film');line('acting','Playing it in full screen');await view('film',2200);line('thinking');await wait(1500);
+ await hear('Isn’t that moon lovely?');await tell('It is. Shh, this is the good part');line('thinking');await wait(1400);
+ await view('her',900);await hear('Good night, '+P[who].n);await view('black',1900);
+ await hand.animate([{opacity:1,transform:'translate(50cqw,34cqw)'},{opacity:1,transform:'translate(56cqw,28cqw)'}],{duration:450,easing:'ease-out',fill:'forwards'}).finished;
+ await view('desk',2200);hand.getAnimations().forEach(a=>a.cancel());line('thinking');await view('her',900)});
+
 const charge=$('[data-scene^="acting|"]');
-charge.insertAdjacentHTML('beforeend','<svg class="pointer" viewBox="0 0 22 30"><path d="M2 2v22l6-6 4 9 4-2-4-9h8Z" fill="#111" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg><span class="heard" hidden>“Continue”</span>');
+charge.insertAdjacentHTML('beforeend',POINTER+'<span class="heard" hidden>“Continue”</span>');
 whenSeen(charge,async el=>{const mic=el.querySelector('.mic canvas'),[acting,paused]=el.querySelectorAll('.glyphs>div'),hand=el.querySelector('.pointer'),heard=el.querySelector('.heard'),w=el.clientWidth,h=el.clientHeight;
  acting.classList.add('on');await wait(1000);
  await hand.animate([{opacity:0,transform:`translate(${w*.15}px,${h*.92}px)`},{opacity:1,transform:`translate(${w*.42}px,${h*.62}px)`}],{duration:900,easing:'ease-out',fill:'forwards'}).finished;

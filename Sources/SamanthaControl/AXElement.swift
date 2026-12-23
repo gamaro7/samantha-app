@@ -187,6 +187,24 @@ public struct AXElement: @unchecked Sendable, Hashable {
         answer { AXUIElementSetAttributeValue(raw, attribute as CFString, value) }
     }
 
+    private static let fullScreen = "AXFullScreen"
+    var fillsScreen: Bool { bool(Self.fullScreen) == true }
+
+    @discardableResult
+    public func fillScreen(_ isOn: Bool) -> AXError { set(Self.fullScreen, isOn ? kCFBooleanTrue : kCFBooleanFalse) }
+
+    @discardableResult
+    func move(to origin: CGPoint) -> AXError {
+        var origin = origin
+        return set(kAXPositionAttribute, AXValueCreate(.cgPoint, &origin)!)
+    }
+
+    @discardableResult
+    func resize(to size: CGSize) -> AXError {
+        var size = size
+        return set(kAXSizeAttribute, AXValueCreate(.cgSize, &size)!)
+    }
+
     @discardableResult
     public func perform(_ action: String) -> AXError { answer { AXUIElementPerformAction(raw, action as CFString) } }
 

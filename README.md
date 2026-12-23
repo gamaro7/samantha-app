@@ -33,6 +33,7 @@ Named after the voice in Spike Jonze's film *Her*. A free, open-source alternati
 - [Install](#install)
 - [Setup](#setup)
 - [Talking to her](#talking-to-her)
+- [Face to Face](#face-to-face)
 - [Instant commands](#instant-commands)
 - [Asking for tasks](#asking-for-tasks)
 - [She asks first](#she-asks-first)
@@ -57,6 +58,7 @@ Named after the voice in Spike Jonze's film *Her*. A free, open-source alternati
 - **She asks first.** Deleting, paying and other risky steps wait for your yes.
 - **She remembers and learns.** Past conversations, your history, and how you like things done.
 - **Out of your way.** An icon in the menu bar, or a pill, a small bar on the screen, in six places and two sizes.
+- **Face to Face.** Leave your Mac alone and she fills the screen, still listening, talking and working.
 - **Three characters.** Samantha, Jarvis and Alfred, or your own.
 - **From another device.** Write or talk to her from the browser of your phone, tablet or another computer, with nothing to install.
 
@@ -161,6 +163,28 @@ After a change it shows “I'll be here” in its new place. Clicks go through i
 <p align="center">
   <img src="docs/images/states.webp" width="100%" alt="Her states. Asleep turns to Listening when you say “Hey Samantha” or press Control Option Space, and back to Asleep on “Goodbye” or after a quiet spell. In Listening an instant command happens at once. When you pause she is Thinking: an answer goes to Speaking, a task to Acting. While Acting, something risky makes her ask you, and your yes lets her go on. Using the mouse or keys pauses her until you say Continue. When the task is done she speaks, then listens again.">
 </p>
+
+## Face to Face
+
+Leave your Mac alone for five minutes and she fills the screen: her line, her words and yours, on the character's colour. She still listens, talks and works. Touch the mouse or a key and your screen is back. It isn't a lock, so anyone at the Mac can use it.
+
+<p align="center">
+  <img src="docs/images/face.webp" width="640" alt="The Mac's screen in dark red, with the Calendar window in the middle and her line below it, saying Two meetings, then dinner with Amy">
+</p>
+
+- **Her work.** You see the real window she is working in, one at a time. Quick things show only her line. Ask to see something, and it stays until you ask for something else. Each window then gets its own place and size back.
+- **Films play on.** One in full screen stays there, with her line in a strip below, so you can talk to her as you watch.
+- **Never shown:** password managers, and the apps she never looks at.
+
+| Say | What happens |
+|---|---|
+| “Show yourself”, “face to face” | She comes up now |
+| “Show my screen”, “hide” | Your screen is back, and she keeps listening |
+| “Stop showing it” | Hides the window until she is done |
+| “Go away” | Your screen is back, and she sleeps |
+| “Good night”, or any goodbye | The screen goes black. “Hey Samantha” brings her back |
+
+She asks aloud, and you answer aloud. What needs a click, you answer at the Mac. Choose when she comes up, or turn it off, in [Settings](#settings), **General**.
 
 ## Instant commands
 
@@ -434,6 +458,9 @@ The first choice listed is the one she starts with.
 | | **Open at login** | Off or on. Starts her again after you restart the Mac |
 | | **Keep this Mac awake** | On or off. While she runs, the Mac doesn't sleep, turn off its display or lock by itself, also on battery. Once you lock it, only the display turns off. Closing the lid or choosing Sleep can still put it to sleep |
 | | **Chimes** | On or off. Sounds when she wakes, sleeps, asks or is stopped |
+| | **Face to Face** | On or off. She fills the screen when you leave the Mac, as in [Face to Face](#face-to-face) |
+| | **Comes up after** | 5 minutes, 1 minute, 10 to 30 minutes in steps of 5, or 1 to 5 hours |
+| | **Show the work** | On or off. When off, you see her instead of the window she works in |
 | | **Menu bar only** | On or off. When off, [her pill](#her-pill) floats on the screen |
 | | **Position** | Where her pill sits: Top center, Top left, Top right, Bottom left, Bottom center or Bottom right |
 | | **Size** | How big her pill is: Large or Small |

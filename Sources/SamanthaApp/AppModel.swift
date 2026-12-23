@@ -47,8 +47,8 @@ package final class AppModel {
     private(set) var store: ProfileStore
     var profiles: [Profile] { store.profiles }
     @ObservationIgnored private let known: Known
-    private(set) var status: Session.Status {
-        didSet { if status.profile.accentColor != oldValue.profile.accentColor { dressCover() } }
+    package private(set) var status: Session.Status {
+        didSet { if status.profile.accentColor != oldValue.profile.accentColor { dressCover(); face?.dress(status.profile.accentColor) } }
     }
     package var problem: Problem?
     private(set) var isTyping = false
@@ -59,7 +59,7 @@ package final class AppModel {
     var isMenuOpen = false
     private var isSlow = false
     var trial: WakeTrial?
-    var isReady: Bool { parts != nil }
+    package var isReady: Bool { parts != nil }
     private(set) var allowed: Set<Permission> = []
     var missing: Permission? { Permission.allCases.first { !allowed.contains($0) } }
     var canHear: Bool { missing == nil && problem != .noMicrophone }
@@ -67,6 +67,7 @@ package final class AppModel {
 
     @ObservationIgnored let meter = Meter()
     @ObservationIgnored private let audio = AudioEngine()
+    @ObservationIgnored private let heard: AsyncStream<AudioEngine.Frame>
     private var parts: Parts?
     @ObservationIgnored private var isPreparing = false
     @ObservationIgnored private var microphoneName: String?
@@ -102,11 +103,13 @@ package final class AppModel {
     @ObservationIgnored private var keys: Shortcut?
     @ObservationIgnored private let keepAwake = KeepAwake("Keep this Mac awake")
     @ObservationIgnored let login = OpenAtLogin()
+    @ObservationIgnored package private(set) var face: FaceKeeper?
+    @ObservationIgnored private var layout = Backdrop.layout
 
     package convenience init(_ store: ProfileStore) { self.init(store, Preferences()) }
 
-    init(_ store: ProfileStore, _ preferences: Preferences) {
-        (self.store, self.preferences) = (store, preferences)
+    init(_ store: ProfileStore, _ preferences: Preferences, hearing: AsyncStream<AudioEngine.Frame>? = nil) {
+        (self.store, self.preferences, heard) = (store, preferences, hearing ?? audio.frames)
         known = Known(store.profiles)
         let saved = UserDefaults.standard.string(forKey: "profile") ?? ProfileStore.standard
         status = Session.Status(profile: store[saved] ?? store.profiles[0])
@@ -173,7 +176,10 @@ package final class AppModel {
     private func wireRemote() {
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self, self.cover.hasNewScreens else { return }
+                guard let self, self.layout != Backdrop.layout else { return }
+                self.layout = Backdrop.layout
+                self.leaveFace()
+                guard self.cover.isUp else { return }
                 self.cover.fit(self.preferences.values.coverLook, accent: self.status.profile.accentColor)
                 if !ScreenLock.isLocked { self.leaveCover("A display changed at this Mac, so it locked.") }
             }
@@ -218,6 +224,7 @@ package final class AppModel {
 
     private func covers(_ on: Bool) {
         uncovering?.cancel()
+        leaveFace()
         guard on else {
             uncovering = Task { await uncover() }
             return
@@ -264,6 +271,26 @@ package final class AppModel {
 
     private func dressCover() { cover.wear(preferences.values.coverLook, accent: status.profile.accentColor) }
 
+    private func startFace(_ session: Session, _ computer: Computer) -> FaceKeeper {
+        let screen = FaceToFace(status.profile.accentColor) { [weak self, meter] scene in FaceView(scene, pill: { self?.pill }, level: { meter.level }) }
+        let face = FaceKeeper(screen, { [preferences] in
+            let values = preferences.values
+            return FaceKeeper.Choices(isOn: values.hasFace, after: Double(60 * values.faceAfter), showsWork: values.showsWork, neverSeen: values.rules.neverSeen)
+        }, isAllowed: { [weak self] in
+            guard let self else { return false }
+            return missing == nil && !isSettingUp && !isTyping && !isPhoneInCharge && !cover.isUp && !ScreenLock.isLocked
+        })
+        face.hold = { [weak self] on in
+            self?.monitor?.isFaceUp = on
+            return self?.monitor?.isHolding == true
+        }
+        face.tell = { on in Task { await session.showsFace(on) } }
+        face.forget = { await computer.forget() }
+        return face
+    }
+
+    private func leaveFace() { Task { await face?.leave() } }
+
     private func leaveCover(_ why: String) {
         guard cover.isUp else { return }
         log.notice("\(why, privacy: .public)")
@@ -289,6 +316,7 @@ package final class AppModel {
             monitor?.hers = new.shortcut.press
         }
         if new.coverLook != old.coverLook { dressCover() }
+        if old.hasFace, !new.hasFace { leaveFace() }
         remote.refreshSettings()
         if (new.pillPlace, new.pillSize, new.isMenuBarOnly) != (old.pillPlace, old.pillSize, old.isMenuBarOnly) { show(Pill(.speaking, "I’ll be here"), for: .seconds(3)) }
         guard let parts else { return }
@@ -360,9 +388,10 @@ package final class AppModel {
             draw: { [weak self] marks in await self?.show(marks) }, acts: { [weak self] spot, asks in await self?.remote.acts(at: spot, asks: asks) },
             showSettings: { [weak self] pane in await self?.show(pane) })
         await computer.use(preferences.values.rules)
+        let hands = GuardedHands(computer: computer, missing: { [weak self] in await self?.askForMissing() }, face: { [weak self] in await self?.face })
         let session = Session(
             profiles: profiles, active: status.profile, habits: preferences.habits(profiles), brain: ai.brain, voice: speaker, ears: listener,
-            hands: GuardedHands(computer: computer, missing: { [weak self] in await self?.askForMissing() }),
+            hands: hands,
             history: history, lessons: lessons, mayAsk: { [weak self] in await self?.spent.isLimitReached != true })
         parts = Parts(session: session, listener: listener, speaker: speaker, route: route, voice: voice, computer: computer)
         ai.changed = { Task { await session.changedAI() } }
@@ -371,11 +400,14 @@ package final class AppModel {
                 switch event {
                 case .stop: await session.stop()
                 case .takeover: await session.userTookOver()
-                case .touched: self?.leaveCover("Someone touched this Mac, so it locked.")
+                case .touched:
+                    self?.leaveFace()
+                    self?.leaveCover("Someone touched this Mac, so it locked.")
                 }
             }
         }
         monitor?.hers = preferences.values.shortcut.press
+        face = startFace(session, computer)
         remote.followReadiness()
 
         await useMemories()
@@ -405,8 +437,8 @@ package final class AppModel {
             }
         }
         Task.detached { for await event in speaker.events { await session.voice(event) } }
-        Task.detached(priority: .high) { [audio, meter, phoneEars] in
-            for await frame in audio.frames {
+        Task.detached(priority: .high) { [heard, meter, phoneEars] in
+            for await frame in heard {
                 meter.add(Double(frame.level))
                 if phoneEars.place == .mac { try? await listener.hear(frame) }
             }
@@ -430,6 +462,7 @@ package final class AppModel {
             remote.record(moment)
             pastChanged += 1
         case .conversationEnded: Task { await settle() }
+        case .face(let wish): Task { await face?.wish(wish) }
         case .status(let new):
             let old = status
             status = new
@@ -446,6 +479,7 @@ package final class AppModel {
             }
             monitor?.isWorking = new.isWorking && new.state != .needsYou && Computer.isAllowed
             monitor?.isBusy = [.thinking, .acting, .speaking].contains(new.state) && Computer.isAllowed
+            if let face { Task { await face.follow(new) } }
             guard new.state != old.state else { return }
             slowTimer?.cancel()
             isSlow = false
@@ -672,7 +706,7 @@ package final class AppModel {
             if preferences.values.isRemoteOn { remote.start() }
             throw error
         }
-        NSApp.terminate(nil)
+        SamanthaApp.quit()
     }
 
     func leaveRemote() async {
@@ -690,6 +724,7 @@ package final class AppModel {
     func screenLocked() {
         keepAwake.keepsDisplayOn = false
         remote.followLock()
+        leaveFace()
         type(nil)
         sleep(because: .screenLocked)
     }
@@ -826,6 +861,7 @@ extension Session.Chime {
 struct GuardedHands: Hands {
     let computer: Computer
     let missing: @Sendable () async -> Permission?
+    let face: @Sendable () async -> FaceKeeper?
 
     private func refusal() async -> String? { await missing().map { "Allow \($0.rawValue) in System Settings first." } }
 
@@ -833,20 +869,31 @@ struct GuardedHands: Hands {
     func settle() async -> String? { await computer.settle() }
     func look() async throws -> Snapshot {
         if let refusal = await refusal() { throw Problem(refusal) }
+        await face()?.beforeLooking()
         return try await computer.lookAhead()
     }
     func prepare() async { await computer.prepare() }
     func answer() async -> AssistantAnswer? { await computer.answer() }
     func photograph(longEdge: Int) async throws -> Photograph {
         if let refusal = await refusal() { throw Problem(refusal) }
+        await face()?.beforeLooking()
         return try await computer.photograph(longEdge: longEdge)
     }
     func perform(_ command: InstantCommand, for request: UserRequest) async -> ActionOutcome {
         if let refusal = await refusal() { return .problem(refusal) }
-        return await computer.perform(command, for: request)
+        return await seen(request, isArranging: command.isArranging) { await computer.perform(command, for: request) }
     }
     func perform(_ action: Action, for request: UserRequest) async -> ActionOutcome {
         if let refusal = await refusal() { return .problem(refusal) }
-        return await computer.perform(action, for: request)
+        return await seen(request, isArranging: action.isArranging) { await computer.perform(action, for: request) }
+    }
+
+    private func seen(_ request: UserRequest, isArranging: Bool, _ act: () async -> ActionOutcome) async -> ActionOutcome {
+        await face()?.beforeActing(for: request, isArranging: isArranging)
+        let outcome = await act()
+        var hasWorked = true
+        if case .problem = outcome { hasWorked = false }
+        await face()?.acted(for: request, hasWorked: hasWorked)
+        return outcome
     }
 }

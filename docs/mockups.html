@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Samantha app mockups</title>
-<meta name="description" content="Every screen of Samantha, a voice assistant for the Mac: her menu bar icon in each state, setup, settings, pairing, the menu and History.">
+<meta name="description" content="Every screen of Samantha, a voice assistant for the Mac: her menu bar icon in each state, Face to Face, setup, settings, pairing, the menu and History.">
 <link rel="icon" href="favicon.png">
 <link rel="apple-touch-icon" href="touch-icon.png">
 <link rel="stylesheet" href="site.css">
@@ -69,6 +69,11 @@
 </div></section>
 
 <section class="band" style="padding-top:0"><div class="in">
+<h2>Face to Face</h2>
+<p class="lead">She fills the screen when nobody has touched the Mac for a while. The window she works in shows in the middle, a film in full screen keeps playing above her line, and after a goodbye it’s black. The mouse or a key brings the user’s screen back.</p>
+<div class="faces face" id="faces" aria-hidden="true"></div>
+</div></section>
+<section class="band" style="padding-top:0"><div class="in">
 <h2>One line, eight shapes</h2>
 <p class="lead">In the pill, her line is white on the profile’s colour, like the icon, in light and dark. Each state has its own shape, so colour is never the only clue. With Reduce Motion on, the shapes hold still, as they would in a photo.</p>
 <div class="lines" id="lines"></div>
@@ -126,7 +131,7 @@
 </div></section>
 
 <section class="band" style="padding-top:0"><div class="in">
-<h2 id="yourdevice">Your device</h2>
+<h2>Your device</h2>
 <p class="lead">Turning Remote on asks for Touch ID or the Mac’s password, and then for the password that will unlock this Mac from the device. A code pairs a device, once the same number shows on both. These cards show in setup and in Settings, Remote.</p>
 <div class="two">
 <div class="win"><header><div class="lights"><i></i><i></i><i></i></div><span class="ttl">Settings, Remote</span></header><div class="body"><div class="group"><div style="display:grid;gap:10px;justify-content:stretch">
@@ -212,7 +217,7 @@ function drawMenu(){const p=P[who],s=S[state],it=(t,k='',off)=>`<div${off?' clas
   +(s.broken?it('Try again'):s.missing?it(`Allow ${s.missing}…`):it(mic(s),'',1))+'<hr>'
   +(s.awake?it('Go to sleep'):'')+it(s.muted?'Unmute':'Mute','⌘M')+it('Type a request…','⌘T',s.notReady||s.broken)
   +`<div class="h"><span>Profile</span><span>›</span><div class="menu sm">${Object.values(P).map(x=>`<div><span><b class="ck">${x===p?'✓':''}</b>${x.n}</span></div>`).join('')}</div></div><hr>`
-  +it('History…','⌘Y')+it('Settings…','⌘,')+it('Help')+(flags.update?it('Version 1.7.0 is available…'):'')+it('Quit','⌘Q');
+  +it('History…','⌘Y')+it('Settings…','⌘,')+it('Help')+(flags.update?it('Version 1.8.0 is available…'):'')+it('Quit','⌘Q');
  $$('#menuflags button').forEach(e=>e.setAttribute('aria-pressed',flags[e.dataset.f]))}
 
 const NAV={General:'gear',Profiles:'people',Voice:'wave',AI:'spark',Control:'cursor',Remote:'phone',Learned:'bulb',Permissions:'lockshield',Privacy:'hand',Help:'question'};
@@ -249,6 +254,8 @@ $('#who').innerHTML=Object.entries(P).map(([k,p])=>`<button data-v="${k}">${dot(
 $('#pickwho').innerHTML=whoCards();
 $('#states').innerHTML=Object.entries(S).map(([k,s])=>`<button data-v="${k}">${s.l}</button>`).join('');
 $('#lines').innerHTML=shapes();
+const FACES=[['her','thinking','','Waiting, with nobody at the Mac'],['her','listening','What’s on <span class="un">tomorrow?</span>','Listening'],['work','speaking','Two meetings, then dinner with Amy','The window she works in, or one that was asked for'],['film','thinking','','A film in full screen, with her line in a strip below it'],['her','needs','Send this to Amy in Messages?<br><small>Say yes or no</small>','A question, answered by voice'],['black','thinking','','After a goodbye. Her name brings her back']];
+$('#faces').innerHTML=FACES.map(([view,form,words,about])=>`<div>${faceDesk(view,form,words)}<p>${about}</p></div>`).join('');
 $$('[data-places]').forEach(e=>{e.innerHTML=places(e.dataset.places)});
 $('#icons').innerHTML=Object.keys(S).map(k=>`<div><div class="plate"><div class="menubar"><span class="mic">${icon(k)}</span>${BATTERY}<span>14:20</span></div>${icon(k)}</div><b>${S[k].l}</b><p>${ICONS[k]}</p></div>`).join('');
 $('#perms').innerHTML=setupPermissions();

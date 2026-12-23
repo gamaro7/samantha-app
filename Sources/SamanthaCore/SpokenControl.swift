@@ -1,9 +1,21 @@
+public enum FaceWish: Sendable {
+    case show, hide, justHer, goAway, rest
+
+    private static let seeing = ["show", "open", "play", "watch", "let me see", "bring up", "pull up", "put on", "take me to", "go to"]
+
+    public static func asksToSee(_ said: String) -> Bool {
+        let words = " " + Words.normalized(said).joined(separator: " ") + " "
+        return seeing.contains { words.contains(" \($0) ") }
+    }
+}
+
 public enum SpokenControl: Equatable, Sendable {
     case stop
     case skip
     case sleep
     case carryOn
     case switchTo(String)
+    case face(FaceWish)
 
     public static func parse(_ text: String, active: Profile, all: [Profile]) -> SpokenControl? {
         let wake = WakePhrase(active)
@@ -67,6 +79,10 @@ public enum SpokenControl: Equatable, Sendable {
             (.stop, stopping),
             (.skip, ["skip", "skip that", "skip this", "skip it", "skip here", "skib", "skep", "scape"]),
             (.carryOn, goingOn),
+            (.face(.show), ["show yourself", "show your face", "face to face", "let me see you"]),
+            (.face(.hide), ["show my screen", "show me my screen", "hide", "hide yourself"]),
+            (.face(.justHer), ["stop showing it", "stop showing that", "stop showing this", "stop showing me that", "stop showing me this", "hide the window"]),
+            (.face(.goAway), ["go away"]),
         ]
         return Dictionary(uniqueKeysWithValues: groups.flatMap { control, phrases in phrases.map { ($0, control) } })
     }()

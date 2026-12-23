@@ -232,7 +232,7 @@ public actor Computer: Hands {
     static func neverLooked(_ app: App) -> Problem { Problem("\(app.name) is an app I never look at.") }
 
     func isNeverSeen(_ app: App) -> Bool {
-        ScreenCapture.passwordManagers.union(gate.rules.neverSeen).contains { ScreenCapture.belongs(app.bundle, to: $0) }
+        ScreenCapture.isSecret(app.bundle, gate.rules.neverSeen)
     }
 
     @discardableResult
@@ -242,6 +242,11 @@ public actor Computer: Hands {
     }
 
     public func lookAhead() async throws -> Snapshot { try await look(within: .milliseconds(1_200)) }
+
+    public func forget() {
+        early?.reading.cancel()
+        (early, picture) = (nil, nil)
+    }
 
     public func prepare() async {
         guard Self.isAllowed, let app = await Desktop.front, !isNeverSeen(app), !hasNumbers else { return }
@@ -1177,11 +1182,9 @@ public actor Computer: Hands {
         case .right: CGRect(x: area.midX.rounded(), y: area.minY, width: (area.width / 2).rounded(), height: area.height)
         default: area
         }
-        var origin = frame.origin, size = frame.size
-        guard let position = AXValueCreate(.cgPoint, &origin), let extent = AXValueCreate(.cgSize, &size) else { return }
-        window.set(kAXSizeAttribute, extent)
-        guard window.set(kAXPositionAttribute, position) == .success else { throw Problem("This window can't be moved.") }
-        window.set(kAXSizeAttribute, extent)
+        window.resize(to: frame.size)
+        guard window.move(to: frame.origin) == .success else { throw Problem("This window can't be moved.") }
+        window.resize(to: frame.size)
     }
 }
 

@@ -50,6 +50,9 @@ bench-app:
 	cp "$$(swift build -c $(CONFIG) --show-bin-path)/samantha-bench" $(BENCH)/Contents/MacOS/samantha-bench
 	cp "$$(swift build -c $(CONFIG) --show-bin-path)/samantha-guard" $(BENCH)/Contents/MacOS/samantha-guard
 	codesign --force --options runtime --sign "$(SIGN_ID)" $(BENCH)/Contents/MacOS/samantha-guard
+	swift build -c $(CONFIG) --product samantha-voice
+	cp "$$(swift build -c $(CONFIG) --show-bin-path)/samantha-voice" $(BENCH)/Contents/MacOS/samantha-voice
+	codesign --force --options runtime --sign "$(SIGN_ID)" $(BENCH)/Contents/MacOS/samantha-voice
 	cp Support/Bench-Info.plist $(BENCH)/Contents/Info.plist
 	cp Profiles/*.json $(BENCH)/Contents/Resources/Profiles/
 	codesign --force --sign "$(SIGN_ID)" $(BENCH)

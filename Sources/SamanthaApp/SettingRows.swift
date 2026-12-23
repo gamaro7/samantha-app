@@ -11,8 +11,14 @@ extension PhoneSetting {
     static let paces = [(false, "Normal"), (true, "Slow")]
     static let thinking = [(false, "Fast"), (true, "Smart")]
     static let histories = [(7, "A week"), (30, "A month"), (365, "A year"), (0, "Off")]
-    static let awake = [1, 5, 30].map { ($0, $0 == 1 ? "1 minute" : "\($0) minutes") }
+    static let awake = [1, 5, 30].map { ($0, minutes($0)) }
+    static let faceAfter = ([1] + Array(stride(from: 5, through: 30, by: 5)) + (1...5).map { $0 * 60 }).map { ($0, minutes($0)) }
     static let anyApp = "Any app", namedApp = "The app you name", noLimit = "Off"
+
+    private static func minutes(_ count: Int) -> String {
+        let (number, unit) = count < 60 ? (count, "minute") : (count / 60, "hour")
+        return "\(number) \(unit)\(number == 1 ? "" : "s")"
+    }
 
     static func onOff(_ isOn: Bool) -> String { isOn ? "On" : "Off" }
 
@@ -36,6 +42,19 @@ extension PhoneSetting {
 
     static func keepAwake(_ isOn: Bool, _ she: String) -> Self {
         Self(.general, "Keep this Mac awake", note: "While \(she) runs, it doesn’t sleep, turn off its display or lock by itself, also on battery", .toggle, value: onOff(isOn))
+    }
+
+    static func faceToFace(_ isOn: Bool, _ profile: Profile) -> Self {
+        Self(.general, "Face to Face", note: "When you leave this Mac, \(profile.name) fills the screen. \(profile.pronouns.subject.capitalized) still listens, talks and works. Touch the mouse or a key to get your screen back",
+            .toggle, value: onOff(isOn))
+    }
+
+    static func comesUpAfter(_ values: Preferences.Values) -> Self {
+        Self(.general, "Comes up after", note: "Without anyone touching this Mac", .choice, value: name(of: values.faceAfter, in: faceAfter), options: faceAfter.map(\.1), isDisabled: !values.hasFace)
+    }
+
+    static func showTheWork(_ values: Preferences.Values, _ profile: Profile) -> Self {
+        Self(.general, "Show the work", note: "The window \(profile.name) is working in, live. Off shows \(profile.pronouns.object) instead", .toggle, value: onOff(values.showsWork), isDisabled: !values.hasFace)
     }
 
     static func chimes(_ isOn: Bool, _ she: String) -> Self { Self(.general, "Chimes", note: "When \(she) wakes, sleeps, asks or is stopped", .toggle, value: onOff(isOn)) }
@@ -193,7 +212,9 @@ extension AppModel {
         let general = [
             row(.shortcut(values.shortcut, isTaken: problem == .shortcutTaken), \.shortcut, Shortcut.Keys.allCases.map { ($0, $0.name) }),
             SettingRow(.openAtLogin(login.isOn)) { [login] in await login.set($0 == "On") },
-            row(.keepAwake(values.keepsMacAwake, she), \.keepsMacAwake), row(.chimes(values.hasChimes, she), \.hasChimes), row(.menuBarOnly(values.isMenuBarOnly), \.isMenuBarOnly),
+            row(.keepAwake(values.keepsMacAwake, she), \.keepsMacAwake), row(.chimes(values.hasChimes, she), \.hasChimes),
+            row(.faceToFace(values.hasFace, profile), \.hasFace), row(.comesUpAfter(values), \.faceAfter, PhoneSetting.faceAfter), row(.showTheWork(values, profile), \.showsWork),
+            row(.menuBarOnly(values.isMenuBarOnly), \.isMenuBarOnly),
             row(.position(values, she), \.pillPlace, PillPlace.allCases.map { ($0, $0.name) }), row(.size(values), \.pillSize, PillSize.allCases.map { ($0, $0.name) }),
             SettingRow(PhoneSetting(.general, "Version", .info, value: Updates.current)),
         ]

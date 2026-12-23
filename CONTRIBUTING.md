@@ -25,7 +25,7 @@ Commit with your GitHub noreply address. The scan refuses any other.
 | Folder | What it holds |
 |---|---|
 | `Sources/Samantha` | The app's launcher, which starts `SamanthaApp` |
-| `Sources/SamanthaApp` | The menu bar and its moving icon, the pill, setup, Settings and History |
+| `Sources/SamanthaApp` | The menu bar and its moving icon, the pill, Face to Face, setup, Settings and History |
 | `Sources/SamanthaCore` | Commands, the safety gate, profiles and the rules for what she may do |
 | `Sources/SamanthaSpeech` | Listening with Parakeet, speaking with Kokoro, the audio engine and the model downloads |
 | `Sources/samantha-voice` | The small helper her voice runs in |
@@ -54,6 +54,7 @@ Commit with your GitHub noreply address. The scan refuses any other.
 - **Acting.** Every action, including instant commands, passes `SafetyGate` before it happens. Clicks and keys reach the app through macOS, as if you made them. Her own input is marked, so she can tell it from yours.
 - **Waiting.** After a step she watches the window until it has changed and settled, for up to 10 seconds, before the next one. The AI is told when nothing changed, or when something is still loading.
 - **Showing.** Every state has a shape, drawn twice: for the pill in `Band` and `Ribbon`, and for the size of a menu bar icon in `MenuBarIcon`. A new state needs both. The icon is what people see from the start, and `Pill.mustShow` decides what drops out of it. The pill shows everything, once **Menu bar only** is turned off.
+- **Face to Face.** `FaceKeeper` decides when she comes up and which window shows. `FaceToFace` draws her background and puts each window back. Every look at a window runs off the main thread, so her line and the fades never wait for an app.
 - **Speaking.** Kokoro speaks each sentence as soon as the AI writes it, in a separate helper process, `samantha-voice`, so a problem with the voice can't take the app down. If the helper stops, the app starts it again. A sentence that fails before it is heard gets a second try, and then she shows the error.
 - **Remote.** The device's page and the helper find each other through public trackers, with offers sealed by a key only they have, then talk over a direct WebRTC link. `Visits` decides everything the Mac answers: who may sign in, what a device may ask and when a visit ends. A request from the device passes `SafetyGate` like any other, marked as from the device. While a device uses the Mac, `Cover` hides the screens and `InputMonitor` holds back the keyboard and mouse.
 - **Files.** The speech models are pinned by commit and checked by SHA-256 as they download, into `~/Library/Application Support/Samantha/Models`. History, notes, what she learned and your own profiles live beside them in `~/Library/Application Support/Samantha`. Core ML keeps compiled models in `~/Library/Caches`, under the app's bundle identifier and the helper's name. **Delete my data** removes all of it.

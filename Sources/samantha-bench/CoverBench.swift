@@ -65,7 +65,7 @@ enum CoverBench {
             for look in Cover.Look.allCases {
                 try await fixture.front()
                 let reference = try await Pixels(jpeg: ScreenCapture.picture(hidden: [], longEdge: 320))
-                let color = look == .black ? [0.0, 0, 0] : Cover.ground(accent)
+                let color = look == .black ? [0.0, 0, 0] : Backdrop.shade(accent)
                 let before = reference.share(near: color, within: 0.08)
                 touches = 0
                 try cover.raise(look, accent: accent)

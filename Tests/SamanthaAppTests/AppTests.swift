@@ -43,12 +43,22 @@ private let builtIn = BuiltInProfiles.folder
             changed.insert(shown.label)
         }
     }
-    #expect(changed.isSuperset(of: ["Shortcut", "Keep this Mac awake", "Chimes", "Menu bar only", "Position", "Size", "Profile", "Wake phrase", "Stay awake for", "Daily limit"]))
+    #expect(changed.isSuperset(of: ["Shortcut", "Face to Face", "Comes up after", "Show the work", "Keep this Mac awake", "Chimes", "Menu bar only", "Position", "Size", "Profile", "Wake phrase", "Stay awake for", "Daily limit"]))
     #expect(changed.isSuperset(of: ["Ask before", "Work in", "Pace", "Write messages in", "Terminal commands", "Cover", "Keep history", "Remember past conversations"]))
     let never = "Control/Apps she never looks at"
     #expect(try await row(never).shown.options == ["Notes", "Safari"])
     _ = try await row(never).set?("Safari")
     #expect(preferences.values.rules.neverSeen == ["com.apple.Notes"])
+}
+
+@MainActor @Test func theIconDrawsForHoursWithoutGettingDeeper() {
+    let brush = IconBrush(), drawn = Mutex(0)
+    brush.move {
+        drawn.withLock { $0 += 1 }
+        return nil
+    }
+    for _ in 0..<200_000 { brush.draw() }
+    #expect(drawn.withLock { $0 } > 200_000)
 }
 
 @MainActor @Test func aDeviceEditsAProfileAndIsToldWhatIsWrong() throws {
@@ -117,16 +127,6 @@ private let builtIn = BuiltInProfiles.folder
     }
 
     @Test(arguments: ["", "[]", "nonsense"]) func damaged(_ text: String) { #expect(read(text) == nil) }
-}
-
-@MainActor @Test func theIconDrawsForHoursWithoutGettingDeeper() {
-    let brush = IconBrush(), drawn = Mutex(0)
-    brush.move {
-        drawn.withLock { $0 += 1 }
-        return nil
-    }
-    for _ in 0..<200_000 { brush.draw() }
-    #expect(drawn.withLock { $0 } > 200_000)
 }
 
 @MainActor @Test func previewsStandStillUntilTheirWindowShows() async throws {
@@ -256,6 +256,14 @@ private let builtIn = BuiltInProfiles.folder
         #expect(!isHeld())
     }
 
+    @Test func sheComesUpOnlyWhenNobodyTouchedTheMacAndNobodySentHerAwayForThatLong() {
+        #expect(PhoneSetting.faceAfter.map(\.0) == [1, 5, 10, 15, 20, 25, 30, 60, 120, 180, 240, 300])
+        #expect(PhoneSetting.faceAfter.map(\.1).filter { !$0.contains("minutes") } == ["1 minute", "1 hour", "2 hours", "3 hours", "4 hours", "5 hours"])
+        #expect(Preferences.Values().hasFace && Preferences.Values().faceAfter == 5 && Preferences.Values().showsWork)
+        #expect(FaceKeeper.isDue(idle: 300, sentAway: 86_400, after: 300) && !FaceKeeper.isDue(idle: 299, sentAway: 86_400, after: 300))
+        #expect(!FaceKeeper.isDue(idle: 4_000, sentAway: 120, after: 300) && !FaceKeeper.isDue(idle: 3_599, sentAway: 9_000, after: 3_600))
+    }
+
     @Test func aDeviceIsToldWhatSheWaitsForOrIsMissing() {
         let model = AppModel(try! ProfileStore(builtIn: builtIn))
         model.recheckPermissions(Set(Permission.allCases))
@@ -276,7 +284,7 @@ private let builtIn = BuiltInProfiles.folder
     }
 
     @Test func everyStepIsRefusedWhileAPermissionIsMissing() async {
-        let hands = GuardedHands(computer: Computer(isAssistant: { _ in false }), missing: { .accessibility })
+        let hands = GuardedHands(computer: Computer(isAssistant: { _ in false }), missing: { .accessibility }, face: { nil })
         let request = UserRequest("scroll down"), refusal = "Allow Accessibility in System Settings first."
         for outcome in [await hands.perform(.scroll(.down, .normal), for: request), await hands.perform(.click(x: 10, y: 10, .left), for: request)] {
             guard case .problem(let said) = outcome else { Issue.record("\(outcome) wasn't refused"); continue }

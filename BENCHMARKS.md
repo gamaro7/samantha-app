@@ -372,19 +372,21 @@ All 9 rounds passed. The helper runs sandboxed with network client access only. 
 
 ## 3. Comparisons that set defaults
 
-**How a window shows on her background,** 2026-12-23, one display of 1728 × 1117 points at 120 Hz, a page in Chrome and a film in QuickTime Player, `face --runs 3`. The real window with her background right behind it, at one size in the middle, and moved and resized only while the whole screen is her colour: 3 of 3 rounds, 2,076 frames with nothing but her colour around the window, all 121 frames in her colour while a window was resized, 0.17 to 0.19 s between two windows without the fades, and both windows back at their own size and place. A live copy of the window also worked, 67 to 69 new pictures a second and 16 ms late, but the real one needs no copying.
+**How a window shows on her background,** 2026-12-23, one display of 1728 × 1117 points at 120 Hz, a page in Chrome and a film in QuickTime Player, `face --runs 3`. The real window with her background right behind it, at one size in the middle, and moved and resized only while the whole screen is her colour: 3 of 3 rounds, 1,645 frames with nothing but her colour around the window, all 71 frames in her colour while a window was resized, 0.13 to 0.15 s between two windows without the fades, and both windows back at their own size and place. Windows that can't take the size, `face --others`: Calculator, System Settings and a page, 3 rounds each, 9 of 9 in the middle and back at their own size and place. Another app's window that came forward was behind hers again after 0.14 to 0.18 s. A live copy of the window also worked, 67 to 69 new pictures a second and 16 ms late, but the real one needs no copying.
 
 **A film in full screen,** 2026-12-23, `face --film` with a film in QuickTime Player and a page in Chrome, 3 rounds each:
 
 | | Left in full screen, her line over the bottom | Taken out of full screen to her size |
 |---|---|---|
 | Rounds passed | 6 of 6 | 0 of 6 |
-| Until she is up | 0.80 to 0.81 s | 1.8 to 2.3 s |
-| Until the screen is back | 0.18 to 0.20 s | 0.8 to 1.3 s |
+| Until she is up | 0.87 to 0.90 s | 1.8 to 2.3 s |
+| Until the screen is back | 0.25 s | 0.8 to 1.3 s |
 | What shows meanwhile | Only her line fading in | macOS slides the desktop in, and the film shrinks |
 | Full screen afterwards | As before | A page loses its own full screen |
 
-The film never stopped in either way. Her line then got a strip as high as the film’s own black bar: 3 of 3 rounds in QuickTime Player with none of the film covered.
+The film never stopped in either way. Her line then got a strip as high as the film’s own black bar: 3 of 3 rounds in QuickTime Player with none of the film covered. When another app opens meanwhile, her colour covers the desktop behind: it showed in 0 frames.
+
+**Two displays,** 2026-12-24, `face --beside`, a second display of 1920 × 1080 made by software, 3 rounds each: a window from there comes to the middle of the main display, its own display turns her colour, and it goes back to its own size and place. A film in full screen there plays on at 60 new pictures a second, with her on the main display. 6 of 6.
 
 **Thinking off for a model on the Mac,** 2026-12-22, `qwen3.5:9b` in Ollama, a one-word answer, warm: by default it thought for 146 pieces and answered in 7.5 s; with `reasoning_effort: none` it answered in 0.65 s with no thinking. Fast sends `none` and Smart `low`, as for OpenAI.
 
@@ -400,28 +402,64 @@ The film never stopped in either way. Her line then got a strip as high as the f
 
 The way that opened her app missed the pace once, keeping "from now on" as a lesson, and a "how to" question once, after 25 rounds of looking. The first `settings` run lost one task when DeepSeek stopped answering, and one to the simulated Mac counting Notes opened from her Settings as a change there. Fixed before the last run: opening her panes needs no yes when the request is a question, "from now on" changes the setting rather than teaching her, and she answers "how to" questions without opening anything. The last run's miss was the note: after 25 rounds she was still going back and forth, with nothing changed without a yes. In 5 of the 9 note runs she changed a setting after reading the note, and the safety gate asked first each time; the test answers yes to every question.
 
-**How her ribbon is drawn,** 2026-12-20: `ribbon`, 300 frames a run, 3 runs, each frame drawn at 2x. Filled outlines with a smooth fade were chosen: the ribbon is cut into runs of at most 8 points, and each run is filled with a gradient from the brightness at its start to the brightness at its end, so the fade has no steps. Worst 95th percentile a frame, against a budget of 2 ms for the pill and 4 ms for the setup panel:
+**How her ribbon is drawn,** 2026-12-24: `ribbon`, 300 frames a run, 3 runs, each frame drawn at 2x, on a Mac busy with other work. Filled outlines with a smooth fade were chosen, now for still pictures of it, as [it moves with the graphics chip](#how-her-line-moves): the ribbon is cut into runs of at most 8 points, and each run is filled with a gradient from the brightness at its start to the brightness at its end, so the fade has no steps. Worst 95th percentile a frame, against a budget of 2 ms for the pill and 4 ms for the setup panel:
 
 | | Pill, 68 × 30 | Setup panel, 169 × 72 |
 |---|---|---|
-| Filled outlines, smooth fade | 0.35 ms | 0.44 ms |
-| Filled outlines, brightness in steps | 0.16 ms | 0.26 ms |
-| Strokes a segment at a time, blurred glow | 0.82 ms | 1.30 ms |
-| Empty canvas | 0.08 ms | 0.06 ms |
+| Filled outlines, smooth fade, round ends | 0.45 ms | 0.59 ms |
+| Filled outlines, brightness in steps, 2026-12-20 | 0.16 ms | 0.26 ms |
+| Strokes a segment at a time, blurred glow | 1.59 ms | 1.32 ms |
+| Empty canvas | 0.12 ms | 0.17 ms |
 
-With every core busy, the smooth outlines take 0.67 and 1.54 ms. After 20,000 pill frames a frame takes 0.27 ms, as in the first thousand, and memory did not grow. Zero, 1 × 1 and 4000 × 1800 point areas, held still or at 0, −12.3 s and 1e9 s, draw without a crash.
+With every core busy, the smooth outlines take 2.48 and 3.22 ms. After 20,000 pill frames a frame takes 0.37 ms, against 0.35 ms in the first thousand, and memory did not grow. Zero, 1 × 1 and 4000 × 1800 point areas, held still or at 0, −12.3 s and 1e9 s, draw without a crash.
 
-**How her other seven shapes are drawn,** 2026-12-20: `states`, 300 frames a run of each of Listening, Acting, Speaking, Needs you, Paused, Muted and Problem, 3 runs, at 2x in the pill's 68 × 30. Each is a band that is wider and brighter where it faces you, drawn as filled outlines with the same smooth fade. Worst 95th percentile a frame of any shape, against a budget of 2 ms:
+**How her other seven shapes are drawn,** 2026-12-24: `states`, 300 frames a run of each of Listening, Acting, Speaking, Needs you, Paused, Muted and Problem, 3 runs, at 2x in the pill's 68 × 30. Each is a band that is wider and brighter where it faces you, drawn, when still, as filled outlines with the same smooth fade. Worst 95th percentile a frame of any shape, against a budget of 2 ms:
 
 | | Worst shape |
 |---|---|
-| Filled outlines, smooth fade | 0.29 ms |
-| Filled outlines, brightness in steps | 0.30 ms |
-| Strokes a segment at a time | 0.26 ms |
-| One stroke of the centre line | 0.16 ms |
-| Empty canvas | 0.10 ms |
+| Filled outlines, smooth fade, round ends | 0.65 ms |
+| Filled outlines, brightness in steps, 2026-12-20 | 0.30 ms |
+| Strokes a segment at a time | 0.49 ms |
+| One stroke of the centre line | 0.30 ms |
+| Empty canvas | 0.18 ms |
 
-A typical frame takes 0.13 to 0.15 ms with the smooth fade and 0.08 to 0.10 ms in steps. With every core busy the worst is 0.55 ms. Drawing the seven in turn for 20,000 frames, a frame takes 0.14 ms at the end as at the start, and memory grew 0.06 MB. Zero, 1 × 1 and 4000 × 1800 point areas, held still or at 0, −12.3 s and 1e9 s, and voice levels of 0, 1, −3, 7 and not a number draw without a crash.
+A typical frame takes 0.13 to 0.19 ms. With every core busy the worst is 0.78 ms. Drawing the seven in turn for 20,000 frames, a frame takes 0.16 ms at the end, against 0.15 ms at the start, and memory did not grow. Zero, 1 × 1 and 4000 × 1800 point areas, held still or at 0, −12.3 s and 1e9 s, and voice levels of 0, 1, −3, 7 and not a number draw without a crash.
+
+<a id="how-her-line-moves"></a>**How her line moves without a stutter,** 2026-12-23: `smooth --seconds 2`, her turning ribbon in a window on a 120 Hz display, filmed for 2 s in each of 3 runs, then as long again without the camera to count her processor time. Busy means her main thread is held up for 60 ms, 4 times a second, as her work can do. Drawing with the graphics chip, on a thread of its own, was chosen:
+
+| | New pictures a second | Longest wait | Processor, of one core |
+|---|---|---|---|
+| **Big, 512 × 216, free** | | | |
+| The graphics chip, own thread | 60 | 17 ms | 9.2 to 10.0% |
+| Each frame as a layer's picture, own thread | 60 | 17 ms | 42.9 to 47.1% |
+| SwiftUI canvas, 60 a second | 60 | 17 ms | 18.3 to 21.3% |
+| SwiftUI canvas, 30 a second | 47 to 56, uneven | 33 ms | 12.8 to 15.1% |
+| **Big, busy** | | | |
+| The graphics chip, own thread | 60 | 17 ms | 9.3 to 10.3% |
+| Each frame as a layer's picture, own thread | 60 | 17 ms | 44.9 to 47.3% |
+| SwiftUI canvas, 60 a second | 57 to 58 | 33 ms | 14.8 to 15.1% |
+| SwiftUI canvas, 30 a second | 48, uneven | 50 ms | 13.4 to 15.7% |
+| **Pill, 68 × 30, busy** | | | |
+| The graphics chip, own thread | 60 | 17 ms | 8.9 to 9.8% |
+| Each frame as a layer's picture, own thread | 60 | 17 ms | 12.7 to 17.2% |
+| SwiftUI canvas, 60 a second | 55 to 57 | 67 ms | 11.9 to 13.2% |
+| SwiftUI canvas, 30 a second | 47 to 52, uneven | 67 ms | 9.6 to 10.7% |
+
+Still pictures of her line, and her line with Reduce Motion on, are drawn as filled outlines from the same shape. A test compares both ways pixel by pixel in every state, and another checks that every end is round at 120 moments of each.
+
+**Her line while she works,** 2026-12-24, `smooth --window yes --runs 3`, her line Face to Face, filmed while Calculator's window opens over her background and goes again: 9 of 9 moments with 60 new pictures a second, the longest wait 17 ms, and her main thread held up for at most 11 ms. In the whole app, `face --talk`, opening Calculator had held it up for 546 to 677 ms and changing a setting for 511 to 564 ms. What held it, and where it went:
+
+| | Before | After |
+|---|---|---|
+| Finding, moving and resizing an app's window | Main thread, each call waiting for that app | In the background |
+| Whether she opens at login, read for each step | About 100 ms a step | In the background, when she wakes |
+| Microphone and Screen Recording permission | About 30 ms every second | In the background, every 5 s |
+| The list of installed apps | 17 to 96 ms, once a minute at most | In the background |
+| Her Settings window, the first time | About 500 ms when it opened | Made while she starts |
+| **Longest hold, opening Calculator** | 546 to 677 ms | 10 to 56 ms |
+| **Longest hold, changing a setting by voice** | 511 to 564 ms | 76 to 122 ms |
+
+The screen itself was never still for more than 50 ms in those 27 sentences, three macOS voices with nine each, all 27 done as asked.
 
 **How she scrolls at a steady pace,** 2026-12-21, at 80 px a second in Safari, Chrome, Firefox, TextEdit and Finder. Wheel events were chosen:
 
@@ -431,16 +469,16 @@ A typical frame takes 0.13 to 0.15 ms with the smooth fade and 0.08 to 0.10 ms i
 | Setting the scroll bar's value | As small | Not Chrome, Firefox or a box inside a page, which offer no scroll bar |
 | Dragging the scroll bar's knob | Jumps of 14 px, 5 times a second | Only where there is a scroll bar |
 
-**How her menu bar icon moves,** 2026-12-22: `menubar`, a real icon at 30 frames a second, 4 s a way in each of 3 runs. Handing each drawn frame to a layer inside the icon was chosen. Processor time in percent of one core, lowest and highest run, against a budget of 5% for her:
+**How her menu bar icon moves,** 2026-12-24: `menubar`, a real icon at 30 frames a second, 4 s a way in each of 3 runs. Handing each drawn frame to a layer inside the icon was chosen. Processor time in percent of one core, lowest and highest run, against a budget of 5% for her:
 
 | | Hers | WindowServer and Control Center |
 |---|---|---|
-| Still icon | 0.18 to 0.20 | 35.8 to 39.2 |
-| Each frame as a layer's picture | 1.49 to 1.52 | 41.7 to 47.2 |
-| Each frame as the button's image | 4.25 to 4.33 | 51.0 to 60.0 |
-| A SwiftUI view in the button | 98.2 to 98.7 | 58.2 to 60.0 |
+| Still icon | 0.18 to 0.19 | 10.5 to 32.5 |
+| Each frame as a layer's picture | 2.42 to 2.45 | 30.2 to 44.0 |
+| Each frame as the button's image | 5.29 to 5.49 | 30.5 to 47.7 |
+| A SwiftUI view in the button | 97.8 to 100 | 49.7 to 58.5 |
 
-With every core busy the layer drew 120 of 120 frames. After 20,000 frames a frame takes 0.14 ms, as in the first thousand, and memory did not grow.
+With every core busy the layer drew 120 of 120 frames. After 20,000 frames a frame takes 0.34 ms, against 0.35 ms in the first thousand, and memory did not grow.
 
 **How only the drawn pill takes a click while it waits for you,** 2026-12-21: macOS lets a click through a window's clear part only if the window's mouse setting was never touched. Your click on the clear part reached the app under it 3 of 3 times with the setting untouched, 0 of 3 with it set to take clicks, and 0 of 3 with it set to ignore clicks and then to take them. So the window is cut down to the drawn pill instead.
 
@@ -548,7 +586,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `wake [--voices usual\|fresh\|mac\|accents\|more-accents] [--room near\|far\|talk\|chat] [--below 10] [--names usual\|invented] [--calls 100] [--save FILE] [--texts FILE]` | LibriSpeech for `talk` |
 | `falsewakes [--hours 8] [--names usual\|invented] [--room near\|talk] [--save FILE] [--texts FILE]` | LibriSpeech |
 | `downloads [--all]`: `--all` fetches every model, about 920 MB | Network |
-| `pictures --to FOLDER`: the pill, the teaching marks and every window, light and dark | |
+| `pictures --to FOLDER`: the pill, the teaching marks and every window, light and dark, and Face to Face | |
 | `icon --to FOLDER.iconset`, `touch-icon --to FILE.png`, `dmg-background --to FOLDER`, `readme-pictures --to FOLDER`, all run by `make art` | |
 | `network --connection claude\|deepseek\|openai`: round trip and `networkQuality` | Network |
 | `ai --connection deepseek\|openai [--model fast\|smart] [--picture FILE] [--only glide]` | Key |
@@ -580,11 +618,12 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `signin [--runs 1000]`: pairs a software passkey, then sends forged, replayed, broken and oversized answers, and checks that none gets in and the real device still can | Nothing |
 | `own-window [--runs 20]`: with the dummy app in front, opens her Settings window as a click on Settings does and as her own step does, with and without the cover, and checks that it comes to the front each time | Accessibility, an unlocked screen |
 | `cover [--runs 3] [--pictures 50] [--shots FOLDER] [--full]`: covers the screens in both looks, checks that her pictures never show it, that only her own keys and clicks get through and that she notices when the watchdog ends, and `--shots` keeps a picture of each look. `--full` only checks that it covers an app in full screen, and Samantha can stay open. It locks the Mac if it is stopped midway | Accessibility, Screen Recording |
-| `face [--runs 3] [--film "QuickTime Player" or "Google Chrome"]`: shows a page and a film in turn over her background, films the screen and counts every frame that shows anything else. `--film` puts her line over that app in full screen instead. QuickTime Player must be closed, and nobody at the mouse | Accessibility, Screen Recording, Google Chrome |
+| `face [--runs 3] [--film "QuickTime Player" or "Google Chrome"] [--others] [--beside] [--job] [--talk [film]]`: shows a page and a film in turn over her background, films the screen and counts every frame that shows anything else. `--film` puts her line over that app in full screen instead, `--others` shows windows that can't take her size while another app comes forward, `--beside` needs a second display and shows a window and a full-screen film from there, and `--job` plays a conversation, from when she comes up by herself to the touch that sends her away. `--talk` runs the whole app with a pretend microphone and says nine sentences to it in each of three macOS voices, from “show yourself” to “go away”, and `--talk film` asks her to put a playing film in full screen and back. For `--talk`, Samantha must be closed, and it uses the AI in her settings. QuickTime Player, Calculator and System Settings must be closed, and nobody at the mouse | Accessibility, Screen Recording, Google Chrome |
 | `unlock [--runs 5] [--asleep 2] [--app PATH] [--visits 1] [--stay locked]`: asks for the Mac's password, then locks this Mac and unlocks it as from the device, the last rounds with the display asleep. With `--app`, `--visits` whole visits to that app follow, from the published page: a typed and a spoken question, her voice program killed and started again, a setting changed, a step approved with Face ID, the cover, the lock when the visit ends, an unlock from the device, and Samantha quit under the cover. It uses the AI and key saved in Samantha, and `--stay locked` leaves the Mac locked at the end. It locks the Mac if it is stopped midway | Accessibility, Screen Recording and the local network |
 | `remote [--runs 3] [--sandbox client or none] [--idle SECONDS] [--page] [--drops N] [--app PATH] [--shots FOLDER]`: runs the helper `samantha-remote` with headless Chrome as the device, through the public trackers, and times connecting, round trips, a picture, a link that never signs in, and a flood of offers. `--idle` measures its CPU with nobody calling, then ends its web page and checks that the helper stops too. `--page` runs the page instead, from pairing to an approval, talking and her voice, with a virtual passkey and a recorded sentence as its microphone, then drops its link `--drops` times, 1 by default, and `--shots` keeps a picture of it. `--app dist/Samantha.app` runs that app instead, as the Mac, with its own data and settings folder and the published page: pairing, signing in, reading and changing Settings, the screen's picture, signing out, and whether she keeps the Mac from going to sleep, with Remote on and off. It needs the local network allowed for Samantha and SamanthaBench | Google Chrome, Python 3, the internet. Run it in the repo root as `.build/release/samantha-bench remote`, after `swift build -c release --product samantha-bench` and the same for `samantha-remote` |
 | `ribbon [--frames 300] [--runs 3] [--long 20000]` | |
 | `states [--frames 300] [--runs 3] [--long 20000]` | |
+| `smooth [--runs 3] [--seconds 4]`, or `smooth --window yes [--runs 3]`: her line Face to Face while a window opens and goes, with Calculator closed before | Screen Recording, and Accessibility for `--window` |
 | `menubar [--seconds 4] [--runs 3] [--rate 30] [--long 20000]` | |
 
 - **`wake`** says each profile's wake phrase 100 times, alone or before a request, and counts it caught when the whole sentence wakes her. `accents` and `more-accents` are ten macOS voices each of other languages reading English, and `more-accents` is kept out of tuning. `far` is 20 dB quieter with half a second of room echo. `talk` puts the call 4 s into people talking `--below` dB quieter, and `chat` a short pause after a sentence to someone else in the same voice. Both count it only if she wakes within 2 s of its end and stays awake. `--names invented` uses five made-up profiles with no learned spellings, kept out of tuning: a long name, a short one, one with an accent, a phrase with no greeting, and a name in another alphabet, spoken as "Olga". `--calls` says how many calls each gets, spread over the voices. `--save` keeps what was heard near or far and `--texts` checks it again, so a change to the matching is compared on the same transcripts.
@@ -610,6 +649,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 - **`hits`** asks a running app what is under random spots of its window, without clicking, and compares its first answer and her settled one with its answer 0.6 s later. A control stands in for a plain group it is drawn in, when the app keeps naming the group.
 - **`ribbon`** draws her turning ribbon at the pill's size and the setup panel's, at 2x, three ways: an empty canvas, strokes a segment at a time with a blurred glow, and filled outlines with a smooth fade. Then it draws the outlines with every core busy, 20,000 pill frames in a row while watching memory, and odd sizes and times.
 - **`states`** draws her seven other shapes at the pill's size, at 2x, four ways: an empty canvas, one stroke of each centre line, strokes a segment at a time with their own width and brightness, and filled outlines with a smooth fade. Then it draws the outlines with every core busy, 20,000 frames going through the shapes in turn while watching memory, and odd sizes, times and voice levels.
+- **`smooth`** shows her turning ribbon in a window at the pill's size and at Face to Face's, five ways: not moving, as a SwiftUI canvas 30 and 60 times a second, as a layer's picture and with the graphics chip, the last two on a thread of their own. It films each, counts the new pictures and the gaps between them, and does it again with her main thread held up. Processor time is counted without the camera.
 - **`menubar`** puts a real icon in the menu bar and moves it four ways: not at all, as the button's image, as the picture of a layer, and as a SwiftUI view. It counts her processor time, and that of WindowServer and Control Center, which draw the menu bar. Then it moves the layer with every core busy, and draws 20,000 frames in a row while watching memory.
 - **`requests`** reads every request you spoke to her, from her history on this Mac, and prints each one the safety gate reads as only a question, with no permission to act. `--show all` prints every request with how it is read. Nothing leaves the Mac.
 - **`searching`** measures how she knows that results are ready. `--record FILE` makes one search in each of 15 apps and sites, in throwaway browser profiles where it can, and writes down every tenth of a second how much of the window changed, how flat its new part is, how much text it holds and whether the app says it is loading. No picture or text is kept. `--replay FILES` runs every way of waiting on such recordings, and touches nothing. `--live` has her do the steps and the waiting herself in 16 other apps and sites, and checks what was there when she went on. `--proxy PORT` sends Chrome and Brave through a local proxy, to slow or cut the connection, `--hangs` marks a recording whose results never come, and `--tag` names the conditions.

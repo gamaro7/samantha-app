@@ -117,6 +117,25 @@ private let samantha = store["samantha"]!, jarvis = store["jarvis"]!, alfred = s
         #expect(parse("Can I talk to Alfred, please?") == .switchTo("alfred"))
     }
 
+    @Test func aWindowTheUserAsksToSeeStaysUpAfterTheJob() {
+        for said in ["Show me my calendar", "Samantha, open Safari", "Play the video", "Let me see my photos", "Can you bring up my notes?"] { #expect(FaceWish.asksToSee(said), "\(said)") }
+        for said in ["What time is it?", "Reply to Amy that I'm late", "Turn the volume down", "How many showers are due today?"] { #expect(!FaceWish.asksToSee(said), "\(said)") }
+    }
+
+    @Test func faceToFaceIsAskedForInPlainWords() {
+        for phrase in ["Show yourself.", "Samantha, show yourself!", "Show yourself, please.", "Face to face.", "Face-to-face", "Let me see you."] { #expect(parse(phrase) == .face(.show), "\(phrase)") }
+        for phrase in ["Show my screen.", "Show me my screen", "Hide.", "Hide yourself, Samantha."] { #expect(parse(phrase) == .face(.hide), "\(phrase)") }
+        for phrase in ["Stop showing it.", "Stop showing me that", "Hide the window, please."] { #expect(parse(phrase) == .face(.justHer), "\(phrase)") }
+        #expect(parse("Go away.") == .face(.goAway) && parse("Go away, Samantha!") == .face(.goAway))
+    }
+
+    @Test func askingToSeeSomethingElseIsNotFaceToFace() {
+        for phrase in [
+            "Show me my calendar", "Show my screen time", "Show yourself out", "Hide the Dock", "Hide this app", "Stop showing notifications", "Go away message",
+            "Book a face to face meeting", "Let me see your work", "Show the screen saver", "Tell them to go away",
+        ] { #expect(parse(phrase) == nil, "\(phrase)") }
+    }
+
     @Test func sleepPhrasesBelongToTheProfile() {
         for phrase in ["Samantha sleep", "Samantha, sleep.", "Go to sleep, Samantha", "That's all, Samantha."] { #expect(parse(phrase) == .sleep) }
         #expect(parse("Stand by.", jarvis) == .sleep)

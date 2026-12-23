@@ -373,6 +373,16 @@ extension Slider.Landing {
         #expect(Desktop.engine(["Sparkle.framework"], isBrowser: false) == nil && Desktop.engine([], isBrowser: true) == nil)
     }
 
+    @MainActor @Test func picturesKeepHerOrdinaryWindowsAndLeaveOutWhatOnlyCoversTheScreen() {
+        func window(_ style: NSWindow.StyleMask, _ level: NSWindow.Level = .normal) -> (NSWindow, CGWindowID) {
+            let window = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 90, height: 60), styleMask: style, backing: .buffered, defer: false)
+            (window.level, window.isReleasedWhenClosed) = (level, false)
+            return (window, CGWindowID(window.windowNumber))
+        }
+        let settings = window([.titled]), backdrop = window([.borderless, .nonactivatingPanel]), pill = window([.titled], .statusBar), own = ScreenCapture.ownWindows
+        #expect(own.contains(settings.1) && !own.contains(backdrop.1) && !own.contains(pill.1))
+    }
+
     @MainActor @Test func openingMissionControlItselfDoesNotCloseItFirst() async {
         let apps = ["Mission Control": URL(filePath: "/System/Applications/Mission Control.app"), "Safari": URL(filePath: "/Applications/Safari.app")]
         #expect(Desktop.isMissionControl(.app("Mission Control"), among: apps))

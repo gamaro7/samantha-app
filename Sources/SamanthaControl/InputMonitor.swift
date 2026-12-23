@@ -8,6 +8,7 @@ public final class InputMonitor {
     static let distance: CGFloat = 24
     static let grace = Duration.milliseconds(700)
     static let settling = Duration.milliseconds(1_500)
+    static let bump = Duration.seconds(1)
     private static let touches: Set<CGEventType> = [.keyDown, .flagsChanged, .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel]
     private static let moves: Set<CGEventType> = [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged]
 
@@ -16,7 +17,7 @@ public final class InputMonitor {
     private let tell: (Event) -> Void
     private var tap: CFMachPort?, held = Hold.nothing, hands: Any?, isTouched = false
     private var escape = EscapeTwice()
-    private var moved: CGFloat = 0, since = ContinuousClock.now
+    private var moved: CGFloat = 0, since = ContinuousClock.now, lastMove = ContinuousClock.now
 
     public var hers: (code: Int64, modifiers: NSEvent.ModifierFlags)?
 
@@ -37,17 +38,24 @@ public final class InputMonitor {
         }
     }
 
+    public var isFaceUp = false {
+        didSet {
+            if isFaceUp { (moved, isTouched) = (0, false) }
+            if isFaceUp != oldValue { watch() }
+        }
+    }
+
     public var isHolding: Bool { held == .everything }
 
     private func watch() {
         hands.map(NSEvent.removeMonitor)
         hands = nil
-        if isWorking, !isCovered {
+        if isWorking, !isCovered, !isFaceUp {
             (moved, since) = (0, .now)
             let kinds: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDown, .rightMouseDown, .leftMouseDragged, .scrollWheel]
             hands = NSEvent.addGlobalMonitorForEvents(matching: kinds) { [weak self] in self?.hand($0) }
         }
-        let wanted: Hold = isCovered ? .everything : isBusy || isWorking ? .keys : .nothing
+        let wanted: Hold = isCovered || isFaceUp ? .everything : isBusy || isWorking ? .keys : .nothing
         guard wanted != held else { return }
         tap.map { CFMachPortInvalidate($0) }
         (tap, escape) = (wanted == .nothing ? nil : take(wanted), EscapeTwice())
@@ -79,10 +87,14 @@ public final class InputMonitor {
     }
 
     private func covering(_ kind: CGEventType, _ event: CGEvent) -> Bool {
-        if isOwn(event) { return true }
+        if isOwn(event) || !isCovered && kind.rawValue == NSEvent.EventType.systemDefined.rawValue { return true }
+        if !isCovered, Self.moves.contains(kind) {
+            if .now - lastMove > Self.bump { moved = 0 }
+            lastMove = .now
+        }
         if Self.moves.contains(kind) { moved += hypot(event.getDoubleValueField(.mouseEventDeltaX), event.getDoubleValueField(.mouseEventDeltaY)) }
         let isTouch = Self.touches.contains(kind) || Self.moves.contains(kind) && moved >= Self.distance
-        if isTouch, !isTouched, .now - since > Self.settling {
+        if isTouch, !isTouched, !isCovered || .now - since > Self.settling {
             isTouched = true
             DispatchQueue.main.async { self.tell(.touched) }
         }

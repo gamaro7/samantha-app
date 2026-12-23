@@ -28,6 +28,8 @@ public enum InstantCommand: Equatable, Sendable {
         }
     }
 
+    public var isArranging: Bool { if case .arrange = self { true } else { false } }
+
     public var isNamed: Bool {
         switch self {
         case .open, .switchTo, .click(.label, _): true
