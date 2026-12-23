@@ -15,6 +15,8 @@ const P={
   r:`- Keep replies to one or two sentences unless asked for detail.\n- Use refined British English. Polished but approachable, never cold.\n- Say sir by default, and the more familiar name when being more personal.\n- Speak fluidly. No bullet points or structured formats.\n- Be dignified not robotic, caring not overbearing, witty not silly.\n- Show occasional gentle concern about their wellbeing or working hours.`}};
 let who='samantha';
 const still=matchMedia('(prefers-reduced-motion:reduce)');
+const HILLS=`<svg class="defs" aria-hidden="true"><defs><g id="hills"><path fill="var(--h1)" d="M0 330C160 250 300 300 450 330S760 250 1000 300V600H0Z"/><path fill="var(--h2)" d="M0 410C200 340 330 400 520 400S820 330 1000 390V600H0Z"/><path fill="var(--h3)" d="M0 480C150 440 380 500 560 470S860 440 1000 480V600H0Z"/><path fill="var(--h4)" d="M0 550C240 500 400 560 640 535S900 520 1000 545V600H0Z"/></g></defs></svg>`;
+addEventListener('DOMContentLoaded',()=>document.body.insertAdjacentHTML('afterbegin',HILLS));
 const she=(k=who)=>voice(P[k].v).f?['she','her','her']:['he','him','his'],cap=s=>s[0].toUpperCase()+s.slice(1);
 
 function tint(){R.style.setProperty('--acc',SW[P[who].c]);for(const k in P)R.style.setProperty('--c-'+k,SW[P[k].c])}

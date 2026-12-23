@@ -13,7 +13,8 @@
   const browser = navigator.brave ? 'Brave' : /EdgA?\/|EdgiOS/.test(ua) ? 'Edge' : /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /CriOS|Chrome/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : 'Browser'
   const deviceName = `${browser} on ${system}`
 
-  const center = (title, text, more = '') => `<div class="mid2"><canvas data-l="speaking" data-still aria-hidden="true"></canvas><h3>${html(title)}</h3><p>${html(text)}</p>${more}</div>`
+  const scenery = '<svg class="hills" viewBox="0 250 1000 350" preserveAspectRatio="none" aria-hidden="true"><use href="#hills"/></svg>'
+  const center = (title, text, more = '', look = 'speaking') => `<div class="gate">${scenery}<p class="wordmark">Samantha</p><section class="panel"><canvas data-l="${look}" aria-hidden="true"></canvas><h1>${html(title)}</h1>${text ? `<p>${html(text)}</p>` : ''}${more}</section></div>`
   const button = (id, text, go = true) => `<button class="b${go ? ' go' : ''}" id="${id}">${html(text)}</button>`
   const show = (body, actions = {}) => {
     document.getElementById('locked')?.remove()
@@ -146,7 +147,7 @@
   }
 
   function join() {
-    show(center('Pair this device', 'On your Mac, open Samantha’s Settings, Remote, and click Pair a device. Scan the code with this device, or paste its link here.', `<form class="ask" id="paste"><input id="link" autocomplete="off" aria-label="Link from your Mac" placeholder="Link from your Mac"><button class="b go">Pair</button></form><span class="hint" id="hint"></span>` + button('back', 'Back', false)), {back: () => signIn()})
+    show(center('Pair this device', '', `<ol class="steps"><li><span>On your Mac, open Samantha’s Settings, <b>Remote</b>.</span></li><li><span>Click <b>Pair a device…</b></span></li><li><span>Scan the code with this device, or paste its link here.</span></li></ol><form class="ask" id="paste"><input id="link" autocomplete="off" aria-label="Link from your Mac" placeholder="Link from your Mac"><button class="b go">Pair</button></form><span class="hint" id="hint"></span>` + button('back', 'Back', false)), {back: () => signIn()})
     document.getElementById('paste').addEventListener('submit', event => {
       event.preventDefault()
       const link = document.getElementById('link').value.trim()
@@ -157,7 +158,7 @@
   }
 
   function unreachable(retry, why = 'Check that Samantha is open with Remote on. A few strict networks block the direct link.') {
-    show(center(`Can’t reach ${state.mac}`, why, button('again', 'Try again') + anew), {again: retry, new: join})
+    show(center(`Can’t reach ${state.mac}`, why, button('again', 'Try again') + anew, 'problem'), {again: retry, new: join})
   }
 
   const verified = (challenge, passkey) => asking(navigator.credentials.get({publicKey: {
@@ -183,7 +184,7 @@
         if (!key) {
           key = prf(await verified(Link.random(32), made.rawId))
         }
-        if (!key) return show(center('This browser can’t pair', 'It made the passkey but not the key Samantha needs. Try Safari or Chrome.'))
+        if (!key) return show(center('This browser can’t pair', 'It made the passkey but not the key Samantha needs. Try Safari or Chrome.', '', 'problem'))
         await offer(secret, made, key)
       } catch {
         pair(secret, 'That didn’t work. Try again.')
@@ -192,7 +193,7 @@
   }
 
   async function offer(secret, made, key) {
-    show(center('Connecting…', `Finding ${state.mac}.`))
+    show(center('Connecting…', `Finding ${state.mac}.`, '', 'thinking'))
     state.channel = await connect(secret)
     if (!state.channel) return unreachable(() => offer(secret, made, key), 'Check that the code still shows on your Mac. It works once, for 2 minutes. A few strict networks block the direct link.')
     state.passkey = made.rawId
@@ -201,14 +202,14 @@
   }
 
   function signIn(why = '') {
-    show(center(state.mac === 'your Mac' ? 'Samantha' : state.mac, why || 'Your device checks it’s you.', button('go', 'Continue') + '<span class="hint" id="hint"></span>' + anew), {new: join, go: async () => {
+    show(center(state.mac === 'your Mac' ? 'Sign in' : state.mac, why || 'Your device checks it’s you.', button('go', 'Continue') + anew + `<span class="hint" id="hint">${ic('lock')}Direct and encrypted</span>`), {new: join, go: async () => {
       document.getElementById('go').disabled = true
       try {
         const got = await verified(opening(), state.passkey)
         const key = prf(got)
-        if (!key) return show(center('This browser can’t sign in', 'Samantha needs a key from your passkey, and this browser didn’t give one. Try Safari or Chrome.'))
+        if (!key) return show(center('This browser can’t sign in', 'Samantha needs a key from your passkey, and this browser didn’t give one. Try Safari or Chrome.', '', 'problem'))
         state.passkey = got.rawId
-        show(center('Connecting…', `Finding ${state.mac}.`))
+        show(center('Connecting…', `Finding ${state.mac}.`, '', 'thinking'))
         state.channel = await connect(key)
         if (!state.channel) {
           state.passkey = null
@@ -244,16 +245,16 @@
         const tag = await newer(message.version ?? '0')
         if (tag) {
           leave()
-          show(center('Update Samantha', `${state.mac} has Samantha ${message.version}. Update it to ${tag} on your Mac, then come back.`))
+          show(center('Update Samantha', `${state.mac} has Samantha ${message.version}. Update it to ${tag} on your Mac, then come back.`, '', 'needs'))
         }
         break
       }
-      case 'offered': return show(center('Confirm on your Mac', `Click Pair on ${state.mac} if it shows this number.`, `<span class="big">${html(state.code)}</span>`))
+      case 'offered': return show(center('Confirm on your Mac', `Click Pair on ${state.mac} if it shows this number.`, `<span class="big">${html(state.code)}</span>`, 'needs'))
       case 'paired':
         leave()
         history.replaceState(null, '', location.pathname)
         return signIn('Paired. Your device checks it’s you each time you open this page.')
-      case 'declined': return show(center('Not paired', `Pairing was declined on ${state.mac}.`, anew), {new: join})
+      case 'declined': return show(center('Not paired', `Pairing was declined on ${state.mac}.`, anew, 'problem'), {new: join})
       case 'signedIn':
         state.visit = {key: state.key, token: message.token, seen: 0, sent: 0, outbox: []}
         state.key = null
@@ -271,7 +272,7 @@
       case 'signedOut':
         leave()
         return signIn(message.text)
-      case 'problem': return show(center('That didn’t work', message.text ?? '', button('again', 'Try again') + anew), {again: () => location.reload(), new: join})
+      case 'problem': return show(center('That didn’t work', message.text ?? '', button('again', 'Try again') + anew, 'problem'), {again: () => location.reload(), new: join})
       case 'state':
         state.look = [message.name ?? 'speaking', message.text ?? '', message.detail ?? '']
         ready(message.on !== false)
@@ -294,11 +295,11 @@
   }
 
   function talk() {
-    show(`<div class="ptop"><button class="b" id="gear">Settings</button><button class="b" id="out">Sign Out</button></div>
-      <div class="pill"><div class="top"><canvas data-l="speaking" aria-hidden="true"></canvas><div class="txt" id="said">${html(`I’m here, on ${state.mac}.`)}</div></div></div>
+    show(`${scenery}<div class="ptop"><button class="b" id="gear">Settings</button><b>${html(state.mac)}</b><button class="b" id="out">Sign Out</button></div>
+      <div class="pill"><div class="top"><canvas data-l="speaking" aria-hidden="true"></canvas><div class="txt" id="said">I’m here.</div></div></div>
       <div class="chat" id="chat"></div><div id="asked"></div>
       <div class="tools"><button class="b" id="screen" aria-pressed="${state.screen}">Screen</button><button class="b" id="stop">Stop</button><button class="b" id="skip">Skip</button></div>
-      <div class="rec" id="rec" hidden><span>● Recording</span><span id="clock">0:00</span></div>
+      <div class="rec" id="rec" hidden><span><i>●</i> Recording</span><span id="clock">0:00</span></div>
       <form class="ask" id="ask"><input id="words" autocomplete="off" enterkeyhint="send" aria-label="Ask" placeholder="Ask"><button type="button" class="micb" id="mic" aria-label="Talk" aria-pressed="false"${navigator.mediaDevices ? '' : ' hidden'}>${ic('mic')}</button><button class="b go" id="sendit" hidden>Send</button></form>
       <div class="layer" id="layer" hidden></div>`, {
       gear: () => settings(''),
@@ -622,7 +623,7 @@
     dark.addEventListener('change', look)
     tick(drawLines)
     const needs = await missing()
-    if (needs.length) return show(center('This browser can’t connect', `It lacks ${needs.join(', ')}. Use a current Safari or Chrome.`))
+    if (needs.length) return show(center('This browser can’t connect', `It lacks ${needs.join(', ')}. Use a current Safari or Chrome.`, '', 'problem'))
     const secret = invitation(location.href)
     if (secret) pair(secret)
     else signIn()

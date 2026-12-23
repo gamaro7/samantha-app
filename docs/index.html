@@ -14,12 +14,6 @@
 <script>{const dark=matchMedia('(prefers-color-scheme:dark)'),look=()=>{R.dataset.look=dark.matches?'dark':'light';tint()};look();dark.addEventListener('change',look)}</script>
 </head>
 <body class="site">
-<svg class="defs" aria-hidden="true"><defs><g id="hills">
-  <path fill="var(--h1)" d="M0 330C160 250 300 300 450 330S760 250 1000 300V600H0Z"/>
-  <path fill="var(--h2)" d="M0 410C200 340 330 400 520 400S820 330 1000 390V600H0Z"/>
-  <path fill="var(--h3)" d="M0 480C150 440 380 500 560 470S860 440 1000 480V600H0Z"/>
-  <path fill="var(--h4)" d="M0 550C240 500 400 560 640 535S900 520 1000 545V600H0Z"/>
-</g></defs></svg>
 
 <header class="hero">
   <div class="menubar" aria-hidden="true"><b>Finder</b><span class="hide">File</span><span class="hide">Edit</span><span class="hide">View</span><span class="hide">Go</span>
@@ -196,7 +190,8 @@
     <figure role="img" aria-label="A Mac screen covered in dark red with her line and the words Working from another device. In front of it a phone: What time is dinner with Amy? She answers 7:30, at Luna. Then Send her the address, and Sent. Below, a field to write and a microphone.">
       <div class="away" inert aria-hidden="true">
         <div class="covered"><canvas data-l="thinking"></canvas><span>Working from another device</span></div>
-        <div class="handset"><div class="pill"><div class="top"><canvas data-l="speaking"></canvas><div class="txt">Sent.</div></div></div>
+        <div class="handset"><svg class="hills" viewBox="0 250 1000 350" preserveAspectRatio="none"><use href="#hills"/></svg><div class="ptop"><span>Settings</span><b>Your Mac</b><span>Sign Out</span></div>
+          <div class="pill"><div class="top"><canvas data-l="speaking"></canvas><div class="txt">Sent.</div></div></div>
           <div class="chat"><p class="you">What time is dinner with Amy?</p><p class="her">7:30, at Luna.</p><p class="you">Send her the address</p><p class="her">Sent.</p></div>
           <div class="ask"><span>Ask</span><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></i></div>
         </div>
