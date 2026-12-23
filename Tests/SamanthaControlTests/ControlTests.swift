@@ -566,7 +566,7 @@ extension Slider.Landing {
 
     @Test func sheOpensAClosedAppOnlyToBringItToTheFront() async {
         let name = "No Such App \(UUID())", request = Computer.Request(origin: .ai, words: UserRequest("put it on the left")), computer = Computer()
-        for place in [Action.Placement.left, .right, .full] {
+        for place in [Action.Placement.left, .right, .full, .fullScreen, .windowed] {
             await #expect(throws: Problem("\(name) isn't open. Open it first, then I can arrange it."), "\(place)") {
                 try await computer.aim(.window(app: name, place), request)
             }

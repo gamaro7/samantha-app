@@ -1,5 +1,4 @@
-import ApplicationServices
-import Foundation
+import AppKit
 import SamanthaCore
 
 public actor Computer: Hands {
@@ -107,6 +106,7 @@ public actor Computer: Hands {
         await endLesson()
         var command = command
         if case .click(.number(let number), let kind) = command, !hasNumbers { command = .click(.label("\(number)"), kind) }
+        if case .fullScreen(let isFilm) = command, let player = await player(isElsewhere: isFilm) { command = .arrange(app: player, .fullScreen) }
         do {
             if command.needsControls, !command.isByNumber {
                 try await look(within: .seconds(10))
@@ -122,6 +122,12 @@ public actor Computer: Hands {
                 return outcome
             }
         } catch let lost as AppLost { return .lost(lost.text) } catch { return .problem(Self.describe(error)) }
+    }
+
+    private func player(isElsewhere: Bool) async -> String? {
+        let front = NSWorkspace.shared.frontmostApplication
+        guard let player = await ShownWindow.playing(front: front, neverSeen: gate.rules.neverSeen)?.app, isElsewhere || player == front else { return nil }
+        return await Desktop.app(player).name
     }
 
     public func perform(_ action: Action, for request: UserRequest) async -> ActionOutcome { await perform([action], for: request) }
@@ -1175,7 +1181,11 @@ public actor Computer: Hands {
         }
         if window.bool(kAXMinimizedAttribute) == true { window.set(kAXMinimizedAttribute, kCFBooleanFalse) }
         guard await Desktop.bringForward(app) else { throw Problem("\(app.name) didn't come to the front.") }
-        guard place != .front else { return }
+        switch place {
+        case .front: return
+        case .fullScreen, .windowed: return try await turn(window, of: app, toFullScreen: place == .fullScreen)
+        default: break
+        }
         guard let area = await Desktop.display(showing: window.frame ?? .zero)?.usable else { return }
         let frame = switch place {
         case .left: CGRect(x: area.minX, y: area.minY, width: (area.width / 2).rounded(), height: area.height)
@@ -1185,6 +1195,14 @@ public actor Computer: Hands {
         window.resize(to: frame.size)
         guard window.move(to: frame.origin) == .success else { throw Problem("This window can't be moved.") }
         window.resize(to: frame.size)
+    }
+
+    private func turn(_ window: AXElement, of app: App, toFullScreen isFull: Bool) async throws {
+        guard !isFull || !app.isBrowser else { throw Problem("A browser would show its whole page, not the video. For a video, press its player's own full screen button. For the page, press ctrl+cmd+f.") }
+        guard window.fillsScreen != isFull else { throw Problem("\(app.name) \(isFull ? "is already" : "isn't") in full screen.") }
+        window.fillScreen(isFull)
+        for _ in 0..<30 where window.fillsScreen != isFull { try await Task.sleep(for: .milliseconds(100)) }
+        guard window.fillsScreen == isFull else { throw Problem("\(app.name) didn't \(isFull ? "go into" : "leave") full screen.") }
     }
 }
 

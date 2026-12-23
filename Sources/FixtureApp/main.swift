@@ -338,6 +338,8 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) { note("\(message.body)") }
     func windowDidMove(_ notification: Notification) { note("moved") }
     func windowDidMiniaturize(_ notification: Notification) { note("minimized") }
+    func windowDidEnterFullScreen(_ notification: Notification) { note("fills the screen") }
+    func windowDidExitFullScreen(_ notification: Notification) { note("windowed") }
     func windowWillClose(_ notification: Notification) { note("closed") }
     func applicationWillTerminate(_ notification: Notification) { note("quit") }
 

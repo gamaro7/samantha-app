@@ -17,6 +17,7 @@ public enum InstantCommand: Equatable, Sendable {
     case settings(SettingsPane?)
     case switchTo(app: String)
     case arrange(app: String?, Action.Placement)
+    case fullScreen(isFilm: Bool)
     case showNumbers, hideNumbers
     case again
     case more(Amount)
@@ -28,14 +29,21 @@ public enum InstantCommand: Equatable, Sendable {
         }
     }
 
-    public var isArranging: Bool { if case .arrange = self { true } else { false } }
-
-    public var isNamed: Bool {
+    private var isNamed: Bool {
         switch self {
-        case .open, .switchTo, .click(.label, _): true
+        case .open, .switchTo, .arrange(.some, _), .click(.label, _): true
         default: false
         }
     }
+
+    public var isArranging: Bool {
+        switch self {
+        case .arrange, .fullScreen: true
+        default: false
+        }
+    }
+
+    public var mayMeanMore: Bool { if case .fullScreen = self { true } else { isNamed } }
 
     public var needsControls: Bool {
         switch self {
@@ -74,10 +82,7 @@ extension InstantCommand {
         }
     }
 
-    private var isClosed: Bool {
-        if case .arrange(.some, _) = self { return false }
-        return !isOpenEnded && !isNamed
-    }
+    private var isClosed: Bool { !isOpenEnded && !isNamed }
 
     private static func parseExactly(_ text: String) -> InstantCommand? {
         var tokens = Words.tokens(text)[...]
@@ -184,8 +189,10 @@ extension InstantCommand {
     private static let places: [(String, Action.Placement)] = [
         ("to the left half", .left), ("to the right half", .right), ("to the left side", .left), ("to the right side", .right),
         ("on the left side", .left), ("on the right side", .right), ("to the left", .left), ("to the right", .right),
-        ("on the left", .left), ("on the right", .right), ("full screen", .full), ("fullscreen", .full), ("left", .left), ("right", .right),
+        ("on the left", .left), ("on the right", .right), ("in full screen", .full), ("in fullscreen", .full), ("full screen", .full), ("fullscreen", .full), ("left", .left), ("right", .right),
     ]
+
+    private static let films = Set(["video", "film", "movie"].flatMap { film in [[film]] + ["the", "this", "that", "my"].map { [$0, film] } })
 
     private static func window(_ start: Phrase) -> InstantCommand? {
         var phrase = start
@@ -206,11 +213,13 @@ extension InstantCommand {
             let place = places.first(where: { $0.0 == ending })?.1
         else { return nil }
         if phrase.words.joined(separator: " ") == ending { phrase.words = []; phrase.tokens = [] }
+        if place == .full, films.contains(phrase.words) { return .fullScreen(isFilm: true) }
+        func arranged(_ app: String?) -> InstantCommand { app == nil && place == .full ? .fullScreen(isFilm: false) : .arrange(app: app, place) }
         switch verb {
-        case nil: return place == .full && phrase.words.isEmpty ? .arrange(app: nil, .full) : nil
+        case nil: return place == .full && phrase.words.isEmpty ? arranged(nil) : nil
         case "make" where place != .full: return nil
-        case "window": return phrase.words.isEmpty ? .arrange(app: nil, place) : nil
-        default: return app(phrase).map { .arrange(app: $0, place) }
+        case "window": return phrase.words.isEmpty ? arranged(nil) : nil
+        default: return app(phrase).map(arranged)
         }
     }
 
@@ -336,6 +345,7 @@ extension InstantCommand {
             (key("cmd+-"), ["zoom out"]),
             (key("cmd+0"), ["reset zoom", "reset the zoom", "actual size"]),
             (key("cmd+n"), ["new window", "open a new window", "open new window"]),
+            (.arrange(app: nil, .windowed), ["leave", "exit", "get out of", "close", "stop", "end"].flatMap { ["\($0) full screen", "\($0) fullscreen", "\($0) the full screen"] }),
             (.showNumbers, ["show numbers", "show the numbers", "show me the numbers", "show me numbers"]),
             (.hideNumbers, ["hide numbers", "hide the numbers"]),
             (.again, ["again", "do it again", "do that again", "one more time", "once more", "repeat that"]),

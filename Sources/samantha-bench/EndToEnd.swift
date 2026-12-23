@@ -315,6 +315,8 @@ enum EndToEnd {
 
         await section("Windows") {
             for text in ["Put it on the left.", "Put it on the right.", "Maximize the window."] { try await say(text, "moved") }
+            try await say("Put the video in full screen.", "fills the screen")
+            try await say("Leave full screen.", "windowed")
             try await say("Minimize the window.", "minimized")
             try await Task.sleep(for: .seconds(1))
             let outcome = await computer.perform(.switchTo(app: "FixtureApp"), for: UserRequest("Switch to FixtureApp"))

@@ -53,6 +53,7 @@ extension InstantCommand {
         case .settings(let pane): return .act([.settings(pane)])
         case .switchTo(let app): return .act([.window(app: app, .front)])
         case .arrange(let app, let place): return .act([.window(app: app ?? screen.app, place)])
+        case .fullScreen(let isFilm): return .act([.window(app: screen.app, isFilm ? .fullScreen : .full)])
         case .showNumbers: return .numbers(shown: true)
         case .hideNumbers: return .numbers(shown: false)
         case .again, .more, .steer: return .problem("There is nothing to repeat yet.")

@@ -1,7 +1,7 @@
 public enum Action: Equatable, Sendable {
     public enum Click: String, Sendable { case left, right, double }
     public enum Direction: String, Sendable { case up, down, left, right }
-    public enum Placement: String, Sendable { case left, right, full, front, minimize }
+    public enum Placement: String, CaseIterable, Sendable { case left, right, full, front, minimize, fullScreen = "fullscreen", windowed }
 
     case press(control: Int?, Click = .left)
     case click(x: Int, y: Int, Click)

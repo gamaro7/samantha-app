@@ -173,7 +173,7 @@ Leave your Mac alone for five minutes and she fills the screen: her line, her wo
 </p>
 
 - **Her work.** You see the real window she is working in, one at a time. Quick things show only her line. Ask to see something, and it stays until you ask for something else. Each window then gets its own place and size back.
-- **Films play on.** One in full screen stays there, with her line in a strip below, so you can talk to her as you watch.
+- **Films play on.** One in full screen stays there, with her line in a strip below, so you can talk to her as you watch. “Put the video in full screen” and “leave full screen” work too.
 - **Never shown:** password managers, and the apps she never looks at.
 
 | Say | What happens |
@@ -188,7 +188,7 @@ She asks aloud, and you answer aloud. What needs a click, you answer at the Mac.
 
 ## Instant commands
 
-These happen at once on your Mac, without the AI or the internet, and pass the same safety checks as everything else. The whole sentence has to be one command, give or take “please” or “can you”: “Open Safari” is one, “Open Safari and search for trains” is a task for your AI. So is a command naming an app or button she can't find.
+These happen at once on your Mac, without the AI or the internet, and pass the same safety checks as everything else. The whole sentence has to be one command, give or take “please” or “can you”: “Open Safari” is one, “Open Safari and search for trains” is a task for your AI. So is a command naming an app or button she can't find, or a full screen she can't give.
 
 <details>
 <summary><strong>All instant commands</strong></summary>
@@ -210,6 +210,7 @@ These happen at once on your Mac, without the AI or the internet, and pass the s
 | “Open Safari”, “open example.com”, “open Downloads”, “switch to Mail” | Opens the app, page or folder, or brings the app forward |
 | “Open your settings”, “open your privacy settings” | Opens her Settings, at that pane |
 | “Move Safari to the left”, “full screen”, “minimise this window” | Arranges the window |
+| “Put the video in full screen”, “leave full screen” | Into macOS's full screen and back. In a browser, your AI presses the player's button |
 
 </details>
 

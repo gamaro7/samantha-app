@@ -637,17 +637,37 @@ private struct Stage {
         #expect(await stage.log.moments.first?.hasPrefix("did Scroll down") == true)
     }
 
-    @Test func anAppThatIsNotFoundGoesToTheAI() async {
-        let stage = Stage([#"open "System Settings""#, #"done "Dark mode is on""#])
-        await stage.hands.will(.problem("I can't find “dark mode”."))
-        await stage.session.typed("Switch to dark mode")
+    @Test(arguments: [
+        ("Switch to dark mode", .switchTo(app: "dark mode")), ("Put the video in full screen", .fullScreen(isFilm: true)), ("Make it full screen", .fullScreen(isFilm: false)),
+    ] as [(String, InstantCommand)])
+    func aCommandThatMeansSomethingElseGoesToTheAI(said: String, command: InstantCommand) async {
+        let stage = Stage([#"open "System Settings""#, #"done "It's done""#])
+        await stage.hands.will(.problem("That isn't an app."))
+        await stage.session.typed(said)
         await stage.until("the AI") { await stage.script.asked.count == 2 }
-        #expect(await stage.log.commands == [.switchTo(app: "dark mode")])
-        #expect(await stage.script.asked.first?.text.hasSuffix("User said\n\"Switch to dark mode\"") == true)
+        #expect(await stage.log.commands == [command])
+        #expect(await stage.script.asked.first?.text.hasSuffix("User said\n\"\(said)\"") == true)
+        #expect(await stage.script.asked.first?.text.contains("Results\nYou tried this at once, and it didn't work: That isn't an app.\n") == true)
         await stage.speakAll(1)
         await stage.state(.listening)
         #expect(await stage.log.status?.notice == nil)
-        #expect(await stage.log.moments.first == "you Switch to dark mode Typed")
+        #expect(await stage.log.moments.first == "you \(said) Typed")
+    }
+
+    @Test(arguments: ["Switch to dark mode", "Move it to the left"]) func withoutAnAIACommandThatFailedSaysWhy(_ said: String) async {
+        let stage = Stage(error: .notConnected)
+        await stage.hands.will(.problem("This window can't be moved."))
+        await stage.session.typed(said)
+        await stage.until("the reason") { await stage.log.status?.notice?.text == "This window can't be moved." }
+        #expect(await stage.log.status?.notice?.remedy == .dismiss)
+    }
+
+    @Test func aWindowThatCannotMoveCostsNoAICall() async {
+        let stage = Stage()
+        await stage.hands.will(.problem("This window can't be moved."))
+        await stage.session.typed("Move it to the left")
+        await stage.until("the reason") { await stage.log.status?.notice?.text == "This window can't be moved." }
+        #expect(await stage.script.asked.isEmpty)
     }
 
     @Test func theAnswerIsSpokenAfterSheSaidSomethingEarlier() async {

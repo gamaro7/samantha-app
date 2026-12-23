@@ -28,7 +28,7 @@ import Testing
         (#"open "Safari""#, .open("Safari")),
         ("settings", .settings(nil)), (#"settings "Control""#, .settings(.control)),
         (#"menu "File > Export as > PDF""#, .menu(["File", "Export as", "PDF"])),
-        (#"window "Notes" left"#, .window(app: "Notes", .left)),
+        (#"window "Notes" left"#, .window(app: "Notes", .left)), (#"window "TV" fullscreen"#, .window(app: "TV", .fullScreen)),
         ("wait 300", .wait(milliseconds: 300)),
         (#"write "Grok Build" "fix the test""#, .write(app: "Grok Build", text: "fix the test", send: false)),
         (#"write "Cursor" "go" send"#, .write(app: "Cursor", text: "go", send: true)),

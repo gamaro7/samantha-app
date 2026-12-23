@@ -72,7 +72,7 @@ enum Tools {
         Tool(name: "settings", about: "Open your own Settings window at a pane.", fields: [Field(name: "pane", kind: .choice(SettingsPane.allCases.map(\.rawValue)), about: "The pane")]),
         Tool(name: "menu", about: "Choose from the menu bar.", fields: [Field(name: "path", kind: .text, about: "Like File > Export")]),
         Tool(name: "window", about: "Arrange a window.", fields: [
-            Field(name: "app", kind: .text, about: "The app"), Field(name: "placement", kind: .choice(["left", "right", "full", "front", "minimize"]), about: "Where"),
+            Field(name: "app", kind: .text, about: "The app"), Field(name: "placement", kind: .choice(Action.Placement.allCases.map(\.rawValue)), about: "full fills the space beside the Dock. fullscreen is macOS's full screen, like for a film, and windowed leaves it. For a video in a browser, press its player's button instead"),
         ]),
         Tool(name: "wait", about: "Wait.", fields: [Field(name: "milliseconds", kind: .number, about: "Up to 10000")]),
         Tool(name: "write", about: "Put a message in another app's input, like an AI, an editor or a chat app.", fields: [

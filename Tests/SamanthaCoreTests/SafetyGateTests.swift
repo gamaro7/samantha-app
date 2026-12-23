@@ -33,7 +33,7 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
 
     @Test(arguments: [
         "scroll down 600", "scroll #3 up 200", "hover #7", "look", "wait 300", "say \"Hi\"", "ask \"Which one?\"", "done \"Done\"", "point #1 \"here\"",
-        "circle 10 10 5", "arrow 1 1 2 2", "clear", "window \"Notes\" left", "key cmd+t", "key cmd+c", "key cmd+shift+t", "key ctrl+tab", "key esc",
+        "circle 10 10 5", "arrow 1 1 2 2", "clear", "window \"Notes\" left", "window \"TV\" fullscreen", "window \"TV\" windowed", "key cmd+t", "key cmd+c", "key cmd+shift+t", "key ctrl+tab", "key esc",
         "key down", "key cmd+f", "key cmd+h", "key cmd+m", "key cmd+k", "key cmd+p", "menu \"File > Save\"", "menu \"Format > Font > Bold\"",
         "menu \"File > Export as PDF…\"", "menu \"View > Exit Full Screen\"", "menu \"View > Reset Zoom\"", "menu \"Edit > Find > Find and Replace…\"",
         "menu \"Insert > Comment\"", "menu \"Message > Reply\"", "menu \"Edit > Copy\"",
@@ -1138,7 +1138,7 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         let refused = Decision.refuse("Settings only let me work in Notes")
         let mail = context(app: "Mail", on: button("Compose"))
         for action in [Action.press(control: 1), .click(x: 1, y: 1, .left), .type(control: 1, text: "a"), .key(KeyCombo("cmd+t")!), .scroll(control: nil, .down, pixels: 9),
-                       .glide(control: nil, Glide(.down, speed: 80)), .menu(["File", "Save"]), .paste, .copy, .write(app: "Mail", text: "a", send: false), .window(app: "Mail", .left), .run("ls"),
+                       .glide(control: nil, Glide(.down, speed: 80)), .menu(["File", "Save"]), .paste, .copy, .write(app: "Mail", text: "a", send: false), .window(app: "Mail", .left), .window(app: "Mail", .fullScreen), .run("ls"),
                        .slide(control: 1, percent: 50)] {
             #expect(gate.decide(action, mail) == refused, "\(action)")
         }

@@ -121,6 +121,7 @@ public actor Session {
         var isTyped = false
         var heard = ""
         var parting: SpokenControl?
+        var tried: String?
         var stoppedFor = ""
         var ended: [String] { steps.indices.map { endings[$0] ?? "\(steps[$0]) (cut off, so it may not have happened)" } }
     }
@@ -488,8 +489,8 @@ public actor Session {
         let (moment, end) = AsyncStream.makeStream(of: Never.self)
         acting = Task {
             let ending = await self.settle(self.hands.perform(command, for: request))
-            if case .problem = ending, command.isNamed {
-                await self.handOver(request, id, isTyped: isTyped, isAnswer: isAnswer)
+            if case .problem(let problem) = ending, command.mayMeanMore {
+                await self.handOver(request, id, tried: problem, isTyped: isTyped, isAnswer: isAnswer)
             } else {
                 if !words.isEmpty { self.record(ending, words) }
                 let isKept = id == self.acts && ending.isDone
@@ -546,10 +547,10 @@ public actor Session {
         memory.add(asked: Snapshot.turn(request.said, on: place, at: .now), answered: "done \(Snapshot.quote(words, 400))", replacingTheSame: true)
     }
 
-    private func handOver(_ request: UserRequest, _ id: Int, isTyped: Bool, isAnswer: Bool) async {
+    private func handOver(_ request: UserRequest, _ id: Int, tried: String, isTyped: Bool, isAnswer: Bool) async {
         guard id == acts else { return }
         acting = nil
-        await ask(request.said, isTyped: isTyped, isAnswer: isAnswer, from: request.place)
+        await ask(request.said, isTyped: isTyped, isAnswer: isAnswer, tried: tried, from: request.place)
     }
 
     private func acted(_ ending: Ending, _ id: Int) async {
@@ -812,7 +813,7 @@ public actor Session {
         Task { [brain] in try? await brain.prepare(instructions: instructions, tools: tools) }
     }
 
-    private func ask(_ text: String, isTyped: Bool, isAnswer: Bool, parting: SpokenControl? = nil, from place: UserRequest.Place) async {
+    private func ask(_ text: String, isTyped: Bool, isAnswer: Bool, parting: SpokenControl? = nil, tried: String? = nil, from place: UserRequest.Place) async {
         var next = Work(request: UserRequest(text, from: place), limits: limits)
         if let work, work.news.isEmpty, !isTyped, status.state == .thinking, reply?.heard.isEmpty == true, work.steps.isEmpty {
             next.request = UserRequest(work.request.said + " " + text, from: work.request.place)
@@ -828,7 +829,8 @@ public actor Session {
         next.isSecret = next.isSecret || isAnswer || Secret.isMentioned(in: next.request.said)
         next.isTyped = isTyped
         next.heard = isTyped ? "" : place == .phone ? Self.spokeOnThePhone : isNamed ? Self.saidHerName : began + Self.leftOutHerName
-        next.parting = parting
+        (next.parting, next.tried) = (parting, tried)
+        if let tried { next.results.append("You tried this at once, and it didn't work: \(tried)") }
         let isHidden = next.isSecret || Secret.hasCard(next.request.said) && !Secret.hasCard(text)
         let before = Before(work: work, held: held, glide: acting != nil && isGliding ? lastDone : nil, memory: memory, said: Moment(.you, isHidden ? Secret.notKept : text, detail: isTyped ? "Typed" : nil))
         dropAction()
@@ -1031,6 +1033,7 @@ public actor Session {
             } else { await brain.interrupt() }
         } catch {
             guard reply?.id == id else { return .gone }
+            if let tried = now.tried, case .notConnected? = error as? BrainError { return .problem(Notice(tried)) }
             return .problem(Self.notice(for: error))
         }
         guard reply?.id == id, !Task.isCancelled else { return .gone }

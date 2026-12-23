@@ -388,6 +388,8 @@ The film never stopped in either way. Her line then got a strip as high as the f
 
 **Two displays,** 2026-12-24, `face --beside`, a second display of 1920 × 1080 made by software, 3 rounds each: a window from there comes to the middle of the main display, its own display turns her colour, and it goes back to its own size and place. A film in full screen there plays on at 60 new pictures a second, with her on the main display. 6 of 6.
 
+**A video in full screen, by voice,** 2026-12-24, `face --talk film`, a film in QuickTime Player, three macOS voices: “Put the video in full screen” took 2.0 s and “leave full screen” 0.9 to 1.0 s, 3 of 3 each. Before she could switch macOS's full screen herself, her AI looked for the app's button instead, and leaving took it 34 s.
+
 **Thinking off for a model on the Mac,** 2026-12-22, `qwen3.5:9b` in Ollama, a one-word answer, warm: by default it thought for 146 pieces and answered in 7.5 s; with `reasoning_effort: none` it answered in 0.65 s with no thinking. Fast sends `none` and Smart `low`, as for OpenAI.
 
 **What the setup check asks a model on the Mac,** 2026-12-22, `qwen3.5:9b`: asked to read the code word and call `done` with it, it said the word aloud instead in 4 of 4 runs, as her instructions tell her to answer a question. Asked to type the word from a sticker into the search field, it passed 3 of 3. The check asks for the typing.

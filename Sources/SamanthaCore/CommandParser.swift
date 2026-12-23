@@ -94,7 +94,7 @@ public enum CommandParser {
         case "window":
             return give(
                 two(rest, filled, { word($0).flatMap(Action.Placement.init) }).map { .window(app: $0, $1) },
-                "use: window \"Notes\" left, right, full, front or minimize")
+                "use: window \"Notes\" left, right, full, front, minimize, fullscreen or windowed")
         case "wait":
             guard let ms = exactly(rest, 1)?.first.flatMap(number), (1...maxWait).contains(ms) else {
                 return refuse("use: wait 300, up to \(maxWait)")
