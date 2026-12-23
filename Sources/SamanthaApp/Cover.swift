@@ -47,11 +47,9 @@ package final class Cover {
         let before = windows
         screens = Self.layout
         windows = NSScreen.screens.map { screen in
-            let window = NSWindow(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
-            window.isReleasedWhenClosed = false
+            let window = NSPanel(floating: screen.frame.size)
             window.level = NSWindow.Level(rawValue: Int(CGShieldingWindowLevel()))
-            window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-            (window.isOpaque, window.hasShadow, window.ignoresMouseEvents, window.backgroundColor) = (true, false, true, .black)
+            (window.isOpaque, window.backgroundColor) = (true, .black)
             window.setFrame(screen.frame, display: true)
             return window
         }

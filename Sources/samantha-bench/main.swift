@@ -85,7 +85,7 @@ From the signed developer tool, `make bench-app`. It reads the key saved in Sama
                                                                 the link to the phone, with headless Chrome as the phone. --page runs the phone page.
                                                                 It needs samantha-remote beside it, so run it from .build, in the repo root
   own-window [--runs 20]                                       opens her Settings window over another app, and checks that it comes to the front
-  cover     [--runs 3] [--pictures 50] [--shots FOLDER]         covers the screens, and checks what her pictures show and which keys get through
+  cover     [--runs 3] [--pictures 50] [--shots FOLDER] [--full] covers the screens, and checks what her pictures show and which keys get through, or with --full only that it covers an app in full screen
   unlock    [--runs 5] [--asleep 2] [--app PATH] [--visits 1] [--stay locked] asks for the Mac's password, then locks this Mac and unlocks it as from the device
   tabs      [--app "Firefox,Safari"] [--count 3] [--only tabs|hanging]
                                                                 ways to open a page while a blank tab is in front, in each browser

@@ -46,10 +46,11 @@ enum CoverBench {
     static func run(_ options: Options) async throws {
         try EndToEnd.needAccessibility()
         try EndToEnd.needScreenRecording()
-        try EndToEnd.needSamanthaQuit()
         guard !ScreenLock.isLocked else { throw BenchError("Unlock this Mac first") }
         let runs = options.int("runs", 3), count = options.int("pictures", 50), shots = options.string("shots", "")
         guard let accent = try Stage.store().profiles.first(where: { $0.id == "samantha" })?.accentColor else { throw BenchError("The Samantha profile is missing") }
+        if !options.string("full", "").isEmpty { return try await overFullScreen(runs, accent) }
+        try EndToEnd.needSamanthaQuit()
         let fixture = try await EndToEnd.Fixture()
         defer { fixture.end() }
         var touches = 0
@@ -130,6 +131,35 @@ enum CoverBench {
         let guards = running("samantha-guard").count, locked = ScreenLock.isLocked
         _ = report("cover: \(failed) rounds failed", failed == 0 && guards == 0 && !locked,
                    "her pictures differed by \(percent(worst)) at most and took \(Int(slowest.milliseconds)) ms at the slowest; \(guards) guards left running; this Mac \(locked ? "locked" : "stayed unlocked")")
+    }
+
+    private static func overFullScreen(_ runs: Int, _ accent: String) async throws {
+        let folder = URL.temporaryDirectory.appending(path: "samantha-cover-\(ProcessInfo.processInfo.processIdentifier)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let film = try await MovingWindow("QuickTime Player", in: folder), cover = Cover()
+        var failed = 0
+        do {
+            try await film.fillScreen()
+            for isWindowOpen in [false, true] {
+                NSApp.setActivationPolicy(isWindowOpen ? .regular : .accessory)
+                try await Task.sleep(for: .seconds(2))
+                for round in 1...runs {
+                    let before = try await Pixels(everything()).share(near: [0, 0, 0], within: 0.08)
+                    try cover.raise(.black, accent: accent)
+                    try await Task.sleep(for: .milliseconds(700))
+                    let shown = try await Pixels(everything()).share(near: [0, 0, 0], within: 0.08)
+                    cover.lower()
+                    try await Task.sleep(for: .milliseconds(500))
+                    if !report("the cover over an app in full screen, \(isWindowOpen ? "with a window of hers open" : "with no window of hers"), round \(round)", shown > 0.95,
+                               "\(percent(shown)) of the screen black, \(percent(before)) before") { failed += 1 }
+                }
+            }
+        } catch { print("FAIL  \(error)"); failed += 1 }
+        cover.lower()
+        NSApp.setActivationPolicy(.accessory)
+        await film.close()
+        _ = report("cover over full screen", failed == 0, "\(failed) failed")
     }
 
     private static func percent(_ share: Double) -> String { String(format: "%.1f%%", share * 100) }
