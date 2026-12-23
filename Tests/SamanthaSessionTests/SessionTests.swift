@@ -466,6 +466,30 @@ private struct Stage {
         #expect(await quick.mouth.attention == .asleep)
     }
 
+    @Test func whatFollowsWhatSheDidNeedsNoName() async {
+        let time = Mutex(ContinuousClock.now), stage = Stage(clock: { time.withLock { $0 } })
+        await stage.hear("Hey Samantha.")
+        time.withLock { $0 += .seconds(8) }
+        await stage.hear("Scroll down.")
+        await stage.until("she did it") { await stage.log.commands.count == 1 }
+        await stage.state(.listening)
+        time.withLock { $0 += .seconds(8) }
+        await stage.hear("Bye.")
+        await stage.until("she sleeps") { await stage.log.chimes == [.awake, .asleep] }
+        #expect(await stage.script.asked.isEmpty)
+    }
+
+    @Test func herNameWhileSheListensMakesWhatFollowsHers() async {
+        let time = Mutex(ContinuousClock.now), stage = Stage(clock: { time.withLock { $0 } })
+        await stage.hear("Hey Samantha.")
+        time.withLock { $0 += .seconds(20) }
+        await stage.hear("Hey Samantha.")
+        time.withLock { $0 += .seconds(8) }
+        await stage.hear("Bye.")
+        await stage.until("she sleeps") { await stage.log.chimes == [.awake, .awake, .asleep] }
+        #expect(await stage.script.asked.isEmpty)
+    }
+
     private var longAfter: Session.Waits {
         var waits = Session.Waits()
         waits.follows = .zero

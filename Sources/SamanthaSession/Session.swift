@@ -342,8 +342,8 @@ public actor Session {
     static let spokeOnThePhone = "The user spoke into their paired device, so this is for you."
     static let leftOutHerName = " They didn't say your name. Settle first who they were talking to: you, or a person in the room or on the phone. If it was a person, call ignore and write nothing."
 
-    private func tookTurn() {
-        turn = (clock(), status.state == .asleep ? "you woke" : hasAsked ? "your question" : "your last turn")
+    private func tookTurn(_ was: String? = nil) {
+        turn = (clock(), was ?? (status.state == .asleep ? "you woke" : hasAsked ? "your question" : "your last turn"))
         ignoredAt = nil
     }
 
@@ -399,6 +399,7 @@ public actor Session {
             if reply != nil { await endReply() }
             send.yield(.chime(.awake))
             status.heard = LiveText()
+            tookTurn("the user called you")
             return await rest()
         }
         await take(request, isForHer: place == .phone || isFollowingHer || isNamed, from: place)
@@ -532,6 +533,7 @@ public actor Session {
         guard id == acts else { return }
         acting = nil
         status.isWorking = false
+        tookTurn()
         switch ending {
         case .problem(let problem), .lost(let problem): status.notice = Notice(problem)
         case .done, .text, .declined, .allowedBefore, .doneBefore: break
