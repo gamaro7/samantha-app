@@ -265,3 +265,4 @@ const T={
   +g(r('Delete my data','Removes models, keys, settings, history, memories, what was learned, your own profiles, paired devices and the Mac’s password',btn('Delete…')))},
  Help:()=>help(true)};
 document.addEventListener('animationiteration',({target,animationName})=>animationName==='reach'&&target.parentElement.classList.toggle('wide'));
+{const dark=matchMedia('(prefers-color-scheme:dark)'),look=()=>{R.dataset.look=dark.matches?'dark':'light';tint()};look();dark.addEventListener('change',look)}

@@ -8,6 +8,7 @@
 <link rel="icon" href="favicon.png">
 <link rel="apple-touch-icon" href="touch-icon.png">
 <link rel="stylesheet" href="site.css">
+<script src="site.js"></script>
 </head>
 <body>
 <main>
@@ -192,7 +193,6 @@
 </div></section>
 
 </main>
-<script src="site.js"></script>
 <script>
 {
 let state='listening',tab='General',htab='Conversations',heard=-1;
@@ -272,7 +272,7 @@ addEventListener('resize',drawPreviews);
 $('.ed').addEventListener('input',e=>{$('#reset').disabled=false;if(e.target.id==='f-wake'){heard=-1;trial()}left()});
 $('.ed').addEventListener('change',()=>{$('#reset').disabled=false});
 
-R.dataset.look=R.dataset.theme||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',drawWho);
 drawWho();tick(t=>{const p=$('#pill canvas');if(p)p.dataset.l=S[state].f;drawLines(t)});
 }
 </script>

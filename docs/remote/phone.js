@@ -622,9 +622,6 @@
   }
 
   async function start() {
-    const dark = matchMedia('(prefers-color-scheme: dark)'), look = () => { document.documentElement.dataset.look = dark.matches ? 'dark' : 'light'; tint() }
-    look()
-    dark.addEventListener('change', look)
     tick(drawLines)
     for (const row of guide.querySelectorAll('[data-ic]')) row.insertAdjacentHTML('afterbegin', ic(row.dataset.ic))
     document.getElementById('how').addEventListener('click', () => guide.showModal())
