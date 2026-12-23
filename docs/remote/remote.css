@@ -27,9 +27,23 @@ body:has(.gate:not([hidden])) #app{visibility:hidden}
 .hint{color:var(--glasssoft);font-size:14px;text-wrap:balance}
 .panel .hint{min-height:1lh}
 .hint svg{width:15px;height:15px;vertical-align:-2.5px;margin-right:5px}
+#how{color:var(--glassink);background:var(--glass);border:1px solid var(--glassline);backdrop-filter:blur(20px)}
+#guide{width:min(100% - 24px,600px);max-width:none;max-height:calc(100dvh - 24px);margin:auto;padding:0;border:0;border-radius:26px;background:var(--bg);color:var(--ink);box-shadow:var(--shadow);overflow:hidden}
+#guide[open]{display:flex;flex-direction:column;animation:rise .35s cubic-bezier(.2,.9,.3,1)}
+#guide::backdrop{background:#0006;backdrop-filter:blur(6px)}
+#guide form{display:flex;align-items:center;justify-content:space-between;padding:14px 14px 12px 20px;border-bottom:1px solid var(--line)}
+#guide h2{font-size:22px;margin:0}
+.read{overflow-y:auto;overscroll-behavior:contain;display:grid;gap:16px;padding:18px 14px 20px}
+.intro{display:grid;justify-items:center;gap:20px;padding:8px 10px 6px;text-align:center;text-wrap:balance}
+#guide .group>div{justify-content:start;align-items:start}
+#guide .group svg{flex:none;width:22px;height:22px;margin-top:1px;color:var(--acc)}
+#guide .group span{font-weight:600}
+#guide .group small{margin-top:2px;font-size:15px;line-height:1.4;font-weight:400}
+#guide .group small b{font-weight:600;color:var(--ink)}
 @keyframes appear{from{opacity:0}}
-@media (prefers-reduced-motion:reduce){.panel{animation:none}}
-@media (prefers-reduced-transparency:reduce){.panel{background:var(--win);backdrop-filter:none}}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}
+@media (prefers-reduced-motion:reduce){.panel,#guide[open]{animation:none}}
+@media (prefers-reduced-transparency:reduce){.panel,#how{background:var(--win);backdrop-filter:none}}
 .chat{flex:1;display:flex;flex-direction:column;gap:9px;min-height:0;overflow-y:auto;padding-bottom:4px}
 .chat>:first-child{margin-top:auto}
 .chat p{max-width:85%;padding:8px 12px;border-radius:16px;font-size:15px;line-height:1.35;margin:0;overflow-wrap:anywhere}

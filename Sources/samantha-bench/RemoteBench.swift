@@ -173,7 +173,7 @@ enum RemoteBench {
             var phoneCode = "", offeredPasskeys = 0, places: [String] = []
             func place() async throws {
                 places.append(try await phone.evaluate("""
-                    ({at: ['.wordmark', '.panel', '[data-slot=title]', '[data-slot=main]'].map(part => {
+                    ({at: ['.wordmark', '.panel', '[data-slot=title]', '[data-slot=main]', '#how'].map(part => {
                         const box = document.querySelector(part).getBoundingClientRect()
                         return [box.x, box.y + document.getElementById('gate').scrollTop, box.width, box.height].map(Math.round)
                     }).join(' ')})

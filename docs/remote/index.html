@@ -23,7 +23,39 @@
     <div class="act" data-slot="other"></div>
     <span class="hint" id="hint" data-slot="hint"></span>
   </div>
+  <button class="b" id="how">How it works</button>
 </section>
+<dialog id="guide" aria-labelledby="guide-title">
+  <form method="dialog"><h2 id="guide-title">How it works</h2><button class="b">Done</button></form>
+  <div class="read">
+    <div class="intro"><div class="join" aria-hidden="true"><div><canvas data-l="speaking"></canvas></div><i></i><div><canvas data-l="speaking"></canvas></div></div>
+    <p>Samantha runs on your Mac. This page lets you use her there from this device.</p></div>
+    <h3 class="sh">Getting in</h3>
+    <div class="group">
+      <div data-ic="phone"><span>Pair once<small>Turn on Remote in Samantha’s Settings on your Mac and click <b>Pair a device…</b> Scan the code, or paste its link here, within 2 minutes. This device makes a passkey and shows a number. Click <b>Pair</b> on the Mac if it shows the same one.</small></span></div>
+      <div data-ic="person"><span>Sign in<small>This device checks it’s you by face, fingerprint or screen lock. You’re signed out after 10 minutes without use, or when another device signs in.</small></span></div>
+      <div data-ic="lock"><span>Straight to your Mac<small>The two connect directly, encrypted. Public services only introduce them: they see internet addresses and messages they can’t read. A few strict networks block the direct link.</small></span></div>
+    </div>
+    <h3 class="sh">Using her</h3>
+    <div class="group">
+      <div data-ic="mic"><span>Write or talk<small>Tap the microphone, speak, and tap it again. Your voice goes only to your Mac, which turns it into text. Your AI gets that text, as when you’re at the Mac. She answers in her own voice.</small></span></div>
+      <div data-ic="laptop"><span>See what she does<small>A question before a step comes with a picture of the Mac’s screen. <b>Screen</b> sends one right away and at each step. Apps she never looks at are left out.</small></span></div>
+      <div data-ic="gear"><span>Change her settings<small><b>Settings</b> has the same panes as on the Mac, apart from Help. A change is made at once.</small></span></div>
+    </div>
+    <h3 class="sh">Your Mac meanwhile</h3>
+    <div class="group">
+      <div data-ic="shield"><span>Covered<small>From your first request until the visit ends, its screens are covered and its keyboard, mouse and trackpad do nothing. A touch there ends the visit. Then the Mac locks.</small></span></div>
+      <div data-ic="lockshield"><span>If it’s locked<small>Tap <b>Unlock it</b>. Your Mac types its own password, which never comes to this device.</small></span></div>
+      <div data-ic="hand"><span>What stays here<small>Only the passkey. This page keeps no key, conversation or picture.</small></span></div>
+      <div data-ic="cursor"><span>To stop<small><b>Sign Out</b> ends a visit. Forget a device or turn Remote off in Settings, <b>Remote</b>, here or on the Mac.</small></span></div>
+    </div>
+    <h3 class="sh">What it needs</h3>
+    <div class="group">
+      <div data-ic="laptop"><span>Your Mac<small>macOS 26 or later, awake, with Samantha open and Remote on.</small></span></div>
+      <div data-ic="phone"><span>This device<small>Safari on iOS 18.4 or later, a current Chrome on Android, or Safari 18 or a current Chrome on a Mac with macOS 15 or later.</small></span></div>
+    </div>
+  </div>
+</dialog>
 <script src="../site.js"></script>
 <script src="link.js"></script>
 <script src="phone.js"></script>

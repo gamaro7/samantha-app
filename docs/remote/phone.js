@@ -1,6 +1,6 @@
 (() => {
   const SALT = new TextEncoder().encode('samantha link'), PICTURE = 1, VOICE = 2, ASKING = 30000, AWAY = 55000, KEPT = 200
-  const [app, gate] = ['app', 'gate'].map(id => document.getElementById(id))
+  const [app, gate, guide] = ['app', 'gate', 'guide'].map(id => document.getElementById(id))
   const url = bytes => Link.base64(new Uint8Array(bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
   const html = text => esc(String(text ?? ''))
   const state = {mac: 'your Mac', signals: null, channel: null, passkey: null, picture: null, screen: false, settings: [], phones: [], pane: null, mic: null, clock: null, ending: null, key: null, visit: null, reaching: null, look: ['speaking', '', '']}
@@ -626,6 +626,9 @@
     look()
     dark.addEventListener('change', look)
     tick(drawLines)
+    for (const row of guide.querySelectorAll('[data-ic]')) row.insertAdjacentHTML('afterbegin', ic(row.dataset.ic))
+    document.getElementById('how').addEventListener('click', () => guide.showModal())
+    guide.addEventListener('click', event => event.target === guide && guide.close())
     const needs = await missing()
     if (needs.length) return show('problem', 'Can’t connect', `This browser lacks ${needs.join(', ')}. Use a current Safari or Chrome.`)
     const secret = invitation(location.href)
