@@ -771,3 +771,25 @@ extension Slider.Landing {
         #expect(.now - start < .seconds(100), "A job left in the background isn't waited for")
     }
 }
+
+@Test(arguments: [(CGRect(x: 0, y: 0, width: 1_512, height: 982), 2.0), (CGRect(x: -2_560, y: -300, width: 2_560, height: 1_440), 1.0)])
+func theRingInADevicesPictureGoesAroundTheControl(area: CGRect, scale: CGFloat) throws {
+    let map = ScreenMap(area: area, scale: scale, longEdge: 1_280), control = CGRect(x: area.minX + 600, y: area.minY + 400, width: 80, height: 24)
+    let accent = CGColor(srgbRed: 0.8, green: 0.1, blue: 0.2, alpha: 1), space = CGColorSpace(name: CGColorSpace.sRGB)!
+    func canvas() throws -> CGContext {
+        try #require(CGContext(data: nil, width: map.width, height: map.height, bitsPerComponent: 8, bytesPerRow: map.width * 4, space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+    }
+    let blank = try canvas()
+    blank.setFillColor(gray: 0.5, alpha: 1)
+    blank.fill(CGRect(x: 0, y: 0, width: map.width, height: map.height))
+    let ringed = try ScreenCapture.ringed(try #require(blank.makeImage()), around: control, on: map, in: accent), read = try canvas()
+    read.draw(ringed, in: CGRect(x: 0, y: 0, width: map.width, height: map.height))
+    let bytes = try #require(read.data).assumingMemoryBound(to: UInt8.self)
+    func color(_ x: CGFloat, _ y: CGFloat) -> [Int] { (0..<3).map { Int(bytes[(Int(y) * map.width + Int(x)) * 4 + $0]) } }
+    func isNear(_ color: [Int], _ wanted: [Int]) -> Bool { zip(color, wanted).allSatisfy { abs($0 - $1) <= 12 } }
+    let box = map.pixels(control), line = ScreenCapture.ringLine(around: control, on: map)
+    for (x, y) in [(box.midX, line.minY), (box.midX, line.maxY), (line.minX, box.midY), (line.maxX, box.midY)] { #expect(isNear(color(x, y), [204, 26, 51])) }
+    #expect(isNear(color(box.midX, line.minY - 4), [255, 255, 255]))
+    for x in [box.minX + 1, box.midX, box.maxX - 1] { for y in [box.minY + 1, box.midY, box.maxY - 1] { #expect(isNear(color(x, y), [128, 128, 128])) } }
+    #expect(isNear(color(line.minX - 12, box.midY), [128, 128, 128]) && isNear(color(box.midX, CGFloat(map.height) - line.minY), [128, 128, 128]))
+}

@@ -20,10 +20,11 @@ public enum ScreenCapture {
 
     public static var isAllowed: Bool { CGPreflightScreenCaptureAccess() }
 
-    public static func picture(hidden: Set<String>, longEdge: Int = 1_280) async throws -> Data {
-        try await take(showing: CGDisplayBounds(CGMainDisplayID()), longEdge: longEdge, hidden: hidden).jpeg
+    public static func picture(hidden: Set<String>, longEdge: Int = 1_280, ringing spot: CGRect? = nil, in color: CGColor = .white) async throws -> Data {
+        try await take(showing: spot ?? CGDisplayBounds(CGMainDisplayID()), longEdge: longEdge, hidden: hidden, ring: spot.map { ($0, color) }).jpeg
     }
     public static func askForPermission() { _ = CGRequestScreenCaptureAccess() }
+    private static let notMade = Problem("The picture couldn't be made.")
     private static let notAllowed = Problem("I need Screen Recording in System Settings before I can look at the screen.")
 
     package static func belongs(_ bundle: String, to app: String) -> Bool { bundle == app || bundle.hasPrefix(app + ".") }
@@ -42,7 +43,28 @@ public enum ScreenCapture {
         return try Shade(image.cropping(to: CGRect(x: 0, y: bars, width: map.width, height: map.height - bars)) ?? image)
     }
 
-    static func take(showing area: CGRect, longEdge: Int, hidden: Set<String> = []) async throws -> Picture {
+    static func ringLine(around spot: CGRect, on map: ScreenMap) -> CGRect { map.pixels(spot).insetBy(dx: -8, dy: -8) }
+
+    static func ringed(_ image: CGImage, around spot: CGRect, on map: ScreenMap, in color: CGColor) throws -> CGImage {
+        guard let context = CGContext(
+            data: nil, width: map.width, height: map.height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+            bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+        else { throw notMade }
+        context.draw(image, in: CGRect(x: 0, y: 0, width: map.width, height: map.height))
+        context.translateBy(x: 0, y: CGFloat(map.height))
+        context.scaleBy(x: 1, y: -1)
+        let line = ringLine(around: spot, on: map), round = min(10, line.width / 2, line.height / 2)
+        for (width, shade) in [(10, CGColor.white), (6, color)] as [(CGFloat, CGColor)] {
+            context.addPath(CGPath(roundedRect: line, cornerWidth: round, cornerHeight: round, transform: nil))
+            context.setLineWidth(width)
+            context.setStrokeColor(shade)
+            context.strokePath()
+        }
+        guard let ringed = context.makeImage() else { throw notMade }
+        return ringed
+    }
+
+    static func take(showing area: CGRect, longEdge: Int, hidden: Set<String> = [], ring: (spot: CGRect, color: CGColor)? = nil) async throws -> Picture {
         guard isAllowed else { throw notAllowed }
         guard let display = await Desktop.display(showing: area) else { throw Problem("I can't find a display.") }
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
@@ -52,11 +74,11 @@ public enum ScreenCapture {
         let map = ScreenMap(area: display.frame, scale: display.scale, longEdge: longEdge)
         let how = SCStreamConfiguration()
         (how.width, how.height, how.showsCursor, how.captureResolution) = (map.width, map.height, false, .best)
-        let image = try await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(display: source, excludingApplications: left, exceptingWindows: content.windows.filter { $0.owningApplication?.processID == getpid() && $0.windowLayer == 0 }), configuration: how)
-        let data = NSMutableData()
-        guard let file = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else { throw Problem("The picture couldn't be made.") }
+        let screen = try await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(display: source, excludingApplications: left, exceptingWindows: content.windows.filter { $0.owningApplication?.processID == getpid() && $0.windowLayer == 0 }), configuration: how)
+        let image = try ring.map { try ringed(screen, around: $0.spot, on: map, in: $0.color) } ?? screen, data = NSMutableData()
+        guard let file = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else { throw notMade }
         CGImageDestinationAddImage(file, image, [kCGImageDestinationLossyCompressionQuality: 0.7] as CFDictionary)
-        guard CGImageDestinationFinalize(file) else { throw Problem("The picture couldn't be made.") }
+        guard CGImageDestinationFinalize(file) else { throw notMade }
         return Picture(jpeg: data as Data, map: map)
     }
 }

@@ -20,6 +20,10 @@ public struct ScreenMap: Equatable, Sendable {
 
     public var pointsPerPixel: CGFloat { area.width / CGFloat(width) }
 
+    public func pixels(_ box: CGRect) -> CGRect {
+        CGRect(x: (box.minX - area.minX) / pointsPerPixel, y: (box.minY - area.minY) / pointsPerPixel, width: box.width / pointsPerPixel, height: box.height / pointsPerPixel)
+    }
+
     public func pixel(_ point: CGPoint) -> (x: Int, y: Int)? {
         guard area.contains(point) else { return nil }
         return (Int((point.x - area.minX) / area.width * CGFloat(width)), Int((point.y - area.minY) / area.height * CGFloat(height)))

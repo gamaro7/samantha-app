@@ -376,6 +376,8 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
             for slider in sliders { slider.doubleValue = 50 }
             page.evaluateJavaScript("reset()") { [weak self] _, _ in self?.note("told sliders") }
             return
+        case "scrolled away":
+            page.evaluateJavaScript("document.body.style.paddingBottom = '3000px'; scrollTo(0, 1500)") { [weak self] _, _ in self?.note("told scrolled away") }
         case "suggestions":
             page.evaluateJavaScript("suggest()") { [weak self] _, _ in self?.note("told suggestions") }
             return
@@ -397,7 +399,7 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
             buttons["Delete"]?.title = "Delete"
             buttons["Delete"]?.frame.origin.x = 20
             if let sheet = window.attachedSheet { window.endSheet(sheet, returnCode: .cancel) }
-            page.evaluateJavaScript("document.getElementById('suggestions')?.remove()") { [weak self] _, _ in self?.note("told clear") }
+            page.evaluateJavaScript("document.getElementById('suggestions')?.remove(); document.body.style.paddingBottom = ''") { [weak self] _, _ in self?.note("told clear") }
             return
         default: return
         }

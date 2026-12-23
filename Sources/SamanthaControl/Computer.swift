@@ -70,6 +70,7 @@ public actor Computer: Hands {
     var expected: Expected?
     let isAssistant: @Sendable (String) -> Bool
     private let draw: @Sendable ([Mark]) async -> Void
+    private let acts: @Sendable (_ spot: CGRect?, _ asks: Bool) async -> Void
     private let showSettings: @Sendable (SettingsPane?) async -> Void
     private var numbers: [Mark] = [], lesson: [Mark] = [], target: Mark?
     private var hasNumbers = false
@@ -82,9 +83,10 @@ public actor Computer: Hands {
 
     public init(
         isAssistant: @escaping @Sendable (String) -> Bool = Assistant.isApp, draw: @escaping @Sendable ([Mark]) async -> Void = { _ in },
+        acts: @escaping @Sendable (_ spot: CGRect?, _ asks: Bool) async -> Void = { _, _ in },
         showSettings: @escaping @Sendable (SettingsPane?) async -> Void = { _ in }
     ) {
-        (self.isAssistant, self.draw, self.showSettings) = (isAssistant, draw, showSettings)
+        (self.isAssistant, self.draw, self.acts, self.showSettings) = (isAssistant, draw, acts, showSettings)
     }
 
     public func use(_ rules: ControlRules) { gate.rules = rules }
@@ -194,10 +196,27 @@ public actor Computer: Hands {
         await drawAll()
     }
 
+    private static func spot(_ element: AXElement?, _ point: CGPoint?) -> CGRect? {
+        let frame = point.map { CGRect(x: $0.x - 14, y: $0.y - 14, width: 28, height: 28) } ?? element?.frame
+        return frame.flatMap { $0.width < 1_200 || $0.height < 400 ? $0 : nil }
+    }
+
+    private func tellWhere(_ aim: Aim, _ request: Request, asks: Bool) async {
+        let isAway = request.words.place == .phone
+        guard asks || isAway else { return }
+        await acts(await spotInView(aim, scrolls: asks && isAway), asks)
+    }
+
+    private func spotInView(_ aim: Aim, scrolls: Bool) async -> CGRect? {
+        if case .menu = aim.action { return nil }
+        let button = aim.context.defaultButton.flatMap { _ in aim.window?.element(kAXDefaultButtonAttribute) }
+        guard aim.point == nil, let element = button ?? aim.element else { return Self.spot(nil, aim.point) }
+        let seen = scrolls ? try? await reachable(element, aim, among: { Self.places(on: element) }) : try? await visible(element, aim, among: Self.places(on: element))
+        return seen == nil ? nil : Self.spot(element, nil)
+    }
+
     private func show(_ aim: Aim) async throws {
-        guard gate.rules.isSlow else { return }
-        let frame = aim.point.map { CGRect(x: $0.x - 14, y: $0.y - 14, width: 28, height: 28) } ?? aim.element?.frame
-        guard let frame, frame.width < 1_200 || frame.height < 400 else { return }
+        guard gate.rules.isSlow, let frame = Self.spot(aim.element, aim.point) else { return }
         targetTimer?.cancel()
         target = .target(frame)
         await drawAll()
@@ -349,6 +368,7 @@ public actor Computer: Hands {
                 case .refuse(let why): return .problem("I can't do that: \(why).")
                 case .ask(let risk):
                     if risk == .erase { noteSelection(pressing: &aim) }
+                    await tellWhere(aim, request, asks: true)
                     let (asked, rest) = (aim, rest)
                     return .question(Question(about: aim.action, risk, aim.context)) { await self.goOn(asked, risk, rest, request) }
                 }
@@ -819,6 +839,7 @@ public actor Computer: Hands {
         if Self.typesAgain(aim.action, into: aim.element ?? typed?.box, after: went, in: request.words.id) {
             throw DoneBefore(text: "Its text already went, when the box emptied")
         }
+        await tellWhere(aim, request, asks: false)
         switch aim.action {
         case .press, .click, .select, .slide, .drag, .type(control: _?, _): try await show(aim)
         default: break
@@ -979,10 +1000,18 @@ public actor Computer: Hands {
     }
 
     private func click(_ element: AXElement, _ kind: Action.Click, _ aim: Aim) async throws {
-        let point = try await reachable(element, aim) {
-            element.frame.map { frame in [0.5, 0.25, 0.75, 0.1].map { CGPoint(x: frame.minX + frame.width * $0, y: frame.midY) } } ?? []
+        await fingers.click(try await reachable(element, aim) { Self.places(on: element) }, kind)
+    }
+
+    private static func places(on element: AXElement) -> [CGPoint] {
+        element.frame.map { frame in [0.5, 0.25, 0.75, 0.1].map { CGPoint(x: frame.minX + frame.width * $0, y: frame.midY) } } ?? []
+    }
+
+    private func visible(_ element: AXElement, _ aim: Aim, among spots: [CGPoint]) async throws -> CGPoint? {
+        for point in spots where await Desktop.owner(at: point) == aim.app.pid {
+            if try await lands(on: element, at: point, aim) { return point }
         }
-        await fingers.click(point, kind)
+        return nil
     }
 
     private func reachable(_ element: AXElement, _ aim: Aim, among spots: () -> [CGPoint]) async throws -> CGPoint {
@@ -991,9 +1020,7 @@ public actor Computer: Hands {
             return point
         }
         for attempt in 0..<3 where aim.point == nil {
-            for point in spots() where await Desktop.owner(at: point) == aim.app.pid {
-                if try await lands(on: element, at: point, aim) { return point }
-            }
+            if let point = try await visible(element, aim, among: spots()) { return point }
             if attempt == 0 { _ = await Desktop.bringForward(aim.app); window(of: aim.app)?.perform(kAXRaiseAction) } else { element.perform("AXScrollToVisible") }
             try await Task.sleep(for: .milliseconds(150))
         }

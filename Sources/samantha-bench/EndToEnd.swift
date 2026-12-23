@@ -201,8 +201,8 @@ enum EndToEnd {
             last = command.repeatable(after: last)
             if let expected { check(text, await fixture.saw(expected), "expected \(expected), got \(fixture.news().suffix(4))") } else { check(text, true) }
         }
-        func given(_ control: Snapshot.Control) async throws -> Int {
-            guard case .text(let list) = await computer.perform([.find(control.label)], for: UserRequest("")),
+        func given(_ control: Snapshot.Control, by hands: Computer? = nil) async throws -> Int {
+            guard case .text(let list) = await (hands ?? computer).perform([.find(control.label)], for: UserRequest("")),
                 list.split(separator: "\n").contains(where: { $0.hasPrefix("#\(control.number) ") }) else { throw BenchError("find doesn't give “\(control.label)”") }
             return control.number
         }
@@ -381,6 +381,48 @@ enum EndToEnd {
                     check("\(name) works after a yes", await fixture.saw(risk.result), "\(describe(after)) \(fixture.news().suffix(4))")
                 }
             }
+        }
+
+        await section("A question on a device rings the control") {
+            var rung: CGRect?
+            let away = Computer(isAssistant: { $0 == "FixtureApp" }, acts: { spot, asks in if asks { await MainActor.run { rung = spot } } })
+            let labels = ["Send": "pressed Send", "Delete": "pressed Delete", "Pay €20": "pressed Pay €20", "Buy now": "web buy", "Delete account": "web delete", "Post": "web post*"]
+            var buttons: [String: AXElement] = [:], wanted = Set(labels.keys)
+            try await fixture.front()
+            for _ in 0..<5 where !wanted.isEmpty {
+                _ = try await away.look()
+                _ = AXElement.app(fixture.app.processIdentifier).element(kAXFocusedWindowAttribute)?.firstDescendant {
+                    if $0.role == kAXButtonRole as String, let label = wanted.remove($0.label) { buttons[label] = $0 }
+                    return wanted.isEmpty
+                }
+            }
+            guard wanted.isEmpty else { throw BenchError("Not on screen: \(wanted.sorted())") }
+            var scrolledAway = 0, broughtBack = 0, right = 0, asked = 0, slowest = Duration.zero
+            for round in 0..<9 {
+                for (label, result) in labels {
+                    try await fixture.front()
+                    await fixture.tell("clear")
+                    guard let shown = try await away.look().controls.first(where: { $0.label == label }) else { throw BenchError("“\(label)” isn't on screen") }
+                    let number = try await given(shown, by: away)
+                    if !round.isMultiple(of: 2), result.hasPrefix("web") {
+                        await fixture.tell("scrolled away")
+                        scrolledAway += 1
+                    }
+                    let before = buttons[label]?.frame
+                    (rung, asked) = (nil, asked + 1)
+                    var outcome = ActionOutcome.done
+                    let time = await ContinuousClock().measure { outcome = await away.perform([.press(control: number)], for: UserRequest("What is on this page?", from: .phone)) }
+                    slowest = max(slowest, time)
+                    guard case .question(_, let go) = outcome, let frame = buttons[label]?.frame else { check("\(label) asks", false, describe(outcome)); continue }
+                    if frame != before { broughtBack += 1 }
+                    fixture.forget()
+                    _ = await go()
+                    let isRight = rung == frame, didIt = await fixture.saw(result)
+                    if isRight, didIt { right += 1 } else { check("\(label), round \(round + 1)", false, "ring \(rung.map { "\($0)" } ?? "none"), control \(frame), \(fixture.news().suffix(3))") }
+                }
+            }
+            check("the ring is on the control that is pressed after a yes", right == asked, "\(right) of \(asked)")
+            check("a control out of view is scrolled into view first", scrolledAway > 0 && broughtBack == scrolledAway, "\(broughtBack) of \(scrolledAway), the slowest question after \(Int(slowest.milliseconds)) ms")
         }
 
         await section("A button drawn as an icon") {

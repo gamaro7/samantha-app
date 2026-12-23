@@ -340,7 +340,9 @@ package final class AppModel {
         async let helper = Self.startVoice(Set(profiles.map(\.voice)))
         let listener = try await ears
         let voice = await helper, route = SpeechRoute(mac: audio), speaker = Speaker(output: route, voice: voice.map { $0 })
-        let computer = Computer(draw: { [weak self] marks in await self?.show(marks) }, showSettings: { [weak self] pane in await self?.show(pane) })
+        let computer = Computer(
+            draw: { [weak self] marks in await self?.show(marks) }, acts: { [weak self] spot, asks in await self?.remote.acts(at: spot, asks: asks) },
+            showSettings: { [weak self] pane in await self?.show(pane) })
         await computer.use(preferences.values.rules)
         let session = Session(
             profiles: profiles, active: status.profile, habits: preferences.habits(profiles), brain: ai.brain, voice: speaker, ears: listener,
