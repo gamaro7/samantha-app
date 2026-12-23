@@ -372,6 +372,20 @@ All 9 rounds passed. The helper runs sandboxed with network client access only. 
 
 ## 3. Comparisons that set defaults
 
+**How a window shows on her background,** 2026-12-23, one display of 1728 × 1117 points at 120 Hz, a page in Chrome and a film in QuickTime Player, `face --runs 3`. The real window with her background right behind it, at one size in the middle, and moved and resized only while the whole screen is her colour: 3 of 3 rounds, 2,076 frames with nothing but her colour around the window, all 121 frames in her colour while a window was resized, 0.17 to 0.19 s between two windows without the fades, and both windows back at their own size and place. A live copy of the window also worked, 67 to 69 new pictures a second and 16 ms late, but the real one needs no copying.
+
+**A film in full screen,** 2026-12-23, `face --film` with a film in QuickTime Player and a page in Chrome, 3 rounds each:
+
+| | Left in full screen, her line over the bottom | Taken out of full screen to her size |
+|---|---|---|
+| Rounds passed | 6 of 6 | 0 of 6 |
+| Until she is up | 0.80 to 0.81 s | 1.8 to 2.3 s |
+| Until the screen is back | 0.18 to 0.20 s | 0.8 to 1.3 s |
+| What shows meanwhile | Only her line fading in | macOS slides the desktop in, and the film shrinks |
+| Full screen afterwards | As before | A page loses its own full screen |
+
+The film never stopped in either way. Her line then got a strip as high as the film’s own black bar: 3 of 3 rounds in QuickTime Player with none of the film covered.
+
 **Thinking off for a model on the Mac,** 2026-12-22, `qwen3.5:9b` in Ollama, a one-word answer, warm: by default it thought for 146 pieces and answered in 7.5 s; with `reasoning_effort: none` it answered in 0.65 s with no thinking. Fast sends `none` and Smart `low`, as for OpenAI.
 
 **What the setup check asks a model on the Mac,** 2026-12-22, `qwen3.5:9b`: asked to read the code word and call `done` with it, it said the word aloud instead in 4 of 4 runs, as her instructions tell her to answer a question. Asked to type the word from a sticker into the search field, it passed 3 of 3. The check asks for the typing.
@@ -566,6 +580,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `signin [--runs 1000]`: pairs a software passkey, then sends forged, replayed, broken and oversized answers, and checks that none gets in and the real device still can | Nothing |
 | `own-window [--runs 20]`: with the dummy app in front, opens her Settings window as a click on Settings does and as her own step does, with and without the cover, and checks that it comes to the front each time | Accessibility, an unlocked screen |
 | `cover [--runs 3] [--pictures 50] [--shots FOLDER] [--full]`: covers the screens in both looks, checks that her pictures never show it, that only her own keys and clicks get through and that she notices when the watchdog ends, and `--shots` keeps a picture of each look. `--full` only checks that it covers an app in full screen, and Samantha can stay open. It locks the Mac if it is stopped midway | Accessibility, Screen Recording |
+| `face [--runs 3] [--film "QuickTime Player" or "Google Chrome"]`: shows a page and a film in turn over her background, films the screen and counts every frame that shows anything else. `--film` puts her line over that app in full screen instead. QuickTime Player must be closed, and nobody at the mouse | Accessibility, Screen Recording, Google Chrome |
 | `unlock [--runs 5] [--asleep 2] [--app PATH] [--visits 1] [--stay locked]`: asks for the Mac's password, then locks this Mac and unlocks it as from the device, the last rounds with the display asleep. With `--app`, `--visits` whole visits to that app follow, from the published page: a typed and a spoken question, her voice program killed and started again, a setting changed, a step approved with Face ID, the cover, the lock when the visit ends, an unlock from the device, and Samantha quit under the cover. It uses the AI and key saved in Samantha, and `--stay locked` leaves the Mac locked at the end. It locks the Mac if it is stopped midway | Accessibility, Screen Recording and the local network |
 | `remote [--runs 3] [--sandbox client or none] [--idle SECONDS] [--page] [--drops N] [--app PATH] [--shots FOLDER]`: runs the helper `samantha-remote` with headless Chrome as the device, through the public trackers, and times connecting, round trips, a picture, a link that never signs in, and a flood of offers. `--idle` measures its CPU with nobody calling, then ends its web page and checks that the helper stops too. `--page` runs the page instead, from pairing to an approval, talking and her voice, with a virtual passkey and a recorded sentence as its microphone, then drops its link `--drops` times, 1 by default, and `--shots` keeps a picture of it. `--app dist/Samantha.app` runs that app instead, as the Mac, with its own data and settings folder and the published page: pairing, signing in, reading and changing Settings, the screen's picture, signing out, and whether she keeps the Mac from going to sleep, with Remote on and off. It needs the local network allowed for Samantha and SamanthaBench | Google Chrome, Python 3, the internet. Run it in the repo root as `.build/release/samantha-bench remote`, after `swift build -c release --product samantha-bench` and the same for `samantha-remote` |
 | `ribbon [--frames 300] [--runs 3] [--long 20000]` | |

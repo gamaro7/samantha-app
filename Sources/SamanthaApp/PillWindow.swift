@@ -175,7 +175,7 @@ package final class PillWindow {
 }
 
 extension NSPanel {
-    convenience init(floating size: NSSize) {
+    package convenience init(floating size: NSSize) {
         self.init(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         level = .statusBar
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]

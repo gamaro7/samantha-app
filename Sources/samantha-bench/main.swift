@@ -86,6 +86,7 @@ From the signed developer tool, `make bench-app`. It reads the key saved in Sama
                                                                 It needs samantha-remote beside it, so run it from .build, in the repo root
   own-window [--runs 20]                                       opens her Settings window over another app, and checks that it comes to the front
   cover     [--runs 3] [--pictures 50] [--shots FOLDER] [--full] covers the screens, and checks what her pictures show and which keys get through, or with --full only that it covers an app in full screen
+  face      [--runs 3] [--film "QuickTime Player"]              her background right behind a real window, then behind another one, or her line over a full-screen film, filmed to find any flicker
   unlock    [--runs 5] [--asleep 2] [--app PATH] [--visits 1] [--stay locked] asks for the Mac's password, then locks this Mac and unlocks it as from the device
   tabs      [--app "Firefox,Safari"] [--count 3] [--only tabs|hanging]
                                                                 ways to open a page while a blank tab is in front, in each browser
@@ -180,6 +181,7 @@ do {
     case "remote": try await RemoteBench.run(options)
     case "cover": EndToEnd.start { try await CoverBench.run(options) }
     case "own-window": EndToEnd.start { try await OwnWindowBench.run(options) }
+    case "face": EndToEnd.start { try await FaceBench.run(options) }
     case "unlock": EndToEnd.start { try await UnlockBench.run(options) }
     case "fitting": try await FittingBench.run(options)
     case "watch": EndToEnd.start { try await WatchBench.run(options) }
