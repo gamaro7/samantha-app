@@ -73,7 +73,7 @@ extension Computer {
         return Aim(action: .write(app: name, text: text, send: send), app: place.app, window: place.window, context: context, element: field)
     }
 
-    func write(_ aim: Aim) async throws -> String? {
+    func write(_ aim: Aim, in request: UUID) async throws -> String? {
         guard case .write(let name, let text, let send) = aim.action, let field = aim.element else { return nil }
         let front = await Desktop.front, isTerminal = aim.context.terminalProgram != nil
         guard await Desktop.bringForward(aim.app) else { throw Problem("\(aim.app.name) didn't come to the front.") }
@@ -81,7 +81,9 @@ extension Computer {
         let before = isTerminal ? field.visibleText : field.text
         let watch = send && (isTerminal ? Assistant.program(named: name, hasApp: false) != nil : isAssistant(aim.app.name))
             ? (aim.window ?? field.window).map { AnswerWatch(name, window: $0, terminal: isTerminal ? field : nil, sent: text) } : nil
-        try await paste(text, within: 2_000, or: "I can't see the text in \(name), so I stopped.") { Self.arrived(text, in: field, isTerminal, since: before ?? "") }
+        unseen = isTerminal ? nil : Typing(request: request, box: field, text: text, before: before ?? "")
+        try await paste(text, within: Self.arrival, or: Self.notSeen) { isTerminal ? Self.arrived(text, inTerminal: field, since: before ?? "") : Self.arrived(text, in: field, since: before ?? "") }
+        unseen = nil
         guard send else {
             await goBack(to: front)
             return nil
@@ -117,12 +119,16 @@ extension Computer {
         if gate.rules.goesBack, let app, await Desktop.front != app { _ = await Desktop.bringForward(app) }
     }
 
-    private static func arrived(_ text: String, in field: AXElement, _ isTerminal: Bool, since old: String) -> Bool {
-        if isTerminal {
-            let now = field.visibleText
-            return holds(now, text, since: old) || now != old && now?.contains(/\[Pasted/) == true
-        }
-        return holds(field.text, text, since: old)
-            || field.firstDescendant(where: { holds($0.text, text, since: "") }) != nil
+    private static func arrived(_ text: String, inTerminal field: AXElement, since old: String) -> Bool {
+        let now = field.visibleText
+        return holds(now, text, since: old) || now != old && now?.contains(/\[Pasted/) == true
+    }
+
+    static func arrived(_ text: String, in field: AXElement, since old: String) -> Bool {
+        arrived(text, field: field.text, inside: { field.firstDescendant { holds($0.text, text, since: "") } != nil }, since: old)
+    }
+
+    static func arrived(_ text: String, field now: String?, inside: () -> Bool, since old: String) -> Bool {
+        holds(now, text, since: old) || !holds(old, text, since: "") && inside()
     }
 }

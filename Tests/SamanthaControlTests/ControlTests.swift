@@ -259,7 +259,7 @@ extension Slider.Landing {
 
     @Test func textThatWentWithAnEmptiedBoxIsNotTypedIntoItAgain() {
         let box = AXElement.app(getpid()), other = AXElement.app(1), request = UUID()
-        let went = Computer.Went(request: request, box: box, text: "Swing at 58 percent")
+        let went = Computer.Typing(request: request, box: box, text: "Swing at 58 percent")
         #expect(Computer.typesAgain(.type(control: 3, text: "Swing at 58 percent"), into: box, after: went, in: request))
         #expect(Computer.typesAgain(.type(control: nil, text: "swing at 58 percent "), into: box, after: went, in: request))
         #expect(!Computer.typesAgain(.type(control: 3, text: "Swing at 60 percent"), into: box, after: went, in: request))
@@ -269,6 +269,30 @@ extension Slider.Landing {
         #expect(Computer.typesAgain(.write(app: "Any", text: "Swing at 58 percent", send: true), into: box, after: went, in: request))
         #expect(!Computer.typesAgain(.write(app: "Any", text: "Swing at 60 percent", send: true), into: box, after: went, in: request))
         #expect(!Computer.typesAgain(.type(control: 3, text: "Swing at 58 percent"), into: box, after: nil, in: request))
+    }
+
+    @Test func textThatOnlyShowedLateIsNotTypedAgain() {
+        let box = AXElement.app(getpid()), other = AXElement.app(1), request = UUID(), text = "See you at six ❤️"
+        let unseen = Computer.Typing(request: request, box: box, text: text, before: "Hi Lena. ")
+        func shows(_ now: String?, _ action: Action = .type(control: nil, text: "See you at six ❤️"), into target: AXElement? = nil, in id: UUID? = nil) -> Bool {
+            Computer.showsLate(action, into: target ?? box, after: unseen, in: id ?? request) { _ in now }
+        }
+        #expect(shows("Hi Lena. See you at six"), "It came after she stopped waiting")
+        #expect(shows("Hi Lena. See you at six", .type(control: 4, text: "See you at six")))
+        #expect(!shows("Hi Lena. "), "It never came, so she may type it")
+        #expect(!shows(nil))
+        #expect(!shows("Hi Lena. See you at six", .type(control: nil, text: "See you at seven")))
+        #expect(!shows("Hi Lena. See you at six", into: other))
+        #expect(!shows("Hi Lena. See you at six", in: UUID()), "A new request may type it again")
+        #expect(!Computer.showsLate(.type(control: nil, text: text), into: box, after: nil, in: request) { _ in text })
+    }
+
+    @Test func textInsideABoxCountsOnlyWhenItWasNotThereBefore() {
+        #expect(Computer.arrived("See you at six", field: "See you at six", inside: { false }, since: ""))
+        #expect(Computer.arrived("See you at six", field: "", inside: { true }, since: ""), "Some boxes keep their text in a part of them")
+        #expect(!Computer.arrived("See you", field: "See you", inside: { true }, since: "See you"), "It was there before")
+        #expect(Computer.arrived("See you", field: "See you See you", inside: { true }, since: "See you"))
+        #expect(!Computer.arrived("See you", field: nil, inside: { false }, since: ""))
     }
 
     @MainActor @Test func aBoxIsWatchedAfterAPressOnlyWhileItHoldsTextOfTheSameRequest() async {
@@ -603,6 +627,22 @@ extension Slider.Landing {
         let asked = aim(page: "BTCUSD 44,426.73 ▼ −0.8%", nearby: "44,426.73")
         #expect(aim(page: "BTCUSD 44,431.02 ▲ +0.1%", nearby: "44,431.02").isSame(as: asked))
         #expect(!aim(page: "BTCUSD 44,431.02 ▲ +0.1%", nearby: "44,431.02", label: "Gmail").isSame(as: asked))
+    }
+
+    @Test func aYesDoesNotCoverAMessageThatChangedSince() {
+        let app = App(pid: 1, name: "Brave Browser", bundle: "com.brave.Browser", isBrowser: true, engine: .chromium)
+        func aim(_ message: String, to person: String = "Lena") -> Computer.Aim {
+            var context = ActionContext(.ai, said: "send it", app: app.name, site: "web.whatsapp.com")
+            context.recipients = [person]
+            context.focus = .init("text area", "Type a message to \(person)")
+            context.focus?.value = message
+            return Computer.Aim(action: .key(KeyCombo([], "return")), app: app, context: context)
+        }
+        let asked = aim("See you at six ❤️")
+        #expect(aim("See you at six ❤️").isSame(as: asked))
+        #expect(!aim("See you at six ❤️See you at six ❤️").isSame(as: asked), "A second copy showed late")
+        #expect(!aim("").isSame(as: asked))
+        #expect(!aim("See you at six ❤️", to: "Amy").isSame(as: asked))
     }
 
     @Test func onlyATabWithNoAddressAndNoPageCountsAsBlank() {

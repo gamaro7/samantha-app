@@ -61,7 +61,8 @@ public actor Computer: Hands {
     private var given: [Int: AXElement] = [:]
     private var sent: (request: UUID, conversations: Set<String>)?
     private var copied: UUID?
-    private var went: Went?
+    private var went: Typing?
+    var unseen: Typing?
     private var picture: ScreenMap?
     private var early: (app: App, at: ContinuousClock.Instant, reading: Task<Shown?, Never>)?
     private var isShownEarly = false
@@ -77,6 +78,7 @@ public actor Computer: Hands {
     private var lessonID: UUID?
     private var typed: Typed?
     private static let unlockTries = 3
+    static let arrival = 2_000, notSeen = "I typed it, but I can't see it in the box yet. Look again before typing it once more."
     private static let fieldRoles: Set<String> = [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole]
     private var lessonTimer: Task<Void, Never>?, targetTimer: Task<Void, Never>?
 
@@ -861,8 +863,13 @@ public actor Computer: Hands {
 
     private func carryOut(_ aim: Aim, _ request: Request) async throws -> String? {
         try Task.checkCancellation()
-        if Self.typesAgain(aim.action, into: aim.element ?? typed?.box, after: went, in: request.words.id) {
+        let target = aim.element ?? typed?.box
+        if Self.typesAgain(aim.action, into: target, after: went, in: request.words.id) {
             throw DoneBefore(text: "Its text already went, when the box emptied")
+        }
+        if Self.showsLate(aim.action, into: target, after: unseen, in: request.words.id, reads: \.text) {
+            unseen = nil
+            throw DoneBefore(text: "Its text is in the box, it only showed late")
         }
         await tellWhere(aim, request, asks: false)
         switch aim.action {
@@ -920,8 +927,8 @@ public actor Computer: Hands {
             await showSettings(pane)
             guard await FrontApp.becomesSamantha() else { throw Problem("My Settings window didn't come to the front.") }
         case .write(_, let text, _):
-            told = try await write(aim)
-            if told != nil, let box = aim.element { went = Went(request: request.words.id, box: box, text: text) }
+            told = try await write(aim, in: request.words.id)
+            if told != nil, let box = aim.element { went = Typing(request: request.words.id, box: box, text: text) }
         case .wait(let milliseconds): try await Task.sleep(for: .milliseconds(min(milliseconds, 10_000)))
         case .point:
             guard let frame = aim.element?.frame else { throw Problem("It isn't there any more.") }
@@ -941,7 +948,7 @@ public actor Computer: Hands {
             sent = (request.words.id, earlier.union([aim.context.conversation]))
         }
         guard let box, await Self.empties(box.element, box.node, within: .milliseconds(sends ? 1_500 : 600)) else { return told }
-        went = Went(request: request.words.id, box: box.element, text: box.node.value ?? "")
+        went = Typing(request: request.words.id, box: box.element, text: box.node.value ?? "")
         return sends ? ActionOutcome.messageWent : "The box you typed in is empty now, so its text went with the press."
     }
 
@@ -949,17 +956,23 @@ public actor Computer: Hands {
         let box: AXElement, request: UUID
     }
 
-    struct Went {
+    struct Typing {
         let request: UUID, box: AXElement, text: String
+        var before = ""
     }
 
     struct DoneBefore: Error {
         let text: String
     }
 
-    static func typesAgain(_ action: Action, into target: AXElement?, after went: Went?, in request: UUID) -> Bool {
-        guard let text = action.typedText, let went, let target, went.request == request, went.box == target else { return false }
-        return !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && Words.normalized(text) == Words.normalized(went.text)
+    static func typesAgain(_ action: Action, into target: AXElement?, after earlier: Typing?, in request: UUID) -> Bool {
+        guard let text = action.typedText, let earlier, let target, earlier.request == request, earlier.box == target else { return false }
+        return !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && Words.normalized(text) == Words.normalized(earlier.text)
+    }
+
+    static func showsLate(_ action: Action, into target: AXElement?, after unseen: Typing?, in request: UUID, reads: (AXElement) -> String?) -> Bool {
+        guard let unseen, typesAgain(action, into: target, after: unseen, in: request) else { return false }
+        return holds(reads(unseen.box), unseen.text, since: unseen.before)
     }
 
     private static func takesBox(_ aim: Aim) -> Bool {
@@ -1141,13 +1154,16 @@ public actor Computer: Hands {
             if text.isEmpty { return try await key(KeyCombo([], "delete")) }
             before = ""
         }
+        unseen = isReadable ? field.map { Typing(request: request, box: $0, text: text, before: before) } : nil
+        func hasArrived() -> Bool { !isReadable || field.map { Self.arrived(text, in: $0, since: before) } == true }
         if text.count <= 400, !Self.isAddressBar(aim), !text.contains(where: { $0.isNewline || $0 == "\t" }) {
             await fingers.type(text)
             try Task.checkCancellation()
-            if isReadable { try await wait(for: "The text didn't arrive.", 800) { Self.holds(field?.text, text, since: before) } }
+            try await wait(for: Self.notSeen, Self.arrival) { hasArrived() }
         } else {
-            try await paste(text, within: 1_000, or: "The text didn't arrive.") { !isReadable || Self.holds(field?.text, text, since: before) }
+            try await paste(text, within: Self.arrival, or: Self.notSeen) { hasArrived() }
         }
+        unseen = nil
     }
 
     func paste(_ text: String, within milliseconds: Int, or problem: String, until arrived: () async -> Bool) async throws {
