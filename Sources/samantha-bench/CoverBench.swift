@@ -65,10 +65,10 @@ enum CoverBench {
         }
         var failed = 0, worst = 0.0, slowest = Duration.zero
         for round in 1...runs {
-            for look in Cover.Look.allCases {
+            for look in Cover.Look.allCases + [nil] {
                 try await fixture.front()
                 let reference = try await Pixels(jpeg: ScreenCapture.picture(hidden: [], longEdge: 320))
-                let color = look == .black ? [0.0, 0, 0] : Backdrop.shade(accent)
+                let color = look == .black ? [0.0, 0, 0] : Backdrop.shade(accent), name = look?.rawValue.lowercased() ?? "off"
                 let before = reference.share(near: color, within: 0.08)
                 touches = 0
                 fixture.forget()
@@ -77,7 +77,7 @@ enum CoverBench {
                 try await Task.sleep(for: .milliseconds(500))
                 let windows = coverWindows(), seen = try await Pixels(everything()), stopsDrawing = await fixture.saw("out of view")
                 let shown = seen.share(near: color, within: 0.08)
-                if !shots.isEmpty, round == 1 { try await keep(everything(width: 1_440), as: URL(filePath: shots).appending(path: "cover-\(look == .black ? "black" : "animation").png")) }
+                if !shots.isEmpty, round == 1 { try await keep(everything(width: 1_440), as: URL(filePath: shots).appending(path: "cover-\(name).png")) }
                 var differences: [Double] = [], shares: [Double] = []
                 let started = ContinuousClock.now
                 for _ in 0..<count {
@@ -110,11 +110,12 @@ enum CoverBench {
                 fixture.forget()
                 key(8, isHers: false)
                 let freed = await fixture.saw("key 8")
-                let passed = windows == NSScreen.screens.count && !stopsDrawing && monitor.isHolding == false && shown > (look == .black ? 0.95 : 0.8)
+                let isHidden = windows == NSScreen.screens.count && shown > (look == .black ? 0.95 : 0.8), isVisible = windows == 0 && shown < before + 0.02
+                let passed = (look == nil ? isVisible : isHidden) && !stopsDrawing && monitor.isHolding == false
                     && (differences.max() ?? 1) < 0.03 && (shares.max() ?? 1) < before + 0.02
                     && herKey && herClick && !otherKey && !otherClick && touched == 1 && freed && coverWindows() == 0
                 if !passed { failed += 1 }
-                _ = report("cover \(look.rawValue.lowercased()), round \(round)", passed, [
+                _ = report("cover \(name), round \(round)", passed, [
                     "\(windows) of \(NSScreen.screens.count) screens covered, \(percent(shown)) of the screen in the cover's colour as seen; the app behind it \(stopsDrawing ? "stopped" : "went on") drawing",
                     "\(count) of her pictures, \(Int(each.milliseconds)) ms each: \(percent(shares.max() ?? 1)) in the cover's colour at most (\(percent(before)) before), differing from the one before by \(percent(differences.max() ?? 1)) at most",
                     "her key \(herKey ? "reached" : "missed") the app, her click \(herClick ? "reached" : "missed") it",

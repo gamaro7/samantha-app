@@ -39,11 +39,13 @@ struct RemotePane: View {
                     }
                 }
                 Section("While a device uses this Mac") {
+                    Toggle(isOn: $preferences.values.hasCover) { rowTitle(.cover(preferences.values)) }
                     Picker(selection: $preferences.values.coverLook) {
                         ForEach(Cover.Look.allCases, id: \.self) { Text($0.rawValue) }
                     } label: {
-                        rowTitle(.cover(preferences.values.coverLook))
+                        rowTitle(.coverShows(preferences.values))
                     }
+                    .disabled(!preferences.values.hasCover)
                     LabeledContent {
                         Button("Change…") { remote.askForPassword() }.disabled(remote.pairing != .idle)
                     } label: {

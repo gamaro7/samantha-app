@@ -340,7 +340,7 @@ Remote is off until you turn it on in setup or in Settings, **Remote**. It asks 
 - **Talking.** Tap the microphone, speak, and tap it again; there's no wake phrase. Your words appear as she hears them, the unsure ones lighter. Your voice goes encrypted to the Mac, which turns it into text, and nowhere else. Her voice comes back encrypted and lossless, also when an iPhone is on silent. With **Voice** off, which the device remembers, you read her instead.
 - **Pictures of the screen** go only to the signed-in device: one with each question before a step, and with **Screen** on, one right away, before each click and whenever the screen changes, up to one a second. With **Screen** off, the picture disappears. A ring marks the control she acts on. Pictures leave out the apps she never looks at, are never saved, and never sent while the Mac is locked.
 - **Settings** has the same panes as at the Mac, apart from Help. A change is made at once, like your own click, and doesn't cover the screens. Letting her look at an app again asks for Face ID or the screen lock. **Edit** opens a profile's fields. When you ask her instead, she changes it in her Settings window and says what it is now.
-- **The Mac is covered** from the device's first request: every screen shows her animation, or black, and the keyboard, mouse and trackpad do nothing. A touch stops her and locks the Mac, and only your device, with Face ID or its screen lock, can unlock it from afar. The Mac also locks when the visit ends.
+- **The Mac is covered** from the device's first request, unless you turn off **Cover**: every screen shows her animation, or black, and the keyboard, mouse and trackpad do nothing. A touch stops her and locks the Mac, and only your device, with Face ID or its screen lock, can unlock it from afar. The Mac also locks when the visit ends.
 - **What it needs.** macOS 26 or later on the Mac, awake: leave **Keep this Mac awake** on in Settings, **General**, and the lid open. On the device, Safari on iOS 18.4 or later, a current Chrome on Android, or Safari 18 or a current Chrome on a Mac with macOS 15 or later. In another browser, the page says if it can't give the key it needs.
 
 <details>
@@ -520,7 +520,8 @@ The first choice listed is the one she starts with.
 | | **Apps she never looks at** | Password managers, always, and any you add with **Add app…** |
 | **Remote** | **Remote** | Off or on. Lets a paired device reach her, as in [From another device](#from-another-device) |
 | | **Devices** | Each paired device, when it was last used, and **Forget**. **Pair a device…** adds one |
-| | **Cover** | **Her animation** or **Black**. What the Mac's screens show while a device uses it |
+| | **Cover** | Hides every screen while a device uses the Mac. On by default. Off, the screens stay visible, and a touch still locks the Mac |
+| | **Cover shows** | **Her animation** or **Black** |
 | | **Mac's password** | Lets your device unlock this Mac. **Change…** saves a new one |
 | **Learned** | **Learn from what she does** | On or off. Keeps the steps of a task that worked |
 | | **What she knows** | What she learned and you taught her, with **Edit**, **Forget**, **Add…** and **Forget All…** |

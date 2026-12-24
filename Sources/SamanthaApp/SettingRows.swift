@@ -146,8 +146,13 @@ extension PhoneSetting {
         Self(.learned, "Learn from what \(she) does", note: "When a task works, \(she) keeps the steps, so next time \(she) knows which app and which way you mean", .toggle, value: onOff(isOn))
     }
 
-    static func cover(_ look: Cover.Look) -> Self {
-        Self(.remote, "Cover", note: "Hides every screen from the device’s first request. A touch at the Mac locks it", .choice, value: look.rawValue, options: Cover.Look.allCases.map(\.rawValue))
+    static func cover(_ values: Preferences.Values) -> Self {
+        let hides = "Hides every screen from the device’s first request. A touch at the Mac locks it"
+        return Self(.remote, "Cover", note: values.hasCover ? hides : "Anyone near this Mac sees its screens while a device uses it. A touch still locks it", .toggle, value: onOff(values.hasCover))
+    }
+
+    static func coverShows(_ values: Preferences.Values) -> Self {
+        Self(.remote, "Cover shows", .choice, value: values.coverLook.rawValue, options: Cover.Look.allCases.map(\.rawValue), isDisabled: !values.hasCover)
     }
 
     static func macPassword(isSaved: Bool) -> Self {
@@ -246,7 +251,7 @@ extension AppModel {
                 preferences.values.rules.neverSeen = preferences.values.rules.neverSeen.filter { ControlPane.name($0) != name }
                 return nil
             },
-            row(.cover(values.coverLook), \.coverLook, Cover.Look.allCases.map { ($0, $0.rawValue) }), SettingRow(.macPassword(isSaved: remote.password.isSaved)),
+            row(.cover(values), \.hasCover), row(.coverShows(values), \.coverLook, Cover.Look.allCases.map { ($0, $0.rawValue) }), SettingRow(.macPassword(isSaved: remote.password.isSaved)),
         ]
         let keeping: [SettingRow?] = [
             row(.learns(values.learns, she), \.learns),

@@ -541,7 +541,7 @@ public actor Session {
     }
 
     static let notFaceToFace = "The screen didn't change. Face to Face stays away during setup, while a permission is missing, and while the user types to you."
-    static let staysAway = "The user is at their device, so this Mac's screen is covered and Face to Face stays away. They get your words there."
+    static let staysAway = "Not possible now, and no setting changes that: the user is at their device, and Face to Face is only for someone at this Mac. Tell them so in one sentence."
 
     private func carryOut(_ wish: FaceWish) async -> String? {
         guard work?.request.place != .phone else { return Self.staysAway }

@@ -26,7 +26,9 @@ final class Preferences {
         var pillSize = PillSize.large
         var isMenuBarOnly = true
         var isRemoteOn = false
+        var hasCover = true
         var coverLook = Cover.Look.animation
+        var cover: Cover.Look? { hasCover ? coverLook : nil }
     }
 
     var values: Values {

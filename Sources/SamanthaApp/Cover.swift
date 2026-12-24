@@ -12,7 +12,7 @@ package final class Cover {
         var errorDescription: String? {
             switch self {
             case .noGuard(let why): "The program that locks this Mac if Samantha stops couldn’t start: \(why)."
-            case .notHeld: "Samantha couldn’t hold this Mac’s keyboard and trackpad under the cover."
+            case .notHeld: "Samantha couldn’t hold this Mac’s keyboard and trackpad."
             case .notAllowed: "Samantha needs Accessibility on this Mac before she can work for you."
             }
         }
@@ -20,7 +20,7 @@ package final class Cover {
 
     static let keepsAppsDrawing = 0.9999
 
-    private var windows: [NSWindow] = []
+    private(set) var windows: [NSWindow] = []
     private var watchdog: Process?, toWatchdog: FileHandle?, beat: Task<Void, Never>?
     private let awake = KeepAwake("A device uses this Mac")
 
@@ -29,7 +29,7 @@ package final class Cover {
 
     package init() {}
 
-    package func raise(_ look: Look, accent: String) throws {
+    package func raise(_ look: Look?, accent: String) throws {
         guard !isUp else { return }
         try startGuard()
         isUp = true
@@ -37,14 +37,18 @@ package final class Cover {
         fit(look, accent: accent)
     }
 
-    func fit(_ look: Look, accent: String) {
+    func fit(_ look: Look?, accent: String) {
         let before = windows
-        windows = NSScreen.screens.map { Self.window(over: $0, look, accent: accent) }
+        windows = look.map { look in NSScreen.screens.map { Self.window(over: $0, look, accent: accent) } } ?? []
         windows.forEach { $0.orderFrontRegardless() }
         before.forEach { $0.close() }
     }
 
-    func wear(_ look: Look, accent: String) { windows.forEach { Self.dress($0, look, accent: accent) } }
+    func wear(_ look: Look?, accent: String) {
+        guard isUp else { return }
+        guard let look, !windows.isEmpty else { return fit(look, accent: accent) }
+        windows.forEach { Self.dress($0, look, accent: accent) }
+    }
 
     static func window(over screen: NSScreen, _ look: Look, accent: String) -> NSWindow {
         let window = NSPanel(over: screen, .black)

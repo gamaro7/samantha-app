@@ -52,7 +52,8 @@ public actor SimulatedMac: Hands {
             ]),
             (.remote, [
                 Control("Remote", "On", "Turn off Remote", "Off"),
-                Control("Cover", "Her animation", among: ["Her animation", "Black"], "Make your cover black", "Black"),
+                Control("Cover", "On", "Turn off the cover", "Off"),
+                Control("Cover shows", "Her animation", among: ["Her animation", "Black"], "Let your cover show black", "Black"),
             ]),
             (.learned, [Control("Learn from what she does", "On", "Turn off learning from what you do", "Off")]),
             (.permissions, []),

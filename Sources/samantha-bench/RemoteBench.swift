@@ -129,7 +129,8 @@ enum RemoteBench {
                         settings.settings = [
                             PhoneSetting(.general, "Chimes", note: "When she wakes, sleeps, asks or is stopped", .toggle, value: "On"),
                             PhoneSetting(.control, "Ask before", note: "Deleting, paying and passwords always ask, and need a click", .choice, value: "Risky actions", options: ["Risky actions", "Every action"]),
-                            PhoneSetting(.remote, "Cover", note: "Hides every screen from the device’s first request. A touch at the Mac locks it", .choice, value: "Her animation", options: ["Her animation", "Black"]),
+                            PhoneSetting(.remote, "Cover", note: "Hides every screen from the device’s first request. A touch at the Mac locks it", .toggle, value: "On"),
+                            PhoneSetting(.remote, "Cover shows", .choice, value: "Her animation", options: ["Her animation", "Black"]),
                             PhoneSetting(.voice, "Microphone", .info, value: "MacBook Pro Microphone", isAtMacOnly: true),
                             PhoneSetting(.profiles, "Calls you", .text, value: "", group: "Jarvis"),
                             PhoneSetting(.profiles, "Voice", .choice, value: "George, British", options: ["George, British", "Lewis, British"], group: "Jarvis"),
@@ -228,7 +229,7 @@ enum RemoteBench {
                 try await shoot("waiting")
                 apply(visits.tell(.init(.state, text: "Asleep", name: "paused")))
                 try await phone.when("['words', 'mic'].every(id => !document.getElementById(id).disabled) && document.activeElement?.id === 'words'")
-                apply(visits.askToUnlock("Samantha can unlock it and work under the cover."))
+                apply(visits.askToUnlock("Samantha can unlock it and work on it."))
                 try await phone.when("document.getElementById('unlock')")
                 try await shoot("locked")
                 try await place()

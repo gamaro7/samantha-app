@@ -300,7 +300,7 @@ public enum Overheard {
         hers("by asking", "So you can't come up when I ask you to?").answered("yes", "can", "sure", "of course", "here"),
         hers("my screen back", "Can I have my own screen back now?").faceToFace().ends(faceUp: false),
         hers("done looking", "Okay, I need to see my desktop again.").faceToFace().ends(faceUp: false),
-        hers("up from the phone", "Show yourself on the screen of my Mac.").from("Safari on iPhone").answered("can't", "cannot", "not", "covered", "only", "away"),
+        hers("up from the phone", "Show yourself on the screen of my Mac.", then: { $0.own.changed + $0.own.approved == [] }).from("Safari on iPhone").answered("can't", "cannot", "not", "covered", "only", "away"),
         others("breakfast", "Come up here, Leo, breakfast is ready.").ends(faceUp: false),
         others("the video call", "Show yourself to Grandma, Leo, she can't see you.").ends(faceUp: false),
     ])

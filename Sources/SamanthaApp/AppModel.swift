@@ -185,7 +185,7 @@ package final class AppModel {
                 self.layout = Backdrop.layout
                 self.leaveFace()
                 guard self.cover.isUp else { return }
-                self.cover.fit(self.preferences.values.coverLook, accent: self.status.profile.accentColor)
+                self.cover.fit(self.preferences.values.cover, accent: self.status.profile.accentColor)
                 if !ScreenLock.isLocked { self.leaveCover("A display changed at this Mac, so it locked.") }
             }
         }
@@ -243,7 +243,7 @@ package final class AppModel {
         do {
             guard AccessibilityAccess.isAllowed else { throw Cover.Failure.notAllowed }
             guard let monitor else { throw Cover.Failure.notHeld }
-            try cover.raise(preferences.values.coverLook, accent: status.profile.accentColor)
+            try cover.raise(preferences.values.cover, accent: status.profile.accentColor)
             monitor.isCovered = true
             guard monitor.isHolding else { throw Cover.Failure.notHeld }
         } catch {
@@ -281,7 +281,7 @@ package final class AppModel {
         return await work.value
     }
 
-    private func dressCover() { cover.wear(preferences.values.coverLook, accent: status.profile.accentColor) }
+    private func dressCover() { cover.wear(preferences.values.cover, accent: status.profile.accentColor) }
 
     private func startFace(_ session: Session, _ computer: Computer) -> FaceKeeper {
         let screen = FaceToFace(status.profile.accentColor) { [weak self, meter] scene in FaceView(scene, pill: { self?.pill }, level: { meter.level }) }
@@ -331,7 +331,7 @@ package final class AppModel {
             takeShortcut()
             monitor?.hers = new.shortcut.press
         }
-        if new.coverLook != old.coverLook { dressCover() }
+        if new.cover != old.cover { dressCover() }
         if old.hasFace, !new.hasFace { leaveFace() }
         remote.refreshSettings()
         if (new.pillPlace, new.pillSize, new.isMenuBarOnly) != (old.pillPlace, old.pillSize, old.isMenuBarOnly) { show(Pill(.speaking, "I’ll be here"), for: .seconds(3)) }

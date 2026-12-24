@@ -429,7 +429,7 @@ final class RemoteService {
         if let why = visits?.notReady { return tell(.init(.locked, text: why, on: true)) }
         func explained(_ next: String) -> String { problem ?? [whyLocked, next].compactMap { $0 }.joined(separator: " ") }
         guard password.isSaved else { return tell(.init(.locked, text: explained(MacPassword.Problem.notSaved.explained), on: true)) }
-        apply(visits?.askToUnlock(explained("\(status()?.profile.name ?? "Samantha") can unlock it and work under the cover.")) ?? [])
+        apply(visits?.askToUnlock(explained("\(status()?.profile.name ?? "Samantha") can unlock it and work on it.")) ?? [])
     }
 
     private func openMac(_ isChecked: Bool) async {

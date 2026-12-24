@@ -45,7 +45,7 @@ private let builtIn = BuiltInProfiles.folder
         }
     }
     #expect(changed.isSuperset(of: ["Shortcut", "Face to Face", "Comes up after", "Show the work", "Keep this Mac awake", "Chimes", "Menu bar only", "Position", "Size", "Profile", "Wake phrase", "Stay awake for", "Daily limit"]))
-    #expect(changed.isSuperset(of: ["Ask before", "Work in", "Pace", "Write messages in", "Terminal commands", "Cover", "Keep history", "Remember past conversations"]))
+    #expect(changed.isSuperset(of: ["Ask before", "Work in", "Pace", "Write messages in", "Terminal commands", "Cover", "Cover shows", "Keep history", "Remember past conversations"]))
     let never = "Control/Apps she never looks at"
     #expect(try await row(never).shown.options == ["Notes", "Safari"])
     _ = try await row(never).set?("Safari")
@@ -66,6 +66,20 @@ private let builtIn = BuiltInProfiles.folder
         #expect(alphas.count > 1_000 && alphas.allSatisfy { $0 == 1 }, "\(look.rawValue): \(alphas.count { $0 < 1 }) of \(alphas.count) spots let something through")
         window.close()
     }
+}
+
+@MainActor @Test func withTheCoverOffTheScreensStayVisibleAndTheLookWaits() throws {
+    let name = "samantha test \(UUID().uuidString)", store = try #require(UserDefaults(suiteName: name)), cover = Cover()
+    defer { store.removePersistentDomain(forName: name) }
+    let preferences = Preferences(store)
+    #expect(preferences.values.cover == .animation)
+    preferences.values.coverLook = .black
+    preferences.values.hasCover = false
+    #expect(Preferences(store).values.cover == nil && Preferences(store).values.coverLook == .black)
+    let rows = [PhoneSetting.cover(preferences.values), .coverShows(preferences.values)]
+    #expect(rows.map(\.value) == ["Off", "Black"] && rows.map(\.isDisabled) == [false, true])
+    cover.wear(.black, accent: "#C4452D")
+    #expect(cover.windows.isEmpty, "Nothing is covered while no device uses the Mac")
 }
 
 @MainActor @Test func theIconDrawsForHoursWithoutGettingDeeper() {
