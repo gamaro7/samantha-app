@@ -128,7 +128,7 @@ public struct SafetyGate: Sendable {
             if c.origin == .ai, !c.hasCopied, !isPasteAskedFor(c) { return Self.nothingCopied }
             return c.origin == .ai && c.terminalProgram != nil ? terminal(c) : fill(c.focus, with: "", c, risk: nil)
         case .write(_, let text, let send): return write(text, send: send, c)
-        case .select: return settle(c.destination.map { label($0.label, nearby: c.target?.label ?? "") } ?? .unclear, c)
+        case .select: return settle(c.destination.map { risk(choosing: $0.label, nearby: c.target?.label ?? "") } ?? .unclear, c)
         case .press(_, let kind), .click(_, _, let kind): return press(c, isDouble: kind == .double)
         case .slide: return press(c, isDouble: false)
         case .drag:
@@ -246,8 +246,17 @@ public struct SafetyGate: Sendable {
         let isTitle = Self.titleRoles.contains(target.role)
         if isTitle, !target.isWeb, target.role != "link" { return nil }
         let risk = label(target, c, mayBeTitle: isTitle)
-        if risk == nil || risk == .unclear, !isTitle, Risk.Grant(label: target.label) != nil, !Risk.isAboutCookies("\(target.label) \(target.nearby) \(target.further)") { return .grant }
+        if !isTitle, givesAccess(target.label, nearby: "\(target.nearby) \(target.further)", risk) { return .grant }
         return risk == .share && target.role == "menu button" ? nil : risk
+    }
+
+    private func givesAccess(_ label: String, nearby: String, _ risk: Risk?) -> Bool {
+        (risk == nil || risk == .unclear) && Risk.Grant(label: label) != nil && !Risk.isAboutCookies("\(label) \(nearby)")
+    }
+
+    private func risk(choosing label: String, nearby: String, _ c: ActionContext? = nil) -> Risk? {
+        let risk = self.label(label, nearby: nearby, c)
+        return givesAccess(label, nearby: nearby, risk) ? .grant : risk
     }
 
     private func risk(dragging target: ActionContext.Target?) -> Risk? {
@@ -297,7 +306,7 @@ public struct SafetyGate: Sendable {
         var risk: Risk? = Self.running.contains(path[0]) ? .command : nil
         for item in items {
             if ["comment", "reply", "reply all"].contains(Risk.split(item).joined(separator: " ")) { continue }
-            risk = Risk.worst(risk, label(item, nearby: item, c))
+            risk = Risk.worst(risk, self.risk(choosing: item, nearby: item, c))
         }
         if isFinder(c), ["open", "open with"].contains(Risk.split(items.first!).joined(separator: " ")) {
             risk = Risk.worst(risk, self.risk(opening: c.opening, c))

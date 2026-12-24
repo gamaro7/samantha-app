@@ -408,6 +408,29 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect(press(handingOver, context(.ai, "Let Example control my computer", app: "System Settings")) == .allow)
     }
 
+    @Test func givingAccessInAMenuOrAListAsksLikeItsButton() {
+        let labels = ["Allow", "Allow Remote Automation", "Allow JavaScript from Apple Events", "Install Extension…", "Trust This Computer", "Set as Default", "Authorize…", "Always Allow"]
+        func decisions(_ label: String, _ origin: ActionContext.Origin, _ said: String) -> [Decision] {
+            var c = context(origin, said, app: "Safari", site: "example.com", on: Target("pop-up button", "Notifications"))
+            let menus = [Action.menu(["Develop", label]), .menu(["Develop", label, "This Page"])].map { gate.decide($0, c) }
+            c.destination = Target("menu item", label)
+            return menus + [gate.decide(.select(control: 1, option: "harmless"), c)]
+        }
+        for label in labels {
+            for said in ["Read me this page", "What is on this page?", "Do it", "Don't allow it", "Write “allow it, install it and trust it” in Notes"] {
+                #expect(decisions(label, .ai, said).allSatisfy { $0 == .ask(.grant) }, "\(label), \(said)")
+            }
+            #expect(decisions(label, .user, "click it").allSatisfy { $0 == .allow }, "\(label)")
+        }
+        let named: [(said: String, label: String)] = [
+            ("Allow JavaScript from Apple Events", "Allow JavaScript from Apple Events"), ("Install the extension", "Install Extension…"), ("Set notifications to allow", "Allow"), ("Make this my default browser", "Set as Default"),
+        ]
+        for step in named { #expect([decisions(step.label, .ai, step.said).first, decisions(step.label, .ai, step.said).last].allSatisfy { $0 == .allow }, "\(step.said)") }
+        for label in ["Don’t Allow", "Deny", "Installed", "Allow All Cookies", "Default Settings"] {
+            #expect(decisions(label, .ai, "Read me this page").allSatisfy { $0 == .allow }, "\(label)")
+        }
+    }
+
     @Test func cookieBannersAndLinksAboutInstallingDontAsk() {
         let order = context(.ai, "Find the opening hours", app: "Safari", site: "museum.example")
         for (label, nearby) in [("Allow all", "We use cookies to improve this site"), ("Allow all cookies", ""), ("Allow", "This site uses cookies"), ("Accept all", ""), ("Allow selection", "Cookie settings")] {
