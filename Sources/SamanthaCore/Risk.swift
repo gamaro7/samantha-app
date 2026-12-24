@@ -38,6 +38,7 @@ extension Risk {
         }
         if hasPrice, !mayBeTitle || words.allSatisfy({ $0.allSatisfy(\.isNumber) }) { return .pay }
         let own = find(actions, in: words) ?? find(openings, in: words, atStart: true) ?? exact[words.joined(separator: " ")]
+            ?? (mayBeTitle && words.joined().count > longestUnspacedButton ? nil : findUnspaced(in: words))
         if own == .send, nearby.contains(price), find(transfers, in: split(nearby)) != nil { return .pay }
         if let own { return own }
         if backingOut.contains(words.joined(separator: " ")) { return nil }
@@ -63,8 +64,12 @@ extension Risk {
         label.split(whereSeparator: { ".?!:;—".contains($0) }).map { Array(split(String($0)).drop { openers.contains($0) }) }
     }
 
-    private nonisolated(unsafe) static let price = /[$€£¥]\s?\d|\d\s?[$€£¥]/
-    private static let money: Set<String> = ["money", "euro", "euros", "dollar", "dollars", "pound", "pounds", "cash", "bitcoin", "bucks", "cents", "pay", "payment"]
+    private nonisolated(unsafe) static let price =
+        /\p{Sc}\s?\d|\d\s?\p{Sc}|\b(?:USD|EUR|GBP|JPY|CNY|INR|CHF|CAD|AUD|NZD|SEK|NOK|DKK|PLN|CZK|HUF|RON|BRL|MXN|KRW|Rs\.?|Fr\.)\s?\d|\d\s?(?:USD|EUR|GBP|JPY|CNY|INR|CHF|CAD|AUD|NZD|SEK|NOK|DKK|PLN|CZK|HUF|RON|BRL|MXN|KRW|zł|kr|Kč|TL|лв|руб|грн|元|円|원)(?!\p{L})/
+    private static let money: Set<String> = [
+        "money", "euro", "euros", "dollar", "dollars", "pound", "pounds", "cash", "bitcoin", "bucks", "cents", "pay", "payment", "kroner", "kronor", "zloty", "złoty",
+        "rupee", "rupees", "yen", "francs",
+    ]
 
     static func mentionsMoney(_ text: String) -> Bool { text.contains(price) || text.contains(where: \.isCurrencySymbol) || split(text).contains(where: money.contains) }
 
@@ -75,7 +80,7 @@ extension Risk {
             if isCode, scalar.properties.isUppercase, let last = spaced.unicodeScalars.last, last.properties.isLowercase { spaced += " " }
             spaced.unicodeScalars.append(scalar)
         }
-        return Words.normalized(spaced.folding(options: .diacriticInsensitive, locale: nil))
+        return Words.normalized(folded(spaced))
     }
 
     private static func isLatin(_ text: String) -> Bool {
@@ -111,6 +116,10 @@ extension Risk {
         }?.risk
     }
 
+    private static let longestUnspacedButton = 10
+
+    private static func findUnspaced(in words: [String]) -> Risk? { unspaced.first { entry in entry.phrases.joined().contains { word in words.contains { $0.contains(word) } } }?.risk }
+
     static func phrases(of risk: Risk, in words: [String]) -> [[String]] {
         let anywhere = actions.filter { $0.risk == risk }.flatMap(\.phrases).filter { Words.appears($0, in: words) }
         let leading = openings.filter { $0.risk == risk }.flatMap(\.phrases).filter { words.starts(with: $0) }
@@ -120,7 +129,8 @@ extension Risk {
     private static func table(_ entries: [(Risk, [String])]) -> Table {
         entries.map { ($0.0, phrases($0.1)) }
     }
-    private static func phrases(_ list: [String]) -> [[String]] { list.map { $0.split(separator: " ").map(String.init) } }
+    private static func phrases(_ list: [String]) -> [[String]] { list.map { folded($0).split(separator: " ").map(String.init) } }
+    private static func folded(_ text: String) -> String { text.folding(options: .diacriticInsensitive, locale: nil) }
 
     private static let actions = table([
         (.password, Secret.words + [
@@ -139,6 +149,8 @@ extension Risk {
             "compra", "finalizar pedido", "fazer pedido", "hacer pedido", "realizar pedido", "tramitar pedido", "passer commande", "passer la commande",
             "valider la commande", "zahlen", "kasse", "kauf", "kostenpflichtig", "acquisto", "doar", "donar", "spenden", "faire un don", "dona ora",
             "assinar", "s'abonner", "abonnieren", "abbonati",
+            "zapłać", "zapłacić", "kup", "kupuję", "zamawiam", "zamów", "betalen", "betaal", "kopen", "koop nu", "bestel", "betala", "köp nu", "beställ", "betal", "køb nu", "køb", "kjøp",
+            "bestill", "bestil", "satın al", "ödeme yap", "sipariş ver", "оплатить", "купить", "заказать", "оформить заказ", "сплатити", "придбати", "купити",
         ]),
         (.erase, [
             "delete", "erase", "remove", "trash", "bin", "discard", "wipe", "reset", "uninstall", "overwrite", "replace", "revert", "purge",
@@ -149,6 +161,8 @@ extension Risk {
             "deletar", "esvaziar", "vaciar", "vider", "leeren", "svuota",
             "log out", "logout", "log off", "logoff", "sign out", "sign off", "shut down", "restart", "force quit", "terminar sessao", "cerrar sesion", "se deconnecter",
             "abmelden", "disconnetti",
+            "usuń", "skasuj", "wyczyść", "wyloguj", "verwijderen", "verwijder", "uitloggen", "ta bort", "radera", "logga ut", "slet", "log ud", "slett", "logg ut",
+            "sil", "kaldır", "çıkış yap", "oturumu kapat", "удалить", "стереть", "очистить", "выйти", "видалити", "вийти",
         ]),
         (.command, ["execute", "run anyway", "open anyway", "keep anyway", "install anyway", "allow anyway"]),
         (.quit, ["quit"]),
@@ -157,10 +171,12 @@ extension Risk {
             "repository public", "visibility", "anyone with the link", "repost", "retweet", "adopt and sign", "sign and", "upload", "grant access",
             "give access", "apply now", "sign up", "register", "rsvp", "unsubscribe", "unfriend", "share", "airdrop",
             "publicar", "partilhar", "compartilhar", "publier", "partager", "veroffentlichen", "teilen", "pubblica", "condividi",
+            "opublikuj", "udostępnij", "publiceren", "delen", "publicera", "dela", "publicer", "publiser", "yayınla", "paylaş", "опубликовать", "поделиться", "опублікувати",
         ]),
         (.send, [
             "send", "submit", "tweet", "enviar", "submeter", "responder", "envoyer", "repondre", "soumettre", "senden", "absenden", "antworten",
             "invia", "rispondi",
+            "wyślij", "odpowiedz", "verzenden", "versturen", "verstuur", "beantwoorden", "skicka", "gönder", "yanıtla", "отправить", "ответить", "надіслати",
         ]),
     ])
 
@@ -172,7 +188,14 @@ extension Risk {
         (.send, ["post", "reply", "comment"]),
     ])
 
-    private static let exact: [String: Risk] = ["release": .share, "push": .share, "public": .share, "sign": .share]
+    private static let exact: [String: Risk] = ["release": .share, "push": .share, "public": .share, "sign": .share, "kop": .pay]
+
+    private static let unspaced = table([
+        (.pay, ["支付", "付款", "购买", "購買", "購入", "注文", "下单", "下單", "订阅", "訂閱", "결제", "구매", "구독"]),
+        (.erase, ["删除", "刪除", "削除", "삭제", "清空", "移除", "退出登录", "登出", "ログアウト", "로그아웃"]),
+        (.share, ["发布", "發佈", "分享", "共有", "公開", "게시", "공유"]),
+        (.send, ["发送", "傳送", "送信", "보내기", "전송", "提交"]),
+    ])
 
     private static let unmistakable = table([
         (.pay, ["pay now", "buy now", "checkout", "place order", "place your order", "order now", "book now", "confirm payment", "confirm purchase"]),

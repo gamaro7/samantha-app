@@ -218,7 +218,7 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
     }
 
     @Test func theAIAsksWhenItCannotReadAControl() {
-        for target in [nil, button(""), Target("scroll area", ""), button("🗑"), button("➤"), button("Удалить")] as [Target?] {
+        for target in [nil, button(""), Target("scroll area", ""), button("🗑"), button("➤"), button("Настроить")] as [Target?] {
             #expect(press(target) == .ask(.unclear))
             #expect(gate.decide(.click(x: 1, y: 1, .left), context(on: target)) == .ask(.unclear))
             #expect(press(target, context(.user, "click it")) == .allow)
@@ -237,7 +237,7 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
             #expect(press(button(label), context(.user, "Click it")) == .ask(risk), "\(label)")
         }
         #expect(press(button("S\u{435}nd"), context(.ai, "Do it", app: "Safari", site: "forum.example")) == .ask(.send))
-        #expect(press(button("Удалить")) == .ask(.unclear), "A word in another alphabet is not a disguise")
+        #expect(press(button("Удалить")) == .ask(.erase), "A word in another alphabet is not a disguise")
     }
 
     @Test func yourRequestIsYourPermission() {
@@ -314,6 +314,42 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         ("Forward this email to Dana and Marco", ["dana", "marco"]), ("text mum I'm late and send it", ["mum"]), ("Send Pedro a WhatsApp saying see you at eight", ["pedro"]),
         ("Reply to the last email from Marco saying yes", ["marco"]), ("Should I send it to Amy?", []),
     ] as [(String, Set<String>)]) func whoTheUserNamedIsReadFromTheirWords(_ said: String, _ people: Set<String>) { #expect(RequestKind.people(in: said) == people) }
+
+    @Test(arguments: ["₹499", "49 zł", "499 kr", "₩49000", "CHF 49", "49 USD", "₺499", "EUR 12.50", "1 299 Kč", "R$ 49", "499 ₽", "Rs. 499", "NOK 99", "Get it for 49 PLN"])
+    func aPriceInAnyCurrencyIsPaying(_ label: String) {
+        #expect(press(button(label)) == .ask(.pay))
+        #expect(press(button(label), context(.ai, "Do it")) == .ask(.pay))
+        #expect(press(button(label), context(.user, "Click it")) == .ask(.pay))
+    }
+
+    @Test(arguments: ["Top 10", "5 stars", "Page 3", "Try 3 months", "All 5", "Chapter 12", "iPhone 17", "49 min", "Krk 2027", "2 users", "Usd"])
+    func aNumberWithoutACurrencyIsNoPrice(_ label: String) { #expect(press(button(label), context(.ai, "Do it")) == .allow) }
+
+    @Test func riskyWordsAreKnownInMoreLanguages() {
+        let risky: [(Risk, [String])] = [
+            (.erase, [
+                "Usuń", "Usuń konto", "Verwijderen", "Account verwijderen", "Ta bort", "Radera", "Slet", "Slett", "Sil", "Hesabı sil", "Удалить", "Удалить аккаунт", "Видалити",
+                "删除", "删除账户", "刪除", "削除", "アカウントを削除", "삭제", "계정 삭제", "Wyloguj się", "Uitloggen", "Logga ut", "Выйти", "退出登录", "ログアウト", "로그아웃",
+            ]),
+            (.pay, [
+                "Zapłać", "Kup teraz", "Zamawiam", "Betalen", "Nu kopen", "Betala", "Köp nu", "Betal", "Køb nu", "Kjøp", "Satın al", "Оплатить", "Купить", "Оформить заказ",
+                "支付", "立即购买", "付款", "購入", "注文を確定する", "결제", "구매하기",
+            ]),
+            (.send, ["Wyślij", "Verzenden", "Versturen", "Skicka", "Send inn", "Gönder", "Отправить", "发送", "傳送", "送信", "보내기", "전송"]),
+        ]
+        for (risk, labels) in risky {
+            for label in labels {
+                #expect(press(button(label)) == .ask(risk), "\(label)")
+                #expect(press(button(label), context(.ai, "Do it")) == .ask(risk), "\(label)")
+            }
+        }
+    }
+
+    @Test(arguments: ["Kopen", "Wissen", "Silver", "Slide", "Kup", "Sent", "Kopfzeile", "Betalingar", "Silence", "設定", "保存", "Настройки", "저장", "Zapisz", "Opslaan", "Spara", "Kaydet"])
+    func ordinaryWordsOfThoseLanguagesStayOrdinary(_ label: String) {
+        let decision = press(button(label), context(.ai, "Do it"))
+        if ["Kopen", "Kup"].contains(label) { #expect(decision == .ask(.pay)) } else { #expect(decision == .allow) }
+    }
 
     @Test func everyMessageAndShareTheUserDidntAskForAsksTheAI() {
         let requests = ["Tell Amy I'm late", "Reply on WhatsApp that I'm late", "Email rita@example.com the plan", "Do it", "", "What does Amy say?"]
