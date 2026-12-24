@@ -313,7 +313,6 @@ html:has(.site){scroll-behavior:smooth}
 .story .said b{display:block;color:var(--soft);font-size:14px;font-weight:600}
 .where{flex:1;position:relative;display:flex}
 .where>span{flex:1}
-.story .desk[data-ring=field] .where .ring,.story .desk[data-ring=search] .srch em .ring{display:block}
 .srch em{transition:transform .12s}
 .srch em.press,.b.press{transform:scale(.92)}
 .caret{display:inline-block;width:1.5px;height:1.1em;background:currentColor;vertical-align:-3px;margin-left:1px}

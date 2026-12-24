@@ -195,7 +195,7 @@ private struct HowItWorksDiagram: View {
     ]
 
     private let crossings: [(String, CGFloat)] = [
-        ("the screen,\nduring a task", rows[0]), ("anything else,\nas text, with the app\nand her notes", rows[1]), ("steps to take", rows[2]), ("words to say", rows[3]),
+        ("the screen,\nwhen it’s needed", rows[0]), ("anything else,\nas text, with the app\nand her notes", rows[1]), ("steps to take", rows[2]), ("words to say", rows[3]),
     ]
 
     private static var arrows: [Arrow] {
@@ -223,7 +223,7 @@ private struct HowItWorksDiagram: View {
                 context.stroke(cloud, with: .color(.white.opacity(0.16)), lineWidth: 1.2)
                 for arrow in Self.arrows { arrow.draw(in: context) }
             }
-            Caption(title: "On your Mac", text: "Your voice goes nowhere else.\nWith a model on your Mac, nothing does.").frame(width: 330).position(x: 220, y: 118)
+            Caption(title: "On your Mac", text: "Your voice goes nowhere else.\nWith a model on your Mac, it all stays.").frame(width: 330).position(x: 220, y: 118)
             Caption(title: nil, text: "Every step passes the safety gate.\nDeleting and paying always wait\nfor your yes.")
                 .frame(width: 330).position(x: 220, y: 506)
             Tag(text: "an instant command").position(x: Self.columns[3], y: (Self.rows[1] + Self.rows[2]) / 2)
@@ -290,7 +290,7 @@ private struct SeeingDiagram: View {
                 Her.ground(context, Path(roundedRect: area, cornerRadius: 32, style: .continuous), area)
                 for arrow in Self.arrows { arrow.draw(in: context) }
             }
-            Caption(title: "How she sees", text: "macOS lists every button, field and link\nin a window, with its name and place:\nthe accessibility tree.\n\nThat’s how she knows what she clicks.")
+            Caption(title: "How she sees", text: "macOS lists the buttons, fields and links\nin a window, with their names and places:\nthe accessibility tree.\n\nThat’s how she knows what she clicks.")
                 .frame(width: 320).position(x: 200, y: 217)
             Tag(text: "a picture").position(x: Self.picture.midX, y: 58)
             Tag(text: "the accessibility tree").position(x: Self.tree.midX, y: 58)

@@ -93,8 +93,6 @@ func drawDevicePictures(to folder: URL) async throws {
         try? FileManager.default.removeItem(at: work)
     }
     try await website.when("document.querySelector('.away') && document.getElementById('hills')")
-    _ = try await website.evaluate("(() => { for (const each of document.querySelector('.hero .loupe').getAnimations({subtree: true})) { each.pause(); each.currentTime = 4000 } return {} })()")
-    try await website.picture(isDark: false, isWide: true, clip: ["x": 0, "y": 0, "width": 1_280, "height": 672, "scale": 0.5]).write(to: folder.appending(path: "share.png"))
     _ = try await website.command("Emulation.setDefaultBackgroundColorOverride", ["color": ["r": 0, "g": 0, "b": 0, "a": 0]])
     _ = try await website.evaluate(
         "(() => { const face = document.querySelector('.face').cloneNode(true), desk = face.querySelector('.desk'); face.id = 'shown'; desk.dataset.v = 'work'; for (const line of face.querySelectorAll('.strip, .her')) { line.querySelector('canvas').dataset.l = 'speaking'; line.querySelector('p').textContent = 'Two meetings, then dinner with Amy' } for (const e of [document.documentElement, document.body]) e.style.background = 'none'; document.body.style.visibility = 'hidden'; face.style.cssText = 'position:fixed;top:0;left:0;width:960px;visibility:visible;z-index:99'; desk.style.cssText = 'margin:0;width:960px;box-shadow:none'; document.body.append(face); return {} })()"
@@ -103,7 +101,7 @@ func drawDevicePictures(to folder: URL) async throws {
     _ = try await website.evaluate("(() => { document.getElementById('shown').remove(); return {} })()")
     let place = "position:fixed;top:20px;left:20px;width:600px;box-sizing:border-box;visibility:visible"
     _ = try await website.evaluate(
-        "(() => { const away = document.querySelector('.away'); document.body.append(away); away.style.cssText = '\(place)'; for (const e of [document.documentElement, document.body]) e.style.background = 'none'; document.body.style.visibility = 'hidden'; return {} })()"
+        "(() => { const away = document.querySelector('.away').cloneNode(true); document.body.append(away); away.style.cssText = '\(place)'; for (const e of [document.documentElement, document.body]) e.style.background = 'none'; document.body.style.visibility = 'hidden'; return {} })()"
     )
     for (name, isDark) in [("light", false), ("dark", true)] {
         let picture = try await website.picture(isDark: isDark, isWide: true, clip: ["x": 0, "y": 0, "width": 640, "height": 426, "scale": 1])
