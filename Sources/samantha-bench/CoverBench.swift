@@ -36,6 +36,8 @@ enum CoverBench {
             return Double(sum) / Double(bytes.count / 4 * 3 * 255)
         }
 
+        var brightest: Double { Double(bytes.indices.lazy.filter { $0 % 4 != 3 }.map { self.bytes[$0] }.max() ?? 255) / 255 }
+
         func share(near color: [Double], within tolerance: Double) -> Double {
             let pixels = bytes.count / 4
             let near = (0..<pixels).filter { pixel in (0..<3).allSatisfy { abs(Double(bytes[pixel * 4 + $0]) / 255 - color[$0]) <= tolerance } }.count
@@ -50,6 +52,7 @@ enum CoverBench {
         let runs = options.int("runs", 3), count = options.int("pictures", 50), shots = options.string("shots", "")
         guard let accent = try Stage.store().profiles.first(where: { $0.id == "samantha" })?.accentColor else { throw BenchError("The Samantha profile is missing") }
         if !options.string("full", "").isEmpty { return try await overFullScreen(runs, accent) }
+        if options.string("worn", "") == "true" { return try await worn(accent) }
         try EndToEnd.needSamanthaQuit()
         let fixture = try await EndToEnd.Fixture()
         defer { fixture.end() }
@@ -68,10 +71,11 @@ enum CoverBench {
                 let color = look == .black ? [0.0, 0, 0] : Backdrop.shade(accent)
                 let before = reference.share(near: color, within: 0.08)
                 touches = 0
+                fixture.forget()
                 try cover.raise(look, accent: accent)
                 monitor.isCovered = true
                 try await Task.sleep(for: .milliseconds(500))
-                let windows = coverWindows(), seen = try await Pixels(everything())
+                let windows = coverWindows(), seen = try await Pixels(everything()), stopsDrawing = await fixture.saw("out of view")
                 let shown = seen.share(near: color, within: 0.08)
                 if !shots.isEmpty, round == 1 { try await keep(everything(width: 1_440), as: URL(filePath: shots).appending(path: "cover-\(look == .black ? "black" : "animation").png")) }
                 var differences: [Double] = [], shares: [Double] = []
@@ -106,12 +110,12 @@ enum CoverBench {
                 fixture.forget()
                 key(8, isHers: false)
                 let freed = await fixture.saw("key 8")
-                let passed = windows == NSScreen.screens.count && monitor.isHolding == false && shown > (look == .black ? 0.95 : 0.8)
+                let passed = windows == NSScreen.screens.count && !stopsDrawing && monitor.isHolding == false && shown > (look == .black ? 0.95 : 0.8)
                     && (differences.max() ?? 1) < 0.03 && (shares.max() ?? 1) < before + 0.02
                     && herKey && herClick && !otherKey && !otherClick && touched == 1 && freed && coverWindows() == 0
                 if !passed { failed += 1 }
                 _ = report("cover \(look.rawValue.lowercased()), round \(round)", passed, [
-                    "\(windows) of \(NSScreen.screens.count) screens covered, \(percent(shown)) of the screen in the cover's colour as seen",
+                    "\(windows) of \(NSScreen.screens.count) screens covered, \(percent(shown)) of the screen in the cover's colour as seen; the app behind it \(stopsDrawing ? "stopped" : "went on") drawing",
                     "\(count) of her pictures, \(Int(each.milliseconds)) ms each: \(percent(shares.max() ?? 1)) in the cover's colour at most (\(percent(before)) before), differing from the one before by \(percent(differences.max() ?? 1)) at most",
                     "her key \(herKey ? "reached" : "missed") the app, her click \(herClick ? "reached" : "missed") it",
                     "another key \(otherKey ? "reached" : "was stopped"), another click \(otherClick ? "reached" : "was stopped"), touches reported \(touched)",
@@ -131,6 +135,20 @@ enum CoverBench {
         let guards = running("samantha-guard").count, locked = ScreenLock.isLocked
         _ = report("cover: \(failed) rounds failed", failed == 0 && guards == 0 && !locked,
                    "her pictures differed by \(percent(worst)) at most and took \(Int(slowest.milliseconds)) ms at the slowest; \(guards) guards left running; this Mac \(locked ? "locked" : "stayed unlocked")")
+    }
+
+    private static func worn(_ accent: String) async throws {
+        guard let samantha = NSRunningApplication.runningApplications(withBundleIdentifier: "app.samantha.mac").first else { throw BenchError("Samantha isn't running") }
+        let windows = coverWindows(of: samantha.processIdentifier)
+        guard windows > 0 else { throw BenchError("Her cover isn't up. Unlock this Mac from a paired device first") }
+        let fixture = try await EndToEnd.Fixture()
+        defer { fixture.end() }
+        let isDrawn = await fixture.saw("on view"), seen = try await Pixels(everything())
+        let black = seen.share(near: [0, 0, 0], within: 0.08), colour = seen.share(near: Backdrop.shade(accent), within: 0.08)
+        _ = report("cover of the running Samantha", windows == NSScreen.screens.count && isDrawn && (seen.brightest < 0.005 || colour > 0.8), """
+            \(windows) of \(NSScreen.screens.count) screens covered, \(percent(max(black, colour))) of the screen in the cover's colour as seen, its brightest spot \(percent(seen.brightest)); \
+            the app behind it \(isDrawn ? "goes on" : "stopped") drawing
+            """)
     }
 
     private static func overFullScreen(_ runs: Int, _ accent: String) async throws {

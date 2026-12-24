@@ -51,6 +51,22 @@ private let builtIn = BuiltInProfiles.folder
     #expect(preferences.values.rules.neverSeen == ["com.apple.Notes"])
 }
 
+@MainActor @Test func nothingShowsThroughTheCover() throws {
+    let screen = try #require(NSScreen.screens.first)
+    for look in Cover.Look.allCases {
+        let window = Cover.window(over: screen, look, accent: "#C4452D"), view = try #require(window.contentView)
+        #expect(window.frame == screen.frame && window.backgroundColor.alphaComponent == 1)
+        #expect(window.alphaValue < 1, "macOS tells the apps behind a solid window that nobody sees them, and they stop drawing")
+        #expect((1 - window.alphaValue) * 1_023 < 0.5, "White behind it changes no step of a 10-bit screen")
+        view.layoutSubtreeIfNeeded()
+        let picture = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: picture)
+        let alphas = stride(from: 0, to: picture.pixelsHigh, by: 7).flatMap { y in stride(from: 0, to: picture.pixelsWide, by: 7).map { picture.colorAt(x: $0, y: y)?.alphaComponent ?? 0 } }
+        #expect(alphas.count > 1_000 && alphas.allSatisfy { $0 == 1 }, "\(look.rawValue): \(alphas.count { $0 < 1 }) of \(alphas.count) spots let something through")
+        window.close()
+    }
+}
+
 @MainActor @Test func theIconDrawsForHoursWithoutGettingDeeper() {
     let brush = IconBrush(), drawn = Mutex(0)
     brush.move {

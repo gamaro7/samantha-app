@@ -18,6 +18,8 @@ package final class Cover {
         }
     }
 
+    static let keepsAppsDrawing = 0.9999
+
     private var windows: [NSWindow] = []
     private var watchdog: Process?, toWatchdog: FileHandle?, beat: Task<Void, Never>?
     private let awake = KeepAwake("A device uses this Mac")
@@ -37,18 +39,22 @@ package final class Cover {
 
     func fit(_ look: Look, accent: String) {
         let before = windows
-        windows = NSScreen.screens.map { screen in
-            let window = NSPanel(over: screen, .black)
-            window.isOpaque = true
-            return window
-        }
-        wear(look, accent: accent)
+        windows = NSScreen.screens.map { Self.window(over: $0, look, accent: accent) }
         windows.forEach { $0.orderFrontRegardless() }
         before.forEach { $0.close() }
     }
 
-    func wear(_ look: Look, accent: String) {
-        for window in windows { window.contentView = NSHostingView(rootView: CoverView(look: look, ground: Color(nsColor: Backdrop.color(accent)))) }
+    func wear(_ look: Look, accent: String) { windows.forEach { Self.dress($0, look, accent: accent) } }
+
+    static func window(over screen: NSScreen, _ look: Look, accent: String) -> NSWindow {
+        let window = NSPanel(over: screen, .black)
+        window.alphaValue = keepsAppsDrawing
+        dress(window, look, accent: accent)
+        return window
+    }
+
+    private static func dress(_ window: NSWindow, _ look: Look, accent: String) {
+        window.contentView = NSHostingView(rootView: CoverView(look: look, ground: Color(nsColor: Backdrop.color(accent))))
     }
 
     package func lower() {
