@@ -9,10 +9,11 @@ public actor SimulatedMac: Hands {
     }
 
     public struct Own: Sendable {
+        private static let times = ["5 seconds", "15 seconds", "30 seconds", "1 minute", "5 minutes", "15 minutes", "30 minutes", "1 hour", "3 hours", "5 hours"]
         static let panes: [(name: String, controls: [(label: String, options: [String])])] = [
-            ("General", [("Shortcut", ["⌃⌥ Space", "⌃⌥⌘ Space", "⌃⇧⌘ Space", "⌥⇧⌘ Space"]), ("Open at login", []), ("Face to Face", []), ("Comes up after", ["5 seconds", "15 seconds", "30 seconds", "1 minute", "5 minutes", "15 minutes", "30 minutes", "1 hour", "3 hours", "5 hours"]), ("Show the work", []), ("Keep this Mac awake", []), ("Chimes", []), ("Menu bar only", []), ("Position", ["Top", "Bottom"]), ("Size", ["Small", "Medium", "Large"])]),
+            ("General", [("Shortcut", ["⌃⌥ Space", "⌃⌥⌘ Space", "⌃⇧⌘ Space", "⌥⇧⌘ Space"]), ("Open at login", []), ("Face to Face", []), ("Comes up after", times), ("Show the work", []), ("Keep this Mac awake", []), ("Chimes", []), ("Menu bar only", []), ("Position", ["Top", "Bottom"]), ("Size", ["Small", "Medium", "Large"])]),
             ("Profiles", [("Let more than one answer", [])]),
-            ("Voice", [("Wake phrase", []), ("Stay awake for", ["1 minute", "5 minutes", "30 minutes"]), ("Interrupt by talking", [])]),
+            ("Voice", [("Wake phrase", []), ("Stay awake for", times), ("Interrupt by talking", [])]),
             ("AI", [("Fast or smart", ["Fast", "Smart"]), ("Daily limit", ["Off", "200000 tokens", "1000000 tokens"])]),
             ("Control", [("Ask before", ["Risky actions", "Every action"]), ("Work in", ["Any app", "Safari", "Notes"]), ("Pace", ["Normal", "Slow"]), ("Write messages in", ["The app you name", "WhatsApp"]), ("Return to your app", []), ("Terminal commands", [])]),
             ("Learned", [("Learn from what she does", [])]),

@@ -11,11 +11,10 @@ extension PhoneSetting {
     static let paces = [(false, "Normal"), (true, "Slow")]
     static let thinking = [(false, "Fast"), (true, "Smart")]
     static let histories = [(7, "A week"), (30, "A month"), (365, "A year"), (0, "Off")]
-    static let awake = [1, 5, 30].map { ($0, time(60 * $0)) }
-    static let faceAfter = [5, 15, 30, 60, 300, 900, 1_800, 3_600, 10_800, 18_000].map { (Double($0) / 60, time($0)) }
+    static let times = [5, 15, 30, 60, 300, 900, 1_800, 3_600, 10_800, 18_000].map { (Double($0) / 60, time($0)) }
     static let anyApp = "Any app", namedApp = "The app you name", noLimit = "Off"
 
-    static func closestFaceAfter(to minutes: Double) -> Double { faceAfter.map(\.0).min { abs($0 - minutes) < abs($1 - minutes) } ?? minutes }
+    static func closestTime(to minutes: Double) -> Double { times.map(\.0).min { abs($0 - minutes) < abs($1 - minutes) } ?? minutes }
 
     private static func time(_ seconds: Int) -> String {
         let (number, unit) = seconds < 60 ? (seconds, "second") : seconds < 3_600 ? (seconds / 60, "minute") : (seconds / 3_600, "hour")
@@ -52,7 +51,7 @@ extension PhoneSetting {
     }
 
     static func comesUpAfter(_ values: Preferences.Values) -> Self {
-        Self(.general, "Comes up after", note: "Without anyone touching this Mac", .choice, value: name(of: values.faceAfter, in: faceAfter), options: faceAfter.map(\.1), isDisabled: !values.hasFace)
+        Self(.general, "Comes up after", note: "Without anyone touching this Mac", .choice, value: name(of: values.faceAfter, in: times), options: times.map(\.1), isDisabled: !values.hasFace)
     }
 
     static func showTheWork(_ values: Preferences.Values, _ profile: Profile) -> Self {
@@ -85,8 +84,8 @@ extension PhoneSetting {
         Self(.voice, "Wake phrase", note: isOn ? "Listens for “\(phrase)” on this Mac only" : "The microphone is off until you use the shortcut", .toggle, value: onOff(isOn))
     }
 
-    static func stayAwake(_ minutes: Int, goodbye: String) -> Self {
-        Self(.voice, "Stay awake for", note: "After you stop talking. Say “\(goodbye)” to end sooner", .choice, value: name(of: minutes, in: awake), options: awake.map(\.1))
+    static func stayAwake(_ minutes: Double, goodbye: String) -> Self {
+        Self(.voice, "Stay awake for", note: "After you stop talking. Say “\(goodbye)” to end sooner", .choice, value: name(of: minutes, in: times), options: times.map(\.1))
     }
 
     static func interrupt(_ isOn: Bool, _ profile: Profile) -> Self {
@@ -220,7 +219,7 @@ extension AppModel {
             row(.shortcut(values.shortcut, isTaken: problem == .shortcutTaken), \.shortcut, Shortcut.Keys.allCases.map { ($0, $0.name) }),
             SettingRow(.openAtLogin(login.isOn)) { [login] in await login.set($0 == "On") },
             row(.keepAwake(values.keepsMacAwake, she), \.keepsMacAwake), row(.chimes(values.hasChimes, she), \.hasChimes),
-            row(.faceToFace(values.hasFace, profile), \.hasFace), row(.comesUpAfter(values), \.faceAfter, PhoneSetting.faceAfter), row(.showTheWork(values, profile), \.showsWork),
+            row(.faceToFace(values.hasFace, profile), \.hasFace), row(.comesUpAfter(values), \.faceAfter, PhoneSetting.times), row(.showTheWork(values, profile), \.showsWork),
             row(.menuBarOnly(values.isMenuBarOnly), \.isMenuBarOnly),
             row(.position(values, she), \.pillPlace, PillPlace.allCases.map { ($0, $0.name) }), row(.size(values), \.pillSize, PillSize.allCases.map { ($0, $0.name) }),
             SettingRow(PhoneSetting(.general, "Version", .info, value: Updates.current)),
@@ -228,7 +227,7 @@ extension AppModel {
         let speaking: [SettingRow?] = [
             SettingRow(.profile(profile, of: profiles)) { [weak self] name in self?.profiles.first { $0.name == name }.map { self?.use($0.id) }; return nil },
             row(.moreThanOne(values.everyoneAnswers), \.everyoneAnswers), row(.wakePhrase(values.wakesByName, profile.wakePhrase), \.wakesByName),
-            row(.stayAwake(values.minutesAwake, goodbye: profile.goodbye), \.minutesAwake, PhoneSetting.awake),
+            row(.stayAwake(values.minutesAwake, goodbye: profile.goodbye), \.minutesAwake, PhoneSetting.times),
             row(.interrupt(values.mayBeInterrupted, profile), \.mayBeInterrupted), forAI ? nil : SettingRow(.microphone), forAI ? nil : SettingRow(.speaker),
         ]
         let thinking: [SettingRow?] = [
@@ -286,6 +285,12 @@ extension AppModel {
             return nil
         }
     }
+}
+
+@MainActor func timePicker(_ minutes: Binding<Double>, _ row: PhoneSetting) -> some View {
+    Picker(selection: minutes) {
+        ForEach(PhoneSetting.times, id: \.0) { Text($0.1).tag($0.0) }
+    } label: { rowTitle(row) }
 }
 
 @MainActor @ViewBuilder func rowTitle(_ row: PhoneSetting, isProblem: Bool = false) -> some View {

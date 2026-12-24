@@ -15,7 +15,7 @@ final class Preferences {
         var hasChimes = true
         var everyoneAnswers = false
         var wakesByName = true
-        var minutesAwake = 1
+        var minutesAwake = 1.0
         var mayBeInterrupted = true
         var rules = ControlRules()
         var writesIn: String?
@@ -42,7 +42,7 @@ final class Preferences {
     init(_ store: UserDefaults = .standard) {
         self.store = store
         var saved = store.data(forKey: "preferences").flatMap(Self.read) ?? Values()
-        saved.faceAfter = PhoneSetting.closestFaceAfter(to: saved.faceAfter)
+        for time in [\Values.faceAfter, \Values.minutesAwake] { saved[keyPath: time] = PhoneSetting.closestTime(to: saved[keyPath: time]) }
         values = saved
     }
 

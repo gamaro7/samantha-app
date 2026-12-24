@@ -31,10 +31,8 @@ struct GeneralPane: View {
                     FacePreview(profile: profile)
                     Toggle(isOn: $preferences.values.hasFace) { rowTitle(.faceToFace(preferences.values.hasFace, profile)) }
                 }
-                Picker(selection: $preferences.values.faceAfter) {
-                    ForEach(PhoneSetting.faceAfter, id: \.0) { Text($0.1).tag($0.0) }
-                } label: { rowTitle(.comesUpAfter(preferences.values)) }
-                .disabled(!preferences.values.hasFace)
+                timePicker($preferences.values.faceAfter, .comesUpAfter(preferences.values))
+                    .disabled(!preferences.values.hasFace)
                 Toggle(isOn: $preferences.values.showsWork) { rowTitle(.showTheWork(preferences.values, profile)) }
                     .disabled(!preferences.values.hasFace)
             }
@@ -133,9 +131,7 @@ struct VoicePane: View {
         Form {
             Section {
                 Toggle(isOn: $preferences.values.wakesByName) { rowTitle(.wakePhrase(preferences.values.wakesByName, model.status.profile.wakePhrase)) }
-                Picker(selection: $preferences.values.minutesAwake) {
-                    ForEach(PhoneSetting.awake, id: \.0) { Text($0.1).tag($0.0) }
-                } label: { rowTitle(.stayAwake(preferences.values.minutesAwake, goodbye: model.status.profile.goodbye)) }
+                timePicker($preferences.values.minutesAwake, .stayAwake(preferences.values.minutesAwake, goodbye: model.status.profile.goodbye))
                 Toggle(isOn: $preferences.values.mayBeInterrupted) { rowTitle(.interrupt(preferences.values.mayBeInterrupted, model.status.profile)) }
             }
             Section {

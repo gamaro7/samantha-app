@@ -2476,6 +2476,20 @@ private struct Stage {
         await stage.until("she falls asleep a minute after the last words for her") { await stage.log.chimes == [.timedOut] }
     }
 
+    @Test func withTheShortestTimeSheStillHearsALineBegunJustBeforeSheWouldSleep() async {
+        var habits = Session.Habits()
+        habits.awake = .seconds(5)
+        let time = HandClock(), stage = Stage(habits: habits, clock: time.timekeeper)
+        await stage.session.listen()
+        time.advance(.milliseconds(4_900))
+        await stage.session.heard(.started)
+        time.advance(.seconds(8))
+        #expect(await stage.log.status?.state == .listening)
+        await stage.session.heard(.nothing)
+        await time.pass(.seconds(6))
+        await stage.until("she sleeps 5 s after it") { await stage.log.chimes == [.timedOut] }
+    }
+
     @Test func theSameFailureThreeTimesIsEnough() async {
         let stage = Stage(Array(repeating: "press #1", count: 4) + [#"done "Done.""#])
         await stage.hands.will(Array(repeating: .problem("It's gone."), count: 3))

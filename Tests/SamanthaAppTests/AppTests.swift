@@ -372,18 +372,21 @@ private let builtIn = BuiltInProfiles.folder
         let name = "samantha test \(UUID().uuidString)", store = try #require(UserDefaults(suiteName: name))
         defer { store.removePersistentDomain(forName: name) }
         for (saved, minutes) in [("1", 1.0), ("5", 5), ("20", 15), ("25", 30), ("120", 60), ("300", 300)] {
-            store.set(Data(#"{"faceAfter":\#(saved)}"#.utf8), forKey: "preferences")
-            #expect(Preferences(store).values.faceAfter == minutes, "\(saved)")
+            store.set(Data(#"{"faceAfter":\#(saved),"minutesAwake":\#(saved)}"#.utf8), forKey: "preferences")
+            let values = Preferences(store).values
+            #expect(values.faceAfter == minutes && values.minutesAwake == minutes, "\(saved)")
         }
-        for (minutes, _) in PhoneSetting.faceAfter {
+        for (minutes, _) in PhoneSetting.times {
             Preferences(store).values.faceAfter = minutes
-            #expect(Preferences(store).values.faceAfter == minutes)
+            Preferences(store).values.minutesAwake = minutes
+            let values = Preferences(store).values
+            #expect(values.faceAfter == minutes && values.minutesAwake == minutes)
         }
     }
 
     @Test func sheComesUpOnlyWhenNobodyTouchedTheMacAndNobodySentHerAwayForThatLong() {
-        #expect(PhoneSetting.faceAfter.map { 60 * $0.0 } == [5, 15, 30, 60, 300, 900, 1_800, 3_600, 10_800, 18_000])
-        #expect(PhoneSetting.faceAfter.map(\.1) == ["5 seconds", "15 seconds", "30 seconds", "1 minute", "5 minutes", "15 minutes", "30 minutes", "1 hour", "3 hours", "5 hours"])
+        #expect(PhoneSetting.times.map { 60 * $0.0 } == [5, 15, 30, 60, 300, 900, 1_800, 3_600, 10_800, 18_000])
+        #expect(PhoneSetting.times.map(\.1) == ["5 seconds", "15 seconds", "30 seconds", "1 minute", "5 minutes", "15 minutes", "30 minutes", "1 hour", "3 hours", "5 hours"])
         #expect(Preferences.Values().hasFace && Preferences.Values().faceAfter == 5 && Preferences.Values().showsWork)
         #expect(FaceKeeper.isDue(idle: 300, sentAway: 86_400, after: 300) && !FaceKeeper.isDue(idle: 299, sentAway: 86_400, after: 300))
         #expect(!FaceKeeper.isDue(idle: 4_000, sentAway: 120, after: 300) && !FaceKeeper.isDue(idle: 3_599, sentAway: 9_000, after: 3_600))

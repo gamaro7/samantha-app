@@ -1,5 +1,6 @@
 import AppKit
 import SamanthaCore
+import SamanthaRemote
 import SwiftUI
 
 struct HowItWorks: View {
@@ -8,14 +9,14 @@ struct HowItWorks: View {
 
     var body: some View {
         let profile = model.status.profile, keys = model.preferences.values.shortcut.name, wakes = model.preferences.values.wakesByName
-        let minutes = model.preferences.values.minutesAwake, she = profile.pronouns.subject, her = profile.pronouns.object
+        let awake = PhoneSetting.name(of: model.preferences.values.minutesAwake, in: PhoneSetting.times), she = profile.pronouns.subject, her = profile.pronouns.object
         Form {
             Section("Talking to \(profile.name)") {
                 if wakes {
                     row("waveform", "Say “\(profile.wakePhrase)”", "Then ask in English, in your own words. \(profile.name) listens until you pause.")
                 }
                 row("keyboard", wakes ? "Or press \(keys)" : "Press \(keys)", "Tap to talk, hold while you speak, or tap twice to type. While muted, a tap types." + (wakes ? "" : " Ask in English, in your own words."))
-                row("moon.zzz", "Say “\(profile.goodbye)”", "\(she.capitalized) goes back to sleep, and also sleeps after \(minutes == 1 ? "a minute" : "\(minutes) minutes") of quiet.")
+                row("moon.zzz", "Say “\(profile.goodbye)”", "\(she.capitalized) goes back to sleep, and also sleeps after \(awake) of quiet.")
                 row("display", "Face to Face", "Leave this Mac alone, or say “show yourself”, and \(she) fills the screen. Move the mouse or press a key to get it back. Settings, General has the choices.")
                 row("bolt", "Instant commands", "Said on their own, “scroll down”, “open Safari” or “new tab” happen at once on this Mac. Anything more goes to your AI.")
             }
