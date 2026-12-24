@@ -396,6 +396,7 @@ public actor Session {
 
     private func finished(_ text: String, from place: UserRequest.Place) async {
         isNamed = caller(text) != nil || WakePhrase(status.profile).isNamed(in: text)
+        let isWaking = status.state == .asleep || !isWakeCertain
         if status.state == .asleep {
             guard await wakeIfCalled(text) else { return }
         } else if waiting != nil {
@@ -408,7 +409,9 @@ public actor Session {
         }
         isWakeCertain = true
         let called = caller(text), isCalled = called != nil
-        if let called, !hasOwnChime(control(in: called.request, isForHer: true)) { send.yield(.chime(.awake)) }
+        if let called, isWaking || isOnlyCalled(text) || WakePhrase(called.profile).isGreeted(in: text), !hasOwnChime(control(in: called.request, isForHer: true)) {
+            send.yield(.chime(.awake))
+        }
 
         if isTalking, !habits.mayBeInterrupted, !isCalled, SpokenControl.parse(text, active: status.profile, all: profiles) == nil {
             status.heard = LiveText()

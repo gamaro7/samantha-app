@@ -382,6 +382,30 @@ private struct Stage {
         #expect(await stage.script.asked.isEmpty)
     }
 
+    @Test func onlyACallChimesNotHerNameInARequest() async {
+        let stage = Stage([#"say "One.""#, #"say "Two.""#, #"say "Three.""#, #"say "Four.""#])
+        await stage.hear("Hey Samantha.")
+        for (index, said) in ["Samantha, what's the capital of Italy?", "Okay Samantha, and of Spain?", "So, Samantha, and of France?"].enumerated() {
+            await stage.hear(said)
+            await stage.until("an answer") { await stage.mouth.sentences.count == index + 1 }
+            await stage.speakAll(index + 1)
+            await stage.state(.listening)
+        }
+        #expect(await stage.log.chimes == [.awake])
+        await stage.hear("Hey Samantha, and of Greece?")
+        await stage.until("the last answer") { await stage.mouth.sentences.count == 4 }
+        #expect(await stage.log.chimes == [.awake, .awake])
+    }
+
+    @Test func aCallHeardAsOkayStillChimesWhenItWakesHer() async {
+        let stage = Stage([#"say "Rome.""#])
+        await stage.session.heard(.started)
+        await stage.session.heard(.partial(LiveText(final: "Okay Samantha, what")))
+        await stage.session.heard(.finished("Okay Samantha, what's the capital of Italy?", lastSound: .now))
+        await stage.until("an answer") { await stage.mouth.sentences == ["Rome."] }
+        #expect(await stage.log.chimes == [.awake])
+    }
+
     @Test func everyCallByNameChimesOnce() async {
         let stage = Stage([#"say "Rome.""#, #"say "Paris.""#])
         await stage.session.heard(.started)

@@ -39,6 +39,11 @@ public struct WakePhrase: Equatable, Sendable {
         return nil
     }
 
+    public func isGreeted(in text: String) -> Bool {
+        let tokens = Words.tokens(text)
+        return !greeting.isEmpty && tokens.indices.contains { Self.opensSentence($0, tokens, text) && tokens[$0...].map(\.word).starts(with: greeting) }
+    }
+
     public func isQuoted(in text: String) -> Bool {
         let tokens = Words.tokens(text)
         return request(in: text) == nil && tokens.indices.contains { i in

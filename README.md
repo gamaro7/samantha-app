@@ -113,7 +113,7 @@ She lives in the menu bar. Her icon is white on the character's colour while she
 
 | To | Do this |
 |---|---|
-| Wake her | “Hey Samantha”, or tap ⌃⌥ Space, then ask. Her name gets a chime, and she listens until you pause |
+| Wake her | “Hey Samantha”, or tap ⌃⌥ Space, then ask. She chimes, and listens until you pause |
 | Push to talk | Hold ⌃⌥ Space while you speak |
 | Type | Tap ⌃⌥ Space twice, or once while she is muted |
 | Add to a task | Start with “also”, “then”, “and then”, “after that” or “oh, and”. Anything else replaces the task |
