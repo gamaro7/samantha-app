@@ -48,7 +48,7 @@ enum Tools {
         Tool(name: "find", about: "Search every control in the window and get the ones that match, with numbers you can use.", fields: [Field(name: "words", kind: .text, about: "Words that must all appear in the control's name or value, like message. Search for several controls at once with commas, like to, subject, send")]),
         Tool(name: "press", about: "Press a control.", fields: [control]),
         Tool(name: "type", about: "Write in a field. A one-line field is replaced. In a text area the text goes in at the cursor and what is there stays, so write only what is new. To add a line at the end, call key with cmd+down first and begin the text with a new line. To replace everything there, call key with cmd+a and then type, both in the same reply.", fields: [control, Field(name: "text", kind: .text, about: "What to write")]),
-        Tool(name: "select", about: "Choose from a menu or list.", fields: [control, Field(name: "option", kind: .text, about: "The option to choose")]),
+        Tool(name: "select", about: "Choose from a menu or list. When you don't know everything it offers, press it first to see.", fields: [control, Field(name: "option", kind: .text, about: "The option to choose")]),
         Tool(name: "slide", about: "Set a slider to a share of its length, then end your reply. For a time, work out the share from the length shown: 1:30 of 3:40 is 40.9.", fields: [
             control, Field(name: "percent", kind: .decimal, about: "0 to 100, up to one decimal, like 61.4"),
         ]),
