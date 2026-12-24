@@ -236,10 +236,9 @@
   }
 
   async function newer(version) {
-    if (!location.hostname.endsWith('.github.io')) return null
-    const repository = location.pathname.split('/')[1]
+    if (!REPOSITORY) return null
     try {
-      const latest = await (await fetch(`https://api.github.com/repos/${location.hostname.split('.')[0]}/${repository}/releases/latest`)).json()
+      const latest = await (await fetch(`https://api.github.com/repos/${REPOSITORY}/releases/latest`)).json()
       const tag = String(latest.tag_name ?? '').replace(/^v/, '')
       const parts = text => text.split('.').map(Number)
       const [a, b] = [parts(version), parts(tag)]

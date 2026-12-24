@@ -14,6 +14,7 @@
 <link rel="apple-touch-icon" href="touch-icon.png">
 <link rel="stylesheet" href="site.css">
 <script src="site.js"></script>
+<script src="repository.js"></script>
 </head>
 <body class="site">
 
@@ -339,7 +340,7 @@
       <li><a data-gh="/blob/main/LICENSE" href="https://github.com/search?q=samantha-mac&amp;type=repositories">MIT licence</a></li>
       <li><a data-gh="/blob/main/THIRD_PARTY_NOTICES.md" href="https://github.com/search?q=samantha-mac&amp;type=repositories">Third-party notices</a></li>
     </ul>
-    <p>Samantha began as a <a data-gh="../samantha" href="https://github.com/search?q=samantha&amp;type=repositories">voice add-on for AI coding tools</a>. This is a fresh start in native Swift, for any app.</p>
+    <p>Samantha began as a <a data-gh="/../samantha" href="https://github.com/search?q=samantha&amp;type=repositories">voice add-on for AI coding tools</a>. This is a fresh start in native Swift, for any app.</p>
   </div>
 </footer>
 
@@ -353,8 +354,7 @@ $$('[data-scene]').forEach(e=>{e.innerHTML=scene(e.dataset.scene);const line=e.q
 $$('[data-head]').forEach(e=>e.innerHTML=head(e.dataset.head));
 const playHero=()=>{const k=still.matches?'speaking':PLAYED[played++%PLAYED.length];$('#here').innerHTML=icon(k)};
 playHero();setInterval(()=>{if(!still.matches)playHero()},2800);
-const owner=location.hostname.match(/^([a-z0-9-]+)\.github\.io$/i),repo=location.pathname.split('/')[1];
-if(owner&&repo)$$('a[data-gh]').forEach(a=>{const path=a.dataset.gh;a.href=`https://github.com/${owner[1]}/${path.startsWith('../')?path.slice(3):repo+path}`});
+if(REPOSITORY)$$('a[data-gh]').forEach(a=>{a.href=`https://github.com/${REPOSITORY}${a.dataset.gh}`});
 tick(drawLines);
 }
 </script>
