@@ -72,7 +72,7 @@ You need a Mac with Apple silicon, macOS 15 or later and 2 GB free. She understa
 
 Samantha isn't distributed through Apple. Every release is signed with the project's own certificate, so your permissions carry over to updates.
 
-**To update,** replace her with the one in the new **Samantha.dmg**, and repeat step 3 if macOS asks. She checks GitHub once a day, and the menu bar shows when a new version is out.
+**To update,** click **Update to** and the new version in her menu. She downloads it, checks its signature, and opens again once she's free. She looks for a new version once a day. A copy you built yourself can't do this: replace it with the one in the new **Samantha.dmg**.
 
 <details>
 <summary><strong>Check that your copy came from this project</strong></summary>
@@ -446,7 +446,7 @@ This is everything that leaves your Mac. Settings, **Privacy** shows a short ver
 
 **Other connections**
 
-- GitHub, once a day, to check for updates.
+- GitHub, once a day to check for updates, and when you click **Update**.
 - Hugging Face, for the speech models, and for each extra voice when first used.
 - With Remote on, openwebtorrent.com and webtorrent.dev, which introduce your device to your Mac. They see your internet address and sealed messages they can't read. When a device connects, Google and Cloudflare tell each side its own address. The device opens the page from GitHub, and asks it for the newest version.
 - Nothing else. There is no telemetry.
@@ -495,7 +495,7 @@ The first choice listed is the one she starts with.
 | | **Menu bar only** | On or off. When off, [her pill](#her-pill) floats on the screen |
 | | **Position** | Where her pill sits: Top center, Top left, Top right, Bottom left, Bottom center or Bottom right |
 | | **Size** | How big her pill is: Large or Small |
-| | **Version** | **Check now** looks for a new version, and **Download** opens it |
+| | **Version** | **Check now** looks for a new version, and **Update** installs it. When she can't, she says why, and **Download** opens its page |
 | **Profiles** | **Let more than one answer** | Off or on. Each answers to its own name. The rest is under [Characters](#characters) |
 | **Voice** | **Wake phrase** | On or off. When off, she wakes only by the shortcut or the menu bar |
 | | **Stay awake for** | 1, 5 or 30 minutes after you stop talking |

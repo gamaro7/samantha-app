@@ -4,7 +4,7 @@ import SamanthaSession
 import SwiftUI
 
 package struct Pill: Equatable {
-    package enum Button: String { case raiseLimit = "Raise limit", connect = "Connect", changeKey = "Change key", addCredit = "Add credit", aiSettings = "AI Settings", dismiss = "Dismiss", unmute = "Unmute", disconnect = "Disconnect", retry = "Try again", allow = "Allow", otherShortcut = "Choose another" }
+    package enum Button: String { case raiseLimit = "Raise limit", connect = "Connect", changeKey = "Change key", addCredit = "Add credit", aiSettings = "AI Settings", dismiss = "Dismiss", unmute = "Unmute", disconnect = "Disconnect", retry = "Try again", allow = "Allow", download = "Download", otherShortcut = "Choose another" }
 
     var form: Band.Form
     var text = LiveText()
@@ -16,6 +16,7 @@ package struct Pill: Equatable {
     var number = 0
     var answerBy: Date?
     var isAloud = true
+    var isNews = false
 
     package init(_ form: Band.Form, _ text: String, detail: String? = nil, button: Button? = nil, fraction: Double? = nil) {
         (self.form, self.text, self.detail, self.button, self.fraction) = (form, LiveText(final: text).withoutLastDot(), detail, button, fraction)
@@ -59,7 +60,7 @@ package struct Pill: Equatable {
 
     var mustShow: Bool {
         if let question { return question.needsHand || !question.isReadWhole || !isAloud }
-        return isTyping || form == .problem || (button != nil && button != .unmute)
+        return isTyping || isNews || form == .problem || (button != nil && button != .unmute)
     }
 
     var leavesByItself: Bool { mustShow && question == nil && !isTyping }
@@ -68,6 +69,12 @@ package struct Pill: Equatable {
 
     static func phone(_ name: String, since: Date) -> Pill {
         Pill(.speaking, "Device connected", detail: "\(name), since \(since.formatted(date: .omitted, time: .shortened))", button: .disconnect)
+    }
+
+    static func updated(to version: String) -> Pill {
+        var pill = Pill(.speaking, "Updated to \(version)")
+        pill.isNews = true
+        return pill
     }
 
     private static let answerSeconds = Session.Waits().answer.milliseconds / 1_000

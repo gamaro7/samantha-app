@@ -51,28 +51,28 @@ struct GeneralPane: View {
                 .disabled(preferences.values.isMenuBarOnly)
             }
             Section {
-                LabeledContent {
-                    if case .newer(_, let page) = model.updates.state {
-                        Link("Download", destination: page)
-                    } else if Updates.repository != nil {
-                        Button("Check now") { model.updates.check() }.disabled(model.updates.state == .checking)
-                    }
-                } label: {
-                    Text("Version \(Updates.current)")
-                    Text(update)
-                }
+                VersionRow(updates: model.updates, name: profile.name)
             }
         }
         .formStyle(.grouped)
     }
+}
 
-    private var update: String {
-        if Updates.repository == nil { return "This copy was built without a place to look for updates" }
-        return switch model.updates.state {
-        case .checking: "Checking…"
-        case .newer(let version, _): "Version \(version) is available"
-        case .failed: "GitHub couldn’t be reached"
-        case .upToDate, .unknown: model.updates.checked.map { "Up to date. Checked \($0.formatted(.relative(presentation: .named)))" } ?? "Not checked yet"
+struct VersionRow: View {
+    let updates: Updates
+    let name: String
+
+    var body: some View {
+        let state = updates.state, row = state.row(name, checked: updates.checked)
+        LabeledContent {
+            HStack(spacing: 8) {
+                if case .checking = state { ProgressView().controlSize(.small) }
+                ForEach(row.acts, id: \.self) { act in Button(act.rawValue) { updates.press(act) } }.disabled(state == .looking)
+            }
+        } label: {
+            Text("Version \(Updates.current)")
+            if row.isProblem { Text(row.words).foregroundStyle(.red) } else { Text(row.words) }
+            if case .downloading = state { ProgressView(value: state.fraction).accessibilityLabel("Downloaded") }
         }
     }
 }

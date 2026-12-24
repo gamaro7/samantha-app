@@ -1,6 +1,7 @@
 import AppKit
 import SamanthaCore
 import SamanthaSpeech
+import SamanthaUpdate
 
 @MainActor
 public enum SamanthaApp {
@@ -49,6 +50,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         history = HistoryWindow(model)
         NSApp.mainMenu = Self.mainMenu(settings)
         parts = [MenuBarItem(model), PillWindow(model)]
+        Task { if await Updater.finishLast(at: Bundle.main.bundleURL, version: Updates.current) { model.tellUpdated() } }
         DistributedNotificationCenter.default().addObserver(forName: .init("com.apple.screenIsLocked"), object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { model.screenLocked() }
         }

@@ -68,9 +68,13 @@ public final class Shortcut {
         }, kinds.count, &kinds, me, nil)
     }
 
-    public func use(_ keys: Keys) -> Bool {
+    func letGo() {
         if let key { UnregisterEventHotKey(key) }
         key = nil
+    }
+
+    public func use(_ keys: Keys) -> Bool {
+        letGo()
         guard !keys.isUsedByMacOS(Self.macOSShortcuts) else { return false }
         let id = EventHotKeyID(signature: OSType(0x534D_4E54), id: 1)
         return RegisterEventHotKey(UInt32(kVK_Space), UInt32(keys.modifiers), id, GetApplicationEventTarget(), OptionBits(kEventHotKeyExclusive), &key) == noErr

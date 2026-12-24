@@ -75,7 +75,8 @@ package final class AppModel {
     @ObservationIgnored private var isMicrophoneStale = false
     @ObservationIgnored private var isUpdatingMicrophone = false
     private(set) var isMicrophoneOn = false
-    private(set) var isMuted = false
+    private(set) var isMuted = UserDefaults.standard.bool(forKey: "isMuted")
+    @ObservationIgnored private var isLeaving = false
     @ObservationIgnored private var isCalled = false
     @ObservationIgnored private var briefTimer: Task<Void, Never>?
     @ObservationIgnored private var slowTimer: Task<Void, Never>?
@@ -115,9 +116,12 @@ package final class AppModel {
         let saved = UserDefaults.standard.string(forKey: "profile") ?? ProfileStore.standard
         status = Session.Status(profile: store[saved] ?? store.profiles[0])
         wireRemote()
+        updates.leave = { [weak self] in await self?.leave() == true }
+        updates.comeBack = { [weak self] in await self?.comeBack() }
+        updates.arguments = { [weak self] in self?.isMuted == true ? ["-isMuted", "YES"] : [] }
     }
 
-    private var wantsMicrophone: Bool { !isMuted && missing == nil && (preferences.values.wakesByName || isCalled || trial != nil) }
+    private var wantsMicrophone: Bool { !isMuted && !isLeaving && missing == nil && (preferences.values.wakesByName || isCalled || trial != nil) }
 
     func start() {
         Task { await prepare() }
@@ -125,7 +129,7 @@ package final class AppModel {
         Task { for await change in audio.changes { await changed(change) } }
         let keys = Shortcut(act: { [weak self] in self?.shortcut($0) }, hold: { [weak self] in self?.shortcutIsDown($0) })
         self.keys = keys
-        if !keys.use(preferences.values.shortcut) { problem = .shortcutTaken }
+        takeShortcut()
         preferences.changed = { [weak self] in self?.preferencesChanged(from: $0) }
         (keepAwake.isOn, keepAwake.keepsDisplayOn) = (preferences.values.keepsMacAwake, !ScreenLock.isLocked)
         if preferences.values.isRemoteOn, RemoteService.isSupported { remote.start() }
@@ -313,6 +317,10 @@ package final class AppModel {
         }
     }
 
+    private func takeShortcut() {
+        if keys?.use(preferences.values.shortcut) == false { problem = .shortcutTaken } else if problem == .shortcutTaken { problem = nil }
+    }
+
     private func preferencesChanged(from old: Preferences.Values) {
         let new = preferences.values
         keepAwake.isOn = new.keepsMacAwake
@@ -320,7 +328,7 @@ package final class AppModel {
             if new.isRemoteOn, RemoteService.isSupported { remote.start() } else { remote.turnedOff() }
         }
         if new.shortcut != old.shortcut {
-            if keys?.use(new.shortcut) == false { problem = .shortcutTaken } else if problem == .shortcutTaken { problem = nil }
+            takeShortcut()
             monitor?.hers = new.shortcut.press
         }
         if new.coverLook != old.coverLook { dressCover() }
@@ -368,10 +376,10 @@ package final class AppModel {
         do {
             try await load()
         } catch {
-            hideBrief()
+            hideGettingReady()
             return problem = .notStarted
         }
-        hideBrief()
+        hideGettingReady()
         await updateMicrophone()
         if !isSettingUp { greet() }
         if case .failure(let failure) = parts?.voice {
@@ -628,6 +636,7 @@ package final class AppModel {
     }
 
     func shortcut(_ meaning: ShortcutGesture.Meaning) {
+        guard !isLeaving else { return }
         guard let session = parts?.session else {
             if isPreparing, download == nil { show(Pill(.thinking, "Getting ready"), for: .seconds(3)) }
             return
@@ -726,17 +735,45 @@ package final class AppModel {
     }
 
     func deleteEverything() async throws {
-        await parts?.session.stop()
-        await audio.stop()
-        await leaveRemote()
+        await letGo()
         do {
             try await OwnData.deleteAll()
         } catch {
-            await updateMicrophone()
-            if preferences.values.isRemoteOn { remote.start() }
+            await takeBack()
             throw error
         }
         SamanthaApp.quit()
+    }
+
+    private func letGo() async {
+        await parts?.session.stop()
+        await audio.stop()
+        await leaveRemote()
+    }
+
+    private func takeBack() async {
+        await updateMicrophone()
+        if preferences.values.isRemoteOn { remote.start() }
+    }
+
+    var isFree: Bool {
+        status.state == .asleep && !isTyping && !isMenuOpen && !isSettingUp && !isPreparing && trial == nil && remote.visitor == nil && remote.pairing == .idle
+            && face?.needsTime != true && !NSApplication.shared.windows.contains { $0.isSheet && $0.isVisible }
+    }
+
+    private func leave() async -> Bool {
+        guard isFree else { return false }
+        isLeaving = true
+        keys?.letGo()
+        await letGo()
+        return true
+    }
+
+    private func comeBack() async {
+        guard isLeaving else { return }
+        isLeaving = false
+        takeShortcut()
+        await takeBack()
     }
 
     func leaveRemote() async {
@@ -777,11 +814,13 @@ package final class AppModel {
             Task { await session?.dismiss() }
             if button == .changeKey, let provider = ai.connection?.provider { ai.edit(provider) }
             openSettings(.ai)
-        case .dismiss: if problem != nil { problem = nil } else { Task { await session?.dismiss() } }
+        case .dismiss: if problem != nil { problem = nil } else if status.notice == nil, updates.pill != nil { updates.dismiss() } else { Task { await session?.dismiss() } }
         case .unmute: setMuted(false)
         case .disconnect: remote.disconnect()
         case .otherShortcut: openSettings(.general)
+        case .download: updates.press(.download)
         case .retry:
+            guard problem?.stopsHer == true else { return updates.press(.tryAgain) }
             let deep = problem == .downloadDamaged || problem == .notStarted
             Task { await prepare(deep: deep) }
         case .allow:
@@ -801,6 +840,10 @@ package final class AppModel {
         }
     }
 
+    private func hideGettingReady() { if brief?.form == .thinking { hideBrief() } }
+
+    func tellUpdated() { show(.updated(to: Updates.current), for: .seconds(3)) }
+
     private func hideBrief() {
         briefTimer?.cancel()
         brief = nil
@@ -819,7 +862,7 @@ package final class AppModel {
         }
         if let notice = status.notice { return Pill(notice) }
         if let brief, !isBusy { return brief }
-        return Pill(status, isSlow: isSlow) ?? phone
+        return Pill(status, isSlow: isSlow) ?? updates.pill ?? phone
     }
 
     var floating: Pill? {
@@ -832,7 +875,7 @@ package final class AppModel {
     func putAway(_ pill: Pill) { putAway = pill }
 
     func forgetWhatIsOver() {
-        if let putAway, ![problem?.pill, status.notice.map { Pill($0) }, brief, phone].contains(putAway) { self.putAway = nil }
+        if let putAway, ![problem?.pill, status.notice.map { Pill($0) }, brief, updates.pill, phone].contains(putAway) { self.putAway = nil }
     }
 
     func notReady(isLoaded: Bool) -> String? { isLoaded && missing == nil ? nil : doing }

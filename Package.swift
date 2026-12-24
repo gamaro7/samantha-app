@@ -45,7 +45,7 @@ if !logicOnly {
             name: "SamanthaSpeech",
             dependencies: ["SamanthaCore", .product(name: "FluidAudio", package: "FluidAudio")]),
         .target(name: "SamanthaApp", dependencies: ["SamanthaCore", "SamanthaBrain", "SamanthaControl", "SamanthaRemote", "SamanthaSession", "SamanthaSpeech", "SamanthaUpdate"]),
-        .testTarget(name: "SamanthaAppTests", dependencies: ["SamanthaApp", "SamanthaTesting"]),
+        .testTarget(name: "SamanthaAppTests", dependencies: ["SamanthaApp", "SamanthaTesting", "SamanthaUpdate"]),
         .executableTarget(name: "Samantha", dependencies: ["SamanthaApp"]),
         .executableTarget(name: "samantha-voice", dependencies: ["SamanthaSpeech"]),
         .executableTarget(

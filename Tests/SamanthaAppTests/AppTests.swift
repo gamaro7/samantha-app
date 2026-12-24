@@ -9,6 +9,7 @@ import SamanthaRemote
 import SamanthaSession
 import SamanthaSpeech
 import SamanthaTesting
+import SamanthaUpdate
 import Synchronization
 import SwiftUI
 import Testing
@@ -214,12 +215,15 @@ private let builtIn = BuiltInProfiles.folder
 }
 
 @MainActor @Suite struct UpdatesTests {
-    private func read(_ tag: String, page: String = "https://github.com/someone/samantha/releases/tag/v1", status: Int = 200) -> Updates.State {
+    private static let page = URL(string: "https://github.com/someone/samantha/releases/tag/v1")!
+    private static let new = Release(version: "1.10.0", page: page, image: nil)
+
+    private func read(_ tag: String, page: String = page.absoluteString, status: Int = 200) -> Updates.State {
         Updates.read(Data(#"{"tag_name": "\#(tag)", "html_url": "\#(page)"}"#.utf8), status: status, current: "1.2.0", repository: "someone/samantha")
     }
 
     @Test func newerOlderAndTheSame() {
-        #expect(read("v1.10.0") == .newer("1.10.0", URL(string: "https://github.com/someone/samantha/releases/tag/v1")!))
+        #expect(read("v1.10.0") == .newer(Self.new, byHand: nil))
         #expect(read("v1.2.0") == .upToDate)
         #expect(read("v1.1.9") == .upToDate)
     }
@@ -227,11 +231,42 @@ private let builtIn = BuiltInProfiles.folder
     @Test func nothingReleasedYet() { #expect(read("", status: 404) == .upToDate) }
 
     @Test func aStrangeAnswerLeadsNowhere() {
-        #expect(read("v2.0", page: "https://example.com/samantha.dmg") == .failed)
-        #expect(read("v2.0", page: "http://github.com/someone/samantha/releases/tag/v2") == .failed)
-        #expect(read("v2.0", page: "https://github.com/another/samantha/releases/tag/v2") == .failed)
-        #expect(read("latest") == .failed)
-        #expect(read("v2.0", status: 500) == .failed)
+        #expect(read("v2.0", page: "https://example.com/samantha.dmg") == .unreachable)
+        #expect(read("v2.0", page: "http://github.com/someone/samantha/releases/tag/v2") == .unreachable)
+        #expect(read("v2.0", page: "https://github.com/another/samantha/releases/tag/v2") == .unreachable)
+        #expect(read("latest") == .unreachable)
+        #expect(read("v2.0", status: 500) == .unreachable)
+    }
+
+    @Test func everyStateSaysAndOffersWhatWasDrawn() {
+        let drawn: [(state: Updates.State, row: String, acts: [Updates.Act], menu: String?, act: Updates.Act?, pill: Pill.Button?, bar: Double?)] = [
+            (.newer(Self.new, byHand: nil), "Version 1.10.0 is available", [.update], "Update to 1.10.0", .update, nil, nil),
+            (.downloading(Self.new, 11_800_000, of: 29_500_000), "Downloading 1.10.0, 12 of 30 MB", [.cancel], "Downloading 1.10.0, 12 of 30 MB", nil, nil, 0.4),
+            (.checking(Self.new), "Checking 1.10.0", [], "Checking 1.10.0", nil, nil, 1),
+            (.waiting(Self.new), "1.10.0 is ready, and goes in once Jarvis is free", [.cancel], "1.10.0 goes in once Jarvis is free", nil, nil, nil),
+            (.failed(Self.new, .stopped), "The download stopped. Check the internet", [.download, .tryAgain], "Update to 1.10.0", .tryAgain, .retry, nil),
+            (.failed(Self.new, .didNotStart("1.10.0", back: "1.2.0")), "1.10.0 didn’t start, so 1.2.0 is back", [.download], "Version 1.10.0 is available…", .download, .download, nil),
+            (.failed(Self.new, .diskFull), "There isn’t enough free space on this Mac", [.download], "Version 1.10.0 is available…", .download, .download, nil),
+            (.failed(Self.new, .notHers), "The new version isn’t signed as Samantha, so it wasn’t installed", [.look], nil, nil, .dismiss, nil),
+            (.newer(Self.new, byHand: .builtHere), "Version 1.10.0 is available. This copy was built on this Mac, so it can’t update itself", [.download], "Version 1.10.0 is available…", .download, nil, nil),
+            (.newer(Self.new, byHand: .readOnlyPlace), "Version 1.10.0 is available. To update here, move Samantha to Applications first", [.download], "Version 1.10.0 is available…", .download, nil, nil),
+            (.nowhere, "This copy was built without a place to look for updates", [], nil, nil, nil, nil), (.upToDate, "Not checked yet", [.look], nil, nil, nil, nil), (.unreachable, "GitHub couldn’t be reached", [.look], nil, nil, nil, nil),
+        ]
+        for (state, words, acts, menu, act, button, bar) in drawn {
+            let row = state.row("Jarvis", checked: nil), line = state.menuLine("Jarvis"), pill = Updates(state).pill
+            #expect(row.words == words && row.acts == acts && row.isProblem == (button != nil), "\(words)")
+            #expect(line?.words == menu && line?.act == act && state.fraction == bar, "\(words)")
+            #expect(pill?.button == button && pill.map { $0.text.text == words && $0.form == .problem && $0.leavesByItself } != false, "\(words)")
+        }
+    }
+
+    @Test func aCopyBuiltHereSaysWhyAndFetchesNothing() async throws {
+        let updates = Updates(.newer(Self.new, byHand: nil))
+        updates.leave = { Issue.record("She let go"); return true }
+        updates.press(.update)
+        #expect(updates.state == .downloading(Self.new, 0, of: 0))
+        for _ in 0..<2_000 where updates.state.fraction != nil { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(updates.state == .failed(Self.new, .builtHere) && updates.pill?.button == .download)
     }
 }
 
@@ -503,6 +538,63 @@ private let builtIn = BuiltInProfiles.folder
         #expect(model.floating == pill, "With the pill on, nothing is put away")
     }
 
+    @Test func aFailedUpdateIsToldWhenSheSleepsUntilItIsAnswered() throws {
+        let model = try alone(), release = Release(version: "9.0.0", page: URL(string: "https://github.com")!, image: nil), failed = Updates.State.failed(release, .notHers)
+        model.updates.state = failed
+        let pill = try #require(model.floating)
+        #expect(pill == model.updates.pill && pill.button == .dismiss)
+        model.putAway(pill)
+        model.forgetWhatIsOver()
+        #expect(model.floating == nil && model.pill == pill, "It went back in, and the menu keeps it")
+        model.problem = .shortcutTaken
+        #expect(model.pill?.button == .otherShortcut, "A problem of hers comes first")
+        model.press(.dismiss)
+        #expect(model.pill == pill, "Only what is shown is dismissed")
+        model.press(.dismiss)
+        model.forgetWhatIsOver()
+        #expect(model.pill == nil && model.updates.state == failed, "Settings keeps the reason")
+        model.updates.state = failed
+        #expect(model.floating == pill, "The next failure is told again")
+    }
+
+    @Test func aNewVersionIsToldForAMomentWithoutADot() throws {
+        let model = try alone()
+        model.tellUpdated()
+        let pill = try #require(model.floating)
+        #expect(pill.text.text == "Updated to \(Updates.current)" && !pill.waitsForYou)
+        #expect(MenuBarIcon.Look(pill, isAwake: false, isMuted: false, at: .now) == MenuBarIcon.Look(.speaking))
+    }
+
+    @Test func anUpdateWaitsWhileSheIsUsed() throws {
+        let model = try alone()
+        #expect(model.isFree)
+        for use in [\AppModel.isMenuOpen, \.isSettingUp] {
+            model[keyPath: use] = true
+            #expect(!model.isFree)
+            model[keyPath: use] = false
+        }
+        model.tryPhrase("Hey Friday")
+        #expect(!model.isFree)
+        model.tryPhrase(nil)
+        #expect(model.isFree)
+    }
+
+    @Test func theUpdateLineOfTheMenuFollowsTheDownload() throws {
+        let model = try alone(), menu = NSMenu(), release = Release(version: "9.0.0", page: URL(string: "https://github.com")!, image: nil)
+        let item = MenuBarItem(model)
+        func line() -> NSMenuItem? { menu.items.first { $0.title.contains("9.0.0") } }
+        item.menuNeedsUpdate(menu)
+        #expect(line() == nil)
+        for (state, words, isEnabled) in [
+            (Updates.State.newer(release, byHand: nil), "Update to 9.0.0", true), (.downloading(release, 1_000_000, of: 30_000_000), "Downloading 9.0.0, 1 of 30 MB", false),
+            (.newer(release, byHand: .builtHere), "Version 9.0.0 is available…", true),
+        ] {
+            model.updates.state = state
+            item.menuNeedsUpdate(menu)
+            #expect(line()?.title == words && line()?.isEnabled == isEnabled)
+        }
+    }
+
     @Test func theOpenMenuTakesOverFromTheDrop() throws {
         let model = try alone(), menu = NSMenu(), problem = AppModel.Problem.shortcutTaken.pill
         model.problem = .shortcutTaken
@@ -591,6 +683,9 @@ private let builtIn = BuiltInProfiles.folder
         #expect(look(Pill(.acting, "Downloading", fraction: 0.23), awake: false) == MenuBarIcon.Look(.acting, count: 0.23))
         #expect(look(Pill(asking: Self.message)) == MenuBarIcon.Look(.needsYou, isFilled: true, count: 1))
         #expect(look(Pill(asking: Self.erase)).hasDot && look(AppModel.Problem.noMicrophone.pill).hasDot && !look(.typing).hasDot)
+        func updating(_ pill: Pill?) -> Double? { MenuBarIcon.Look(pill, isAwake: false, isMuted: false, updated: 0.4, at: .now).count }
+        #expect(updating(nil) == 0.4 && updating(Pill(.acting, "Working")) == 0.4 && updating(.typing) == 0.4, "The bar goes under her icon as it is")
+        #expect(updating(Pill(asking: Self.message)) == 1 && updating(AppModel.Problem.noMicrophone.pill) == nil, "A question or a problem takes its place")
         let now = Date.now, half = MenuBarIcon.Look(Pill(asking: Self.message, answerBy: now + 10), isAwake: true, isMuted: false, at: now).count ?? 0
         #expect(abs(half - 0.5) < 0.01)
     }
@@ -616,6 +711,16 @@ private let builtIn = BuiltInProfiles.folder
                     for piece in MenuBarIcon.pieces(MenuBarIcon.Look(form, count: count), at: seconds, level: 1) {
                         for spot in piece.spots { #expect(tile.contains(CGPoint(x: spot.x, y: spot.y)), "\(String(describing: form)) \(spot.x) \(spot.y)") }
                     }
+                }
+            }
+        }
+    }
+
+    @Test func whatSheDoesStaysClearOfTheBarBelow() {
+        for form in [nil] + Band.Form.allCases.filter({ $0 != .needsYou }).map(Optional.some) {
+            for step in 0..<400 {
+                for piece in MenuBarIcon.pieces(MenuBarIcon.Look(form, count: 0.5), at: Double(step) * 0.05, level: 1) {
+                    #expect(piece.spots.allSatisfy { $0.y < MenuBarIcon.countBar.minY - 0.6 }, "\(String(describing: form)) \(step)")
                 }
             }
         }
@@ -697,7 +802,7 @@ private let builtIn = BuiltInProfiles.folder
         let erase = Question("Delete “Taxes”?", yes: "Delete", no: "Keep it", needsHand: true)
         let waiting: [Pill?] = [
             Pill(asking: message), Pill(asking: erase, number: 1, answerBy: .now + 20), .typing,
-        ] + [Pill.Button.allow, .retry, .unmute, .connect, .changeKey, .addCredit, .aiSettings, .otherShortcut, .raiseLimit, .dismiss].map { Optional(Pill(.problem, "Fix me", button: $0)) }
+        ] + [Pill.Button.allow, .retry, .unmute, .connect, .changeKey, .addCredit, .aiSettings, .otherShortcut, .raiseLimit, .download, .dismiss].map { Optional(Pill(.problem, "Fix me", button: $0)) }
         let passing: [Pill?] = [
             Pill(hearing: LiveText()), Pill(hearing: LiveText(settled: ["Search", "for"], changing: ["trains"])), Pill(.thinking, "Thinking"),
             Pill(.acting, "Opening Safari"), Pill(.paused, "Paused. Say “continue”"),

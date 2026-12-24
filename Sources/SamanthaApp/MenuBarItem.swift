@@ -15,6 +15,7 @@ package final class MenuBarItem: NSObject, NSMenuDelegate {
     private var look = MenuBarIcon.Look(nil), pill: Pill?, inMenu: Pill?, lastFromRight: Double?
     private var accent = Accent("")
     private var isMoving = false
+    private var updateLine: NSMenuItem?
 
     package init(_ model: AppModel) {
         self.model = model
@@ -41,11 +42,12 @@ package final class MenuBarItem: NSObject, NSMenuDelegate {
         let isAwake = model.status.state != .asleep, name = model.status.profile.name, isAlone = model.preferences.values.isMenuBarOnly
         pill = isAlone ? model.pill : nil
         accent = Accent(model.status.profile.accentColor)
-        let hasPhone = model.remote.visitor != nil
-        look = MenuBarIcon.Look(pill, isAwake: isAwake, isMuted: model.isMuted, hasPhone: hasPhone, at: .now)
-        let title = (isAlone ? "\(model.doing), \(model.microphone)" : "\(name), \(model.microphone)") + (hasPhone ? ", device connected" : "")
+        let hasPhone = model.remote.visitor != nil, updates = model.updates
+        look = MenuBarIcon.Look(pill, isAwake: isAwake, isMuted: model.isMuted, hasPhone: hasPhone, updated: updates.state.fraction, at: .now)
+        let title = (isAlone ? "\(model.doing), \(model.microphone)" : "\(name), \(model.microphone)") + (hasPhone ? ", device connected" : "") + (updates.state.fraction == nil ? "" : ", updating")
         item.button?.setAccessibilityLabel(title)
         item.button?.toolTip = title
+        if let line = updates.state.menuLine(name), line.act == nil { updateLine?.title = line.words }
         if let inMenu, inMenu.question != nil, pill?.question == nil || pill?.number != inMenu.number { menu.cancelTracking() }
         let isSettled = pill.map(model.isPutAway) ?? false, rate = isStill || isSettled ? 1 : Self.framesPerSecond
         isMoving = look.moves && !isSettled && (!isStill || pill?.question != nil)
@@ -140,7 +142,7 @@ package final class MenuBarItem: NSObject, NSMenuDelegate {
         _ = add("History…", key: "y") { model.openHistory(.conversations) }
         _ = add("Settings…", key: ",") { model.openSettings(nil) }
         _ = add("Help") { model.openSettings(.help) }
-        if case .newer(let version, let page) = model.updates.state { _ = add("Version \(version) is available…") { NSWorkspace.shared.open(page) } }
+        updateLine = model.updates.state.menuLine(model.status.profile.name).map { line in add(line.words, line.act.map { act in { model.updates.press(act) } }) }
         _ = add("Quit", key: "q") { NSApp.terminate(nil) }
     }
 }

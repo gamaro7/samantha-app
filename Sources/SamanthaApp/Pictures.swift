@@ -3,6 +3,7 @@ import SamanthaControl
 import SamanthaCore
 import SamanthaSession
 import SamanthaSpeech
+import SamanthaUpdate
 import SwiftUI
 
 @MainActor
@@ -29,7 +30,7 @@ package enum Pictures {
                 yes: "Send", no: "Don’t send")),
             .typing,
         ]
-        let icons = [MenuBarIcon.Look(nil), MenuBarIcon.Look(nil, isFilled: true), MenuBarIcon.Look(.muted)]
+        let icons = [MenuBarIcon.Look(nil), MenuBarIcon.Look(nil, isFilled: true), MenuBarIcon.Look(.muted), MenuBarIcon.Look(nil, count: 0.41)]
             + pills.map { MenuBarIcon.Look($0, isAwake: $0.form != .muted, isMuted: false, at: .now) }.reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
         let sheet = VStack(spacing: 14) {
             HStack(spacing: 12) {
@@ -63,6 +64,7 @@ package enum Pictures {
         pictures.append(("settings-ai-local", draw(AIPane(ai: local, spent: Spent()).frame(width: 540, height: 720), scheme)))
         pictures.append(("editor", draw(ProfileEditor(model: model, original: store.profiles[0]), scheme)))
         pictures.append(("editor-new", draw(ProfileEditor(model: model, original: store.copy(of: store.profiles[1]), isNew: true, wakePhrase: "Hey Friday"), scheme)))
+        pictures.append(("settings-updates", draw(updates(store.profiles[0].name).frame(width: 540, height: 860), scheme)))
         let today = Calendar.current.startOfDay(for: .now)
         func at(_ hour: Int, _ minute: Int, daysAgo: Int = 0) -> Date { today.addingTimeInterval(Double(((hour - daysAgo * 24) * 60 + minute) * 60)) }
         let days = [
@@ -105,6 +107,15 @@ package enum Pictures {
             pictures.append(("setup-\(step + 1)", draw(SetupView(model: model, place: place), scheme)))
         }
         return pictures
+    }
+
+    private static func updates(_ name: String) -> some View {
+        let new = Release(version: "1.9.0", page: URL(string: "https://github.com")!, image: nil)
+        let states: [Updates.State] = [
+            .newer(new, byHand: nil), .downloading(new, 12_000_000, of: 30_000_000), .checking(new), .waiting(new), .failed(new, .stopped), .failed(new, .didNotStart("1.9.0", back: "1.8.3")),
+            .failed(new, .notHers), .newer(new, byHand: .builtHere), .newer(new, byHand: .readOnlyPlace),
+        ]
+        return Form { ForEach(states.indices, id: \.self) { index in Section { VersionRow(updates: Updates(states[index]), name: name) } } }.formStyle(.grouped)
     }
 
     package static func marks(_ profile: Profile, _ scheme: ColorScheme) -> NSImage? {

@@ -13,12 +13,12 @@ package enum MenuBarIcon {
             (self.form, self.isFilled, self.count, self.hasDot, self.hasPhone) = (form, isFilled, count, hasDot, hasPhone)
         }
 
-        init(_ pill: Pill?, isAwake: Bool, isMuted: Bool, hasPhone: Bool = false, at date: Date) {
+        init(_ pill: Pill?, isAwake: Bool, isMuted: Bool, hasPhone: Bool = false, updated: Double? = nil, at date: Date) {
             let pill = pill?.leavesIconAlone == true ? nil : pill
             form = pill?.form ?? (isMuted ? .muted : nil)
             isFilled = isAwake && !isMuted
-            count = pill.flatMap { $0.question == nil ? $0.fraction : $0.timeLeft(at: date) }
-            hasDot = pill.map { $0.mustShow && !$0.isTyping } ?? false
+            hasDot = pill.map { $0.mustShow && !$0.isTyping && !$0.isNews } ?? false
+            count = pill.flatMap { $0.question == nil ? $0.fraction : $0.timeLeft(at: date) } ?? (hasDot ? nil : updated)
             self.hasPhone = hasPhone
         }
 
@@ -86,7 +86,8 @@ package enum MenuBarIcon {
             cg.setStrokeColor(ink)
             cg.setLineWidth(1.9)
             cg.setLineCap(.round)
-            cg.strokeLineSegments(between: [CGPoint(x: 6, y: 16), CGPoint(x: 18, y: 2)])
+            let middle = middle(of: look), up = look.count == nil ? 7 : 4.6, across = up * 6 / 7
+            cg.strokeLineSegments(between: [CGPoint(x: tile.width / 2 - across, y: middle + up), CGPoint(x: tile.width / 2 + across, y: middle - up)])
         }
         if let count = look.count {
             let share = min(1, max(0, count.isFinite ? count : 0)), radius = countBar.height / 2
@@ -117,11 +118,13 @@ package enum MenuBarIcon {
         }
     }
 
+    private static func middle(of look: Look) -> Double { look.count == nil ? tile.height / 2 : look.form == .needsYou ? 10 : 7 }
+
     package static func pieces(_ look: Look, at seconds: Double?, level: Double) -> [Band.Piece] {
         let t = seconds ?? Band.still, voice = seconds == nil || !level.isFinite ? Band.stillLevel : min(1, max(0, level))
-        let middle = look.count == nil ? tile.height / 2 : look.form == .needsYou ? 10 : 7
+        let middle = middle(of: look), room = look.count == nil || look.form == .needsYou ? 1 : 0.76
         func open(_ spots: [Ribbon.Spot]) -> Band.Piece { Band.Piece(spots: spots, isClosed: false) }
-        func wave(_ height: @escaping (Double) -> Double) -> Band.Curve { { u in CGPoint(x: 2.5 + 19 * u, y: middle + height(u)) } }
+        func wave(_ height: @escaping (Double) -> Double) -> Band.Curve { { u in CGPoint(x: 2.5 + 19 * u, y: middle + room * height(u)) } }
         func flat(_ from: Double, _ to: Double) -> Band.Curve { Band.line(CGPoint(x: from, y: middle), CGPoint(x: to, y: middle)) }
         switch look.form {
         case nil, .muted, .thinking:

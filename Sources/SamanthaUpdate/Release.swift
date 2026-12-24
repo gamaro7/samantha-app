@@ -8,6 +8,8 @@ package struct Release: Equatable, Sendable {
 
     package let version: String, page: URL, image: Image?
 
+    package init(version: String, page: URL, image: Image?) { (self.version, self.page, self.image) = (version, page, image) }
+
     package static func read(_ answer: Data, repository: String) -> Release? {
         struct Answer: Decodable {
             struct File: Decodable { let name: String, size: Int, digest: String?, browser_download_url: URL }
