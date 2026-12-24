@@ -58,6 +58,7 @@ enum RemoteAppBench {
         }
         try await phone.shoot("app-screen-wide", to: shots, isWide: true)
         try await phone.shoot("app-screen", to: shots)
+        try await keepsUp(phone, pid)
         try await timed("signs out, with the reason on the page") {
             try await phone.click("#out")
             try await phone.when("document.body.innerText.includes('You signed out.')", seconds: 5)
@@ -103,6 +104,37 @@ enum RemoteAppBench {
         try await unlock(phone, pid, shots: shots)
         try await quit(app, phone, asking: app)
         try check("quit under the cover", ScreenLock.isLocked && CoverBench.coverWindows(of: pid) == 0, ScreenLock.isLocked ? "the Mac is locked" : "the Mac is NOT locked")
+    }
+
+    @MainActor
+    private static func keepsUp(_ phone: ChromePhone, _ pid: pid_t) async throws {
+        _ = try await phone.evaluate("""
+            (() => { window.pictures = 0
+              new MutationObserver(changes => changes.forEach(change => change.addedNodes.forEach(node => { if (node.className === 'shot') window.pictures++ }))).observe(document.getElementById('chat'), {childList: true})
+              return {} })()
+            """)
+        NSApplication.shared.setActivationPolicy(.accessory)
+        let window = NSWindow(contentRect: NSRect(x: 200, y: 200, width: 400, height: 300), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        func pictures(_ change: (Int) -> Void) async throws -> (count: Int, cpu: Double) {
+            let before = try await phone.evaluate("({count: window.pictures})")["count"] as? Int ?? 0, start = RemoteBench.cpuSeconds([pid])
+            for half in 0..<16 {
+                change(half)
+                try await Task.sleep(for: .milliseconds(500))
+            }
+            return ((try await phone.evaluate("({count: window.pictures})")["count"] as? Int ?? 0) - before, (RemoteBench.cpuSeconds([pid]) - start) / 8 * 100)
+        }
+        let still = try await pictures { _ in }
+        window.orderFrontRegardless()
+        let moving = try await pictures { half in
+            window.backgroundColor = half.isMultiple(of: 2) ? .systemRed : .systemBlue
+            window.display()
+        }
+        try await phone.click("#screen")
+        try await phone.when("!document.querySelector('.shot')")
+        let off = try await pictures { _ in }
+        report("remote app: her screen keeps up", moving.count >= 6 && off.count == 0, String(format: "in 8 s each: %d new pictures and %.1f%% of one core with nothing of the test moving, %d and %.1f%% while a window changes twice a second, %d and %.1f%% with Screen off", still.count, still.cpu, moving.count, moving.cpu, off.count, off.cpu))
     }
 
     private static func changeSettings(_ phone: ChromePhone, shots: String) async throws {

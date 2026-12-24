@@ -527,7 +527,7 @@ enum RemoteBench {
         }
     }
 
-    private static func cpuSeconds(_ pids: [Int32]) -> Double {
+    static func cpuSeconds(_ pids: [Int32]) -> Double {
         shell("/bin/ps", ["-o", "time=", "-p", pids.map(String.init).joined(separator: ",")]).split(separator: "\n").reduce(0) { total, line in
             let parts = line.trimmingCharacters(in: .whitespaces).split(separator: ":").compactMap { Double($0) }
             return total + parts.reduce(0) { $0 * 60 + $1 }
