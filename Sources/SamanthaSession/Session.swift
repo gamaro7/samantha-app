@@ -400,8 +400,10 @@ public actor Session {
             await useCalledProfile(text)
         }
         isWakeCertain = true
+        let called = caller(text), isCalled = called != nil
+        if let called, !hasOwnChime(control(in: called.request, isForHer: true)) { send.yield(.chime(.awake)) }
 
-        if isTalking, !habits.mayBeInterrupted, caller(text) == nil, SpokenControl.parse(text, active: status.profile, all: profiles) == nil {
+        if isTalking, !habits.mayBeInterrupted, !isCalled, SpokenControl.parse(text, active: status.profile, all: profiles) == nil {
             status.heard = LiveText()
             return await hold(false)
         }
@@ -417,7 +419,6 @@ public actor Session {
 
         guard let request = caller(text)?.request ?? Optional(text), !Words.normalized(request).isEmpty else {
             if reply != nil { await endReply() }
-            send.yield(.chime(.awake))
             status.heard = LiveText()
             tookTurn("the user called you")
             return await rest()
@@ -471,6 +472,15 @@ public actor Session {
             return await rest()
         }
         await ask(words.isEmpty ? text : words, isTyped: isTyped, isAnswer: isAnswer, parting: isForHer ? nil : self.control(in: text, isForHer: true), from: place)
+    }
+
+    private func hasOwnChime(_ control: SpokenControl?) -> Bool {
+        switch control {
+        case .sleep, .face(.goAway): true
+        case .stop: isAtWork
+        case .skip: status.state == .speaking
+        default: false
+        }
     }
 
     private func follow(_ control: SpokenControl?) async {

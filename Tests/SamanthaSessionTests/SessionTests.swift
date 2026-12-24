@@ -382,6 +382,21 @@ private struct Stage {
         #expect(await stage.script.asked.isEmpty)
     }
 
+    @Test func everyCallByNameChimesOnce() async {
+        let stage = Stage([#"say "Rome.""#, #"say "Paris.""#])
+        await stage.session.heard(.started)
+        await stage.session.heard(.partial(LiveText(final: "Hey Samantha, where")))
+        #expect(await stage.log.chimes.isEmpty)
+        await stage.session.heard(.finished("Hey Samantha, where shall I go?", lastSound: .now))
+        await stage.until("an answer") { await stage.mouth.sentences == ["Rome."] }
+        #expect(await stage.log.chimes == [.awake])
+        await stage.speakAll(1)
+        await stage.state(.listening)
+        await stage.hear("And after that?")
+        await stage.until("the next answer") { await stage.mouth.sentences.last == "Paris." }
+        #expect(await stage.log.chimes == [.awake])
+    }
+
     @Test func remembersAcrossProfiles() async {
         let stage = Stage([#"say "Rome.""#, #"say "Rome, sir.""#])
         await stage.hear("Hey Samantha, where shall I go?")
@@ -2072,7 +2087,7 @@ private struct Stage {
         await stage.hands.take(.zero)
         await stage.hear("Leo, shoes on, we're leaving.")
         await stage.until("the end") { await stage.mouth.sentences == ["Both done."] }
-        #expect(await stage.log.chimes.isEmpty)
+        #expect(await stage.log.chimes == [.awake])
         let asked = await stage.script.asked
         #expect(asked[1].text.contains("Leo, shoes on"))
         #expect(asked[2].text.contains("make two notes") && asked[2].text.contains(Session.spokeToOthers))
