@@ -1531,6 +1531,23 @@ private struct Stage {
         #expect(await !lessons.all.contains { $0.how.contains("4111") })
     }
 
+    @Test func aWishForASettingIsSentToTheSettingOnceBeforeItIsLearned() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "samantha wish \(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let lessons = Lessons(file: folder.appending(path: "Lessons.json")), setting = OwnSetting(.control, "Write messages in", "The app you name")
+        let learn = #"learn "my messages" "write them in WhatsApp""#
+        let stage = Stage([learn + "\ndone \"Noted.\"", learn, #"done "Noted.""#, #"learn "text Amy" "use WhatsApp""#, #"done "Noted.""#], lessons: lessons, settings: { [setting] })
+        await stage.session.typed("Always write my messages in WhatsApp")
+        await stage.until("the end") { await stage.script.asked.count == 3 }
+        #expect(await stage.script.asked[1].text.contains(Session.isASetting(setting)))
+        #expect(await stage.script.asked[2].text.contains("saved"))
+        await stage.until("her answer") { await stage.mouth.sentences == ["Noted."] }
+        await stage.until("rest") { await stage.log.status?.isWorking == false }
+        await stage.session.typed("When I say text Amy, use WhatsApp")
+        await stage.until("the lesson") { await lessons.all.contains { $0.when == "text Amy" } }
+        #expect(await stage.script.asked.count { $0.text.contains("sounds like your setting") } == 1)
+    }
+
     @Test func aPictureWithoutTheControlsStillAllowsAClick() async {
         let stage = Stage(["click 100 200", #"done "Done.""#])
         await stage.hands.cantRead()

@@ -112,7 +112,7 @@ public actor Session {
         var endings: [Int: String] = [:]
         var limits: WorkLimits
         var news: [String] = []
-        var isNudged = false
+        var isNudged = false, isToldSetting = false
         var learned: String?
         var did: [String] = []
         var isFailing = false
@@ -1170,6 +1170,9 @@ public actor Session {
             + "If what they say now is about that task, to go on with it in any words, change it, add to it or answer you, call resume. "
             + "If they want it left, say so in a few words. If they ask you for anything else, answer it or do it as usual, without going on with that task."
     }
+    static func isASetting(_ setting: OwnSetting) -> String {
+        "not saved yet. This sounds like your setting “\(setting.label)”, in the pane \(setting.pane.rawValue). If it is, change it there. If it isn't, call learn again."
+    }
     static let onlySpoke = "You only spoke, and nothing was done. If the user asked you to do something, do it now with your tools, without repeating what you said. If they only wanted an answer, call done."
 
     private func handle(_ event: CommandStream.Event, _ id: Int, _ lines: inout [String], _ isLastSpeech: inout Bool, _ failure: inout String?) async -> Next? {
@@ -1224,6 +1227,11 @@ public actor Session {
                 note(action.line, left.isEmpty ? "finished" : "kept")
                 return nil
             case .learn(let when, let how):
+                if let work, !work.isToldSetting, let setting = own.first(where: { RequestKind.mentions($0.label, in: work.request.said) }) {
+                    self.work?.isToldSetting = true
+                    note(action.line, Self.isASetting(setting))
+                    return .again(isLookAsked: false)
+                }
                 guard let lessons = mayKeep("\(when) \(how)", action.line) else { return nil }
                 await lessons.teach(when: when, how: how)
                 happened(.did, action.did(on: nil), detail: how)

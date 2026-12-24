@@ -102,6 +102,11 @@ public enum RequestKind {
 
     static func isDistinct(_ option: String) -> Bool { ownWords(of: option).count { !$0.allSatisfy(\.isNumber) } > 1 }
 
+    public static func mentions(_ label: String, in request: String) -> Bool {
+        let wanted = stems(ownWords(of: label))
+        return !wanted.isEmpty && wanted.isSubset(of: stems(Words.normalized(request)))
+    }
+
     static func names(_ label: String, in request: String) -> Bool {
         let wanted = stems(ownWords(of: label))
         guard !wanted.isEmpty, !label.contains(where: modifierKeys.contains) || request.localizedStandardContains(label) else { return false }
