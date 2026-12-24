@@ -31,7 +31,7 @@ import Testing
     }
 
     @Test func wordsAskedForInAnotherLanguageAreNeverForeign() {
-        for asked in ["How do you say where is the nearest train station in French?", "Translate where is the nearest train station into French", "What's the French word for a train station?"] {
+        for asked in ["How do you say where is the nearest train station in French?", "Translate where is the nearest train station into French", "What's the French word for a train station?", "Say where is the nearest train station in French", "Teach me a French question"] {
             #expect(!Words.isForeign("Où est la gare la plus proche ?", inReplyTo: asked), "\(asked)")
         }
         #expect(Words.isForeign("Où est la gare la plus proche ?", inReplyTo: "Speak French with me from now on, please"))

@@ -4,11 +4,13 @@ import NaturalLanguage
 public enum Words {
     package static let foreignGreetings: Set<String> = ["olá", "oi", "hola", "bonjour", "bonsoir", "hallo", "buongiorno", "ciao", "hoi", "hej"]
     private static let askingForWords = [["how", "do", "you", "say"], ["how", "do", "i", "say"], ["how", "to", "say"], ["translate"], ["word", "for"]]
+    private static let languages = Set(["ar", "cs", "da", "de", "el", "es", "fi", "fr", "he", "hi", "hu", "id", "it", "ja", "ko", "nl", "no", "pl", "pt", "ro", "ru", "sv", "th", "tr", "uk", "vi", "zh"].compactMap { Locale(identifier: "en").localizedString(forLanguageCode: $0)?.lowercased() })
     private static let tooLongForAName = 5
 
     public static func isForeign(_ text: String, inReplyTo request: String) -> Bool {
         let foreign = foreignWords(in: text), asked = normalized(request)
         guard foreign > 0, !askingForWords.contains(where: { appears($0, in: asked) }) else { return false }
+        if asked.contains(where: ["say", "teach"].contains), asked.contains(where: languages.contains) { return false }
         return foreign >= tooLongForAName || foreignWords(in: request) > 0
     }
 
