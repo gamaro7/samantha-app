@@ -442,13 +442,26 @@ package final class AppModel {
         }
         Task.detached { for await event in speaker.events { await session.voice(event) } }
         Task.detached(priority: .high) { [heard, meter, phoneEars] in
-            for await frame in heard {
+            await Self.listen(to: heard, with: listener, for: session) { frame in
                 meter.add(Double(frame.level))
-                if phoneEars.place == .mac { try? await listener.hear(frame) }
+                return phoneEars.place == .mac
             }
         }
-        Task.detached(priority: .high) { [phoneEars] in
-            for await frame in phoneEars.frames { try? await listener.hear(frame) }
+        Task.detached(priority: .high) { [phoneEars] in await Self.listen(to: phoneEars.frames, with: listener, for: session) { _ in true } }
+    }
+
+    private nonisolated static func listen(
+        to frames: AsyncStream<AudioEngine.Frame>, with listener: Listener, for session: Session, counts: @Sendable (AudioEngine.Frame) -> Bool
+    ) async {
+        var isDeaf = false
+        for await frame in frames where counts(frame) {
+            do {
+                try await listener.hear(frame)
+                isDeaf = false
+            } catch {
+                if !isDeaf { await session.heard(.failed(error.localizedDescription)) }
+                isDeaf = true
+            }
         }
     }
 
