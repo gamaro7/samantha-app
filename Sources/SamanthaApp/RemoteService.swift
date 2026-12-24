@@ -84,7 +84,7 @@ final class RemoteService {
             failure = "Remote couldn’t start."
             return
         }
-        (helper, input, failure, startedAt) = (process, toHelper.fileHandleForWriting, nil, .now)
+        (helper, input, failure, startedAt) = (process, toHelper.fileHandleForWriting, signIn.unread.map { "Pair your devices again. \($0)" }, .now)
         let reading = fromHelper.fileHandleForReading
         Task.detached { [weak self] in
             for try await line in reading.bytes.lines {
@@ -306,7 +306,10 @@ final class RemoteService {
             }
             switch effect {
             case .save:
-                do { try visits?.signIn.save(to: SignIn.file) } catch { failure = "Your devices couldn’t be saved: \(error.explained)" }
+                do {
+                    try visits?.signIn.save(to: SignIn.file)
+                    failure = nil
+                } catch { failure = "Your devices couldn’t be saved: \(error.explained)" }
                 devices = visits?.signIn.devices ?? devices
                 if let phones = visits?.phones { tell(phones) }
             case .offered(let pending):

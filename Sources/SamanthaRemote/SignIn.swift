@@ -7,6 +7,7 @@ public struct PairedDevice: Codable, Equatable, Sendable, Identifiable {
     public internal(set) var name: String
     public internal(set) var passkey: Passkey
     let sealedLink: Data
+    let site: String?
     public internal(set) var lastUsed: Date
 }
 
@@ -35,16 +36,19 @@ public struct SignIn: Sendable {
 
     public private(set) var devices: [PairedDevice]
     public private(set) var pending: Pending?
+    package private(set) var unread: String?
     private var invitation: Invitation?
     private var steps: [Data: (step: Data, device: UUID, expires: Date)] = [:]
     private var openings: [Data: Date] = [:]
     private var lastUse: [UUID: Date] = [:]
     private let origin: String, site: String
 
-    public init(devices: [PairedDevice] = [], origin: String, site: String) { (self.devices, self.origin, self.site) = (devices, origin, site) }
+    public init(devices: [PairedDevice] = [], origin: String, site: String) { (self.devices, self.origin, self.site) = (devices.filter { $0.site == site }, origin, site) }
 
     package init(from file: URL, origin: String, site: String) {
-        self.init(devices: OwnFile.read([PairedDevice].self, from: file) ?? [], origin: origin, site: site)
+        let saved = Result { try OwnFile.load([PairedDevice].self, from: file) }
+        self.init(devices: (try? saved.get()) ?? [], origin: origin, site: site)
+        if case .failure(let error) = saved, (error as? CocoaError)?.code != .fileReadNoSuchFile { unread = error.localizedDescription }
     }
 
     package func save(to file: URL) throws { try OwnFile.save(OwnFile.encoder.encode(devices), to: file) }
@@ -72,7 +76,7 @@ public struct SignIn: Sendable {
         let sealed: Data
         do { sealed = try sealer.seal(pending.link, for: Self.linkLabel(id)) } catch { throw .cantSeal(error.explained) }
         devices.filter { $0.passkey.id == pending.passkey.id }.forEach { forget($0.id) }
-        let device = PairedDevice(id: id, name: pending.name, passkey: pending.passkey, sealedLink: sealed, lastUsed: now)
+        let device = PairedDevice(id: id, name: pending.name, passkey: pending.passkey, sealedLink: sealed, site: site, lastUsed: now)
         devices.append(device)
         self.pending = nil
         return device

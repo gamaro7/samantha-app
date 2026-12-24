@@ -9,9 +9,9 @@ package enum OwnFile {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
     }
 
-    package static func read<Value: Decodable>(_ type: Value.Type, from file: URL) -> Value? {
-        try? decoder.decode(type, from: Data(contentsOf: file))
-    }
+    package static func load<Value: Decodable>(_ type: Value.Type, from file: URL) throws -> Value { try decoder.decode(type, from: Data(contentsOf: file)) }
+
+    package static func read<Value: Decodable>(_ type: Value.Type, from file: URL) -> Value? { try? load(type, from: file) }
 
     package static func write(_ value: some Encodable, to file: URL) {
         guard let data = try? encoder.encode(value) else { return }

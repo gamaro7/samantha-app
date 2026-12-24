@@ -149,13 +149,15 @@ private let site = "example.github.io", origin = "https://example.github.io"
         let old = "someone.github.io", oldOrigin = "https://someone.github.io"
         var before = SignIn(origin: oldOrigin, site: old), phone = SoftPasskey(site: old, origin: oldOrigin)
         let device = try paired(phone, to: &before)
-        var signIn = SignIn(devices: before.devices, origin: origin, site: site)
-        #expect(throws: SignIn.Problem.passkey(.wrongOrigin)) { try open(&signIn, device, &phone) }
+        #expect(before.devices == [device] && SignIn(devices: before.devices, origin: origin, site: site).devices.isEmpty)
+        let forged = PairedDevice(id: device.id, name: device.name, passkey: device.passkey, sealedLink: device.sealedLink, site: site, lastUsed: device.lastUsed)
+        var signIn = SignIn(devices: [forged], origin: origin, site: site)
+        #expect(throws: SignIn.Problem.passkey(.wrongOrigin)) { try open(&signIn, forged, &phone) }
         #expect(throws: SignIn.Problem.passkey(.wrongSite)) {
             let signed = phone.sign(SoftPasskey.opening(), origin: origin)
-            try signIn.signIn(device.id, passkey: phone.id, clientData: signed.clientData, authenticatorData: signed.authenticatorData, signature: signed.signature)
+            try signIn.signIn(forged.id, passkey: phone.id, clientData: signed.clientData, authenticatorData: signed.authenticatorData, signature: signed.signature)
         }
-        #expect(!signIn.isSignedIn(device.id) && signIn.devices.map(\.id) == [device.id])
+        #expect(!signIn.isSignedIn(forged.id))
 
         let challenge = signIn.invite().challenge
         for (stranger, problem) in [(SoftPasskey(site: old, origin: oldOrigin), Passkey.Problem.wrongOrigin), (SoftPasskey(site: old, origin: origin), .wrongSite), (SoftPasskey(site: site, origin: oldOrigin), .wrongOrigin)] {
@@ -167,7 +169,28 @@ private let site = "example.github.io", origin = "https://example.github.io"
         _ = try signIn.offer(clientData: made.clientData, attestation: made.attestation, link: link, name: "Safari on iPhone")
         let new = try signIn.pair(sealer: sealer)
         try open(&signIn, new, &again)
-        #expect(signIn.isSignedIn(new.id) && signIn.devices.map(\.id) == [device.id, new.id])
+        #expect(signIn.isSignedIn(new.id) && signIn.devices.map(\.id) == [forged.id, new.id])
+    }
+
+    @Test func devicesOfAnotherPageAreDroppedWhenReadAndADamagedFileIsReportedAndKept() throws {
+        var signIn = SignIn(origin: origin, site: site)
+        _ = try paired(SoftPasskey(site: site, origin: origin), to: &signIn)
+        let file = folder.appending(path: "Devices.json")
+        func read(site: String = site) -> SignIn { SignIn(from: file, origin: "https://\(site)", site: site) }
+        try signIn.save(to: file)
+        #expect(read().devices.count == 1 && read(site: "someone.github.io").devices.isEmpty)
+
+        var fields = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [[String: Any]])
+        #expect(fields[0].removeValue(forKey: "site") as? String == site)
+        let beforeSites = try JSONSerialization.data(withJSONObject: fields)
+        try beforeSites.write(to: file)
+        #expect(read().devices.isEmpty && read().unread == nil)
+
+        for damaged in [Data(beforeSites.dropLast()), Data("{}".utf8), Data()] {
+            try damaged.write(to: file)
+            #expect(read().devices.isEmpty && read().unread != nil)
+            #expect(try Data(contentsOf: file) == damaged)
+        }
     }
 
     @Test func pairedPhonesAreSavedWithTheirKeySealedByThisMacsChip() throws {
@@ -186,7 +209,8 @@ private let site = "example.github.io", origin = "https://example.github.io"
             _ = try refused.offer(clientData: made.clientData, attestation: made.attestation, link: link, name: "Device")
             _ = try refused.pair(sealer: Sealer(file: folder.appending(path: "none/Seal"), chip: .missing))
         }
-        #expect(SignIn(from: folder.appending(path: "nothing.json"), origin: origin, site: site).devices.isEmpty)
+        let first = SignIn(from: folder.appending(path: "nothing.json"), origin: origin, site: site)
+        #expect(first.devices.isEmpty && first.unread == nil && loaded.unread == nil)
     }
 
     @Test func brokenBytesAreRefusedWithoutACrash() {
