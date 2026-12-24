@@ -144,61 +144,6 @@ package enum Pictures {
         }
     }
 
-    package static func places(_ profile: Profile) -> Data? {
-        let glass = Color.white.opacity(0.35)
-        let screen = VStack(spacing: 10) {
-            glass.frame(height: 26)
-            ZStack {
-                ForEach(PillPlace.allCases, id: \.self) { place in
-                    PillView(pill: Pill(.speaking, "I’ll be here"), profile: profile).fixedSize().frame(maxWidth: .infinity, maxHeight: .infinity, alignment: place.alignment)
-                }
-            }
-            .padding(.horizontal, 10)
-            RoundedRectangle(cornerRadius: 16, style: .continuous).fill(glass).frame(width: 420, height: 52).padding(.bottom, 6)
-        }
-        .frame(width: 860, height: 480)
-        return onCoral(screen)
-    }
-
-    package static func menuBarOnly(_ profile: Profile) -> Data? {
-        let glass = Color.white.opacity(0.35), problem = Pill(Session.notice(for: URLError(.notConnectedToInternet))), middle = 128.0
-        func icon(_ look: MenuBarIcon.Look, _ scale: Double) -> some View { MovingLook(look: look, accent: profile.accentColor, isStill: true, scale: scale) }
-        let forms: [[Band.Form]] = [[.listening, .thinking, .acting, .speaking], [.needsYou, .paused, .muted, .problem]]
-        let screen = VStack(spacing: PillWindow.gap) {
-            glass.frame(height: 26)
-                .overlay(alignment: .trailing) { icon(MenuBarIcon.Look(problem, isAwake: true, isMuted: false, at: .now), 1).padding(.trailing, middle - MenuBarIcon.size.width / 2) }
-                .overlay(alignment: .trailing) { Text("14:20").font(.system(size: 13, weight: .medium)).padding(.trailing, 16) }
-            PillView(pill: problem, profile: profile, side: .trailing).environment(\.pillSize, .small).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .trailing).padding(.trailing, PillWindow.gap)
-            VStack(spacing: 20) {
-                ForEach(forms, id: \.self) { row in
-                    HStack(spacing: 20) {
-                        ForEach(row, id: \.self) { form in
-                            VStack(spacing: 6) {
-                                icon(MenuBarIcon.Look(form, isFilled: form != .muted), 3.4)
-                                Text(form.name).font(.system(size: 14, weight: .medium))
-                            }
-                            .frame(width: 150, height: 128)
-                            .background(.white.opacity(0.82), in: .rect(cornerRadius: 20))
-                        }
-                    }
-                }
-            }
-            .frame(maxHeight: .infinity)
-        }
-        .frame(width: 860, height: 460)
-        return onCoral(screen)
-    }
-
-    private static func onCoral(_ scene: some View) -> Data? {
-        let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
-        return png(
-            scene.background(Canvas { context, size in
-                let area = CGRect(origin: .zero, size: size)
-                Her.ground(context, Path(area), area)
-            })
-            .clipShape(shape).environment(\.colorScheme, .light).environment(\.isGlassAvailable, false), scale: 2)
-    }
-
     package static func png(_ view: some View, scale: Double) -> Data? {
         let renderer = ImageRenderer(content: view.environment(\.holdsStill, true))
         renderer.scale = scale

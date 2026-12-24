@@ -63,14 +63,7 @@ func drawTouchIcon(to file: URL) throws {
 @MainActor
 func drawReadmePictures(to folder: URL) throws {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    guard let samantha = try Stage.store().profiles.first(where: { $0.name == "Samantha" }), let places = Pictures.places(samantha),
-        let menuBar = Pictures.menuBarOnly(samantha)
-    else {
-        throw BenchError("The pictures weren't drawn")
-    }
-    try places.write(to: folder.appending(path: "places.png"))
-    try menuBar.write(to: folder.appending(path: "menu-bar.png"))
-    guard let states = Diagrams.states(samantha) else { throw BenchError("Her states weren't drawn") }
+    guard let samantha = try Stage.store().profiles.first(where: { $0.name == "Samantha" }), let states = Diagrams.states(samantha) else { throw BenchError("Her states weren't drawn") }
     try states.write(to: folder.appending(path: "states.png"))
     try drawBanner(to: folder.appending(path: "samantha.gif"))
     let shown = ["setup-1": "characters", "settings-learned": "learned"], store = try Stage.store()
@@ -93,7 +86,7 @@ func drawWebsitePictures(to folder: URL) async throws {
     try await website.when("document.querySelector('.away') && document.getElementById('hills')")
     _ = try await website.command("Emulation.setDefaultBackgroundColorOverride", ["color": ["r": 0, "g": 0, "b": 0, "a": 0]])
     _ = try await website.evaluate(
-        "(() => { for (const e of [document.documentElement, document.body]) e.style.background = 'none'; document.body.style.visibility = 'hidden'; window.show = (selector, place) => { document.getElementById('shown')?.remove(); const copy = document.querySelector(selector).cloneNode(true); copy.id = 'shown'; copy.style.cssText = `position:fixed;margin:0;box-sizing:border-box;visibility:visible;z-index:99;${place}`; document.body.append(copy); return copy }; return {} })()"
+        "(() => { Object.defineProperty(still, 'matches', {value: true}); for (const e of [document.documentElement, document.body]) e.style.background = 'none'; document.body.style.visibility = 'hidden'; window.show = (selector, place) => { document.getElementById('shown')?.remove(); const copy = document.querySelector(selector).cloneNode(true); copy.id = 'shown'; copy.style.cssText = `position:fixed;margin:0;box-sizing:border-box;visibility:visible;z-index:99;${place}`; document.body.append(copy); return copy }; return {} })()"
     )
     func shoot(_ name: String, width: Double, height: Double, isDark: Bool = false) async throws {
         let clip: [String: Any] = ["x": 0, "y": 0, "width": width, "height": height, "scale": 1]
@@ -110,8 +103,18 @@ func drawWebsitePictures(to folder: URL) async throws {
         guard let height = size["height"] as? Double else { throw BenchError("The website has no diagram \(diagram)") }
         try await shoot(name, width: 1_180, height: height)
     }
-    _ = try await website.evaluate("(() => { show('.away', 'top:20px;left:20px;width:600px'); return {} })()")
-    for (name, isDark) in [("light", false), ("dark", true)] { try await shoot("device-\(name)", width: 640, height: 426, isDark: isDark) }
+    let scenes: [(String, Double, Double, String)] = [
+        ("device", 640, 426, "show('.away', 'top:20px;left:20px;width:600px')"),
+        ("places", 860, 480, "show('.places', 'top:0;left:0;width:860px;height:480px;zoom:1;box-shadow:none')"),
+        (
+            "menu-bar", 860, 480,
+            "const bar = show('.barred', 'top:0;left:0;width:860px;height:480px;box-shadow:none'); bar.innerHTML = scene('problem|listening|thinking|acting|speaking|needs|paused|muted|problem'); bar.querySelector('.pill canvas').dataset.l = S.problem.f; bar.querySelector('.glyphs').style.cssText = 'width:680px;grid-template-columns:repeat(4,1fr)'"
+        ),
+    ]
+    for (scene, width, height, script) in scenes {
+        _ = try await website.evaluate("(() => { \(script); return {} })()")
+        for (name, isDark) in [("light", false), ("dark", true)] { try await shoot("\(scene)-\(name)", width: width, height: height, isDark: isDark) }
+    }
 }
 
 private struct Banner: View {

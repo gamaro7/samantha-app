@@ -135,7 +135,10 @@ You don't need her name again until she sleeps. Talk to someone else, or leave t
 Her icon ripples while you talk, turns while she thinks, shows an arrow while she acts and swells while she speaks. A bar under it counts a download, or your time left to answer. Click it to read the words, at the top of the menu.
 
 <p align="center">
-  <img src="docs/images/menu-bar.webp" width="640" alt="Her icon in the menu bar with a dot, and a small pill dropped from it with a problem and its button. Below, her icon enlarged in eight states: listening, thinking, acting, speaking, needs you, paused, muted and problem">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/menu-bar-dark.webp">
+    <img src="docs/images/menu-bar-light.webp" width="640" alt="Her icon in the menu bar with a dot, and a small pill dropped from it with a problem and its button. Below, her icon enlarged in eight states: listening, thinking, acting, speaking, needs you, paused, muted and problem">
+  </picture>
 </p>
 
 When that and her voice aren't enough, a small pill drops out of the icon, or from the top edge in full screen, where macOS hides the menu bar:
@@ -155,7 +158,10 @@ To see her words as she hears and says them, turn off **Menu bar only** in Setti
 - **Size:** Large or Small, about two thirds of that. It starts large.
 
 <p align="center">
-  <img src="docs/images/places.webp" width="640" alt="A Mac screen with her pill in all six places: under the menu bar at the left, centre and right, and at the same three places at the bottom, above the Dock">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/places-dark.webp">
+    <img src="docs/images/places-light.webp" width="640" alt="A Mac screen with her pill in all six places: under the menu bar at the left, centre and right, and at the same three places at the bottom">
+  </picture>
 </p>
 
 After a change it shows “I'll be here” in its new place. Clicks go through it, unless it has a question, a button or the box you type in.
