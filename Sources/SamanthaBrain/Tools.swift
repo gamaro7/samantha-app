@@ -91,7 +91,7 @@ enum Tools {
         Tool(name: "until", about: "Work out how long it is until a local time, or how long ago it was, then end your reply.", fields: [
             Field(name: "time", kind: .text, about: "Like 2026-03-02T18:00, or 2026-03-02 for a day"),
         ]),
-        Tool(name: "learn", about: "Remember how this user wants something done, when they teach or correct you.", fields: [
+        Tool(name: "learn", about: "Remember how this user wants something done, when they teach or correct you. Never for what one of your settings does, like asking before every action.", fields: [
             Field(name: "when", kind: .text, about: "What the user says, like text Amy or my list"),
             Field(name: "how", kind: .text, about: "What to do, like use WhatsApp, or the Shopping note in Notes"),
         ]),

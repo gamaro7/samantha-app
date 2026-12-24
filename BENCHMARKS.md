@@ -579,6 +579,8 @@ Reply time shows no steady change. Run side by side with the code before, 3 runs
 
 **Who works out how long it is,** 2026-12-24, DeepSeek, "how long until midnight?" at 21:40: the AI alone was right 4 of 9 times, and 4 of 9 with a hint on how to count. With the `until` tool it was right 9 of 9.
 
+**Not learning what a setting does,** 2026-12-24, DeepSeek, "ask me before every action", 18 tries each. Without a sentence about it in the `learn` tool she turned the setting on 10 and 12 times, and otherwise kept it as a lesson. With a long sentence 17, with the short one 16. The short one was chosen.
+
 **When a line was heard,** 2026-12-21: the same tuning set with five lines of small talk added for her, 3 runs each. Each spoken line now carries when the user began: how long after she woke, her last turn, her question or a line she ignored, or that she was busy. Round 3 was chosen.
 
 | | `ignore`, rule 3, no hints | Round 1: when it began | Round 2: also whether her name was said, a reminder by the line, and a rule on who was spoken to | Round 3: also "settle first who they were talking to", and the bare word "ignore" counts as the call |
