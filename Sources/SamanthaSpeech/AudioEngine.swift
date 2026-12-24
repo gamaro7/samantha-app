@@ -9,7 +9,7 @@ public protocol SpeechOutput: Sendable {
 }
 
 public actor AudioEngine: SpeechOutput {
-    public enum Failure: Error { case noMicrophone, noPermission }
+    public enum Failure: Error { case noMicrophone, noPermission, refused(OSStatus) }
 
     public struct Frame: Sendable {
         public let samples: [Float]
@@ -38,8 +38,9 @@ public actor AudioEngine: SpeechOutput {
     private let frame: AsyncStream<Frame>.Continuation
     private let change: AsyncStream<Change>.Continuation
 
+    private let echoCanceller = AVAudioEngine()
     private var engine = AVAudioEngine()
-    private var player = AVAudioPlayerNode()
+    private var player = AVAudioPlayerNode(), sink: AVAudioSinkNode?
     private let voiceFormat = AVAudioFormat(standardFormatWithSampleRate: KokoroVoice.sampleRate, channels: 1)!
     private var reader: Task<Void, Never>?
     private var isOn = false
@@ -118,6 +119,7 @@ public actor AudioEngine: SpeechOutput {
         round += 1
         player.stop()
         engine.stop()
+        for node in [player, sink] { if let node { node.engine?.detach(node) } }
     }
 
     private func open() throws {
@@ -133,7 +135,7 @@ public actor AudioEngine: SpeechOutput {
     private func build() throws {
         tearDown()
         isBroken = true
-        (engine, player) = (AVAudioEngine(), AVAudioPlayerNode())
+        (engine, player, sink) = (cancelsEcho ? echoCanceller : AVAudioEngine(), AVAudioPlayerNode(), nil)
         devices = Self.defaultDevices
         engine.attach(player)
         if isListening {
@@ -152,9 +154,10 @@ public actor AudioEngine: SpeechOutput {
     private func connectMicrophone() throws -> AVAudioFormat {
         guard Self.isMicrophoneAllowed else { throw Failure.noPermission }
         let input = engine.inputNode
-        try input.setVoiceProcessingEnabled(cancelsEcho)
         if cancelsEcho {
+            if !input.isVoiceProcessingEnabled { try input.setVoiceProcessingEnabled(true) }
             input.voiceProcessingOtherAudioDuckingConfiguration = .init(enableAdvancedDucking: false, duckingLevel: .min)
+            for (device, bus) in zip(devices, [1, 0] as [AudioUnitElement]) { try input.audioUnit?.use(device, onBus: bus) }
         }
         let format = input.outputFormat(forBus: 0)
         guard format.sampleRate > 0, format.channelCount > 0 else { throw Failure.noMicrophone }
@@ -165,6 +168,7 @@ public actor AudioEngine: SpeechOutput {
             ring.write(data.assumingMemoryBound(to: Float.self), count: Int(frames))
             return noErr
         }
+        self.sink = sink
         engine.attach(sink)
         engine.connect(input, to: sink, format: format)
 
@@ -220,5 +224,15 @@ public actor AudioEngine: SpeechOutput {
                 change.yield(.failed)
             }
         }
+    }
+}
+
+extension AudioUnit {
+    fileprivate func use(_ device: AudioDeviceID, onBus bus: AudioUnitElement) throws {
+        var now = AudioDeviceID(), wanted = device, size = UInt32(MemoryLayout<AudioDeviceID>.size)
+        AudioUnitGetProperty(self, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, bus, &now, &size)
+        guard now != wanted else { return }
+        let status = AudioUnitSetProperty(self, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, bus, &wanted, size)
+        guard status == noErr else { throw AudioEngine.Failure.refused(status) }
     }
 }
