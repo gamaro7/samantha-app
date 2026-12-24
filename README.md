@@ -53,6 +53,7 @@ Named after the voice in Spike Jonze's film *Her*. A free, open-source alternati
 - **Fully on your Mac, if you like.** With a model on your Mac, nothing goes to an AI cloud. Or use Claude, DeepSeek or OpenAI.
 - **Instant commands.** “Scroll down”, “open Safari” or “new tab”, at once and without the AI.
 - **Scrolls as you read.** Say “scroll down slowly”, then “faster”, “slower”, “stop” or “continue”.
+- **Live on another device.** Talk or write to her from the browser of your phone, tablet or another computer, with nothing to install, and watch your Mac's screen as she works.
 - **Any app.** She reads the screen, clicks, types and moves between apps, and waits when one is slow.
 - **Your AI tools.** She writes to Claude Code, Codex, ChatGPT and more, and tells you their answer.
 - **She asks first.** Deleting, paying and other risky steps wait for your yes.
@@ -60,7 +61,6 @@ Named after the voice in Spike Jonze's film *Her*. A free, open-source alternati
 - **Out of your way.** An icon in the menu bar, or a pill, a small bar on the screen, in six places and two sizes.
 - **Face to Face.** Leave your Mac alone and she fills the screen, still listening, talking and working.
 - **Three characters.** Samantha, Jarvis and Alfred, or your own.
-- **From another device.** Write or talk to her from the browser of your phone, tablet or another computer, with nothing to install.
 
 ## Install
 
@@ -302,11 +302,24 @@ It is the yes for one message. Another to the same people in the same task asks 
   </picture>
 </p>
 
+Your Mac in the browser of your phone, tablet or another computer, with nothing to install:
+
+- **The screen, live.** A new picture whenever something changes, up to once a second.
+- **Talk or write.** She answers in her own voice, or in writing with **Voice** off.
+- **Your yes, from there.** She asks before risky steps, with a picture. Deleting and paying need Face ID or the screen lock.
+- **Unlock your Mac** from the device. The password never leaves the Mac.
+- **Covered meanwhile.** Every screen of the Mac is hidden, and a touch there locks it.
+- **Straight to your Mac.** The link is direct and encrypted, and only your paired devices get in.
+
+### Set it up
+
 Remote is off until you turn it on in setup or in Settings, **Remote**. It asks for Touch ID or the Mac's password, then for the password itself, so that your device can unlock the Mac. When macOS asks about devices on local networks, or about incoming connections with the firewall on, click **Allow**. Without the first, a device on the same network can't connect.
 
 1. Scan the code with the device, or click **Copy link** and open the link on it, as on another computer. It works once, for 2 minutes. If the page is already open, click **Pair this device** there and paste the link. For another device, click **Pair a device…**, which asks for Touch ID or the Mac's password.
 2. The device makes a passkey and shows a 4-digit number. Click **Pair** at the Mac only if the numbers match.
 3. From then on, open the page, linked on the website as **Connect device**, and sign in with Face ID or the device's screen lock. It signs out after 10 minutes without use, or when another device signs in.
+
+### Use it
 
 - **The conversation.** The page shows her line, what you said and what she did, and asks you her questions. **Stop** ends what she is doing or saying, and **Skip** goes to her next sentence. Each is grey when there is nothing to stop or skip.
 - **Talking.** Tap the microphone, speak, and tap it again; there's no wake phrase. Your words appear as she hears them, the unsure ones lighter. Your voice goes encrypted to the Mac, which turns it into text, and nowhere else. She answers in her own voice, encrypted and lossless, also when an iPhone is on silent. **Voice** turns it off on that device, which remembers it, and you read her instead.
