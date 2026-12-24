@@ -349,10 +349,8 @@ figure{margin:0}
 @media(prefers-reduced-motion:no-preference){
 html:has(.site){scroll-behavior:smooth}
 @supports(animation-timeline:scroll()){.site .intro{animation:behind linear both;animation-timeline:scroll(root);animation-range:0 90vh}}
-.caret{animation:blink 1s steps(1) infinite}
 }
 @keyframes behind{to{opacity:0;transform:translateY(36vh) scale(.96)}}
-@keyframes blink{50%{opacity:0}}
 .story{height:380vh;margin:0}
 .story .stage{position:sticky;top:clamp(12px,calc(50svh - 360px),120px)}
 .story .loupe{right:44px;top:36px;--at:50%;z-index:5}
@@ -364,7 +362,6 @@ html:has(.site){scroll-behavior:smooth}
 .where>span{flex:1}
 .srch em{transition:transform .12s}
 .srch em.press,.b.press{transform:scale(.92)}
-.caret{display:inline-block;width:1.5px;height:1.1em;background:currentColor;vertical-align:-3px;margin-left:1px}
 .hint{font-style:normal;color:var(--soft)}
 .trains{display:grid;gap:8px}
 .trains div{display:flex;justify-content:space-between;border:1px solid var(--line);border-radius:9px;padding:9px 12px;font-size:14.5px}
