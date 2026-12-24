@@ -12,12 +12,36 @@ enum TabBench {
             do {
                 let browser = try await TestBrowser(name)
                 do {
-                    if only != "hanging" { try await check(browser, site.address, options.int("count", 3)) }
-                    if only != "tabs" { try await checkHanging(browser, site) }
+                    if ["", "tabs"].contains(only) { try await check(browser, site.address, options.int("count", 3)) }
+                    if ["", "hanging"].contains(only) { try await checkHanging(browser, site) }
+                    if ["", "zoom"].contains(only) { try await checkZoom(browser, site.address) }
                 } catch { report(name, false, "\(error)") }
                 try await browser.close()
             } catch { report(name, false, "\(error)") }
         }
+    }
+
+    private static func checkZoom(_ browser: TestBrowser, _ site: String) async throws {
+        let computer = Computer(), link = "\(site)/zoom"
+        _ = await computer.perform([.open(link)], for: UserRequest("Go to \(link) in \(browser.name)"))
+        func zoomed() -> Int? { browser.text(with: "Zoomed to ").flatMap { Int($0.dropFirst("Zoomed to ".count)) } }
+        for _ in 0..<100 where zoomed() == nil { try await Task.sleep(for: .milliseconds(50)) }
+        guard var last = zoomed() else { throw BenchError("the page never said how far it is zoomed") }
+        var steps = ["\(last)"], isRight = last == 100
+        for (words, holds) in [
+            ("Zoom in", { $0 > $1 }), ("Zoom in on this page twice", { $0 > $1 }), ("Zoom out a bit", { $0 < $1 }), ("Reset the zoom", { now, _ in now == 100 }),
+            ("Make the page smaller", { $0 < $1 }), ("Zoom to 100%", { now, _ in now == 100 }),
+        ] as [(String, (Int, Int) -> Bool)] {
+            guard case .act(let actions)? = InstantCommand.parse(words)?.plan(on: try await computer.look()) else { throw BenchError("“\(words)” isn't understood") }
+            let outcome = await computer.perform(actions, for: UserRequest(words))
+            guard case .done = outcome else { throw BenchError("“\(words)”: \(EndToEnd.describe(outcome))") }
+            for _ in 0..<40 where !holds(zoomed() ?? last, last) { try await Task.sleep(for: .milliseconds(50)) }
+            let now = zoomed() ?? 0
+            isRight = isRight && holds(now, last)
+            steps.append("“\(words)” \(now)")
+            last = now
+        }
+        report("\(browser.name), zoom", isRight, steps.joined(separator: ", ") + " percent")
     }
 
     private static func checkHanging(_ browser: TestBrowser, _ site: TestSite) async throws {

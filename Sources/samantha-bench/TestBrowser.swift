@@ -36,8 +36,10 @@ struct TestBrowser {
     var looseTabs: Int { Self.window(of: app).map(Self.loose) ?? 0 }
     var page: String? { Self.window(of: app)?.outsidePages.first { $0.role == "AXWebArea" }?.value(kAXURLAttribute).map { "\($0)" } }
 
-    func isShowing(_ words: String) -> Bool {
-        Self.window(of: app)?.firstDescendant { $0.role == kAXStaticTextRole && ($0.value(kAXValueAttribute) as? String)?.contains(words) == true } != nil
+    func isShowing(_ words: String) -> Bool { text(with: words) != nil }
+
+    func text(with words: String) -> String? {
+        Self.window(of: app)?.firstDescendant { $0.role == kAXStaticTextRole && ($0.value(kAXValueAttribute) as? String)?.contains(words) == true }?.value(kAXValueAttribute) as? String
     }
 
     func press(_ combo: KeyCombo) async throws {

@@ -64,6 +64,7 @@ extension InstantCommand {
 
     private static let fillers: Set<String> = ["uh", "um", "so", "and", "okay", "ok", "well", "oh", "alright", "i"]
     private static let closedWords = Set(fixed.keys.flatMap { $0.split(separator: " ").map(String.init) })
+        .union(zoomResets.flatMap { $0.split(separator: " ").map(String.init) })
         .union(["scroll", "page", "down", "press", "click", "double", "right", "left", "arrow", "bottom", "window", "enter", "escape", "times", "twice", "number"])
         .union(Words.numberWords).union(Steering.words)
 
@@ -99,7 +100,7 @@ extension InstantCommand {
         let phrase = Phrase(words: words, text: text, tokens: Array(tokens))
         let whole = String(text[first.range.lowerBound...]).replacing("%", with: " percent")
         return fixed[words.joined(separator: " ")] ?? scroll(phrase) ?? Steering.parse(Words.normalized(whole)).map(InstantCommand.steer)
-            ?? window(phrase) ?? key(phrase) ?? click(phrase) ?? find(phrase) ?? open(phrase)
+            ?? zoom(phrase) ?? window(phrase) ?? key(phrase) ?? click(phrase) ?? find(phrase) ?? open(phrase)
     }
 
     private struct Phrase {
@@ -129,6 +130,15 @@ extension InstantCommand {
                 }
             }
             return nil
+        }
+
+        mutating func takeTimes() -> Int? {
+            if takeLast(["twice", "two times"]) != nil { return 2 }
+            guard takeLast(["times"]) != nil else { return 1 }
+            guard let count = Words.number(words.suffix(1)), (1...20).contains(count) else { return nil }
+            words.removeLast()
+            tokens.removeLast()
+            return count
         }
 
         var rest: String {
@@ -181,6 +191,32 @@ extension InstantCommand {
         case "page": return phrase.words == ["up"] || phrase.words == ["down"] ? .scroll(direction, .lot) : nil
         default: return .scroll(direction, usual == .end ? .end : amount ?? usual)
         }
+    }
+
+    private static let pages = ["the", "this", "that"].flatMap { which in ["page", "web page", "webpage", "website", "site"].map { "\(which) \($0)" } }
+    private static let zoomPlaces = ["on", "in", "of"].flatMap { side in pages.map { "\(side) \($0)" } } + ["here"]
+    private static let zoomWays = ["zoom": ["in": "+", "out": "-"], "make": ["bigger": "+", "larger": "+", "smaller": "-"]]
+    private static let zoomResets: Set<String> = [
+        "reset zoom", "reset the zoom", "reset zoom level", "reset the zoom level", "reset the page zoom", "zoom reset", "undo zoom", "undo the zoom", "actual size", "back to actual size",
+        "back to normal size", "normal zoom", "back to normal zoom", "default zoom", "zoom to normal", "zoom back to normal",
+    ]
+
+    private static func zoom(_ start: Phrase) -> InstantCommand? {
+        var phrase = start
+        guard let times = phrase.takeTimes() else { return nil }
+        var amount = phrase.takeLast(amountPhrases)
+        _ = phrase.takeLast(zoomPlaces)
+        if zoomResets.contains(phrase.words.joined(separator: " ")) { return .key(KeyCombo([.cmd], "0"), times: 1) }
+        if phrase.take(["zoom to", "zoom back to", "set zoom to", "set the zoom to", "set the zoom level to"]) != nil {
+            _ = phrase.takeLast(["percent"])
+            return Words.number(phrase.words) == 100 ? .key(KeyCombo([.cmd], "0"), times: 1) : nil
+        }
+        guard let verb = phrase.take(["zoom", "make"]), phrase.take(pages) != nil || verb == "zoom" else { return nil }
+        if verb == "make", ["normal size", "actual size"].contains(phrase.words.joined(separator: " ")) { return .key(KeyCombo([.cmd], "0"), times: 1) }
+        amount = amount ?? phrase.take(amountPhrases) ?? phrase.takeLast(amountPhrases + ["again"])
+        guard let way = zoomWays[verb]?[phrase.words.joined(separator: " ")] else { return nil }
+        let steps = switch amount.flatMap({ amounts[$0] }) { case .lot: 3; case .end: 10; default: 1 }
+        return .key(KeyCombo([.cmd], way), times: max(times, steps))
     }
 
     private static let places: [(String, Action.Placement)] = [
@@ -238,12 +274,7 @@ extension InstantCommand {
         var phrase = start
         guard phrase.take(["press", "hit", "push"]) != nil else { return nil }
         _ = phrase.take(["the", "thee"])
-        var times = 1
-        if phrase.takeLast(["twice", "two times"]) != nil { times = 2 } else if phrase.takeLast(["times"]) != nil {
-            guard let count = Words.number(phrase.words.suffix(1)), (1...20).contains(count) else { return nil }
-            times = count
-            phrase.words.removeLast()
-        }
+        guard let times = phrase.takeTimes() else { return nil }
         let saysKey = phrase.takeLast(["key"]) != nil
         var held: Set<KeyCombo.Modifier> = []
         while phrase.words.count > 1, let modifier = KeyCombo.Modifier.named[phrase.words[0]] { held.insert(modifier); phrase.words.removeFirst() }
@@ -338,9 +369,6 @@ extension InstantCommand {
             (key("cmd+["), ["back", "go back", "go back a page"]),
             (key("cmd+]"), ["forward", "go forward", "go forward a page"]),
             (key("cmd+r"), ["reload", "refresh", "reload the page", "refresh the page", "reload this page", "refresh this page"]),
-            (key("cmd++"), ["zoom in"]),
-            (key("cmd+-"), ["zoom out"]),
-            (key("cmd+0"), ["reset zoom", "reset the zoom", "actual size"]),
             (key("cmd+n"), ["new window", "open a new window", "open new window"]),
             (.arrange(app: nil, .windowed), ["leave", "exit", "get out of", "close", "stop", "end"].flatMap { ["\($0) full screen", "\($0) fullscreen", "\($0) the full screen"] }),
             (.showNumbers, ["show numbers", "show the numbers", "show me the numbers", "show me numbers"]),

@@ -208,7 +208,8 @@ These happen at once on your Mac, without the AI or the internet, and pass the s
 | “Find invoice on this page” | Searches the page |
 | “Copy”, “paste”, “cut”, “undo”, “redo”, “select all”, “save”, “find” | ⌘C, ⌘V, ⌘X, ⌘Z, ⇧⌘Z, ⌘A, ⌘S, ⌘F |
 | “New tab”, “new window”, “close tab”, “reopen tab”, “next tab”, “previous tab” | ⌘T, ⌘N, ⌘W, ⇧⌘T, ⌃Tab, ⌃⇧Tab |
-| “Go back”, “go forward”, “reload”, “zoom in”, “zoom out”, “actual size” | ⌘[, ⌘], ⌘R, ⌘+, ⌘−, ⌘0 |
+| “Go back”, “go forward”, “reload” | ⌘[, ⌘], ⌘R |
+| “Zoom in”, “zoom out a lot”, “zoom in twice”, “make the page bigger”, “reset the zoom” | ⌘+, ⌘− and ⌘0, once or more |
 | “Open Safari”, “open example.com”, “open Downloads”, “switch to Mail” | Opens the app, page or folder, or brings the app forward |
 | “Open your settings”, “open your privacy settings” | Opens her Settings, at that pane |
 | “Move Safari to the left”, “full screen”, “minimise this window” | Arranges the window |

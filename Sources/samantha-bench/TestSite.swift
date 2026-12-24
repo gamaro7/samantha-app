@@ -71,6 +71,7 @@ final class TestSite: Sendable {
         case "script" where isFirst: send("<!doctype html><title>Loading</title><body><script src=/never></script>" + words, on: connection)
         case "long": send(Self.long(isBox: false), on: connection)
         case "box": send(Self.long(isBox: true), on: connection)
+        case "zoom": send("<!doctype html><title>Zoom</title><p id=at></p><script>const full=innerWidth,show=()=>at.textContent='Zoomed to '+Math.round(full/innerWidth*100);onresize=show;show()</script>", on: connection)
         case "late": DispatchQueue.global().asyncAfter(deadline: .now() + 6) { self.send(page, on: connection) }
         case "file": send("a file", as: "application/octet-stream\r\nContent-Disposition: attachment; filename=samantha-test.bin", on: connection)
         default: send(page, on: connection)

@@ -248,6 +248,22 @@ private let samantha = store["samantha"]!, jarvis = store["jarvis"]!, alfred = s
     ] as [(String, InstantCommand)])
     func understands(text: String, command: InstantCommand) { #expect(InstantCommand.parse(text) == command) }
 
+    @Test(arguments: [
+        ("cmd++", 1, [
+            "Zoom in.", "Zoom in a bit", "Zoom in a little more", "Can you zoom in on this page?", "Zoom in on the page, please", "Zoom the page in", "Zoom in here", "Zoom in more", "Zoom in again",
+            "Make the page bigger", "Make this website a bit larger", "Um, zoom in",
+        ]),
+        ("cmd++", 2, ["Zoom in twice", "Zoom in on the page two times"]), ("cmd++", 3, ["Zoom in a lot", "Zoom in three times", "Zoom way in", "Zoom in on this page a lot", "Make the page a lot bigger"]),
+        ("cmd+-", 1, ["Zoom out.", "Zoom out a little", "Zoom out of this page", "Zoom this page out", "Make the page smaller"]), ("cmd+-", 4, ["Zoom out 4 times"]),
+        ("cmd+0", 1, [
+            "Reset zoom", "Reset the zoom.", "Reset the zoom level", "Could you reset the page zoom?", "Reset the zoom on this page", "Zoom reset", "Undo the zoom", "Actual size",
+            "Back to normal size", "Normal zoom", "Zoom back to normal", "Zoom to 100%", "Set the zoom to 100 percent", "Zoom to one hundred percent", "Make the page normal size",
+        ]),
+    ])
+    func zoomIsUnderstoodInManyWords(key: String, times: Int, texts: [String]) {
+        for text in texts { #expect(InstantCommand.parse(text) == .key(KeyCombo(key)!, times: times), "\(text)") }
+    }
+
     @Test func dictationKeepsExactWords() {
         #expect(InstantCommand.parse("Type hello there, and then press enter.") == .type("hello there, and then press enter"))
         #expect(InstantCommand.parse("Type Is it ready?") == .type("Is it ready?"))
@@ -259,7 +275,8 @@ private let samantha = store["samantha"]!, jarvis = store["jarvis"]!, alfred = s
         "Find a good restaurant", "Click the first result", "Open the latest invoice", "Go to the next page", "What's the time?",
         "Copy the table into Numbers", "Write to Dana that I'm late", "Scroll until you find the price", "Go up", "Make it left", "Number", "",
         "Close the window", "Select the second paragraph", "Move the meeting to the afternoon", "Click that one", "Click on a link",
-        "Click any button", "Press the last one",
+        "Click any button", "Press the last one", "Zoom in on the map", "Zoom in on the photo a bit", "Zoom to 150%", "Zoom in thirty times", "Zoom", "Normal size", "Zoom the map in",
+        "Open Zoom and join the meeting", "Make the text bigger", "Make it bigger", "Reset", "Zoom in and find the total",
     ])
     func everythingElseGoesToTheAI(text: String) { #expect(InstantCommand.parse(text)?.resolved(after: nil) == nil) }
 
