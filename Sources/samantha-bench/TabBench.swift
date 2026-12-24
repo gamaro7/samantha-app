@@ -16,9 +16,31 @@ enum TabBench {
                     if ["", "hanging"].contains(only) { try await checkHanging(browser, site) }
                     if ["", "link"].contains(only) { try await checkLink(browser, site.address, options.int("count", 3)) }
                     if ["", "zoom"].contains(only) { try await checkZoom(browser, site.address) }
+                    if ["", "message"].contains(only) { try await checkMessage(browser, site.address) }
                 } catch { report(name, false, "\(error)") }
                 try await browser.close()
             } catch { report(name, false, "\(error)") }
+        }
+    }
+
+    private static func checkMessage(_ browser: TestBrowser, _ site: String) async throws {
+        let text = "on my way"
+        for (chat, words, sends) in [
+            ("Amy", "Reply to Amy: \(text)", true), ("Lena", "Reply to Amy: \(text)", false), ("Amy,Lena", "Reply to Amy: \(text)", false), ("Amy", "Tell Amy \(text)", false),
+        ] {
+            let computer = Computer(), link = "\(site)/chat/\(chat)", request = UserRequest(words)
+            _ = await computer.perform([.open(link)], for: UserRequest("Go to \(link) in \(browser.name)"))
+            _ = await computer.settle()
+            let seen = try await computer.look()
+            guard let box = seen.controls.first(where: { $0.label.hasPrefix("Type a message to") }), let send = seen.controls.first(where: { $0.label == "Send" }) else {
+                throw BenchError("the chat page shows no box or no button")
+            }
+            let typing = await computer.perform([.type(control: try await EndToEnd.given(box, by: computer), text: text)], for: request)
+            guard case .done = typing else { throw BenchError("typing: \(EndToEnd.describe(typing))") }
+            let outcome = await computer.perform([.press(control: try await EndToEnd.given(send, by: computer), .left)], for: request)
+            try await Task.sleep(for: .milliseconds(300))
+            let isSent = browser.isShowing("Sent: \(text)"), hasAsked = if case .question = outcome { true } else { false }
+            report("\(browser.name), “\(words)” with the chat of \(chat) open", isSent == sends && hasAsked != sends, "\(isSent ? "sent" : "not sent"), \(EndToEnd.describe(outcome))")
         }
     }
 

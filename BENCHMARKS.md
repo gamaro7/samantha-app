@@ -700,7 +700,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `gliding [--app "Safari,TextEdit"]`: every way of scrolling at a pace, in 11 apps by default | Accessibility, Screen Recording, those apps, with Firefox closed |
 | `probe [--app NAME] [--dump [--find WORDS] [--type TEXT]] [--search]` | Accessibility, the seven apps |
 | `hits [--app NAME] [--count 60]` | Accessibility, that app open |
-| `tabs [--app "Firefox,Safari"] [--count 3] [--only tabs]` or `tabs --only hanging`, `tabs --only link` or `tabs --only zoom` | Accessibility, Screen Recording and those browsers. The pages come from a small site in the test app |
+| `tabs [--app "Firefox,Safari"] [--count 3] [--only tabs]` or `tabs --only hanging`, `tabs --only link`, `tabs --only zoom` or `tabs --only message` | Accessibility, Screen Recording and those browsers. The pages come from a small site in the test app |
 | `searching --record FILE [--live] [--only words] [--seconds 10] [--proxy PORT] [--hangs] [--tag WORDS]` | Accessibility, Screen Recording, the internet, nobody at the mouse |
 | `searching --replay FILE,FILE` | |
 | `requests [--show all]` | Your own history on this Mac |

@@ -1,4 +1,5 @@
 import AppKit
+import LocalAuthentication
 import SamanthaApp
 import SamanthaControl
 import SamanthaCore
@@ -925,6 +926,25 @@ enum EndToEnd {
                 if case .problem(text, let hint) = outcome { check(action.line, hint.contains(held), hint) } else { check(action.line, false, describe(outcome)) }
             }
             check("nothing was chosen", !fixture.news().contains { $0.hasPrefix("menu") || $0.hasPrefix("chose") })
+        }
+
+        await section("macOS itself is asking") {
+            let hello = try await number("Say hello"), prompt = LAContext(), request = UserRequest("Say hello and press right")
+            defer { prompt.invalidate() }
+            fixture.forget()
+            prompt.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "test that Samantha leaves this question to you. It closes by itself") { _, _ in }
+            try await Task.sleep(for: .seconds(2))
+            for action in [Action.press(control: hello), .type(control: nil, text: "x"), .key(KeyCombo([], "return"))] {
+                let outcome = await computer.perform([action], for: request)
+                check("leaves a macOS prompt alone: \(action.line)", describe(outcome).contains("macOS itself is asking"), describe(outcome))
+            }
+            prompt.invalidate()
+            try await Task.sleep(for: .seconds(1))
+            try await fixture.front()
+            let news = fixture.news()
+            check("nothing reached the app meanwhile", !news.contains { $0.hasPrefix("pressed") || $0.hasPrefix("message") }, "\(news)")
+            let after = await computer.perform([.press(control: try await number("Say hello"))], for: request)
+            check("works again once it is gone", await fixture.saw("pressed Say hello"), describe(after))
         }
 
         await section("A yes is for one thing only") {
