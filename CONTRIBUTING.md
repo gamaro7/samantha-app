@@ -35,7 +35,7 @@ Commit with your GitHub noreply address. The scan refuses any other.
 | `Sources/SamanthaRemote` | Remote's rules: pairing, signing in, visits, their messages, and what is sealed by the security chip |
 | `Sources/SamanthaUpdate` | What a new version must prove before it may take her place, the exchange, and the way back |
 | `Sources/samantha-remote` | The small sandboxed helper that holds the link to the device |
-| `Sources/samantha-guard` | The small program that locks the Mac if she stops while its screens are covered |
+| `Sources/samantha-guard` | The small program that locks the Mac if she stops while a device uses it |
 | `docs` | The website, and in `docs/remote` the page the device opens. The helper runs its `link.js` too |
 | `Sources/SamanthaTesting` | The simulated Mac, the scenarios, and the hostile web pages and messages shared by the tests and the benchmarks |
 | `Sources/samantha-bench` | The developer tool that measures her, described in [BENCHMARKS.md](BENCHMARKS.md) |
