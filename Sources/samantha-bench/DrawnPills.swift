@@ -105,7 +105,7 @@ func drawWebsitePictures(to folder: URL) async throws {
     try await shoot("face", width: 960, height: 600)
     for (diagram, name) in [("sees", "how-she-sees"), ("works", "how-it-works")] {
         let size = try await website.evaluate(
-            "(() => { const copy = show('.diagram:has([data-fill=\(diagram)])', 'top:0;left:0;width:1180px;--bg:transparent'); for (const e of copy.querySelectorAll('.flow, .cloud')) e.style.boxShadow = 'none'; tie(copy.querySelector('.flow')); return {height: copy.getBoundingClientRect().height} })()"
+            "(() => { const copy = show('.diagram:has([data-fill=\(diagram)])', 'top:0;left:0;width:1180px'); const flow = copy.querySelector('.flow'); flow.style.boxShadow = 'none'; tie(flow); return {height: copy.getBoundingClientRect().height} })()"
         )
         guard let height = size["height"] as? Double else { throw BenchError("The website has no diagram \(diagram)") }
         try await shoot(name, width: 1_180, height: height)
