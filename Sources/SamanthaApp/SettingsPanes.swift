@@ -307,9 +307,9 @@ struct SentList: View {
     var body: some View {
         HStack(alignment: .top, spacing: 24) {
             list("Sent to \(company)", [
-                "What you say, as text, with the date and time, and when you last talked", "The character in use, and what it calls you", "Its settings, whether Face to Face is up, and the device you use", "The name of the app and window in front", "A picture of the screen, at each step of a task", "The control with the cursor, and the ones looked up by name",
+                "What is heard while awake, as text, with the date and time, and when you last talked", "The character in use, and what it calls you", "Its settings, whether Face to Face is up, and the device you use", "The name of the app and window in front", "A picture of the screen, in a task or when you ask about it", "The control with the cursor, the ones looked up by name, and the items of a list or menu",
                 "The text of a page or box, when a task needs it read", "The answer of an AI tool, after a message was sent to it", "What a terminal command prints, if you turned those on", "The goal of a task in progress, and what is left",
-                "Notes from past conversations, when memory is on", "The part of your history looked up, when you ask about earlier", "What was learned that fits your request",
+                "Each conversation as it ends, and notes from past ones, when memory is on", "The part of your history looked up, when you ask about earlier", "What was learned that fits your request",
             ])
             list("Never sent", ["Your voice", "Password fields", "Password managers, and apps you exclude"])
         }

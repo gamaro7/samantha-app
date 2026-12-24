@@ -12,7 +12,7 @@ struct AIPane: View {
             Section {
                 ForEach(Connection.Provider.allCases, id: \.self) { ProviderRow(provider: $0, ai: ai) }
             } footer: {
-                Note("Keys stay on this Mac, with Samantha’s settings. What you say goes to the AI in use as text. During a task, so does what is on screen.")
+                Note("Keys stay on this Mac, with Samantha’s settings. What you say goes to the AI in use as text, and the screen when a request needs it.")
             }
             Section {
                 Picker(selection: Binding { ai.connection?.isSmart ?? false } set: { ai.setSmart($0) }) {

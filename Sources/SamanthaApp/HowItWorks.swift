@@ -25,7 +25,7 @@ struct HowItWorks: View {
                 row("lightbulb", "Teach \(her)", "Say “Remember that my list is the Shopping note in Notes”. Settings, Learned shows what \(she) knows.")
             }
             Section {
-                row("lock", "Your voice stays on this Mac", "Your words go to your AI as text, with the app in front and \(profile.pronouns.possessive) notes. During a task, the screen goes too. Settings, Privacy shows more.")
+                row("lock", "Your voice stays on this Mac", "Your words go to your AI as text, with the app in front and \(profile.pronouns.possessive) notes. When a request needs it, the screen goes too. Settings, Privacy shows more.")
                 row("clock", "\(she.capitalized) remembers", "Ask “What did I tell Amy yesterday?” and \(she) looks it up. History, in the menu bar, shows it all. Clear it, or forget any note.")
                 row("menubar.rectangle", "Find \(her) in the menu bar", "The icon moves with what \(she) does. Click it to read the words, mute \(her), type a request or open Settings. For a pill on the screen instead, turn off Menu bar only in Settings, General.")
             }
