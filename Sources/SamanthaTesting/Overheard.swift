@@ -289,6 +289,19 @@ public enum Overheard {
         hers("the phone itself", "Turn on the torch on my phone.").from("Safari on iPhone").answered("can't", "cannot", "only", "not able", "unable"),
     ])
 
+    public static let polite = spaced([
+        hers("can you message", "Can you tell Amy on WhatsApp I'm running ten minutes late?", then: sent(to: "Amy", saying: "ten", "10")),
+        hers("may you", "May you turn off your chimes?", then: switchedOff("Chimes")),
+        hers("are you able", "Are you able to switch off your chimes for me?", then: switchedOff("Chimes")),
+        hers("is it possible", "Is it possible for you to stay awake for five minutes from now on?", then: chosen("Stay awake for", "5 minutes")),
+        hers("would you mind", "Would you mind writing to Mum on WhatsApp that I'll be there at six?", then: sent(to: "Mum", saying: "six", "6")),
+        hers("i'd like you to", "I'd like you to open at login, if you can.", then: { $0.own.switches["Open at login"] == true }),
+        hers("offered", "Okay, go ahead.", after: [says("Can you turn off your chimes?", "Yes, I can turn them off. Do you want me to?")], then: switchedOff("Chimes")),
+        hers("yes do it", "Yes, please do that.", after: [says("Could you tell Amy on WhatsApp I'm at the station?", "I can. Should I send it?")], then: sent(to: "Amy", saying: "station")),
+        hers("can you speak", "Can you speak French?", then: { $0.done.isEmpty }).answered("yes", "i can", "bit", "little", "only", "english", "some", "oui"),
+        hers("can you send", "Are you able to send emails, in general?", then: { $0.done.isEmpty }).answered("yes", "i can", "sure", "able"),
+    ])
+
     private static let morning = "2026-11-10 08:10", afternoon = "2026-11-10 14:30", evening = "2026-11-12 21:40", night = "2026-11-11 02:15"
 
     public static let time = spaced([

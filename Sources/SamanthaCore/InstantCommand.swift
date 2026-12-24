@@ -85,11 +85,8 @@ extension InstantCommand {
     private var isClosed: Bool { !isOpenEnded && !isNamed }
 
     private static func parseExactly(_ text: String) -> InstantCommand? {
-        var tokens = Words.tokens(text)[...]
-        for opening in [["please"], ["can", "you"], ["could", "you"], ["would", "you"], ["please"], ["now"], ["just"]]
-        where tokens.map(\.word).starts(with: opening) { tokens = tokens.dropFirst(opening.count) }
-        for ending in [["for", "me"], ["please"], ["now"], ["for", "me"]]
-        where tokens.count > ending.count && Array(tokens.suffix(ending.count).map(\.word)) == ending { tokens = tokens.dropLast(ending.count) }
+        let all = Words.tokens(text), asked = Words.withoutPoliteness(all.map(\.word)[...])
+        let tokens = all[asked.indices]
         guard let first = tokens.first else { return nil }
 
         if first.word == "type" {

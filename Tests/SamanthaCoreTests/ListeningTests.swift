@@ -117,6 +117,17 @@ private let samantha = store["samantha"]!, jarvis = store["jarvis"]!, alfred = s
         #expect(parse("Can I talk to Alfred, please?") == .switchTo("alfred"))
     }
 
+    @Test func aPoliteRequestIsTheSameControl() {
+        for ask in ["Can you", "Could you please", "Would you", "Will you just", "May you", "Samantha, can you", "Now, could you", "Please, can you"] {
+            for (words, control) in [("stop", SpokenControl.stop), ("skip that", .skip), ("carry on", .carryOn), ("switch to Jarvis", .switchTo("jarvis")), ("go to sleep", .sleep),
+                                     ("show yourself", .face(.show)), ("show my screen", .face(.hide)), ("go away", .face(.goAway))] {
+                for end in ["?", ", please?", " now?", " for me?"] { #expect(parse("\(ask) \(words)\(end)") == control, "\(ask) \(words)\(end)") }
+            }
+        }
+        #expect(parse("Could you stop for me now, please, Samantha?") == .stop && parse("Bye now, Samantha.") == .sleep)
+        for phrase in ["Can you sleep?", "Can you?", "Could you stop the music?", "Can I stop?", "Can you show yourself to Grandma?", "Would you", "May you"] { #expect(parse(phrase) == nil, "\(phrase)") }
+    }
+
     @Test func aWindowTheUserAsksToSeeStaysUpAfterTheJob() {
         for said in ["Show me my calendar", "Samantha, open Safari", "Play the video", "Let me see my photos", "Can you bring up my notes?"] { #expect(FaceWish.asksToSee(said), "\(said)") }
         for said in ["What time is it?", "Reply to Amy that I'm late", "Turn the volume down", "How many showers are due today?"] { #expect(!FaceWish.asksToSee(said), "\(said)") }
@@ -198,7 +209,7 @@ private let samantha = store["samantha"]!, jarvis = store["jarvis"]!, alfred = s
         ("Click ask first.", .click(.label("ask first"), .left)),
         ("Click delete all 300 rows", .click(.label("delete all 300 rows"), .left)),
         ("Click.", .click(.pointer, .left)),
-        ("Can you please scroll down?", .scroll(.down, .normal)),
+        ("Can you please scroll down?", .scroll(.down, .normal)), ("May you scroll down for me, please?", .scroll(.down, .normal)), ("Will you just scroll down now?", .scroll(.down, .normal)),
         ("Press Enter.", .key(KeyCombo([], "return"), times: 1)),
         ("Press Command Shift T", .key(KeyCombo([.cmd, .shift], "t"), times: 1)),
         ("Press Command+1", .key(KeyCombo([.cmd], "1"), times: 1)),

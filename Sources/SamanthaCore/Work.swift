@@ -26,10 +26,10 @@ public struct WorkLimits: Sendable {
 }
 
 public enum RequestKind {
-    private static let openings: Set<String> = [
-        "please", "can", "could", "would", "will", "you", "now", "just", "okay", "ok", "and", "then", "also", "i", "want", "need", "to", "let's", "lets", "go", "ahead", "help", "me",
+    private static let openings = Words.politely.union([
+        "please", "you", "now", "just", "okay", "ok", "and", "then", "also", "i", "want", "need", "to", "let's", "lets", "go", "ahead", "help", "me",
         "so", "um", "uh", "well", "oh", "alright", "right", "hey",
-    ]
+    ])
     private static let verbs: Set<String> = [
         "open", "click", "press", "type", "write", "scroll", "select", "choose", "pick", "send", "reply", "respond", "fill", "search", "find", "play", "pause", "close",
         "move", "drag", "copy", "paste", "save", "create", "make", "add", "delete", "remove", "rename", "export", "print", "set", "turn", "switch", "toggle", "change",
@@ -61,7 +61,6 @@ public enum RequestKind {
             "do", "try", "finish", "keep", "redo", "undo", "restart", "shut", "message", "ping", "answer", "tap", "hit", "launch", "let", "tell", "say",
         ])
     private static let unlessAsking: Set<String> = ["tell", "let", "find", "try"]
-    private static let politely: Set<String> = ["can", "could", "would", "will"]
     private static let placeLeads: Set<String> = ["in", "on", "at"]
     private static let notAPlace: Set<String> = [
         "your", "my", "our", "their", "his", "her", "this", "that", "general", "theory", "balance", "fact", "short", "particular", "any", "other",
@@ -80,8 +79,8 @@ public enum RequestKind {
         let clauses = clauses(of: sentence)
         guard sentence.hasSuffix("?") else { return isOrder(clauses) }
         return [clauses[...], clauses.drop(while: isLeadIn)].contains { part in
-            let start = Array(part.joined()).drop { fillers.contains($0) && !politely.contains($0) }
-            guard let first = start.first, politely.contains(first), start.dropFirst().first == "you" else { return false }
+            let start = Array(part.joined()).drop { fillers.contains($0) && !Words.politely.contains($0) }
+            guard let first = start.first, Words.politely.contains(first), start.dropFirst().first == "you" else { return false }
             return acts(start.dropFirst(2))
         }
     }
@@ -149,7 +148,7 @@ public enum RequestKind {
     private static func isOrder(_ clauses: [[String]]) -> Bool { !clauses.allSatisfy(isLeadIn) }
 
     private static func isLeadIn(_ words: [String]) -> Bool {
-        let content = words.filter { !fillers.contains($0) || politely.contains($0) }
+        let content = words.filter { !fillers.contains($0) || Words.politely.contains($0) }
         if content.isEmpty { return true }
         if content.count == 1 { return !questionStarts.contains(content[0]) }
         return words.count <= 4 && placeLeads.contains(words[0]) && !notAPlace.contains(words[1])

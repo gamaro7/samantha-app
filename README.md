@@ -190,7 +190,7 @@ She asks aloud, and you answer aloud. What needs a click, you answer at the Mac.
 
 ## Instant commands
 
-These happen at once on your Mac, without the AI or the internet, and pass the same safety checks as everything else. The whole sentence has to be one command, give or take “please” or “can you”: “Open Safari” is one, “Open Safari and search for trains” is a task for your AI. So is a command naming an app or button she can't find, or a full screen she can't give.
+These happen at once on your Mac, without the AI or the internet, and pass the same safety checks as everything else. The whole sentence has to be one command, give or take “please”, “can you” or “for me”: “Open Safari” is one, “Open Safari and search for trains” is a task for your AI. So is a command naming an app or button she can't find, or a full screen she can't give.
 
 <details>
 <summary><strong>All instant commands</strong></summary>

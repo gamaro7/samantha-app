@@ -71,7 +71,7 @@ import Testing
         ("Can you quickly open Mail", false), ("Read Amy's message and reply to her", false), ("Try again", false),
         ("Do all these prices include VAT?", true), ("do the numbers add up?", true), ("Book recommendations on this page?", true), ("Search results for my name?", true),
         ("Close enough?", true), ("Go through this page and tell me what it says?", true), ("Can you tell me what's on this page?", true),
-        ("Could you send it to Amy?", false), ("Will you please quit Safari?", false), ("Is it done? Then publish it.", false),
+        ("Could you send it to Amy?", false), ("Will you please quit Safari?", false), ("May you close this window?", false), ("May I close this window?", true), ("Is it done? Then publish it.", false),
         ("Can you bring the volume up a bit?", false), ("Could you lower the music?", false), ("Can you mute the video?", false), ("Raise the volume", false),
         ("Could you increase the brightness?", false), ("Can you decrease it a little?", false), ("Unmute it", false), ("Can you reduce the noise?", false),
         ("In Tunes, play Blue Coast from my Road Trip playlist", false), ("In Spotify, play some jazz", false), ("On YouTube, skip to 7:30", false),

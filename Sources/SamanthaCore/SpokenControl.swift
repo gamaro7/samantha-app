@@ -21,7 +21,7 @@ public enum SpokenControl: Equatable, Sendable {
         let wake = WakePhrase(active)
         if isGoodbye(text, wake, also: active.sleepPhrases) { return .sleep }
         let said = Words.normalized(wake.withoutName(text)).filter { $0 != "please" }
-        let words = said.joined(separator: " ")
+        let words = Words.withoutPoliteness(said[...]).joined(separator: " ")
         if let control = fixed[words] { return control }
         for opening in switching where words.hasPrefix(opening + " ") {
             let name = words.dropFirst(opening.count + 1).split(separator: " ").map(String.init)
@@ -43,13 +43,15 @@ public enum SpokenControl: Equatable, Sendable {
             return false
         }
         while let first = words.first, courtesies.contains(first) || dropName(atEnd: false) { if courtesies.contains(first) { words.removeFirst() } }
+        let asked = Words.withoutPoliteOpening(words), isAsked = asked.count < words.count
+        words = asked
         while !words.isEmpty {
             if dropName(atEnd: true) { continue }
             guard let ending = closings.first(where: { words.count > $0.count && Array(words.suffix($0.count)) == $0 }) else { break }
             words.removeLast(ending.count)
         }
         let core = words.joined()
-        guard !core.isEmpty else { return false }
+        guard !core.isEmpty, !isAsked || words.count > 1 else { return false }
         if goodbyes.contains(core) || phrases.contains(where: { Words.normalized(wake.withoutName($0)).joined().replacing("'", with: "") == core }) { return true }
         if ["by", "night"].contains(core) { return isCalled }
         guard words.count >= 2, let last = words.last, last.count >= 3, firm.contains(words.dropLast().joined()) else { return false }
@@ -61,7 +63,7 @@ public enum SpokenControl: Equatable, Sendable {
         "talktoyousoon", "talklater", "catchyoulater", "thatsall", "thatisall", "thatllbeall", "thatwillbeall",
     ]
     private static let firm: Set<String> = ["bye", "byebye", "goodbye", "goodnight"]
-    private static let closings: [[String]] = [["for", "now"], ["for", "today"], ["for", "tonight"], ["thank", "you"], ["thanks"], ["then"], ["again"], ["please"]]
+    private static let closings: [[String]] = [["for", "now"], ["for", "today"], ["for", "tonight"], ["thank", "you"], ["thanks"], ["then"], ["again"]] + Words.politeEndings
 
     private static let courtesies: Set<String> = [
         "ok", "okay", "alright", "all", "right", "thanks", "thank", "you", "great", "cool", "perfect", "nice", "awesome", "yes", "yeah", "so", "well", "then",

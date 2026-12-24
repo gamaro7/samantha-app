@@ -28,6 +28,30 @@ public enum Words {
 
     public static func normalized(_ text: String) -> [String] { tokens(text).map(\.word) }
 
+    static let politely: Set<String> = ["can", "could", "would", "will", "may"]
+    private static let softeners: Set<String> = ["please", "just", "now"]
+    static let politeEndings = [["for", "me"], ["please"], ["right", "now"], ["now"]]
+
+    static func withoutPoliteOpening(_ words: ArraySlice<String>) -> ArraySlice<String> {
+        var words = words
+        while words.count > 1 {
+            if softeners.contains(words[words.startIndex]) {
+                words.removeFirst()
+            } else if words.count > 2, politely.contains(words[words.startIndex]), words[words.startIndex + 1] == "you" {
+                words.removeFirst(2)
+            } else {
+                break
+            }
+        }
+        return words
+    }
+
+    static func withoutPoliteness(_ words: ArraySlice<String>) -> ArraySlice<String> {
+        var words = withoutPoliteOpening(words)
+        while let ending = politeEndings.first(where: { words.count > $0.count && Array(words.suffix($0.count)) == $0 }) { words.removeLast(ending.count) }
+        return words
+    }
+
     static func firstIndex(of phrase: [String], in words: [String]) -> Int? {
         phrase.isEmpty ? nil : words.indices.first { words[$0...].starts(with: phrase) }
     }

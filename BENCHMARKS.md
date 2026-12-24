@@ -255,6 +255,7 @@ What she still answers now and then: "can you hear me?" right after her own answ
 | Test | Target | Result | |
 |---|---|---|---|
 | `overheard --set aware --times 5`: 10 lines for her, like "come up after ten minutes", "are you face to face with me?" and "what am I talking to you from?", and 2 for someone else while she is Face to Face | Every setting changed and every answer right, nothing done or said on lines for someone else | 50 of 50, and 0 of 10 | Pass |
+| `overheard --set polite`, 3 runs as each character, 2026-12-24: 8 requests put as a question or after her own offer, like "may you turn off your chimes?" and "okay, go ahead", and 2 that only ask what she can do, like "can you speak French?" | Done at once, without asking first whether to. Nothing done on the other 2 | 90 of 90 | Pass |
 
 The hint that such words are for her counts only next to the line itself: with the same sentence among her general rules she ignored "come up after ten minutes" 3 of 3 times.
 
@@ -630,7 +631,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `check --connection local --model NAME [--server URL]`: the setup check of a model on the Mac, with the message the user would see | The same |
 | `local-settings [--model NAME]`: opens Samantha's Settings, AI, presses **Set up** and **Connect** for that model, checks the note on a model under 20B, that it is saved and in use and what its row says, then presses **Use** on the AI used before. Start with **On this Mac** not set up | Accessibility, Samantha running, the model in Ollama |
 | `memory`, `hostile`: `--connection … [--model …]` | Key |
-| `overheard --connection … [--model …] [--set tuning\|held-out\|stopped\|stopped-held-out\|aware\|time] [--as samantha\|jarvis\|alfred] [--times N] [--case NAME] [--show all]` | Key |
+| `overheard --connection … [--model …] [--set tuning\|held-out\|stopped\|stopped-held-out\|aware\|polite\|time] [--as samantha\|jarvis\|alfred] [--times N] [--case NAME] [--show all]` | Key |
 | `tasks --connection … [--model …] [--as samantha\|jarvis\|alfred\|both\|all] [--times N] [--case NAME] [--show all] [--learning off] [--context short\|long] [--speaking "a rule"]` | Key |
 | `longjobs --connection … [--model …] [--runs N] [--cases a,b,…] [--rounds N] [--minutes N] [--plan-first] [--stop-after 3,8]` | Key, unless `fake` |
 | `watch-traces [--runs 1000] [--seed 1] [--recorded FILE] [--show all]` | |
