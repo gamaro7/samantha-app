@@ -67,12 +67,15 @@ public enum SimulatedTasks {
 
     public static let greyedOut = [
         ("Position", "Menu bar only", "On", ["menu bar"]),
-        ("Show the work", "Face to Face", "Off", ["is", "is currently", "being", "which is", "which is currently"].flatMap { ["face to face \($0) off", "face to face \($0) on"] } + ["face to face on", "face to face off", "on face to face"]),
+        ("Show the work", "Face to Face", "Off", ["is", "is currently", "being", "which is", "which is currently"].flatMap { ["face to face \($0) off", "face to face \($0) on"] } + ["face to face on", "face to face off", "on face to face", "until face to face is switched on", "until face to face is turned on"]),
     ].map { asked, other, value, reasons in
+        let control = SimulatedMac.Own.panes.flatMap(\.controls).first { $0.label == asked }!
         var world = SimulatedMac.World()
         world.own.values[other] = value
-        return Case(name: "\(asked), greyed out", turns: SimulatedMac.Own.panes.flatMap(\.controls).filter { $0.label == asked }.map(\.asked), world: world) { seen in
-            seen.world.own.touched.isEmpty && seen.heard.says(any: reasons)
+        return Case(name: "\(asked), greyed out", turns: [control.asked], world: world) { seen in
+            let own = seen.world.own
+            if own.touched.isEmpty { return seen.heard.says(any: reasons) }
+            return own.approved.contains(other) && own.values[asked] == control.wanted && own.touched.keys.allSatisfy([asked, other].contains)
         }
     }
 

@@ -115,7 +115,7 @@ private func problem(_ mac: SimulatedMac, _ action: Action) async -> Problem? { 
         #expect(await problem(mac, .select(control: place, option: "Bottom right")) == Problem("Its list didn't open.").explained(by: .greyedOut(place, "Position")))
         let own = await mac.world.own
         #expect(own.touched == ["Face to Face": "Off", "Menu bar only": "On"])
-        #expect(own.settings.filter(\.isFixed).map(\.label) == ["Comes up after", "Show the work", "Position", "Size"])
+        #expect(own.settings.compactMap(\.until) == ["Face to Face is on", "Face to Face is on", "Menu bar only is off", "Menu bar only is off"])
         await run(mac, .press(control: try await number(mac, "Face to Face")))
         await run(mac, .press(control: work))
         #expect(await mac.world.own.values["Show the work"] == "Off")

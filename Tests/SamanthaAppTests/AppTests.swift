@@ -139,8 +139,9 @@ private let builtIn = BuiltInProfiles.folder
         (preferences.values.hasFace, preferences.values.isMenuBarOnly, preferences.values.hasCover) = (isOn, isOn, isOn)
         var own = SimulatedMac.World().own
         for other in others { own.values[other] = isOn ? "On" : "Off" }
-        let real = await model.settingRows().map(\.shown).filter { $0.isDisabled && $0.label != "Fast or smart" }.map(\.label)
-        #expect(own.settings.filter(\.isFixed).map(\.label) == real && !real.isEmpty)
+        func held(_ settings: [OwnSetting]) -> [String] { settings.compactMap { setting in setting.until.map { "\(setting.label) until \($0)" } } }
+        let real = held(await model.settingRows().compactMap(\.told)).filter { !$0.hasPrefix("Fast or smart") }
+        #expect(held(own.settings) == real && !real.isEmpty)
     }
 }
 

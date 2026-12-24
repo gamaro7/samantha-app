@@ -30,14 +30,14 @@ private let profiles = BuiltInProfiles.folder
         let profile = try ProfileStore(builtIn: profiles).profiles[0]
         let text = Instructions.text(for: profile, settings: [
             OwnSetting(.privacy, "Keep history", "A month"), OwnSetting(.general, "Chimes", "On", note: "When she wakes,\nsleeps or asks"),
-            OwnSetting(.general, "Comes up after", "5 minutes", isFixed: true), OwnSetting(.privacy, "Delete my data", "", note: "Removes models"),
+            OwnSetting(.general, "Comes up after", "5 minutes", until: "Face to Face is on"), OwnSetting(.privacy, "Delete my data", "", note: "Removes models"),
         ])
         #expect(text.hasPrefix(Instructions.text(for: profile)))
         #expect(text.hasSuffix("""
             # Your settings now
             General
             - Chimes: On. When she wakes, sleeps or asks
-            - Comes up after: 5 minutes, can't be changed now
+            - Comes up after: 5 minutes, can't be changed until Face to Face is on
             Privacy
             - Keep history: A month
             - Delete my data. Removes models

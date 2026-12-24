@@ -51,11 +51,11 @@ extension PhoneSetting {
     }
 
     static func comesUpAfter(_ values: Preferences.Values) -> Self {
-        Self(.general, "Comes up after", note: "Without anyone touching this Mac", .choice, value: name(of: values.faceAfter, in: times), options: times.map(\.1), isDisabled: !values.hasFace)
+        Self(.general, "Comes up after", note: "Without anyone touching this Mac", .choice, value: name(of: values.faceAfter, in: times), options: times.map(\.1), until: values.hasFace ? nil : "Face to Face is on")
     }
 
     static func showTheWork(_ values: Preferences.Values, _ profile: Profile) -> Self {
-        Self(.general, "Show the work", note: "The window \(profile.name) is working in, live. Off shows \(profile.pronouns.object) instead", .toggle, value: onOff(values.showsWork), isDisabled: !values.hasFace)
+        Self(.general, "Show the work", note: "The window \(profile.name) is working in, live. Off shows \(profile.pronouns.object) instead", .toggle, value: onOff(values.showsWork), until: values.hasFace ? nil : "Face to Face is on")
     }
 
     static func chimes(_ isOn: Bool, _ she: String) -> Self { Self(.general, "Chimes", note: "When \(she) wakes, sleeps, asks or is stopped", .toggle, value: onOff(isOn)) }
@@ -63,11 +63,11 @@ extension PhoneSetting {
     static func menuBarOnly(_ isOn: Bool) -> Self { Self(.general, "Menu bar only", note: "No pill. The icon moves, and a click shows the words", .toggle, value: onOff(isOn)) }
 
     static func position(_ values: Preferences.Values, _ she: String) -> Self {
-        Self(.general, "Position", note: "Where \(she) shows on the screen you are using", .choice, value: values.pillPlace.name, options: PillPlace.allCases.map(\.name), isDisabled: values.isMenuBarOnly)
+        Self(.general, "Position", note: "Where \(she) shows on the screen you are using", .choice, value: values.pillPlace.name, options: PillPlace.allCases.map(\.name), until: values.isMenuBarOnly ? "Menu bar only is off" : nil)
     }
 
     static func size(_ values: Preferences.Values) -> Self {
-        Self(.general, "Size", .choice, value: values.pillSize.name, options: PillSize.allCases.map(\.name), isDisabled: values.isMenuBarOnly)
+        Self(.general, "Size", .choice, value: values.pillSize.name, options: PillSize.allCases.map(\.name), until: values.isMenuBarOnly ? "Menu bar only is off" : nil)
     }
 
     static func profile(_ profile: Profile, of all: [Profile]) -> Self { Self(.profiles, "Character", .profile, value: profile.name, options: all.map(\.name)) }
@@ -104,7 +104,7 @@ extension PhoneSetting {
 
     static func fastOrSmart(_ connection: Connection?) -> Self {
         Self(.ai, "Fast or smart", note: "Moves to Smart by itself after two failed tries", .choice, value: name(of: connection?.isSmart ?? false, in: thinking),
-            options: thinking.map(\.1), isDisabled: connection == nil)
+            options: thinking.map(\.1), until: connection == nil ? "an AI is connected" : nil)
     }
 
     static func usedToday(_ tokens: Int) -> Self { Self(.ai, "Used today", .info, value: Self.tokens(tokens)) }
@@ -152,7 +152,7 @@ extension PhoneSetting {
     }
 
     static func coverShows(_ values: Preferences.Values) -> Self {
-        Self(.remote, "Cover shows", .choice, value: values.coverLook.rawValue, options: Cover.Look.allCases.map(\.rawValue), isDisabled: !values.hasCover)
+        Self(.remote, "Cover shows", .choice, value: values.coverLook.rawValue, options: Cover.Look.allCases.map(\.rawValue), until: values.hasCover ? nil : "Cover is on")
     }
 
     static func macPassword(isSaved: Bool) -> Self {
@@ -186,7 +186,7 @@ struct SettingRow {
 
     var told: OwnSetting? {
         guard let pane = SettingsPane(rawValue: shown.pane) else { return nil }
-        return OwnSetting(pane, shown.label, shown.value, note: shown.note ?? "", isFixed: shown.isDisabled)
+        return OwnSetting(pane, shown.label, shown.value, note: shown.note ?? "", until: shown.until)
     }
 }
 

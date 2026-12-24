@@ -11,10 +11,11 @@ public struct PhoneSetting: Codable, Equatable, Sendable {
     public var action: String?
     public var group: String?
     public var isAtMacOnly: Bool, isDisabled: Bool
+    public var until: String?
 
-    public init(_ pane: SettingsPane, _ label: String, note: String? = nil, _ kind: Kind, value: String, options: [String]? = nil, action: String? = nil, group: String? = nil, isAtMacOnly: Bool = false, isDisabled: Bool = false) {
+    public init(_ pane: SettingsPane, _ label: String, note: String? = nil, _ kind: Kind, value: String, options: [String]? = nil, action: String? = nil, group: String? = nil, isAtMacOnly: Bool = false, until: String? = nil) {
         (self.pane, self.label, self.note, self.kind, self.value, self.options, self.action) = (pane.rawValue, label, note, kind, value, options, action)
-        (self.group, self.isAtMacOnly, self.isDisabled) = (group, isAtMacOnly, isDisabled)
+        (self.group, self.isAtMacOnly, self.isDisabled, self.until) = (group, isAtMacOnly, until != nil, until)
     }
 
     public var id: String { [pane, group, label].compactMap { $0 }.joined(separator: "/") }

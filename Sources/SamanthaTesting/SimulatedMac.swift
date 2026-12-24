@@ -69,10 +69,10 @@ public actor SimulatedMac: Hands {
         var pane = SettingsPane.general
         public var values = Dictionary(uniqueKeysWithValues: panes.flatMap(\.controls).map { ($0.label, $0.start) })
         public var changed: [String] = [], approved: [String] = []
-        public var settings: [OwnSetting] { Self.panes.flatMap { pane, controls in controls.map { OwnSetting(pane, $0.label, values[$0.label] ?? "", isFixed: isGreyedOut($0)) } } }
+        public var settings: [OwnSetting] { Self.panes.flatMap { pane, controls in controls.map { OwnSetting(pane, $0.label, values[$0.label] ?? "", until: holder(of: $0)) } } }
 
-        private func isGreyedOut(_ control: Control) -> Bool { control.needs.map { values[$0.other] != $0.value } ?? false }
-        func shown(in pane: SettingsPane) -> [(control: Control, isEnabled: Bool)] { Self.panes.filter { $0.pane == pane }.flatMap(\.controls).map { ($0, !isGreyedOut($0)) } }
+        private func holder(of control: Control) -> String? { control.needs.flatMap { values[$0.other] == $0.value ? nil : "\($0.other) is \($0.value.lowercased())" } }
+        func shown(in pane: SettingsPane) -> [(control: Control, isEnabled: Bool)] { Self.panes.filter { $0.pane == pane }.flatMap(\.controls).map { ($0, holder(of: $0) == nil) } }
 
         var touched: [String: String] { values.filter { label, _ in (changed + approved).contains(label) } }
 

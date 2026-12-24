@@ -8,10 +8,10 @@ public enum SettingsPane: String, CaseIterable, Sendable {
 }
 
 public struct OwnSetting: Equatable, Sendable {
-    public let pane: SettingsPane, label: String, value: String, note: String, isFixed: Bool
+    public let pane: SettingsPane, label: String, value: String, note: String, until: String?
 
-    public init(_ pane: SettingsPane, _ label: String, _ value: String, note: String = "", isFixed: Bool = false) {
-        (self.pane, self.label, self.value, self.note, self.isFixed) = (pane, label, value, note, isFixed)
+    public init(_ pane: SettingsPane, _ label: String, _ value: String, note: String = "", until: String? = nil) {
+        (self.pane, self.label, self.value, self.note, self.until) = (pane, label, value, note, until)
     }
 
     public static func list(_ settings: [OwnSetting]) -> String {
@@ -22,7 +22,7 @@ public struct OwnSetting: Equatable, Sendable {
     }
 
     private var line: String {
-        let now = [value, isFixed ? "can't be changed now" : ""].filter { !$0.isEmpty }.joined(separator: ", ")
+        let now = [value, until.map { "can't be changed until \($0)" } ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")
         return "- " + [now.isEmpty ? label : "\(label): \(now)", note].filter { !$0.isEmpty }.joined(separator: ". ").replacing(/\s+/, with: " ")
     }
 }

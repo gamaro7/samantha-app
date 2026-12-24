@@ -78,9 +78,29 @@ enum OwnWindowBench {
             return (outcome, found.line, try await shown(control.label, request).line)
         }
         let all = SimulatedMac.Own.panes.flatMap { pane, controls in controls.filter { !left.contains($0.label) }.map { (pane, $0) } }
-        guard let bar = all.first(where: { $0.1.label == "Menu bar only" }) else { throw BenchError("Menu bar only is gone") }
-        _ = try await change(bar.1, in: bar.0, saying: "Turn off Menu bar only")
-        var failed = 0
+        func setting(_ label: String) throws -> (pane: SettingsPane, control: SimulatedMac.Own.Control) {
+            guard let found = all.first(where: { $0.1.label == label }) else { throw BenchError("\(label) is gone") }
+            return found
+        }
+        func staysGreyedOut(_ label: String) async throws -> Bool {
+            let (pane, control) = try setting(label), tried = try await change(control, in: pane, saying: control.asked), told = "\(tried.outcome)"
+            return report("\(label), greyed out", tried.before == tried.after && tried.after.contains("greyed out") && !tried.outcome.isDone && told.contains("greyed out"), "\(tried.after): \(told)")
+        }
+        func opensItsList(_ label: String) async throws -> Bool {
+            let (pane, control) = try setting(label), last = control.options.last ?? "", request = UserRequest("Set \(label) to \(last)")
+            _ = await computer.perform(Action.settings(pane), for: request)
+            try await Task.sleep(for: .milliseconds(400))
+            let number = try await shown(label, request).number, opened = await computer.perform(.press(control: number), for: request)
+            let chosen = await computer.perform(.select(control: number, option: last), for: request)
+            try await Task.sleep(for: .milliseconds(400))
+            let after = try await shown(label, request).line
+            var isTold = false
+            if case .text(Snapshot.openedList(control.options, number: number)) = opened { isTold = true }
+            return report("\(label), opened by a press", isTold && chosen.isDone && after.contains(last), "\(after)\(isTold ? "" : ", told \(opened)")\(chosen.isDone ? "" : ", \(chosen)")")
+        }
+        var failed = try await staysGreyedOut("Position") ? 0 : 1
+        let bar = try setting("Menu bar only")
+        _ = try await change(bar.control, in: bar.pane, saying: "Turn off Menu bar only")
         for (pane, control) in all.filter({ !$0.1.isSwitch }) + all.filter(\.1.isSwitch).reversed() {
             do {
                 let other = try await change(control, in: pane, saying: "Summarize this page"), own = try await change(control, in: pane, saying: control.asked)
@@ -99,7 +119,9 @@ enum OwnWindowBench {
                 report("\(pane.rawValue), \(control.label)", false, "\(error)")
             }
         }
-        report("her real settings", failed == 0, "\(all.count - failed) of \(all.count)")
+        if try await !staysGreyedOut("Show the work") { failed += 1 }
+        if try await !opensItsList("Stay awake for") { failed += 1 }
+        report("her real settings", failed == 0, "\(all.count) settings, \(failed) failed")
         return failed
     }
 
