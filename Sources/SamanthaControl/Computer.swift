@@ -958,7 +958,7 @@ public actor Computer: Hands {
             sent = (request.words.id, earlier.union([aim.context.conversation]))
         }
         guard let box, await Self.empties(box.element, box.node, within: .milliseconds(sends ? 1_500 : 600)) else {
-            if told == nil, let greyedOut { throw greyedOut }
+            if told == nil, aim.action.typedText == nil, let greyedOut { throw greyedOut }
             return told
         }
         went = Typing(request: request.words.id, box: box.element, text: box.node.value ?? "")
