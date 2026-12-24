@@ -67,6 +67,13 @@ import Testing
 }
 
 @Suite struct EchoCheckTests {
+    @Test func theEndOfWhatSheSaidIsTold() {
+        #expect(EchoCheck.isEnd(heard: "Small town.", of: "It is a long story about a small town."))
+        #expect(EchoCheck.isEnd(heard: "town", of: "It is a long story about a small town."))
+        for other in ["a small", "small towns", "", "it"] { #expect(!EchoCheck.isEnd(heard: other, of: "It is a long story about a small town."), "\(other)") }
+        #expect(!EchoCheck.isEnd(heard: "town", of: ""))
+    }
+
     let speech = "I'd go with the blue one, because it matches the sofa. Shall I stop there?"
 
     @Test func recognisesHerOwnWords() {

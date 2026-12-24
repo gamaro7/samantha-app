@@ -183,6 +183,7 @@ public actor Session {
     private var quietSince: ContinuousClock.Instant?
     private var turn: (at: ContinuousClock.Instant, was: String)?
     private var isOverheard = false
+    private var lastSpoken = ""
     private var isFollowingHer = false
     private var ignoredAt: ContinuousClock.Instant?
     private var began = ""
@@ -418,15 +419,17 @@ public actor Session {
             status.heard = LiveText()
             return await hold(false)
         }
-        if let reply {
-            let said = reply.spoken, words = Words.normalized(text)
-            let mayAnswer = said.contains("?") && words.count <= 4
-            if !mayAnswer, EchoCheck.isEcho(heard: text, of: said) || Self.nods.contains(words.joined(separator: " ")) {
-                status.heard = LiveText()
-                return await hold(false)
-            }
-            await useCalledProfile(text)
+        let isReplying = reply != nil, words = Words.normalized(text)
+        let said = reply?.spoken ?? (place == .mac && isOverheard ? lastSpoken : "")
+        let mayAnswer = said.contains("?") && words.count <= 4
+        let isEcho = EchoCheck.isEcho(heard: text, of: said)
+        let isUnmeant = isReplying ? isEcho || Self.nods.contains(words.joined(separator: " "))
+            : (isEcho || EchoCheck.isEnd(heard: text, of: said)) && SpokenControl.parse(text, active: status.profile, all: profiles) == nil
+        if !mayAnswer, isUnmeant {
+            status.heard = LiveText()
+            return isReplying ? await hold(false) : await rest()
         }
+        if isReplying { await useCalledProfile(text) }
 
         guard let request = caller(text)?.request ?? Optional(text), !Words.normalized(request).isEmpty else {
             if reply != nil { await endReply() }
@@ -1409,6 +1412,7 @@ public actor Session {
 
     private func completeReply() async {
         wasHers()
+        lastSpoken = reply?.spoken ?? ""
         remember()
         let parting = work?.steps.isEmpty == true && !hasAsked ? work?.parting : nil
         (reply, work, status.isWorking) = (nil, nil, false)
@@ -1421,6 +1425,7 @@ public actor Session {
         guard reply != nil else { return }
         asking?.cancel()
         wasHers()
+        lastSpoken = reply?.spoken ?? ""
         if isOver { remember() }
         if isTalking { quietSince = clock.now() }
         (reply, work, ready, isHeld, isVoiceDone, questionsAloud, readingQuestion) = (nil, nil, nil, false, true, [], nil)

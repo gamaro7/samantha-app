@@ -619,6 +619,34 @@ private struct Stage {
         await stage.state(.listening)
     }
 
+    @Test func herLastWordsHeardAfterHerVoiceEndedAreNotTheUsers() async {
+        let story = "It is a long story about a small town.", choice = "Would you like the red one or the blue one?"
+        for (said, heard, isLate, isAsked) in [
+            (story, "a story about a small town", false, false), (story, "small town", false, false), (story, "Town.", false, false),
+            (story, "What was the town called?", false, true), (story, "a story about a small town", true, true), (story, "Town.", true, true),
+            (choice, "The blue one.", false, true),
+        ] {
+            let time = HandClock(), stage = Stage([#"say "\#(said)""#, #"say "Alba.""#], clock: time.timekeeper)
+            await stage.hear("Hey Samantha, tell me a story.")
+            await stage.until("a sentence") { await stage.mouth.said.count == 1 }
+            await stage.session.voice(.began(said))
+            await stage.session.voice(.finished(count: 1))
+            await stage.state(.listening)
+            if isLate { time.advance(.seconds(1)) }
+            await stage.hear(heard)
+            if isAsked { await stage.until("“\(heard)” after “\(said)” to be taken") { await stage.script.asked.count == 2 } }
+            #expect(await stage.script.asked.count == (isAsked ? 2 : 1), "“\(heard)” after “\(said)”")
+        }
+        let stage = Stage([#"say "Ask me anything, or say go to sleep.""#])
+        await stage.hear("Hey Samantha, what now?")
+        await stage.until("a sentence") { await stage.mouth.said.count == 1 }
+        await stage.session.voice(.began("Ask me anything, or say go to sleep."))
+        await stage.session.voice(.finished(count: 1))
+        await stage.state(.listening)
+        await stage.hear("Go to sleep.")
+        await stage.state(.asleep)
+    }
+
     @Test func aQuestionCutInTwoIsJoined() async {
         let stage = Stage([#"say "Of what?""#, #"say "Canberra.""#], delay: unhurried)
         await stage.hear("Hey Samantha, what's the capital")

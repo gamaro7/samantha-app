@@ -1,4 +1,9 @@
 public enum EchoCheck {
+    public static func isEnd(heard: String, of speech: String) -> Bool {
+        let heard = Words.normalized(heard)
+        return !heard.isEmpty && Words.normalized(speech).suffix(heard.count) == heard[...]
+    }
+
     public static func isEcho(heard: String, of speech: String) -> Bool {
         let heard = Words.normalized(heard), speech = Words.normalized(speech)
         guard heard.count >= 3, !speech.isEmpty else { return false }
