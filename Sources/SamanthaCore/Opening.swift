@@ -40,7 +40,7 @@ public enum Opening: Equatable, Sendable {
         let folders = ["downloads", "documents", "desktop", "pictures", "movies", "music", "public", "library"], word = Words.normalized(wanted)
         if let app = NamedApp.match(wanted, in: apps) { self = .app(app) } else if word == ["home"] { self = .folder(home) } else if
             word.count == 1, folders.contains(word[0]) { self = .folder(home.appending(path: word[0].capitalized, directoryHint: .isDirectory)) } else if
-            let site = Website.address(named: wanted) { self = .website(site) } else { return nil }
+            let site = Website.address(named: wanted) { self = .website(site) } else if let app = NamedApp.soundalike(wanted, in: apps) { self = .app(app) } else { return nil }
     }
 
     private static let documents: Set<String> = [

@@ -1333,6 +1333,16 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect(gate.decide(.press(control: 1), context(.user, "click compose", app: "Mail", on: button("Compose"))) == refused)
     }
 
+    @Test func anAppFoundByItsSoundIsJudgedByItsOwnName() {
+        var c = context(.ai, "Open Ghostie")
+        c.opening = Opening("Ghostie", apps: ["Ghostty", "Notes"], home: URL(filePath: "/tmp/home"))
+        for (only, decision) in [("Ghostty", Decision.allow), ("Notes", .refuse("Settings only let me work in Notes")), ("Ghostie", .refuse("Settings only let me work in Ghostie"))] {
+            var rules = ControlRules()
+            rules.onlyApp = only
+            #expect(SafetyGate(rules).decide(.open("Ghostie"), c) == decision, "\(only)")
+        }
+    }
+
     @Test func askingEveryTime() {
         var rules = ControlRules()
         rules.asksEveryTime = true

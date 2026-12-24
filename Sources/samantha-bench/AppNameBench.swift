@@ -19,12 +19,12 @@ enum AppNameBench {
         let names = heard.map { (app: $0.app, name: name(in: $0.text), text: $0.text) }
         var right = 0, wrong = 0, others = 0
         for one in names {
-            let found = one.name.flatMap { NamedApp.match($0, in: apps) }
+            let found = one.name.flatMap { app($0, among: apps) }
             if found == one.app { right += 1 } else {
                 if found != nil { wrong += 1 }
                 print("  \(one.app): heard “\(one.text)”, \(found.map { "opens \($0)" } ?? "nothing opens")")
             }
-            if let other = one.name.flatMap({ NamedApp.match($0, in: apps.filter { $0 != one.app }) }) {
+            if let other = one.name.flatMap({ app($0, among: apps.filter { $0 != one.app }) }) {
                 others += 1
                 print("  without \(one.app): “\(one.text)” opens \(other)")
             }
@@ -34,6 +34,10 @@ enum AppNameBench {
 
     private static func name(in text: String) -> String? {
         if case .open(let name)? = InstantCommand.parse(text) { name } else { nil }
+    }
+
+    private static func app(_ name: String, among apps: [String]) -> String? {
+        if case .app(let app)? = Opening(name, apps: apps, home: .homeDirectory) { app } else { nil }
     }
 
     private static func listen(_ options: Options) async throws -> [Heard] {

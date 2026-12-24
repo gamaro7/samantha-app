@@ -22,6 +22,7 @@
 | `interrupt` | 19 of 20, quiet in 300 ms typical, 500 ms slow | 20 of 20. Quiet in 187 and 283 ms in `7733d22` | 2026-12-18, `09b9b26` | Pass |
 | `commands`, 100 spoken commands | 95 | 96 | 2026-12-18, `7733d22` | Pass |
 | `commands --voices fresh`, `mac` | 95 | 91, 94 | 2026-12-18, `7733d22` | Miss |
+| `appnames`, 77 apps, "Open …" in 3 voices each: usual, `mac`, `fresh`, `accents` | No other app opens | The right app 195, 196, 188 and 105 of 231. Another app 0, 1, 0, 0: "Open the code." for Xcode opens Visual Studio Code. The same with the app not installed | 2026-12-24 | Miss for that sentence |
 | `wake`, 100 per profile, 3 runs | 95 each | 100, 100, 100 in every run | 2026-12-21, `b8daaac` | Pass |
 | `wake --voices fresh`, `mac`, 3 runs: Samantha, Jarvis, Alfred | 95% | 100, 98, 100 of 100. 60, **51**, 57 of 60. The same in every run | 2026-12-21, `b8daaac` | Miss for Jarvis |
 | `wake --voices accents`, 3 runs | 95 each | 62 to 66, 55 to 59, 66 to 68 | 2026-12-21, `b8daaac` | Miss |
@@ -431,6 +432,18 @@ All 9 rounds passed. The helper runs sandboxed, with network client access, and 
 
 ## 3. Comparisons that set defaults
 
+**Finding an app by the sound of its name,** 2026-12-24, `appnames`: 77 app names, "Open …", each in 3 voices, one of the three with noise 20 dB quieter. Parakeet often writes another word that sounds the same, like "Ghostie" for Ghostty. The rules were chosen on the usual and `mac` voices, and the other two sets only checked the chosen one. The last column says "Open the …" with each of 9,894 common English words, on a Mac with 341 apps, and counts the words that open an app only by their sound.
+
+| Right app, of 231 | Usual | `mac` | `fresh` | `accents` | Common words that open an app |
+|---|---|---|---|---|---|
+| Only the name itself | 183 | 190 | 178 | 101 | |
+| The same sound, with fewer than a third of the letters different | 196 | 196, and Word for Warp 3 times | | | 20, like "water" for Weather |
+| **The same, and a name under 8 letters starts with the same five** | 195 | 196 | 188 | 105 | 0 |
+| The third rule, or one sound off in names of 8 letters or more | 198 | 201 | | | 34, like "contracts" for Contacts |
+| The third rule, and a list of two misheard names, "fast time" and "Exode" | 201 | 196 | | | 0 |
+
+The third rule was chosen. It is the simplest that opens no wrong app, and the two misheard names on the list came only from Kokoro's voices. An app's own name, a folder and a website come first, and when two apps sound the same, none opens. Writing in an app or arranging it needs its own name.
+
 **How a window shows on her background,** 2026-12-23, one display of 1728 × 1117 points at 120 Hz, a page in Chrome and a film in QuickTime Player, `face --runs 3`. The real window with her background right behind it, at one size in the middle, and moved and resized only while the whole screen is her colour: 3 of 3 rounds, 1,645 frames with nothing but her colour around the window, all 71 frames in her colour while a window was resized, 0.13 to 0.15 s between two windows without the fades, and both windows back at their own size and place. Windows that can't take the size, `face --others`: Calculator, System Settings and a page, 3 rounds each, 9 of 9 in the middle and back at their own size and place. Another app's window that came forward was behind hers again after 0.14 to 0.18 s. A live copy of the window also worked, 67 to 69 new pictures a second and 16 ms late, but the real one needs no copying.
 
 **A film in full screen,** 2026-12-23, `face --film` with a film in QuickTime Player and a page in Chrome, 3 rounds each:
@@ -658,6 +671,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `interrupt`, `switch`, `shortcut`, `goodbyes`, `queue` | |
 | `idle [--room near\|talk]` | LibriSpeech for `talk` |
 | `commands [--voices usual\|fresh\|mac]` | |
+| `appnames [--voices usual\|fresh\|mac\|accents\|more-accents] [--times 3] [--save FILE] [--texts FILE]`: says "Open …" with 77 app names and counts the right app, another app, and another app when the right one isn't installed. `--save` keeps what was heard, and `--texts` counts a kept file again without listening | |
 | `wake [--voices usual\|fresh\|mac\|accents\|more-accents] [--room near\|far\|talk\|chat] [--below 10] [--names usual\|invented] [--calls 100] [--save FILE] [--texts FILE]` | LibriSpeech for `talk` |
 | `falsewakes [--hours 8] [--names usual\|invented] [--room near\|talk] [--save FILE] [--texts FILE]` | LibriSpeech |
 | `downloads [--all]`: `--all` fetches every model, about 920 MB | Network |
