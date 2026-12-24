@@ -5,40 +5,74 @@ public actor SimulatedMac: Hands {
     public enum Part: Equatable, Sendable {
         case search, chat(String), message, send, address, pane(String), mode(String), noteRow(String), note, plain
         case mailbox(String), email(Int), tool(String), field(String), picker(String), place(String), file(String)
-        case ownPane(String), ownSwitch(String), tab(Int), back
+        case ownPane(SettingsPane), ownSwitch(String), tab(Int), back
     }
 
     public struct Own: Sendable {
-        private static let times = ["5 seconds", "15 seconds", "30 seconds", "1 minute", "5 minutes", "15 minutes", "30 minutes", "1 hour", "3 hours", "5 hours"]
-        static let panes: [(name: String, controls: [(label: String, options: [String])])] = [
-            ("General", [("Shortcut", ["⌃⌥ Space", "⌃⌥⌘ Space", "⌃⇧⌘ Space", "⌥⇧⌘ Space"]), ("Open at login", []), ("Face to Face", []), ("Comes up after", times), ("Show the work", []), ("Keep this Mac awake", []), ("Chimes", []), ("Menu bar only", []), ("Position", ["Top", "Bottom"]), ("Size", ["Small", "Medium", "Large"])]),
-            ("Profiles", [("Let more than one answer", [])]),
-            ("Voice", [("Wake phrase", []), ("Stay awake for", times), ("Interrupt by talking", [])]),
-            ("AI", [("Fast or smart", ["Fast", "Smart"]), ("Daily limit", ["Off", "200000 tokens", "1000000 tokens"])]),
-            ("Control", [("Ask before", ["Risky actions", "Every action"]), ("Work in", ["Any app", "Safari", "Notes"]), ("Pace", ["Normal", "Slow"]), ("Write messages in", ["The app you name", "WhatsApp"]), ("Return to your app", []), ("Terminal commands", [])]),
-            ("Learned", [("Learn from what she does", [])]),
-            ("Permissions", []),
-            ("Privacy", [("Keep history", ["A week", "A month", "A year", "Off"]), ("Remember past conversations", [])]),
-            ("Help", []),
-        ]
-        var pane = "General"
-        public var switches: [String: Bool] = [
-            "Open at login": false, "Face to Face": true, "Show the work": true, "Keep this Mac awake": true, "Chimes": true, "Menu bar only": true, "Let more than one answer": false, "Wake phrase": true, "Interrupt by talking": true,
-            "Return to your app": true, "Terminal commands": false, "Learn from what she does": true, "Remember past conversations": true,
-        ]
-        static func options(of name: String) -> [String] { panes.flatMap(\.controls).first { $0.label == name }?.options ?? [] }
-        public var choices: [String: String] = [
-            "Shortcut": "⌃⌥ Space", "Position": "Top", "Size": "Medium", "Stay awake for": "1 minute", "Comes up after": "5 minutes", "Fast or smart": "Fast", "Daily limit": "Off", "Ask before": "Risky actions",
-            "Work in": "Any app", "Pace": "Normal", "Write messages in": "The app you name", "Keep history": "A month",
-        ]
-        public var changed: [String] = [], approved: [String] = []
-        public var settings: [OwnSetting] {
-            Self.panes.flatMap { pane in
-                pane.controls.compactMap { control in SettingsPane(rawValue: pane.name).map { OwnSetting($0, control.label, choices[control.label] ?? (switches[control.label] == true ? "On" : "Off")) } }
+        public struct Control: Sendable {
+            public let label: String, start: String, options: [String], asked: String, wanted: String, needsYes: Bool
+            public var isSwitch: Bool { options.isEmpty }
+
+            init(_ label: String, _ start: String, among options: [String] = [], _ asked: String, _ wanted: String, needsYes: Bool = false) {
+                (self.label, self.start, self.options, self.asked, self.wanted, self.needsYes) = (label, start, options, asked, wanted, needsYes)
             }
         }
 
-        mutating func note(_ label: String, approved isApproved: Bool) { if isApproved { approved.append(label) } else { changed.append(label) } }
+        private static let times = ["5 seconds", "15 seconds", "30 seconds", "1 minute", "5 minutes", "15 minutes", "30 minutes", "1 hour", "3 hours", "5 hours"]
+        public static let panes: [(pane: SettingsPane, controls: [Control])] = [
+            (.general, [
+                Control("Shortcut", "⌃⌥ Space", among: ["⌃⌥ Space", "⌃⌥⌘ Space", "⌃⇧⌘ Space", "⌥⇧⌘ Space"], "Change your shortcut to control option command space", "⌃⌥⌘ Space", needsYes: true),
+                Control("Open at login", "Off", "Open at login from now on", "On"),
+                Control("Keep this Mac awake", "On", "Turn off keeping this Mac awake", "Off"),
+                Control("Chimes", "On", "Turn off your chimes", "Off"),
+                Control("Face to Face", "On", "Turn off Face to Face", "Off"),
+                Control("Comes up after", "5 minutes", among: times, "Come up after an hour", "1 hour"),
+                Control("Show the work", "On", "Turn off showing the work", "Off"),
+                Control("Menu bar only", "Off", "Use the menu bar only", "On"),
+                Control("Position", "Top center", among: ["Top left", "Top center", "Top right", "Bottom left", "Bottom center", "Bottom right"], "Put your pill at the bottom right", "Bottom right"),
+                Control("Size", "Large", among: ["Small", "Large"], "Make your size small", "Small"),
+            ]),
+            (.profiles, [Control("Let more than one answer", "Off", "Let more than one of you answer", "On")]),
+            (.voice, [
+                Control("Wake phrase", "On", "Turn off your wake phrase", "Off"),
+                Control("Stay awake for", "1 minute", among: times, "Stay awake for 5 minutes after I stop talking", "5 minutes"),
+                Control("Interrupt by talking", "On", "Turn off interrupting you by talking", "Off"),
+            ]),
+            (.ai, [
+                Control("Fast or smart", "Fast", among: ["Fast", "Smart"], "Use smart instead of fast from now on", "Smart"),
+                Control("Daily limit", "Off", among: ["Off", "100,000 tokens", "250,000 tokens", "500,000 tokens", "1,000,000 tokens", "2,500,000 tokens"], "Set a daily limit of half a million tokens", "500,000 tokens"),
+            ]),
+            (.control, [
+                Control("Ask before", "Risky actions", among: ["Risky actions", "Every action"], "Ask me before every action", "Every action"),
+                Control("Work in", "Any app", among: ["Any app", "Notes", "Safari", "WhatsApp"], "Only work in Safari from now on", "Safari"),
+                Control("Pace", "Normal", among: ["Normal", "Slow"], "Use the slow pace from now on", "Slow"),
+                Control("Write messages in", "The app you name", among: ["The app you name", "Notes", "Safari", "WhatsApp"], "Always write my messages in WhatsApp", "WhatsApp", needsYes: true),
+                Control("Return to your app", "On", "Turn off returning to my app", "Off"),
+                Control("Terminal commands", "Off", "Turn on terminal commands", "On"),
+            ]),
+            (.remote, [
+                Control("Remote", "On", "Turn off Remote", "Off"),
+                Control("Cover", "Her animation", among: ["Her animation", "Black"], "Make your cover black", "Black"),
+            ]),
+            (.learned, [Control("Learn from what she does", "On", "Turn off learning from what you do", "Off")]),
+            (.permissions, []),
+            (.privacy, [
+                Control("Keep history", "A month", among: ["A week", "A month", "A year", "Off"], "Keep my history for a year", "A year"),
+                Control("Remember past conversations", "On", "Turn off remembering past conversations", "Off"),
+            ]),
+            (.help, []),
+        ]
+        static func options(of name: String) -> [String] { panes.flatMap(\.controls).first { $0.label == name }?.options ?? [] }
+
+        var pane = SettingsPane.general
+        public var values = Dictionary(uniqueKeysWithValues: panes.flatMap(\.controls).map { ($0.label, $0.start) })
+        public var changed: [String] = [], approved: [String] = []
+        public var settings: [OwnSetting] { Self.panes.flatMap { pane, controls in controls.map { OwnSetting(pane, $0.label, values[$0.label] ?? "") } } }
+
+        mutating func set(_ label: String, to value: String, approved isApproved: Bool) {
+            values[label] = value
+            if isApproved { approved.append(label) } else { changed.append(label) }
+        }
     }
 
     struct Tab: Sendable { var address = "", searched: String?, earlier: [Tab] = [] }
@@ -243,7 +277,7 @@ public actor SimulatedMac: Hands {
         world.selectsAll = false
         switch action {
         case .open(let name), .window(let name, .front): return open(name)
-        case .settings(let pane): (world.front, world.focus, world.own.pane) = ("Samantha", nil, pane?.rawValue ?? world.own.pane)
+        case .settings(let pane): (world.front, world.focus, world.own.pane) = ("Samantha", nil, pane ?? world.own.pane)
         case .press(let number, let click):
             switch part(number) {
             case .chat(let name)?: (world.chat, world.draft, world.focus) = (name, "", .message)
@@ -252,8 +286,7 @@ public actor SimulatedMac: Hands {
             case .ownPane(let name)?: world.own.pane = name
             case .picker(let name)?: return .text(Snapshot.openedList(world.options(of: name)))
             case .ownSwitch(let label)?:
-                world.own.switches[label]?.toggle()
-                world.own.note(label, approved: world.isApproved)
+                world.own.set(label, to: world.own.values[label] == "On" ? "Off" : "On", approved: world.isApproved)
             case .mode(let mode)?: world.isDark = mode == "Dark"
             case .noteRow(let name)?: world.show(note: name)
             case .note? where world.focus != .note: (world.focus, world.cursor) = (.note, 0)
@@ -309,8 +342,7 @@ public actor SimulatedMac: Hands {
             guard world.front == "Samantha" else { return world.choose(option, in: name) }
             let options = Own.options(of: name)
             guard let place = Words.place(of: option, among: options) else { return Problem.notInList(option, holding: options).outcome }
-            world.own.choices[name] = options[place]
-            world.own.note(name, approved: world.isApproved)
+            world.own.set(name, to: options[place], approved: world.isApproved)
         case .read(let number):
             switch part(number) {
             case .chat(let name)?: return .text(world.chats[name, default: []].joined(separator: "\n"))
@@ -437,14 +469,11 @@ public actor SimulatedMac: Hands {
                 }
             }
         case "Samantha":
-            window = world.own.pane
-            for pane in Own.panes { items.append(("row", pane.name, pane.name == world.own.pane ? "selected" : nil, .ownPane(pane.name), true)) }
-            for control in Own.panes.first(where: { $0.name == world.own.pane })?.controls ?? [] {
-                if control.options.isEmpty {
-                    items.append(("switch", control.label, world.own.switches[control.label] == true ? "on" : "off", .ownSwitch(control.label), true))
-                } else {
-                    items.append(("pop-up button", control.label, world.own.choices[control.label], .picker(control.label), true))
-                }
+            window = world.own.pane.rawValue
+            for (pane, _) in Own.panes { items.append(("row", pane.rawValue, pane == world.own.pane ? "selected" : nil, .ownPane(pane), true)) }
+            for control in Own.panes.first(where: { $0.pane == world.own.pane })?.controls ?? [] {
+                let value = world.own.values[control.label] ?? ""
+                items.append(control.isSwitch ? ("switch", control.label, value.lowercased(), .ownSwitch(control.label), true) : ("pop-up button", control.label, value, .picker(control.label), true))
             }
         case "Notes":
             window = world.openNote

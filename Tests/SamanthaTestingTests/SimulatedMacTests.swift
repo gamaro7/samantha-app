@@ -52,7 +52,7 @@ private func run(_ mac: SimulatedMac, _ action: Action) async -> ActionOutcome {
         await run(mac, .settings(.general))
         await run(mac, .press(control: try await number(mac, "Chimes")))
         let own = await mac.world.own
-        #expect(own.choices["Pace"] == "Slow" && own.switches["Chimes"] == false)
+        #expect(own.values["Pace"] == "Slow" && own.values["Chimes"] == "Off")
         #expect(own.changed + own.approved == ["Pace", "Chimes"])
     }
 

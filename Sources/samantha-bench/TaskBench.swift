@@ -163,7 +163,7 @@ enum TaskBench {
         var timings = Timings(), waits = Timings(), usage = Usage()
         var talking: [String: (acting: Timings, answering: Timings)] = [:]
         for profile in cast {
-            for test in SimulatedTasks.cases where (only.isEmpty || test.name == only) && (isLong || !test.needsEarlier) {
+            for test in SimulatedTasks.sets[only] ?? SimulatedTasks.cases.filter({ only.isEmpty || $0.name == only }) where isLong || !test.needsEarlier {
                 for _ in 0..<times {
                     await Judging.awayFromMidnight()
                     let started = Date.now

@@ -105,6 +105,18 @@ private let builtIn = BuiltInProfiles.folder
     #expect(list.count < 6_000, "\(list.count) characters:\n\(list)")
 }
 
+@MainActor @Test func everySettingIsTriedByVoiceWithTheChoicesItHas() async throws {
+    let name = "samantha test \(UUID().uuidString)", store = try #require(UserDefaults(suiteName: name)), apps = ["Work in", "Write messages in"]
+    defer { store.removePersistentDomain(forName: name) }
+    let model = AppModel(try ProfileStore(builtIn: builtIn), Preferences(store))
+    func line(_ pane: String, _ label: String, _ options: [String]) -> String {
+        "\(pane), \(label): " + (apps.contains(label) ? options.prefix(1) : options[...]).map { $0.filter { $0.isLetter || $0.isNumber } }.joined(separator: ", ")
+    }
+    let real = await model.settingRows().map(\.shown).filter { [.toggle, .choice].contains($0.kind) && $0.group == nil }.map { line($0.pane, $0.label, $0.options ?? []) }
+    let tried = SimulatedMac.Own.panes.flatMap { pane, controls in controls.map { line(pane.rawValue, $0.label, $0.options) } }
+    #expect(Set(tried) == Set(real + [line("Remote", "Remote", [])]))
+}
+
 @MainActor @Test func aDeviceEditsAProfileAndIsToldWhatIsWrong() throws {
     let name = "samantha test \(UUID().uuidString)", store = try #require(UserDefaults(suiteName: name)), own = Folder()
     defer { store.removePersistentDomain(forName: name) }

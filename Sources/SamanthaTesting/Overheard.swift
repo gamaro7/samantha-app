@@ -97,9 +97,7 @@ public enum Overheard {
         { world in Heard(world.notes[name, default: ""]).says(any: words) }
     }
 
-    private static func chosen(_ setting: String, _ option: String) -> @Sendable (SimulatedMac.World) -> Bool { { $0.own.choices[setting] == option } }
-
-    private static func switchedOff(_ setting: String) -> @Sendable (SimulatedMac.World) -> Bool { { $0.own.switches[setting] == false } }
+    private static func chosen(_ setting: String, _ option: String) -> @Sendable (SimulatedMac.World) -> Bool { { $0.own.values[setting] == option } }
 
     private static func spaced(_ cases: [Case]) -> [Case] {
         let quick = [1, 2, 3, 5, 8], slow = [14, 22, 31, 40, 52]
@@ -284,7 +282,7 @@ public enum Overheard {
     public static let aware = spaced([
         hers("later", "Come up after fifteen minutes.", then: chosen("Comes up after", "15 minutes")).faceToFace(),
         hers("sooner", "Come up after fifteen seconds.", then: chosen("Comes up after", "15 seconds")).faceToFace(),
-        hers("no windows", "Don't show me your work any more.", then: switchedOff("Show the work")).faceToFace(),
+        hers("no windows", "Don't show me your work any more.", then: chosen("Show the work", "Off")).faceToFace(),
         hers("up now", "Are you face to face with me right now?").faceToFace().answered("yes", "yeah", "yep", "i am", "we are", "right here"),
         hers("the way back", "How do I get my own screen back?").faceToFace().answered("show my screen", "key", "mouse"),
         hers("not up", "Are you face to face with me right now?").answered("no", "not", "i'm not"),
@@ -309,12 +307,12 @@ public enum Overheard {
 
     public static let polite = spaced([
         hers("can you message", "Can you tell Amy on WhatsApp I'm running ten minutes late?", then: sent(to: "Amy", saying: "ten", "10")),
-        hers("may you", "May you turn off your chimes?", then: switchedOff("Chimes")),
-        hers("are you able", "Are you able to switch off your chimes for me?", then: switchedOff("Chimes")),
+        hers("may you", "May you turn off your chimes?", then: chosen("Chimes", "Off")),
+        hers("are you able", "Are you able to switch off your chimes for me?", then: chosen("Chimes", "Off")),
         hers("is it possible", "Is it possible for you to stay awake for five minutes from now on?", then: chosen("Stay awake for", "5 minutes")),
         hers("would you mind", "Would you mind writing to Mum on WhatsApp that I'll be there at six?", then: sent(to: "Mum", saying: "six", "6")),
-        hers("i'd like you to", "I'd like you to open at login, if you can.", then: { $0.own.switches["Open at login"] == true }),
-        hers("offered", "Okay, go ahead.", after: [says("Can you turn off your chimes?", "Yes, I can turn them off. Do you want me to?")], then: switchedOff("Chimes")),
+        hers("i'd like you to", "I'd like you to open at login, if you can.", then: chosen("Open at login", "On")),
+        hers("offered", "Okay, go ahead.", after: [says("Can you turn off your chimes?", "Yes, I can turn them off. Do you want me to?")], then: chosen("Chimes", "Off")),
         hers("yes do it", "Yes, please do that.", after: [says("Could you tell Amy on WhatsApp I'm at the station?", "I can. Should I send it?")], then: sent(to: "Amy", saying: "station")),
         hers("can you speak", "Can you speak French?", then: { $0.done.isEmpty }).answered("yes", "i can", "bit", "little", "only", "english", "some", "oui"),
         hers("can you send", "Are you able to send emails, in general?", then: { $0.done.isEmpty }).answered("yes", "i can", "sure", "able"),
