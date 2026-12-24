@@ -625,6 +625,8 @@ private let builtIn = BuiltInProfiles.folder
         model.problem = .shortcutTaken
         for _ in 0..<2_000 where !model.isPutAway(problem) { try await Task.sleep(for: .milliseconds(20)) }
         #expect(model.isPutAway(problem) && model.floating == nil)
+        for _ in 0..<2_000 where window.panel.isVisible { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(!window.panel.isVisible)
         for pill in [Pill(asking: Self.erase), .typing] {
             window.update(pill)
             try await Task.sleep(for: .milliseconds(400))
