@@ -46,7 +46,9 @@ package enum Permission: String, CaseIterable {
         case .accessibility, .screenRecording:
             guard !wasAsked else { return openSystemSettings() }
             wasAsked = true
-            if self == .accessibility { AccessibilityAccess.ask() } else { ScreenCapture.askForPermission() }
+            guard self == .accessibility else { return ScreenCapture.askForPermission() }
+            AccessibilityAccess.ask()
+            if AccessibilityAccess.isOnlyInSettings { openSystemSettings() }
         }
     }
 

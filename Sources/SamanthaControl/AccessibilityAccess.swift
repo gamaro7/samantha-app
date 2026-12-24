@@ -6,7 +6,8 @@ public enum AccessibilityAccess {
 
     public static func ask() { _ = check(asking: true) }
 
-    public static let name = name(on: ProcessInfo.processInfo.operatingSystemVersion)
+    private static let system = ProcessInfo.processInfo.operatingSystemVersion
+    public static let name = name(on: system), isOnlyInSettings = isOnlyInSettings(on: system)
 
     package static func name(on system: OperatingSystemVersion) -> String {
         switch (system.majorVersion, system.minorVersion) {
@@ -15,6 +16,8 @@ public enum AccessibilityAccess {
         default: "System & App Protection Override"
         }
     }
+
+    package static func isOnlyInSettings(on system: OperatingSystemVersion) -> Bool { (system.majorVersion, system.minorVersion) >= (27, 3) }
 
     private static let everyApp: [String: String] = {
         guard let key = constant("kAXTrustedCheckOptionTargetBundleIdentifier"), let value = constant("kAXTrustedCheckTargetAllApplications") else { return [:] }

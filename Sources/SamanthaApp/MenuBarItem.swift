@@ -122,7 +122,7 @@ package final class MenuBarItem: NSObject, NSMenuDelegate {
         if model.problem?.stopsHer == true {
             _ = add("Try again") { model.press(.retry) }
         } else if let missing = model.missing {
-            _ = add("Allow \(missing.rawValue)…") { missing.ask() }
+            _ = add("Allow \(missing.name)…") { missing.ask() }
         } else {
             _ = add(model.microphone)
         }

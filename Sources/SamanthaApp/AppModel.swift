@@ -827,7 +827,7 @@ package final class AppModel {
     var doing: String {
         let name = status.profile.name
         if problem?.stopsHer == true { return "\(name) couldn’t start" }
-        if let missing { return "\(name) needs \(missing.rawValue)" }
+        if let missing { return "\(name) needs \(missing.name)" }
         if parts == nil { return "\(name) is getting ready" }
         return switch status.state {
         case .asleep: "\(name) is asleep"
@@ -880,7 +880,7 @@ struct GuardedHands: Hands {
     let missing: @Sendable () async -> Permission?
     let face: @Sendable () async -> FaceKeeper?
 
-    private func refusal() async -> String? { await missing().map { "Allow \($0.rawValue) in System Settings first." } }
+    private func refusal() async -> String? { await missing().map { "Allow \($0.name) in System Settings first." } }
 
     func place() async -> String { await computer.place() }
     func settle() async -> String? { await computer.settle() }

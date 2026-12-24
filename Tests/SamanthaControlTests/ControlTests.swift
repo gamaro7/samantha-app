@@ -56,10 +56,12 @@ extension Slider.Landing {
 }
 
 @Test func thePermissionIsNamedAsThisMacOSNamesIt() {
-    func name(_ major: Int, _ minor: Int) -> String { AccessibilityAccess.name(on: OperatingSystemVersion(majorVersion: major, minorVersion: minor, patchVersion: 1)) }
+    func system(_ major: Int, _ minor: Int) -> OperatingSystemVersion { OperatingSystemVersion(majorVersion: major, minorVersion: minor, patchVersion: 1) }
+    func name(_ major: Int, _ minor: Int) -> String { AccessibilityAccess.name(on: system(major, minor)) }
     #expect([name(15, 7), name(26, 5)] == ["Accessibility", "Accessibility"])
     #expect([name(27, 0), name(27, 2)] == ["Device Control and Data Access", "Device Control and Data Access"])
     #expect([name(27, 3), name(27, 4), name(28, 0)] == Array(repeating: "System & App Protection Override", count: 3))
+    #expect([system(27, 3), system(28, 0)].allSatisfy(AccessibilityAccess.isOnlyInSettings) && ![system(14, 8), system(26, 5), system(27, 2)].contains(where: AccessibilityAccess.isOnlyInSettings))
 }
 
 @Suite struct KeyboardTests {
