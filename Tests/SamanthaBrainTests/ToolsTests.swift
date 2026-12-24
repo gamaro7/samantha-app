@@ -103,11 +103,26 @@ import Testing
     }
 
     private func user(_ turn: Tools.Turn) -> (text: String, answers: [Tools.Answer])? {
-        if case .user(let text, let answers) = turn { (text, answers) } else { nil }
+        if case .user(let text, let answers, _) = turn { (text, answers) } else { nil }
     }
 
     private func assistant(_ turn: Tools.Turn) -> (spoken: String, uses: [Tools.Use])? {
         if case .assistant(let spoken, let uses) = turn { (spoken, uses) } else { nil }
+    }
+
+    @Test func thePictureOfThePageSheLeftGoesWithItsOwnTurnToEveryAI() throws {
+        let input = TurnInput(
+            instructions: "fixed", history: [.init(.user, "a", screenshot: .init(jpeg: Data([9]))), .init(.assistant, "key cmd+w")], text: "now",
+            screenshot: .init(jpeg: Data([1])), tools: .mac)
+        func pictures(_ body: [String: Any]) throws -> [String] {
+            try #require(body["messages"] as? [[String: Any]]).filter { $0["role"] as? String == "user" }.map { message in
+                let parts = message["content"] as? [[String: Any]] ?? []
+                return parts.compactMap { ($0["image_url"] as? [String: String])?["url"] ?? ($0["source"] as? [String: String])?["data"] }.joined()
+            }
+        }
+        #expect(try pictures(CompatibleBrain(.deepSeek, key: nil).body(input)) == ["data:image/jpeg;base64,CQ==", "data:image/jpeg;base64,AQ=="])
+        #expect(try pictures(ClaudeBrain(key: nil).body(input)) == ["CQ==", "AQ=="])
+        #expect(Usage(brokenOff: input, after: 0).input > 2_400, "Both pictures count towards the daily limit")
     }
 
     @Test func pastRoundsBecomeToolCallsAndTheirResultsLeaveTheText() throws {
@@ -117,7 +132,7 @@ import Testing
             .init(.user, "Screen\nApp: \"WhatsApp\"\n\nResults\nopen \"WhatsApp\": done\n\nUser said\n\"tell Amy\""),
             .init(.assistant, "press #3"),
         ]
-        let turns = Tools.turns(history, then: "Screen\nx\n\nResults\npress #3: failed. It's off\n\nUser said\n\"tell Amy\"", offering: .mac)
+        let turns = Tools.turns(history + [.init(.user, "Screen\nx\n\nResults\npress #3: failed. It's off\n\nUser said\n\"tell Amy\"")], offering: .mac)
         #expect(turns.count == 5)
         let first = try #require(assistant(turns[1]))
         #expect(first.spoken == "On it." && first.uses.map(\.name) == ["open"] && Tools.json(first.uses[0].input) == #"{"target":"WhatsApp"}"#)
@@ -138,7 +153,7 @@ import Testing
         let paused = "The user used the mouse or keyboard, so you were paused."
         let results = [Snapshot.result(of: #"history 2026-03-04 2026-03-04 "Amy""#, "\n" + found), paused]
         let text = Snapshot.turn("what did I tell Amy", on: "x", results: results)
-        let last = try #require(user(Tools.turns(history, then: text, offering: .mac)[2]))
+        let last = try #require(user(Tools.turns(history + [.init(.user, text)], offering: .mac)[2]))
         #expect(last.answers.map(\.result) == [found])
         #expect(last.text == Snapshot.turn("what did I tell Amy", on: "x", results: [paused]))
     }
@@ -148,20 +163,20 @@ import Testing
         let history: [TurnInput.Message] = [.init(.user, "Screen\nx\n\nUser said\n\"go\""), .init(.assistant, line)]
         #expect(line.count == 120)
         let text = Snapshot.turn("go", on: "x", results: [Snapshot.result(of: line, "done")])
-        #expect(try #require(user(Tools.turns(history, then: text, offering: .mac)[2])).answers.map(\.result) == ["done"])
+        #expect(try #require(user(Tools.turns(history + [.init(.user, text)], offering: .mac)[2])).answers.map(\.result) == ["done"])
     }
 
     @Test func resultsNotFromACallStayInTheText() throws {
         let history: [TurnInput.Message] = [.init(.user, "Screen\nx\n\nUser said\n\"tell Grok\""), .init(.assistant, #"write "Grok" "go""#)]
         let text = "Screen\nx\n\nResults\nGrok answered: All tests pass\n\nUser said\n\"\""
-        let last = try #require(user(Tools.turns(history, then: text, offering: .mac)[2]))
+        let last = try #require(user(Tools.turns(history + [.init(.user, text)], offering: .mac)[2]))
         #expect(last.text == text && last.answers.map(\.result) == ["done"])
     }
 
     @Test func aRefusedCallIsShownWithWhatWentWrong() throws {
         let history: [TurnInput.Message] = [.init(.user, "Screen\nx\n\nUser said\n\"go\""), .init(.assistant, "press {}\nfly {}")]
         let text = "Screen\nx\n\nResults\npress {}: not understood, press needs control\n\nUser said\n\"go\""
-        let turns = Tools.turns(history, then: text, offering: .mac)
+        let turns = Tools.turns(history + [.init(.user, text)], offering: .mac)
         let call = try #require(assistant(turns[1]))
         #expect(call.uses.map(\.name) == ["press"] && call.uses[0].input.isEmpty)
         #expect(try #require(user(turns[2])).answers.map(\.result) == ["not understood, press needs control"])
@@ -170,16 +185,16 @@ import Testing
     @Test func aToolNoLongerOfferedLeavesItsCallOut() throws {
         let history: [TurnInput.Message] = [.init(.user, "Screen\nx\n\nUser said\n\"list files\""), .init(.assistant, "say \"Here.\"\nrun \"ls\"")]
         let text = "Screen\nx\n\nResults\nrun \"ls\": a.txt\n\nUser said\n\"thanks\""
-        let turns = Tools.turns(history, then: text, offering: .mac)
+        let turns = Tools.turns(history + [.init(.user, text)], offering: .mac)
         #expect(try #require(assistant(turns[1])).uses.isEmpty && user(turns[2])?.text == text)
-        #expect(try #require(assistant(Tools.turns(history, then: text, offering: .macAndShell)[1])).uses.map(\.name) == ["run"])
+        #expect(try #require(assistant(Tools.turns(history + [.init(.user, text)], offering: .macAndShell)[1])).uses.map(\.name) == ["run"])
     }
 
     @Test func aFinishedTaskIsAnsweredSoTheNextRequestCanFollow() throws {
         let history: [TurnInput.Message] = [
             .init(.user, "Screen\nx\n\nUser said\n\"text Amy\""), .init(.assistant, "done \"Opened WhatsApp, Pressed Amy\"\nsay \"Sent.\""),
         ]
-        let turns = Tools.turns(history, then: "Screen\nx\n\nUser said\n\"thanks\"", offering: .mac)
+        let turns = Tools.turns(history + [.init(.user, "Screen\nx\n\nUser said\n\"thanks\"")], offering: .mac)
         let done = try #require(assistant(turns[1]))
         #expect(done.spoken == "Sent." && done.uses.map(\.name) == ["done"])
         #expect(try #require(user(turns[2])).answers == [.init(id: done.uses[0].id, result: "done")])

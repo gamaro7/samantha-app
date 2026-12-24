@@ -126,7 +126,8 @@ private struct Stage {
         private var unsettled: [String?] = []
         func willSettle(_ notes: [String?]) { unsettled = notes }
         func settle() -> String? { unsettled.isEmpty ? nil : unsettled.removeFirst() }
-        private var isChanging = false, isRewording = false, isFocusing = false
+        private var isChanging = false, isRewording = false, isFocusing = false, windows: [String] = []
+        func willShow(_ windows: [String]) { self.windows = windows }
         func changeScreenEachStep() { isChanging = true }
         func changeOnlyTheTextEachStep() { isRewording = true }
         func moveTheFocusEachStep() { isFocusing = true }
@@ -150,6 +151,7 @@ private struct Stage {
             lines.append(action.line)
             if isChanging { screen.controls.append(.init(screen.controls.count + 1, "text", "Step \(lines.count)")) }
             if isRewording { screen.textDigest = lines.count }
+            if !windows.isEmpty { screen.window = windows.removeFirst() }
             if isFocusing { screen.focused = action.control ?? (screen.focused ?? 0) + 1 }
             requests.append(request)
             do { try await Task.sleep(for: time) } catch {
@@ -1861,6 +1863,16 @@ private struct Stage {
         await stage.until("the end") { await stage.script.asked.count == 2 }
         #expect(await stage.hands.lines.isEmpty)
         #expect(await stage.script.asked[1].text.contains("press the button: not understood"))
+    }
+
+    @Test func thePageSheJustLeftIsStillInThePictureForOneStep() async {
+        let stage = Stage(["press #1", "press #2", "press #1", "press #2", #"done "Rain, eight degrees.""#])
+        await stage.hands.willShow(["Weather", "Trains", "Trains", "Trains"])
+        await stage.hear("Hey Samantha, check the weather on this page and come back")
+        await stage.until("the end") { await stage.mouth.sentences == ["Rain, eight degrees."] }
+        let earlier = await stage.script.asked.map { asked in asked.history.indices.filter { asked.history[$0].screenshot != nil }.map { asked.history.count - $0 } }
+        #expect(earlier == [[], [2], [2], [], []], "Only with the turn before, and only when the page or window changed")
+        #expect(await stage.script.asked.allSatisfy { $0.screenshot != nil })
     }
 
     @Test func aPictureGoesWithEveryStepOnScreen() async {

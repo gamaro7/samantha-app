@@ -102,8 +102,7 @@ struct CompatibleBrain: Brain {
         let (input, longest) = server.context.map { asked.fitting(into: $0, replying: isSmart ? 16_384 : 2_048, atLeast: isSmart ? 8_192 : 2_048) }
             ?? (asked, isSmart ? 16_384 : 2_048)
         var messages: [[String: Any]] = [["role": server.dialect == .openAI ? "developer" : "system", "content": input.instructions]]
-        let turns = Tools.turns(input)
-        for (index, turn) in turns.enumerated() {
+        for turn in Tools.turns(input) {
             switch turn {
             case .assistant(let spoken, let uses):
                 var reply: [String: Any] = ["role": "assistant", "content": spoken.isEmpty ? NSNull() : spoken as Any]
@@ -111,9 +110,9 @@ struct CompatibleBrain: Brain {
                     reply["tool_calls"] = uses.map { ["id": $0.id, "type": "function", "function": ["name": $0.name, "arguments": Tools.json($0.input)]] }
                 }
                 messages.append(reply)
-            case .user(let text, let answers):
+            case .user(let text, let answers, let screenshot):
                 messages += answers.map { ["role": "tool", "tool_call_id": $0.id, "content": $0.result] }
-                guard index == turns.count - 1, let screenshot = input.screenshot else {
+                guard let screenshot else {
                     messages.append(["role": "user", "content": text])
                     continue
                 }
@@ -180,11 +179,19 @@ struct CompatibleBrain: Brain {
 }
 
 extension TurnInput {
+    private static let picture = 2_000
+
+    var now: Message { Message(.user, text, screenshot: screenshot) }
+
     func fitting(into context: Int, replying longest: Int, atLeast least: Int) -> (TurnInput, Int) {
         func cost(_ text: String) -> Int { Self.tokens(in: text) + 12 }
         let tools = tools.flatMap { try? JSONSerialization.data(withJSONObject: Tools.openAI($0)) }.map { Self.tokens(in: String(decoding: $0, as: UTF8.self)) } ?? 0
-        let fixed = cost(instructions) + tools + (screenshot == nil ? 0 : 2_000), room = context - least
-        var fitted = self, used = fixed + cost(text) + history.reduce(0) { $0 + cost($1.text) }
+        let fixed = cost(instructions) + tools + (screenshot == nil ? 0 : Self.picture), room = context - least
+        var fitted = self, used = fixed + cost(text) + history.reduce(0) { $0 + cost($1.text) + ($1.screenshot == nil ? 0 : Self.picture) }
+        for (index, message) in history.enumerated() where used > room && message.screenshot != nil {
+            fitted.history[index].screenshot = nil
+            used -= Self.picture
+        }
         while used > room, fitted.history.count >= 2 {
             used -= cost(fitted.history[0].text) + cost(fitted.history[1].text)
             fitted.history.removeFirst(2)

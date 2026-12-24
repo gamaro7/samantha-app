@@ -99,6 +99,16 @@ private func trial(_ reply: FakeServer.Reply) async -> LocalTrial.Problem? {
         #expect(sent(.deepSeek, input)["max_tokens"] as? Int == 16_384)
     }
 
+    @Test func theEarlierPictureIsTheFirstThingToGoWhenALocalModelIsShort() {
+        let words = String(repeating: "The meeting is tomorrow afternoon. ", count: 500)
+        let input = TurnInput(
+            instructions: "rules", history: [.init(.user, words, screenshot: .init(jpeg: Data([9]))), .init(.assistant, "key cmd+w")], text: "now",
+            screenshot: .init(jpeg: Data([1])))
+        let (short, _) = input.fitting(into: 10_000, replying: 2_048, atLeast: 2_048), (roomy, _) = input.fitting(into: 32_768, replying: 2_048, atLeast: 2_048)
+        #expect(short.history.count == 2 && short.history[0].text == words && short.history[0].screenshot == nil && short.screenshot != nil)
+        #expect(roomy.history[0].screenshot != nil)
+    }
+
     @Test func aTurnTooLongForTheModelLosesItsMiddle() {
         let text = "Now\n12:00\n\nResults\n" + String(repeating: "#12 cell \"B17\" = \"1,284.50\"\n", count: 3_000) + "\nUser said\n\"add the totals\""
         let (fitted, reply) = TurnInput(instructions: "rules", text: text, tools: .mac).fitting(into: 32_768, replying: 2_048, atLeast: 2_048)

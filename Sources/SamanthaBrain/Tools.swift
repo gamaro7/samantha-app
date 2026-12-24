@@ -15,7 +15,7 @@ enum Tools {
     }
 
     enum Turn {
-        case user(String, answers: [Answer])
+        case user(String, answers: [Answer], screenshot: TurnInput.Screenshot?)
         case assistant(spoken: String, uses: [Use])
     }
 
@@ -250,24 +250,21 @@ enum Tools {
     }
 
     static func turns(_ input: TurnInput) -> [Turn] {
-        input.tools.map { turns(input.history, then: input.text, offering: $0) } ?? plain(input.history, then: input.text)
+        input.tools.map { turns(input.history + [input.now], offering: $0) } ?? plain(input.history + [input.now])
     }
 
-    private static func plain(_ history: [TurnInput.Message], then text: String) -> [Turn] {
-        history.map { $0.role == .user ? .user($0.text, answers: []) : .assistant(spoken: $0.text, uses: []) } + [.user(text, answers: [])]
+    private static func plain(_ messages: [TurnInput.Message]) -> [Turn] {
+        messages.map { $0.role == .user ? .user($0.text, answers: [], screenshot: $0.screenshot) : .assistant(spoken: $0.text, uses: []) }
     }
 
-    static func turns(_ history: [TurnInput.Message], then text: String, offering tools: Toolset) -> [Turn] {
+    static func turns(_ messages: [TurnInput.Message], offering tools: Toolset) -> [Turn] {
         let names = Set(offered(tools).map(\.name))
         var turns: [Turn] = [], waiting: [(id: String, line: String)] = []
-        func asked(_ text: String) -> Turn {
-            defer { waiting = [] }
-            let (rest, answers) = answered(waiting, in: text)
-            return .user(rest, answers: answers)
-        }
-        for (index, message) in history.enumerated() {
+        for (index, message) in messages.enumerated() {
             guard message.role == .assistant else {
-                turns.append(asked(message.text))
+                let (rest, answers) = answered(waiting, in: message.text)
+                turns.append(.user(rest, answers: answers, screenshot: message.screenshot))
+                waiting = []
                 continue
             }
             var spoken: [String] = [], uses: [Use] = []
@@ -288,7 +285,7 @@ enum Tools {
             }
             if !spoken.isEmpty || !uses.isEmpty { turns.append(.assistant(spoken: spoken.joined(separator: " "), uses: uses)) }
         }
-        return turns + [asked(text)]
+        return turns
     }
 
     private static func answered(_ calls: [(id: String, line: String)], in text: String) -> (String, [Answer]) {

@@ -536,8 +536,42 @@ extension SimulatedMac.World {
         }
     }
 
+    static func title(of searched: String?) -> String { searched.map { "\($0) - Search" } ?? "Start Page" }
+
+    @discardableResult mutating func openTab() -> ActionOutcome {
+        tabs.append(tab)
+        (tab, focus) = (.init(), .address)
+        return .done
+    }
+
+    mutating func show(tab place: Int) {
+        let wanted = tabs.remove(at: place)
+        tabs.append(tab)
+        (tab, focus) = (wanted, nil)
+    }
+
+    private mutating func closeTab() -> ActionOutcome {
+        (tab, focus) = (tabs.popLast() ?? .init(), nil)
+        return .done
+    }
+
+    mutating func goBack() -> ActionOutcome {
+        guard let earlier = tab.earlier.last else { return .done }
+        (tab, focus) = (earlier, nil)
+        return .done
+    }
+
+    private mutating func aimAtAddress() -> ActionOutcome {
+        (focus, selectsAll) = (.address, true)
+        return .done
+    }
+
     mutating func shortcut(_ combo: KeyCombo, all: Bool) -> ActionOutcome {
         switch combo {
+        case KeyCombo([.cmd], "t") where front == "Safari": openTab()
+        case KeyCombo([.cmd], "w") where front == "Safari": closeTab()
+        case KeyCombo([.cmd], "l") where front == "Safari": aimAtAddress()
+        case KeyCombo([.cmd], "["), KeyCombo([.cmd], "left") where front == "Safari": goBack()
         case KeyCombo([.cmd], "c"): copy(all: all)
         case KeyCombo([.cmd], "v"): paste(replacing: all)
         case KeyCombo([.cmd], "n"): newThing()
@@ -557,6 +591,9 @@ extension SimulatedMac.World {
         let item = Words.normalized(path.last ?? "").joined(separator: " ")
         if path.dropLast().contains(where: { Words.normalized($0) == ["move", "to"] }), let folder = path.last { return choose(folder, in: "Move to") }
         switch item {
+        case "back": return goBack()
+        case "new tab": return openTab()
+        case "close tab": return closeTab()
         case "new message": return compose(.new)
         case "new", "new document", "new note": return newThing()
         case "save": return save(asNew: false)

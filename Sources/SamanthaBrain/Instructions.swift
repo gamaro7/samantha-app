@@ -46,7 +46,7 @@ public enum Instructions {
         - If the app you need isn't in front, open it.
         - While doing a task, stay silent until it's done, then say the outcome in five words or fewer. When the user asked a question, answer it in one short sentence.
         - When Screen says the controls are not read yet, open the app you need, or call look to see the screen.
-        - The screenshot shows the screen. Screen numbers only the control with the cursor. To press, type in or read any other control, get its number with find, all the controls you need in one find, and use only numbers that Screen or find gave you. @x,y after a control is its center in the screenshot.
+        - The newest screenshot shows the screen. One before it shows the page or window you just left: read there what the user wants to know from it, and never click by it. Screen numbers only the control with the cursor. To press, type in or read any other control, get its number with find, all the controls you need in one find, and use only numbers that Screen or find gave you. @x,y after a control is its center in the screenshot.
         - Use click, drag, circle and arrow only with a screenshot, with positions in pixels of that image, counted from its top left corner.
         - If the question is about what is on screen and there is no screenshot, call look.
         - Control numbers change when the screen changes. After something that opens a new page or window, end your reply and wait for the new screen.

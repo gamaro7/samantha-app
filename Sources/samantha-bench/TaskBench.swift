@@ -172,7 +172,7 @@ enum TaskBench {
                         watched = WatchedBrain(brain: brain)
                         return await play(
                             test.turns, as: profile, profiles: profiles, brain: watched, isLearning: isLearning, past: week(before: started), remembered: remembered,
-                            earlier: isLong ? SimulatedTasks.earlier : [], isSpoken: isSpoken)
+                            earlier: isLong ? SimulatedTasks.earlier : [], isSpoken: isSpoken, hasPictures: test.hasPictures)
                     }, talked: \.talked)
                     if isLong, let first = await watched.log.turns.first?.input, !isWarm(first) {
                         throw BenchError("The earlier conversation or the notes didn't reach the AI as written")
@@ -222,9 +222,9 @@ enum TaskBench {
 
     static func play(
         _ turns: [String], as profile: Profile, profiles: [Profile], brain: WatchedBrain, isLearning: Bool, past: [Moment], remembered: String = "",
-        earlier: [(said: String, reply: String)] = [], isSpoken: Bool = false
+        earlier: [(said: String, reply: String)] = [], isSpoken: Bool = false, hasPictures: Bool = false
     ) async -> Played {
-        let mac = SimulatedMac()
+        let mac = SimulatedMac(camera: hasPictures ? DrawnScreen.photograph : nil)
         let talked = await talk(
             turns, as: profile, profiles: profiles, brain: brain, hands: mac, isLearning: isLearning, past: past, remembered: remembered, earlier: earlier, isSpoken: isSpoken)
         return Played(world: await mac.world, talked: talked)

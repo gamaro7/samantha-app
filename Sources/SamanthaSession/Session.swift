@@ -121,6 +121,7 @@ public actor Session {
         var isAsking = false
         var isSecret = false
         var screen = ""
+        var place = ""
         var doneNow: [Action] = []
         var doneOnScreen: [Action] = []
         var told: [Action] = []
@@ -130,6 +131,7 @@ public actor Session {
         var parting: SpokenControl?
         var tried: String?
         var stoppedFor = ""
+        mutating func forgetPictures() { for index in rounds.indices { rounds[index].screenshot = nil } }
         var ended: [String] { steps.indices.map { endings[$0] ?? "\(steps[$0]) (cut off, so it may not have happened)" } }
     }
     private struct Held: Sendable {
@@ -1087,10 +1089,13 @@ public actor Session {
         if isSame, case .click(_, _, .left)? = now.doneNow.last { now.results.append(Self.nothingChanged) }
         now.doneOnScreen = isSame ? now.doneOnScreen + now.doneNow : []
         (now.screen, now.doneNow) = (read, [])
+        if now.place == place { now.forgetPictures() }
+        now.place = place
 
+        let screenshot = picture.map { TurnInput.Screenshot(jpeg: $0.jpeg) }
         let input = TurnInput(
             instructions: instructions, history: memory.messages + now.rounds,
-            text: Snapshot.turn(now.request.said, on: screen, results: now.results, at: date(), learned: learned, goal: await lessons?.goal?.written ?? "", you: you(from: now.request.place), heard: now.rounds.isEmpty ? now.heard : "", greeting: greeting), screenshot: picture.map { .init(jpeg: $0.jpeg) },
+            text: Snapshot.turn(now.request.said, on: screen, results: now.results, at: date(), learned: learned, goal: await lessons?.goal?.written ?? "", you: you(from: now.request.place), heard: now.rounds.isEmpty ? now.heard : "", greeting: greeting), screenshot: screenshot,
             isSmart: now.limits.needsSmart, tools: tools)
         let asked = Snapshot.turn(now.request.said, on: place, results: now.results, at: date(), learned: learned)
         now.results = []
@@ -1131,7 +1136,8 @@ public actor Session {
         }
         guard reply?.id == id, !Task.isCancelled else { return .gone }
         if lines.isEmpty { return .problem(Self.noAnswer) }
-        work?.rounds += [.init(.user, asked), .init(.assistant, lines.joined(separator: "\n"))]
+        work?.forgetPictures()
+        work?.rounds += [.init(.user, asked, screenshot: screenshot), .init(.assistant, lines.joined(separator: "\n"))]
         work?.limits.ended(failure, took: clock.now() - started - waited)
         if let next { return next }
         if !isLastSpeech || work?.steps.count ?? 0 > now.steps.count { return .again(isLookAsked: false) }

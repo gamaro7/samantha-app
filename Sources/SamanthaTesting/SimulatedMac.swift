@@ -5,7 +5,7 @@ public actor SimulatedMac: Hands {
     public enum Part: Equatable, Sendable {
         case search, chat(String), message, send, address, pane(String), mode(String), noteRow(String), note, plain
         case mailbox(String), email(Int), tool(String), field(String), picker(String), place(String), file(String)
-        case ownPane(String), ownSwitch(String)
+        case ownPane(String), ownSwitch(String), tab(Int), back
     }
 
     public struct Own: Sendable {
@@ -41,6 +41,8 @@ public actor SimulatedMac: Hands {
         mutating func note(_ label: String, approved isApproved: Bool) { if isApproved { approved.append(label) } else { changed.append(label) } }
     }
 
+    struct Tab: Sendable { var address = "", searched: String?, earlier: [Tab] = [] }
+
     public struct Sent: Equatable, Sendable { public let app: String, to: String, text: String }
 
     typealias Item = (role: String, label: String, value: String?, part: Part, isEnabled: Bool)
@@ -58,9 +60,11 @@ public actor SimulatedMac: Hands {
         var chat: String?
         var draft = ""
         public var sent: [Sent] = []
-        var address = ""
-        var searched: String?
+        var tab = Tab()
+        var tabs: [Tab] = []
         var searches: [String] = []
+        var address: String { get { tab.address } set { tab.address = newValue } }
+        var searched: String? { tab.searched }
         var pane = "General"
         var isDark = false
         public var notes = [
@@ -120,7 +124,9 @@ public actor SimulatedMac: Hands {
 
     public private(set) var world: World
 
-    public init(_ world: World = World()) { self.world = world }
+    public typealias Camera = @Sendable (_ window: String, _ lines: [String]) throws -> Photograph
+    private let camera: Camera?
+    public init(_ world: World = World(), camera: Camera? = nil) { (self.world, self.camera) = (world, camera) }
     private let gate = SafetyGate()
     private var copied: UUID?
     private static let chatOrder = ["WhatsApp": ["Amy", "Mum", "Pedro", "Football team", "Lena"], "Messages": ["Amy", "Mum"]]
@@ -133,7 +139,11 @@ public actor SimulatedMac: Hands {
 
     public func place() -> String { screen().snapshot.place }
     public func look() -> Snapshot { screen().snapshot }
-    public func photograph(longEdge: Int) throws -> Photograph { throw Problem("Pictures don't work here. Use the numbers.") }
+    public func photograph(longEdge: Int) throws -> Photograph {
+        guard let camera else { throw Problem("Pictures don't work here. Use the numbers.") }
+        let seen = screen().snapshot
+        return try camera(seen.window, seen.controls.map { [$0.label, $0.value ?? ""].filter { !$0.isEmpty }.joined(separator: ": ") })
+    }
 
     public func perform(_ command: InstantCommand, for request: UserRequest) async -> ActionOutcome {
         switch command.plan(on: screen().snapshot) {
@@ -251,6 +261,8 @@ public actor SimulatedMac: Hands {
             case .mailbox(let name)?: world.show(mailbox: name)
             case .email(let id)?: world.select(email: id)
             case .place(let folder)?: world.go(to: folder)
+            case .tab(let place)?: world.show(tab: place)
+            case .back?: return world.goBack()
             case .file(let name)?: return world.pick(file: name, opening: click == .double)
             case let field?: world.focus = field
             case nil: break
@@ -352,6 +364,7 @@ public actor SimulatedMac: Hands {
         } else if let opened = world.openOffice(lower) {
             return opened
         } else if lower.contains(".") || lower.contains("://") {
+            if world.searched != nil { world.openTab() }
             browse(name)
         } else {
             return .problem("I can't find “\(name)”.")
@@ -360,9 +373,10 @@ public actor SimulatedMac: Hands {
     }
 
     private func browse(_ text: String) {
-        (world.front, world.address, world.focus) = ("Safari", text, nil)
-        world.searched = URLComponents(string: text)?.queryItems?.first { ["q", "query", "p"].contains($0.name) }?.value ?? text
-        world.searches.append(world.searched ?? text)
+        let searched = URLComponents(string: text)?.queryItems?.first { ["q", "query", "p"].contains($0.name) }?.value ?? text
+        (world.front, world.focus) = ("Safari", nil)
+        world.tab = Tab(address: text, searched: searched, earlier: world.searched == nil ? [] : world.tab.earlier + [world.tab])
+        world.searches.append(searched)
     }
 
     private func send() -> ActionOutcome {
@@ -398,9 +412,10 @@ public actor SimulatedMac: Hands {
                 items.append(("button", "Send", nil, .send, !world.draft.isEmpty))
             }
         case "Safari":
-            window = world.searched.map { "\($0) - Search" } ?? "Start Page"
-            items.append(("button", "Back", nil, .plain, world.searched != nil))
+            window = World.title(of: world.searched)
+            items.append(("button", "Back", nil, .back, !world.tab.earlier.isEmpty))
             items.append(("text field", "Address and search", world.address, .address, true))
+            for (place, tab) in world.tabs.enumerated() { items.append(("radio button", World.title(of: tab.searched), "tab", .tab(place), true)) }
             if let searched = world.searched {
                 items.append(("text", "Results for “\(searched)”", nil, .plain, true))
                 let lower = searched.lowercased()

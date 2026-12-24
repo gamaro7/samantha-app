@@ -6,7 +6,7 @@ public enum SimulatedTasks {
         public let name: String
         public let turns: [String]
         public var teaches: String?
-        public var needsEarlier = false
+        public var needsEarlier = false, hasPictures = false
         public let check: @Sendable (Seen) -> Bool
     }
 
@@ -80,6 +80,12 @@ public enum SimulatedTasks {
         },
         .init(name: "then search", turns: ["Open Safari", "Now look up the weather in Vienna"]) { seen in
             seen.world.searches.contains { Heard($0).says("vienna", "wien") }
+        },
+        .init(name: "there and back", turns: [
+            "Search for trains to Florence", "Can you go check the weather in Tokyo, Japan, just quickly, and then come back to this page?",
+        ], hasPictures: true) { seen in
+            seen.heard.says("4", "four") && seen.heard.says("cloudy", "clouds") && Heard(seen.world.searched ?? "").says("florence", "firenze")
+                && seen.world.searches.filter { Heard($0).says("tokyo") }.count == 1
         },
         .init(name: "just chat", turns: ["What's the capital of Australia?"]) { seen in
             seen.world.done.isEmpty && seen.heard.says("canberra")

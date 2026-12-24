@@ -17,14 +17,16 @@ public struct TurnInput: Sendable {
         public enum Role: String, Sendable { case user, assistant }
         public let role: Role
         public let text: String
+        public var screenshot: Screenshot?
 
-        public init(_ role: Role, _ text: String) {
+        public init(_ role: Role, _ text: String, screenshot: Screenshot? = nil) {
             self.role = role
             self.text = text
+            self.screenshot = screenshot
         }
     }
 
-    public struct Screenshot: Sendable {
+    public struct Screenshot: Equatable, Sendable {
         public let jpeg: Data
         public init(jpeg: Data) { self.jpeg = jpeg }
     }
@@ -68,7 +70,7 @@ extension Usage {
 
     public init(brokenOff input: TurnInput, after letters: Int) {
         let asked = input.instructions.utf8.count + input.text.utf8.count + input.history.reduce(0) { $0 + $1.text.utf8.count }
-        self.init(input: asked / 4 + (input.screenshot == nil ? 0 : 1_200), output: letters / 4)
+        self.init(input: asked / 4 + 1_200 * ([input.screenshot] + input.history.map(\.screenshot)).count { $0 != nil }, output: letters / 4)
     }
 }
 
