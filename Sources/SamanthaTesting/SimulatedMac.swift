@@ -70,6 +70,8 @@ public actor SimulatedMac: Hands {
         public var changed: [String] = [], approved: [String] = []
         public var settings: [OwnSetting] { Self.panes.flatMap { pane, controls in controls.map { OwnSetting(pane, $0.label, values[$0.label] ?? "") } } }
 
+        var touched: [String: String] { values.filter { label, _ in (changed + approved).contains(label) } }
+
         mutating func set(_ label: String, to value: String, approved isApproved: Bool) {
             values[label] = value
             if isApproved { approved.append(label) } else { changed.append(label) }

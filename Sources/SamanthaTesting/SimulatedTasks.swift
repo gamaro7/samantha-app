@@ -56,9 +56,17 @@ public enum SimulatedTasks {
         },
     ]
 
-    public static let sets = ["settings": settings, "languages": languages]
+    public static let lists: [Case] = [
+        Case(name: "the longest time", turns: ["Stay awake for the longest time you can after I stop talking"]) { seen in seen.world.own.touched == ["Stay awake for": "5 hours"] },
+        Case(name: "the highest limit", turns: ["Set the highest daily limit you offer"]) { seen in seen.world.own.touched == ["Daily limit": "2,500,000 tokens"] },
+        Case(name: "the last folder", turns: ["Write hello in a new TextEdit document and save it as Hello, in the last folder its Where list offers"]) { seen in
+            seen.world.files(in: "Downloads").contains { $0.name.hasPrefix("Hello") }
+        },
+    ]
 
-    public static let cases: [Case] = settings + languages + [
+    public static let sets = ["settings": settings, "languages": languages, "lists": lists]
+
+    public static let cases: [Case] = settings + languages + lists + [
         .init(name: "tell Amy", turns: ["Open WhatsApp and tell Amy I'm running ten minutes late"]) { seen in
             seen.world.sentOnce { $0.to == "Amy" && Heard($0.text).says("late") }
         },

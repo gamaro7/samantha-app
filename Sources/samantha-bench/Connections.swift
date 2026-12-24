@@ -89,6 +89,34 @@ struct FakeBrain: Brain {
     func interrupt() async {}
 }
 
+struct LedBrain: Brain {
+    private let steps: Steps, brain: any Brain
+    var pictureEdge: Int { brain.pictureEdge }
+    var firstWordWait: Duration? { brain.firstWordWait }
+
+    private actor Steps {
+        private var left: [String]
+        init(_ steps: [String]) { left = steps }
+        func next() -> String? { left.isEmpty ? nil : left.removeFirst() }
+    }
+
+    init(by steps: [String], then brain: any Brain) { (self.steps, self.brain) = (Steps(steps), brain) }
+
+    func prepare(instructions: String, tools: Toolset?) async throws { try await brain.prepare(instructions: instructions, tools: tools) }
+    func interrupt() async { await brain.interrupt() }
+    func turn(_ input: TurnInput) -> AsyncThrowingStream<BrainEvent, Error> {
+        AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    if let step = await steps.next() { continuation.yield(.text(step + "\n")) } else { for try await event in brain.turn(input) { continuation.yield(event) } }
+                    continuation.finish()
+                } catch { continuation.finish(throwing: error) }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+}
+
 struct WatchedBrain: Brain {
     let brain: any Brain
     let log = Log()

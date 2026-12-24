@@ -157,7 +157,7 @@ enum TaskBench {
         let only = options.string("case", "")
         let isLearning = options.string("learning", "on") == "on"
         let isLong = options.string("context", "short") == "long", isSpoken = options.string("spoken", "off") == "on"
-        let times = options.int("times", 1)
+        let times = options.int("times", 1), steps = options.string("after", "").components(separatedBy: " / ").filter { !$0.isEmpty }
         guard !cast.isEmpty else { throw BenchError("Use --as samantha, jarvis, alfred, both or all") }
         let remembered = isLong ? try await remembered() : ""
         print("\n\(name), learning \(isLearning ? "on" : "off"), \(isLong ? "long" : "short") context, \(isSpoken ? "spoken" : "typed")\(speaking.isEmpty ? "" : ", speaking rule: \(speaking)")")
@@ -169,9 +169,9 @@ enum TaskBench {
                 for _ in 0..<times {
                     await Judging.awayFromMidnight()
                     let started = Date.now
-                    var watched = WatchedBrain(brain: brain)
+                    var watched = WatchedBrain(brain: LedBrain(by: steps, then: brain))
                     let played = try await Judging.untroubled("\(test.name) as \(profile.name)", {
-                        watched = WatchedBrain(brain: brain)
+                        watched = WatchedBrain(brain: LedBrain(by: steps, then: brain))
                         return await play(
                             test.turns, as: profile, profiles: profiles, brain: watched, isLearning: isLearning, past: week(before: started), remembered: remembered,
                             earlier: isLong ? SimulatedTasks.earlier : [], isSpoken: isSpoken, hasPictures: test.hasPictures)
