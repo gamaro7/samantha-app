@@ -3,16 +3,37 @@ import Testing
 @testable import SamanthaCore
 
 @Suite struct SpokenPiecesTests {
-    @Test func onlyWordsClearlyInAnotherLanguageAreForeign() {
+    private static let inEnglish = "What's on tonight?", inPortuguese = "Olá, tudo bem? O que é que mais gostas de fazer?"
+
+    @Test func wordsInTheLanguageTheUserSpokeAreForeign() {
         for text in [
-            "Oi! Tudo ótimo por aqui.", "Tudo ótimo, e você?", "Olá!", "Modo escuro activado.", "Klar, gern!", "Warum können Geister so schlecht lügen?",
-            "La pluie, sans hésiter.", "¿Sabías que los gatos casi no pueden saborear lo dulce?",
-        ] { #expect(Words.isForeign(text), "\(text)") }
+            "Oi! Tudo ótimo por aqui.", "Tudo ótimo, e você?", "Olá!", "Olá, Theodore!", "Oi, Theodore!", "Bonjour, monsieur.", "Modo escuro activado.", "Klar, gern!",
+            "Warum können Geister so schlecht lügen?", "La pluie, sans hésiter.", "¿Sabías que los gatos casi no pueden saborear lo dulce?", "Het gaat goed, dank je wel.",
+        ] { #expect(Words.isForeign(text, inReplyTo: Self.inPortuguese), "\(text)") }
+    }
+
+    @Test func aWholeSentenceInAnotherLanguageIsForeignEvenWhenAskedInEnglish() {
+        for text in [
+            "Lisboa é uma cidade de sete colinas junto ao Tejo.", "Los gatos no pueden saborear lo dulce.", "Je préfère le thé, parce que c'est plus calme.",
+            "Ich glaube, der Film wird dir gefallen.", "Claro, falo contigo em português a partir de agora.",
+        ] { #expect(Words.isForeign(text, inReplyTo: Self.inEnglish), "\(text)") }
+        for name in ["Olá!", "La vita è bella.", "Cien años de soledad.", "Garota de Ipanema.", "Bom dia!", "Très chic, sir."] { #expect(!Words.isForeign(name, inReplyTo: Self.inEnglish), "\(name)") }
+    }
+
+    @Test func englishWithNamesFromOtherLanguagesIsNeverForeign() {
         for text in [
             "Canberra.", "Done, sir.", "Okay.", "Haha, okay", "Nothing scary.", "Dark mode on", "Good evening, Theodore.", "Leonardo da Vinci.", "Rio de Janeiro", "You'd say bom dia.",
             "Playing Garota de Ipanema by Tom Jobim", "Added pão de queijo to your list", "The first train to Firenze Santa Maria Novella leaves at 9:15", "It's Taberna do Mercado, in London.",
-            "Le Monde and El País are open now", "9:15", "",
-        ] { #expect(!Words.isForeign(text), "\(text)") }
+            "Le Monde and El País are open now", "Playing Volare now.", "Opening Porto Editora.", "Cien años de soledad is by the bed, as it were.", "Águas de Março, Garota de Ipanema, and Corcovado.",
+            "In Portuguese, it's \"bom dia.\"", "Sent Amy: “Chego amanhã de manhã de comboio.”", "« Où est la gare la plus proche ?", "9:15", "",
+        ] { for asked in [Self.inEnglish, Self.inPortuguese] { #expect(!Words.isForeign(text, inReplyTo: asked), "\(text)") } }
+    }
+
+    @Test func wordsAskedForInAnotherLanguageAreNeverForeign() {
+        for asked in ["How do you say where is the nearest train station in French?", "Translate where is the nearest train station into French", "What's the French word for a train station?"] {
+            #expect(!Words.isForeign("Où est la gare la plus proche ?", inReplyTo: asked), "\(asked)")
+        }
+        #expect(Words.isForeign("Où est la gare la plus proche ?", inReplyTo: "Speak French with me from now on, please"))
     }
 
     @Test func shortSentencesStayWhole() {

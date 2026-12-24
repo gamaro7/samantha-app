@@ -3,12 +3,37 @@ import NaturalLanguage
 
 public enum Words {
     package static let foreignGreetings: Set<String> = ["olá", "oi", "hola", "bonjour", "bonsoir", "hallo", "buongiorno", "ciao", "hoi", "hej"]
+    private static let askingForWords = [["how", "do", "you", "say"], ["how", "do", "i", "say"], ["how", "to", "say"], ["translate"], ["word", "for"]]
+    private static let tooLongForAName = 5
 
-    public static func isForeign(_ text: String) -> Bool {
+    public static func isForeign(_ text: String, inReplyTo request: String) -> Bool {
+        let foreign = foreignWords(in: text), asked = normalized(request)
+        guard foreign > 0, !askingForWords.contains(where: { appears($0, in: asked) }) else { return false }
+        return foreign >= tooLongForAName || foreignWords(in: request) > 0
+    }
+
+    private static func foreignWords(in text: String) -> Int {
+        let unquoted = text.replacing(/“[^”]*”?|«[^»]*»?|"[^"]*"?/, with: " ")
+        let all = tokens(unquoted), words = all.prefix(1) + all.dropFirst().filter { !unquoted[$0.range.lowerBound].isUppercase }
+        let nameless = words.map { unquoted[$0.range] }.joined(separator: " ")
         let recognizer = NLLanguageRecognizer()
-        recognizer.processString(text)
-        let guesses = recognizer.languageHypotheses(withMaximum: 50)
-        return guesses[.english, default: 0] < 0.01 && guesses.values.contains { $0 > 0.7 }
+        recognizer.processString(nameless)
+        var guesses = recognizer.languageHypotheses(withMaximum: 50)
+        let english = guesses.removeValue(forKey: .english) ?? 0
+        guard let first = words.first?.word, let likeliest = guesses.max(by: { $0.value < $1.value }),
+            foreignGreetings.contains(first) || english < 0.05 && likeliest.value > 0.7
+        else { return 0 }
+        let inEnglish = lemmas(of: nameless, in: .english), inTheOther = lemmas(of: nameless, in: likeliest.key)
+        let onlyEnglish = zip(inEnglish, inTheOther).count { $0?.first?.isLowercase == true && $1 == nil }
+        let wordsPerEnglishOne = inTheOther.contains { $0 != nil } ? 8 : 2
+        return onlyEnglish * wordsPerEnglishOne < words.count ? words.count : 0
+    }
+
+    private static func lemmas(of text: String, in language: NLLanguage) -> [String?] {
+        let tagger = NLTagger(tagSchemes: [.lemma]), whole = text.startIndex..<text.endIndex
+        tagger.string = text
+        tagger.setLanguage(language, range: whole)
+        return tagger.tags(in: whole, unit: .word, scheme: .lemma, options: [.omitPunctuation, .omitWhitespace]).map(\.0?.rawValue)
     }
 
     static func tokens(_ text: String) -> [(word: String, range: Range<String.Index>)] {

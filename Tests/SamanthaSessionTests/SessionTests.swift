@@ -1875,13 +1875,22 @@ private struct Stage {
     }
 
     @Test func wordsThatCanOnlyBeForeignAreSaidTheSecondTime() async {
-        let stage = Stage([#"say "Taberna do Mercado.""#, #"say "Taberna do Mercado.""#])
-        await stage.hear("Hey Samantha, what's the restaurant called?")
+        let stage = Stage([#"say "La vita è bella.""#, #"say "La vita è bella.""#])
+        await stage.hear("Hey Samantha, como se chama este filme?")
         await stage.until("the second round") { await stage.script.asked.count == 2 }
         await stage.speakAll(1)
         await stage.state(.listening)
-        #expect(await stage.mouth.sentences == ["Taberna do Mercado."])
+        #expect(await stage.mouth.sentences == ["La vita è bella."])
         #expect(await stage.script.asked.count == 2)
+    }
+
+    @Test func aForeignNameAskedForInEnglishIsSaidAtOnce() async {
+        let stage = Stage([#"say "La vita è bella.""#])
+        await stage.hear("Hey Samantha, what's the film called?")
+        await stage.speakAll(1)
+        await stage.state(.listening)
+        #expect(await stage.mouth.sentences == ["La vita è bella."])
+        #expect(await stage.script.asked.count == 1)
     }
 
     @Test func aPromiseWithNothingDoneIsSentBack() async {
