@@ -302,7 +302,7 @@ const T={
   +`<div class="acts" style="max-width:360px">${btn('New character')}${btn('Import…')}<button class="b pop">Export</button></div>`
   +g(r('Let more than one answer','Each answers to its own name. This can wake them by mistake more often',sw(false,'Let more than one answer'))),
  Voice:()=>{const p=P[who],[s,o]=she();return g(r('Wake phrase',`Listens for “${p.w}” on this Mac only`,sw(true,'Wake phrase')),r('Stay awake for',`After you stop talking. Say “Goodbye ${p.n}” to end sooner`,pop('5 minutes')),r('Interrupt by talking',`Talk over ${o} and ${s} goes quiet`,sw(true,'Interrupt by talking')))
-  +g(r('Microphone','',val('MacBook Pro Microphone')),r('Speaker','',val('MacBook Pro Speakers')),r(quiet('Follows the devices macOS uses, also when they change'),'',btn('Sound Settings…')))
+  +g(r('Microphone','',pop('Same as the Mac')),r('Speaker','',pop('Same as the Mac')),r(quiet('The Mac’s own are chosen in macOS'),'',btn('Sound Settings…')))
   +sh('Ears and voice')+g(r('Listening','Turns what you say into text',ok('Ready')),r('Voice','Speaks the replies',ok('Ready')))
   +note('Both run on this Mac. They download once, then work without the internet, and your voice goes nowhere but this Mac.')},
  AI:()=>g(onThisMac('qwen3.5:27b'),r('Claude','Key saved on this Mac',two(val('In use'),btn('⋯',' aria-label="More for Claude"'))),r('DeepSeek','Not connected',btn('Add key')),r('OpenAI','Not connected',btn('Add key')))

@@ -344,7 +344,7 @@ Turn on Remote in setup or in Settings, **Remote**. It asks for Touch ID or the 
 <details>
 <summary><strong>Remote in detail</strong></summary>
 
-- **Only at the Mac:** permissions, pairing, the Mac's password, the microphone and speaker, the AI and its keys, a character's wake phrase, and **Delete my data**. Also History and Memories, adding an app, adding or editing a lesson, looking for a new version, and making, importing, exporting, resetting or deleting a character.
+- **Only at the Mac:** permissions, pairing, the Mac's password, the AI and its keys, a character's wake phrase, and **Delete my data**. Also History and Memories, adding an app, adding or editing a lesson, looking for a new version, and making, importing, exporting, resetting or deleting a character.
 - **Meanwhile at the Mac,** its speakers, microphone and chimes stay quiet. Plugging a display in or out locks it like a touch. If Samantha stops working, a small program beside her locks it.
 - **A locked Mac.** Tap **Unlock it**, and confirm with Face ID or the screen lock. The Mac types its own password, which never goes to the device, the AI or History. It is sealed by the security chip, and deleted when you turn Remote off. After a restart, log in at the Mac first.
 - **Direct.** The device and the Mac connect directly. [Privacy](#privacy) names the public services that introduce them, and what those see.
@@ -504,7 +504,8 @@ The first choice listed is the one she starts with.
 | **Voice** | **Wake phrase** | On or off. When off, she wakes only by the shortcut or the menu bar |
 | | **Stay awake for** | 5 minutes, 5, 15 or 30 seconds, 1, 15 or 30 minutes, or 1, 3 or 5 hours after you stop talking |
 | | **Interrupt by talking** | On or off. When off, only words like “Stop” and “Skip”, her name or the shortcut cut her short |
-| | **Microphone** and **Speaker** | The ones macOS uses. **Sound Settings…** opens the place to choose others |
+| | **Microphone** | **Same as the Mac**, or one you connected. When yours is gone she says so and hears nothing until it's back. **Use the Mac's** helps out until then |
+| | **Speaker** | **Same as the Mac**, or one you connected. When yours is gone she answers in words |
 | **AI** | **Set up**, **Add key** and **Use** | Connects a model on your Mac, Claude, DeepSeek or OpenAI, as in [AI](#ai) |
 | | **Fast or smart** | Fast or Smart. She moves to Smart by herself after two failed steps |
 | | **Used today** | The tokens she used today |
@@ -537,7 +538,8 @@ The first choice listed is the one she starts with.
 |---|---|
 | macOS can't check the app | **Open Anyway** in System Settings, **Privacy & Security**, as in [Install](#install) |
 | No AI after moving to a new Mac | Paste your key again in Settings, **AI** |
-| She doesn't hear you | A line through her icon means she is muted: choose **Unmute**, or quit and open her again. With the wake phrase off in Settings, **Voice**, press ⌃⌥ Space. If she says your microphone is silent, turn off its mute switch or open the lid of your laptop. Choose the microphone in System Settings, **Sound** |
+| She doesn't hear you | A line through her icon means she is muted: choose **Unmute**, or quit and open her again. With the wake phrase off in Settings, **Voice**, press ⌃⌥ Space. If she says your microphone is silent, turn off its mute switch or open the lid of your laptop. Choose another microphone in Settings, **Voice** |
+| She can't find your microphone or speaker | The one chosen in Settings, **Voice** isn't connected. Connect it, or click **Use the Mac's**, which lasts until it's back |
 | She says “I need … to work” | Click **Allow**, or use the menu bar or Settings, **Permissions**. Screen Recording may need her reopened |
 | Your device can't reach the Mac | Check that the Mac is awake, Samantha is open and Remote is on. On a strict network, join the Mac's Wi-Fi or use mobile data |
 | Only on the same network it can't | Turn on **Samantha** in System Settings, **Privacy & Security**, **Local Network**. Settings, **Remote** says when macOS blocks it. With the firewall on, also allow her in **Network**, **Firewall**, **Options…** |
