@@ -43,7 +43,19 @@ enum HearingBench {
         }, "-invented")
     }
 
-    private static func voices(_ options: Options) -> ([String], String) {
+    static func texts(of audio: [[Float]]) async throws -> [String] {
+        let listener = try await Stage.listener(for: Stage.store().profiles), collector = collect(listener)
+        await listener.attend(.awake)
+        var texts: [String] = []
+        for samples in audio {
+            try await events(listener, samples)
+            try await Task.sleep(for: .milliseconds(2))
+            texts.append(await collector.take().compactMap { if case .finished(let text, _) = $0 { text } else { nil } }.joined(separator: " "))
+        }
+        return texts
+    }
+
+    static func voices(_ options: Options) -> ([String], String) {
         switch options.string("voices", "usual") {
         case "fresh": (Recordings.freshVoices, "-fresh")
         case "mac": (Recordings.macVoices, "-mac")

@@ -14,6 +14,8 @@ Without permissions:
   interrupt                                                     20 times talking over her
   switch                                                        "Switch to Jarvis", and whether he remembers
   commands  [--voices usual|fresh|mac]                          100 spoken commands, understood exactly
+  appnames  [--voices usual|fresh|mac|accents|more-accents] [--times 3] [--save FILE] [--texts FILE]
+                                                                "Open" and the names of 77 apps, and which app opens, also when the one named isn't installed
   shortcut                                                      tapping it mid-conversation, and holding it
   goodbyes                                                      15 spoken goodbyes in many voices, and look-alikes that must not end it
   wake      [--voices usual|fresh|mac|accents|more-accents] [--room near|far|talk|chat]
@@ -121,6 +123,7 @@ do {
     case "interrupt": try await TalkBench.interrupt()
     case "switch": try await TalkBench.switching()
     case "commands": try await HearingBench.commands(options)
+    case "appnames": try await AppNameBench.run(options)
     case "shortcut": try await HearingBench.shortcut()
     case "goodbyes": try await HearingBench.goodbyes()
     case "wake": try await HearingBench.wake(options)
