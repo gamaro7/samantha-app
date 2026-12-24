@@ -98,8 +98,9 @@ From the signed developer tool, `make bench-app`. It reads the key saved in Sama
                                                                 ways to open a page while a blank tab is in front, in each browser
   fitting   --connection …                                      requests that fill the context of a model on this Mac
   local-settings [--model …]                                    connects a model on this Mac in Settings, then goes back
-  read      [--runs 3] [--scene wide|slow|frozen|deep|changing|endless] [--count N] [--delay 100-200] [--seconds 20]
-                                                                reads the front window of every open app, only reading. --scene reads a dummy-app window instead
+  read      [--runs 3] [--scene wide|slow|frozen|deep|changing|endless|steps] [--count N] [--delay 100-200] [--seconds 20]
+                                                                reads the front window of every open app, only reading. --scene reads a dummy-app window instead.
+                                                                steps does her steps in it and counts how often each reads the whole window, in a minute at most
   watch     [--minutes 24] [--seed 1] [--save FILE] [--rounds 1,2] [--show reads]
                                                                 watches windows of the dummy app behind, covered, minimised and hidden, only reading them
 

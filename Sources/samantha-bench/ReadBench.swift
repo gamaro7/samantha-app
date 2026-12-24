@@ -15,6 +15,7 @@ enum ReadBench {
         let runs = options.int("runs", 3), scene = options.string("scene", "")
         print("Low Power Mode \(ProcessInfo.processInfo.isLowPowerModeEnabled ? "on" : "off"), \(runs) runs")
         if scene.isEmpty { return await apps(runs) }
+        if scene == "steps" { return try await StepReadBench.run(options, runs) }
         try await worst(scene, options, runs)
     }
 

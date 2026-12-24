@@ -151,6 +151,12 @@ enum EndToEnd {
         exit(0)
     }
 
+    static func given(_ control: Snapshot.Control, by hands: Computer) async throws -> Int {
+        guard case .text(let list) = await hands.perform([.find(control.label)], for: UserRequest("")),
+            list.split(separator: "\n").contains(where: { $0.hasPrefix("#\(control.number) ") }) else { throw BenchError("find doesn't give “\(control.label)”") }
+        return control.number
+    }
+
     static func needAccessibility() throws {
         guard !AccessibilityAccess.isAllowed else { return }
         AccessibilityAccess.ask()
@@ -201,11 +207,7 @@ enum EndToEnd {
             last = command.repeatable(after: last)
             if let expected { check(text, await fixture.saw(expected), "expected \(expected), got \(fixture.news().suffix(4))") } else { check(text, true) }
         }
-        func given(_ control: Snapshot.Control, by hands: Computer? = nil) async throws -> Int {
-            guard case .text(let list) = await (hands ?? computer).perform([.find(control.label)], for: UserRequest("")),
-                list.split(separator: "\n").contains(where: { $0.hasPrefix("#\(control.number) ") }) else { throw BenchError("find doesn't give “\(control.label)”") }
-            return control.number
-        }
+        func given(_ control: Snapshot.Control, by hands: Computer? = nil) async throws -> Int { try await Self.given(control, by: hands ?? computer) }
         func number(_ labels: String...) async throws -> Int {
             guard let found = try await computer.look().controls.first(where: { labels.contains($0.label) }) else { throw BenchError("“\(labels[0])” isn't on screen") }
             return try await given(found)
@@ -972,7 +974,7 @@ enum EndToEnd {
             let sending = await computer.perform([.write(app: "FixtureApp", text: "More", send: true)], for: UserRequest("Write more"))
             if case .problem = sending {} else { check("never sends what was already there", false, describe(sending)) }
             await fixture.tell("clear")
-            await fixture.tell("crowd")
+            await fixture.tell("crowd 4000")
             let crowded = await computer.perform([.write(app: "FixtureApp", text: "Behind a crowd", send: false)], for: UserRequest(""))
             check("writes in the focused field of a window too big to read whole", await fixture.saw("message Behind a crowd"), "\(describe(crowded)) \(fixture.news().suffix(3))")
             await fixture.tell("clear")

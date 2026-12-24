@@ -46,13 +46,27 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
     }
 
     private final class Crowd: NSView {
-        private lazy var steps: [NSAccessibilityElement] = (1...4_000).map { step in
-            let element = NSAccessibilityElement()
-            element.setAccessibilityRole(.staticText)
-            element.setAccessibilityLabel("Step \(step)")
-            element.setAccessibilityParent(self)
-            return element
+        private final class Step: NSAccessibilityElement {
+            var asked: (String) -> Void = { _ in }
+            override func accessibilityValue() -> Any? { asked("read"); return super.accessibilityValue() }
+            override func accessibilityChildren() -> [Any]? { asked("walked"); return super.accessibilityChildren() }
         }
+
+        private var steps: [Step] = [], begun: Set<String> = []
+
+        convenience init(_ count: Int, passed: @escaping (String) -> Void) {
+            self.init(frame: NSRect(x: 0, y: 0, width: 4, height: 4))
+            steps = (1...max(2, count)).map { step in
+                let element = Step()
+                element.setAccessibilityRole(.staticText)
+                element.setAccessibilityLabel("Step \(step)")
+                element.setAccessibilityParent(self)
+                return element
+            }
+            steps.first?.asked = { [weak self] in self?.begun.insert($0) }
+            steps.last?.asked = { [weak self] in if self?.begun.remove($0) != nil { passed($0) } }
+        }
+
         override func isAccessibilityElement() -> Bool { true }
         override func accessibilityRole() -> NSAccessibility.Role? { .group }
         override func accessibilityChildren() -> [Any]? { steps }
@@ -370,8 +384,9 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
         case "chat": isChat = true
         case let order where order.hasPrefix("late "): window.late = Int(order.dropFirst(5)).map { .milliseconds($0) }
         case "insert": window.contentView?.addSubview(button("Inserted", 20, 344), positioned: .below, relativeTo: nil)
-        case "crowd":
-            let crowd = Crowd(frame: NSRect(x: 0, y: 0, width: 4, height: 4))
+        case let order where order.hasPrefix("crowd "):
+            self.crowd?.removeFromSuperview()
+            let crowd = Crowd(Int(order.dropFirst("crowd ".count)) ?? 0) { [log] in log.mark("\($0) whole") }
             window.contentView?.addSubview(crowd, positioned: .below, relativeTo: nil)
             self.crowd = crowd
             window.makeFirstResponder(message)
