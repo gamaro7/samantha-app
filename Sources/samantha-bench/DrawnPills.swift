@@ -70,10 +70,8 @@ func drawReadmePictures(to folder: URL) throws {
     }
     try places.write(to: folder.appending(path: "places.png"))
     try menuBar.write(to: folder.appending(path: "menu-bar.png"))
-    guard let states = Diagrams.states(), let flow = Diagrams.howItWorks(), let seeing = Diagrams.howSheSees() else { throw BenchError("The diagrams weren't drawn") }
+    guard let states = Diagrams.states(samantha) else { throw BenchError("Her states weren't drawn") }
     try states.write(to: folder.appending(path: "states.png"))
-    try flow.write(to: folder.appending(path: "how-it-works.png"))
-    try seeing.write(to: folder.appending(path: "how-she-sees.png"))
     try drawBanner(to: folder.appending(path: "samantha.gif"))
     let shown = ["setup-1": "characters", "settings-learned": "learned"], store = try Stage.store()
     try inEachLook { name, scheme, _ in
@@ -83,7 +81,7 @@ func drawReadmePictures(to folder: URL) throws {
     }
 }
 
-func drawDevicePictures(to folder: URL) async throws {
+func drawWebsitePictures(to folder: URL) async throws {
     let port = 8_767, work = FileManager.default.temporaryDirectory.appending(path: "samantha-picture-\(UUID().uuidString)", directoryHint: .isDirectory)
     let server = try await serveDocs(of: URL(filePath: FileManager.default.currentDirectoryPath), on: port)
     defer { end(server) }
@@ -95,18 +93,25 @@ func drawDevicePictures(to folder: URL) async throws {
     try await website.when("document.querySelector('.away') && document.getElementById('hills')")
     _ = try await website.command("Emulation.setDefaultBackgroundColorOverride", ["color": ["r": 0, "g": 0, "b": 0, "a": 0]])
     _ = try await website.evaluate(
-        "(() => { const face = document.querySelector('.face').cloneNode(true), desk = face.querySelector('.desk'); face.id = 'shown'; desk.dataset.v = 'work'; for (const line of face.querySelectorAll('.strip, .her')) { line.querySelector('canvas').dataset.l = 'speaking'; line.querySelector('p').textContent = 'Two meetings, then dinner with Amy' } for (const e of [document.documentElement, document.body]) e.style.background = 'none'; document.body.style.visibility = 'hidden'; face.style.cssText = 'position:fixed;top:0;left:0;width:960px;visibility:visible;z-index:99'; desk.style.cssText = 'margin:0;width:960px;box-shadow:none'; document.body.append(face); return {} })()"
+        "(() => { for (const e of [document.documentElement, document.body]) e.style.background = 'none'; document.body.style.visibility = 'hidden'; window.show = (selector, place) => { document.getElementById('shown')?.remove(); const copy = document.querySelector(selector).cloneNode(true); copy.id = 'shown'; copy.style.cssText = `position:fixed;margin:0;box-sizing:border-box;visibility:visible;z-index:99;${place}`; document.body.append(copy); return copy }; return {} })()"
     )
-    try await website.picture(isDark: false, isWide: true, clip: ["x": 0, "y": 0, "width": 960, "height": 600, "scale": 1]).write(to: folder.appending(path: "face.png"))
-    _ = try await website.evaluate("(() => { document.getElementById('shown').remove(); return {} })()")
-    let place = "position:fixed;top:20px;left:20px;width:600px;box-sizing:border-box;visibility:visible"
-    _ = try await website.evaluate(
-        "(() => { const away = document.querySelector('.away').cloneNode(true); document.body.append(away); away.style.cssText = '\(place)'; for (const e of [document.documentElement, document.body]) e.style.background = 'none'; document.body.style.visibility = 'hidden'; return {} })()"
-    )
-    for (name, isDark) in [("light", false), ("dark", true)] {
-        let picture = try await website.picture(isDark: isDark, isWide: true, clip: ["x": 0, "y": 0, "width": 640, "height": 426, "scale": 1])
-        try picture.write(to: folder.appending(path: "device-\(name).png"))
+    func shoot(_ name: String, width: Double, height: Double, isDark: Bool = false) async throws {
+        let clip: [String: Any] = ["x": 0, "y": 0, "width": width, "height": height, "scale": 1]
+        try await website.picture(isDark: isDark, isWide: true, clip: clip).write(to: folder.appending(path: "\(name).png"))
     }
+    _ = try await website.evaluate(
+        "(() => { const face = show('.face', 'top:0;left:0;width:960px'), desk = face.querySelector('.desk'); desk.dataset.v = 'work'; desk.style.cssText = 'margin:0;width:960px;box-shadow:none'; for (const line of face.querySelectorAll('.strip, .her')) { line.querySelector('canvas').dataset.l = 'speaking'; line.querySelector('p').textContent = 'Two meetings, then dinner with Amy' } return {} })()"
+    )
+    try await shoot("face", width: 960, height: 600)
+    for (diagram, name) in [("sees", "how-she-sees"), ("works", "how-it-works")] {
+        let size = try await website.evaluate(
+            "(() => { const copy = show('.diagram:has([data-fill=\(diagram)])', 'top:0;left:0;width:1180px;--bg:transparent'); for (const e of copy.querySelectorAll('.flow, .cloud')) e.style.boxShadow = 'none'; tie(copy.querySelector('.flow')); return {height: copy.getBoundingClientRect().height} })()"
+        )
+        guard let height = size["height"] as? Double else { throw BenchError("The website has no diagram \(diagram)") }
+        try await shoot(name, width: 1_180, height: height)
+    }
+    _ = try await website.evaluate("(() => { show('.away', 'top:20px;left:20px;width:600px'); return {} })()")
+    for (name, isDark) in [("light", false), ("dark", true)] { try await shoot("device-\(name)", width: 640, height: 426, isDark: isDark) }
 }
 
 private struct Banner: View {

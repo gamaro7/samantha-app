@@ -244,10 +244,10 @@ Anything else goes to your AI, which works out the steps and does them one by on
 >
 > “Where do I click to share this note? Don't click it.”
 
-She knows what she clicks from the accessibility tree, macOS's own list of what's in a window, and looks again until it's done:
+Mac apps tell macOS what is in their windows: each button, field and link, with its name and place. This list is the accessibility tree, the one screen readers use. She reads it, and takes a picture of the screen. Your AI picks a control by its number, and she presses that very one. What an app leaves out of the list, like a drawing, she clicks in the picture.
 
 <p align="center">
-  <img src="docs/images/how-she-sees.webp" width="100%" alt="A chat window with Amy, seen in two ways. One is a picture. The other is the accessibility tree, macOS's list of the buttons, fields and links in a window, with their names and places: 1, text field, Message, and 2, button, Send. That's how she knows what she clicks. Below, the steps she repeats until the task is done: look at the picture and the tree, your AI says Press number 2, the safety gate checks whether Send is allowed, she presses it right in the app, and waits until the window answers. Something the tree doesn't list, like a drawing, she clicks in the picture.">
+  <img src="docs/images/how-she-sees.webp" width="100%" alt="A chat window with Amy, and how she works in it, in three parts. 1, a window: a message, a text field and a Send button. 2, she reads it in two ways. The accessibility tree is macOS's list of what is in it: the window Amy, the text Are you close?, number 1, the text field Message, and number 2, the button Send. The picture shows how it looks, and what the list leaves out, like a drawing. 3, she acts: your AI looks up Send and says Press number 2, the safety gate checks whether you asked for it, and she presses Send in the app. Then she waits for the window to change and looks again, until it's done.">
 </p>
 
 In your apps she can:

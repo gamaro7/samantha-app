@@ -67,7 +67,7 @@
     <div class="duo">
       <h2 id="apps">She uses your apps</h2>
       <div class="copy">
-        <p>She sees a window as a picture and as macOS’s list of its buttons and fields, the accessibility tree. Then she clicks and types, in Mac apps and in browsers such as Safari, Chrome and Firefox. She waits for slow ones, and loads an empty page again.</p>
+        <p>She clicks and types in Mac apps, and in browsers such as Safari, Chrome and Firefox. She waits for slow pages, and loads an empty one again.</p>
         <p>She asks Claude Code or ChatGPT for you, and tells you when they answer.</p>
         <p>Ask how, and she points instead.</p>
       </div>
@@ -89,7 +89,17 @@
         <p class="said" aria-hidden="true"></p>
       </div>
     </figure>
-    <figure class="diagram" tabindex="0" role="group" aria-label="How she sees, in a diagram"><img src="images/how-she-sees.webp" width="2280" height="1400" loading="lazy" alt="A chat window with Amy, seen in two ways. One is a picture. The other is the accessibility tree, macOS’s list of the buttons, fields and links in a window, with their names and places: 1, text field, Message, and 2, button, Send. That’s how she knows what she clicks. Below, the steps she repeats until the task is done: look at the picture and the tree, your AI says Press number 2, the safety gate checks whether Send is allowed, she presses it right in the app, and waits until the window answers. Something the tree doesn’t list, like a drawing, she clicks in the picture."></figure>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="sees">
+  <div class="in">
+    <div class="copy mid">
+      <h2 id="sees">How she sees your Mac</h2>
+      <p>Mac apps tell macOS what is in their windows: each button, field and link, with its name and place. This list is the accessibility tree, the one screen readers use. She reads it, and takes a picture of the screen.</p>
+      <p>Your AI picks a control by its number, and she presses that very one. What an app leaves out of the list, like a drawing, she clicks in the picture.</p>
+    </div>
+    <figure class="diagram" role="img" aria-label="A chat window with Amy, and how she works in it, in three parts. 1, a window: a message, a text field and a Send button. 2, she reads it in two ways. The accessibility tree is macOS’s list of what is in it: the window Amy, the text Are you close?, number 1, the text field Message, and number 2, the button Send. The picture shows how it looks, and what the list leaves out, like a drawing. 3, she acts: your AI looks up Send and says Press number 2, the safety gate checks whether you asked for it, and she presses Send in the app. Then she waits for the window to change and looks again, until it’s done."><div data-fill="sees" inert aria-hidden="true"></div></figure>
   </div>
 </section>
 
@@ -250,7 +260,7 @@
       <h2 id="privacy">Nothing has to leave your Mac</h2>
       <p>Listening and speaking run on your Mac. A cloud AI gets what she hears while awake, as text, with the app in front, her notes and settings, and the screen when it’s needed. With Remote on, both voices, the conversation, pictures of the screen and her settings pass between your device and the Mac, encrypted. She checks GitHub for updates once a day. No telemetry.</p>
     </div>
-    <figure class="diagram" tabindex="0" role="group" aria-label="How she works, in a diagram"><img src="images/how-it-works.webp" width="2800" height="1320" loading="lazy" alt="On your Mac, the microphone, a voice detector and Parakeet turn your speech into text, and your voice goes nowhere else. A whole instant command goes straight to the safety gate and your apps. Anything else goes to your AI as text, with the app in front and her notes, and when it’s needed the screen goes too: a picture, and the controls she looks up. Your AI sends back steps to take, which pass the safety gate before they reach your apps, and words to say, which Kokoro speaks. Your AI is a model on your Mac, through Ollama, LM Studio or llama.cpp, and then all of it stays on your Mac. Or it is in the cloud, Claude, DeepSeek or OpenAI with your own key, and then what goes to your AI leaves your Mac."></figure>
+    <figure class="diagram" role="img" aria-label="On your Mac, the microphone, a voice detector and Parakeet turn your speech into text, and your voice goes nowhere else. A whole instant command goes straight to the safety gate and your apps. Anything else goes to your AI as text, with the app in front and her notes, and when it’s needed the screen goes too: a picture, and the controls she looks up. Your AI sends back steps to take, which pass the safety gate before they reach your apps, and words to say, which Kokoro speaks. Your AI is a model on your Mac, through Ollama, LM Studio or llama.cpp, and then all of it stays on your Mac. Or it is in the cloud, Claude, DeepSeek or OpenAI with your own key, and then what goes to your AI leaves your Mac."><div data-fill="works" inert aria-hidden="true"></div></figure>
   </div>
 </section>
 
@@ -355,8 +365,9 @@
 <script>
 {
 $$('[data-pill]').forEach(e=>{const[state,k]=e.dataset.pill.split(' ');e.innerHTML=S[state].h(k);e.querySelector('canvas').dataset.l=S[state].f;if(k)e.style.setProperty('--acc',`var(--c-${k})`)});
-const fills={who:whoCards,perms:setupPermissions,help:()=>help(false),shapes,places,knows,face:faceDesk};
+const fills={who:whoCards,perms:setupPermissions,help:()=>help(false),shapes,places,knows,face:faceDesk,sees,works};
 $$('[data-fill]').forEach(e=>e.innerHTML=fills[e.dataset.fill]());
+$$('.flow').forEach(e=>new ResizeObserver(()=>tie(e)).observe(e));
 $$('[data-bar-state]').forEach(e=>e.innerHTML=icon(e.dataset.barState));
 $$('[data-scene]').forEach(e=>{e.innerHTML=scene(e.dataset.scene);const line=e.querySelector('.pill canvas');if(line)line.dataset.l=S[e.dataset.scene.split('|')[0]].f});
 $$('[data-head]').forEach(e=>e.innerHTML=head(e.dataset.head));

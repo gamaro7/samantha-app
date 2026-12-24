@@ -172,6 +172,12 @@ const IC={gear:'M9 6.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6ZM9 1.5v2M9 14.5v2
  ear:'M5 7.5a4 4 0 0 1 8 0c0 3-2.6 3.4-2.6 6a2.2 2.2 0 0 1-4.2.9M7.2 7.6a1.8 1.8 0 0 1 3.6 0c0 1.3-1.4 1.5-1.4 2.9',
  search:'M7.5 2.5a5 5 0 1 0 0 10 5 5 0 0 0 0-10ZM11 11l4.5 4.5',
  mic:'M9 2a2.5 2.5 0 0 1 2.5 2.5v4a2.5 2.5 0 0 1-5 0v-4A2.5 2.5 0 0 1 9 2ZM4.5 8.5a4.5 4.5 0 0 0 9 0M9 13v3',
+ words:'M2.5 4.5h13M2.5 9h13M2.5 13.5h8',
+ apps:'M3.5 2.5h3a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1ZM11.5 2.5h3a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1ZM3.5 10.5h3a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1ZM11.5 10.5h3a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1Z',
+ speaker:'M2 7v4h2.5L8.5 14.5v-11L4.5 7ZM11.5 6.5a3.5 3.5 0 0 1 0 5M13.8 4.3a6.6 6.6 0 0 1 0 9.4',
+ says:'M3 3h12a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 15 13H8l-4 3v-3H3a1.5 1.5 0 0 1-1.5-1.5v-7A1.5 1.5 0 0 1 3 3ZM5.5 6.5h7M5.5 9.5h4.5',
+ chip:'M5.5 4h7A1.5 1.5 0 0 1 14 5.5v7a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 4 12.5v-7A1.5 1.5 0 0 1 5.5 4ZM7.5 7.5h3v3h-3ZM6.5 1.5V4M9 1.5V4M11.5 1.5V4M6.5 14v2.5M9 14v2.5M11.5 14v2.5M1.5 6.5H4M1.5 9H4M1.5 11.5H4M14 6.5h2.5M14 9h2.5M14 11.5h2.5',
+ cloud:'M5 14a3.5 3.5 0 0 1-.4-7A4.7 4.7 0 0 1 13.6 7.7 3.2 3.2 0 0 1 13.3 14Z',
  laptop:'M4 3.5h10a1 1 0 0 1 1 1V12H3V4.5a1 1 0 0 1 1-1ZM1.5 14.5h15',
  tablet:'M4.5 1.5h9A1.5 1.5 0 0 1 15 3v12a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 3 15V3a1.5 1.5 0 0 1 1.5-1.5ZM8 13.5h2',
  phone:'M6 1.5h6a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 15V3A1.5 1.5 0 0 1 6 1.5ZM8 13.5h2'};
@@ -264,6 +270,29 @@ function drawPreviews(){const k=still.matches?'speaking':PLAYED[played%PLAYED.le
   if(!on){const pill=e.querySelector('.pill');pill.innerHTML=k==='speaking'?row('I’ll be here'):S[k].h();pill.querySelector('canvas').dataset.l=k;seat(e.querySelector('.slot'),pill,false);return}
   const box=e.getBoundingClientRect(),at=e.querySelector('.mic').getBoundingClientRect(),middle=at.left+at.width/2-box.left,left=Math.min(middle-56,box.width-120);
   e.insertAdjacentHTML('beforeend',`<div class="loupe" style="left:${left}px;--at:${middle-left}px">${icon(k)}<span>${S[k].l}</span></div>`)})}
+const part=(k,i,name,about='')=>`<div class="part" data-k="${k}">${ic(i)}<div><b>${name}</b>${about?`<small>${about}</small>`:''}</div></div>`;
+const flow=(name,parts,links)=>`<div class="flow ${name}"><svg></svg>${parts}${links.map(([from,to,says='',kind=''])=>`<em class="${kind}" data-from="${from}" data-to="${to}">${says}</em>`).join('')}</div>`;
+const message='<div class="win message"><header><div class="lights"><i></i><i></i><i></i></div><b>Amy</b></header><p>Are you close?</p><div><span>On my way</span><b>Send</b></div></div>';
+const sees=()=>{const step=(k,n,title,inside)=>`<div class="step" data-k="${k}"><strong><i>${n}</i>${title}</strong>${inside}</div>`,line=(role,name,n='')=>`<li${n===2?' class="on"':''}>${n?`<i>${n}</i>`:''}${role} <b>${name}</b></li>`;
+ return flow('sees',step('window',1,'A window',`<p>of a Mac app, or a page in your browser</p>${message}`)
+  +step('ways',2,'She reads it in two ways',`<div class="part tree"><div><b>The accessibility tree</b><small>what macOS lists in the window</small></div><ul>${line('window','Amy')}${line('text','Are you close?')}${line('text field','Message',1)}${line('button','Send',2)}</ul></div><div class="part"><div class="thumb">${message}</div><div><b>A picture</b><small>how it looks, and what the list leaves out, like a drawing</small></div></div>`)
+  +step('acts',3,'She acts',part('ai','chip','Your AI','“Press number 2.”')+part('gate','shield','The safety gate','“Send”. Did you ask for it?')+part('press','cursor','She presses it','right in the app')),
+  [['window','ways'],['ways','acts'],['ai','gate'],['gate','press'],['acts','window','She waits for the window to change, and looks again until it’s done','loop']])};
+const works=()=>flow('works','<div class="note" style="grid-area:head"><strong>On your Mac</strong><p>Your voice goes nowhere else. With a model on your Mac, it all stays.</p></div><p class="note" style="grid-area:note">Every step passes the safety gate. Deleting and paying always wait for your yes.</p>'
+ +part('screen','bar','The screen','a picture and searches')+part('mic','mic','Microphone')+part('detector','wave','Voice detector','Silero')+part('text','words','Parakeet','speech to text')+part('instant','bolt','Instant?','one whole command')
+ +part('gate','shield','Safety gate','asks you first')+part('apps','apps','Your apps')+part('voice','says','Kokoro','text to speech')+part('speaker','speaker','Speaker')+part('ai','chip','Your AI','a model on your&nbsp;Mac, with Ollama, LM&nbsp;Studio or&nbsp;llama.cpp'),
+ [['mic','detector'],['detector','text'],['text','instant'],['instant','gate','an instant command'],['gate','apps'],['screen','ai','when it’s needed'],['instant','ai','anything else, as text, with the app and her notes'],['ai','gate','steps to take'],['ai','voice','words to say'],['voice','speaker']])
+ +`<div class="cloud"><em>or</em>${ic('cloud')}<div><b>Your AI in the cloud</b><small>Claude, DeepSeek or OpenAI, with your own key. Then what goes to your AI leaves your Mac.</small></div></div>`;
+const tie=flow=>{const all=flow.getBoundingClientRect(),place=k=>{const r=flow.querySelector(`[data-k=${k}]`).getBoundingClientRect(),l=r.left-all.left,t=r.top-all.top;return{l,t,r:l+r.width,b:t+r.height,x:l+r.width/2,y:t+r.height/2,w:r.width,h:r.height}};
+ const tip=(x,y,dx,dy)=>`M${x-9*dx-6*dy} ${y-9*dy-6*dx}L${x} ${y}L${x-9*dx+6*dy} ${y-9*dy+6*dx}`;
+ const lines=[...flow.querySelectorAll('em')].map(e=>{const a=place(e.dataset.from),b=place(e.dataset.to),isBeside=a.r<=b.l||b.r<=a.l;let d,x,y,w='';
+  if(e.className==='loop'){
+   if(isBeside){[x,y]=[(a.x+b.x)/2,a.b+48];d=`M${a.x} ${a.b}V${y-20}Q${a.x} ${y} ${a.x-20} ${y}H${b.x+20}Q${b.x} ${y} ${b.x} ${y-20}V${b.b}`+tip(b.x,b.b,0,-1)}
+   else{const side=a.r+18;[x,y]=[a.x,a.b+36];d=`M${a.r} ${a.y}H${side-12}Q${side} ${a.y} ${side} ${a.y-12}V${b.y+12}Q${side} ${b.y} ${side-12} ${b.y}H${b.r}`+tip(b.r,b.y,-1,0)}}
+  else if(isBeside){const from=a.r<=b.l?a.r:a.l,to=a.r<=b.l?b.l:b.r;[x,y,w]=[(from+to)/2,a.h<b.h?a.y:b.y,Math.abs(to-from)-8];d=`M${from} ${y}H${to}`+tip(to,y,Math.sign(to-from),0)}
+  else{const from=a.b<=b.t?a.b:a.t,to=a.b<=b.t?b.t:b.b;[x,y]=[a.w<b.w?a.x:b.x,(from+to)/2];d=`M${x} ${from}V${to}`+tip(x,to,0,Math.sign(to-from))}
+  e.dataset.way=w?'beside':'on';e.style.cssText=`left:${x}px;top:${y}px;${w?`width:${w}px`:''}`;return d});
+ flow.querySelector('svg').innerHTML=`<path d="${lines.join('')}"/>`};
 const knows=()=>sh(`What ${she()[0]} knows`)+g(...LESSONS.map(([when,how,at])=>r(`“${when}”<br>${how}`,at,two(btn('Edit'),btn('Forget')))));
 const versionRow=k=>{const u=UPDATES[k]??{t:()=>'Up to date. Checked 2 hours ago',v:()=>btn('Check now')};return g(`<div><span class="upd">Version ${NOW}<small${u.bad?' style="color:var(--warn)"':''}>${u.t()}</small>${u.done?`<span class="prog"><i style="width:${u.done*100}%"></i></span>`:''}</span>${u.v()}</div>`)};
 const T={

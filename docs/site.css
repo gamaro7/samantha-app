@@ -263,7 +263,7 @@ figure{margin:0}
 .wide .desk{margin-top:clamp(32px,4vw,48px)}
 .mid{display:grid;justify-items:center;text-align:center}
 .mid h2{max-width:none}
-.mid p{max-width:70ch}
+.mid p{max-width:70ch;text-wrap:balance}
 .barred{padding-top:42px;gap:22px;display:flex;flex-direction:column;align-items:center}
 .barred:has(.glyphs:empty){min-height:230px}
 .barred .pill{align-self:flex-end}
@@ -276,9 +276,55 @@ figure{margin:0}
 .saids span,.heard{position:relative;background:var(--glass);color:var(--glassink);border:1px solid var(--glassline);border-radius:24px;backdrop-filter:blur(26px) saturate(1.5);box-shadow:0 10px 34px #0000003d;padding:12px 22px;font-size:clamp(16px,1.7vw,21px);font-weight:500;white-space:nowrap}
 .saids span:nth-child(3n){top:8px}
 .saids span:nth-child(4n){top:-6px}
-.diagram{margin:clamp(32px,4vw,48px) 0 0}
-.diagram img{display:block;width:100%;height:auto;filter:drop-shadow(0 14px 30px #1c1b1a33)}
-@media(max-width:820px){.diagram{margin-inline:calc(50% - 50vw);padding:0 16px 24px;overflow-x:auto}.diagram img{width:920px}}
+.diagram{container-type:inline-size;margin:clamp(32px,4vw,48px) 0 0;font-size:15px;line-height:1.35}
+.flow,.cloud{--win:#fffaf5;--ink:#212020;--soft:#656361;--deep:color-mix(in srgb,var(--acc) 34%,#000);position:relative;color:#fffaf5;border-radius:28px;box-shadow:0 14px 30px #1c1b1a33}
+.flow{display:grid;background:radial-gradient(circle max(70cqw,520px) at 30% 0,color-mix(in srgb,var(--acc) 60%,transparent),transparent),linear-gradient(color-mix(in srgb,var(--acc) 55%,#000),var(--deep))}
+.flow>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.flow em,.cloud em{position:absolute;transform:translate(-50%,-50%);width:max-content;max-width:min(100% - 40px,520px);padding:3px 11px;border-radius:14px;background:var(--deep);font-style:normal;font-size:14px;font-weight:500;text-align:center;text-wrap:balance}
+.flow em:empty{display:none}
+.flow em[data-way=beside]{transform:translate(-50%,-100%);margin-top:-7px;padding:0;background:none;line-height:1.25}
+.flow strong{display:block;font-size:20px;line-height:1.2;letter-spacing:-.01em}
+.flow p{max-width:none;font-size:15px}
+.part{position:relative;display:grid;gap:4px;justify-items:center;align-content:center;padding:12px 10px;border-radius:16px;background:var(--win);color:var(--ink);box-shadow:0 5px 20px #00000038;text-align:center;text-wrap:balance}
+.part svg{width:25px;height:25px;color:var(--acc)}
+.part b,.cloud b{display:block;font-size:15.5px;font-weight:600;line-height:1.25}
+.part small,.cloud small{display:block;margin-top:2px;font-size:13px;line-height:1.3;color:var(--soft)}
+.sees{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1fr);gap:46px;padding:28px 28px 88px}
+.step{display:flex;flex-direction:column;gap:14px;padding:18px;border-radius:20px;background:#ffffff17}
+.step strong{display:flex;gap:10px;align-items:center;min-height:28px}
+.step strong i,.tree i{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#fffaf5;color:color-mix(in srgb,var(--acc) 55%,#000);font-style:normal;font-size:15px;font-weight:700}
+.step .part{grid-template-columns:auto minmax(0,1fr);justify-items:start;align-items:center;gap:14px;padding:14px 16px;text-align:left}
+.step[data-k=acts]{gap:32px}.step[data-k=acts] strong{margin-bottom:-18px}
+.step[data-k=acts] .part{flex:1}
+.step .tree{grid-template-columns:minmax(0,1fr);gap:8px}
+.tree ul{list-style:none;margin:0;padding:0;width:100%;color:var(--soft)}
+.tree li{display:flex;gap:8px;align-items:center;min-height:36px;padding:0 10px;margin-left:16px;border-radius:11px}
+.tree li:first-child{margin-left:0}
+.tree li b{color:var(--ink)}
+.tree i{width:24px;height:24px;background:#0000000f;color:var(--acc)}
+.tree .on{background:var(--acc);color:#ffffffd9}.tree .on b{color:#fff}.tree .on i{background:#fff}
+.message{--shadow:0 5px 20px #00000038;display:flex;flex-direction:column;color:var(--ink);margin:auto 0;width:100%}
+.message header b{flex:1;text-align:center;padding-right:66px}
+.message p,.message span{align-self:flex-start;margin:6px 16px 0;padding:8px 14px;border-radius:18px;background:#0000000f}
+.message>div{display:flex;gap:8px;margin:auto 14px 14px;padding-top:64px}
+.message span{flex:1;margin:0;background:none;box-shadow:inset 0 0 0 1px #00000033}
+.message>div>b{padding:8px 16px;border-radius:18px;background:var(--acc);color:#fff;font-weight:600}
+.thumb{zoom:.36}.thumb .message{width:290px;font-size:17px}
+.works{grid-template-areas:"head head head screen . ai" "mic detector text instant . ai" "note note apps gate . ai" "note note speaker voice . ai";grid-template-columns:repeat(4,minmax(0,1fr)) minmax(96px,.75fr) minmax(0,1.3fr);grid-auto-rows:minmax(94px,auto);gap:48px 34px;padding:32px 32px 36px}
+.works .part[data-k=ai]{gap:12px}.works .part[data-k=ai] svg{width:42px;height:42px}.works .part[data-k=ai] b{font-size:22px}
+.works .note{align-self:center;max-width:34ch;text-wrap:balance}.works .note strong{font-size:27px;margin-bottom:6px}
+.works [data-k=screen]{grid-area:screen}.works [data-k=mic]{grid-area:mic}.works [data-k=detector]{grid-area:detector}.works [data-k=text]{grid-area:text}.works [data-k=instant]{grid-area:instant}.works [data-k=gate]{grid-area:gate}.works [data-k=apps]{grid-area:apps}.works [data-k=voice]{grid-area:voice}.works [data-k=speaker]{grid-area:speaker}.works [data-k=ai]{grid-area:ai}
+.cloud{display:flex;justify-content:center;align-items:center;gap:16px;margin-top:22px;padding:22px 26px 20px;background:linear-gradient(#363b47,#1f212b)}
+.cloud svg{flex:none;width:36px;height:36px}.cloud b{font-size:18px}.cloud small{font-size:14.5px;color:#ffffffbd}
+.cloud em{left:50%;top:-11px;background:#1f212b;box-shadow:0 0 0 3px var(--bg)}
+@container(max-width:899px){
+.sees{grid-template-columns:minmax(0,520px);justify-content:center;gap:42px;padding:20px 36px 86px 20px}
+.works{grid-template-areas:"mic head" "detector head" "text screen" "instant ai" "gate ai" "apps voice" "note speaker";grid-template-columns:repeat(2,minmax(0,210px));grid-auto-rows:minmax(76px,auto);justify-content:center;gap:44px clamp(70px,16cqw,150px);padding:26px 16px 28px}
+.works .note strong{font-size:23px}
+.works .part[data-k=ai] svg{width:34px;height:34px}
+.cloud{justify-content:flex-start}
+}
+@container(max-width:339px){.sees{padding-inline:12px 30px}.step{padding:12px}.thumb{display:none}.tree li{padding:0 6px;margin-left:0}.tree{font-size:14px}.works{padding-inline:12px}.flow em{padding-inline:4px;font-size:11.5px}}
 .voices{display:grid;gap:22px;margin-top:clamp(48px,6vw,72px)}
 .voices>div{display:grid;justify-items:start;gap:8px}
 .voices>div:nth-child(2){justify-self:center}

@@ -139,7 +139,7 @@ do {
     case "readme-pictures":
         let folder = URL(filePath: options.string("to", "."))
         try drawReadmePictures(to: folder)
-        try await drawDevicePictures(to: folder)
+        try await drawWebsitePictures(to: folder)
     case "network": await ConnectionSpeed.show(options)
     case "ai": try await CommandBench.run(options)
     case "check" where options.string("connection", "") == "local":
