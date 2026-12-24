@@ -131,6 +131,29 @@ private let builtIn = BuiltInProfiles.folder
     #expect(Set(tried) == Set(real + [line("Remote", "Remote", [])]))
 }
 
+@MainActor @Test func theWebsiteAndTheReadMeShowEverySettingAsItStarts() async throws {
+    let name = "samantha test \(UUID().uuidString)", store = try #require(UserDefaults(suiteName: name)), root = URL(filePath: #filePath).appending(path: "../../..").standardizedFileURL
+    defer { store.removePersistentDomain(forName: name) }
+    let model = AppModel(try ProfileStore(builtIn: builtIn), Preferences(store))
+    let site = try String(contentsOf: root.appending(path: "docs/site.js"), encoding: .utf8).replacing(/\$\{(s|she\(\)\[0\])\}/, with: "she")
+    let layout = try #require(site.firstMatch(of: /const layout=\{place:'([^']*)',size:'([^']*)',isBar:(true|false)\}/)).output
+    let rows = try String(contentsOf: root.appending(path: "README.md"), encoding: .utf8).split(separator: "\n").filter { $0.hasPrefix("|") }
+    for setting in await model.settingRows().map(\.shown) where [.toggle, .choice].contains(setting.kind) && setting.group == nil {
+        let row = rows.first { $0.contains("| **\(setting.label)** |") }?.components(separatedBy: "** |").last ?? ""
+        let told = (setting.options ?? ["On", "Off"]).compactMap { option in row.firstRange(of: option).map { ($0.lowerBound, option) } }.min { $0.0 < $1.0 }?.1
+        #expect(told == setting.value, "README.md, \(setting.label)")
+        let drawn = ["r('\(setting.label)'", "r(`\(setting.label)`", "<span>\(setting.label)<"].lazy.compactMap { site.firstRange(of: $0) }.first.map { site[$0.upperBound...] }
+        let shown = switch drawn?.firstMatch(of: /sw\((true|false)|pop\('([^']*)'\)|(layout\.isBar)|choice\('(Position|Size)'/)?.output {
+        case (_, let isOn?, _, _, _)?: isOn == "true" ? "On" : "Off"
+        case (_, _, let choice?, _, _)?: String(choice)
+        case (_, _, _, .some, _)?: layout.3 == "true" ? "On" : "Off"
+        case (_, _, _, _, let part?)?: String(part == "Size" ? layout.2 : layout.1)
+        default: "nothing"
+        }
+        #expect(shown == setting.value, "docs/site.js, \(setting.label)")
+    }
+}
+
 @MainActor @Test func aDeviceEditsAProfileAndIsToldWhatIsWrong() throws {
     let name = "samantha test \(UUID().uuidString)", store = try #require(UserDefaults(suiteName: name)), own = Folder()
     defer { store.removePersistentDomain(forName: name) }

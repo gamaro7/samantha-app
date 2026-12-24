@@ -506,7 +506,7 @@ The first choice listed is the one she starts with.
 | | **Interrupt by talking** | On or off. When off, only words like “Stop” and “Skip”, her name or the shortcut cut her short |
 | | **Microphone** and **Speaker** | The ones macOS uses. **Sound Settings…** opens the place to choose others |
 | **AI** | **Set up**, **Add key** and **Use** | Connects a model on your Mac, Claude, DeepSeek or OpenAI, as in [AI](#ai) |
-| | **Fast or smart** | She moves to Smart by herself after two failed steps |
+| | **Fast or smart** | Fast or Smart. She moves to Smart by herself after two failed steps |
 | | **Used today** | The tokens she used today |
 | | **Daily limit** | Off, 100,000, 250,000, 500,000, 1,000,000 or 2,500,000 tokens |
 | **Control** | **Ask before** | Risky actions or Every action |
@@ -518,8 +518,8 @@ The first choice listed is the one she starts with.
 | | **Apps she never looks at** | Password managers, always, and any you add with **Add app…** |
 | **Remote** | **Remote** | Off or on. Lets a paired device reach her, as in [Remote](#remote) |
 | | **Devices** | Each paired device, when it was last used, and **Forget**. **Pair a device…** adds one |
-| | **Cover** | Hides every screen while a device uses the Mac. On by default. Off, the screens stay visible, and a touch still locks the Mac |
-| | **Cover shows** | **Her animation** or **Black** |
+| | **Cover** | On or off. Hides every screen while a device uses the Mac. When off, the screens stay visible, and a touch still locks the Mac |
+| | **Cover shows** | Her animation or Black |
 | | **Mac's password** | Lets your device unlock this Mac. **Change…** saves a new one |
 | **Learned** | **Learn from what she does** | On or off. Keeps the steps of a task that worked |
 | | **What she knows** | What she learned and you taught her, with **Edit**, **Forget**, **Add…** and **Forget All…** |

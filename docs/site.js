@@ -296,7 +296,7 @@ const tie=flow=>{const all=flow.getBoundingClientRect(),place=k=>{const r=flow.q
 const knows=()=>sh(`What ${she()[0]} knows`)+g(...LESSONS.map(([when,how,at])=>r(`“${when}”<br>${how}`,at,two(btn('Edit'),btn('Forget')))));
 const versionRow=k=>{const u=UPDATES[k]??{t:()=>'Up to date. Checked 2 hours ago',v:()=>btn('Check now')};return g(`<div><span class="upd">Version ${NOW}<small${u.bad?' style="color:var(--warn)"':''}>${u.t()}</small>${u.done?`<span class="prog"><i style="width:${u.done*100}%"></i></span>`:''}</span>${u.v()}</div>`)};
 const T={
- General:()=>g(r('Shortcut','Tap to talk, hold to push to talk, tap twice to type',pop('⌃⌥ Space')),r('Open at login','Starts again after you restart the Mac',sw(true,'Open at login')),r('Keep this Mac awake',`While ${she()[0]} runs, it doesn’t sleep, turn off its display or lock by itself, also on battery`,sw(true,'Keep this Mac awake')),r('Chimes',`When ${she()[0]} wakes, sleeps, asks or is stopped`,sw(true,'Chimes')))+faceRows()+pillRows()
+ General:()=>g(r('Shortcut','Tap to talk, hold to push to talk, tap twice to type',pop('⌃⌥ Space')),r('Open at login','Starts again after you restart the Mac',sw(false,'Open at login')),r('Keep this Mac awake',`While ${she()[0]} runs, it doesn’t sleep, turn off its display or lock by itself, also on battery`,sw(true,'Keep this Mac awake')),r('Chimes',`When ${she()[0]} wakes, sleeps, asks or is stopped`,sw(true,'Chimes')))+faceRows()+pillRows()
   +versionRow(),
  Characters:()=>g(...Object.entries(P).map(([k,p])=>{const v=voice(p.v);return r(`<i class="dot" style="background:var(--c-${k})"></i>${p.n}`,`“${p.w}”. ${v.n}, ${about(v)}`,two(k===who?val('In use'):btn('Use',` data-use="${k}"`),btn('Edit')))}))
   +`<div class="acts" style="max-width:360px">${btn('New character')}${btn('Import…')}<button class="b pop">Export</button></div>`
@@ -314,7 +314,7 @@ const T={
   +sh('Devices')+g(r('Safari on iPhone','Connected now',btn('Forget')),r('Chrome on Android','Last used yesterday',btn('Forget')),`<div><span></span>${btn('Pair a device…')}</div>`)
   +sh('While a device uses this Mac')+g(r('Cover','Hides every screen from the device’s first request. A touch at the Mac locks it',sw(true,'Cover')),r('Cover shows','',pop('Her animation')),r('Mac’s password','Sealed on this Mac. Unlocks it from your device',btn('Change…')))
   +note('No device can reach this Mac while it’s asleep. Keep this Mac awake, in General, stops it from going to sleep by itself, also when it’s locked. Closing its lid or choosing Sleep can still put it to sleep. A few strict networks block the direct link. The page on the device says so when that happens.'),
- Learned:()=>{const[s,o]=she();return g(r(`Learn from what ${s} does`,`When a task works, ${s} keeps the steps, so next time ${s} knows which app and which way you mean`,sw(true,'Learn')))
+ Learned:()=>{const[s,o]=she();return g(r(`Learn from what ${s} does`,`When a task works, ${s} keeps the steps, so next time ${s} knows which app and which way you mean`,sw(true,`Learn from what ${s} does`)))
   +knows()
   +`<div class="lr">${btn('Add…')}${btn('Forget All…')}</div>`
   +sh('Didn’t work lately')+g(r('“Order my usual coffee”','Pressed Order in Coffee Shop: The shop is closed until eight.<br>18 Dec 2026 at 18:05',btn(`Teach ${cap(o)}…`)))},
