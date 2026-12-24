@@ -53,7 +53,8 @@ enum CoverBench {
         guard let accent = try Stage.store().profiles.first(where: { $0.id == "samantha" })?.accentColor else { throw BenchError("The Samantha profile is missing") }
         if !options.string("full", "").isEmpty { return try await overFullScreen(runs, accent) }
         if options.string("worn", "") == "true" { return try await worn(accent) }
-        try EndToEnd.needSamanthaQuit()
+        let isOffOnly = options.string("off", "") == "yes"
+        if !isOffOnly { try EndToEnd.needSamanthaQuit() }
         let fixture = try await EndToEnd.Fixture()
         defer { fixture.end() }
         var touches = 0
@@ -65,7 +66,7 @@ enum CoverBench {
         }
         var failed = 0, worst = 0.0, slowest = Duration.zero
         for round in 1...runs {
-            for look in Cover.Look.allCases + [nil] {
+            for look in (isOffOnly ? [] : Cover.Look.allCases) + [nil] {
                 try await fixture.front()
                 let reference = try await Pixels(jpeg: ScreenCapture.picture(hidden: [], longEdge: 320))
                 let color = look == .black ? [0.0, 0, 0] : Backdrop.shade(accent), name = look?.rawValue.lowercased() ?? "off"
@@ -124,18 +125,22 @@ enum CoverBench {
                 ].joined(separator: "; "))
             }
         }
-        var isToldGuardEnded = false
-        cover.guardEnded = { isToldGuardEnded = true }
+        if !isOffOnly, try await !noticesItsGuardEnded(cover, accent) { failed += 1 }
+        try await Task.sleep(for: .seconds(2))
+        let guards = running("samantha-guard").count, locked = ScreenLock.isLocked
+        _ = report("cover: \(failed) rounds failed", failed == 0 && guards == 0 && !locked,
+                   "her pictures differed by \(percent(worst)) at most and took \(Int(slowest.milliseconds)) ms at the slowest; \(guards) guards left running; this Mac \(locked ? "locked" : "stayed unlocked")")
+    }
+
+    private static func noticesItsGuardEnded(_ cover: Cover, _ accent: String) async throws -> Bool {
+        var isTold = false
+        cover.guardEnded = { isTold = true }
         try cover.raise(.black, accent: accent)
         try await Task.sleep(for: .seconds(1))
         running("samantha-guard").forEach { kill($0, SIGKILL) }
         try await Task.sleep(for: .seconds(3))
         cover.lower()
-        if !report("cover without its guard", isToldGuardEnded, "ending the guard was \(isToldGuardEnded ? "noticed" : "missed")") { failed += 1 }
-        try await Task.sleep(for: .seconds(2))
-        let guards = running("samantha-guard").count, locked = ScreenLock.isLocked
-        _ = report("cover: \(failed) rounds failed", failed == 0 && guards == 0 && !locked,
-                   "her pictures differed by \(percent(worst)) at most and took \(Int(slowest.milliseconds)) ms at the slowest; \(guards) guards left running; this Mac \(locked ? "locked" : "stayed unlocked")")
+        return report("cover without its guard", isTold, "ending the guard was \(isTold ? "noticed" : "missed")")
     }
 
     private static func worn(_ accent: String) async throws {
