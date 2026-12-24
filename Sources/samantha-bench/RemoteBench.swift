@@ -359,10 +359,12 @@ enum RemoteBench {
         let phone = try await ChromePhone(page: nil, address: "\(origin)/remote/#pair=\(secret.base64URL)", folder: folder, microphone: voice)
         defer { phone.stop() }
         try await phone.addPasskeys()
-        var link = "", links = 0, dropped: ContinuousClock.Instant?
+        var link = "", links = 0, dropped: ContinuousClock.Instant?, unlocks: [Bool] = [], refused = 0
         func apply(_ effects: [Visits.Effect]) {
             for effect in effects {
                 if case .trust(let trusted) = effect { (link, links) = (trusted, links + 1) }
+                if case .unlock(let isChecked) = effect { unlocks.append(isChecked) }
+                if case .shutOut = effect { refused += 1 }
                 if case .ask(let text) = effect { apply(visits.tell(.init(.said, text: "You said: \(text)", name: "her"))) }
                 if let command = visits.command(for: effect, sealer: sealer) { helper.send(command) }
             }
@@ -414,7 +416,22 @@ enum RemoteBench {
         helper.send(.init(close: link))
         let lost = try? await ask("lost")
         let isQuick = report("remote link dropped, the Mac’s first answer lost", lost.map { $0 < .seconds(10) } == true, lost.map { "back and answered in \(ms($0))" } ?? "never back")
-        return isQuick
+        let touched = "Someone touched this Mac, so it locked. Samantha can unlock it."
+        do {
+            try await phone.click("#mic")
+            try await phone.when("document.getElementById('rec')?.hidden === false")
+            apply(visits.shutOut())
+            _ = try await phone.evaluate("(() => { document.getElementById('words').value = 'too early'; document.getElementById('ask').requestSubmit(); return {} })()")
+            for _ in 0..<50 where refused == 0 { try await Task.sleep(for: .milliseconds(100)) }
+            apply(visits.askToUnlock(touched))
+            try await phone.when("document.getElementById('rec').hidden && document.getElementById('gate').innerText.includes('\(touched)')")
+            try await phone.click("#unlock")
+            for _ in 0..<50 where unlocks.isEmpty { try await Task.sleep(for: .milliseconds(100)) }
+            apply(visits.tell(.init(.locked, on: false)))
+            try await phone.when("document.getElementById('gate').hidden")
+            let unlocked = try await ask("unlocked"), early = try await phone.evaluate("({said: document.getElementById('chat').innerText.includes('You said: too early')})")["said"] as? Bool
+            return report("remote locked by a touch", refused == 1 && unlocks == [true] && early == false, "a request before the unlock did nothing, and the first one after it was answered in \(ms(unlocked))") && isQuick
+        } catch { return report("remote locked by a touch", false, "\(error)") }
     }
 
     private static func sandboxed(_ built: URL, with entitlements: URL, in folder: URL) throws -> URL {

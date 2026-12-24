@@ -256,6 +256,7 @@ package final class AppModel {
         cover.lower()
         guard let problem else { return }
         log.error("The Mac didn’t lock: \(problem, privacy: .public)")
+        remote.disconnect(saying: problem)
         show(Pill(.problem, problem), for: nil)
     }
 
@@ -296,7 +297,7 @@ package final class AppModel {
     private func leaveCover(_ why: String) {
         guard cover.isUp else { return }
         log.notice("\(why, privacy: .public)")
-        remote.disconnect(saying: why)
+        remote.shutOut(saying: why)
     }
 
     private func phoneTalks(_ on: Bool) {
@@ -721,7 +722,7 @@ package final class AppModel {
 
     func screenUnlocked() {
         keepAwake.keepsDisplayOn = true
-        remote.followLock()
+        remote.unlocked()
     }
 
     func screenLocked() {

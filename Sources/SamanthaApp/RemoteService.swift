@@ -59,6 +59,7 @@ final class RemoteService {
     @ObservationIgnored private var spots: (step: CGRect?, question: CGRect?) = (nil, nil)
     @ObservationIgnored private var sentSettings: [PhoneSetting]?
     @ObservationIgnored private var askedToUnlock: Date?
+    @ObservationIgnored private var whyLocked: String?
     @ObservationIgnored private var isUnlocking = false
     @ObservationIgnored private var startedAt = ContinuousClock.now
     @ObservationIgnored private let sealer = Sealer()
@@ -164,6 +165,16 @@ final class RemoteService {
     }
 
     func disconnect(saying why: String = "Disconnected at the Mac.") { apply(visits?.disconnect(saying: why) ?? []) }
+
+    func shutOut(saying why: String) {
+        whyLocked = why
+        apply(visits?.shutOut() ?? [])
+    }
+
+    func unlocked() {
+        visits?.letIn()
+        followLock()
+    }
 
     func confirm(_ yes: Bool) {
         guard case .confirming = pairing else { return }
@@ -297,7 +308,7 @@ final class RemoteService {
             case .visit(let device):
                 visitor = device
                 phoneChanged(visits?.signIn.devices.first { $0.id == device }?.name ?? "A device")
-                (mirror, sentSettings, askedToUnlock) = (PhoneMirror(), nil, nil)
+                (mirror, sentSettings, askedToUnlock, whyLocked) = (PhoneMirror(), nil, nil, nil)
                 followLock()
                 refreshSettings()
                 showState()
@@ -326,6 +337,8 @@ final class RemoteService {
             case .unlock(let isChecked): Task { await openMac(isChecked) }
             case .talk(let on): on && ScreenLock.isLocked ? askToUnlock() : talks(on)
             case .sound(let rate, let samples): heard(samples, rate)
+            case .shutOut: askToUnlock()
+            case .leftCharge: inCharge(false)
             case .tookCharge:
                 inCharge(true)
                 if visitor == nil { return }
@@ -390,7 +403,7 @@ final class RemoteService {
         if ScreenLock.isLocked {
             if askedToUnlock.map({ Date.now.timeIntervalSince($0) > SignIn.challengeLife * 0.75 }) ?? true { askToUnlock() }
         } else if askedToUnlock != nil {
-            askedToUnlock = nil
+            (askedToUnlock, whyLocked) = (nil, nil)
             tell(.init(.locked, on: false))
         }
     }
@@ -398,17 +411,18 @@ final class RemoteService {
     func askToUnlock(_ problem: String? = nil) {
         askedToUnlock = .now
         if let why = visits?.notReady { return tell(.init(.locked, text: why, on: true)) }
-        guard password.isSaved else { return tell(.init(.locked, text: problem ?? MacPassword.Problem.notSaved.explained, on: true)) }
-        apply(visits?.askToUnlock(problem ?? "\(status()?.profile.name ?? "Samantha") can unlock it and work under the cover.") ?? [])
+        func explained(_ next: String) -> String { problem ?? [whyLocked, next].compactMap { $0 }.joined(separator: " ") }
+        guard password.isSaved else { return tell(.init(.locked, text: explained(MacPassword.Problem.notSaved.explained), on: true)) }
+        apply(visits?.askToUnlock(explained("\(status()?.profile.name ?? "Samantha") can unlock it and work under the cover.")) ?? [])
     }
 
     private func openMac(_ isChecked: Bool) async {
         guard !isUnlocking else { return }
         guard isChecked else { return askToUnlock("Your device couldn’t be checked. Try again.") }
-        isUnlocking = true
+        (isUnlocking, whyLocked) = (true, nil)
         let problem = await unlock()
         isUnlocking = false
-        if let problem, visitor != nil, ScreenLock.isLocked { askToUnlock(problem) } else { followLock() }
+        if let problem, visitor != nil, ScreenLock.isLocked { askToUnlock(whyLocked == nil ? problem : nil) } else { followLock() }
     }
 
     func summary(isOn: Bool, _ name: String) -> String {

@@ -70,6 +70,8 @@ public struct Visits: Sendable {
         case ask(String)
         case answer(String, yes: Bool, faceID: Bool)
         case unlock(Bool)
+        case shutOut
+        case leftCharge
         case stop, skip, remoteOff
         case screen(Bool)
         case setting(String, String)
@@ -121,7 +123,7 @@ public struct Visits: Sendable {
         var link: String?
         var away: Date?
         var token = SignIn.random(), lastToken: Data?
-        var isInCharge = false, isTalking = false
+        var isInCharge = false, isTalking = false, isShutOut = false
         var questions: [String: Data] = [:], unlocks: [String: Data] = [:]
         var posted = 0, heard = 0, forgotten = 0, kept = 0
         var outbox: [(number: Int, item: Posted)] = []
@@ -211,13 +213,15 @@ public struct Visits: Sendable {
         guard (try? signIn.used(device, now: now)) != nil else { return end() }
         let commands = message.type == .talk ? message.on == true : message.type == .ask
         if commands, let notReady { return tell(.init(.said, text: notReady, name: "step")) }
+        if commands, current?.isShutOut == true { return [.shutOut] }
         if message.type == .talk { current?.isTalking = message.on == true }
         return (commands ? takeCharge() : []) + request(link, device, message, now: now)
     }
 
     private mutating func takeCharge() -> [Effect] {
-        guard current?.isInCharge == false else { return [] }
-        current?.isInCharge = true
+        guard var visit = current, !visit.isInCharge else { return [] }
+        (visit.isInCharge, visit.isShutOut) = (true, false)
+        current = visit
         return [.tookCharge]
     }
 
@@ -272,6 +276,16 @@ public struct Visits: Sendable {
         signIn.signOut(device)
         return end(saying: why)
     }
+
+    public mutating func shutOut() -> [Effect] {
+        guard var visit = current, visit.isInCharge else { return [] }
+        let talk: [Effect] = visit.isTalking ? (visit.link.map { [.hear($0, false)] } ?? []) + [.talk(false)] : []
+        (visit.isInCharge, visit.isTalking, visit.isShutOut, visit.questions) = (false, false, true, [:])
+        current = visit
+        return talk + [.leftCharge]
+    }
+
+    public mutating func letIn() { current?.isShutOut = false }
 
     public mutating func tick(now: Date = .now) -> [Effect] {
         guard let visit = current else { return [] }

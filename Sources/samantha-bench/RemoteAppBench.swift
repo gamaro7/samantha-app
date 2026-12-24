@@ -88,18 +88,19 @@ enum RemoteAppBench {
             try await phone.when("[...document.querySelectorAll('.chat .you')].filter(p => p.textContent.includes('Japan')).length > 1 && [...document.querySelectorAll('.chat .her')].filter(p => p.textContent.includes('\(answer)')).length > \(before)", seconds: 60)
         }
         try await phone.shoot("app-talked", to: shots)
+        try await timed("a key pressed at the Mac locks it, and the page says so") {
+            await CoverBench.key(11, isHers: false)
+            try await locks(pid)
+            try await phone.when("document.getElementById('gate').innerText.includes('Someone touched this Mac, so it locked.')")
+        }
+        try await unlock(phone, pid, shots: shots)
+        try await timed("a question answered after the touch") { try await ask(phone) }
         try await leave(phone, pid)
         _ = shell("/usr/bin/pmset", ["displaysleepnow"])
         try await Task.sleep(for: .seconds(locked))
         try check("locked for \(locked) s with the display asleep", ScreenLock.isLocked && isKeptAwake(by: pid), "still kept from sleeping")
         try await signIn(phone)
-        try await timed("unlocked from the device, under the cover") {
-            try await phone.when("document.getElementById('unlock')")
-            try await phone.shoot("app-locked", to: shots)
-            try await phone.click("#unlock")
-            try await phone.when("document.getElementById('gate').hidden", seconds: 60)
-            guard !ScreenLock.isLocked, CoverBench.coverWindows(of: pid) > 0 else { throw BenchError("the Mac isn't unlocked under the cover") }
-        }
+        try await unlock(phone, pid, shots: shots)
         try await quit(app, phone, asking: app)
         try check("quit under the cover", ScreenLock.isLocked && CoverBench.coverWindows(of: pid) == 0, ScreenLock.isLocked ? "the Mac is locked" : "the Mac is NOT locked")
     }
@@ -225,8 +226,22 @@ enum RemoteAppBench {
     private static func leave(_ phone: ChromePhone, _ pid: pid_t) async throws {
         try await timed("the Mac locks when the visit ends, then the cover goes") {
             try await phone.click("#out")
-            for _ in 0..<300 where !ScreenLock.isLocked || CoverBench.coverWindows(of: pid) > 0 { try await Task.sleep(for: .milliseconds(100)) }
-            guard ScreenLock.isLocked, CoverBench.coverWindows(of: pid) == 0 else { throw BenchError("locked \(ScreenLock.isLocked), \(CoverBench.coverWindows(of: pid)) cover windows") }
+            try await locks(pid)
+        }
+    }
+
+    private static func locks(_ pid: pid_t) async throws {
+        for _ in 0..<300 where !ScreenLock.isLocked || CoverBench.coverWindows(of: pid) > 0 { try await Task.sleep(for: .milliseconds(100)) }
+        guard ScreenLock.isLocked, CoverBench.coverWindows(of: pid) == 0 else { throw BenchError("locked \(ScreenLock.isLocked), \(CoverBench.coverWindows(of: pid)) cover windows") }
+    }
+
+    private static func unlock(_ phone: ChromePhone, _ pid: pid_t, shots: String) async throws {
+        try await timed("unlocked from the device, under the cover") {
+            try await phone.when("document.getElementById('unlock')")
+            try await phone.shoot("app-locked", to: shots)
+            try await phone.click("#unlock")
+            try await phone.when("document.getElementById('gate').hidden", seconds: 60)
+            guard !ScreenLock.isLocked, CoverBench.coverWindows(of: pid) > 0 else { throw BenchError("the Mac isn't unlocked under the cover") }
         }
     }
 

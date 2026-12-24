@@ -596,6 +596,8 @@
 
   function locked(message) {
     if (!message.on) return gate.hidden = Boolean(state.visit)
+    unmic()
+    document.getElementById('asked')?.replaceChildren()
     card('speaking', 'Your Mac is locked', message.text, message.challenge ? {main: button('unlock', 'Unlock it'), hint: 'Its password stays on your Mac', unlock: async event => {
       const pressed = event.currentTarget
       pressed.disabled = true

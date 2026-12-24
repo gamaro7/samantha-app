@@ -184,7 +184,7 @@ enum CoverBench {
         return all.filter { ($0[kCGWindowOwnerPID as String] as? pid_t) == app && ($0[kCGWindowLayer as String] as? Int) == Int(CGShieldingWindowLevel()) }.count
     }
 
-    private static func key(_ code: CGKeyCode, isHers: Bool) {
+    static func key(_ code: CGKeyCode, isHers: Bool) {
         for isDown in [true, false] { send(CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: isDown), isHers: isHers) }
     }
 

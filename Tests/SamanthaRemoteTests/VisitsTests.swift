@@ -246,6 +246,46 @@ private let numbers = Atomic<Int>(0)
         #expect(visits.heard("8", signed(.answer, phone.sign(unlocking.challenge), by: phone, id: id, yes: true)) == [.answer(id, yes: false, faceID: false)])
     }
 
+    @Test func aTouchAtTheMacKeepsThePhoneSignedInButOnlyFaceIDPutsItInChargeAgain() throws {
+        var visits = Visits(signIn: SignIn(origin: origin, site: site), version: "1.6.0", mac: "MacBook Pro")
+        #expect(visits.shutOut().isEmpty)
+        var phone = SoftPasskey(site: site, origin: origin)
+        let device = try paired(&visits, phone)
+        _ = opened(&visits, device, &phone, as: "8")
+        #expect(visits.shutOut().isEmpty)
+        #expect(visits.heard("8", text(PhoneMessage(.talk, on: true))) == [.tookCharge, .hear("8", true), .talk(true)])
+        guard case .send(_, let question) = visits.ask("Delete “Budget.xlsx”?", about: Data([1]), faceID: false).first, let id = question.id else { throw SignIn.Problem.unknownChallenge }
+        #expect(visits.shutOut() == [.hear("8", false), .talk(false), .leftCharge])
+        #expect(visits.shutOut().isEmpty)
+        #expect(visits.visitor == device.id && visits.signIn.isSignedIn(device.id) && !visits.isInCharge)
+        #expect(visits.heard("8", text(PhoneMessage(.ask, text: "Open Safari"))) == [.shutOut])
+        #expect(visits.heard("8", text(PhoneMessage(.talk, on: true))) == [.shutOut])
+        #expect(visits.heard("8", text(PhoneMessage(.answer, id: id, yes: true))).isEmpty)
+        #expect(visits.heard("8", text(PhoneMessage(.screen, on: true))) == [.screen(true)])
+        #expect(!visits.isInCharge)
+        guard case .send("8", let locked) = visits.askToUnlock("Someone touched this Mac, so it locked.").first, let unlock = locked.id, let challenge = locked.challenge.flatMap(Data.init(base64URL:)) else {
+            throw SignIn.Problem.unknownChallenge
+        }
+        #expect(visits.heard("8", signed(.answer, phone.sign(challenge), by: phone, id: unlock, yes: true)) == [.tookCharge, .unlock(true)])
+        #expect(visits.heard("8", text(PhoneMessage(.ask, text: "Open Safari"))) == [.ask("Open Safari")])
+    }
+
+    @Test func unlockingAtTheMacLetsAPhoneThatWasShutOutBackIn() throws {
+        var visits = Visits(signIn: SignIn(origin: origin, site: site), version: "1.6.0", mac: "MacBook Pro")
+        var phone = SoftPasskey(site: site, origin: origin)
+        let device = try paired(&visits, phone)
+        let given = token(opened(&visits, device, &phone, as: "8"))
+        _ = visits.heard("8", text(PhoneMessage(.ask, text: "Hi")))
+        _ = visits.closed("8")
+        #expect(visits.shutOut() == [.leftCharge])
+        #expect(visits.visitor == device.id)
+        _ = visits.opened("9", room: device.id.uuidString)
+        #expect(token(visits.heard("9", resume(given, last: 0))) != nil)
+        #expect(visits.heard("9", text(PhoneMessage(.ask, text: "Open Safari"))) == [.shutOut])
+        visits.letIn()
+        #expect(visits.heard("9", text(PhoneMessage(.ask, text: "Open Safari"))) == [.tookCharge, .ask("Open Safari")])
+    }
+
     @Test func aQuestionCarriesItsDetailAndItsOwnButtons() throws {
         var visits = Visits(signIn: SignIn(origin: origin, site: site), version: "1.6.0", mac: "MacBook Pro")
         var phone = SoftPasskey(site: site, origin: origin)
