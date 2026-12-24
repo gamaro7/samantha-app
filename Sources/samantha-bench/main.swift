@@ -90,7 +90,8 @@ From the signed developer tool, `make bench-app`. It reads the key saved in Sama
   remote    [--runs 3] [--sandbox none] [--idle SECONDS] [--strict] [--page] [--drops N] [--frozen SECONDS,SECONDS] [--app PATH] [--shots FOLDER]
                                                                 the link to the phone, with headless Chrome as the phone. --page runs the phone page.
                                                                 It needs samantha-remote beside it, so run it from .build, in the repo root
-  own-window [--runs 20]                                       opens her Settings window over another app, and checks that it comes to the front
+  own-window [--runs 20] [--settings yes]                      opens her Settings window over another app, and checks that it comes to the front,
+                                                               or changes each setting in it as when asked by voice
   cover     [--runs 3] [--pictures 50] [--shots FOLDER] [--full] covers the screens, and checks what her pictures show and which keys get through, or with --full only that it covers an app in full screen
   face      [--runs 3] [--film "QuickTime Player"] [--others] [--beside] [--job] [--talk [film] [--step WORDS]]   her background right behind a real window, then behind another one, or her line over a full-screen film, filmed to find any flicker
   unlock    [--runs 5] [--asleep 2] [--app PATH] [--visits 1] [--stay locked] asks for the Mac's password, then locks this Mac and unlocks it as from the device

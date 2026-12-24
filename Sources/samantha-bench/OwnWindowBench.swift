@@ -2,6 +2,7 @@ import AppKit
 import SamanthaApp
 import SamanthaControl
 import SamanthaCore
+import SamanthaTesting
 import SwiftUI
 
 @MainActor
@@ -9,6 +10,10 @@ enum OwnWindowBench {
     static func run(_ options: Options) async throws {
         try EndToEnd.needAccessibility()
         guard !ScreenLock.isLocked else { throw BenchError("Unlock this Mac first") }
+        if options.string("settings", "") == "yes" {
+            if try await failedSettings() > 0 { exit(1) }
+            return
+        }
         let runs = options.int("runs", 20), fixture = try await EndToEnd.Fixture(), cover = Cover()
         defer {
             cover.lower()
@@ -45,6 +50,57 @@ enum OwnWindowBench {
         let left = dockIcons
         report("Dock icons", left == 0, "\(left) left after \(runs * 4) openings")
         if failed > 0 || left > 0 { exit(1) }
+    }
+
+    private static let left: Set = ["Open at login", "Remote", "Cover", "Cover shows", "Fast or smart"], always = "Finder"
+
+    private static func failedSettings() async throws -> Int {
+        let kept = ["preferences", "dailyLimit"], defaults = UserDefaults.standard, before = kept.map(defaults.object(forKey:))
+        kept.forEach(defaults.removeObject(forKey:))
+        defer { for (key, value) in zip(kept, before) { defaults.set(value, forKey: key) } }
+        let window = SettingsWindow(AppModel(try Stage.store())), computer = Computer(showSettings: { await window.show($0) })
+        func shown(_ label: String, _ request: UserRequest) async throws -> (number: Int, line: String) {
+            _ = try await computer.look()
+            guard case .text(let found) = await computer.perform(Action.find(label), for: request),
+                let line = found.split(separator: "\n").first(where: { line in line.contains(label) && ["switch", "checkbox", "pop-up button"].contains { line.contains(" \($0) ") } }),
+                let number = line.dropFirst().split(separator: " ").first.flatMap({ Int($0) })
+            else { throw BenchError("“\(label)” isn't found in the window") }
+            return (number, String(line.prefix { $0 != "@" }))
+        }
+        func change(_ control: SimulatedMac.Own.Control, in pane: SettingsPane, saying said: String) async throws -> (outcome: ActionOutcome, before: String, after: String) {
+            let namesAnApp = ["Work in", "Write messages in"].contains(control.label), wanted = namesAnApp ? always : control.wanted
+            let request = UserRequest(namesAnApp ? said.replacingOccurrences(of: control.wanted, with: always) : said)
+            guard case .done = await computer.perform(Action.settings(pane), for: request) else { throw BenchError("\(pane.rawValue) didn't open") }
+            try await Task.sleep(for: .milliseconds(400))
+            let found = try await shown(control.label, request)
+            let outcome = await computer.perform(control.isSwitch ? .press(control: found.number) : .select(control: found.number, option: wanted), for: request)
+            try await Task.sleep(for: .milliseconds(400))
+            return (outcome, found.line, try await shown(control.label, request).line)
+        }
+        let all = SimulatedMac.Own.panes.flatMap { pane, controls in controls.filter { !left.contains($0.label) }.map { (pane, $0) } }
+        guard let bar = all.first(where: { $0.1.label == "Menu bar only" }) else { throw BenchError("Menu bar only is gone") }
+        _ = try await change(bar.1, in: bar.0, saying: "Turn off Menu bar only")
+        var failed = 0
+        for (pane, control) in all.filter({ !$0.1.isSwitch }) + all.filter(\.1.isSwitch).reversed() {
+            do {
+                let other = try await change(control, in: pane, saying: "Summarize this page"), own = try await change(control, in: pane, saying: control.asked)
+                var asksOther = false, asksOwn = false
+                if case .question = other.outcome { asksOther = true }
+                if case .question = own.outcome { asksOwn = true }
+                let isKept = other.before == other.after, isChanged = own.before != own.after
+                let passed = asksOther && isKept && (control.needsYes ? asksOwn && !isChanged : own.outcome.isDone && isChanged)
+                if !passed { failed += 1 }
+                report("\(pane.rawValue), \(control.label)", passed, """
+                    \(own.before) to \(own.after)\(asksOwn ? ", asks first" : "")\(own.outcome.isDone || asksOwn ? "" : ", \(own.outcome)"); \
+                    \(asksOther && isKept ? "asks" : "didn't ask, \(other.outcome)") when the user wanted something else
+                    """)
+            } catch {
+                failed += 1
+                report("\(pane.rawValue), \(control.label)", false, "\(error)")
+            }
+        }
+        report("her real settings", failed == 0, "\(all.count - failed) of \(all.count)")
+        return failed
     }
 
     private static var dockIcons: Int {

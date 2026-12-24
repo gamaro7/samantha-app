@@ -22,7 +22,7 @@ extension SettingsPane: Identifiable {
 }
 
 @MainActor
-final class SettingsWindow {
+package final class SettingsWindow {
     @MainActor @Observable final class Place {
         var pane = SettingsPane.general
         @ObservationIgnored var bringForward: () -> Void = {}
@@ -32,7 +32,7 @@ final class SettingsWindow {
     private let place = Place()
     private let window: AppWindow
 
-    init(_ model: AppModel) {
+    package init(_ model: AppModel) {
         self.model = model
         window = AppWindow("Samantha Settings", style: [.titled, .closable, .miniaturizable, .fullSizeContentView]) { [place] in SettingsView(model: model, place: place) }
         model.makeSettings = { [window] in window.make() }
@@ -40,7 +40,7 @@ final class SettingsWindow {
         place.bringForward = { [weak self] in self?.show(nil) }
     }
 
-    func show(_ pane: SettingsPane?) {
+    package func show(_ pane: SettingsPane?) {
         model.ai.refresh()
         model.updates.checkDaily()
         model.lookAtLogin()
