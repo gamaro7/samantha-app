@@ -202,7 +202,7 @@ These happen at once on your Mac, without the AI or the internet, and pass the s
 | “More”, “again” | The last scroll, or the last command, again |
 | “Show numbers”, “hide numbers” | Puts a number on every button, field and link, or takes them away |
 | “Click 12”, “double click 4”, “right click 7” | Clicks the control with that number |
-| “Click Send”, “right click here” | Clicks the control with that name, or at the pointer |
+| “Click Send”, “click this”, “right click here” | Clicks the control with that name, or at the pointer |
 | “Press enter”, “press command shift T”, “hit tab three times” | Presses keys, up to 20 times |
 | “Type hello world” | Types exactly what follows “type” |
 | “Find invoice on this page” | Searches the page |

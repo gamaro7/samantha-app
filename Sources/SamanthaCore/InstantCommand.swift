@@ -290,6 +290,8 @@ extension InstantCommand {
         "a", "an", "any", "some", "something", "every", "all", "which", "where", "for", "with",
     ]
 
+    private static let atTheMouse: Set<String> = ["here", "right here", "this", "this here", "this one"]
+
     private static func click(_ start: Phrase) -> InstantCommand? {
         var phrase = start
         let verbs: [(String, Action.Click)] = [
@@ -298,7 +300,7 @@ extension InstantCommand {
         ]
         guard let verb = phrase.take(verbs.map(\.0)), let kind = verbs.first(where: { $0.0 == verb })?.1 else { return nil }
         _ = phrase.take(["on"])
-        if phrase.words.isEmpty || phrase.words == ["here"] {
+        if phrase.words.isEmpty || atTheMouse.contains(phrase.words.joined(separator: " ")) {
             return ["double click", "right click", "left click", "click"].contains(verb) ? .click(.pointer, kind) : nil
         }
         let saysNumber = phrase.take(["number", "the number"]) != nil || verb == "number"

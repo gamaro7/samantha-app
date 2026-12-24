@@ -220,7 +220,8 @@ private let samantha = store["samantha"]!, jarvis = store["jarvis"]!, alfred = s
         ("Click Terms and conditions", .click(.label("Terms and conditions"), .left)),
         ("Click ask first.", .click(.label("ask first"), .left)),
         ("Click delete all 300 rows", .click(.label("delete all 300 rows"), .left)),
-        ("Click.", .click(.pointer, .left)),
+        ("Click.", .click(.pointer, .left)), ("Click here.", .click(.pointer, .left)), ("Click this.", .click(.pointer, .left)), ("Can you click on this one, please?", .click(.pointer, .left)),
+        ("Double-click this", .click(.pointer, .double)), ("Right click right here", .click(.pointer, .right)),
         ("Can you please scroll down?", .scroll(.down, .normal)), ("May you scroll down for me, please?", .scroll(.down, .normal)), ("Will you just scroll down now?", .scroll(.down, .normal)),
         ("Press Enter.", .key(KeyCombo([], "return"), times: 1)),
         ("Press Command Shift T", .key(KeyCombo([.cmd, .shift], "t"), times: 1)),
@@ -286,7 +287,7 @@ private let samantha = store["samantha"]!, jarvis = store["jarvis"]!, alfred = s
         "Open Safari and search for flights to Vienna", "Tell Grok to send the report and then run the tests",
         "Find a good restaurant", "Click the first result", "Open the latest invoice", "Go to the next page", "What's the time?",
         "Copy the table into Numbers", "Write to Dana that I'm late", "Scroll until you find the price", "Go up", "Make it left", "Number", "",
-        "Close the window", "Select the second paragraph", "Move the meeting to the afternoon", "Click that one", "Click on a link",
+        "Close the window", "Select the second paragraph", "Move the meeting to the afternoon", "Click that one", "Click that", "Click it", "Click this button", "Press this", "Select this one", "Click on a link",
         "Click any button", "Press the last one", "Zoom in on the map", "Zoom in on the photo a bit", "Zoom to 150%", "Zoom in thirty times", "Zoom", "Normal size", "Zoom the map in",
         "Open Zoom and join the meeting", "Make the text bigger", "Make it bigger", "Reset", "Zoom in and find the total",
     ])
