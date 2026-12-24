@@ -1089,7 +1089,7 @@ public actor Session {
         if isSame, case .click(_, _, .left)? = now.doneNow.last { now.results.append(Self.nothingChanged) }
         now.doneOnScreen = isSame ? now.doneOnScreen + now.doneNow : []
         (now.screen, now.doneNow) = (read, [])
-        if now.place == place { now.forgetPictures() }
+        if now.place == place || picture == nil { now.forgetPictures() }
         now.place = place
 
         let screenshot = picture.map { TurnInput.Screenshot(jpeg: $0.jpeg) }

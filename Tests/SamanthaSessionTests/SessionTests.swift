@@ -85,7 +85,7 @@ private struct Stage {
         var done: [String] = []
         var lines: [String] = []
         var requests: [UserRequest] = []
-        var looks = 0, pictures = 0, prepared = 0, canPhotograph = true, canRead = true
+        var looks = 0, pictures = 0, prepared = 0, mostPictures = Int.max, canRead = true
         var answer: String?, isAnswerHeld = false, hasAnswered = false
         func willAnswer(_ text: String, held: Bool = false) { (answer, isAnswerHeld) = (text, held) }
         func letAnswerGo() { isAnswerHeld = false }
@@ -132,10 +132,10 @@ private struct Stage {
         func changeOnlyTheTextEachStep() { isRewording = true }
         func moveTheFocusEachStep() { isFocusing = true }
         func placeTheControls() { screen.controls = screen.controls.map { .init($0.number, $0.role, $0.label, at: .init(x: 100 * $0.number, y: 100)) } }
-        func cantPhotograph() { canPhotograph = false }
+        func cantPhotograph(after taken: Int = 0) { mostPictures = taken }
         static let noPicture = "I need Screen Recording before I can look at the screen."
         func photograph(longEdge: Int) throws -> Photograph {
-            guard canPhotograph else { throw Problem(Self.noPicture) }
+            guard pictures < mostPictures else { throw Problem(Self.noPicture) }
             pictures += 1
             return Photograph(jpeg: Data([1]), width: longEdge, height: longEdge * 5 / 8)
         }
@@ -1940,6 +1940,15 @@ private struct Stage {
         let earlier = await stage.script.asked.map { asked in asked.history.indices.filter { asked.history[$0].screenshot != nil }.map { asked.history.count - $0 } }
         #expect(earlier == [[], [2], [2], [], []], "Only with the turn before, and only when the page or window changed")
         #expect(await stage.script.asked.allSatisfy { $0.screenshot != nil })
+    }
+
+    @Test func thePageSheLeftIsNotSentAloneAsIfItWereTheScreen() async {
+        let stage = Stage(["press #1", "press #2", #"done "Done.""#])
+        await stage.hands.willShow(["Weather", "Trains", "Mail"])
+        await stage.hands.cantPhotograph(after: 1)
+        await stage.hear("Hey Samantha, check the weather on this page and come back")
+        await stage.until("the end") { await stage.mouth.sentences == ["Done."] }
+        #expect(await stage.script.asked.map { $0.screenshot != nil || $0.history.contains { $0.screenshot != nil } } == [true, false, false])
     }
 
     @Test func aPictureGoesWithEveryStepOnScreen() async {
