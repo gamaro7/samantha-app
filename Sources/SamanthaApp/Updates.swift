@@ -1,5 +1,6 @@
 import Foundation
 import SamanthaCore
+import SamanthaUpdate
 
 @MainActor
 @Observable
@@ -41,11 +42,8 @@ final class Updates {
     }
 
     static func read(_ data: Data, status: Int, current: String, repository: String) -> State {
-        struct Release: Decodable { let tag_name: String, html_url: URL }
         if status == 404 { return .upToDate }
-        guard status == 200, let release = try? JSONDecoder().decode(Release.self, from: data), let new = AppVersion(release.tag_name), let mine = AppVersion(current)
-        else { return .failed }
-        guard release.html_url.absoluteString.lowercased().hasPrefix("https://github.com/\(repository.lowercased())/releases/") else { return .failed }
-        return new > mine ? .newer(String(release.tag_name.drop { $0 == "v" }), release.html_url) : .upToDate
+        guard status == 200, let release = Release.read(data, repository: repository), let new = AppVersion(release.version), let mine = AppVersion(current) else { return .failed }
+        return new > mine ? .newer(release.version, release.page) : .upToDate
     }
 }

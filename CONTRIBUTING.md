@@ -33,6 +33,7 @@ Commit with your GitHub noreply address. The scan refuses any other.
 | `Sources/SamanthaBrain` | The connections to Claude, DeepSeek, OpenAI and a model on the Mac, the test a model on the Mac passes first, and what she is told |
 | `Sources/SamanthaSession` | The conversation: waking, interrupting, acting, history, notes and learning |
 | `Sources/SamanthaRemote` | Remote's rules: pairing, signing in, visits, their messages, and what is sealed by the security chip |
+| `Sources/SamanthaUpdate` | What a new version must prove before it may take her place, the exchange, and the way back |
 | `Sources/samantha-remote` | The small sandboxed helper that holds the link to the device |
 | `Sources/samantha-guard` | The small program that locks the Mac if she stops while its screens are covered |
 | `docs` | The website, and in `docs/remote` the page the device opens. The helper runs its `link.js` too |

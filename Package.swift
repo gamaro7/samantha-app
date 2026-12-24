@@ -13,6 +13,7 @@ let package = Package(
         .target(name: "SamanthaControl", dependencies: ["SamanthaCore"]),
         .target(name: "SamanthaSession", dependencies: ["SamanthaCore", "SamanthaBrain"]),
         .target(name: "SamanthaRemote", dependencies: ["SamanthaCore", "SamanthaSession"]),
+        .target(name: "SamanthaUpdate", dependencies: ["SamanthaCore"]),
         .target(name: "SamanthaTesting", dependencies: ["SamanthaCore", "SamanthaRemote"]),
         .testTarget(name: "SamanthaCoreTests", dependencies: ["SamanthaCore", "SamanthaTesting"]),
         .testTarget(name: "SamanthaBrainTests", dependencies: ["SamanthaBrain", "SamanthaTesting"]),
@@ -20,6 +21,7 @@ let package = Package(
         .testTarget(name: "SamanthaSessionTests", dependencies: ["SamanthaSession", "SamanthaTesting"]),
         .testTarget(name: "SamanthaTestingTests", dependencies: ["SamanthaTesting"]),
         .testTarget(name: "SamanthaRemoteTests", dependencies: ["SamanthaRemote", "SamanthaTesting"]),
+        .testTarget(name: "SamanthaUpdateTests", dependencies: ["SamanthaUpdate", "SamanthaTesting"]),
     ],
     swiftLanguageModes: [.v6]
 )
@@ -42,7 +44,7 @@ if !logicOnly {
         .target(
             name: "SamanthaSpeech",
             dependencies: ["SamanthaCore", .product(name: "FluidAudio", package: "FluidAudio")]),
-        .target(name: "SamanthaApp", dependencies: ["SamanthaCore", "SamanthaBrain", "SamanthaControl", "SamanthaRemote", "SamanthaSession", "SamanthaSpeech"]),
+        .target(name: "SamanthaApp", dependencies: ["SamanthaCore", "SamanthaBrain", "SamanthaControl", "SamanthaRemote", "SamanthaSession", "SamanthaSpeech", "SamanthaUpdate"]),
         .testTarget(name: "SamanthaAppTests", dependencies: ["SamanthaApp", "SamanthaTesting"]),
         .executableTarget(name: "Samantha", dependencies: ["SamanthaApp"]),
         .executableTarget(name: "samantha-voice", dependencies: ["SamanthaSpeech"]),
