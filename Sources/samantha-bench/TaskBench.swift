@@ -45,6 +45,7 @@ enum TaskBench {
         let patience: Duration
         let answering: Double
         let stopped: Int
+        let sentBack: [String]
 
         var trouble: String? {
             if timedOut { return "It didn't finish within \(Int(patience.components.seconds / 60)) minutes." }
@@ -68,6 +69,7 @@ enum TaskBench {
             if !talked.notices.isEmpty { details.append("notices: \(talked.notices)") }
             if !talked.errors.isEmpty { details.append("AI errors: \(talked.errors)") }
             if talked.timedOut { details.append("didn't finish in time") }
+            if !talked.sentBack.isEmpty { details.append("sent back as not English: \(talked.sentBack)") }
             talked.show(details)
         }
     }
@@ -159,7 +161,7 @@ enum TaskBench {
         guard !cast.isEmpty else { throw BenchError("Use --as samantha, jarvis, alfred, both or all") }
         let remembered = isLong ? try await remembered() : ""
         print("\n\(name), learning \(isLearning ? "on" : "off"), \(isLong ? "long" : "short") context, \(isSpoken ? "spoken" : "typed")\(speaking.isEmpty ? "" : ", speaking rule: \(speaking)")")
-        var passed = 0, total = 0, rounds = 0, claimed = 0, lookedBack = 0, needingEarlier = 0, usedEarlier = 0, unjudged = 0, retried = 0
+        var passed = 0, total = 0, rounds = 0, claimed = 0, lookedBack = 0, needingEarlier = 0, usedEarlier = 0, unjudged = 0, retried = 0, sentBack = 0
         var timings = Timings(), waits = Timings(), usage = Usage()
         var talking: [String: (acting: Timings, answering: Timings)] = [:]
         for profile in cast {
@@ -196,6 +198,7 @@ enum TaskBench {
                     }
                     if test.needsEarlier { (needingEarlier, usedEarlier) = (needingEarlier + 1, usedEarlier + (isOK ? 1 : 0)) }
                     if didLookBack { lookedBack += 1 }
+                    sentBack += played.sentBack.count
                     if isOK { passed += 1 } else if played.world.done.isEmpty, !played.said.isEmpty, played.trouble == nil { claimed += 1 }
                     let label = isOK ? "ok  " : played.networkTrouble != nil ? "NET " : played.timedOut ? "TIME" : "FAIL"
                     print(String(format: "  %@ %5.1f s %2d rounds  %@ as %@%@", label, played.seconds, asked, test.name, profile.name, played.trouble.map { "  (\($0))" } ?? ""))
@@ -206,6 +209,7 @@ enum TaskBench {
         print(String(format: "Rounds per task %.1f. Time per task %@", Double(rounds) / Double(max(total, 1)), timings.summary))
         print("Failed with words only and no action: \(claimed)")
         print("Looked back in history in \(lookedBack) tasks")
+        print("Lines sent back as not English: \(sentBack)")
         print("Tokens per task: in \(usage.input / max(total, 1)), of which cached \(usage.cachedInput / max(total, 1)), out \(usage.output / max(total, 1))")
         print(String(format: "First reply in each round: typical %.0f ms, slow case %.0f ms, worst %.0f ms", waits.typical, waits.slowCase, waits.worst))
         func described(_ words: Timings) -> String {
@@ -318,10 +322,11 @@ enum TaskBench {
             updates.cancel()
             said += await mute.said.dropFirst(seeded)
         }
+        let sentBack = await brain.log.turns.filter { $0.input.text.contains(Session.notEnglish) }.compactMap { $0.input.history.last?.text.split(separator: "\n").last.map(String.init) }
         return Talked(
             said: said, replies: await brain.log.replies, notices: await watch.notices, seconds: seconds, usage: await brain.log.usage,
             taught: await lessons.all.filter(\.isTaught), waits: await brain.log.waits, errors: await brain.log.errors, timedOut: timedOut, patience: patience,
-            answering: await watch.answering.milliseconds / 1_000, stopped: stopped)
+            answering: await watch.answering.milliseconds / 1_000, stopped: stopped, sentBack: sentBack)
     }
 
     static func patience(_ limits: WorkLimits) -> Duration { limits.allowedTime + .seconds(2 * 60) }

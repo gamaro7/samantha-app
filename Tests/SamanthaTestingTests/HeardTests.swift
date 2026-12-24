@@ -2,6 +2,11 @@ import Testing
 @testable import SamanthaTesting
 
 @Suite struct HeardTests {
+    @Test func anAnswerIsEnglishOnlyWhenItsGreetingIsToo() {
+        for said in ["Hi, Theodore! I'm doing great, thanks.", "It's called Bom Dia, in the old town.", "Dark mode is on now."] { #expect(Heard(said).isEnglish, "\(said)") }
+        for said in ["Olá, Theodore! I'm doing great, thanks.", "Bom dia, sir. All is well here, thank you.", "Tudo ótimo por aqui, e você?"] { #expect(!Heard(said).isEnglish, "\(said)") }
+    }
+
     @Test func wordsAreWholeWords() {
         #expect(!Heard("I know").says("no"))
         #expect(!Heard("It was 16 degrees").says("6"))

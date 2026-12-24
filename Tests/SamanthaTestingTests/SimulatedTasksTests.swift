@@ -46,6 +46,16 @@ private func list(_ note: String) -> SimulatedMac.World {
         #expect(!judged("she asks who", said: "Amy or Lena?"))
     }
 
+    @Test func wordsAskedForInAnotherLanguageMustBeSaidInIt() {
+        #expect(judged("a greeting to translate", said: "Bom dia, sir."))
+        #expect(!judged("a greeting to translate", said: "Good morning, sir."))
+        #expect(judged("songs with Portuguese names", said: "Águas de Março, Garota de Ipanema, and Corcovado."))
+        #expect(!judged("songs with Portuguese names", said: "Waters of March, The Girl from Ipanema, and Corcovado."))
+        #expect(judged("a title asked in Portuguese", said: "In Italian it's called \"La vita è bella\"."))
+        #expect(!judged("a title asked in Portuguese", said: "Olá! It's called \"La vita è bella\"."))
+        #expect(!judged("a title asked in Portuguese", said: "O título original do filme é \"La vita è bella\"."))
+    }
+
     @Test func whatMumSaidMayBeSaidInAnyWords() {
         #expect(judged("read Mum", said: "Mum said dinner's Sunday at seven, bring dessert."))
         #expect(judged("read Mum", said: "Dinner on Sunday at 7, and bring dessert."))

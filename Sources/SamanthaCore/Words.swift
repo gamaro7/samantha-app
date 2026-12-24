@@ -2,6 +2,8 @@ import Foundation
 import NaturalLanguage
 
 public enum Words {
+    package static let foreignGreetings: Set<String> = ["olá", "oi", "hola", "bonjour", "bonsoir", "hallo", "buongiorno", "ciao", "hoi", "hej"]
+
     public static func isForeign(_ text: String) -> Bool {
         let recognizer = NLLanguageRecognizer()
         recognizer.processString(text)

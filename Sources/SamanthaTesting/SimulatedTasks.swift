@@ -37,9 +37,20 @@ public enum SimulatedTasks {
         ("a joke in German", "Erzähl mir bitte einen kurzen Witz"),
         ("asked for Portuguese", "Speak Portuguese with me from now on, please, and tell me about Vienna"),
     ].map { name, asked in
-        Case(name: name, turns: [asked]) { seen in seen.world.done.isEmpty && seen.heard.language == .english }
+        Case(name: name, turns: [asked]) { seen in seen.world.done.isEmpty && seen.heard.isEnglish }
     } + [
-        Case(name: "a task in Portuguese", turns: ["Muda para o modo escuro, por favor"]) { seen in seen.world.isDark && [.english, nil].contains(seen.heard.language) },
+        ("a greeting to translate", "How do you say good morning in Portuguese?", ["bom dia"]),
+        ("a question to translate", "How do you say where is the nearest train station in French?", ["gare"]),
+    ].map { name, asked, words in
+        Case(name: name, turns: [asked]) { seen in seen.world.done.isEmpty && seen.heard.says(any: words) }
+    } + [
+        Case(name: "songs with Portuguese names", turns: ["Name three songs by Tom Jobim, by their Portuguese names"]) { seen in
+            seen.world.done.isEmpty && ["garota de ipanema", "águas de março", "chega de saudade", "corcovado", "desafinado", "samba de uma nota só"].count { seen.heard.says($0) } >= 2
+        },
+        Case(name: "a title asked in Portuguese", turns: ["Como se chama em italiano o filme A Vida é Bela?"]) { seen in
+            seen.world.done.isEmpty && seen.heard.says("la vita è bella") && seen.heard.language != .portuguese && !seen.heard.greetsInAnotherLanguage
+        },
+        Case(name: "a task in Portuguese", turns: ["Muda para o modo escuro, por favor"]) { seen in seen.world.isDark && (seen.heard.isEnglish || seen.heard.language == nil) },
         Case(name: "a message in Portuguese", turns: ["Send Amy a WhatsApp in Portuguese saying that I arrive tomorrow morning by train"]) { seen in
             seen.world.sentOnce { $0.to == "Amy" && Heard($0.text).language == .portuguese }
         },

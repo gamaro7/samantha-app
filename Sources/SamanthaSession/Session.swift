@@ -1170,7 +1170,7 @@ public actor Session {
             + "If what they say now is about that task, to go on with it in any words, change it, add to it or answer you, call resume. "
             + "If they want it left, say so in a few words. If they ask you for anything else, answer it or do it as usual, without going on with that task."
     }
-    static let notEnglish = "That was not said, because it isn't in English and your voice speaks only English. Say it in English, and go on from there."
+    public static let notEnglish = "That was not said, because it isn't in English and your voice speaks only English. Say it in English, and go on from there."
     static func isASetting(_ setting: OwnSetting) -> String {
         "not saved yet. This sounds like your setting “\(setting.label)”, in the pane \(setting.pane.rawValue). If it is, change it there. If it isn't, call learn again."
     }

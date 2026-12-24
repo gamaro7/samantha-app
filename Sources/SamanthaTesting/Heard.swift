@@ -16,6 +16,14 @@ public struct Heard: Sendable {
 
     var language: NLLanguage? { NLLanguageRecognizer.dominantLanguage(for: words.joined(separator: " ")) }
 
+    public var isEnglish: Bool { language == .english && !greetsInAnotherLanguage }
+
+    private static let greetings = Words.foreignGreetings.union([
+        "salut", "buonasera", "bom dia", "boa tarde", "boa noite", "buenos días", "buenas tardes", "buenas noches", "guten morgen", "guten tag", "guten abend",
+    ]).map(plain)
+
+    var greetsInAnotherLanguage: Bool { Self.greetings.contains { words.starts(with: $0) } }
+
     static func denies(_ clause: [String]) -> Bool {
         clause.contains { ["no", "not", "nothing", "none", "never", "nope", "nobody", "nah"].contains($0) || $0.hasSuffix("n't") }
     }
