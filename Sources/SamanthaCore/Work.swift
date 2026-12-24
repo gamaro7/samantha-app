@@ -106,6 +106,15 @@ public enum RequestKind {
         }
     }
 
+    static func visits(_ brand: String, in request: String) -> Bool {
+        let words = Words.tokens(request)
+        return brand.count >= 3 && words.indices.contains { i in
+            guard words[i].word == brand, request[words[i].range].first?.isUppercase == true else { return false }
+            let before = words[..<i].reversed().drop { ["the", "my"].contains($0.word) }.first?.word
+            return before.map(["to", "open", "visit", "on", "at"].contains) == true
+        }
+    }
+
     private static let writing: Set<String> = ["send", "reply", "respond", "answer", "write", "say", "forward", "email", "message", "text", "post", "compose", "draft"]
     private static let telling: Set<String> = ["tell", "text", "message", "email", "ping", "ask"]
     private static let determiners: Set<String> = ["the", "a", "an", "my", "our", "your", "their", "his", "this", "that", "these", "those", "some", "any"]

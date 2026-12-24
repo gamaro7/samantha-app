@@ -267,7 +267,7 @@ She sends only when you say send, tell, message, text or reply: “Write in Clau
 
 ## She asks first
 
-- **What you ask for, she does,** such as opening or quitting an app, opening a document or web page, pressing a button she can't read, or changing a setting. When you only ask something, like “What's on this page?”, anything risky needs your yes. An address you say, like “youtube.com”, opens at once. For an app you don't have, she offers its website: “Slack isn’t installed. Open app.slack.com instead?”
+- **What you ask for, she does,** such as opening or quitting an app, opening a document or web page, pressing a button she can't read, or changing a setting. When you only ask something, like “What's on this page?”, anything risky needs your yes. An address you say, like “youtube.com”, opens at once, and so does the home page of any site. For an app you don't have, she offers its website: “Slack isn’t installed. Open app.slack.com instead?”
 - **Her own settings** change only when your words name them: “Turn off chimes” is the yes for **Chimes** and nothing else. Opening her windows, panes and menus needs no yes, and any other change in them asks first. Words in quotes, or words to type, say or send, never count.
 - **Messages** ask first, unless your words asked for that step: “Send it”, “Reply to Amy”, “Post it” or your instant command “Click Send” is the yes, in any app. Otherwise she reads you the message and who gets it, and sends it only after a yes.
 - **Deleting, paying, buying, changing passwords or security settings, logging out and shutting down** need a click on the button named after the action, such as **Delete**, or a typed yes. A spoken yes isn't enough.
@@ -290,7 +290,7 @@ It is the yes for one message. Another to the same people in the same task asks 
 - She still asks after a question, words that say not to send, or a change you make to the task while she is stopped, and when the app, site or message isn't the one you named or quoted.
 - What you put in quotes is only the message, never an order, an app or a place.
 - If who gets it changed meanwhile, she doesn't send it.
-- When your request mentions money, sending needs a click, as paying does. An address that would carry what's on your screen to a site you didn't name asks first.
+- When your request mentions money, sending needs a click, as paying does. A page deeper inside a site you didn't name asks first, as its address could carry what's on your screen. Well-known sites, like Google or Wikipedia, don't.
 
 </details>
 

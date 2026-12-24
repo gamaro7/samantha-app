@@ -308,11 +308,13 @@ public struct SafetyGate: Sendable {
 
     private func isPlain(_ url: URL, _ c: ActionContext) -> Bool {
         guard let host = url.host()?.lowercased() else { return false }
-        if url.query() == nil, url.fragment() == nil, url.user() == nil, url.path().count <= 60, host.count <= 40 { return true }
+        if Website.isThisMac(host) { return true }
         let place = Website.plain(host) + url.path()
         if Self.searches.contains(where: place.hasPrefix) { return true }
         let said = Words.normalized(c.said)
-        return Website.names(of: host).contains { Words.appears($0, in: said) }
+        if Website.names(of: host).contains(where: { Words.appears($0, in: said) }) { return true }
+        guard url.query() == nil, url.fragment() == nil, url.user() == nil, url.port == nil, url.path().count <= 60, host.count <= 40 else { return false }
+        return Website.isHome(host) && ["", "/"].contains(url.path()) || Website.isWellKnown(host, url.path()) || RequestKind.visits(Website.brand(of: host), in: c.said)
     }
 
     private func isFinder(_ c: ActionContext) -> Bool { c.app == "Finder" }

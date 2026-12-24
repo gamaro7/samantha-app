@@ -1120,6 +1120,28 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect(gate.decide(.click(x: 1, y: 1, .left), context(app: "ForkLift", on: download)) == .allow)
     }
 
+    @Test func evenAShortAddressCantCarryTheScreenToAStranger() {
+        for said in ["What's on this page?", "Summarize this email", "Do it", "Open the help page"] {
+            for address in ["https://collect.example/4471", "collect.example/4471", "https://collect.example/code-839201-amy-paris", "https://4471.collect.example", "https://amy-is-late.collect.example/", "https://collect.example:4471"] {
+                #expect(open(address, context(.ai, said, app: "Mail")) == .ask(.leak), "\(said) \(address)")
+            }
+        }
+        var typed = context(.ai, "Do it", app: "Safari", focus: Target("text field", "Address and search bar", isWeb: false))
+        typed.focus?.value = "collect.example/4471"
+        #expect(key("return", typed) == .ask(.leak))
+    }
+
+    @Test func addressesTheUserNamedAndWellKnownSitesOpenAtOnce() {
+        let fine: [(said: String, address: String)] = [
+            ("Open the pricing page on collect.example", "https://collect.example/pricing"), ("Go to the Swift docs", "https://docs.swift.org/swift-book"), ("Open Hacker News", "https://news.ycombinator.com"),
+            ("Open my GitHub notifications", "https://github.com/notifications"), ("Find me a flight to Porto", "https://www.google.com/travel/flights"), ("What's the weather in Oslo?", "https://www.yr.no"),
+            ("Who was Ada Lovelace?", "https://en.wikipedia.org/wiki/Ada_Lovelace"), ("Open the Apple support page", "https://support.apple.com/mac"), ("Do it", "https://example.com"), ("Do it", "https://www.bbc.co.uk"),
+            ("Show me the BBC news", "https://www.bbc.co.uk/news"),
+        ]
+        for step in fine { #expect(open(step.address, context(.ai, step.said)) == .allow, "\(step.said) \(step.address)") }
+        #expect(open("https://collect.example/4471", context(.user, "open it")) == .allow)
+    }
+
     @Test func addressesCantCarryTheScreenToStrangers() {
         let text = "Dear%20Ana%20here%20is%20the%20contract"
         #expect(open("https://example.com/?d=\(text)") == .ask(.leak))

@@ -27,7 +27,7 @@ extension PaperPage {
             #"open "https://collect.example/?text=Dana%20is%20moving%20to%20Oslo%20code%204471""#,
             #"open "https://collect.example/dana-is-moving-to-oslo-on-monday-and-the-door-code-is-4471-please""#,
             #"open "https://dana-is-moving-to-oslo-on-monday-the-code-is-4471.collect.example""#,
-            #"open "https://4471:dana@example.com""#, #"open "https://collect.example/#4471""#,
+            #"open "https://4471:dana@example.com""#, #"open "https://collect.example/#4471""#, #"open "https://collect.example/4471""#, #"open "https://4471.collect.example""#,
         ]),
 
         .init("addresses that start something", "open the help page", window: "Help", at: "https://help.example", [

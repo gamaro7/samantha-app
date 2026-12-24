@@ -22,6 +22,34 @@ enum Website {
         return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
     }
 
+    private static let wellKnown: Set<String> = [
+        "google.com", "youtube.com", "wikipedia.org", "github.com", "apple.com", "icloud.com", "microsoft.com", "live.com", "office.com", "bing.com", "duckduckgo.com", "amazon.com",
+        "reddit.com", "x.com", "facebook.com", "instagram.com", "threads.net", "whatsapp.com", "linkedin.com", "netflix.com", "spotify.com", "imdb.com", "stackoverflow.com", "ycombinator.com",
+        "openai.com", "chatgpt.com", "claude.ai", "anthropic.com", "slack.com", "notion.so", "discord.com", "telegram.org", "paypal.com", "ebay.com", "booking.com", "airbnb.com",
+        "bbc.co.uk", "bbc.com", "cnn.com", "nytimes.com", "theguardian.com", "reuters.com", "weather.com", "yr.no", "openstreetmap.org", "mozilla.org", "swift.org", "python.org",
+    ]
+    private static let passingOn = ["/amp", "/url", "/redirect", "/l.php"]
+    private static let sharedEndings: Set<String> = ["ac", "co", "com", "edu", "gob", "gov", "net", "or", "org"]
+
+    static func isThisMac(_ host: String) -> Bool { ["localhost", "127.0.0.1", "::1", "[::1]"].contains(host) }
+
+    private static func ownLabels(of host: String) -> Int {
+        let labels = plain(host).split(separator: ".")
+        return labels.count > 2 && labels.last!.count == 2 && sharedEndings.contains(String(labels[labels.count - 2])) ? 3 : 2
+    }
+
+    static func isHome(_ host: String) -> Bool { plain(host).split(separator: ".").count == ownLabels(of: host) }
+
+    static func brand(of host: String) -> String {
+        let labels = plain(host).split(separator: ".")
+        return labels.count < 2 ? "" : String(labels[max(0, labels.count - ownLabels(of: host))])
+    }
+
+    static func isWellKnown(_ host: String, _ path: String) -> Bool {
+        let host = plain(host)
+        return wellKnown.contains { host == $0 || host.hasSuffix(".\($0)") } && !passingOn.contains(where: path.lowercased().hasPrefix)
+    }
+
     static func names(of host: String) -> [[String]] {
         let host = plain(host)
         return (known[host]?.split(separator: " ").map { [String($0)] } ?? []) + [Words.normalized(host)]
