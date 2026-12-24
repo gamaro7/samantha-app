@@ -38,6 +38,7 @@ public struct Snapshot: Equatable, Sendable {
     public var controls: [Control]
     var unlisted = 0
     var isPartial = false
+    public var isMacAsking = false
     public var textDigest = 0
     public var imageSize: (width: Int, height: Int)? {
         get { size.map { ($0.width, $0.height) } }
@@ -55,6 +56,7 @@ public struct Snapshot: Equatable, Sendable {
 
     public var text: String {
         var lines = [place]
+        if isMacAsking { lines.append(SafetyGate.yoursToAnswer + ". Tell them if the task waits for it.") }
         if isPartial { lines.append(Self.partial) }
         if let size { lines.append(Self.screenshot((size.width, size.height))) }
         let count = controls.count + unlisted

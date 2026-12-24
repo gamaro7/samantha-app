@@ -292,6 +292,24 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect(gate.decide(.press(control: 1), mail) == .allow)
     }
 
+    @Test func onlyThePersonAtTheMacAnswersMacOSsOwnPrompts() {
+        let steps: [Action] = [
+            .press(control: 1), .click(x: 5, y: 5, .left), .type(control: 1, text: "hi"), .key(KeyCombo([], "return")), .key(KeyCombo([], "esc")), .paste, .select(control: 1, option: "Allow"),
+            .menu(["File", "Allow"]), .write(app: "", text: "hi", send: false),
+        ]
+        for origin in [ActionContext.Origin.ai, .user] {
+            for step in steps {
+                var c = context(origin, "Click allow and press return", app: "UserNotificationCenter", on: button("Allow"))
+                c.isMacPrompt = true
+                guard case .refuse(let why) = gate.decide(step, c) else { Issue.record("\(step) by \(origin)"); continue }
+                #expect(why.contains("only you"))
+            }
+        }
+        var c = context(.ai, "What is this?", app: "UserNotificationCenter", on: button("Allow"))
+        c.isMacPrompt = true
+        #expect(gate.decide(.look, c) == .allow && gate.decide(.read(control: 1), c) == .allow)
+    }
+
     @Test func aMessageToTheOneTheUserNamedNeedsNoSecondYes() {
         let right: [(said: String, people: [String])] = [
             ("Send the report to Amy", ["Amy"]), ("Send the report to Amy", ["Amy Silva"]), ("Send the report to Amy", ["amy.silva@example.com"]),

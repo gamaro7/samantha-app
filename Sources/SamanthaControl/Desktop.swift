@@ -57,6 +57,20 @@ enum Desktop {
         return frameworks.contains("Chromium Embedded Framework.framework") || isBrowser && frameworks.contains { $0.hasSuffix(" Framework.framework") } ? .chromium : nil
     }
 
+    private nonisolated static let promptPrograms: Set<String> = [
+        "UserNotificationCenter", "SecurityAgent", "authorizationhost", "coreautha", "LocalAuthenticationRemoteService", "universalAccessAuthWarn", "CoreServicesUIAgent",
+    ]
+
+    nonisolated static func isMacPrompt(program path: String) -> Bool { path.hasPrefix("/System/Library/") && promptPrograms.contains((path as NSString).lastPathComponent) }
+
+    nonisolated static func isMacPrompt(_ pid: pid_t) -> Bool {
+        var path = [UInt8](repeating: 0, count: Int(MAXPATHLEN) * 4)
+        let length = proc_pidpath(pid, &path, UInt32(path.count))
+        return length > 0 && isMacPrompt(program: String(decoding: path.prefix(Int(length)), as: UTF8.self))
+    }
+
+    nonisolated static var isMacAsking: Bool { Set(ShownWindow.Listed.all().map(\.pid)).contains(where: isMacPrompt) }
+
     static func app(_ pid: pid_t) -> App? { NSRunningApplication(processIdentifier: pid).map(app) }
     static var front: App? { NSWorkspace.shared.frontmostApplication.map(app) }
 

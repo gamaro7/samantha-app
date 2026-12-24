@@ -498,6 +498,13 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
         #expect(people("Notes", "Amy Silva") == [])
     }
 
+    @Test func sheIsToldWhenMacOSIsAsking() {
+        var seen = Snapshot(app: "Notes", window: "Notes")
+        #expect(!seen.text.contains("only you can answer"))
+        seen.isMacAsking = true
+        #expect(seen.text.contains("only you can answer"))
+    }
+
     @Test func knowsTheFileBehindAnIcon() {
         var row = 0, name = 0
         let finder = tree {

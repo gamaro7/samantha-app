@@ -25,4 +25,6 @@ extension Action {
         default: acts
         }
     }
+
+    public var touchesTheAppInFront: Bool { if case .open = self { false } else { changes } }
 }

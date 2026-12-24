@@ -29,6 +29,7 @@ public struct ActionContext: Equatable, Sendable {
     var site: String?
     public var recipients: [String] = []
     public var isOwn = false
+    public var isMacPrompt = false
     public var target: Target?
     public var focus: Target?
     public var destination: Target?

@@ -383,6 +383,18 @@ extension Slider.Landing {
         #expect(Computer.renumber(1, &gone, &found, in: &shown) == nil, "A removed button gets no new number")
     }
 
+    @Test func onlyMacOSsOwnProgramsCountAsItsPrompts() {
+        for path in [
+            "/System/Library/CoreServices/UserNotificationCenter.app/Contents/MacOS/UserNotificationCenter", "/System/Library/CoreServices/CoreServicesUIAgent.app/Contents/MacOS/CoreServicesUIAgent",
+            "/System/Library/Frameworks/Security.framework/Versions/A/MachServices/SecurityAgent.bundle/Contents/MacOS/SecurityAgent",
+            "/System/Library/Frameworks/LocalAuthentication.framework/Support/coreautha.bundle/Contents/MacOS/coreautha",
+        ] { #expect(Desktop.isMacPrompt(program: path), "\(path)") }
+        for path in ["/Applications/SecurityAgent.app/Contents/MacOS/SecurityAgent", "/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder", "/tmp/System/Library/SecurityAgent", ""] {
+            #expect(!Desktop.isMacPrompt(program: path), "\(path)")
+        }
+        #expect(!Desktop.isMacPrompt(getpid()))
+    }
+
     @MainActor @Test func missionControlIsKnownByTheDocksWindowsOverAWholeDisplay() {
         let dock: pid_t = 500, main = CGRect(x: 0, y: 0, width: 1512, height: 982), side = CGRect(x: 1512, y: 0, width: 1920, height: 1080)
         func window(_ owner: pid_t, _ layer: Int, _ frame: CGRect) -> [String: Any] {

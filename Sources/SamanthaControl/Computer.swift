@@ -270,6 +270,7 @@ public actor Computer: Hands {
     private func look(within age: Duration) async throws -> Snapshot {
         let app = try await frontApp(), early = early
         self.early = nil
+        guard !Desktop.isMacPrompt(app.pid) else { throw Problem(SafetyGate.yoursToAnswer + ".") }
         guard !isNeverSeen(app) else {
             shown = nil
             throw Self.neverLooked(app)
@@ -289,7 +290,8 @@ public actor Computer: Hands {
         if self.shown?.app.pid != shown!.app.pid || self.shown?.reading.window != shown!.reading.window { given = [:] }
         if let kept = Self.keeping(found, from: self.shown, in: shown!) { self.shown = kept } else { (self.shown, found) = (shown, []) }
         if hasNumbers { await showNumbers(true) }
-        let seen = snapshot(of: shown!)
+        var seen = snapshot(of: shown!)
+        seen.isMacAsking = Desktop.isMacAsking
         if let number = seen.focused { given[number] = shown!.reading.elements[shown!.order[number - 1]] }
         return seen
     }
@@ -471,7 +473,8 @@ public actor Computer: Hands {
             self.shown = shown
             throw Problem("Number \(number) changed when the window did: “\(shown.reading.tree.label(shown.order[now - 1]))” is #\(now) now.")
         }
-        let aim = try await locate(action, request, at: point)
+        var aim = try await locate(action, request, at: point)
+        aim.context.isMacPrompt = aim.action.touchesTheAppInFront && Desktop.isMacAsking
         try allow(action, request, in: aim.app)
         return aim
     }

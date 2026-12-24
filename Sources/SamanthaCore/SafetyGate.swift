@@ -12,6 +12,7 @@ public struct SafetyGate: Sendable {
     public init(_ rules: ControlRules = ControlRules()) { self.rules = rules }
 
     public func decide(_ action: Action, _ c: ActionContext) -> Decision {
+        if c.isMacPrompt, action.touchesTheAppInFront { return .refuse(Self.yoursToAnswer) }
         if let only = rules.onlyApp, action.acts, !isIn(only, action, c) { return .refuse("Settings only let me work in \(only)") }
         if c.place == .phone, c.isOwn, isOnlyAtTheMac(action, c) { return .refuse("that can only be changed at the Mac") }
         if c.origin == .ai, c.isOwn, isPairing(action, c) { return .refuse("only you can copy the link or confirm the number that pairs a device") }
@@ -21,6 +22,8 @@ public struct SafetyGate: Sendable {
         if case .write(_, _, send: true) = action { return .ask(.send) }
         return .ask(.anything)
     }
+
+    public static let yoursToAnswer = "macOS itself is asking, and only you can answer that"
 
     private static let moving: Set<String> = ["row", "cell", "list item", "tab", "link", "heading", "disclosure triangle", "pop-up button", "menu button", "menu", "scroll bar"]
 
