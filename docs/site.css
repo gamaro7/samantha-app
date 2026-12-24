@@ -22,7 +22,7 @@ h1{font-size:clamp(30px,4.4vw,44px);line-height:1.08;letter-spacing:-.022em;marg
 h2{font-size:clamp(23px,2.8vw,30px);line-height:1.15;letter-spacing:-.016em;margin:0 0 6px;font-weight:650}
 h1,h2,.tagline{text-wrap:balance}
 h3{font-size:17px;margin:0;font-weight:600}
-p{margin:0;max-width:68ch}
+p{margin:0;max-width:68ch;text-wrap:pretty}
 .lead{color:var(--soft)}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -282,7 +282,7 @@ figure{margin:0}
 .colophon{margin-top:clamp(72px,10vw,144px);border-top:1px solid var(--line);padding:40px max(4vw,16px) 64px;font-size:15.5px;color:var(--soft)}
 .colophon ul{list-style:none;padding:0;margin:0 0 20px;display:flex;flex-wrap:wrap;gap:10px 26px}
 .colophon a{color:var(--ink)}
-.colophon p{max-width:72ch}
+.colophon p{max-width:none}
 @media(max-width:900px){.split,.duo,.every{grid-template-columns:minmax(0,1fr)}.split.flip>.copy{order:0}.voices>div:nth-child(n){justify-self:stretch}}
 @media(max-width:640px){.setup{grid-template-columns:minmax(0,1fr);gap:28px}.setup>li{grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto 1fr;column-gap:16px;align-items:start}.setup figure{grid-row:span 2;width:151px}.setup .win{zoom:.42}.setup .win.wide{zoom:.36}.setup>li>h3{margin-top:0}.every .lines{grid-template-columns:repeat(4,minmax(0,1fr));gap:18px 12px}.every .lines span{display:none}}
 .btn.go:focus-visible{outline-color:var(--ink)}
