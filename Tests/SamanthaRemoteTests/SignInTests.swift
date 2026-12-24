@@ -145,6 +145,31 @@ private let site = "example.github.io", origin = "https://example.github.io"
         }
     }
 
+    @Test func onlyTheOnePageOfThisMacPairsAndSignsInAlsoWhenAnotherWasUsedBefore() throws {
+        let old = "someone.github.io", oldOrigin = "https://someone.github.io"
+        var before = SignIn(origin: oldOrigin, site: old), phone = SoftPasskey(site: old, origin: oldOrigin)
+        let device = try paired(phone, to: &before)
+        var signIn = SignIn(devices: before.devices, origin: origin, site: site)
+        #expect(throws: SignIn.Problem.passkey(.wrongOrigin)) { try open(&signIn, device, &phone) }
+        #expect(throws: SignIn.Problem.passkey(.wrongSite)) {
+            let signed = phone.sign(SoftPasskey.opening(), origin: origin)
+            try signIn.signIn(device.id, passkey: phone.id, clientData: signed.clientData, authenticatorData: signed.authenticatorData, signature: signed.signature)
+        }
+        #expect(!signIn.isSignedIn(device.id) && signIn.devices.map(\.id) == [device.id])
+
+        let challenge = signIn.invite().challenge
+        for (stranger, problem) in [(SoftPasskey(site: old, origin: oldOrigin), Passkey.Problem.wrongOrigin), (SoftPasskey(site: old, origin: origin), .wrongSite), (SoftPasskey(site: site, origin: oldOrigin), .wrongOrigin)] {
+            let made = stranger.register(challenge)
+            #expect(throws: SignIn.Problem.passkey(problem)) { try signIn.offer(clientData: made.clientData, attestation: made.attestation, link: link, name: "Device") }
+        }
+        var again = SoftPasskey(site: site, origin: origin)
+        let made = again.register(challenge)
+        _ = try signIn.offer(clientData: made.clientData, attestation: made.attestation, link: link, name: "Safari on iPhone")
+        let new = try signIn.pair(sealer: sealer)
+        try open(&signIn, new, &again)
+        #expect(signIn.isSignedIn(new.id) && signIn.devices.map(\.id) == [device.id, new.id])
+    }
+
     @Test func pairedPhonesAreSavedWithTheirKeySealedByThisMacsChip() throws {
         var signIn = SignIn(origin: origin, site: site)
         let device = try paired(SoftPasskey(site: site, origin: origin), to: &signIn, now: Date(timeIntervalSince1970: Date.now.timeIntervalSince1970.rounded(.down)))

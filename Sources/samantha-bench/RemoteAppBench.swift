@@ -12,9 +12,8 @@ enum RemoteAppBench {
 
     static func run(_ built: URL, folder: URL, password: String? = nil, shots: String) async throws {
         let bundle = Bundle(url: built)
-        guard let repository = bundle?.object(forInfoDictionaryKey: "SamanthaRepository") as? String, let slash = repository.firstIndex(of: "/"),
+        guard let page = bundle?.object(forInfoDictionaryKey: "SamanthaPage") as? String, let host = URL(string: page)?.host(),
               let version = bundle?.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String else { throw BenchError("build the app first, with make app") }
-        let host = "\(repository[..<slash].lowercased()).github.io", page = "https://\(host)/\(repository[slash...].dropFirst())/remote/"
         let own = try TrialHome(in: folder), data = own.data, sealer = Sealer(folder: data)
         let voice = folder.appending(path: "question.wav")
         _ = shell("/usr/bin/say", ["-o", voice.path, "--data-format=LEI16@48000", "\(question) [[slnc 8000]]"])

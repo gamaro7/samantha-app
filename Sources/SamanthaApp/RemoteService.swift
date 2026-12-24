@@ -18,10 +18,7 @@ final class RemoteService {
         case confirming(name: String, code: String)
     }
 
-    static let page: URL? = Updates.repository.flatMap { repository in
-        let parts = repository.split(separator: "/")
-        return URL(string: "https://\(parts[0].lowercased()).github.io/\(parts[1])/remote/")
-    }
+    static let page = (Bundle.main.object(forInfoDictionaryKey: "SamanthaPage") as? String).flatMap { URL(string: $0) }
 
     private(set) var pairing = Pairing.idle
     private(set) var devices: [PairedDevice] = []

@@ -8,6 +8,7 @@ SIGN_ID ?= $(shell security find-identity -v -p codesigning 2>/dev/null | grep -
 
 VERSION ?= $(shell git describe --tags --abbrev=0 --match 'v*' 2>/dev/null | sed 's/^v//')
 REPOSITORY := $(shell git remote get-url origin 2>/dev/null | sed -nE 's,.*github\.com[:/]([A-Za-z0-9-]+/[A-Za-z0-9._-]+)$$,\1,p' | sed 's/\.git$$//')
+PAGE := $(if $(REPOSITORY),$(shell scripts/page.sh "$(REPOSITORY)"))
 
 .PHONY: app art bench-app cert dmg e2e release test test-models scan clean
 
@@ -29,6 +30,7 @@ app:
 	cp Support/Info.plist $(APP)/Contents/Info.plist
 	@[ -z "$(VERSION)" ] || plutil -replace CFBundleShortVersionString -string "$(VERSION)" $(APP)/Contents/Info.plist
 	@[ -z "$(REPOSITORY)" ] || plutil -insert SamanthaRepository -string "$(REPOSITORY)" $(APP)/Contents/Info.plist
+	@[ -z "$(PAGE)" ] || plutil -insert SamanthaPage -string "$(PAGE)" $(APP)/Contents/Info.plist
 	cp Profiles/*.json $(APP)/Contents/Resources/Profiles/
 	cp Support/AppIcon.icns $(APP)/Contents/Resources/AppIcon.icns
 	codesign --force --options runtime --entitlements Support/Samantha.entitlements --sign "$(SIGN_ID)" $(APP)

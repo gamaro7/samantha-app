@@ -35,14 +35,14 @@ Commit with your GitHub noreply address. The scan refuses any other.
 | `Sources/SamanthaRemote` | Remote's rules: pairing, signing in, visits, their messages, and what is sealed by the security chip |
 | `Sources/samantha-remote` | The small sandboxed helper that holds the link to the device |
 | `Sources/samantha-guard` | The small program that locks the Mac if she stops while its screens are covered |
-| `docs/remote` | The page the device opens. The helper runs its `link.js` too |
+| `docs` | The website, and in `docs/remote` the page the device opens. The helper runs its `link.js` too |
 | `Sources/SamanthaTesting` | The simulated Mac, the scenarios, and the hostile web pages and messages shared by the tests and the benchmarks |
 | `Sources/samantha-bench` | The developer tool that measures her, described in [BENCHMARKS.md](BENCHMARKS.md) |
 | `Sources/FixtureApp` | A small app that the end-to-end tests click and type in |
 | `Tests` | The tests, by module. `SamanthaAppTests` also covers `SamanthaSpeech` |
 | `Profiles` | Samantha, Jarvis and Alfred |
 | `Support` | The app's property lists, entitlements and icon, the disk image layout, and the public half of the release certificate |
-| `scripts` | Signing certificates for local builds and releases, the scan for secrets and personal details, and tagging a release |
+| `scripts` | Signing certificates for local builds and releases, the scan for secrets and personal details, the address of the device page, and tagging a release |
 
 `make art` redraws the README pictures, the icon and the disk image background with the app's own code. It saves the pictures as WebP with `cwebp`, from `brew install webp`.
 
@@ -56,5 +56,5 @@ Commit with your GitHub noreply address. The scan refuses any other.
 - **Showing.** Every state has a shape, drawn twice: for the pill in `Band` and `Ribbon`, and for the size of a menu bar icon in `MenuBarIcon`. A new state needs both. The icon is what people see from the start, and `Pill.mustShow` decides what drops out of it. The pill shows everything, once **Menu bar only** is turned off.
 - **Face to Face.** `FaceKeeper` decides when she comes up and which window shows. `FaceToFace` draws her background and puts each window back. Every look at a window runs off the main thread, so her line and the fades never wait for an app.
 - **Speaking.** Kokoro speaks each sentence as soon as the AI writes it, in a separate helper process, `samantha-voice`, so a problem with the voice can't take the app down. If the helper stops, the app starts it again. A sentence that fails before it is heard gets a second try, and then she shows the error.
-- **Remote.** The device's page and the helper find each other through public trackers, with offers sealed by a key only they have, then talk over a direct WebRTC link. When a Wi-Fi blocks it, the helper opens a TCP port for that one device: `SideDoor` decides who may use it, what it carries and when it closes. `Visits` decides everything the Mac answers: who may sign in, what a device may ask and when a visit ends. A request from the device passes `SafetyGate` like any other, marked as from the device. While a device uses the Mac, `Cover` hides the screens and `InputMonitor` holds back the keyboard and mouse.
+- **Remote.** The device's page and the helper find each other through public trackers, with offers sealed by a key only they have, then talk over a direct WebRTC link. When a Wi-Fi blocks it, the helper opens a TCP port for that one device: `SideDoor` decides who may use it, what it carries and when it closes. `Visits` decides everything the Mac answers: who may sign in, what a device may ask and when a visit ends. A request from the device passes `SafetyGate` like any other, marked as from the device. While a device uses the Mac, `Cover` hides the screens and `InputMonitor` holds back the keyboard and mouse. The Mac accepts devices from one page only, whose address `scripts/page.sh` gives the app when it is built. A fork gets the address of its own GitHub Pages, so publish its `docs` folder there.
 - **Files.** The speech models are pinned by commit and checked by SHA-256 as they download, into `~/Library/Application Support/Samantha/Models`. History, notes, what she learned and your own profiles live beside them in `~/Library/Application Support/Samantha`. Core ML keeps compiled models in `~/Library/Caches`, under the app's bundle identifier and the helper's name. **Delete my data** removes all of it.

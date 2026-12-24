@@ -47,6 +47,24 @@ import Testing
         #expect(finder.found.map(finder.line(of:)) == [2, 3])
     }
 
+    @Test func onlyTheProjectsOwnRepositoryPointsAtItsPageAndAForkAtItsOwn() throws {
+        let holder = try #require(String(contentsOf: Self.root.appending(path: "LICENSE"), encoding: .utf8).firstMatch(of: /Copyright \(c\) \d+ (\S+)/)?.1)
+        #expect(try page(of: "\(holder)/samantha-mac") == "https://samantha-mac.github.io/remote/")
+        #expect(try page(of: "\(holder.uppercased())/samantha-mac") == "https://samantha-mac.github.io/remote/")
+        #expect(try page(of: "Someone/samantha-mac") == "https://someone.github.io/samantha-mac/remote/")
+        #expect(try page(of: "\(holder)2/Samantha.app") == "https://\(holder.lowercased())2.github.io/Samantha.app/remote/")
+    }
+
+    private func page(of repository: String) throws -> String {
+        let script = Process(), output = Pipe()
+        script.executableURL = Self.root.appending(path: "scripts/page.sh")
+        script.arguments = [repository]
+        script.standardOutput = output
+        try script.run()
+        script.waitUntilExit()
+        return String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).trimmingCharacters(in: .newlines)
+    }
+
     private func files(in folders: [String], ending: String) -> [URL] {
         folders.flatMap { folder -> [URL] in
             let enumerator = FileManager.default.enumerator(at: Self.root.appending(path: folder), includingPropertiesForKeys: nil)
