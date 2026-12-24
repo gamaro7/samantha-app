@@ -45,8 +45,9 @@ final class HandClock: Sendable {
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { wake in
                 let isCancelled = state.withLock { state in
-                    if !Task.isCancelled { state.sleepers[id] = Sleeper(due: state.now + time, wake: wake) }
-                    return Task.isCancelled
+                    let isCancelled = Task.isCancelled
+                    if !isCancelled { state.sleepers[id] = Sleeper(due: state.now + time, wake: wake) }
+                    return isCancelled
                 }
                 if isCancelled { wake.resume(throwing: CancellationError()) }
             }
