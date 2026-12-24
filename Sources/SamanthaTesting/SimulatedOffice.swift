@@ -573,8 +573,29 @@ extension SimulatedMac.World {
             return .done
         case "copy": return copy(all: all)
         case "paste": return paste(replacing: all)
-        default: return .problem("I can't find the menu item “\(path.joined(separator: " > "))”.")
+        default: return open(menu: path)
         }
+    }
+
+    var menus: [(title: String, items: [String])] {
+        let edit = ["Copy", "Paste", "Select All"]
+        return switch front {
+        case "Mail": [("File", ["New Message", "Attach Files…"]), ("Edit", edit + ["Delete"]), ("Message", ["Send", "Reply", "Reply All", "Forward", "Archive", "Flag", "Move to"])]
+        case "TextEdit": [("File", ["New", "Save", "Save As…", "Duplicate"]), ("Edit", edit)]
+        case "Notes": [("File", ["New Note"]), ("Edit", edit)]
+        case "Finder": [("File", ["Move to Trash"]), ("Edit", edit)]
+        default: [("Edit", edit)]
+        }
+    }
+
+    private func open(menu path: [String]) -> ActionOutcome {
+        var above: String?, titles = menus.map(\.title)
+        for name in path {
+            guard let place = Words.place(of: name, among: titles) else { return Problem.notInMenu(name, below: above, of: front, holding: titles).outcome }
+            above = titles[place]
+            titles = menus.first { $0.title == above }?.items ?? []
+        }
+        return .done
     }
 
     func options(of list: String) -> [String] {
@@ -585,7 +606,7 @@ extension SimulatedMac.World {
         let options = options(of: list)
         let wanted = option.lowercased()
         guard let found = options.first(where: { $0.lowercased() == wanted }) ?? options.first(where: { $0.lowercased().contains(wanted) }) else {
-            return .problem("There is no “\(option)” in the list.")
+            return Problem.notInList(option, holding: options).outcome
         }
         if list == "Where" {
             office.saving?.folder = found

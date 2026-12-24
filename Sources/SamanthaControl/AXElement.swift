@@ -155,11 +155,16 @@ public struct AXElement: @unchecked Sendable, Hashable {
 
     var window: AXElement? { element(kAXWindowAttribute) }
 
+    private static let names = [kAXTitleAttribute, kAXDescriptionAttribute, "AXPlaceholderValue", kAXHelpAttribute]
+
     public var label: String {
-        for attribute in [kAXTitleAttribute, kAXDescriptionAttribute, "AXPlaceholderValue", kAXHelpAttribute] {
-            if let text = string(attribute), !text.isEmpty { return text }
-        }
+        for attribute in Self.names { if let text = string(attribute), !text.isEmpty { return text } }
         return ""
+    }
+
+    var item: (title: String, isEnabled: Bool) {
+        let found = values(Self.names + [kAXEnabledAttribute])
+        return (Self.names.lazy.compactMap { found[$0] as? String }.first { !$0.isEmpty } ?? "", found[kAXEnabledAttribute] as? Bool ?? true)
     }
 
     public var isSecure: Bool { subrole == kAXSecureTextFieldSubrole }

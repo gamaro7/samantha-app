@@ -56,11 +56,37 @@ private func run(_ mac: SimulatedMac, _ action: Action) async -> ActionOutcome {
         #expect(own.changed + own.approved == ["Pace", "Chimes"])
     }
 
+    @Test func aWrongNameInAMenuOrAListSaysWhatItHolds() async throws {
+        let mac = SimulatedMac()
+        func wrong(_ action: Action) async -> Problem? { if case .problem(let text, let hint) = await run(mac, action) { Problem(text, hint: hint) } else { nil } }
+        await run(mac, .open("Mail"))
+        #expect(await wrong(.menu(["Message", "Answer"]))?.hint.contains(#""Reply""#) == true)
+        #expect(await wrong(.menu(["Message", "Answer"]))?.text == "I don't see “Answer” in the Message menu.")
+        #expect(await wrong(.menu(["Letters", "Reply to it"]))?.text == "Mail has no Letters menu.")
+        #expect(await wrong(.menu(["Message", "Move to", "Nowhere"]))?.hint.contains(#""Archive""#) == true)
+        await run(mac, .settings(.control))
+        #expect(await wrong(.select(control: try await number(mac, "Pace"), option: "Fast")) == .notInList("Fast", holding: ["Normal", "Slow"]))
+    }
+
+    @Test func everyItemInItsMenusDoesSomething() async {
+        for app in ["Mail", "TextEdit", "Notes", "Finder", "Safari"] {
+            let mac = SimulatedMac()
+            await run(mac, .open(app))
+            for menu in await mac.world.menus {
+                for item in menu.items {
+                    guard case .problem(let problem, _) = await run(mac, .menu([menu.title, item])) else { continue }
+                    #expect(!problem.hasPrefix("I don't see"), "\(app): \(menu.title) > \(item): \(problem)")
+                }
+                await run(mac, .open(app))
+            }
+        }
+    }
+
     @Test func onlyASliderSlides() async throws {
         let mac = SimulatedMac()
         await run(mac, .open("WhatsApp"))
         let outcome = await run(mac, .slide(control: try await number(mac, "Amy"), percent: 50)), done = await mac.world.done
-        guard case .problem(let problem) = outcome else {
+        guard case .problem(let problem, _) = outcome else {
             Issue.record("Slid a chat row")
             return
         }

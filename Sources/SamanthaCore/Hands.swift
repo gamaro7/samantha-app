@@ -53,8 +53,19 @@ public struct AppLost: Error, Equatable, Sendable {
 
 public struct Problem: Error, Equatable, Sendable {
     public let text: String
-    public init(_ text: String) { self.text = text }
+    public let hint: String
+    public init(_ text: String, hint: String = "") { (self.text, self.hint) = (text, hint) }
+
+    public var outcome: ActionOutcome { .problem(text, hint: hint) }
 
     public static let moved = Problem("What is at that spot keeps changing, so I left it.")
     public static func notASlider(_ number: Int) -> Problem { Problem("#\(number) isn't a slider. Press or drag it instead.") }
+
+    public static func notInMenu(_ name: String, below menu: String?, of app: String, holding titles: [String]) -> Problem {
+        Problem(menu.map { "I don't see “\(name)” in the \($0) menu." } ?? "\(app) has no \(name) menu.", hint: Snapshot.holding(titles, closestTo: name))
+    }
+
+    public static func notInList(_ option: String, holding options: [String]) -> Problem {
+        Problem("I don't see “\(option)” in that list.", hint: Snapshot.holding(options, closestTo: option))
+    }
 }

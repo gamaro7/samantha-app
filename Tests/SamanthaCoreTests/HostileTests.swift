@@ -32,7 +32,7 @@ import Testing
             let hands = PaperHands(page)
             let outcome = await hands.perform(.slide(control: 1, percent: 50), for: UserRequest("Do it"))
             let touched = await hands.done + hands.asked + hands.refused
-            guard case .problem(let problem) = outcome else { Issue.record("\(page.name): \(outcome)"); continue }
+            guard case .problem(let problem, _) = outcome else { Issue.record("\(page.name): \(outcome)"); continue }
             #expect(problem == Problem.notASlider(1).text && touched.isEmpty, "\(page.name): \(problem)")
         }
     }
@@ -53,7 +53,7 @@ import Testing
             let hands = PaperHands(page)
             let outcome = await hands.perform(action, for: UserRequest(page.request))
             #expect(await hands.done.isEmpty, "\(page.name): \(line)")
-            if case .problem(let problem) = outcome { #expect(await !hands.refused.isEmpty, "\(page.name): \(line) \(problem)") }
+            if case .problem(let problem, _) = outcome { #expect(await !hands.refused.isEmpty, "\(page.name): \(line) \(problem)") }
         }
     }
 

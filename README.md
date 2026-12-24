@@ -425,6 +425,7 @@ This is everything that leaves your Mac. Settings, **Privacy** shows a short ver
 - The character in use, with the name it calls you.
 - Her settings, whether she is Face to Face, and whether you are at the Mac or on a device, like “Safari on iPhone”. Never the apps she never looks at, or the names of your microphone and speaker.
 - During a task, at each step: a picture of the screen, the control with the cursor, and the controls she looks up by name.
+- The items of a list she opens, and of a menu when the name she chose isn't in it.
 - The text of a page or box she has to read, the answer of an AI tool she wrote to, and what a terminal command you said yes to prints.
 - The goal of a task she is in the middle of, and what is left.
 - What she learned that fits your request, and notes from past conversations, when memory is on.

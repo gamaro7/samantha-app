@@ -93,6 +93,28 @@ extension Slider.Landing {
         #expect(throws: Problem.self, "macOS as a whole can't be pressed") { try Computer.pressed(AXElement(AXUIElementCreateSystemWide())) }
     }
 
+    @MainActor @Test func aWrongNameInAMenuSaysWhichItemsCanBeUsed() async throws {
+        NSApplication.shared.setActivationPolicy(.accessory)
+        NSApp.finishLaunching()
+        let bar = NSMenu(), file = NSMenu(title: "File"), before = NSApp.mainMenu
+        file.autoenablesItems = false
+        for title in ["Save", "Export as PDF…", "Export…"] { file.addItem(withTitle: title, action: nil, keyEquivalent: "") }
+        file.insertItem(.separator(), at: 1)
+        file.item(withTitle: "Export…")?.isEnabled = false
+        bar.addItem(withTitle: "Notes", action: nil, keyEquivalent: "").submenu = NSMenu()
+        bar.addItem(withTitle: "File", action: nil, keyEquivalent: "").submenu = file
+        NSApp.mainMenu = bar
+        defer { NSApp.mainMenu = before }
+        try await Task.detached {
+            let top = try #require(AXElement.app(getpid()).element(kAXMenuBarAttribute)).children
+            let menu = try #require(top.first { $0.label == "File" }?.children.first).children
+            func pick(_ name: String) throws -> String { try Computer.pick(name, from: menu) { .notInMenu(name, below: "File", of: "Notes", holding: $0) }.title }
+            #expect(menu.count == 4)
+            #expect(try pick("export as pdf") == "Export as PDF…" && pick("Export…") == "Export…")
+            #expect(throws: Problem("I don't see “Export as” in the File menu.", hint: #"It has: "Export as PDF…", "Save"."#)) { try pick("Export as") }
+        }.value
+    }
+
     @Test func waitsForAnAnswerOnlyAsLongAsItNeeds() async throws {
         func settle(_ answers: [String?], _ needed: @escaping (String) -> Int = { _ in 4 }, within limit: Duration = .seconds(86_400)) async throws -> (answer: String?, asked: Int) {
             var asked = 0

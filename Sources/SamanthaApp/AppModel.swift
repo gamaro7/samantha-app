@@ -265,7 +265,7 @@ package final class AppModel {
         guard cover.isUp, monitor?.isHolding == true, let computer = parts?.computer else { return "Not ready yet. Try again in a moment." }
         let work = Task { [remote] () -> String? in
             do {
-                guard case .problem(let why) = await computer.unlock(try await remote.password.opened(), isCheckedByFaceID: true) else { return nil }
+                guard case .problem(let why, _) = await computer.unlock(try await remote.password.opened(), isCheckedByFaceID: true) else { return nil }
                 return why
             } catch { return error.explained }
         }

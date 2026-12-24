@@ -294,10 +294,9 @@ public actor SimulatedMac: Hands {
         case .select(let number, let option):
             guard case .picker(let name)? = part(number) else { return .problem("#\(number) isn't a list I can choose from. Press it instead.") }
             guard world.front == "Samantha" else { return world.choose(option, in: name) }
-            guard let wanted = Own.options(of: name).first(where: { Words.normalized($0) == Words.normalized(option) }) else {
-                return .problem("“\(option)” isn't in the list.")
-            }
-            world.own.choices[name] = wanted
+            let options = Own.options(of: name)
+            guard let place = Words.place(of: option, among: options) else { return Problem.notInList(option, holding: options).outcome }
+            world.own.choices[name] = options[place]
             world.own.note(name, approved: world.isApproved)
         case .read(let number):
             switch part(number) {

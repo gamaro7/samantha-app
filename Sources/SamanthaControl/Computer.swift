@@ -400,7 +400,7 @@ public actor Computer: Hands {
         default: if action.control == nil { await Desktop.front } else { shown?.app }
         }
         if let app, let lost = await lost(app) { return .lost(lost) }
-        return .problem(Self.describe(error))
+        return .problem(Self.describe(error), hint: (error as? Problem)?.hint ?? "")
     }
 
     static func isRunning(_ pid: pid_t) -> Bool { kill(pid, 0) == 0 || errno == EPERM }
@@ -533,8 +533,8 @@ public actor Computer: Hands {
                 throw Problem("#\(number) isn't a list I can choose from. Press it instead.")
             }
             let found = try await choice(option, in: element)
-            aim.action = .select(control: number, option: found.label)
-            aim.context.destination = .init("menu item", found.label, isWeb: false)
+            aim.action = .select(control: number, option: found)
+            aim.context.destination = .init("menu item", found, isWeb: false)
             return aim
         case .scroll(let number, let direction, _): return try await aimToScroll(action, number, isAcross: direction.isAcross, request)
         case .glide(let number, let glide): return try await aimToScroll(action, number, isAcross: glide.direction.isAcross, request)
@@ -549,7 +549,9 @@ public actor Computer: Hands {
             (aim.context.opening, aim.context.isOwn) = (opening, false)
             return aim
         case .menu(let path):
-            let app = try await frontApp(), (item, titles) = try menuItem(path, in: app)
+            let app = try await frontApp()
+            try allow(action, request, in: app)
+            let (item, titles) = try menuItem(path, in: app)
             var aim = try await focused(.menu(titles), request, in: app)
             aim.element = item
             return aim
@@ -814,13 +816,16 @@ public actor Computer: Hands {
         return []
     }
 
+    static func pick(_ name: String, from items: [AXElement], or problem: ([String]) -> Problem) throws -> (item: AXElement, title: String) {
+        let named = items.map(\.item)
+        guard let place = Words.place(of: name, among: named.map(\.title)) else { throw problem(named.filter(\.isEnabled).map(\.title)) }
+        return (items[place], named[place].title)
+    }
+
     func menuItem(_ path: [String], in app: App) throws -> (AXElement, [String]) {
         var items = app.element.element(kAXMenuBarAttribute)?.children ?? [], titles: [String] = [], found: AXElement?
         for name in path {
-            let wanted = Words.normalized(name), named = items.map { (item: $0, title: $0.label) }
-            guard let match = named.first(where: { $0.title == name }) ?? named.first(where: { !wanted.isEmpty && Words.normalized($0.title) == wanted }) else {
-                throw Problem(titles.last.map { "I don't see “\(name)” in the \($0) menu." } ?? "\(app.name) has no \(name) menu.")
-            }
+            let match = try Self.pick(name, from: items) { .notInMenu(name, below: titles.last, of: app.name, holding: $0) }
             titles.append(match.title)
             found = match.item
             items = match.item.children.first { $0.role == kAXMenuRole }?.children ?? []
@@ -853,13 +858,10 @@ public actor Computer: Hands {
         return nil
     }
 
-    private func choice(_ option: String, in control: AXElement) async throws -> (item: AXElement, label: String) {
-        let items = try await openMenu(of: control).map { (item: $0, label: $0.label) }
-        let wanted = Words.normalized(option)
-        let match = items.first { $0.label == option } ?? items.first { !wanted.isEmpty && Words.normalized($0.label) == wanted }
-        control.children.first { $0.role == kAXMenuRole }?.perform(kAXCancelAction)
-        guard let match else { throw Problem("I don't see “\(option)” in that list.") }
-        return match
+    private func choice(_ option: String, in control: AXElement) async throws -> String {
+        let items = try await openMenu(of: control)
+        defer { control.children.first { $0.role == kAXMenuRole }?.perform(kAXCancelAction) }
+        return try Self.pick(option, from: items) { .notInList(option, holding: $0) }.title
     }
 
     private func carryOut(_ aim: Aim, _ request: Request) async throws -> String? {

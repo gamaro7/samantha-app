@@ -62,7 +62,7 @@ enum UnlockBench {
             let outcome = await computer.unlock(try await password.opened(), isCheckedByFaceID: true)
             let took = Int(start.millisecondsToNow)
             var problem: String?
-            if case .problem(let why) = outcome { problem = why }
+            if case .problem(let why, _) = outcome { problem = why }
             let passed = problem == nil && !ScreenLock.isLocked && isAsleep == sleeps
             if !passed { failed += 1 }
             report("unlock round \(round)", passed, "locked in \(locked) ms, display \(isAsleep ? "asleep" : "awake"), " + (problem ?? "unlocked \(took) ms after the phone's answer"))

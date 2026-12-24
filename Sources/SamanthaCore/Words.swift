@@ -56,6 +56,11 @@ public enum Words {
         phrase.isEmpty ? nil : words.indices.first { words[$0...].starts(with: phrase) }
     }
 
+    public static func place(of name: String, among titles: [String]) -> Int? {
+        let wanted = normalized(name)
+        return titles.firstIndex(of: name) ?? titles.firstIndex { !wanted.isEmpty && normalized($0) == wanted }
+    }
+
     package static func appears(_ phrase: [String], in words: [String]) -> Bool { firstIndex(of: phrase, in: words) != nil }
 
     public static func errors(expected: [String], heard: [String]) -> Int {

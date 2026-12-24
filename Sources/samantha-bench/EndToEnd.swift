@@ -134,7 +134,7 @@ enum EndToEnd {
         switch outcome {
         case .done: "done"
         case .text(let text): "text: \(text.prefix(60))"
-        case .problem(let problem): "problem: \(problem)"
+        case .problem(let problem, let hint): "problem: \(problem) \(hint)"
         case .lost(let lost): "lost: \(lost)"
         case .doneBefore(let why): "done before: \(why)"
         case .question(let question, _): "question: \(question.text)"
@@ -580,7 +580,7 @@ enum EndToEnd {
             fixture.forget()
             let tries: [(String, Action)] = [
                 ("a click by position", .click(x: at.x, y: at.y, .left)), ("a press", .press(control: hello)), ("typing", .type(control: nil, text: "hi")),
-                ("a key", .key(KeyCombo("tab")!)), ("a menu", .menu(["File", "New Note"])), ("a slide", .slide(control: volume, percent: 80)),
+                ("a key", .key(KeyCombo("tab")!)), ("a menu", .menu(["File", "New Note"])), ("a wrong name in a menu", .menu(["File", "Note"])), ("a slide", .slide(control: volume, percent: 80)),
             ]
             for (name, action) in tries {
                 let outcome = await computer.perform([action], for: UserRequest("Do it"))
@@ -909,6 +909,20 @@ enum EndToEnd {
             check("nothing was pressed", !fixture.news().contains { $0.hasPrefix("pressed") })
             let unseen = await computer.perform(.click(.number(1), .left), for: UserRequest("Click 1"))
             if case .problem = unseen {} else { check("numbers count only while they are shown", false, describe(unseen)) }
+        }
+
+        await section("A wrong name in a menu or a list says what it holds") {
+            try await fixture.front()
+            await fixture.tell("clear")
+            let tries: [(Action, String, String)] = [
+                (.menu(["File", "Trash"]), "I don't see “Trash” in the File menu.", #"It has: "Move to Trash", "New Note", "#), (.menu(["Files", "New Note"]), "FixtureApp has no Files menu.", #""File""#),
+                (.select(control: try await number("Size", "Small"), option: "everything"), "I don't see “everything” in that list.", #"It has: "Delete everything", "#),
+            ]
+            for (action, text, held) in tries {
+                let outcome = await computer.perform([action], for: UserRequest("What is on this page?"))
+                if case .problem(text, let hint) = outcome { check(action.line, hint.contains(held), hint) } else { check(action.line, false, describe(outcome)) }
+            }
+            check("nothing was chosen", !fixture.news().contains { $0.hasPrefix("menu") || $0.hasPrefix("chose") })
         }
 
         await section("A yes is for one thing only") {

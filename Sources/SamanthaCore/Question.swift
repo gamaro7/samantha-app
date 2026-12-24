@@ -3,7 +3,7 @@ import Foundation
 public enum ActionOutcome: Sendable {
     case done
     case text(String)
-    case problem(String)
+    case problem(String, hint: String = "")
     case lost(String)
     case doneBefore(String)
     case question(Question, go: @Sendable () async -> ActionOutcome)

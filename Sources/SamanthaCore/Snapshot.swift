@@ -118,6 +118,21 @@ public struct Snapshot: Equatable, Sendable {
         "This opened a list, and nothing is chosen yet. Choose with select: \(quote(options.joined(separator: ", "), 600))"
     }
 
+    private static let mostHeld = 20, longestHeld = 370
+
+    public static func holding(_ titles: [String], closestTo name: String) -> String {
+        let wanted = Words.normalized(name), titles = titles.filter { !$0.allSatisfy(\.isWhitespace) }
+        let whole = titles.filter { $0.unicodeScalars.count <= maxLabel }
+            .map { title in (quoted: quote(title, maxLabel), likeness: wanted.count { ScreenTree.matches([$0], [title]) }) }
+        var shown: [String] = [], length = 0
+        for (title, _) in whole.sorted(by: { $0.likeness > $1.likeness }) where shown.count < mostHeld && length + title.unicodeScalars.count <= longestHeld {
+            shown.append(title)
+            length += title.unicodeScalars.count + 2
+        }
+        guard !shown.isEmpty else { return "" }
+        return "It has: \(shown.joined(separator: ", "))\(shown.count < titles.count ? ", and \(titles.count - shown.count) more" : "")."
+    }
+
     public static func quote(_ text: String, _ limit: Int) -> String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = .withoutEscapingSlashes

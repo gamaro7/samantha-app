@@ -218,7 +218,7 @@ private func before(_ script: [[String]], _ extra: [[String]]) -> [[String]] { A
         _ = await mac.perform(.press(control: try await number(mac, "New Message")), for: request)
         _ = await mac.perform(.type(control: try await number(mac, "Message"), text: "My own words"), for: request)
         let outcome = await mac.perform(.write(app: "Mail", text: "Running late", send: true), for: request)
-        guard case .problem(let problem) = outcome else { Issue.record("wrote over the user's text"); return }
+        guard case .problem(let problem, _) = outcome else { Issue.record("wrote over the user's text"); return }
         #expect(problem == "There is already something written in Mail, so I left it alone.")
         #expect(await mac.world.office.drafts.last?.body == "My own words")
     }

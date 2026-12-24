@@ -377,7 +377,7 @@ private let builtIn = BuiltInProfiles.folder
         let hands = GuardedHands(computer: Computer(isAssistant: { _ in false }), missing: { .accessibility }, face: { nil })
         let request = UserRequest("scroll down"), refusal = "Allow Accessibility in System Settings first."
         for outcome in [await hands.perform(.scroll(.down, .normal), for: request), await hands.perform(.click(x: 10, y: 10, .left), for: request)] {
-            guard case .problem(let said) = outcome else { Issue.record("\(outcome) wasn't refused"); continue }
+            guard case .problem(let said, _) = outcome else { Issue.record("\(outcome) wasn't refused"); continue }
             #expect(said == refusal)
         }
         await #expect(throws: Problem(refusal)) { try await hands.look() }
