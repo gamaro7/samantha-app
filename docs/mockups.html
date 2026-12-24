@@ -130,6 +130,12 @@
 <div class="win set"><nav id="tabs"></nav><div class="pane" id="pane"></div></div>
 </div></section>
 
+<section class="band" style="padding-top:0" id="updates"><div class="in">
+<h2>Updates</h2>
+<p class="lead">Each state as the icon, the menu and the last row of Settings, General show it. Nothing is fetched before Update is pressed.</p>
+<div class="four" id="updaterows"></div>
+</div></section>
+
 <section class="band" style="padding-top:0"><div class="in">
 <h2>Your device</h2>
 <p class="lead">Turning Remote on asks for Touch ID or the Mac’s password, and then for the password that will unlock this Mac from the device. A code pairs a device, once the same number shows on both. These cards show in setup and in Settings, Remote.</p>
@@ -205,19 +211,20 @@ const flags={setup:false,update:false};
 
 const mic=s=>s.muted?'Microphone off':s.notReady||s.broken?`Microphone off until ${P[who].n} is ready`:s.awake?'Microphone on':`Waiting for “${P[who].w}”`;
 const ICONS={asleep:'The ribbon, outlined and still',listening:'Quick ripples that follow your voice',thinking:'The ribbon turns',acting:'An arrow reaches its target, again and again',speaking:'A slow, full swell',needs:'One raised point, over a bar that runs out in 20 seconds',click:'The same raised point, with a dot. It drops, as a spoken yes isn’t enough',
- paused:'A gap in the line, breathing slowly',type:'The same gap, without colour. The field drops from it',muted:'Struck through and still',silent:'Struck through, with a dot. It drops once for each microphone',problem:'A break in the line that pulses, with a dot. It drops for eight seconds',allow:'The same break without colour, as she can’t work without the permission. It drops too',retry:'The same break without colour, as she isn’t ready. It drops too',download:'The arrow without colour, over a bar that fills',point:'The swell of speaking. The ring on the page still shows',phone:'The ribbon as it is, with a small phone at the corner while a device is&nbsp;connected'};
+ paused:'A gap in the line, breathing slowly',type:'The same gap, without colour. The field drops from it',muted:'Struck through and still',silent:'Struck through, with a dot. It drops once for each microphone',problem:'A break in the line that pulses, with a dot. It drops for eight seconds',allow:'The same break without colour, as she can’t work without the permission. It drops too',retry:'The same break without colour, as she isn’t ready. It drops too',download:'The arrow without colour, over a bar that fills',updating:'Her icon as it is, over a bar that fills with the new version. A question or a problem takes its place',updated:'The swell of speaking, for three seconds after she has opened again',notUpdated:'The same break, with a dot. It drops for eight seconds and says why',point:'The swell of speaking. The ring on the page still shows',phone:'The ribbon as it is, with a small phone at the corner while a device is&nbsp;connected'};
 function drawPill(){const s=S[state],isDrop=layout.isBar&&DROPS.includes(state);$('#pill').innerHTML=layout.isBar&&!isDrop?'':s.h();$('#desk .slot').hidden=layout.isBar&&!isDrop;seat($('#desk .slot'),$('#pill'),isDrop);
  $('#desk').dataset.s=state;$('#why').textContent=layout.isBar?ICONS[state]+'.':s.w();
  $('#mic').innerHTML=icon(layout.isBar?state:s.muted?'muted':s.awake?'awake':'asleep');$('#mic').title=layout.isBar?`${P[who].n} ${s.st}, ${mic(s)}`:`${P[who].n}, ${mic(s)}`;
  $$('#states button').forEach(e=>e.setAttribute('aria-pressed',e.dataset.v===state));
  const ask=$('#ask');if(ask)ask.addEventListener('input',()=>{ask.closest('.top').querySelector('button').disabled=!ask.value.trim()});
  drawMenu()}
-function drawMenu(){const p=P[who],s=S[state],it=(t,k='',off)=>`<div${off?' class="n"':''}><span>${t}</span>${k?`<span class="n">${k}</span>`:''}</div>`;
+const it=(t,k='',off)=>`<div${off?' class="n"':''}><span>${t}</span>${k?`<span class="n">${k}</span>`:''}</div>`;
+function drawMenu(){const p=P[who],s=S[state];
  $('#menu').innerHTML=(layout.isBar&&head(state)?head(state)+'<hr>':'')+(flags.setup?it('Finish setting up…')+'<hr>':'')+it(`${p.n} ${s.st}`,'',1)
   +(s.broken?it('Try again'):s.missing?it(`Allow ${s.missing}…`):it(mic(s),'',1))+'<hr>'
   +(s.awake?it('Go to sleep'):'')+it(s.muted?'Unmute':'Mute','⌘M')+it('Type a request…','⌘T',s.notReady||s.broken)
   +`<div class="h"><span>Profile</span><span>›</span><div class="menu sm">${Object.values(P).map(x=>`<div><span><b class="ck">${x===p?'✓':''}</b>${x.n}</span></div>`).join('')}</div></div><hr>`
-  +it('History…','⌘Y')+it('Settings…','⌘,')+it('Help')+(flags.update?it('Version 1.8.0 is available…'):'')+it('Quit','⌘Q');
+  +it('History…','⌘Y')+it('Settings…','⌘,')+it('Help')+menuUpdate(s.update??(flags.update?'new':''),it)+it('Quit','⌘Q');
  $$('#menuflags button').forEach(e=>e.setAttribute('aria-pressed',flags[e.dataset.f]))}
 
 const NAV={General:'gear',Profiles:'people',Voice:'wave',AI:'spark',Control:'cursor',Remote:'phone',Learned:'bulb',Permissions:'lockshield',Privacy:'hand',Help:'question'};
@@ -231,6 +238,8 @@ function drawHist(){$$('#htabs button').forEach(e=>e.setAttribute('aria-pressed'
  $('#hbody').innerHTML=htab==='Conversations'
   ?`<div class="hl" tabindex="0" role="group" aria-label="History">${DAYS.map(([d,ms])=>`<p class="day">${d}</p>`+ms.map(([at,k,by,t,n])=>`<div class="mo"><time>${at}</time>${ic(...KIND[k])}<span><small>${by}</small>${t}${n?`<small${k==='failed'?' style="color:var(--warn)"':''}>${n}</small>`:''}</span></div>`).join('')).join('')}</div><div class="lr hf"><span class="sub">Kept for a month, on this Mac only</span>${btn('Clear History…')}</div>`
   :`<div class="hl" tabindex="0" role="group" aria-label="Memories">${NOTES.map(([d,t])=>`<div class="mo mm"><span><small>${d}</small>${t}</span>${btn('Forget')}</div>`).join('')}<p class="sub" style="padding:8px 16px">These notes go to your AI with each request, so ${P[who].n} remembers. Forget any you’d rather keep to yourself.</p></div><div class="lr hf"><span></span>${btn('Forget All…')}</div>`}
+
+function drawUpdates(){$('#updaterows').innerHTML=Object.entries(UPDATES).map(([k,u])=>`<div class="update"><h3>${u.l}</h3><div class="wall"><div class="menubar"><span class="mic">${icon(u.i)}</span>${BATTERY}<span>14:20</span></div><div class="menu">${u.head?`<div class="head"><span><b>${u.t()}</b></span>${b(u.head)}</div><hr>`:''}${it('Settings…','⌘,')+it('Help')+menuUpdate(k,it)+it('Quit','⌘Q')}</div></div>${versionRow(k)}<p class="sub">${u.w}</p></div>`).join('')}
 
 function trial(){const phrase=$('#f-wake').value,changed=phrase!==P[who].w,box=$('#trial');box.hidden=!changed;
  box.querySelector('.three').innerHTML=heard<0?'<button class="b" id="start">Start</button>':[0,1,2].map(i=>`<i class="${i<heard?'on':''}">${i<heard?'✓':i+1}</i>`).join('');
@@ -246,7 +255,7 @@ function drawWho(){const p=P[who];tint();
  $('#sws').innerHTML=Object.entries(SW).map(([n,c])=>`<i class="${n===p.c?'on':''}" style="background:${c}" title="${n}"></i>`).join('');
  heard=-1;$('#reset').disabled=true;trial();left();
  $('#howto').innerHTML=help(false);
- drawPill();drawLayout();drawHist()}
+ drawPill();drawLayout();drawUpdates();drawHist()}
 function drawLayout(){$$('#where button').forEach(e=>e.setAttribute('aria-pressed',!!e.dataset.v===layout.isBar));$('#pillrows').innerHTML=pillRows();drawPane();drawPreviews()}
 
 const dot=k=>`<i class="dot" style="background:var(--c-${k})"></i>`;

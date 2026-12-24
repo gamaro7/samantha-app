@@ -105,8 +105,8 @@ function shape(el,form,t){const c=surface(el,80,36);if(!c)return;const groups=st
  c.translate(6,3+dy);paint(c,groups,{ink:inkOf(el)})}
 function readying(el,t){const c=surface(el,170,72);if(c)paint(c,ribbon(still.matches?null:t,[.67,0,168.66,72],READY),{ink:CREAM,glow:READY.glow,ground:FILM})}
 const BAR={asleep:{f:'asleep'},awake:{f:'asleep',on:1},listening:{f:'listening',on:1},thinking:{f:'thinking',on:1},acting:{f:'acting',on:1},speaking:{f:'speaking',on:1},needs:{f:'needs',on:1,count:'left'},click:{f:'needs',on:1,count:'left',dot:1},
- paused:{f:'paused',on:1},type:{f:'paused'},muted:{f:'muted'},silent:{f:'muted',dot:1},problem:{f:'problem',on:1,dot:1},allow:{f:'problem',dot:1},retry:{f:'problem',dot:1},download:{f:'acting',count:.23},point:{f:'speaking',on:1},phone:{f:'asleep',phone:1}};
-const DROPS=['click','type','silent','problem','allow','retry','phone'],ANSWER_SECONDS=20;
+ paused:{f:'paused',on:1},type:{f:'paused'},muted:{f:'muted'},silent:{f:'muted',dot:1},problem:{f:'problem',on:1,dot:1},allow:{f:'problem',dot:1},retry:{f:'problem',dot:1},download:{f:'acting',count:.23},updating:{f:'asleep',count:.41},checking:{f:'asleep',count:1},updated:{f:'speaking'},notUpdated:{f:'problem',dot:1},point:{f:'speaking',on:1},phone:{f:'asleep',phone:1}};
+const DROPS=['click','type','silent','problem','allow','retry','updated','notUpdated','phone'],ANSWER_SECONDS=20;
 function barStrand(f,t,m){const T=t===null?.4:t,{sin,PI,exp}=Math,wave=h=>u=>[2.5+19*u,m+h(u)];
  const line=(path,look,light,swell)=>{const l={thin:1.2,thick:1.3,ends:.45,turn:0,...look},pts=band(path,l,T,light,swell);
   pts.forEach((p,i)=>{p.level=level((light?light(i/l.n):l.bright??1)*(.72+.28*p.front))});return[pts,false]};
@@ -195,11 +195,27 @@ const S={
  allow:{l:'Missing permission',f:'problem',st:'needs Screen Recording',missing:'Screen Recording',h:()=>row('I need Screen Recording to work',b('Allow')),w:()=>{const[s]=she();return`If a permission is turned off later, ${s} stops and asks for it back, naming the one that is missing. Allow asks macOS again, or opens System Settings. The menu offers “Allow Screen Recording…” too.`}},
  retry:{l:'Couldn’t start',f:'problem',st:'couldn’t start',broken:1,h:()=>row('The download stopped. Check the internet and try again',b('Try again')),w:()=>{const[,,p]=she();return`When ${p} ears or voice can’t start, the pill and the menu both offer Try again. So do a damaged file, a full disk and ears that didn’t start.`}},
  download:{l:'Downloading',f:'acting',st:'is getting ready',notReady:1,h:()=>row('Downloading my ears and voice<small>212 of 920 MB, once only</small><div class="count" style="width:260px;height:5px;margin-top:5px"><i style="width:23%"></i></div>'),w:()=>'If setup is closed before the download ends, the pill shows it. Then “Getting ready” shows while they load, the first time only.'},
+ updating:{l:'Updating',f:'',st:'is asleep',update:'downloading',h:()=>'',w:()=>{const[s]=she();return`Hidden. The menu bar icon counts the download, and ${s} works as always until the new version goes in.`}},
+ updated:{l:'Updated',f:'speaking',st:'is asleep',h:()=>row(`Updated to ${NEXT}`),w:()=>{const[s]=she();return`Shown for three seconds once ${s} has opened again.`}},
+ notUpdated:{l:'Not updated',f:'problem',st:'is asleep',update:'stopped',h:()=>row(UPDATES.stopped.t(),b('Try again')),w:()=>'Says why, once. The old version stays, and Settings, General keeps the reason.'},
  point:{l:'Pointing',f:'speaking',st:'is speaking',awake:1,h:()=>row('It’s the Search button, on the right'),w:()=>{const[s]=she();return`When you ask how to do something, ${s} rings the place instead of clicking, and says in the pill what to do. The marks float above every app, let clicks through, and clear at your next request or after 45 seconds.`}},
  phone:{l:'Device connected',f:'speaking',st:'is asleep',h:()=>row('Device connected<small>Safari on iPhone, since 14:12</small>',b('Disconnect')),w:()=>{const[s]=she();return`When a paired device connects, this drops from the icon and slips back after eight seconds, unless the mouse rests on it. While the device stays connected, a small phone takes the place of the dot, and while ${s} is asleep the menu keeps the words and Disconnect, which signs the device out.`}}};
 
+const NOW='1.8.3',NEXT='1.9.0',ISOUT=`Version ${NEXT} is available`;
+const UPDATES={
+ new:{l:'A new version',i:'asleep',t:()=>ISOUT,v:()=>btn('Update'),m:`Update to ${NEXT}`,w:'Update does the rest: download, check, change over and open again. The icon stays as it is.'},
+ downloading:{l:'Downloading',i:'updating',done:.41,t:()=>`Downloading ${NEXT}, 12 of 30 MB`,v:()=>btn('Cancel'),m:`Downloading ${NEXT}, 12 of 30 MB`,off:1,w:'A lost connection is tried twice more, from where it stopped.'},
+ checking:{l:'Checking',i:'checking',t:()=>`Checking ${NEXT}`,v:()=>'<i class="spin"></i>',m:`Checking ${NEXT}`,off:1,w:'The file, the signature and the version. It takes a moment.'},
+ waiting:{l:'Ready, but busy',i:'speaking',t:()=>`${NEXT} is ready, and goes in once ${P[who].n} is free`,v:()=>btn('Cancel'),m:()=>`${NEXT} goes in once ${P[who].n} is free`,off:1,w:'Work, speech and a connected device are never interrupted.'},
+ stopped:{l:'The download stopped',i:'notUpdated',bad:1,t:()=>'The download stopped. Check the internet',v:()=>two(btn('Download'),btn('Try again')),m:`Update to ${NEXT}`,head:'Try again',w:'Only what another try can fix offers Try again.'},
+ failed:{l:'It didn’t start',i:'notUpdated',bad:1,t:()=>`${NEXT} didn’t start, so ${NOW} is back`,v:()=>btn('Download'),m:`${ISOUT}…`,head:'Download',w:'The old version is kept until the new one has started. Every other failure looks like this, with its own reason, such as “There isn’t enough free space on this Mac”.'},
+ refused:{l:'Not signed as Samantha',i:'notUpdated',bad:1,t:()=>'The new version isn’t signed as Samantha, so it wasn’t installed',v:()=>btn('Check now'),head:'Dismiss',w:'No Download here: a file that failed the check shouldn’t be opened by hand either.'},
+ local:{l:'Built on this Mac',i:'asleep',t:()=>`${ISOUT}. This copy was built on this Mac, so it can’t update itself`,v:()=>btn('Download'),m:`${ISOUT}…`,w:'macOS would see the release as another app and ask for every permission again.'},
+ place:{l:'Not in Applications',i:'asleep',t:()=>`${ISOUT}. To update here, move Samantha to Applications first`,v:()=>btn('Download'),m:`${ISOUT}…`,w:'Opened from the disk image, or kept apart by macOS after a download. Where the account can’t change the folder, it says that instead.'}};
+const menuUpdate=(k,it)=>{const u=UPDATES[k];return u?.m?it(typeof u.m==='function'?u.m():u.m,'',u.off):''};
+
 const head=k=>{const box=document.createElement('div');box.innerHTML=S[k].h();const words=box.querySelector('.txt'),part=q=>box.querySelector(q)?.outerHTML??'';
- return ['asleep','thinking','type'].includes(k)?'':`<div class="head"><span>${DROPS.includes(k)||S[k].f==='needs'?`<b>${words.innerHTML}</b>`:words.innerHTML}</span>${part('.more')}${part('.top>.b')}</div>`};
+ return ['asleep','thinking','type','updating'].includes(k)?'':`<div class="head"><span>${DROPS.includes(k)||S[k].f==='needs'?`<b>${words.innerHTML}</b>`:words.innerHTML}</span>${part('.more')}${part('.top>.b')}</div>`};
 const scene=text=>{const[top,...tiles]=text.split('|').map(x=>x.split(':'));return`<svg class="hills" viewBox="0 250 1000 350" preserveAspectRatio="none"><use href="#hills"/></svg><div class="menubar"><b>Safari</b><span class="hide">File</span><span class="hide">Edit</span><div class="r"><span class="mic">${icon(top[0])}</span><span>Sat 14:20</span></div></div>`
  +(DROPS.includes(top[0])?`<div class="pill small">${S[top[0]].h()}</div>`:'')+`<div class="glyphs">${tiles.map(([k,words])=>`<div>${icon(k)}<span>${words??S[k].l}</span></div>`).join('')}</div>`};
 const sw=(on,l)=>`<button class="sw" role="switch" aria-checked="${on}" aria-label="${l}"></button>`;
@@ -249,9 +265,10 @@ function drawPreviews(){const k=still.matches?'speaking':PLAYED[played%PLAYED.le
   const box=e.getBoundingClientRect(),at=e.querySelector('.mic').getBoundingClientRect(),middle=at.left+at.width/2-box.left,left=Math.min(middle-56,box.width-120);
   e.insertAdjacentHTML('beforeend',`<div class="loupe" style="left:${left}px;--at:${middle-left}px">${icon(k)}<span>${S[k].l}</span></div>`)})}
 const knows=()=>sh(`What ${she()[0]} knows`)+g(...LESSONS.map(([when,how,at])=>r(`“${when}”<br>${how}`,at,two(btn('Edit'),btn('Forget')))));
+const versionRow=k=>{const u=UPDATES[k]??{t:()=>'Up to date. Checked 2 hours ago',v:()=>btn('Check now')};return g(`<div><span class="upd">Version ${NOW}<small${u.bad?' style="color:var(--warn)"':''}>${u.t()}</small>${u.done?`<span class="prog"><i style="width:${u.done*100}%"></i></span>`:''}</span>${u.v()}</div>`)};
 const T={
  General:()=>g(r('Shortcut','Tap to talk, hold to push to talk, tap twice to type',pop('⌃⌥ Space')),r('Open at login','Starts again after you restart the Mac',sw(true,'Open at login')),r('Keep this Mac awake',`While ${she()[0]} runs, it doesn’t sleep, turn off its display or lock by itself, also on battery`,sw(true,'Keep this Mac awake')),r('Chimes',`When ${she()[0]} wakes, sleeps, asks or is stopped`,sw(true,'Chimes')))+faceRows()+pillRows()
-  +g(r('Version 1.8.3','Up to date. Checked 2 hours ago',btn('Check now'))),
+  +versionRow(),
  Profiles:()=>g(...Object.entries(P).map(([k,p])=>{const v=voice(p.v);return r(`<i class="dot" style="background:var(--c-${k})"></i>${p.n}`,`“${p.w}”. ${v.n}, ${about(v)}`,two(k===who?val('In use'):btn('Use',` data-use="${k}"`),btn('Edit')))}))
   +`<div class="acts" style="max-width:360px">${btn('New profile')}${btn('Import…')}<button class="b pop">Export</button></div>`
   +g(r('Let more than one answer','Each answers to its own name. This can wake them by mistake more often',sw(false,'Let more than one answer'))),

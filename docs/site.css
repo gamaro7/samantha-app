@@ -173,6 +173,9 @@ textarea.inp{min-height:132px;resize:vertical;line-height:1.45}
 .mo{display:grid;grid-template-columns:52px 18px minmax(0,1fr);gap:10px;align-items:start;padding:5px 16px}
 .mo>time{color:var(--soft);font-size:14px;text-align:right;font-variant-numeric:tabular-nums;padding-top:1px}
 .mo>svg{margin-top:2px}
+.upd{flex:1}.upd .prog{display:block}
+.update{display:grid;gap:12px;align-content:start}.update h3{font-size:18px}
+.update .wall{position:relative;padding:38px 14px 18px;display:grid;justify-items:end;align-content:start;min-height:226px}.update .wall .menubar{height:26px;gap:9px;padding:0 14px;font-size:13px;justify-content:flex-end}.update .menu{width:min(300px,100%)}
 .mo small{display:block;color:var(--soft);font-size:14px}
 .mo.mm{grid-template-columns:minmax(0,1fr) auto;padding:10px 16px;align-items:center}
 .mo.mm+.mo.mm{border-top:1px solid var(--line)}
