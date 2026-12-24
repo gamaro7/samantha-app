@@ -340,6 +340,9 @@ enum RemoteBench {
                 for _ in 0..<50 where played.count < 7 { try await Task.sleep(for: .milliseconds(100)) }
                 try await phone.click("#voice")
                 try await phone.when("document.getElementById('voice').getAttribute('aria-pressed') === 'true' && localStorage.getItem('voice') === 'on'")
+                _ = try await phone.evaluate("window.sounds.at(-1).suspend().then(() => ({}))")
+                apply(visits.voice(9, pieces[0]))
+                for _ in 0..<50 where played.count < 8 { try await Task.sleep(for: .milliseconds(100)) }
                 for drop in 1...drops {
                     let dropped = clock.now, before = trusts.count
                     helper.send(.init(close: link))
@@ -363,7 +366,7 @@ enum RemoteBench {
             func late(_ id: Int, from sent: Int, length: Double) -> Duration? { endedAt[id].flatMap { end in sentAt[sent].map { $0.duration(to: end) - .seconds(length) } } }
             let firstStart = late(1, from: 1, length: pieceSeconds), lastLate = late(3, from: 1, length: 3 * pieceSeconds), heldExtra = late(5, from: 5, length: pieceSeconds), silent = late(8, from: 8, length: 0)
             let passed = log.count == 1 && offeredPasskeys == 1 && places.count == (round.isMultiple(of: 2) ? 4 : 5) && Set(places).count == 1 && seconds >= 3.5 && loudest > 0.05 && sound.afterOff == 0
-                && heard == [1, 2, 3, 5, 6, 7, 8] && comesBack && screens == [true, false] && silent.map { $0 < .milliseconds(500) } == true && firstStart.map { $0 < .milliseconds(500) } == true && heldExtra.map { $0 > .milliseconds(900) && $0 < .milliseconds(1_500) } == true
+                && heard == [1, 2, 3, 5, 6, 7, 8, 9] && comesBack && screens == [true, false] && silent.map { $0 < .milliseconds(500) } == true && firstStart.map { $0 < .milliseconds(500) } == true && heldExtra.map { $0 > .milliseconds(900) && $0 < .milliseconds(1_500) } == true
                 && log.first == "code \(phoneCode) from Chrome on Mac" && answered?.yes == true && answered?.faceID == true && visits.signIn.devices.count == 1
                 && changes == ["General/Chimes to Off", "Control/Ask before to Every action", "Control/Apps she never looks at to Mail", "Jarvis: Calls you to Tony, Voice to Lewis, British"]
                 && asks == ["Open Safari"] + (1...drops).map { "Are you there? \($0)" } && trusts.count == drops + 2 && left == 1 && unlocks == [true]

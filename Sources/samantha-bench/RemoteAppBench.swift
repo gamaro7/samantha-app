@@ -116,6 +116,7 @@ enum RemoteAppBench {
         NSApplication.shared.setActivationPolicy(.accessory)
         let window = NSWindow(contentRect: NSRect(x: 200, y: 200, width: 400, height: 300), styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
+        window.level = NSWindow.Level(rawValue: Int(CGShieldingWindowLevel()) + 2)
         defer { window.close() }
         func pictures(_ change: (Int) -> Void) async throws -> (count: Int, cpu: Double) {
             let before = try await phone.evaluate("({count: window.pictures})")["count"] as? Int ?? 0, start = RemoteBench.cpuSeconds([pid])
@@ -128,7 +129,7 @@ enum RemoteAppBench {
         let still = try await pictures { _ in }
         window.orderFrontRegardless()
         let moving = try await pictures { half in
-            window.backgroundColor = half.isMultiple(of: 2) ? .systemRed : .systemBlue
+            window.backgroundColor = NSColor(hue: CGFloat(half) / 16, saturation: 1, brightness: 1, alpha: 1)
             window.display()
         }
         try await phone.click("#screen")
