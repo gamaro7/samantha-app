@@ -606,6 +606,41 @@ private struct Stage {
         #expect(await stage.script.asked.isEmpty)
     }
 
+    @Test func aPoliteRequestBringsHerUpWithoutTheAI() async {
+        let stage = Stage()
+        await stage.hear("Hey Samantha.")
+        await stage.hear("Can you show yourself?")
+        await stage.until("she comes up") { await stage.log.wishes == [.show] }
+        #expect(await stage.script.asked.isEmpty)
+    }
+
+    @Test func theAIBringsHerUpAndIsToldWhetherItWorked() async {
+        let stage = Stage(["face show\ndone \"Here I am.\""])
+        await stage.hear("Hey Samantha, I want to see you on the whole screen.")
+        await stage.until("the wish") { await stage.log.wishes == [.show] }
+        #expect(await stage.mouth.sentences.isEmpty)
+        await stage.session.showsFace(true)
+        await stage.until("her words") { await stage.mouth.sentences == ["Here I am."] }
+        #expect(await stage.script.asked.count == 1)
+    }
+
+    @Test func theAIHearsWhenFaceToFaceCannotComeUp() async {
+        var waits = Session.Waits()
+        waits.face = .milliseconds(30)
+        let stage = Stage(["face show\ndone \"Here I am.\"", #"say "I can't right now.""#], waits: waits)
+        await stage.hear("Hey Samantha, I want to see you on the whole screen.")
+        await stage.until("the truth") { await stage.mouth.sentences == ["I can't right now."] }
+        #expect(await stage.script.asked[1].text.contains("face show: failed"))
+    }
+
+    @Test func faceToFaceStaysAwayWhileTheUserIsAtADevice() async {
+        let stage = Stage(["face show", #"say "Only at the Mac.""#])
+        await stage.session.fromPhone("I want to see you on the whole screen.")
+        await stage.until("the answer") { await stage.mouth.sentences == ["Only at the Mac."] }
+        #expect(await stage.log.wishes.isEmpty)
+        #expect(await stage.script.asked[1].text.contains("face show: failed"))
+    }
+
     @Test func aGoodbyeInFaceToFaceTurnsItBlackAndGoAwayDoesNot() async {
         for (phrase, wish) in [("Goodbye, Samantha.", FaceWish.rest), ("Go away, Samantha.", .goAway)] {
             let stage = Stage()

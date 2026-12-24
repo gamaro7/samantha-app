@@ -16,7 +16,7 @@ struct HowItWorks: View {
                 }
                 row("keyboard", wakes ? "Or press \(keys)" : "Press \(keys)", "Tap to talk, hold while you speak, or tap twice to type. While muted, a tap types." + (wakes ? "" : " Ask in English, in your own words."))
                 row("moon.zzz", "Say “\(profile.goodbye)”", "\(she.capitalized) goes back to sleep, and also sleeps after \(minutes == 1 ? "a minute" : "\(minutes) minutes") of quiet.")
-                row("display", "Face to Face", "Leave this Mac alone and \(she) fills the screen. Move the mouse or press a key to get it back. Settings, General has the choices.")
+                row("display", "Face to Face", "Leave this Mac alone, or say “show yourself”, and \(she) fills the screen. Move the mouse or press a key to get it back. Settings, General has the choices.")
                 row("bolt", "Instant commands", "Said on their own, “scroll down”, “open Safari” or “new tab” happen at once on this Mac. Anything more goes to your AI.")
             }
             Section("While \(she) works") {

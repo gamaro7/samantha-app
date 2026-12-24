@@ -134,7 +134,7 @@ private let samantha = store["samantha"]!, jarvis = store["jarvis"]!, alfred = s
     }
 
     @Test func faceToFaceIsAskedForInPlainWords() {
-        for phrase in ["Show yourself.", "Samantha, show yourself!", "Show yourself, please.", "Face to face.", "Face-to-face", "Let me see you."] { #expect(parse(phrase) == .face(.show), "\(phrase)") }
+        for phrase in ["Show yourself.", "Samantha, show yourself!", "Show yourself, please.", "Face to face.", "Face-to-face", "Let me see you.", "Show me your face.", "Can you go face to face?", "Show your self."] { #expect(parse(phrase) == .face(.show), "\(phrase)") }
         for phrase in ["Show my screen.", "Show me my screen", "Hide.", "Hide yourself, Samantha."] { #expect(parse(phrase) == .face(.hide), "\(phrase)") }
         for phrase in ["Stop showing it.", "Stop showing me that", "Hide the window, please."] { #expect(parse(phrase) == .face(.justHer), "\(phrase)") }
         #expect(parse("Go away.") == .face(.goAway) && parse("Go away, Samantha!") == .face(.goAway))

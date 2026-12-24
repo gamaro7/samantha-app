@@ -65,6 +65,7 @@ public actor Session {
         var follows = Duration.seconds(10)
         var apart = Duration.seconds(4 * 3_600)
         var quiet = Duration.seconds(2)
+        var face = Duration.seconds(3)
         public init(memory: Duration = .seconds(30 * 60), answer: Duration = .seconds(20), firstWord: Duration = .seconds(8)) {
             (self.memory, self.answer, self.firstWord) = (memory, answer, firstWord)
         }
@@ -532,6 +533,17 @@ public actor Session {
             if wish == .goAway { await sleep(because: .goodbye) } else { await goOn() }
         default: await rest()
         }
+    }
+
+    static let notFaceToFace = "The screen didn't change. Face to Face stays away during setup, while a permission is missing, and while the user types to you."
+    static let staysAway = "The user is at their device, so this Mac's screen is covered and Face to Face stays away. They get your words there."
+
+    private func carryOut(_ wish: FaceWish) async -> String? {
+        guard work?.request.place != .phone else { return Self.staysAway }
+        let isUp = wish == .show, asked = ContinuousClock.now
+        send.yield(.face(wish))
+        while isFaceUp != isUp, .now - asked < waits.face, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(50)) }
+        return isFaceUp == isUp ? nil : Self.notFaceToFace
     }
 
     private enum Ending: Equatable {
@@ -1177,6 +1189,12 @@ public actor Session {
             case .until(let time):
                 note(action.line, LocalTime.until(time, now: date()) ?? "not a time")
                 return .again(isLookAsked: false)
+            case .face(let wish):
+                let problem = await carryOut(wish)
+                guard reply?.id == id else { return .gone }
+                note(action.line, problem.map { "failed. \($0)" } ?? "done")
+                failure = problem
+                return problem == nil ? nil : .again(isLookAsked: false)
             case .goal(let goal, let left):
                 guard let lessons = mayKeep("\(goal) \(left)", action.line) else { return nil }
                 await lessons.keep(goal: goal, left: left)

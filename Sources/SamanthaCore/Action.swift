@@ -36,6 +36,7 @@ public enum Action: Equatable, Sendable {
     case run(String)
     case history(from: String, to: String, search: String)
     case until(String)
+    case face(FaceWish)
     case learn(when: String, how: String)
     case goal(String, left: String)
     case unlock

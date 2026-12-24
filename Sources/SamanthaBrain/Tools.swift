@@ -91,6 +91,9 @@ enum Tools {
         Tool(name: "until", about: "Work out how long it is until a local time, or how long ago it was, then end your reply.", fields: [
             Field(name: "time", kind: .text, about: "Like 2026-03-02T18:00, or 2026-03-02 for a day"),
         ]),
+        Tool(name: "face", about: "Fill this Mac's screen with yourself, Face to Face, or give the user their own screen back.", fields: [
+            Field(name: "wish", kind: .choice(FaceWish.forTheAI.map(\.rawValue)), about: "show when they want to see you now, in any words. hide when they want their own screen back"),
+        ]),
         Tool(name: "learn", about: "Remember how this user wants something done, when they teach or correct you. Never for what one of your settings does, like asking before every action.", fields: [
             Field(name: "when", kind: .text, about: "What the user says, like text Amy or my list"),
             Field(name: "how", kind: .text, about: "What to do, like use WhatsApp, or the Shopping note in Notes"),
@@ -189,6 +192,7 @@ enum Tools {
         case "learn": text("when").flatMap { when in text("how").map { .learn(when: when, how: $0) } }
         case "history": text("from").flatMap { from in text("to").map { .history(from: from, to: $0, search: text("search") ?? "") } }
         case "until": text("time").map(Action.until)
+        case "face": text("wish").flatMap(FaceWish.init).map(Action.face)
         case "find": text("words").map(Action.find)
         case "goal": text("goal").map { .goal($0, left: text("left") ?? "") }
         default: nil
@@ -232,6 +236,7 @@ enum Tools {
         case .run(let command): ("run", ["command": command])
         case .learn(let when, let how): ("learn", ["when": when, "how": how])
         case .until(let time): ("until", ["time": time])
+        case .face(let wish): ("face", ["wish": wish.rawValue])
         case .find(let words): ("find", ["words": words])
         case .goal(let goal, let left): ("goal", ["goal": goal, "left": left])
         case .history(let from, let to, let search): ("history", ["from": from, "to": to].merging(search.isEmpty ? [:] : ["search": search]) { $1 })

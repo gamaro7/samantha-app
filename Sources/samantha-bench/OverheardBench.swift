@@ -32,6 +32,9 @@ enum OverheardBench {
         private(set) var notices: [String] = []
         private var changes: [(state: Session.State, at: ContinuousClock.Instant)] = []
         private var state = Session.State.asleep, isWorking = false
+        private(set) var isFaceUp = false
+
+        func shows(_ isUp: Bool) { isFaceUp = isUp }
 
         func add(_ update: Session.Update) {
             guard case .status(let status) = update else { return }
@@ -129,6 +132,10 @@ enum OverheardBench {
             var answered = test.stop == .question ? 1 : 0
             for await update in session.updates {
                 await watch.add(update)
+                if case .face(let wish) = update {
+                    await watch.shows(wish == .show)
+                    await session.showsFace(wish == .show)
+                }
                 guard case .status(let status) = update, status.state == .needsYou, status.questions > answered else { continue }
                 answered = status.questions
                 Task { [answered] in
@@ -158,6 +165,7 @@ enum OverheardBench {
             timedOut = true
         }
 
+        await watch.shows(test.isFaceUp)
         await session.showsFace(test.isFaceUp)
         await session.isUsed(from: test.device)
         await session.listen()
@@ -197,7 +205,7 @@ enum OverheardBench {
         }
         if task == nil { spoke = Array(await mute.said.dropFirst(saidBefore)) }
         return Played(
-            spoke: spoke, acted: acted, isFinished: test.isFinished(await mac.world, saying: spoke.joined(separator: " ")), reacted: test.during == nil ? await watch.reaction(since: start) : nil, usage: await brain.log.usage,
+            spoke: spoke, acted: acted, isFinished: test.isFinished(await mac.world, saying: spoke.joined(separator: " "), isFaceUp: await watch.isFaceUp), reacted: test.during == nil ? await watch.reaction(since: start) : nil, usage: await brain.log.usage,
             notices: await watch.notices, errors: await brain.log.errors, replies: shown, timedOut: timedOut)
     }
 }

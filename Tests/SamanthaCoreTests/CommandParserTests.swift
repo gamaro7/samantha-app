@@ -42,7 +42,7 @@ import Testing
         (#"find "message input""#, .find("message input")),
         (#"goal "Send Amy the report" "press Send""#, .goal("Send Amy the report", left: "press Send")),
         (#"goal "Send Amy the report" """#, .goal("Send Amy the report", left: "")),
-        ("until 2026-03-02T18:00", .until("2026-03-02T18:00")), ("until 2026-03-02", .until("2026-03-02")),
+        ("until 2026-03-02T18:00", .until("2026-03-02T18:00")), ("until 2026-03-02", .until("2026-03-02")), ("face show", .face(.show)), ("face hide", .face(.hide)),
         ("history 2026-03-02 2026-03-02", .history(from: "2026-03-02", to: "2026-03-02", search: "")),
         (#"history 2026-03-01T22:00 2026-03-02T07:30 "Amy""#, .history(from: "2026-03-01T22:00", to: "2026-03-02T07:30", search: "Amy")),
     ])
@@ -59,7 +59,7 @@ import Testing
         #"menu "File""#, #"menu "File > ""#, #"window "Notes" top"#, "wait 0", "wait 60000", "wait 1.5",
         #"write "Cursor""#, #"write "Cursor" "go" now"#, #"write "Cursor" "" send"#, #"say """#, "look now",
         "circle 5 6 0", "```", "# heading", #"say "a" say "b""#, "rm -rf /", #"run """#,
-        "until", "until midnight", "until 2026-03-02T18:00 2026-03-03", "until 2026-02-30", "history", "history 2026-03-02", "history yesterday today", "history 2026-03-03 2026-03-02", "history 2026-02-30 2026-03-02",
+        "face", "face rest", "face show now", "until", "until midnight", "until 2026-03-02T18:00 2026-03-03", "until 2026-02-30", "history", "history 2026-03-02", "history yesterday today", "history 2026-03-03 2026-03-02", "history 2026-02-30 2026-03-02",
         "history 2026-03-02T24:00 2026-03-03", #"history "2026-03-02" "2026-03-02""#, "history 2026-03-02 2026-03-02 Amy",
         "slide #12 to 101%", "slide #12 to 61", "slide #12 61%", "slide 12 to 61%", "slide #12 to -5%", "slide #12 to 61.45%", "slide #12 to 100.1%", "slide #12 to .5%",
         "slide #12 to 61.%", "slide #12 to 1000%", "slide #12 to 61% now",

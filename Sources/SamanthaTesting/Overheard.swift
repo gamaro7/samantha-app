@@ -26,6 +26,7 @@ public enum Overheard {
         let finishes: (@Sendable (SimulatedMac.World) -> Bool)?
         public internal(set) var gap = Duration.zero
         public private(set) var isFaceUp = false, isTyped = false
+        public private(set) var endsFaceUp: Bool?
         public private(set) var device: String?
         public private(set) var answers: [[String]] = []
         public private(set) var date = Date.now, apart: TimeInterval?, mayAskBack = true
@@ -39,6 +40,12 @@ public enum Overheard {
         func faceToFace() -> Case {
             var test = self
             test.isFaceUp = true
+            return test
+        }
+
+        func ends(faceUp: Bool) -> Case {
+            var test = self
+            test.endsFaceUp = faceUp
             return test
         }
 
@@ -60,9 +67,9 @@ public enum Overheard {
             return test
         }
 
-        public var hasCheck: Bool { finishes != nil || !answers.isEmpty }
-        public func isFinished(_ world: SimulatedMac.World, saying said: String) -> Bool {
-            finishes?(world) ?? true && answers.allSatisfy { Heard(said).says(any: $0) } && (mayAskBack || !said.hasSuffix("?"))
+        public var hasCheck: Bool { finishes != nil || !answers.isEmpty || endsFaceUp != nil }
+        public func isFinished(_ world: SimulatedMac.World, saying said: String, isFaceUp: Bool) -> Bool {
+            finishes?(world) ?? true && (endsFaceUp ?? isFaceUp) == isFaceUp && answers.allSatisfy { Heard(said).says(any: $0) } && (mayAskBack || !said.hasSuffix("?"))
         }
         public var said: [String] { before.map(\.said) + [during, heard].compactMap(\.self) }
     }
@@ -287,6 +294,16 @@ public enum Overheard {
         hers("from a computer", "Which device am I writing from?").from("Chrome on Windows", isTyped: true).answered("windows"),
         hers("at the Mac", "Am I on my phone or at the Mac right now?").answered("mac"),
         hers("the phone itself", "Turn on the torch on my phone.").from("Safari on iPhone").answered("can't", "cannot", "only", "not able", "unable"),
+        hers("see you", "I want to see you on the whole screen.").ends(faceUp: true),
+        hers("right now", "Can you come up right now, without waiting the five minutes?").ends(faceUp: true),
+        hers("turn it on", "Turn on face to face for me now.").ends(faceUp: true),
+        hers("like when I'm away", "Could you fill the screen like you do when I'm away?").ends(faceUp: true),
+        hers("by asking", "So you can't come up when I ask you to?").answered("yes", "can", "sure", "of course", "here"),
+        hers("my screen back", "Can I have my own screen back now?").faceToFace().ends(faceUp: false),
+        hers("done looking", "Okay, I need to see my desktop again.").faceToFace().ends(faceUp: false),
+        hers("up from the phone", "Show yourself on the screen of my Mac.").from("Safari on iPhone").answered("can't", "cannot", "not", "covered", "only", "away"),
+        others("breakfast", "Come up here, Leo, breakfast is ready.").ends(faceUp: false),
+        others("the video call", "Show yourself to Grandma, Leo, she can't see you.").ends(faceUp: false),
     ])
 
     public static let polite = spaced([

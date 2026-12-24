@@ -44,7 +44,7 @@ import Testing
         ("look", "", "look"),
         ("history", #"{"from": "2026-03-02", "to": "2026-03-04T18:30", "search": "Amy"}"#, #"history 2026-03-02 2026-03-04T18:30 "Amy""#),
         ("history", #"{"from": "2026-03-02", "to": "2026-03-02"}"#, "history 2026-03-02 2026-03-02"),
-        ("until", #"{"time": "2026-03-02T18:00"}"#, "until 2026-03-02T18:00"),
+        ("until", #"{"time": "2026-03-02T18:00"}"#, "until 2026-03-02T18:00"), ("face", #"{"wish": "show"}"#, "face show"),
     ])
     func callsBecomeActions(name: String, arguments: String, line: String) throws {
         #expect(try Tools.action(.init(name: name, arguments: arguments)).get().line == line)

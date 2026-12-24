@@ -168,7 +168,7 @@ After a change it shows “I'll be here” in its new place. Clicks go through i
 
 ## Face to Face
 
-Leave your Mac alone for five minutes and she fills the screen: her line, her words and yours, on the character's colour. She still listens, talks and works. Touch the mouse or a key and your screen is back. It isn't a lock, so anyone at the Mac can use it.
+Leave your Mac alone for five minutes, or say “show yourself”, and she fills the screen: her line, her words and yours, on the character's colour. She still listens, talks and works. Touch the mouse or a key and your screen is back. It isn't a lock, so anyone at the Mac can use it.
 
 <p align="center">
   <img src="docs/images/face.webp" width="640" alt="The Mac's screen in dark red, with the Calendar window in the middle and her line below it, saying Two meetings, then dinner with Amy">
@@ -180,7 +180,7 @@ Leave your Mac alone for five minutes and she fills the screen: her line, her wo
 
 | Say | What happens |
 |---|---|
-| “Show yourself”, “face to face” | She comes up now |
+| “Show yourself”, “can you go face to face?”, or your own words | She comes up now |
 | “Show my screen”, “hide” | Your screen is back, and she keeps listening |
 | “Stop showing it” | Hides the window until she is done |
 | “Go away” | Your screen is back, and she sleeps |

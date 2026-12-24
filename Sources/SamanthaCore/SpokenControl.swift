@@ -1,5 +1,7 @@
-public enum FaceWish: Sendable {
+public enum FaceWish: String, Sendable {
     case show, hide, justHer, goAway, rest
+
+    public static let forTheAI = [Self.show, .hide]
 
     private static let seeing = ["show", "open", "play", "watch", "let me see", "bring up", "pull up", "put on", "take me to", "go to"]
 
@@ -81,7 +83,10 @@ public enum SpokenControl: Equatable, Sendable {
             (.stop, stopping),
             (.skip, ["skip", "skip that", "skip this", "skip it", "skip here", "skib", "skep", "scape"]),
             (.carryOn, goingOn),
-            (.face(.show), ["show yourself", "show your face", "face to face", "let me see you"]),
+            (.face(.show), [
+                "show yourself", "show your self", "show me yourself", "show your face", "show me your face", "face to face", "go face to face", "start face to face", "show face to face",
+                "let me see you",
+            ]),
             (.face(.hide), ["show my screen", "show me my screen", "hide", "hide yourself"]),
             (.face(.justHer), ["stop showing it", "stop showing that", "stop showing this", "stop showing me that", "stop showing me this", "hide the window"]),
             (.face(.goAway), ["go away"]),

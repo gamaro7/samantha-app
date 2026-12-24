@@ -1144,7 +1144,7 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         }
         #expect(gate.decide(.press(control: 1), context(on: button("Compose"))) == .allow)
         #expect(gate.decide(.press(control: 1), context(on: button("Delete"))) == .ask(.erase))
-        for action in [Action.say("a"), .look, .until("2026-03-02T18:00"), .read(control: 1), .point(control: 1, label: "a")] { #expect(gate.decide(action, mail) == .allow, "\(action)") }
+        for action in [Action.say("a"), .look, .until("2026-03-02T18:00"), .face(.show), .face(.hide), .read(control: 1), .point(control: 1, label: "a")] { #expect(gate.decide(action, mail) == .allow, "\(action)") }
         for (origin, name, decision) in [(ActionContext.Origin.user, "Mail", Decision.allow), (.ai, "Mail", refused), (.ai, "Notes", .allow)] {
             var c = context(origin, app: "Notes")
             c.opening = .app(name)
