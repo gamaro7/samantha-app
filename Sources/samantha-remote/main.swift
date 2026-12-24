@@ -3,10 +3,11 @@ import SamanthaRemote
 import WebKit
 
 @MainActor
-final class Helper: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationDelegate {
+final class Helper: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKScriptMessageHandlerWithReply, WKNavigationDelegate {
     private var relay = Relay()
     private var waiting: [(String, [String: Any])]? = []
     private let view: WKWebView
+    private let door = DoorServer()
     private let window = NSWindow(contentRect: .init(x: -20_000, y: -20_000, width: 10, height: 10), styleMask: .borderless, backing: .buffered, defer: false)
     private let encoder = JSONEncoder(), decoder = JSONDecoder()
 
@@ -17,6 +18,7 @@ final class Helper: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
         view = WKWebView(frame: .init(x: 0, y: 0, width: 10, height: 10), configuration: setup)
         super.init()
         setup.userContentController.add(self, name: "out")
+        setup.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "door")
         view.navigationDelegate = self
         window.contentView = view
         window.alphaValue = 0
@@ -32,6 +34,8 @@ final class Helper: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
         case .close: if let link = relay.link(event) { call("Mac.close(link)", ["link": link]) }
         }
     }
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) async -> (Any?, String?) { await door.handle(message.body) }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         let held = waiting ?? []
@@ -63,7 +67,10 @@ final class Helper: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKN
         if let hearing = command.hear { call("Mac.hear(link, on)", ["link": hearing.link, "on": hearing.on]) }
     }
 
-    func closeOverdue() { for link in relay.overdue() { call("Mac.close(link)", ["link": link]) } }
+    func closeOverdue() {
+        for link in relay.overdue() { call("Mac.close(link)", ["link": link]) }
+        door.closeWhatIsOver()
+    }
 
     func write(_ event: HelperWire.Event) {
         guard let line = HelperWire.line(event) else { return }

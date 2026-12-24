@@ -84,7 +84,7 @@ From the signed developer tool, `make bench-app`. It reads the key saved in Sama
   requests [--show all]                                        how the gate reads every request spoken in your own history
   seal      [--runs 100] [--wait SECONDS]                       seal and open with this Mac's security chip, on a key of its own. --wait tries every 2 s, to lock the Mac meanwhile
   signin    [--runs 1000]                                       forged, replayed, broken and oversized answers to a phone's sign-in
-  remote    [--runs 3] [--sandbox client|none] [--idle SECONDS] [--page] [--drops N] [--app PATH] [--shots FOLDER]
+  remote    [--runs 3] [--sandbox none] [--idle SECONDS] [--strict] [--page] [--drops N] [--frozen SECONDS,SECONDS] [--app PATH] [--shots FOLDER]
                                                                 the link to the phone, with headless Chrome as the phone. --page runs the phone page.
                                                                 It needs samantha-remote beside it, so run it from .build, in the repo root
   own-window [--runs 20]                                       opens her Settings window over another app, and checks that it comes to the front

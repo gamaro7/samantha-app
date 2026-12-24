@@ -320,7 +320,8 @@ Remote is off until you turn it on in setup or in Settings, **Remote**. It asks 
 - **Only at the Mac:** permissions, pairing, the Mac's password, the microphone and speaker, the AI and its keys, a profile's wake phrase, and **Delete my data**. Also History and Memories, adding an app or a lesson, looking for a new version, and making, importing, exporting, resetting or deleting a profile.
 - **Under the cover,** the Mac's speakers, microphone and chimes stay quiet, and her own pictures leave the cover out. Plugging a display in or out locks the Mac like a touch. If Samantha stops working, a small program beside her locks the Mac.
 - **A locked Mac.** Tap **Unlock it**. Once the device has checked it's you, the Mac puts up the cover and types its own password, which never goes to the device, the AI or History. The Mac checks it when you save it, seals it with its security chip, and deletes it when you turn Remote off. After a restart, log in at the Mac first.
-- **Direct.** The device and the Mac connect directly, encrypted. Public services only introduce them: they pass on sealed messages they can't read, and tell each one its internet address. A few strict networks block the direct link, and the page says so.
+- **Direct.** The device and the Mac connect directly, encrypted. Public services only introduce them: they pass on sealed messages they can't read, and tell each one its internet address.
+- **On a strict Wi-Fi.** When the network blocks the usual link, the Mac opens a port for your device alone, on the same network only. It needs a key made for that one connection, and it closes as soon as your device is connected, or after 20 seconds if it never arrives. Some networks block that too, and the page says so.
 - **A dropped link** is made again by itself for up to a minute, with nothing lost or done twice. Then the visit ends, and you sign in again.
 - **Not ready.** While she loads, when a permission is off or when Samantha is closed, the page says so and takes no request. If her voice stops, it starts again by itself, downloading any missing file first. If it can't, the page shows why, and she answers in writing.
 - **Nothing kept on the page.** The key to reach this Mac comes from the device's passkey each time, so the page keeps no key, conversation or picture. The Mac's copy is sealed by its security chip.
@@ -507,7 +508,7 @@ The first choice listed is the one she starts with.
 | No AI after moving to a new Mac | Paste your key again in Settings, **AI** |
 | She doesn't hear you | A line through her icon means she is muted: choose **Unmute**, or quit and open her again. With the wake phrase off in Settings, **Voice**, press ⌃⌥ Space. Choose the microphone in System Settings, **Sound** |
 | She says “I need … to work” | Click **Allow**, or use the menu bar or Settings, **Permissions**. Screen Recording may need her reopened |
-| Your device can't reach the Mac | Check that the Mac is awake, Samantha is open and Remote is on. A few strict networks block the direct link: use mobile data, or another network |
+| Your device can't reach the Mac | Check that the Mac is awake, Samantha is open and Remote is on. On a strict network, join the Mac's Wi-Fi or use mobile data |
 | Only on the same network it can't | Turn on **Samantha** in System Settings, **Privacy & Security**, **Local Network**. Settings, **Remote** says when macOS blocks it. With the firewall on, also allow her in **Network**, **Firewall**, **Options…** |
 | The shortcut does nothing | Another app or macOS uses it, and she says so. Choose other keys in Settings, **General** |
 | The download stopped | Click **Try again** to resume. She needs 2 GB free |

@@ -1,5 +1,6 @@
 const Mac = (() => {
   const out = message => webkit.messageHandlers.out.postMessage(JSON.stringify(message))
+  const door = order => webkit.messageHandlers.door.postMessage(order).catch(() => null)
   const links = new Map(), rooms = new Map()
   const SOUND_SECONDS = 0.1
   const GRAB = `registerProcessor('grab', class extends AudioWorkletProcessor {
@@ -20,6 +21,10 @@ const Mac = (() => {
     channel.onBytes = () => out({bytes: {link}})
     channel.onClose = () => close(link)
     out({open: {link, room: room.name}})
+  }, {
+    open: () => door({}),
+    allow: (user, ports) => door({user, ports}),
+    shut: user => door({shut: user}),
   })
   function close(link) {
     const channel = links.get(link)

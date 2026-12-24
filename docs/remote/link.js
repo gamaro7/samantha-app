@@ -1,7 +1,8 @@
 const Link = (() => {
   const TRACKERS = ['wss://tracker.openwebtorrent.com', 'wss://tracker.webtorrent.dev']
   const ICE = {iceServers: [{urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478']}]}
-  const LINKS = 4, CALLERS = 4, DIAL = 12, AGAIN = 2000, PARTING = 2000, GATHERING = 2500, FRESH = 60000, BEAT = 50000, CHUNK = 16000, UNFINISHED = 16e6, FRAME = 1009
+  const LINKS = 4, CALLERS = 4, DIAL = 12, PATIENCE = 2000, AGAIN = 2000, PARTING = 2000, GATHERING = 2500, FRESH = 60000, BEAT = 50000, CHUNK = 16000, UNFINISHED = 16e6, FRAME = 1009
+  const HOST = /^(a=candidate:\S+ \d+ udp \d+ )\S+ (\d+)( typ host.*)$/gmi
   const encoder = new TextEncoder(), decoder = new TextDecoder()
   const latin = bytes => { let text = ''; for (let i = 0; i < bytes.length; i += 4096) text += String.fromCharCode(...bytes.subarray(i, i + 4096)); return text }
   const random = count => crypto.getRandomValues(new Uint8Array(count))
@@ -183,14 +184,46 @@ const Link = (() => {
     }
   }
 
+  const either = tries => new Promise(go => {
+    let left = tries.length, winner = null
+    for (const each of tries) each.then(channel => {
+      left--
+      if (winner) return channel?.close()
+      if (channel || !left) go(winner = channel)
+    })
+  })
+
+  let isNearFirst = false
+
   async function dial(signals, room) {
-    const connections = Array.from({length: LINKS}, () => new RTCPeerConnection(ICE))
+    let isOver = false
+    const [answered, answers] = (() => { let go; return [new Promise(done => { go = done }), isAnswered => go(isAnswered)] })()
+    const straight = call(signals, room, ICE, LINKS, {}, answers)
+    const near = (isNearFirst ? Promise.resolve(true) : answered.then(isAnswered => isAnswered && pause(PATIENCE).then(() => true)))
+      .then(isAnswered => isAnswered && !isOver ? callNear(signals, room) : null)
+      .catch(() => null)
+    const channel = await either([straight, near])
+    isOver = true
+    if (channel) near.then(other => { isNearFirst = other === channel })
+    return channel
+  }
+
+  async function callNear(signals, room) {
+    const place = await signals.call(room, {kind: 'near', at: Date.now(), id: base64(random(12))}, DIAL)
+    if (place?.kind !== 'near' || !Array.isArray(place.hosts)) return null
+    const iceServers = place.hosts.map(host => ({urls: `turn:${host}:${place.port}?transport=tcp`, username: place.user, credential: place.pass}))
+    return call(signals, room, {iceServers, iceTransportPolicy: 'relay'}, 1, {near: place.user}, () => {})
+  }
+
+  async function call(signals, room, how, links, more, answers) {
+    const connections = Array.from({length: links}, () => new RTCPeerConnection(how))
     connections.forEach(connection => connection.addTransceiver('audio', {direction: 'sendonly'}))
     const channels = connections.map(connection => connection.createDataChannel('samantha', {ordered: true}))
     await Promise.all(connections.map(async connection => { await connection.setLocalDescription(); await gathered(connection) }))
-    const answer = await signals.call(room, {kind: 'offer', at: Date.now(), sdps: connections.map(connection => connection.localDescription.sdp)}, DIAL)
+    const answer = await signals.call(room, {kind: 'offer', at: Date.now(), sdps: connections.map(connection => connection.localDescription.sdp), ...more}, DIAL)
+    answers(!!answer)
     if (!answer || answer.kind !== 'answer' || !Array.isArray(answer.sdps)) { connections.forEach(connection => connection.close()); return null }
-    await Promise.all(answer.sdps.slice(0, LINKS).map((sdp, index) => typeof sdp === 'string' && connections[index].setRemoteDescription({type: 'answer', sdp}).catch(() => {})))
+    await Promise.all(answer.sdps.slice(0, links).map((sdp, index) => typeof sdp === 'string' && connections[index].setRemoteDescription({type: 'answer', sdp}).catch(() => {})))
     const opened = await Promise.race([
       Promise.any(channels.map(channel => new Promise((go, fail) => { channel.onopen = () => go(channel); channel.onclose = fail }))).catch(() => null),
       pause(DIAL * 1000).then(() => null),
@@ -200,9 +233,10 @@ const Link = (() => {
   }
 
   class Door {
-    constructor(signals, opened) {
+    constructor(signals, opened, near) {
       this.signals = signals
       this.opened = opened
+      this.near = near
       this.pending = new Set()
       this.seen = new Map()
       signals.heard = (room, body, reply) => this.knock(room, body, reply)
@@ -211,21 +245,28 @@ const Link = (() => {
     async knock(room, body, reply) {
       const now = Date.now()
       for (const [id, call] of this.seen) if (call.until < now) this.seen.delete(id)
-      if (body?.kind !== 'offer' || !Array.isArray(body.sdps) || typeof body.at !== 'number' || Math.abs(now - body.at) > FRESH) return
-      const id = body.sdps.join('').slice(-64) + body.at, known = this.seen.get(id)
+      const isNear = body?.kind === 'near'
+      if (!isNear && !(body?.kind === 'offer' && Array.isArray(body.sdps)) || typeof body.at !== 'number' || Math.abs(now - body.at) > FRESH) return
+      const id = (isNear ? String(body.id) : body.sdps.join('').slice(-64)) + body.at, known = this.seen.get(id)
       if (known?.answer) return reply(known.answer)
       if (known || this.pending.size >= CALLERS) return
       const call = {until: body.at + 2 * FRESH, answer: null}
       this.seen.set(id, call)
-      const caller = {}
+      if (isNear) {
+        const place = await this.near.open()
+        if (place) await reply(call.answer = {kind: 'near', ...place})
+        return
+      }
+      const caller = {}, how = body.near ? {} : ICE
       this.pending.add(caller)
       setTimeout(() => this.pending.delete(caller), 10000)
       const connections = []
       const sdps = await Promise.all(body.sdps.slice(0, LINKS).map(async sdp => {
-        const connection = new RTCPeerConnection(ICE)
+        const connection = new RTCPeerConnection(how)
         connection.ontrack = event => { if (event.track.kind === 'audio') connection.voice = event.track }
         connections.push(connection)
         connection.ondatachannel = event => {
+          if (body.near) this.near.shut(body.near)
           if (event.channel.label !== 'samantha' || caller.taken) return connection.close()
           event.channel.binaryType = 'arraybuffer'
           event.channel.onmessage = first => {
@@ -244,8 +285,13 @@ const Link = (() => {
           return connection.localDescription.sdp
         } catch { return '' }
       }))
-      setTimeout(() => { if (!caller.taken) connections.forEach(connection => connection.close()) }, 10000)
-      call.answer = {kind: 'answer', sdps}
+      setTimeout(() => {
+        if (caller.taken) return
+        if (body.near) this.near.shut(body.near)
+        connections.forEach(connection => connection.close())
+      }, 10000)
+      const host = body.near && await this.near.allow(body.near, sdps.flatMap(sdp => [...sdp.matchAll(HOST)].map(found => Number(found[2]))))
+      call.answer = {kind: 'answer', sdps: host ? sdps.map(sdp => sdp.replace(HOST, `$1${host} $2$3`)) : sdps}
       await reply(call.answer)
     }
   }

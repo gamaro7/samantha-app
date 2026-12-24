@@ -31,11 +31,14 @@ enum RemoteBench {
         let link = try String(contentsOf: repo.appending(path: "docs/remote/link.js"), encoding: .utf8)
         let script = try link + "\n" + String(contentsOf: repo.appending(path: "Support/remote-helper.js"), encoding: .utf8)
         let built = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent().appending(path: "samantha-remote")
-        let sandbox = options.string("sandbox", "client")
-        let helperFile = try sandbox == "none" ? built : sandboxed(built, with: repo.appending(path: "Support/Remote.entitlements"), in: folder)
+        let isFree = options.string("sandbox", "") == "none"
+        let helperFile = try isFree ? built : sandboxed(built, with: repo.appending(path: "Support/Remote.entitlements"), in: folder)
         if options.string("page", "") == "true" { return try await page(helperFile, script: script, folder: folder, repo: repo, runs: options.int("runs", 3), drops: options.int("drops", 1), shots: options.string("shots", "")) }
         let freezes = options.string("frozen", "").split(separator: ",").compactMap { Int($0) }
         if !freezes.isEmpty { return try await frozen(helperFile, script: script, folder: folder, repo: repo, for: freezes) }
+        if options.string("strict", "") == "true" {
+            return try await StrictBench.run(helperFile, script: script, page: { phonePage(link: link, key: $0, isStrict: true) }, folder: folder, runs: options.int("runs", 3))
+        }
         var failures = 0
         for round in (0..<options.int("runs", 3)).map({ $0 + 1 }) {
             let key = Data((0..<32).map { _ in UInt8.random(in: 0...255) })
@@ -67,7 +70,7 @@ enum RemoteBench {
             let passed = result["connected"] as? Bool == true && after["connected"] as? Bool == true && early["connected"] as? Bool == true && result["strangerClosed"] as? Bool == true
             if !passed { failures += 1 }
             report("remote round \(round)", passed, """
-                sandbox \(sandbox), \(services) of 2 services in \(ms(joined)); \
+                \(isFree ? "no sandbox" : "in its sandbox"), \(services) of 2 services in \(ms(joined)); \
                 connected in \(result["connectMs"] ?? "-") ms; 20 round trips \(result["trips"] ?? "-") ms; \
                 a \(result["pictureSize"] ?? "-") byte picture in \(result["pictureMs"] ?? "-") ms; \
                 a link that never signed in closed after \(result["strangerMs"] ?? "-") ms; \
@@ -481,10 +484,17 @@ enum RemoteBench {
         }
     }
 
-    private static func phonePage(link: String, key: Data) -> String {
+    private static func phonePage(link: String, key: Data, isStrict: Bool = false) -> String {
         """
         <!DOCTYPE html><meta charset=utf-8><script>\(link)</script><script>
         const KEY = Link.unbase64('\(key.base64EncodedString())')
+        if (\(isStrict)) window.RTCPeerConnection = class extends RTCPeerConnection {
+          constructor(how) {
+            const near = how.iceTransportPolicy === 'relay'
+            super(near ? how : {iceTransportPolicy: 'relay', iceServers: []})
+            if (near) window.door = Number(how.iceServers[0].urls.match(/:(\\d+)\\?/)[1])
+          }
+        }
         const phone = {
           async start() {
             this.signals = new Link.Signals()
@@ -539,6 +549,11 @@ enum RemoteBench {
             const again = await this.dial()
             return {connected: !!again.channel, connectMs: again.connectMs}
           },
+          async callsAndLeaves() {
+            this.asked = {kind: 'near', at: Date.now(), id: 'left'}
+            return {port: (await this.signals.call(this.room, this.asked, 12))?.port}
+          },
+          async repeatsItself() { return {port: (await this.signals.call(this.room, this.asked, 5))?.port} },
         }
         </script>
         """

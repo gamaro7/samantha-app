@@ -166,7 +166,7 @@
   }
 
   function unreachable(again, check = `Samantha is open on ${state.mac} with Remote on`) {
-    show('problem', 'Can’t reach your Mac', `Check that ${check}. A few strict networks block the direct link.`, {main: button('again', 'Try again'), other: anew, again, new: join})
+    show('problem', 'Can’t reach your Mac', `Check that ${check}. On a strict network, join the Mac’s Wi-Fi or use mobile data.`, {main: button('again', 'Try again'), other: anew, again, new: join})
   }
 
   const verified = (challenge, passkey) => asking(navigator.credentials.get({publicKey: {
