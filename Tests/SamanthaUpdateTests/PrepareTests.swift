@@ -168,17 +168,18 @@ import Testing
     @Test func aCutOffDownloadGoesOnTwiceAndThenSaysWhy() async throws {
         let box = try await Sandbox(), asked = Mutex(0)
         defer { box.remove() }
-        let image = try await box.image(), third = image.count / 3
+        let image = try await box.image(), third = image.count / 3, part = box.stage.appending(path: Release.imageName).appendingPathExtension("part")
         let mended = FakeServer.session { request in
             let turn = asked.withLock { $0 += 1; return $0 }
             let start = (request.value(forHTTPHeaderField: "Range")?.dropFirst(6).dropLast()).flatMap { Int($0) } ?? 0
-            return .init(status: start == 0 ? 200 : 206, body: [turn < 3 ? image[start..<start + third] : image[start...]], isCut: turn < 3)
+            guard turn < 3 else { return .init(status: 206, body: [image[start...]]) }
+            return .init(status: start == 0 ? 200 : 206, body: [image[start..<start + third]], cutWhen: { (try? Data(contentsOf: part))?.count == start + third })
         }
         try await box.updater(serving: mended).prepare(Sandbox.release(image)) { _ in }.discard()
         #expect(asked.withLock { $0 } == 3)
 
         asked.withLock { $0 = 0 }
-        let dead = FakeServer.session { _ in asked.withLock { $0 += 1 }; return .init(body: [], isCut: true) }
+        let dead = FakeServer.session { _ in asked.withLock { $0 += 1 }; return .init(body: [], cutWhen: { true }) }
         await #expect(throws: Refusal.stopped) { try await box.updater(serving: dead).prepare(Sandbox.release(image)) { _ in } }
         #expect(asked.withLock { $0 } == 3 && box.isClean)
     }
@@ -204,12 +205,14 @@ import Testing
     @Test func aLockThatIsJustBeingLetGoIsWaitedFor() async throws {
         let box = try await Sandbox()
         defer { box.remove() }
-        let image = try await box.image()
         #expect(mkdir(box.stage.path, 0o700) == 0)
         let lock = open(box.stage.path, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
         #expect(flock(lock, LOCK_EX | LOCK_NB) == 0)
-        DispatchQueue.global().asyncAfter(deadline: .now() + .milliseconds(100)) { close(lock) }
-        await #expect(throws: Never.self) { try await box.prepare(image).discard() }
+        Thread.detachNewThread {
+            usleep(100_000)
+            close(lock)
+        }
+        await #expect(throws: Never.self) { try await Stage.make(beside: box.place, within: .seconds(60)).clear() }
         #expect(box.isClean)
     }
 

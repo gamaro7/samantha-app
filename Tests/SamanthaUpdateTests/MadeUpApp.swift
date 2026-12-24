@@ -95,7 +95,7 @@ struct Sandbox {
             image: .init(source: URL(string: "https://github.com/\(repository)/releases/download/v\(version)/Samantha.dmg")!, bytes: image.count, sha256: sum))
     }
 
-    func updater(_ installed: InstalledApp? = nil, serving session: URLSession) -> Updater { Updater(installed ?? self.installed(), download: Download(session: session), pauses: [.zero, .zero], look: .milliseconds(20)) }
+    func updater(_ installed: InstalledApp? = nil, serving session: URLSession) -> Updater { Updater(installed ?? self.installed(), download: Download(session: session, silence: 600), pauses: [.zero, .zero], look: .milliseconds(20)) }
 
     func prepare(_ image: Data, as version: String = "2.0.0", for installed: InstalledApp? = nil) async throws(Refusal) -> Ready {
         try await updater(installed, serving: FakeServer.session(.init(body: [image]))).prepare(Self.release(image, as: version)) { _ in }

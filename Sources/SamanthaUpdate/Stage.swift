@@ -2,7 +2,8 @@ import Foundation
 import SamanthaCore
 
 final class Stage: Sendable {
-    private static let mostTries = 5, longestRelease = Duration.seconds(1), noteName = "version", signName = "started"
+    static let longestRelease = Duration.seconds(1)
+    private static let mostTries = 5, noteName = "version", signName = "started"
 
     let folder: URL, place: URL
     private let lock: Int32
@@ -19,9 +20,9 @@ final class Stage: Sendable {
         place.deletingLastPathComponent().appending(path: ".\(place.deletingPathExtension().lastPathComponent)-update", directoryHint: .isDirectory)
     }
 
-    static func make(beside place: URL) async throws -> Stage {
+    static func make(beside place: URL, within limit: Duration = longestRelease) async throws -> Stage {
         guard mkdir(folder(beside: place).path, 0o700) == 0 || errno == EEXIST else { throw errno == ENOSPC ? Refusal.diskFull : .notAllowed }
-        guard let stage = await held(beside: place) else {
+        guard let stage = await held(beside: place, within: limit) else {
             try Task.checkCancellation()
             throw Refusal.alreadyUpdating
         }
@@ -29,8 +30,8 @@ final class Stage: Sendable {
         return stage
     }
 
-    private static func held(beside place: URL) async -> Stage? {
-        let folder = folder(beside: place), end = ContinuousClock.now + longestRelease
+    private static func held(beside place: URL, within limit: Duration = longestRelease) async -> Stage? {
+        let folder = folder(beside: place), end = ContinuousClock.now + limit
         while true {
             let lock = open(folder.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
             guard lock >= 0 else { return nil }

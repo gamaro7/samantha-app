@@ -14,7 +14,7 @@ import Testing
 
     private func fetch(_ session: URLSession, mayFollow: @escaping @Sendable (URL) -> Bool = { _ in true }) async throws {
         let sum = SHA256.hash(data: content).map { String(format: "%02x", $0) }.joined()
-        try await Download(session: session).fetch(source, to: place, bytes: content.count, sha256: sum, mayFollow: mayFollow) { _ in }
+        try await Download(session: session, silence: 600).fetch(source, to: place, bytes: content.count, sha256: sum, mayFollow: mayFollow) { _ in }
     }
 
     private func cleaned(_ test: () async throws -> Void) async rethrows {
@@ -32,10 +32,11 @@ import Testing
     @Test(arguments: [true, false]) func aCutOffDownloadGoesOnFromWhereItStopped(saysSo: Bool) async throws {
         try await cleaned {
             let content = content, asked = Mutex<[String?]>([])
+            let hasArrived: @Sendable () -> Bool = { part?.count == 1_000 }
             let session = FakeServer.session { request in
                 let range = request.value(forHTTPHeaderField: "Range")
                 asked.withLock { $0.append(range) }
-                return range == nil ? .init(body: [content.prefix(1_000)], isCut: saysSo) : .init(status: 206, body: [content.dropFirst(1_000)])
+                return range == nil ? .init(body: [content.prefix(1_000)], cutWhen: saysSo ? hasArrived : nil) : .init(status: 206, body: [content.dropFirst(1_000)])
             }
             await #expect { try await fetch(session) } throws: { ($0 as? URLError)?.code == .networkConnectionLost }
             #expect(part == content.prefix(1_000) && !FileManager.default.fileExists(atPath: place.path))

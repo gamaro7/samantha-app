@@ -4,9 +4,9 @@ import Foundation
 package struct Download: Sendable {
     package enum Failure: Error, Equatable { case damaged, redirected }
 
-    private let session: URLSession
+    private let session: URLSession, silence: TimeInterval
 
-    package init(session: URLSession = .shared) { self.session = session }
+    package init(session: URLSession = .shared, silence: TimeInterval = 30) { (self.session, self.silence) = (session, silence) }
 
     package func fetch(
         _ source: URL, to place: URL, bytes: Int, sha256: String, mayFollow: @escaping @Sendable (URL) -> Bool = { _ in true }, progress: @escaping @Sendable (Int) -> Void
@@ -21,7 +21,7 @@ package struct Download: Sendable {
 
         do {
             if have < bytes {
-                var request = URLRequest(url: source, timeoutInterval: 30)
+                var request = URLRequest(url: source, timeoutInterval: silence)
                 if have > 0 { request.setValue("bytes=\(have)-", forHTTPHeaderField: "Range") }
                 let writer = Writer(handle: handle, have: have, bytes: bytes, mayFollow: mayFollow, progress: progress)
                 let task = session.dataTask(with: request)
