@@ -130,6 +130,15 @@
 <div class="win set"><nav id="tabs"></nav><div class="pane" id="pane"></div></div>
 </div></section>
 
+<section class="band" style="padding-top:0" id="devices"><div class="in">
+<h2>Her microphone and speaker</h2>
+<p class="lead">Both start as “Same as the Mac”, which follows the Mac when it changes. Choosing others here changes nothing for the Mac’s other apps.</p>
+<div class="two" id="soundmenus"></div>
+<h3 style="margin-top:34px">When the chosen one isn’t connected</h3>
+<p class="lead">She waits for it. Nothing listens or speaks where you didn’t choose it. The words drop from the icon once and stay in its menu. With the pill on, the pill shows them. Use the Mac’s lasts until the chosen one is connected again. Then she goes back to it and says “Switched to AirPods Pro”.</p>
+<div class="two" id="soundaway"></div>
+</div></section>
+
 <section class="band" style="padding-top:0" id="updates"><div class="in">
 <h2>Updates</h2>
 <p class="lead">Each state as the icon, the menu and the last row of Settings, General show it. Nothing is fetched before Update is pressed.</p>
@@ -241,6 +250,13 @@ function drawHist(){$$('#htabs button').forEach(e=>e.setAttribute('aria-pressed'
 
 function drawUpdates(){$('#updaterows').innerHTML=Object.entries(UPDATES).map(([k,u])=>`<div class="update"><h3>${u.l}</h3><div class="wall"><div class="menubar"><span class="mic">${icon(u.i)}</span>${BATTERY}<span>14:20</span></div><div class="menu">${u.head?`<div class="head"><span><b>${u.t()}</b></span>${b(u.head)}</div><hr>`:''}${it('Settings…','⌘,')+it('Help')+menuUpdate(k,it)+it('Quit','⌘Q')}</div></div>${versionRow(k)}<p class="sub">${u.w}</p></div>`).join('')}
 
+const SOUND={Microphone:{macs:'MacBook Pro Microphone',chosen:'AirPods Pro',all:['MacBook Pro Microphone','AirPods Pro'],icon:'silent',words:'I can’t hear you until it’s back',row:s=>`Not connected, so ${s} can’t hear you`},
+ Speaker:{macs:'MacBook Pro Speakers',chosen:'Living Room',all:['MacBook Pro Speakers','AirPods Pro','Living Room'],icon:'problem',words:'My answers show as words',row:s=>`Not connected, so ${s} answers in words`}};
+function drawSound(){const[s]=she(),rows=Object.entries(SOUND),warn=t=>`<span style="color:var(--warn)">${t}</span>`;
+ const lost=(d,isSmall)=>`<div class="pill${isSmall?' small':''}"><div class="top"><canvas data-l="${BAR[d.icon].f}" aria-hidden="true"></canvas><div class="txt">Can’t find ${d.chosen}<small>${d.words}</small></div>${b('Use the Mac’s')}</div></div>`;
+ $('#soundmenus').innerHTML=rows.map(([k,d])=>`<div class="win"><header><div class="lights"><i></i><i></i><i></i></div><span class="ttl">Settings, Voice</span></header><div class="body">${g(r(k,'',pop(d.chosen)))}<div class="menu" style="justify-self:end;max-width:none">${[`Same as the Mac (${d.macs})`,'',...d.all].map(x=>x?`<div><span><b class="ck">${x===d.chosen?'✓':''}</b>${x}</span></div>`:'<hr>').join('')}</div></div></div>`).join('');
+ $('#soundaway').innerHTML=rows.map(([k,d])=>`<div class="update"><h3>${k}</h3><div class="wall" style="min-height:0;gap:10px"><div class="menubar"><span class="mic">${icon(d.icon)}</span>${BATTERY}<span>14:20</span></div>${lost(d,true)}<span style="justify-self:center;margin-top:8px">${lost(d)}</span></div>${g(r(k,warn(d.row(s)),pop(d.chosen)))}<p class="sub">After Use the Mac’s</p>${g(r(k,`Not connected, so ${s} uses the Mac’s for now`,pop(d.chosen)))}</div>`).join('')}
+
 function trial(){const phrase=$('#f-wake').value,changed=phrase!==P[who].w,box=$('#trial');box.hidden=!changed;
  box.querySelector('.three').innerHTML=heard<0?'<button class="b" id="start">Start</button>':[0,1,2].map(i=>`<i class="${i<heard?'on':''}">${i<heard?'✓':i+1}</i>`).join('');
  box.querySelector('.sub').textContent=heard<0?'So you know it’s heard, before it is saved':[`Say “${phrase}” now`,'Heard once. Twice more','Heard twice. Once more','Heard three times'][heard];
@@ -255,7 +271,7 @@ function drawWho(){const p=P[who];tint();
  $('#sws').innerHTML=Object.entries(SW).map(([n,c])=>`<i class="${n===p.c?'on':''}" style="background:${c}" title="${n}"></i>`).join('');
  heard=-1;$('#reset').disabled=true;trial();left();
  $('#howto').innerHTML=help(false);
- drawPill();drawLayout();drawUpdates();drawHist()}
+ drawPill();drawLayout();drawSound();drawUpdates();drawHist()}
 function drawLayout(){$$('#where button').forEach(e=>e.setAttribute('aria-pressed',!!e.dataset.v===layout.isBar));$('#pillrows').innerHTML=pillRows();drawPane();drawPreviews()}
 
 const dot=k=>`<i class="dot" style="background:var(--c-${k})"></i>`;

@@ -19,7 +19,7 @@ import Testing
 
     @Test func aSettingThatIsOffOrOnlyAtTheMacTakesNothing() {
         #expect(!PhoneSetting(.general, "Version", .info, value: "1.6.0").takes("1.7.0"))
-        #expect(!PhoneSetting(.voice, "Microphone", .choice, value: "MacBook Pro Microphone", options: ["MacBook Pro Microphone", "AirPods"], isAtMacOnly: true).takes("AirPods"))
+        #expect(!PhoneSetting(.ai, "AI in use", .choice, value: "OpenAI", options: ["OpenAI", "Claude"], isAtMacOnly: true).takes("Claude"))
         #expect(!PhoneSetting(.general, "Size", .choice, value: "Large", options: ["Small", "Large"], until: "Menu bar only is off").takes("Small"))
     }
 

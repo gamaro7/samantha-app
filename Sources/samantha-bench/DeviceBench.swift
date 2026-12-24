@@ -2,256 +2,276 @@ import AVFoundation
 import CoreAudio
 import SamanthaCore
 import SamanthaSpeech
-
-struct DeviceRun: Codable {
-    var problem: String?
-    var ready: Double?
-    var restarts = 0
-    var again: Double?
-    var devices = ""
-    var formats = ""
-    var sound: Heard?
-    var room: String?
-    var unplugged: String?
-
-    struct Heard: Codable {
-        var arrived = 0.0
-        var arrivedAfter = 0.0
-        var straightIn = 0.0
-        var echoBefore = 0.0
-        var echoAfter = 0.0
-        var yours = 0.0
-        var yoursLevel = 0.0
-    }
-}
+import os
 
 @MainActor
 enum DeviceBench {
-    private static let longest = 15.0, rate = 16_000
-    private static let hers = "It is sunny in Vienna today, with a light wind from the north, and the evening stays warm. Tomorrow brings a few clouds in the morning."
+    private nonisolated static let longest = 15
+    private static let rate = 16_000
+    private static let hers = "It is sunny in Vienna today, with a light wind from the north, and the evening stays warm."
     private static let yours = "Samantha, stop for a moment and tell me about the trains."
 
-    static func run(_ options: Options) async throws {
-        if !options.string("way", "").isEmpty { return try await tryOut(options) }
-        guard await AudioEngine.askForMicrophone() else { throw BenchError("The microphone isn't allowed yet") }
-        let isSilent = isSilent(options), chosen = try devices(options, isSilent: isSilent), only = options.string("only", "").split(separator: ",").map(String.init)
-        let folder = URL.temporaryDirectory.appending(path: "samantha-devices-\(ProcessInfo.processInfo.processIdentifier)", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        _ = try Recordings.say(hers, "Samantha", to: folder.appending(path: "hers.wav"))
-        _ = try Recordings.say(yours, "Daniel", to: folder.appending(path: "yours.wav"))
-        print("The Mac's own: \(names(AudioEngine.defaultDevices)). Chosen: \(names([chosen.microphone, chosen.speaker]))")
-        if !isSilent {
-            for device in Set([chosen.microphone, chosen.speaker]) {
-                print("\(device.name) \(try await PretendRoom.givesBack(device) ? "gives back what is played to it" : "gives nothing back, so what arrives there can't be measured")")
-            }
-        }
-        for way in DeviceWay.allCases where only.isEmpty || only.contains(way.rawValue) {
-            print("\n\(way.rawValue): \(way.words)")
-            var ready = Timings(), failures = 0
-            let runs = options.int("runs", 3)
-            for number in 1...runs {
-                let run = try await launch(way, folder, options)
-                if let time = run.ready { ready.add(time) }
-                failures += run.problem == nil ? 0 : 1
-                print("  \(number): \(describe(run))")
-                try await Task.sleep(for: .seconds(1))
-            }
-            report("\(way.rawValue) starts and stays on its devices", failures == 0, "\(runs - failures) of \(runs) runs, ready in \(ready.summary)")
-        }
+    private struct Pair {
+        let microphone: AudioObject, speaker: AudioObject
+        var chosen: AudioEngine.Chosen { .init(microphone: microphone.uid, speaker: speaker.uid) }
+        var isVirtual: Bool { microphone.isVirtual && speaker.isVirtual }
     }
 
-    private static func isSilent(_ options: Options) -> Bool { !(options.string("silent", "") + options.string("unplug", "")).isEmpty }
-    private static func names(_ devices: [AudioObject]) -> String { devices.map(\.name).joined(separator: ", ") }
-
-    private static func devices(_ options: Options, isSilent: Bool) throws -> ChosenDevices {
-        let all = AudioObject.system.list(kAudioHardwarePropertyDevices)
-        func find(_ key: String) throws -> AudioObject {
-            guard let device = all.first(where: { $0.name == options.string(key, "") }) else { throw BenchError("--\(key) has to be one of: \(names(all))") }
-            if !isSilent {
-                guard device.isVirtual else { throw BenchError("\(device.name) isn't a virtual device, so the test could be heard") }
-                guard device.value(kAudioDevicePropertyDeviceIsRunningSomewhere, or: UInt32(0)) == 0 else { throw BenchError("\(device.name) is in use") }
+    static func run(_ options: Options) async throws {
+        guard await AudioEngine.askForMicrophone() else { throw BenchError("The microphone isn't allowed yet") }
+        let runs = options.int("runs", 3), scene = options.string("scene", "talk"), cancelsEcho = options.string("cancel", "on") == "on", pair = try pair(options)
+        guard ["talk", "switched", "microphone-gone", "speaker-gone", "moved"].contains(scene) else { throw BenchError("--scene has to be talk, switched, microphone-gone, speaker-gone or moved") }
+        let hers = scene == "microphone-gone" || scene == "speaker-gone" ? [] : try speech(hers, "Samantha"), yours = ["talk", "switched"].contains(scene) ? try speech(yours, "Daniel") : []
+        func act() async throws -> String {
+            switch scene {
+            case "switched": try await hearing {
+                let next = Pair(microphone: pair.speaker, speaker: pair.microphone)
+                return [try await start($0, pair), try await start($0, next), try await talk($0, next, hers, yours)].joined(separator: "\n     ")
             }
+            case "microphone-gone": try await hearing { try await lose($0, .microphone, of: pair) }
+            case "speaker-gone": try await hearing { try await lose($0, .speaker, of: pair) }
+            case "moved": try await move(pair, hers, cancelsEcho: cancelsEcho)
+            default: try await hearing { try await start($0, pair) + (pair.isVirtual ? "\n     " + talk($0, pair, hers, yours) : "") }
+            }
+        }
+        print("\(scene). The Mac's own: \(names(SoundUse.allCases.map(AudioObject.macs))). Chosen: \(names([pair.microphone, pair.speaker]))")
+        var fine = 0
+        for number in 1...runs {
+            let limit = Task.detached {
+                try await Task.sleep(for: .seconds(longest))
+                print("  \(number): stopped after \(longest) s")
+                exit(1)
+            }
+            defer { limit.cancel() }
+            do {
+                print("  \(number): \(try await act())")
+                fine += 1
+            } catch { print("  \(number): FAILS: \(error)") }
+            try await Task.sleep(for: .seconds(1))
+        }
+        report("devices, \(scene)", fine == runs, "\(fine) of \(runs) runs")
+    }
+
+    private static func names(_ devices: some Sequence<AudioObject>) -> String { devices.map { $0.name ?? "nothing" }.joined(separator: ", ") }
+
+    private static func pair(_ options: Options) throws -> Pair {
+        func find(_ key: String) throws -> AudioObject {
+            guard let device = AudioObject.connected.first(where: { $0.name == options.string(key, "") }) else { throw BenchError("--\(key) has to be one of: \(names(AudioObject.connected))") }
             return device
         }
-        return ChosenDevices(microphone: try find("microphone"), speaker: try find("speaker"))
+        return Pair(microphone: try find("microphone"), speaker: try find("speaker"))
     }
-
-    private static func launch(_ way: DeviceWay, _ folder: URL, _ options: Options) async throws -> DeviceRun {
-        let result = folder.appending(path: "result.json"), notes = folder.appending(path: "notes.txt")
-        for file in [result, notes] { try? FileManager.default.removeItem(at: file) }
-        FileManager.default.createFile(atPath: notes.path, contents: nil)
-        let process = Process(), output = try FileHandle(forWritingTo: notes)
-        process.executableURL = Bundle.main.executableURL
-        process.arguments = ["devices", "--way", way.rawValue, "--result", result.path]
-            + ["microphone", "speaker", "silent", "unplug", "echo-after", "noise"].flatMap { key in options.string(key, "").isEmpty ? [] : ["--\(key)", options.string(key, "")] }
-        process.standardOutput = output
-        process.standardError = output
-        try process.run()
-        if await !until(seconds: longest, { !process.isRunning }) { process.terminate() }
-        process.waitUntilExit()
-        if let data = try? Data(contentsOf: result) { return try JSONDecoder().decode(DeviceRun.self, from: data) }
-        let lines = ((try? String(contentsOf: notes, encoding: .utf8)) ?? "").split(separator: "\n")
-        return DeviceRun(problem: "it ended with \(process.terminationStatus) after: \(lines.first { $0.contains("reason") || $0.contains("Fatal") } ?? lines.last ?? "nothing")")
-    }
-
-    private static func describe(_ run: DeviceRun) -> String {
-        let start = "ready in \(milliseconds(run.ready)), \(run.restarts) restarts, a second time in \(milliseconds(run.again)). \(run.formats)"
-        let sound = run.sound.map { sound in
-            """
-            her voice arrives \(share(sound.arrived)) alike, \(Int(sound.arrivedAfter)) ms later, and \(decibels(sound.straightIn)) of it goes straight into the chosen microphone
-                 her echo: \(decibels(sound.echoBefore)) at the microphone, \(decibels(sound.echoAfter)) after. Your voice: \(share(sound.yours)) alike, \(decibels(sound.yoursLevel))
-            """
-        }
-        return ([run.problem.map { "FAILS: \($0)" }, start, run.devices, sound, run.room, run.unplugged] as [String?]).compactMap(\.self).filter { !$0.isEmpty }.joined(separator: "\n     ")
-    }
-
-    private static func milliseconds(_ value: Double?) -> String { value.map { "\(Int($0)) ms" } ?? "no time" }
-    private static func share(_ value: Double) -> String { String(format: "%.0f%%", value * 100) }
-    private static func decibels(_ value: Double) -> String { String(format: "%.1f dB", value) }
-
-    private static func tryOut(_ options: Options) async throws {
-        var run = DeviceRun()
-        let result = URL(filePath: options.string("result", "")), isSilent = isSilent(options), unplugs = options.string("unplug", "")
-        defer { try? JSONEncoder().encode(run).write(to: result) }
-        guard AudioEngine.isMicrophoneAllowed, let way = DeviceWay(rawValue: options.string("way", "")) else { throw BenchError("this can't run by itself") }
-        do {
-            let chosen = try devices(options, isSilent: isSilent)
-            if !unplugs.isEmpty { return try await unplug(unplugs, way, chosen, &run) }
-            let rig = try await start(way, chosen, &run)
-            defer { rig.stop() }
-            if way != .today {
-                guard rig.microphone == chosen.microphone, rig.speaker == chosen.speaker else { throw BenchError("it doesn't use the chosen devices") }
-            }
-            if way != .today, !isSilent {
-                guard way == .twoDefault || !playedOn.contains(where: { !$0.isVirtual }) else { throw BenchError("it would be heard") }
-                let folder = result.deletingLastPathComponent()
-                run.sound = try await talk(
-                    rig, chosen, echoAfter: options.int("echo-after", 30), noise: Float(options.int("noise", 1)) / 1_000, try Recordings.read(folder.appending(path: "hers.wav")), try Recordings.read(folder.appending(path: "yours.wav")))
-            }
-            if isSilent, let microphone = rig.microphone { run.room = try await listen(rig, microphone) }
-            rig.stop()
-            let second = ContinuousClock.now, other = try way.start(chosen)
-            run.again = second.millisecondsToNow
-            other.stop()
-        } catch {
-            run.problem = "\(error)"
-        }
-    }
-
-    private static func start(_ way: DeviceWay, _ chosen: ChosenDevices, _ run: inout DeviceRun) async throws -> any DeviceRig {
-        let start = ContinuousClock.now, rig = try way.start(chosen), settled = ContinuousClock.now + .seconds(1)
-        while ContinuousClock.now < settled {
-            try await Task.sleep(for: .milliseconds(5))
-            if !rig.isRunning {
-                (run.restarts, run.ready) = (run.restarts + 1, nil)
-                try rig.startAgain()
-            } else if run.ready == nil, !rig.heard.read().isEmpty {
-                run.ready = start.millisecondsToNow
-            }
-        }
-        run.devices = using(rig)
-        run.formats = "Hears \(format(rig.hears)), speaks \(format(rig.speaks))"
-        guard rig.isRunning, run.ready != nil else { throw BenchError("no sound came") }
-        return rig
-    }
-
-    private static func format(_ format: AudioStreamBasicDescription) -> String { "\(Int(format.mSampleRate)) Hz in \(format.mChannelsPerFrame) channels" }
 
     private static var own: AudioObject? { AudioObject.system.list(kAudioHardwarePropertyProcessObjectList).first { $0.value(kAudioProcessPropertyPID, or: pid_t(0)) == getpid() } }
-    private static var playedOn: [AudioObject] { own?.list(kAudioProcessPropertyDevices, in: kAudioObjectPropertyScopeOutput) ?? [] }
+    private static func used(_ scope: AudioObjectPropertyScope) -> [AudioObject] { own?.list(kAudioProcessPropertyDevices, in: scope) ?? [] }
+    private static func staysVirtual() throws { if let real = used(kAudioObjectPropertyScopeOutput).first(where: { !$0.isVirtual }) { throw BenchError("it would be heard on \(real.name ?? "a real speaker")") } }
 
-    private static func using(_ rig: any DeviceRig) -> String {
-        let heardOn = own?.list(kAudioProcessPropertyDevices, in: kAudioObjectPropertyScopeInput) ?? []
-        return "set to \(names([rig.microphone, rig.speaker].compactMap(\.self))). macOS has it on \(names(heardOn)) for input and on \(names(playedOn)) for output. The Mac's own: \(names(AudioEngine.defaultDevices))"
+    private static func hearing(_ use: (Hearing) async throws -> String) async throws -> String {
+        let hearing = Hearing()
+        do {
+            let found = try await use(hearing)
+            await hearing.stop()
+            return found
+        } catch {
+            await hearing.stop()
+            throw error
+        }
     }
 
-    private static func listen(_ rig: any DeviceRig, _ microphone: AudioObject) async throws -> String {
-        let raw = RingBuffer(capacity: 1 << 19), after = RingBuffer(capacity: 1 << 19)
-        let user = try DeviceUser(microphone) { input, _ in
-            raw.write(input, count: input.count)
-            return []
-        }
-        defer { user.stop() }
-        _ = rig.heard.read()
-        let end = ContinuousClock.now + .seconds(5)
-        while ContinuousClock.now < end {
-            try await Task.sleep(for: .milliseconds(20))
-            let heard = rig.heard.read()
-            after.write(heard, count: heard.count)
-        }
-        func loudest(_ samples: [Float], at rate: Double) -> Double {
-            let half = Int(rate / 2)
-            return stride(from: 0, to: samples.count - half, by: half).map { Sound.level(samples[$0..<($0 + half)]) }.max() ?? Sound.level([])
-        }
-        return "Loudest half second of 5 s: \(decibels(loudest(raw.read(), at: microphone.value(kAudioDevicePropertyNominalSampleRate, or: 0.0)))) at the microphone, \(decibels(loudest(after.read(), at: rig.hears.mSampleRate))) after. None of it is kept"
+    private static func start(_ hearing: Hearing, _ pair: Pair, on real: Pair? = nil) async throws -> String {
+        let before = SoundDevices.now, start = ContinuousClock.now
+        try await hearing.audio.start(listening: true, on: pair.chosen)
+        hearing.awaitSound()
+        guard await until(seconds: 5, { hearing.first != nil }), let first = hearing.first else { throw BenchError("no sound came") }
+        try await Task.sleep(for: .seconds(1))
+        let heardOn = used(kAudioObjectPropertyScopeInput), playedOn = used(kAudioObjectPropertyScopeOutput)
+        guard heardOn.contains((real ?? pair).microphone), playedOn.contains((real ?? pair).speaker) else { throw BenchError("macOS has it on \(names(heardOn)) and \(names(playedOn))") }
+        guard SoundDevices.now == before else { throw BenchError("the devices to choose from changed: \(SoundDevices.now)") }
+        return "ready in \(Int((first - start).milliseconds)) ms, \(await hearing.audio.inputDescription), echo \(await hearing.audio.cancelsEcho ? "" : "not ")cancelled, speaks on \(names(playedOn)), \(hearing.restarts) restarts"
     }
 
-    private static func talk(_ rig: any DeviceRig, _ chosen: ChosenDevices, echoAfter: Int, noise: Float, _ hers: [Float], _ yours: [Float]) async throws -> DeviceRun.Heard {
-        let room = try PretendRoom(chosen, echoAfter: echoAfter, noise: noise)
+    private static func speech(_ text: String, _ voice: String) throws -> [Float] {
+        let file = URL.temporaryDirectory.appending(path: "samantha-devices-\(getpid()).wav")
+        defer { try? FileManager.default.removeItem(at: file) }
+        return try Recordings.say(text, voice, to: file)
+    }
+
+    private static func resampled(_ samples: [Float], from: Double, to: Double) throws -> [Float] { try Resampler(from: from, to: to).convert(samples, isLast: true) }
+
+    private static func talk(_ hearing: Hearing, _ pair: Pair, _ hers: [Float], _ yours: [Float]) async throws -> String {
+        let room = try PretendRoom(microphone: pair.microphone, speaker: pair.speaker)
         defer { room.stop() }
-        var result = DeviceRun.Heard()
-        rig.voice.say(try Resampler(from: Double(rate), to: PretendRoom.rate).convert(Array(hers.prefix(5 * rate)), isLast: true))
-        let clean = try await record(rig, room, seconds: 1.6)
-        let sample = Array(hers[(rate / 5)..<(6 * rate / 5)]), arrival = Sound.likeness(of: clean.played, to: sample)
-        (result.arrived, result.arrivedAfter) = (arrival.share, Double(arrival.at - rate / 5) / Double(rate) * 1_000)
-        result.straightIn = Sound.level(clean.entered.dropFirst(rate / 2))
-        if chosen.microphone != chosen.speaker { rig.voice.overhear(room.echo) }
-        let echoed = try await record(rig, room, seconds: 3.8)
-        result.echoBefore = Sound.level(echoed.entered[(2 * rate)..<(3 * rate)])
-        result.echoAfter = Sound.level(echoed.heard[(2 * rate)..<(3 * rate)])
-        room.say(try Resampler(from: Double(rate), to: PretendRoom.rate).convert(yours, isLast: true))
-        let answered = try await record(rig, room, seconds: 3.5)
-        result.yours = Sound.likeness(of: answered.heard, to: Array(yours[(rate / 2)..<(2 * rate)])).share
-        result.yoursLevel = Sound.level(answered.heard) - Sound.level(answered.entered)
-        return result
-    }
-
-    private static func record(_ rig: any DeviceRig, _ room: PretendRoom, seconds: Double) async throws -> (heard: [Float], played: [Float], entered: [Float]) {
-        _ = rig.heard.read()
-        _ = room.take()
-        var heard: [Float] = [], played: [Float] = [], entered: [Float] = []
-        let speaker = rig.speaker, end = ContinuousClock.now + .seconds(seconds)
-        while ContinuousClock.now < end {
-            try await Task.sleep(for: .milliseconds(20))
-            guard rig.speaker == speaker else { throw BenchError("it left the chosen speaker while she spoke") }
-            let taken = room.take()
-            heard += rig.heard.read()
-            played += taken.played
-            entered += taken.entered
+        func record(seconds: Double) async throws -> (heard: [Float], played: [Float], entered: [Float]) {
+            _ = (hearing.take(), room.take())
+            let end = ContinuousClock.now + .seconds(seconds)
+            while ContinuousClock.now < end {
+                try staysVirtual()
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            let sound = room.take()
+            return (hearing.take(), try resampled(sound.played, from: PretendRoom.rate, to: Double(rate)), try resampled(sound.entered, from: PretendRoom.rate, to: Double(rate)))
         }
-        func slower(_ samples: [Float], from: Double) throws -> [Float] { try Resampler(from: from, to: Double(rate)).convert(samples, isLast: true) }
-        return (try slower(heard, from: rig.hears.mSampleRate), try slower(played, from: PretendRoom.rate), try slower(entered, from: PretendRoom.rate))
-    }
-
-    private static func unplug(_ which: String, _ way: DeviceWay, _ chosen: ChosenDevices, _ run: inout DeviceRun) async throws {
-        let uid = "samantha-bench-\(getpid())", isMicrophone = which == "microphone", real = isMicrophone ? chosen.microphone : chosen.speaker
-        let isPretend = way == .uncancelled, device = isPretend ? try PrivateDevice.make(of: [real], uid: uid) : real
-        let rig = try await start(way, ChosenDevices(microphone: isMicrophone ? device : chosen.microphone, speaker: isMicrophone ? chosen.speaker : device), &run)
-        defer { rig.stop() }
-        let watch = try DeviceListWatch()
-        defer { watch.stop() }
-        let before = rig.changes.count, left = ContinuousClock.now
-        if isPretend { AudioHardwareDestroyAggregateDevice(device.id) }
-        guard await until(seconds: 8, { !AudioObject.system.list(kAudioHardwarePropertyDevices).contains(device) }) else { throw BenchError("\(device.name) is still there") }
-        let gone = isPretend ? left : ContinuousClock.now
-        _ = rig.heard.read()
-        try await Task.sleep(for: .seconds(2))
-        let samples = rig.heard.read().count
-        func times(_ list: [ContinuousClock.Instant]) -> String { list.isEmpty ? "never" : list.map { "\(Int(($0 - gone).milliseconds)) ms" }.joined(separator: ", ") }
-        run.unplugged = """
-            \(which) gone\(isPretend ? ", pretended" : ""): macOS tells apps after \(times(watch.changes)), the engine after \(times(Array(rig.changes.dropFirst(before)))). \
-            It \(rig.isRunning ? "still runs" : "has stopped"), and \(samples) samples came in the 2 s after. Now \(using(rig))
+        try staysVirtual()
+        let played = OSAllocatedUnfairLock(initialState: ContinuousClock.Instant?.none), began = ContinuousClock.now
+        await hearing.audio.play(try resampled(hers, from: Double(rate), to: KokoroVoice.sampleRate)) { played.withLock { $0 = .now } }
+        let talking = try await record(seconds: 2.5)
+        let sample = Array(hers[(rate / 2)..<(3 * rate / 2)]), arrived = Sound.likeness(of: talking.played, to: sample), second = rate..<(2 * rate)
+        guard min(talking.entered.count, talking.heard.count) >= second.upperBound else { throw BenchError("only \(talking.heard.count) samples were heard") }
+        _ = await until(seconds: 3) { played.withLock { $0 } != nil }
+        room.say(try resampled(yours, from: Double(rate), to: PretendRoom.rate))
+        let answered = try await record(seconds: 2.5)
+        return """
+            her voice arrives \(share(arrived.share)) alike after \((arrived.at - rate / 2) * 1_000 / rate) ms, and all of it is told played after \(played.withLock { $0 }.map { Int(($0 - began).milliseconds) } ?? 0) ms of \(hers.count * 1_000 / rate). \
+            At the microphone she is \(decibels(talking.entered[second])), and \(decibels(talking.heard[second])) after. Your voice is heard \(share(Sound.likeness(of: answered.heard, to: Array(yours[(rate / 2)..<(2 * rate)])).share)) alike
             """
-        if isPretend {
-            let back = try PrivateDevice.make(of: [real], uid: uid)
-            run.unplugged? += ". Back with the same name for macOS and \(back == device ? "the same" : "another") number"
-            AudioHardwareDestroyAggregateDevice(back.id)
+    }
+
+    private static func share(_ value: Double) -> String { String(format: "%.0f%%", value * 100) }
+    private static func decibels(_ sound: some Collection<Float>) -> String { String(format: "%.1f dB", Sound.level(sound)) }
+
+    private static func lose(_ hearing: Hearing, _ use: SoundUse, of pair: Pair) async throws -> String {
+        let real = use == .microphone ? pair.microphone : pair.speaker, uid = "samantha-bench-\(getpid())"
+        let pretend = try PrivateDevice.make(of: real, uid: uid)
+        let line = try await start(hearing, use == .microphone ? Pair(microphone: pretend, speaker: pair.speaker) : Pair(microphone: pair.microphone, speaker: pretend), on: pair)
+        await hearing.audio.play([Float](repeating: 0, count: 6 * Int(KokoroVoice.sampleRate))) {}
+        let gone = ContinuousClock.now
+        AudioHardwareDestroyAggregateDevice(pretend.id)
+        _ = await until(seconds: 3) { hearing.hasReopened(since: gone) }
+        let first = hearing.told(since: gone)
+        _ = hearing.take()
+        try await Task.sleep(for: .milliseconds(500))
+        let heard = hearing.take().count, heardOn = used(kAudioObjectPropertyScopeInput), playedOn = used(kAudioObjectPropertyScopeOutput)
+        let back = ContinuousClock.now, again = try PrivateDevice.make(of: real, uid: uid)
+        _ = await until(seconds: 3) { hearing.hasReopened(since: back) }
+        try await Task.sleep(for: .milliseconds(200))
+        let returned = hearing.told(since: back), backOn = used(use == .microphone ? kAudioObjectPropertyScopeInput : kAudioObjectPropertyScopeOutput)
+        await hearing.stop()
+        AudioHardwareDestroyAggregateDevice(again.id)
+        guard !(use == .microphone ? heardOn : playedOn).contains(.macs(use)) else { throw BenchError("she went on with \(names(heardOn)) and \(names(playedOn))") }
+        guard use == .speaker || heard == 0 else { throw BenchError("heard \(heard) samples without it") }
+        guard backOn.contains(real) else { throw BenchError("once it is back she is on \(names(backOn)): \(first), then \(returned)") }
+        return "\(line)\n     gone: \(first). Then she is on [\(names(heardOn))] and [\(names(playedOn))], and \(heard) samples come in half a second\n     back: \(returned)"
+    }
+
+    private static var stopped: [AVAudioEngine] = []
+
+    private static func move(_ pair: Pair, _ hers: [Float], cancelsEcho: Bool) async throws -> String {
+        func level(isKept: Bool) async throws -> Double {
+            let engine = AVAudioEngine(), keeper = DeviceKeeper(), room = try PretendRoom(microphone: pair.speaker, speaker: pair.microphone)
+            defer { room.stop() }
+            if cancelsEcho { try engine.inputNode.setVoiceProcessingEnabled(true) }
+            guard let unit = engine.outputNode.audioUnit else { throw BenchError("there is no unit") }
+            if cancelsEcho { try unit.use(pair.speaker, onBus: 1) }
+            try unit.use(pair.speaker, onBus: 0)
+            if isKept { try keeper.keep([.init(unit: unit, bus: 0, device: pair.speaker)]) }
+            if cancelsEcho { try unit.use(pair.microphone, onBus: 0) }
+            let format = AVAudioFormat(standardFormatWithSampleRate: Double(rate), channels: 1)!, player = AVAudioPlayerNode()
+            engine.attach(player)
+            engine.connect(player, to: engine.mainMixerNode, format: format)
+            if cancelsEcho {
+                let heard = engine.inputNode.outputFormat(forBus: 0), sink = RingBuffer(capacity: rate).makeSink()
+                engine.attach(sink)
+                engine.connect(engine.inputNode, to: sink, format: heard)
+                engine.connect(engine.mainMixerNode, to: engine.outputNode, format: heard)
+            }
+            defer {
+                keeper.letGo()
+                engine.stop()
+                stopped.append(engine)
+            }
+            func play(on device: AudioObject) async throws -> Double {
+                for _ in 0..<3 where !engine.isRunning {
+                    try engine.start()
+                    try await Task.sleep(for: .milliseconds(500))
+                }
+                try staysVirtual()
+                guard unit.device(onBus: 0) == device else { throw BenchError("it is on \(unit.device(onBus: 0).name ?? "nothing")") }
+                _ = room.take()
+                player.scheduleBuffer(.mono(hers, format), at: nil, options: .loops, completionHandler: nil)
+                player.play()
+                try await Task.sleep(for: .seconds(1))
+                try staysVirtual()
+                player.stop()
+                engine.stop()
+                return Sound.level(room.take().played)
+            }
+            if !cancelsEcho {
+                _ = try await play(on: pair.speaker)
+                try unit.use(pair.microphone, onBus: 0)
+            }
+            return try await play(on: pair.microphone)
         }
+        let free = try await level(isKept: false), kept = try await level(isKept: true)
+        guard free > -60, kept < -115 else { throw BenchError("on the other device: \(free) dB left alone, \(kept) dB kept") }
+        return String(format: "echo %@cancelled. On the device macOS moved her to, she is %.1f dB when nothing watches, and %.1f dB in the app", cancelsEcho ? "" : "not ", free, kept)
+    }
+}
+
+private final class Hearing: Sendable {
+    let audio = AudioEngine()
+    private struct Heard { var samples: [Float] = [], first: ContinuousClock.Instant?, changes: [(ContinuousClock.Instant, AudioEngine.Change)] = [] }
+    private let heard = OSAllocatedUnfairLock(initialState: Heard())
+    private let tasks = OSAllocatedUnfairLock(initialState: [Task<Void, Never>]())
+
+    init() {
+        let hearing = Task { [audio, heard] in
+            for await frame in audio.frames {
+                heard.withLock {
+                    if $0.first == nil { $0.first = .now }
+                    $0.samples += frame.samples
+                }
+            }
+        }
+        let noticing = Task { [audio, heard] in for await change in audio.changes { heard.withLock { $0.changes.append((.now, change)) } } }
+        tasks.withLock { $0 = [hearing, noticing] }
+    }
+
+    var first: ContinuousClock.Instant? { heard.withLock { $0.first } }
+    func awaitSound() { heard.withLock { $0.first = nil } }
+    var changes: [(ContinuousClock.Instant, AudioEngine.Change)] { heard.withLock { $0.changes } }
+    var restarts: Int { changes.count { if case .restarted = $0.1 { true } else { false } } }
+
+    func hasReopened(since start: ContinuousClock.Instant) -> Bool { changes.contains { if case .devices = $0.1 { false } else { $0.0 > start } } }
+
+    func told(since start: ContinuousClock.Instant) -> String {
+        changes.filter { $0.0 > start }.map { at, change in
+            let what = if case .devices = change { "the list of devices" } else { "\(change)" }
+            return "\(what) after \(Int((at - start).milliseconds)) ms"
+        }.joined(separator: ", ")
+    }
+
+    func take() -> [Float] {
+        heard.withLock { heard in
+            defer { heard.samples = [] }
+            return heard.samples
+        }
+    }
+
+    func stop() async {
+        await audio.stop()
+        tasks.withLock { $0 }.forEach { $0.cancel() }
+    }
+}
+
+enum PrivateDevice {
+    static func make(of device: AudioObject, uid: String) throws -> AudioObject {
+        let part = device.uid ?? ""
+        let description: [String: Any] = [
+            kAudioAggregateDeviceNameKey: "Samantha bench", kAudioAggregateDeviceUIDKey: uid, kAudioAggregateDeviceIsPrivateKey: 1,
+            kAudioAggregateDeviceMainSubDeviceKey: part, kAudioAggregateDeviceSubDeviceListKey: [[kAudioSubDeviceUIDKey: part]],
+        ]
+        var id = AudioObjectID(kAudioObjectUnknown)
+        try check(AudioHardwareCreateAggregateDevice(description as CFDictionary, &id), "making a pretend device")
+        let made = AudioObject(id)
+        for _ in 0..<100 where made.list(kAudioDevicePropertyStreams).isEmpty { usleep(10_000) }
+        return made
     }
 }
 
 extension AudioObject {
-    var name: String { text(kAudioObjectPropertyName) ?? "nothing" }
-    var isVirtual: Bool { value(kAudioDevicePropertyTransportType, or: UInt32(0)) == kAudioDeviceTransportTypeVirtual }
+    var isVirtual: Bool { [kAudioDeviceTransportTypeVirtual, kAudioDeviceTransportTypeAggregate].contains(value(kAudioDevicePropertyTransportType, or: UInt32(0))) }
+}
+
+func check(_ status: OSStatus, _ what: String) throws {
+    if status != noErr { throw BenchError("\(what) failed with \(status)") }
 }

@@ -4,7 +4,7 @@ import SamanthaSession
 import SwiftUI
 
 package struct Pill: Equatable {
-    package enum Button: String { case raiseLimit = "Raise limit", connect = "Connect", changeKey = "Change key", addCredit = "Add credit", aiSettings = "AI Settings", dismiss = "Dismiss", unmute = "Unmute", disconnect = "Disconnect", retry = "Try again", allow = "Allow", download = "Download", otherShortcut = "Choose another" }
+    package enum Button: String { case raiseLimit = "Raise limit", connect = "Connect", changeKey = "Change key", addCredit = "Add credit", aiSettings = "AI Settings", dismiss = "Dismiss", unmute = "Unmute", disconnect = "Disconnect", retry = "Try again", allow = "Allow", useMacs = "Use the Mac’s", download = "Download", otherShortcut = "Choose another" }
 
     var form: Band.Form
     var text = LiveText()
@@ -60,7 +60,7 @@ package struct Pill: Equatable {
 
     var mustShow: Bool {
         if let question { return question.needsHand || !question.isReadWhole || !isAloud }
-        return isTyping || isNews || form == .problem || (button != nil && button != .unmute)
+        return isTyping || isNews || form == .problem || form == .speaking && !isAloud || (button != nil && button != .unmute)
     }
 
     var leavesByItself: Bool { mustShow && question == nil && !isTyping }

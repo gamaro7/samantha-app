@@ -13,13 +13,13 @@ let log = Logger.samantha("app")
 @Observable
 package final class AppModel {
     package enum Problem: Equatable {
-        case notAllowed(Permission), noMicrophone, silentMicrophone, shortcutTaken
+        case notAllowed(Permission), noMicrophone, silentMicrophone, notConnected(SoundUse, String), shortcutTaken
         case downloadStopped, downloadDamaged, diskFull(gigabytes: Int), notStarted
 
         var stopsHer: Bool {
             switch self {
             case .downloadStopped, .downloadDamaged, .diskFull, .notStarted: true
-            case .notAllowed, .noMicrophone, .silentMicrophone, .shortcutTaken: false
+            case .notAllowed, .noMicrophone, .silentMicrophone, .notConnected, .shortcutTaken: false
             }
         }
     }
@@ -62,7 +62,12 @@ package final class AppModel {
     package var isReady: Bool { parts != nil }
     private(set) var allowed: Set<Permission> = []
     var missing: Permission? { Permission.allCases.first { !allowed.contains($0) } }
-    var canHear: Bool { missing == nil && problem != .noMicrophone && problem != .silentMicrophone }
+    private(set) var soundDevices = SoundDevices.now
+    var lostDevice: Problem? {
+        if wantsMicrophone, let microphone = absent(.microphone) { return .notConnected(.microphone, microphone.name) }
+        return absent(.speaker).map { .notConnected(.speaker, $0.name) }
+    }
+    var canHear: Bool { missing == nil && absent(.microphone) == nil && problem != .noMicrophone && problem != .silentMicrophone }
     var isSettingUp = false
 
     @ObservationIgnored let meter = Meter()
@@ -77,7 +82,7 @@ package final class AppModel {
     private(set) var isMicrophoneOn = false
     private(set) var isMuted = UserDefaults.standard.bool(forKey: "isMuted")
     @ObservationIgnored private var isLeaving = false
-    @ObservationIgnored private var isCalled = false
+    private var isCalled = false
     @ObservationIgnored private var briefTimer: Task<Void, Never>?
     @ObservationIgnored private var slowTimer: Task<Void, Never>?
     @ObservationIgnored private let overlay = OverlayWindow()
@@ -126,7 +131,11 @@ package final class AppModel {
     func start() {
         Task { await prepare() }
         lookAtLogin()
-        Task { for await change in audio.changes { await changed(change) } }
+        follow(.now)
+        Task {
+            await audio.watch()
+            for await change in audio.changes { await changed(change) }
+        }
         let keys = Shortcut(act: { [weak self] in self?.shortcut($0) }, hold: { [weak self] in self?.shortcutIsDown($0) })
         self.keys = keys
         takeShortcut()
@@ -342,7 +351,7 @@ package final class AppModel {
         Task {
             await parts.session.use(habits)
             await parts.computer.use(new.rules)
-            if new.wakesByName != old.wakesByName { await updateMicrophone() }
+            if new.wakesByName != old.wakesByName || new.sound != old.sound { await updateMicrophone() }
         }
     }
 
@@ -484,7 +493,7 @@ package final class AppModel {
 
     private func received(_ update: Session.Update) async {
         switch update {
-        case .chime(let chime): if preferences.values.hasChimes, !isPhoneInCharge { NSSound(named: chime.sound)?.play() }
+        case .chime(let chime): if preferences.values.hasChimes, !isPhoneInCharge, absent(.speaker) == nil { chime.play(on: preferences.values.sound.speaker) }
         case .used(let usage): spent.add(usage)
         case .happened(let moment):
             if preferences.values.historyDays > 0 { try? await history.add(moment) }
@@ -596,22 +605,22 @@ package final class AppModel {
             if problem == .noMicrophone || problem == .silentMicrophone { problem = nil }
             try? await parts.listener.reset()
             var isOn = false
-            if wantsMicrophone {
+            if wantsMicrophone, absent(.microphone) == nil {
                 do {
-                    try await audio.start(listening: true)
-                    (isOn, microphoneName) = (true, AudioEngine.microphoneName)
+                    try await audio.start(listening: true, on: preferences.values.sound)
+                    (isOn, microphoneName) = (true, await audio.microphoneName)
                 } catch {
                     log.error("Microphone didn’t start: \(String(describing: error), privacy: .public)")
                     problem = .noMicrophone
                 }
             }
             do {
-                if !isOn { try await audio.start(listening: false) }
+                if !isOn { try await audio.start(listening: false, on: preferences.values.sound) }
                 await parts.speaker.playAgain()
             } catch { await parts.session.stop() }
             isMicrophoneOn = isOn
-            let echo = await audio.cancelsEcho ? "echo cancelled" : "echo not cancelled"
-            log.notice("Microphone \(isOn ? "on" : "off", privacy: .public), \(AudioEngine.microphoneName ?? "none", privacy: .public), \(echo, privacy: .public), problem \(String(describing: self.problem), privacy: .public)")
+            let echo = await audio.cancelsEcho ? "echo cancelled" : "echo not cancelled", name = await audio.microphoneName ?? "none"
+            log.notice("Microphone \(isOn ? "on" : "off", privacy: .public), \(name, privacy: .public), \(echo, privacy: .public), problem \(String(describing: self.problem ?? self.lostDevice), privacy: .public)")
             await parts.session.setMuted(!isOn)
         }
     }
@@ -632,7 +641,20 @@ package final class AppModel {
         case .sounds:
             log.notice("The microphone gives sound again")
             if problem == .silentMicrophone { problem = nil }
+        case .devices(let now): follow(now)
         }
+    }
+
+    private func follow(_ now: SoundDevices) {
+        var values = preferences.values, back: String?
+        for use in SoundUse.allCases {
+            guard let chosen = values[use], let device = now[use].find(chosen.device.uid) else { continue }
+            if chosen.usesMacs || absent(use) != nil { back = device.name }
+            values[use] = ChosenDevice(device: device)
+        }
+        (soundDevices, preferences.values) = (now, values)
+        remote.refreshSettings()
+        if let back { show(Pill(.listening, "Switched to \(back)"), for: .seconds(3)) }
     }
 
     func shortcut(_ meaning: ShortcutGesture.Meaning) {
@@ -816,6 +838,7 @@ package final class AppModel {
             openSettings(.ai)
         case .dismiss: if problem != nil { problem = nil } else if status.notice == nil, updates.pill != nil { updates.dismiss() } else { Task { await session?.dismiss() } }
         case .unmute: setMuted(false)
+        case .useMacs: useMacs()
         case .disconnect: remote.disconnect()
         case .otherShortcut: openSettings(.general)
         case .download: updates.press(.download)
@@ -849,9 +872,11 @@ package final class AppModel {
         brief = nil
     }
 
+    private var isAloud: Bool { isPhoneInCharge || absent(.speaker) == nil }
+
     var pill: Pill? {
         if isTyping { return .typing }
-        if status.state == .needsYou, let question = status.question { return Pill(asking: question, number: status.questions, answerBy: status.answerBy, isAloud: status.isAskingAloud) }
+        if status.state == .needsYou, let question = status.question { return Pill(asking: question, number: status.questions, answerBy: status.answerBy, isAloud: status.isAskingAloud && isAloud) }
         let isBusy = [.thinking, .acting, .speaking].contains(status.state)
         if let problem, !isBusy { return problem.pill }
         if let download, !isSettingUp {
@@ -862,7 +887,9 @@ package final class AppModel {
         }
         if let notice = status.notice { return Pill(notice) }
         if let brief, !isBusy { return brief }
-        return Pill(status, isSlow: isSlow) ?? updates.pill ?? phone
+        guard var pill = Pill(status, isSlow: isSlow) else { return lostDevice?.pill ?? updates.pill ?? phone }
+        pill.isAloud = isAloud
+        return pill
     }
 
     var floating: Pill? {
@@ -875,7 +902,7 @@ package final class AppModel {
     func putAway(_ pill: Pill) { putAway = pill }
 
     func forgetWhatIsOver() {
-        if let putAway, ![problem?.pill, status.notice.map { Pill($0) }, brief, updates.pill, phone].contains(putAway) { self.putAway = nil }
+        if let putAway, ![problem?.pill, status.notice.map { Pill($0) }, brief, lostDevice?.pill, updates.pill, phone].contains(putAway) { self.putAway = nil }
     }
 
     func notReady(isLoaded: Bool) -> String? { isLoaded && missing == nil ? nil : doing }
@@ -897,7 +924,7 @@ package final class AppModel {
     }
 
     var microphone: String {
-        if isMuted { return "Microphone off" }
+        if isMuted || absent(.microphone) != nil { return "Microphone off" }
         if parts == nil { return "Microphone off until \(status.profile.name) is ready" }
         if status.state != .asleep { return "Microphone on" }
         return preferences.values.wakesByName ? "Waiting for “\(status.profile.wakePhrase)”" : "Listening when you press \(preferences.values.shortcut.name)"
@@ -910,6 +937,8 @@ extension AppModel.Problem {
         case .notAllowed(let permission): Pill(.problem, "I need \(permission.name) to work.", button: .allow)
         case .noMicrophone: Pill(.muted, "No microphone found. You can still type.", button: .dismiss)
         case .silentMicrophone: Pill(.muted, "Your microphone is silent. You can type.", button: .dismiss)
+        case .notConnected(.microphone, let name): Pill(.muted, "Can’t find \(name)", detail: "I can’t hear you until it’s back", button: .useMacs)
+        case .notConnected(.speaker, let name): Pill(.problem, "Can’t find \(name)", detail: "My answers show as words", button: .useMacs)
         case .shortcutTaken: Pill(.problem, "macOS or another app uses my shortcut. My name and the menu bar still work.", button: .otherShortcut)
         case .downloadStopped: Pill(.problem, "The download stopped. Check the internet and try again.", button: .retry)
         case .downloadDamaged: Pill(.problem, "A downloaded file is damaged. Try again to replace it.", button: .retry)
@@ -920,6 +949,12 @@ extension AppModel.Problem {
 }
 
 extension Session.Chime {
+    @MainActor func play(on speaker: String?) {
+        let chime = NSSound(named: sound)
+        chime?.playbackDeviceIdentifier = speaker
+        chime?.play()
+    }
+
     var sound: String {
         switch self {
         case .awake: "Funk"

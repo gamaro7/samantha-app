@@ -131,7 +131,7 @@ enum RemoteBench {
                             PhoneSetting(.control, "Ask before", note: "Deleting, paying and passwords always ask, and need a click", .choice, value: "Risky actions", options: ["Risky actions", "Every action"]),
                             PhoneSetting(.remote, "Cover", note: "Hides every screen from the device’s first request. A touch at the Mac locks it", .toggle, value: "On"),
                             PhoneSetting(.remote, "Cover shows", .choice, value: "Her animation", options: ["Her animation", "Black"]),
-                            PhoneSetting(.voice, "Microphone", .info, value: "MacBook Pro Microphone", isAtMacOnly: true),
+                            PhoneSetting(.ai, "AI in use", .info, value: "DeepSeek", isAtMacOnly: true),
                             PhoneSetting(.profiles, "Calls you", .text, value: "", group: "Jarvis"),
                             PhoneSetting(.profiles, "Voice", .choice, value: "George, British", options: ["George, British", "Lewis, British"], group: "Jarvis"),
                             PhoneSetting(.profiles, "Personality", .paragraph, value: "Dry wit.", group: "Jarvis"),
@@ -267,8 +267,8 @@ enum RemoteBench {
                 try await phone.click("#save")
                 for _ in 0..<100 where changes.count < 4 { try await Task.sleep(for: .milliseconds(100)) }
                 try await phone.click("#back")
-                try await phone.click("[data-pane=Voice]")
-                try await phone.when("document.querySelector('.layer select, .layer .sw') === null && document.querySelector('.layer .val')?.textContent === 'MacBook Pro Microphone'")
+                try await phone.click("[data-pane=AI]")
+                try await phone.when("document.querySelector('.layer select, .layer .sw') === null && document.querySelector('.layer .val')?.textContent === 'DeepSeek'")
                 try await phone.click("#back")
                 try await phone.click("[data-pane=Remote]")
                 try await phone.when("document.querySelector('[data-forget]')")

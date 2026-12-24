@@ -113,18 +113,20 @@ private let builtIn = BuiltInProfiles.folder
     let labels = Set(told.map(\.label)), changeable = shown.filter { [.toggle, .choice].contains($0.kind) && $0.group == nil }.map(\.label)
     #expect(labels.isSuperset(of: changeable) && labels.isSuperset(of: ["Remote", "Character", "AI in use", "Version"] + Permission.allCases.map(\.name)))
     #expect(told.first { $0.label == "Comes up after" }?.value == "15 seconds")
-    #expect(!told.contains { $0.pane == .voice && $0.label == "Microphone" } && labels.isDisjoint(with: ["Speaker", "Used today", "Apps she never looks at", "What she knows", "Calls you", "Personality", "How it speaks"]))
-    let list = OwnSetting.list(told), devices = shown.filter { $0.pane == "Voice" && ["Microphone", "Speaker"].contains($0.label) && $0.value != "None" }.map(\.value)
+    #expect(labels.isDisjoint(with: ["Used today", "Apps she never looks at", "What she knows", "Calls you", "Personality", "How it speaks"]))
+    let list = OwnSetting.list(told), devices = SoundUse.allCases.flatMap { model.soundDevices[$0].all.map(\.name) }
     #expect(!list.contains("Safari\n") && !devices.contains(where: list.contains))
     #expect(list.count < 6_000, "\(list.count) characters:\n\(list)")
 }
 
+private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(.*\)$/, with: "") }
+
 @MainActor @Test func everySettingIsTriedByVoiceWithTheChoicesItHas() async throws {
-    let name = "samantha test \(UUID().uuidString)", store = try #require(UserDefaults(suiteName: name)), apps = ["Work in", "Write messages in"]
+    let name = "samantha test \(UUID().uuidString)", store = try #require(UserDefaults(suiteName: name)), others = ["Work in", "Write messages in", "Microphone", "Speaker"]
     defer { store.removePersistentDomain(forName: name) }
     let model = AppModel(try ProfileStore(builtIn: builtIn), Preferences(store))
     func line(_ pane: String, _ label: String, _ options: [String]) -> String {
-        "\(pane), \(label): " + (apps.contains(label) ? options.prefix(1) : options[...]).map { $0.filter { $0.isLetter || $0.isNumber } }.joined(separator: ", ")
+        "\(pane), \(label): " + (others.contains(label) ? options.prefix(1).map(withoutTheMacs) : options).map { $0.filter { $0.isLetter || $0.isNumber } }.joined(separator: ", ")
     }
     let real = await model.settingRows().map(\.shown).filter { [.toggle, .choice].contains($0.kind) && $0.group == nil }.map { line($0.pane, $0.label, $0.options ?? []) }
     let tried = SimulatedMac.Own.panes.flatMap { pane, controls in controls.map { line(pane.rawValue, $0.label, $0.options) } }
@@ -153,9 +155,10 @@ private let builtIn = BuiltInProfiles.folder
     let layout = try #require(site.firstMatch(of: /const layout=\{place:'([^']*)',size:'([^']*)',isBar:(true|false)\}/)).output
     let rows = try String(contentsOf: root.appending(path: "README.md"), encoding: .utf8).split(separator: "\n").filter { $0.hasPrefix("|") }
     for setting in await model.settingRows().map(\.shown) where [.toggle, .choice].contains(setting.kind) && setting.group == nil {
+        let start = withoutTheMacs(setting.value)
         let row = rows.first { $0.contains("| **\(setting.label)** |") }?.components(separatedBy: "** |").last ?? ""
-        let told = (setting.options ?? ["On", "Off"]).compactMap { option in row.firstRange(of: option).map { ($0.lowerBound, option) } }.min { $0.0 < $1.0 }?.1
-        #expect(told == setting.value, "README.md, \(setting.label)")
+        let told = (setting.options ?? ["On", "Off"]).map(withoutTheMacs).compactMap { option in row.firstRange(of: option).map { ($0.lowerBound, option) } }.min { $0.0 < $1.0 }?.1
+        #expect(told == start, "README.md, \(setting.label)")
         let drawn = ["r('\(setting.label)'", "r(`\(setting.label)`", "<span>\(setting.label)<"].lazy.compactMap { site.firstRange(of: $0) }.first.map { site[$0.upperBound...] }
         let shown = switch drawn?.firstMatch(of: /sw\((true|false)|pop\('([^']*)'\)|(layout\.isBar)|choice\('(Position|Size)'/)?.output {
         case (_, let isOn?, _, _, _)?: isOn == "true" ? "On" : "Off"
@@ -164,7 +167,7 @@ private let builtIn = BuiltInProfiles.folder
         case (_, _, _, _, let part?)?: String(part == "Size" ? layout.2 : layout.1)
         default: "nothing"
         }
-        #expect(shown == setting.value, "docs/site.js, \(setting.label)")
+        #expect(shown == start, "docs/site.js, \(setting.label)")
     }
 }
 
@@ -534,7 +537,7 @@ private let builtIn = BuiltInProfiles.folder
 
     @Test func noLineEndsInADot() {
         let notices = [Session.limitReached, Session.notice(for: URLError(.notConnectedToInternet))]
-        let problems: [AppModel.Problem] = [.notAllowed(.microphone), .noMicrophone, .silentMicrophone, .shortcutTaken, .downloadStopped, .downloadDamaged, .diskFull(gigabytes: 3), .notStarted]
+        let problems: [AppModel.Problem] = [.notAllowed(.microphone), .noMicrophone, .silentMicrophone, .notConnected(.microphone, "AirPods Pro"), .notConnected(.speaker, "Living Room"), .shortcutTaken, .downloadStopped, .downloadDamaged, .diskFull(gigabytes: 3), .notStarted]
         let pills = notices.map { Pill($0) } + problems.map(\.pill) + [
             Pill(hearing: LiveText(settled: ["Scroll"], changing: ["down."])), Pill(.speaking, "Done."),
             Pill(asking: Question("Close this in Notes? It has unsaved work.", yes: "Close", no: "Keep it open")),

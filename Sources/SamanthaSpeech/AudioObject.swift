@@ -1,3 +1,4 @@
+import AudioToolbox
 import CoreAudio
 
 package struct AudioObject: Hashable, Sendable {
@@ -31,5 +32,27 @@ package struct AudioObject: Hashable, Sendable {
 
     package static func address(_ selector: AudioObjectPropertySelector, _ scope: AudioObjectPropertyScope) -> AudioObjectPropertyAddress {
         AudioObjectPropertyAddress(mSelector: selector, mScope: scope, mElement: kAudioObjectPropertyElementMain)
+    }
+}
+
+extension AudioObject {
+    package static var connected: [AudioObject] { system.list(kAudioHardwarePropertyDevices).filter(\.isAlive) }
+
+    package var isAlive: Bool { value(kAudioDevicePropertyDeviceIsAlive, or: UInt32(0)) != 0 }
+    package var uid: String? { text(kAudioDevicePropertyDeviceUID) }
+    package var name: String? { text(kAudioObjectPropertyName) }
+}
+
+extension AudioUnit {
+    package func use(_ device: AudioObject, onBus bus: AudioUnitElement) throws {
+        var id = device.id
+        let status = AudioUnitSetProperty(self, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, bus, &id, UInt32(MemoryLayout.size(ofValue: id)))
+        guard status == noErr, self.device(onBus: bus) == device else { throw AudioEngine.Failure.refused(status) }
+    }
+
+    package func device(onBus bus: AudioUnitElement) -> AudioObject {
+        var id = AudioObjectID(kAudioObjectUnknown), size = UInt32(MemoryLayout<AudioObjectID>.size)
+        AudioUnitGetProperty(self, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, bus, &id, &size)
+        return AudioObject(id)
     }
 }

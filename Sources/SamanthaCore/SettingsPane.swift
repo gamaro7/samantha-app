@@ -7,6 +7,8 @@ public enum SettingsPane: String, CaseIterable, Sendable {
     }
 }
 
+public enum SoundUse: String, CaseIterable, Sendable { case microphone = "Microphone", speaker = "Speaker" }
+
 public struct OwnSetting: Equatable, Sendable {
     public let pane: SettingsPane, label: String, value: String, note: String, until: String?
 

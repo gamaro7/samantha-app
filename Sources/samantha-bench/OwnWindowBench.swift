@@ -2,6 +2,7 @@ import AppKit
 import SamanthaApp
 import SamanthaControl
 import SamanthaCore
+import SamanthaSpeech
 import SamanthaTesting
 import SwiftUI
 
@@ -68,8 +69,8 @@ enum OwnWindowBench {
             return (number, String(line.prefix { $0 != "@" }))
         }
         func change(_ control: SimulatedMac.Own.Control, in pane: SettingsPane, saying said: String) async throws -> (outcome: ActionOutcome, before: String, after: String) {
-            let namesAnApp = ["Work in", "Write messages in"].contains(control.label), wanted = namesAnApp ? always : control.wanted
-            let request = UserRequest(namesAnApp ? said.replacingOccurrences(of: control.wanted, with: always) : said)
+            let wanted = ["Work in", "Write messages in"].contains(control.label) ? always : SoundUse(rawValue: control.label).flatMap { SoundDevices.now[$0].all.first?.name } ?? control.wanted
+            let request = UserRequest(said.replacingOccurrences(of: control.wanted, with: wanted))
             guard case .done = await computer.perform(Action.settings(pane), for: request) else { throw BenchError("\(pane.rawValue) didn't open") }
             try await Task.sleep(for: .milliseconds(400))
             let found = try await shown(control.label, request)

@@ -17,6 +17,8 @@ final class Preferences {
         var wakesByName = true
         var minutesAwake = 5.0
         var mayBeInterrupted = true
+        var microphone: ChosenDevice?
+        var speaker: ChosenDevice?
         var rules = ControlRules()
         var writesIn: String?
         var historyDays = 30

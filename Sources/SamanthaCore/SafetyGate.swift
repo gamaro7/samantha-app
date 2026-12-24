@@ -38,7 +38,7 @@ public struct SafetyGate: Sendable {
             return RequestKind.names(acted.label, in: asked) && (!Self.switches.contains(acted.role) || RequestKind.switches(acted.label, in: asked))
         }
         let named = [list.label, acted.label].filter { RequestKind.names($0, in: asked) }
-        return named.count == 2 || named.contains(where: RequestKind.isDistinct)
+        return named.count == 2 || SoundUse(rawValue: list.label) == nil && named.contains(where: RequestKind.isDistinct)
     }
 
     private func acted(_ action: Action, _ c: ActionContext) -> (role: String, label: String)? {

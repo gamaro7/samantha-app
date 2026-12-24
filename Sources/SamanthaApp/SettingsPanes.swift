@@ -135,14 +135,23 @@ struct VoicePane: View {
                 Toggle(isOn: $preferences.values.mayBeInterrupted) { rowTitle(.interrupt(preferences.values.mayBeInterrupted, model.status.profile)) }
             }
             Section {
-                ForEach([PhoneSetting.microphone, .speaker], id: \.id) { LabeledContent($0.label, value: $0.value) }
+                ForEach(SoundUse.allCases, id: \.self) { soundPicker($0) }
                 LabeledContent {
                     Button("Sound Settings…") { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Sound-Settings.extension")!) }
-                } label: { Text("Follows the devices macOS uses, also when they change").foregroundStyle(.secondary) }
+                } label: { Text("The Mac’s own are chosen in macOS").foregroundStyle(.secondary) }
             }
             speechFiles
         }
         .formStyle(.grouped)
+    }
+
+    private func soundPicker(_ use: SoundUse) -> some View {
+        let choices = PhoneSetting.soundChoices(use, preferences.values, model.soundDevices)
+        return Picker(selection: Binding { preferences.values[use]?.device.uid } set: { uid in model.choose(choices.first { $0.0?.uid == uid }?.0, as: use) }) {
+            ForEach(choices.prefix(1), id: \.0) { Text($0.1).tag($0.0?.uid) }
+            Divider()
+            ForEach(choices.dropFirst(), id: \.0) { Text($0.1).tag($0.0?.uid) }
+        } label: { rowTitle(.sound(use, preferences.values, model.soundDevices, she), isProblem: model.absent(use) != nil) }
     }
 
     private var speechFiles: some View {

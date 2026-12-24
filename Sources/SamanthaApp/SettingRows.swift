@@ -94,10 +94,6 @@ extension PhoneSetting {
             .toggle, value: onOff(isOn))
     }
 
-    static var microphone: Self { Self(.voice, "Microphone", .info, value: AudioEngine.microphoneName ?? "None", isAtMacOnly: true) }
-
-    static var speaker: Self { Self(.voice, "Speaker", .info, value: AudioEngine.speakerName ?? "None", isAtMacOnly: true) }
-
     static func aiInUse(_ connection: Connection?) -> Self {
         Self(.ai, "AI in use", note: "Keys are added at the Mac, and stay there", .info, value: connection?.provider.name ?? "None", isAtMacOnly: true)
     }
@@ -180,13 +176,14 @@ extension PhoneSetting {
 
 struct SettingRow {
     let shown: PhoneSetting
+    var toldAs: String?
     var set: (@MainActor (String) async -> String?)?
 
-    init(_ shown: PhoneSetting, _ set: (@MainActor (String) async -> String?)? = nil) { (self.shown, self.set) = (shown, set) }
+    init(_ shown: PhoneSetting, toldAs: String? = nil, _ set: (@MainActor (String) async -> String?)? = nil) { (self.shown, self.toldAs, self.set) = (shown, toldAs, set) }
 
     var told: OwnSetting? {
         guard let pane = SettingsPane(rawValue: shown.pane) else { return nil }
-        return OwnSetting(pane, shown.label, shown.value, note: shown.note ?? "", until: shown.until)
+        return OwnSetting(pane, shown.label, toldAs ?? shown.value, note: shown.note ?? "", until: shown.until)
     }
 }
 
@@ -233,7 +230,7 @@ extension AppModel {
             SettingRow(.profile(profile, of: profiles)) { [weak self] name in self?.profiles.first { $0.name == name }.map { self?.use($0.id) }; return nil },
             row(.moreThanOne(values.everyoneAnswers), \.everyoneAnswers), row(.wakePhrase(values.wakesByName, profile.wakePhrase), \.wakesByName),
             row(.stayAwake(values.minutesAwake, goodbye: profile.goodbye), \.minutesAwake, PhoneSetting.times),
-            row(.interrupt(values.mayBeInterrupted, profile), \.mayBeInterrupted), forAI ? nil : SettingRow(.microphone), forAI ? nil : SettingRow(.speaker),
+            row(.interrupt(values.mayBeInterrupted, profile), \.mayBeInterrupted), soundRow(.microphone, she), soundRow(.speaker, she),
         ]
         let thinking: [SettingRow?] = [
             SettingRow(.aiInUse(ai.connection)),
@@ -300,5 +297,5 @@ extension AppModel {
 
 @MainActor @ViewBuilder func rowTitle(_ row: PhoneSetting, isProblem: Bool = false) -> some View {
     Text(row.label)
-    if isProblem { Text(row.note ?? "").foregroundStyle(.red) } else { Text(row.note ?? "") }
+    if let note = row.note { if isProblem { Text(note).foregroundStyle(.red) } else { Text(note) } }
 }

@@ -64,9 +64,9 @@ From the signed developer tool, `make bench-app`. It reads the key saved in Sama
   echo      [--device LABEL] [--cancel on|off] [--cues 20] [--minutes 10]
                                                                 interrupting her over music, through the Mac's default microphone and speakers. LABEL names them in the log
   microphone [--seconds 20]                                     how many empty samples the default microphone gives, with echo cancelled and without. It keeps no sound
-  devices   --microphone NAME --speaker NAME [--runs 3] [--only buses,two,…] [--echo-after 30] [--noise 1] [--silent yes] [--unplug microphone|speaker]
-                                                                ways to use a chosen microphone and speaker without changing the Mac's own. It only plays into virtual devices.
-                                                                --silent plays nothing, so real devices can be tried: talk, and it shows how loud you are before and after.
+  devices   --microphone NAME --speaker NAME [--runs 3] [--scene talk|switched|microphone-gone|speaker-gone|moved] [--cancel off]
+                                                                her chosen microphone and speaker, and what she does when one is gone.
+                                                                Real devices are only started, in silence. The rest needs virtual ones, so nothing is heard
                                                                 --unplug waits 8 s for you to take the chosen one away
   greeting                                                      calls her in three voices as if she last spoke hours ago, through a pretend microphone
   e2e       [--only "words in section names, …"]                clicks, keys, questions, stop and takeover in a dummy app

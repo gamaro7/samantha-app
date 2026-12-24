@@ -38,6 +38,8 @@ public actor SimulatedMac: Hands {
                 Control("Wake phrase", "On", "Turn off your wake phrase", "Off"),
                 Control("Stay awake for", "5 minutes", among: times, "Stay awake for 1 minute after I stop talking", "1 minute"),
                 Control("Interrupt by talking", "On", "Turn off interrupting you by talking", "Off"),
+                Control("Microphone", "Same as the Mac", among: ["Same as the Mac", "AirPods Pro", "Desk"], "Use my AirPods Pro as your microphone", "AirPods Pro"),
+                Control("Speaker", "Same as the Mac", among: ["Same as the Mac", "AirPods Pro", "Living Room"], "Use the Living Room as your speaker from now on", "Living Room"),
             ]),
             (.ai, [
                 Control("Fast or smart", "Fast", among: ["Fast", "Smart"], "Use smart instead of fast from now on", "Smart"),
