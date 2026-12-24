@@ -181,6 +181,17 @@ private let numbers = Atomic<Int>(0)
         #expect(!visits.awaitsPicture)
     }
 
+    @Test func soundStillOnItsWayIsDroppedOnceTheMicrophoneIsOff() throws {
+        var visits = Visits(signIn: SignIn(origin: origin, site: site), version: "1.6.0", mac: "MacBook Pro"), phone = SoftPasskey(site: site, origin: origin)
+        let device = try paired(&visits, phone), piece = HelperWire.Event(sound: .init(link: "6", rate: 48_000, data: Data([0, 64]).base64EncodedString()))
+        _ = opened(&visits, device, &phone, as: "6")
+        #expect(visits.received(piece).isEmpty)
+        _ = visits.heard("6", text(.init(.talk, on: true)))
+        #expect(visits.received(piece) == [.sound(rate: 48_000, [0.5])])
+        #expect(visits.heard("6", text(.init(.talk, on: false))) == [.hear("6", false), .talk(false)])
+        #expect(visits.received(piece).isEmpty)
+    }
+
     @Test func picturesDontKeepAForgottenDeviceSignedIn() throws {
         var visits = Visits(signIn: SignIn(origin: origin, site: site), version: "1.6.0", mac: "MacBook Pro"), phone = SoftPasskey(site: site, origin: origin)
         let device = try paired(&visits, phone), start = Date.now

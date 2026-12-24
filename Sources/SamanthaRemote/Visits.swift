@@ -165,7 +165,7 @@ public struct Visits: Sendable {
         if let open = event.open { return opened(open.link, room: open.room) }
         if let message = event.heard, let text = message.text { return heard(message.link, text, now: now) }
         if let gone = event.closed { return closed(gone.link, now: now) }
-        if let sound = event.sound, let link = current?.link, sound.link == link { return [.sound(rate: sound.rate, sound.samples)] }
+        if let sound = event.sound, let visit = current, visit.isTalking, sound.link == visit.link { return [.sound(rate: sound.rate, sound.samples)] }
         return []
     }
 
