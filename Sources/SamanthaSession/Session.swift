@@ -176,7 +176,7 @@ public actor Session {
     private var own: [OwnSetting] = []
     private let settings: @Sendable () async -> [OwnSetting]
     private var warmed: (instructions: String, tools: Toolset, at: ContinuousClock.Instant)?
-    private var given = 0
+    private var given = 0, glides = 0
     private var isVoiceDone = true
     private var questionsAloud: [(sentence: String, number: Int)] = []
     private var readingQuestion: Int?
@@ -244,7 +244,7 @@ public actor Session {
 
     public func stop() async {
         let wasBusy = isAtWork
-        watching?.cancel()
+        stopWatching()
         dropAction()
         letGo()
         await endReply()
@@ -276,7 +276,7 @@ public actor Session {
     }
 
     public func sleep(because reason: SleepReason = .asked) async {
-        watching?.cancel()
+        stopWatching()
         await sleep(.asleep, because: reason)
     }
 
@@ -562,7 +562,7 @@ public actor Session {
         if command.glide != nil { lastDone = command }
         let (moment, end) = AsyncStream.makeStream(of: Never.self)
         acting = Task {
-            let ending = await self.settle(self.hands.perform(command, for: request))
+            let ending = await self.settle(self.performing(isGlide: command.glide != nil) { await self.hands.perform(command, for: request) })
             if case .problem(let problem, _) = ending, command.mayMeanMore {
                 await self.handOver(request, id, tried: problem, isTyped: isTyped, isAnswer: isAnswer)
             } else {
@@ -867,6 +867,14 @@ public actor Session {
 
     private var isAtWork: Bool { reply != nil || acting != nil || waiting != nil || held != nil }
 
+    public var isOnTask: Bool { watching != nil || glides == 0 && (reply?.isComplete == false || acting != nil || waiting != nil) }
+
+    private func performing(isGlide: Bool, _ step: () async -> ActionOutcome) async -> ActionOutcome {
+        glides += isGlide ? 1 : 0
+        defer { glides -= isGlide ? 1 : 0 }
+        return await step()
+    }
+
     private var isTalking: Bool { reply.map { !$0.heard.isEmpty } == true && !isVoiceDone }
 
     private var isBusy: Bool { [.thinking, .speaking].contains(status.state) || status.state == .acting && reply != nil }
@@ -936,11 +944,17 @@ public actor Session {
         asking = Task { await self.run(id) }
     }
 
-    private func watch() {
+    private func stopWatching() {
         watching?.cancel()
+        watching = nil
+    }
+
+    private func watch() {
+        stopWatching()
         watching = Task {
+            defer { if !Task.isCancelled { watching = nil } }
             guard let answer = await hands.answer() else { return }
-            while !Task.isCancelled, isHearing || reply != nil || acting != nil || waiting != nil || held != nil { try? await clock.sleep(.milliseconds(200)) }
+            while !Task.isCancelled, isHearing || isAtWork { try? await clock.sleep(.milliseconds(200)) }
             guard !Task.isCancelled else { return }
             if status.state == .asleep { await wake() }
             var work = Work(request: UserRequest(""), limits: limits)
@@ -1235,7 +1249,7 @@ public actor Session {
             if status.state != .speaking { await enter(.acting) }
             guard let request = work?.request else { return .gone }
             if action.acts { lastDone = action.glide.map(InstantCommand.glide) }
-            let began = clock.now(), ending = await settle(hands.perform(action, for: request))
+            let began = clock.now(), ending = await settle(performing(isGlide: action.glide != nil) { await hands.perform(action, for: request) })
             if action.glide != nil { waited += clock.now() - began }
             record(ending, done)
             guard reply?.id == id else { return .gone }

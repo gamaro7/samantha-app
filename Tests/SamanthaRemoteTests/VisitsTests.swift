@@ -490,7 +490,111 @@ private let numbers = Atomic<Int>(0)
         _ = opened(&visits, device, &phone, as: "10", now: start + 65)
         _ = visits.closed("10", now: start + 66)
         let replaced = opened(&visits, device, &phone, as: "11", now: start + 67)
-        #expect(replaced.contains(.left(device.id)) && !replaced.contains(.close("10")) && visits.visitor == device.id)
+        #expect(!replaced.contains(.left(device.id)) && !replaced.contains(.close("10")) && visits.visitor == device.id)
+    }
+
+    @Test func aTaskKeepsTheVisitAndTheTenMinutesStartWhenItEnds() throws {
+        var visits = Visits(signIn: SignIn(origin: origin, site: site), version: "1.6.0", mac: "MacBook Pro"), phone = SoftPasskey(site: site, origin: origin)
+        let device = try paired(&visits, phone), start = Date.now
+        _ = opened(&visits, device, &phone, as: "6", now: start)
+        for second in stride(from: 5.0, through: 1_800, by: 5) { #expect(visits.tick(isAtWork: true, now: start + second).isEmpty) }
+        #expect(visits.tick(now: start + 1_800 + 599).isEmpty)
+        #expect(visits.tick(now: start + 1_800 + 600) == [.send("6", .init(.signedOut, text: "Signed out after 10 minutes without use.")), .close("6"), .left(device.id)])
+    }
+
+    @Test func aTaskGoesOnWithoutTheDeviceAndTheVisitEndsAMinuteAfterIt() throws {
+        var visits = Visits(signIn: SignIn(origin: origin, site: site), version: "1.6.0", mac: "MacBook Pro"), phone = SoftPasskey(site: site, origin: origin)
+        let device = try paired(&visits, phone), start = Date.now
+        let given = token(opened(&visits, device, &phone, as: "6", now: start))
+        _ = visits.heard("6", text(.init(.ask, text: "Tidy my notes")), now: start)
+        _ = visits.closed("6", now: start)
+        #expect(visits.tick(isAtWork: true, now: start + 59).isEmpty)
+        #expect(visits.tick(isAtWork: true, now: start + 60) == [.unheard], "Her voice waits for nobody")
+        #expect(visits.tick(isAtWork: true, now: start + 65).isEmpty)
+        #expect(visits.voice(4, Data([1])) == [.unheard] && visits.show(Data([2])).isEmpty && !visits.awaitsPicture)
+        _ = visits.opened("7", room: device.id.uuidString)
+        #expect(visits.heard("7", resume(given, last: 0), now: start + 66).last == .close("7"), "After a minute away, only Face ID gets back in")
+        for second in stride(from: 70.0, through: 1_200, by: 5) { #expect(visits.tick(isAtWork: true, now: start + second).isEmpty) }
+        #expect(visits.isInCharge && visits.visitor == device.id)
+        #expect(visits.tick(now: start + 1_259).isEmpty)
+        #expect(visits.tick(now: start + 1_260) == [.left(device.id)])
+    }
+
+    @Test func signingInAgainTakesTheRunningVisitOverAndShowsWhatWasSaid() throws {
+        var visits = Visits(signIn: SignIn(origin: origin, site: site), version: "1.6.0", mac: "MacBook Pro"), phone = SoftPasskey(site: site, origin: origin)
+        let device = try paired(&visits, phone), start = Date.now
+        _ = opened(&visits, device, &phone, as: "6", now: start)
+        _ = visits.heard("6", text(.init(.ask, text: "Tidy my notes")), now: start)
+        _ = visits.tell(.init(.said, text: "On it.", name: "her"))
+        guard case .send(_, let question) = visits.ask("Delete the old note?", about: Data([1]), faceID: false).first, let id = question.id else { throw SignIn.Problem.unknownChallenge }
+        _ = visits.closed("6", now: start)
+        _ = visits.tick(isAtWork: true, now: start + 60)
+        #expect(visits.tell(.init(.said, text: "Moved a note", name: "step")).isEmpty)
+        let back = opened(&visits, device, &phone, as: "7", now: start + 300)
+        #expect(!back.contains(.left(device.id)) && back.contains(.visit(device.id)) && back.contains(.unheard) && visits.isInCharge)
+        let said = [Visits.Effect.send("7", told(.init(.said, text: "On it.", name: "her"), 1)), .send("7", told(.init(.said, text: "Moved a note", name: "step"), 2))]
+        #expect(Array(back.suffix(4)) == said + [.visit(device.id), .save])
+        #expect(visits.heard("7", text(.init(.answer, id: id, yes: true)), now: start + 301).isEmpty, "An old question can’t be answered any more")
+        #expect(visits.heard("7", text(.init(.ask, text: "Go on")), now: start + 302) == [.ask("Go on")])
+    }
+
+    @Test func whatSheSaidWithoutTheDeviceWaitsForItsNextSignInOnly() throws {
+        var visits = Visits(signIn: SignIn(origin: origin, site: site), version: "1.6.0", mac: "MacBook Pro")
+        var phone = SoftPasskey(site: site, origin: origin), other = SoftPasskey(site: site, origin: origin)
+        let device = try paired(&visits, phone), second = try paired(&visits, other), start = Date.now
+        func said(_ effects: [Visits.Effect]) -> [String] {
+            effects.compactMap { if case .send(_, let message) = $0, message.type == .said { message.text } else { nil } }
+        }
+        func work(from begun: Date) {
+            _ = visits.closed("6", now: begun)
+            _ = visits.tick(isAtWork: true, now: begun + 60)
+            _ = visits.tell(.init(.said, text: "Your notes are tidy.", name: "her"))
+            #expect(visits.tick(now: begun + 120) == [.left(device.id)])
+        }
+        _ = opened(&visits, device, &phone, as: "6", now: start)
+        work(from: start)
+        #expect(said(opened(&visits, second, &other, as: "7", now: start + 130)).isEmpty)
+        #expect(said(opened(&visits, device, &phone, as: "8", now: start + 140)) == ["Your notes are tidy."])
+        _ = visits.heard("8", text(.init(.signOut)), now: start + 141)
+        #expect(said(opened(&visits, device, &phone, as: "6", now: start + 150)).isEmpty, "Shown once")
+        _ = visits.tell(.init(.said, text: "Hi.", name: "her"))
+        _ = visits.closed("6", now: start + 151)
+        #expect(visits.tick(now: start + 211) == [.left(device.id)])
+        #expect(said(opened(&visits, device, &phone, as: "9", now: start + 220)).isEmpty, "She did nothing without the device")
+    }
+
+    @Test func aTaskKeepsNobodyInWhoWasSentAwayOrIsNotTheDevice() throws {
+        var phone = SoftPasskey(site: site, origin: origin), other = SoftPasskey(site: site, origin: origin)
+        func atWork(_ visits: inout Visits) throws -> (PairedDevice, PairedDevice, Date) {
+            visits = Visits(signIn: SignIn(origin: origin, site: site), version: "1.6.0", mac: "MacBook Pro")
+            (phone, other) = (SoftPasskey(site: site, origin: origin), SoftPasskey(site: site, origin: origin))
+            let device = try paired(&visits, phone), second = try paired(&visits, other), start = Date.now
+            _ = opened(&visits, device, &phone, as: "6", now: start)
+            _ = visits.heard("6", text(.init(.ask, text: "Tidy my notes")), now: start)
+            _ = visits.closed("6", now: start)
+            _ = visits.tick(isAtWork: true, now: start + 60)
+            return (device, second, start + 61)
+        }
+        var visits = Visits(signIn: SignIn(origin: origin, site: site), version: "1.6.0", mac: "MacBook Pro")
+        var (device, second, now) = try atWork(&visits)
+        _ = visits.opened("7", room: device.id.uuidString)
+        let wrong = visits.heard("7", signed(.open, other.sign(SoftPasskey.opening(at: now)), by: other), now: now)
+        #expect(wrong.last == .close("7") && !wrong.contains(.visit(device.id)) && visits.isInCharge)
+        let taken = opened(&visits, second, &other, as: "8", now: now)
+        #expect(taken.contains(.left(device.id)) && !visits.isInCharge && visits.visitor == second.id)
+
+        (device, second, now) = try atWork(&visits)
+        #expect(visits.disconnect(saying: "Disconnected at the Mac.") == [.left(device.id)])
+        #expect(visits.tick(isAtWork: true, now: now).isEmpty && visits.visitor == nil)
+
+        (device, second, now) = try atWork(&visits)
+        #expect(visits.forget(device.id) == [.save, .rooms, .left(device.id)])
+
+        (device, second, now) = try atWork(&visits)
+        #expect(visits.shutOut() == [.leftCharge])
+        _ = opened(&visits, device, &phone, as: "9", now: now)
+        #expect(visits.heard("9", text(.init(.ask, text: "Go on")), now: now) == [.shutOut], "A touch at the Mac still needs the unlock")
+        #expect(!visits.isInCharge)
     }
 
     @Test func onlyTheNewestPictureWaitsAndTooMuchWhileAwayMeansSigningInAgain() throws {

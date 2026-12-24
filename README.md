@@ -326,7 +326,7 @@ Remote is off until you turn it on in setup or in Settings, **Remote**. It asks 
 
 1. Scan the code with the device, or click **Copy link** and open the link there. It works once, for 2 minutes. If the page is already open, click **Pair this device** and paste the link. For another device, click **Pair a device…**, which asks for Touch ID or the Mac's password.
 2. The device makes a passkey and shows a 4-digit number. Click **Pair** at the Mac only if the numbers match.
-3. From then on, open the page, linked on the website as **Connect device**, and sign in with Face ID or the device's screen lock. It signs out after 10 minutes without use, even while she works, or when another device signs in.
+3. From then on, open the page, linked on the website as **Connect device**, and sign in with Face ID or the device's screen lock. It signs out after 10 minutes without use, or when another device signs in. A task keeps you signed in until it's done.
 
 ### Use it
 
@@ -345,7 +345,8 @@ Remote is off until you turn it on in setup or in Settings, **Remote**. It asks 
 - **A locked Mac.** Tap **Unlock it**. Once the device has checked it's you, the Mac puts up the cover and types its own password, which never goes to the device, the AI or History. It is checked when you save it, sealed by the security chip, and deleted when you turn Remote off. After a restart, log in at the Mac first.
 - **Direct.** The device and the Mac connect directly, encrypted. [Privacy](#privacy-and-memory) names the public services that introduce them, and what those see.
 - **On a strict Wi-Fi.** When the network blocks the usual link, the Mac opens a port for your device alone, on the same network only. It takes a key made for that one connection, and closes once your device is connected, or after 20 seconds. Some networks block that too: use mobile data there.
-- **A dropped link** is made again by itself for up to a minute, with nothing lost or done twice. Then the visit ends, and you sign in again.
+- **A dropped link** is made again by itself for up to a minute, with nothing lost or done twice. After that, you sign in again.
+- **A task goes on without the device,** for example with its screen off. A question nobody answers counts as no, and the Mac locks a minute after the task. When you sign in again, the page shows what she said.
 - **Not ready.** While she loads, when a permission is off or when Samantha is closed, the page says so and takes no request. If her voice stops, it starts again by itself, downloading any missing file first. If it can't, the page shows why, and she answers in writing.
 - **Nothing kept on the page.** The key to reach this Mac comes from the device's passkey each time, so the page keeps no key, conversation or picture. The Mac's copy is sealed by its security chip.
 - **The newest version.** The page works only with the newest Samantha. When one is out, it says so and signs out until you update the Mac.

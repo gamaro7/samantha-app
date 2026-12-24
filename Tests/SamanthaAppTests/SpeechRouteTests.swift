@@ -77,9 +77,14 @@ import Testing
         #expect(done.now == 1 && phone.said.suffix(2) == [.hold(true), .silence])
         let stopped = await mac.calls
         #expect(stopped == ["hold true", "silence"])
+        await route.play(tone, played: done.add)
+        await route.play(tone, played: done.add)
+        await route.unheard()
+        await route.played(3)
+        #expect(done.now == 3, "Nobody hears them, so she goes on")
         await route.usePhone(nil)
         await route.play(tone, played: done.add)
         let after = await mac.calls
-        #expect(done.now == 2 && phone.said.count == 4 && after.last == "play 12000")
+        #expect(done.now == 4 && phone.said.count == 6 && after.last == "play 12000")
     }
 }

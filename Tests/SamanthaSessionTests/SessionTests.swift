@@ -1462,6 +1462,34 @@ private struct Stage {
         #expect(await stage.script.asked.count == 1)
     }
 
+    @Test func aTaskIsOnUntilItsWorkIsDoneNotUntilTheLastWordIsHeard() async {
+        let stage = Stage(["press #1", #"say "It’s there.""#])
+        #expect(await !stage.session.isOnTask)
+        await stage.hands.take(.milliseconds(300))
+        await stage.hear("Hey Samantha, make a new note")
+        await stage.until("she presses") { await stage.hands.lines == ["press #1"] }
+        #expect(await stage.session.isOnTask)
+        await stage.until("she says it") { await stage.mouth.sentences == ["It’s there."] }
+        await stage.until("only her voice is left") { await !stage.session.isOnTask }
+        #expect(await stage.log.status?.state != .listening)
+        await stage.speakAll(1)
+        await stage.state(.listening)
+        #expect(await !stage.session.isOnTask)
+    }
+
+    @Test func scrollingWithoutAnEndAndAPausedTaskAreNoTask() async {
+        let slow = await Self.gliding()
+        #expect(await !slow.session.isOnTask)
+        let stage = Stage(["glide down 80", #"done "Read.""#])
+        await stage.hands.take(unhurried)
+        await stage.hear("Hey Samantha, move through this article at a calm pace")
+        await stage.until("she glides") { await stage.hands.lines == ["glide down 80"] }
+        #expect(await !stage.session.isOnTask)
+        await stage.session.userTookOver()
+        await stage.until("she paused") { await stage.hands.done == ["stopped"] }
+        #expect(await !stage.session.isOnTask)
+    }
+
     @Test func talkForOthersLeavesAGlideGoing() async {
         let stage = await Self.gliding(["ignore"])
         await stage.hear("Leo, dinner's on the table!")
@@ -2677,7 +2705,9 @@ private struct Stage {
             await stage.hear("Hey Samantha, tell Grok to fix the test and send it")
             await stage.speakAll(1)
             await stage.state(.listening)
+            #expect(await stage.session.isOnTask, "The answer is part of the task")
             if isStop { await stage.session.stop() } else { await stage.session.sleep() }
+            #expect(await !stage.session.isOnTask)
             await stage.hands.letAnswerGo()
             try? await Task.sleep(for: .milliseconds(300))
             #expect(await stage.script.asked.count == 1)

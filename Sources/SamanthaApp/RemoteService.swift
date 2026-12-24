@@ -42,6 +42,7 @@ final class RemoteService {
     @ObservationIgnored var inCharge: (Bool) -> Void = { _ in }
     @ObservationIgnored var notReady: () -> String? = { nil }
     @ObservationIgnored var played: (Int) -> Void = { _ in }
+    @ObservationIgnored var unheard: () -> Void = {}
 
     @ObservationIgnored private var visits: Visits?
     @ObservationIgnored private var mirror = PhoneMirror()
@@ -97,7 +98,7 @@ final class RemoteService {
         ticker = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(5))
-                self?.tick()
+                await self?.tick()
             }
         }
         checkNetwork()
@@ -279,8 +280,9 @@ final class RemoteService {
         apply(visits?.received(event) ?? [])
     }
 
-    private func tick() {
-        apply(visits?.tick() ?? [])
+    private func tick() async {
+        let isAtWork = await session()?.isOnTask == true
+        apply(visits?.tick(isAtWork: isAtWork) ?? [])
         followReadiness()
         followLock()
         refreshSettings()
@@ -318,14 +320,14 @@ final class RemoteService {
             case .visit(let device):
                 visitor = device
                 phoneChanged(visits?.signIn.devices.first { $0.id == device }?.name ?? "A device")
-                (mirror, sentSettings, askedToUnlock, whyLocked) = (PhoneMirror(), nil, nil, nil)
+                startOver()
                 followLock()
                 refreshSettings()
                 showState()
             case .left(let device):
                 guard visitor == device else { continue }
-                watch(false)
-                (visitor, sentSettings, changes, spots) = (nil, nil, [:], (nil, nil))
+                visitor = nil
+                startOver()
                 phoneChanged(nil)
                 talks(false)
                 inCharge(false)
@@ -352,9 +354,15 @@ final class RemoteService {
                 if visitor == nil { return }
             case .failed(let why): failure = why
             case .played(let id): played(id)
+            case .unheard: unheard()
             case .send, .picture, .voice, .close, .trust, .rooms, .hear: continue
             }
         }
+    }
+
+    private func startOver() {
+        watch(false)
+        (mirror, sentSettings, askedToUnlock, whyLocked, changes, spots) = (PhoneMirror(), nil, nil, nil, [:], (nil, nil))
     }
 
     func speak(_ say: SpeechRoute.ToPhone) {

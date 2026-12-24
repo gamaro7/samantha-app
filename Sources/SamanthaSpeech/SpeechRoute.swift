@@ -36,6 +36,12 @@ public actor SpeechRoute: SpeechOutput {
 
     public func played(_ id: Int) { waiting.removeValue(forKey: id)?() }
 
+    public func unheard() {
+        let left = waiting.sorted { $0.key < $1.key }
+        waiting = [:]
+        for (_, played) in left { played() }
+    }
+
     public func hold(_ on: Bool) async {
         await mac.hold(on)
         phone?(.hold(on))

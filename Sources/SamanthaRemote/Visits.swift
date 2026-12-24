@@ -81,17 +81,19 @@ public struct Visits: Sendable {
         case sound(rate: Int, [Float])
         case tookCharge
         case played(Int)
+        case unheard
     }
 
     public static let invitationRoom = "invitation"
     public static let awayLimit: TimeInterval = 60
-    static let keptBytes = 16_000_000
+    static let keptBytes = 16_000_000, keptLines = 200
 
     public private(set) var signIn: SignIn
     public var notReady: String?
     private var current: Visit?
     private var links: [String: String] = [:]
     private var invitation: SignIn.Invitation?
+    private var missed: [UUID: [PhoneMessage]] = [:]
     private let version: String, mac: String
 
     public var visitor: UUID? { current?.device }
@@ -124,13 +126,16 @@ public struct Visits: Sendable {
         var link: String?
         var away: Date?
         var token = SignIn.random(), lastToken: Data?
-        var isInCharge = false, isTalking = false, isShutOut = false, isPictureOnItsWay = false
+        var isInCharge = false, isTalking = false, isShutOut = false, isPictureOnItsWay = false, hasLeft = false
+        var worked = Date.distantPast
+        var lines: [PhoneMessage] = []
         var lastPicture: Data?
         var questions: [String: Data] = [:], unlocks: [String: Data] = [:]
         var posted = 0, heard = 0, forgotten = 0, kept = 0
         var outbox: [(number: Int, item: Posted)] = []
 
         mutating func post(_ make: (Int) -> Posted) -> [Effect] {
+            guard !hasLeft else { return [] }
             posted += 1
             let item = make(posted)
             if item.isPicture {
@@ -145,6 +150,8 @@ public struct Visits: Sendable {
             }
             return link.map { [item.effect($0)] } ?? []
         }
+
+        mutating func leave() { (hasLeft, outbox, kept, forgotten) = (true, [], 0, posted) }
     }
 
     public init(signIn: SignIn, version: String, mac: String) { (self.signIn, self.version, self.mac) = (signIn, version, mac) }
@@ -274,6 +281,7 @@ public struct Visits: Sendable {
 
     public mutating func forget(_ device: UUID) -> [Effect] {
         signIn.forget(device)
+        missed[device] = nil
         return [.save, .rooms] + (visitor == device ? end(saying: "This device was forgotten.") : [])
     }
 
@@ -293,10 +301,16 @@ public struct Visits: Sendable {
 
     public mutating func letIn() { current?.isShutOut = false }
 
-    public mutating func tick(now: Date = .now) -> [Effect] {
-        guard let visit = current else { return [] }
-        if let away = visit.away, now.timeIntervalSince(away) >= Self.awayLimit { return end() }
-        return signIn.isSignedIn(visit.device, now: now) ? [] : end(saying: "Signed out after 10 minutes without use.")
+    public mutating func tick(isAtWork: Bool = false, now: Date = .now) -> [Effect] {
+        guard var visit = current else { return [] }
+        if isAtWork, (try? signIn.used(visit.device, now: now)) != nil { visit.worked = now }
+        guard signIn.isSignedIn(visit.device, now: now) else { return end(saying: "Signed out after 10 minutes without use.") }
+        defer { if current != nil { current = visit } }
+        guard let away = visit.away, now.timeIntervalSince(away) >= Self.awayLimit else { return [] }
+        guard now.timeIntervalSince(visit.worked) < Self.awayLimit else { return end() }
+        guard !visit.hasLeft else { return [] }
+        visit.leave()
+        return [.unheard]
     }
 
     public mutating func ask(_ question: String, detail: String? = nil, choices: (no: String, yes: String) = ("No", "Yes"), about step: Data, faceID: Bool, id: String = UUID().uuidString, now: Date = .now) -> [Effect] {
@@ -316,7 +330,8 @@ public struct Visits: Sendable {
     }
 
     public mutating func tell(_ message: PhoneMessage) -> [Effect] {
-        current?.post { number in
+        if message.type == .said, let lines = current?.lines { current?.lines = lines.suffix(Self.keptLines - 1) + [message] }
+        return current?.post { number in
             var numbered = message
             numbered.number = number
             return .text(numbered)
@@ -337,13 +352,17 @@ public struct Visits: Sendable {
 
     public mutating func showChange(_ picture: Data) -> [Effect] { awaitsPicture && picture != current?.lastPicture ? show(picture) : [] }
 
-    public mutating func voice(_ id: Int, _ piece: Data) -> [Effect] { current?.post { .voice(Self.number($0) + Self.number(id) + piece) } ?? [] }
+    public mutating func voice(_ id: Int, _ piece: Data) -> [Effect] {
+        if current?.hasLeft == true { return [.unheard] }
+        return current?.post { .voice(Self.number($0) + Self.number(id) + piece) } ?? []
+    }
 
     private static func number(_ value: Int) -> Data { withUnsafeBytes(of: UInt32(truncatingIfNeeded: value).bigEndian) { Data($0) } }
 
     private mutating func end(saying why: String? = nil) -> [Effect] {
         guard let visit = current else { return [] }
         current = nil
+        if visit.hasLeft { missed[visit.device] = visit.lines }
         guard let link = visit.link else { return [.left(visit.device)] }
         return (why.map { [.send(link, .init(.signedOut, text: $0))] } ?? []) + [.close(link), .left(visit.device)]
     }
@@ -360,13 +379,16 @@ public struct Visits: Sendable {
             (try? signIn.signIn(device, passkey: answer.passkey, clientData: answer.clientData, authenticatorData: answer.authenticatorData, signature: answer.signature, now: now)) != nil
         else { return [.send(link, .init(.problem, text: "Your device couldn’t be checked. Try again.")), .close(link)] }
         if let name = message.name { signIn.rename(device, name) }
-        var effects: [Effect] = [.trust(link)]
-        if let previous = current, previous.link != link { effects += end(saying: "Another device signed in.") }
-        let visit = Visit(device: device, link: link)
+        var effects: [Effect] = [.trust(link)], visit = Visit(device: device, link: link), lines = missed.removeValue(forKey: device) ?? []
+        if let previous = current, previous.device == device {
+            effects += away(now: now) + [.unheard]
+            if let old = previous.link, old != link { effects += [.send(old, .init(.signedOut, text: "You signed in again.")), .close(old)] }
+            (visit.isInCharge, visit.isShutOut, lines) = (previous.isInCharge, previous.isShutOut, previous.lines)
+        } else { effects += end(saying: "Another device signed in.") }
         current = visit
         var signedIn = PhoneMessage(.signedIn, name: signIn.devices.first { $0.id == device }?.name)
         signedIn.token = visit.token.base64URL
-        return effects + [.send(link, signedIn), .visit(device), .save]
+        return effects + [.send(link, signedIn)] + lines.flatMap { tell($0) } + [.visit(device), .save]
     }
 
     private mutating func resume(_ link: String, _ device: UUID, _ message: PhoneMessage, now: Date) -> [Effect] {

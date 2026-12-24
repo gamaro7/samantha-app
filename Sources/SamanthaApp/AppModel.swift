@@ -208,6 +208,10 @@ package final class AppModel {
             guard let route = self?.parts?.route else { return }
             Task { await route.played(id) }
         }
+        remote.unheard = { [weak self] in
+            guard let route = self?.parts?.route else { return }
+            Task { await route.unheard() }
+        }
         Task { [remote, said = toPhone.stream] in for await say in said { remote.speak(say) } }
     }
 
