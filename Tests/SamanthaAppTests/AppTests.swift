@@ -165,7 +165,7 @@ private let builtIn = BuiltInProfiles.folder
     }
     let seen = Seen(), window = AppWindow("Test") { Probe(seen: seen) }
     window.make()
-    for _ in 0..<100 where seen.isOnScreen == nil { try await Task.sleep(for: .milliseconds(10)) }
+    for _ in 0..<2_000 where seen.isOnScreen == nil { try await Task.sleep(for: .milliseconds(10)) }
     #expect(seen.isOnScreen == false)
 }
 
@@ -466,7 +466,7 @@ private let builtIn = BuiltInProfiles.folder
         let model = try alone(), window = PillWindow(model), problem = AppModel.Problem.shortcutTaken.pill
         window.stay = .milliseconds(150)
         model.problem = .shortcutTaken
-        for _ in 0..<100 where !model.isPutAway(problem) { try await Task.sleep(for: .milliseconds(20)) }
+        for _ in 0..<2_000 where !model.isPutAway(problem) { try await Task.sleep(for: .milliseconds(20)) }
         #expect(model.isPutAway(problem) && model.floating == nil)
         for pill in [Pill(asking: Self.erase), .typing] {
             window.update(pill)
@@ -528,7 +528,7 @@ private let builtIn = BuiltInProfiles.folder
         #expect(look(Pill(.acting, "Downloading", fraction: 0.23), awake: false) == MenuBarIcon.Look(.acting, count: 0.23))
         #expect(look(Pill(asking: Self.message)) == MenuBarIcon.Look(.needsYou, isFilled: true, count: 1))
         #expect(look(Pill(asking: Self.erase)).hasDot && look(AppModel.Problem.noMicrophone.pill).hasDot && !look(.typing).hasDot)
-        let half = look(Pill(asking: Self.message, answerBy: .now + 10)).count ?? 0
+        let now = Date.now, half = MenuBarIcon.Look(Pill(asking: Self.message, answerBy: now + 10), isAwake: true, isMuted: false, at: now).count ?? 0
         #expect(abs(half - 0.5) < 0.01)
     }
 
@@ -614,7 +614,7 @@ private let builtIn = BuiltInProfiles.folder
             window.panel.sendEvent(key)
         }
         var box: NSText?
-        for _ in 0..<100 where box == nil {
+        for _ in 0..<2_000 where box == nil {
             try await Task.sleep(for: .milliseconds(20))
             box = window.panel.firstResponder as? NSText
         }
@@ -645,7 +645,7 @@ private let builtIn = BuiltInProfiles.folder
             window.update(pill)
             let content = try #require(window.panel.contentView?.subviews.first)
             #expect(window.panel.convertToScreen(content.frame) == whole, "What it draws stays in place while the window around it changes size")
-            for _ in 0..<100 where takesClicks && window.panel.ignoresMouseEvents { try await Task.sleep(for: .milliseconds(20)) }
+            for _ in 0..<2_000 where takesClicks && window.panel.ignoresMouseEvents { try await Task.sleep(for: .milliseconds(20)) }
             let name = pill.map { "\($0.form) \($0.text.text) \(String(describing: $0.button))" } ?? "hidden"
             #expect(window.panel.ignoresMouseEvents == !takesClicks, "\(name)")
             let size = window.panel.frame.size
@@ -660,7 +660,7 @@ private let builtIn = BuiltInProfiles.folder
                 let across = place.alignment.horizontal == .leading ? drawn.minX - expected.minX : place.alignment.horizontal == .trailing ? drawn.maxX - expected.maxX : drawn.midX - expected.midX
                 return abs(across) <= 1 && abs(place.isTop ? drawn.maxY - expected.maxY : drawn.minY - expected.minY) <= 1
             }
-            for _ in 0..<100 where !isAtItsEdge() { try await Task.sleep(for: .milliseconds(20)) }
+            for _ in 0..<2_000 where !isAtItsEdge() { try await Task.sleep(for: .milliseconds(20)) }
             #expect(isAtItsEdge(), "\(place.name) \(window.panel.frame)")
         }
         window.update(Pill(.speaking, "Done."))

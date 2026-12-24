@@ -1,4 +1,5 @@
 import Foundation
+import SamanthaCore
 import Testing
 @testable import SamanthaBrain
 
@@ -29,7 +30,7 @@ private struct FlakyBrain: Brain {
 
 private func play(_ attempts: [(events: [BrainEvent], error: BrainError?)]) async -> (events: [BrainEvent], error: BrainError?, made: Int, took: Duration) {
     let recorded = Attempts(attempts), start = ContinuousClock.now
-    let result = await collect(FlakyBrain(attempts: recorded).turn(TurnInput(instructions: "i", text: "t"), patience: .seconds(30)))
+    let result = await collect(FlakyBrain(attempts: recorded).turn(TurnInput(instructions: "i", text: "t"), patience: .seconds(86_400)))
     return (result.events, result.error, await recorded.made, .now - start)
 }
 
@@ -59,11 +60,16 @@ private func play(_ attempts: [(events: [BrainEvent], error: BrainError?)]) asyn
 
     @Test func noRequestIsMadeAgainOnceNobodyWaitsForIt() async throws {
         let attempts = Attempts([([], .interrupted), ([.text("never")], nil)])
-        let reading = Task { await collect(FlakyBrain(attempts: attempts).turn(TurnInput(instructions: "i", text: "t"), patience: .seconds(30))) }
-        try await Task.sleep(for: .milliseconds(200))
+        let (pauses, paused) = AsyncStream.makeStream(of: Duration.self)
+        let clock = Timekeeper(now: { .now }) {
+            if $0 == BrainError.pauseBeforeAgain { paused.yield($0) }
+            try await Task.sleep(for: .seconds(86_400))
+        }
+        let reading = Task { await collect(FlakyBrain(attempts: attempts).turn(TurnInput(instructions: "i", text: "t"), patience: .seconds(86_400), clock: clock)) }
+        for await _ in pauses { break }
         reading.cancel()
         _ = await reading.value
-        try await Task.sleep(for: BrainError.pauseBeforeAgain + .milliseconds(500))
+        try await Task.sleep(for: .milliseconds(200))
         #expect(await attempts.made == 1)
     }
 

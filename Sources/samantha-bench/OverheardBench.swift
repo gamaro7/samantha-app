@@ -125,7 +125,7 @@ enum OverheardBench {
         if let apart = test.apart { try? await history.add(Moment(.reply, "Talk to you later.", by: profile.name, at: test.date.addingTimeInterval(-apart))) }
         let session = Session(
             profiles: profiles, active: profile, habits: habits, brain: current, voice: mute, ears: mute, hands: mac, history: history,
-            lessons: Lessons(file: folder.appending(path: "Lessons.json")), clock: { .now + ahead.withLock { $0 } },
+            lessons: Lessons(file: folder.appending(path: "Lessons.json")), clock: Timekeeper(now: { .now + ahead.withLock { $0 } }),
             date: { test.date.addingTimeInterval((ContinuousClock.now - begun).milliseconds / 1_000) }, settings: { await mac.world.own.settings })
         let voice = Task { for await event in mute.events { await session.voice(event) } }
         let updates = Task {

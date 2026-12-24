@@ -1,8 +1,9 @@
 import Foundation
+import SamanthaCore
 import Synchronization
 
 extension Brain {
-    public func turn(_ input: TurnInput, patience: Duration) -> AsyncThrowingStream<BrainEvent, Error> {
+    public func turn(_ input: TurnInput, patience: Duration, clock: Timekeeper = Timekeeper()) -> AsyncThrowingStream<BrainEvent, Error> {
         AsyncThrowingStream { continuation in
             let work = Task {
                 for isLast in [false, true] {
@@ -14,7 +15,7 @@ extension Brain {
                         }
                     }
                     let watch = Task {
-                        try await Task.sleep(for: patience)
+                        try await clock.sleep(patience)
                         guard !begun.hasPassed else { return }
                         late.pass()
                         await interrupt()
@@ -25,7 +26,7 @@ extension Brain {
                     if Task.isCancelled { return continuation.finish() }
                     let outcome = late.hasPassed && !begun.hasPassed ? .failure(BrainError.unavailable) : result
                     if !isLast, !begun.hasPassed, case .failure(let error as BrainError) = outcome, error.mayPass {
-                        if !late.hasPassed, (try? await Task.sleep(for: BrainError.pauseBeforeAgain)) == nil { return continuation.finish() }
+                        if !late.hasPassed, (try? await clock.sleep(BrainError.pauseBeforeAgain)) == nil { return continuation.finish() }
                         continue
                     }
                     switch outcome {

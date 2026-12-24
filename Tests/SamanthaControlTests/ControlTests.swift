@@ -81,7 +81,7 @@ extension Slider.Landing {
 
 @Suite struct ControlTests {
     @Test func waitsForAnAnswerOnlyAsLongAsItNeeds() async throws {
-        func settle(_ answers: [String?], _ needed: @escaping (String) -> Int = { _ in 4 }, within limit: Duration = .seconds(5)) async throws -> (answer: String?, asked: Int) {
+        func settle(_ answers: [String?], _ needed: @escaping (String) -> Int = { _ in 4 }, within limit: Duration = .seconds(86_400)) async throws -> (answer: String?, asked: Int) {
             var asked = 0
             let answer = try await AXElement.settled(within: limit, every: .milliseconds(1), ask: { defer { asked += 1 }; return answers[min(asked, answers.count - 1)] }, needed: needed)
             return (answer, asked)
@@ -230,7 +230,7 @@ extension Slider.Landing {
         guard let field = await Task.detached(operation: { AXElement.app(getpid()).firstDescendant { $0.role == kAXTextAreaRole && $0.label == "Message to the team" } }).value
         else { return #expect(Bool(false), "No box") }
         let node = Reading.node(field)
-        let sending = Task.detached { await Computer.empties(field, node, within: .seconds(2)) }
+        let sending = Task.detached { await Computer.empties(field, node, within: .seconds(86_400)) }
         try? await Task.sleep(for: .milliseconds(150))
         input.string = ""
         #expect(await sending.value, "The box emptied")
@@ -675,8 +675,8 @@ extension Slider.Landing {
         let link = folder.appending(path: "grok")
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: URL(filePath: "/bin/sleep"))
         let script = folder.appending(path: "codex.py")
-        try "import time; time.sleep(120)".write(to: script, atomically: true, encoding: .utf8)
-        for (program, arguments, name) in [(link, ["120"], "grok"), (URL(filePath: "/usr/bin/env"), ["python3", script.path], "codex")] {
+        try "import time; time.sleep(3600)".write(to: script, atomically: true, encoding: .utf8)
+        for (program, arguments, name) in [(link, ["3600"], "grok"), (URL(filePath: "/usr/bin/env"), ["python3", script.path], "codex")] {
             let process = Process()
             (process.executableURL, process.arguments) = (program, arguments)
             try process.run()
@@ -768,17 +768,17 @@ extension Slider.Landing {
 
     @Test func aCommandCanBeStopped() async throws {
         var start = ContinuousClock.now
-        await #expect(throws: Problem.self) { try await Shell.run("echo begun; sleep 120", within: .milliseconds(300)) }
-        #expect(.now - start < .seconds(100), "The time limit ends it before its 120 s")
-        let task = Task { try await Shell.run("sleep 120 & sleep 120") }
+        await #expect(throws: Problem.self) { try await Shell.run("echo begun; sleep 3600", within: .milliseconds(300)) }
+        #expect(.now - start < .seconds(3_000), "The time limit ends it before its hour")
+        let task = Task { try await Shell.run("sleep 3600 & sleep 3600") }
         try await Task.sleep(for: .milliseconds(300))
         start = .now
         task.cancel()
         await #expect(throws: CancellationError.self) { try await task.value }
-        #expect(.now - start < .seconds(100), "Stopping it ends both sleeps")
+        #expect(.now - start < .seconds(3_000), "Stopping it ends both sleeps")
         start = .now
-        #expect(try await Shell.run("sleep 120 & echo done") == "done")
-        #expect(.now - start < .seconds(100), "A job left in the background isn't waited for")
+        #expect(try await Shell.run("sleep 3600 & echo done") == "done")
+        #expect(.now - start < .seconds(3_000), "A job left in the background isn't waited for")
     }
 }
 

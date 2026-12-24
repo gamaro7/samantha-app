@@ -188,14 +188,14 @@ public actor Session {
     private var began = ""
     private var isNamed = false
     private var hasAsked = false
-    private let clock: @Sendable () -> ContinuousClock.Instant
+    private let clock: Timekeeper
     private var isHeld = false
     private var ready: String?
 
     public init(
         profiles: [Profile], active: Profile, habits: Habits = Habits(), brain: any Brain, voice: any Voice, ears: any Ears,
         hands: any Hands, waits: Waits = Waits(), limits: WorkLimits = WorkLimits(), history: History? = nil, lessons: Lessons? = nil,
-        clock: @escaping @Sendable () -> ContinuousClock.Instant = { .now }, date: @escaping @Sendable () -> Date = { .now }, mayAsk: @escaping @Sendable () async -> Bool = { true },
+        clock: Timekeeper = Timekeeper(), date: @escaping @Sendable () -> Date = { .now }, mayAsk: @escaping @Sendable () async -> Bool = { true },
         settings: @escaping @Sendable () async -> [OwnSetting] = { [] }
     ) {
         (self.clock, self.settings, self.date, openedAt) = (clock, settings, date, date())
@@ -321,7 +321,7 @@ public actor Session {
     public func heard(_ event: HearingEvent, from place: UserRequest.Place = .mac) async {
         switch event {
         case .started:
-            isOverheard = place == .mac && (isTalking || quietSince.map { .now - $0 < .milliseconds(500) } ?? false)
+            isOverheard = place == .mac && (isTalking || quietSince.map { clock.now() - $0 < .milliseconds(500) } ?? false)
             lineBegan()
             isHearing = true
             guard status.state != .asleep else { return }
@@ -371,12 +371,12 @@ public actor Session {
     }
 
     private func tookTurn(_ was: String? = nil) {
-        turn = (clock(), was ?? (status.state == .asleep ? "you woke" : hasAsked ? "your question" : "your last turn"))
+        turn = (clock.now(), was ?? (status.state == .asleep ? "you woke" : hasAsked ? "your question" : "your last turn"))
         ignoredAt = nil
     }
 
     private func lineBegan() {
-        isFollowingHer = isTalking || ignoredAt == nil && turn.map { clock() - $0.at < waits.follows } ?? false
+        isFollowingHer = isTalking || ignoredAt == nil && turn.map { clock.now() - $0.at < waits.follows } ?? false
         began = whenBegun
     }
 
@@ -384,7 +384,7 @@ public actor Session {
         if isTalking { return "The user began while you were speaking." }
         if isAtWork { return "The user began while you were in the middle of a task." }
         guard let turn else { return "" }
-        let now = clock(), since = { (then: ContinuousClock.Instant) in "\((now - then).components.seconds) seconds after" }
+        let now = clock.now(), since = { (then: ContinuousClock.Instant) in "\((now - then).components.seconds) seconds after" }
         return "The user began " + (ignoredAt.map { since($0) + " a line you ignored, whose talk may still be going on, and " } ?? "") + since(turn.at) + " \(turn.was)."
     }
 
@@ -458,7 +458,7 @@ public actor Session {
         greets?.cancel()
         greets = Task {
             guard await lastSpoke() != nil else { return }
-            repeat { try? await Task.sleep(for: waits.quiet) } while isHearing && !Task.isCancelled
+            repeat { try? await clock.sleep(waits.quiet) } while isHearing && !Task.isCancelled
             guard !Task.isCancelled, status.state == .listening, !isAtWork else { return }
             await ask(called, isTyped: false, isAnswer: false, from: place)
         }
@@ -540,9 +540,9 @@ public actor Session {
 
     private func carryOut(_ wish: FaceWish) async -> String? {
         guard work?.request.place != .phone else { return Self.staysAway }
-        let isUp = wish == .show, asked = ContinuousClock.now
+        let isUp = wish == .show, asked = clock.now()
         send.yield(.face(wish))
-        while isFaceUp != isUp, .now - asked < waits.face, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(50)) }
+        while isFaceUp != isUp, clock.now() - asked < waits.face, !Task.isCancelled { try? await clock.sleep(.milliseconds(50)) }
         return isFaceUp == isUp ? nil : Self.notFaceToFace
     }
 
@@ -577,7 +577,7 @@ public actor Session {
             return
         }
         Task {
-            try? await Task.sleep(for: .milliseconds(250))
+            try? await clock.sleep(.milliseconds(250))
             await self.isStillActing(id, "Working on it")
             end.finish()
         }
@@ -667,8 +667,8 @@ public actor Session {
 
     private func isAllowed(_ question: Question) async -> Bool {
         sleepTimer?.cancel()
-        let asked = ContinuousClock.now
-        defer { waited += .now - asked }
+        let asked = clock.now()
+        defer { waited += clock.now() - asked }
         status.questions += 1
         return await withCheckedContinuation { answer in
             waiting = (answer, waitForAnswer(whileReading: reply != nil), asked)
@@ -685,7 +685,7 @@ public actor Session {
         let wait = whileReading ? waits.answer + Self.longestReading : waits.answer
         status.answerBy = whileReading ? nil : Date.now.addingTimeInterval(wait.milliseconds / 1_000)
         return Task {
-            try? await Task.sleep(for: wait)
+            try? await clock.sleep(wait)
             if !Task.isCancelled { self.answer(false) }
         }
     }
@@ -704,7 +704,7 @@ public actor Session {
     }
 
     public func answer(_ yes: Bool, to question: Int) {
-        guard let waiting, question == status.questions, !yes || .now - waiting.since >= waits.glance else { return }
+        guard let waiting, question == status.questions, !yes || clock.now() - waiting.since >= waits.glance else { return }
         answer(yes)
     }
 
@@ -832,8 +832,8 @@ public actor Session {
         await enter(.asleep)
         if let chime { send.yield(.chime(chime)) }
         memoryTimer?.cancel()
-        memoryTimer = Task { [waits] in
-            try? await Task.sleep(for: waits.memory)
+        memoryTimer = Task { [clock, waits] in
+            try? await clock.sleep(waits.memory)
             if !Task.isCancelled { self.forget() }
         }
     }
@@ -847,10 +847,10 @@ public actor Session {
 
     private func keepAwake(until deadline: ContinuousClock.Instant? = nil) {
         sleepTimer?.cancel()
-        let sleepsAt = deadline ?? .now + habits.awake
+        let sleepsAt = deadline ?? clock.now() + habits.awake
         self.sleepsAt = sleepsAt
         sleepTimer = Task {
-            try? await Task.sleep(until: sleepsAt)
+            try? await clock.sleep(sleepsAt - clock.now())
             if !Task.isCancelled { await self.sleep(.timedOut, because: .timedOut) }
         }
     }
@@ -870,7 +870,7 @@ public actor Session {
 
     private func enter(_ state: State, hasIgnored: Bool = false) async {
         if state != status.state, [.listening, .paused].contains(state) {
-            if hasIgnored { ignoredAt = clock() } else { tookTurn() }
+            if hasIgnored { ignoredAt = clock.now() } else { tookTurn() }
         }
         status.state = state
         if state != .speaking { status.saying = "" }
@@ -881,8 +881,8 @@ public actor Session {
         Task {
             own = await settings()
             let (instructions, tools) = (instructions, tools)
-            if let last = warmed, last.instructions == instructions, last.tools == tools, .now - last.at < .seconds(30) { return }
-            warmed = (instructions, tools, .now)
+            if let last = warmed, last.instructions == instructions, last.tools == tools, clock.now() - last.at < .seconds(30) { return }
+            warmed = (instructions, tools, clock.now())
             try? await brain.prepare(instructions: instructions, tools: tools)
         }
     }
@@ -937,7 +937,7 @@ public actor Session {
         watching?.cancel()
         watching = Task {
             guard let answer = await hands.answer() else { return }
-            while !Task.isCancelled, isHearing || reply != nil || acting != nil || waiting != nil || held != nil { try? await Task.sleep(for: .milliseconds(200)) }
+            while !Task.isCancelled, isHearing || reply != nil || acting != nil || waiting != nil || held != nil { try? await clock.sleep(.milliseconds(200)) }
             guard !Task.isCancelled else { return }
             if status.state == .asleep { await wake() }
             var work = Work(request: UserRequest(""), limits: limits)
@@ -1024,7 +1024,7 @@ public actor Session {
         if now.learned == nil { now.learned = await fitting(now.request.said) }
         let learned = now.rounds.isEmpty ? now.learned ?? "" : ""
         shown = nil
-        let started = ContinuousClock.now
+        let started = clock.now()
         waited = .zero
         if !now.rounds.isEmpty, let unsettled = await hands.settle() { now.results.append(unsettled) }
         own = await settings()
@@ -1084,7 +1084,7 @@ public actor Session {
         var letters: Int?, isCounted = false
         defer { if let letters, !isCounted { send.yield(.used(Usage(brokenOff: input, after: letters))) } }
         do {
-            answer: for try await event in brain.turn(input, patience: brain.firstWordWait ?? waits.firstWord) {
+            answer: for try await event in brain.turn(input, patience: brain.firstWordWait ?? waits.firstWord, clock: clock) {
                 if letters == nil { letters = 0 }
                 if case .usage(let usage) = event {
                     isCounted = true
@@ -1115,7 +1115,7 @@ public actor Session {
         guard reply?.id == id, !Task.isCancelled else { return .gone }
         if lines.isEmpty { return .problem(Self.noAnswer) }
         work?.rounds += [.init(.user, asked), .init(.assistant, lines.joined(separator: "\n"))]
-        work?.limits.ended(failure, took: .now - started - waited)
+        work?.limits.ended(failure, took: clock.now() - started - waited)
         if let next { return next }
         if !isLastSpeech || work?.steps.count ?? 0 > now.steps.count { return .again(isLookAsked: false) }
         guard now.rounds.isEmpty, now.steps.isEmpty, !now.isNudged, !isOnlyCalled(now.request.said),
@@ -1232,8 +1232,8 @@ public actor Session {
             if status.state != .speaking { await enter(.acting) }
             guard let request = work?.request else { return .gone }
             if action.acts { lastDone = action.glide.map(InstantCommand.glide) }
-            let began = ContinuousClock.now, ending = await settle(hands.perform(action, for: request))
-            if action.glide != nil { waited += .now - began }
+            let began = clock.now(), ending = await settle(hands.perform(action, for: request))
+            if action.glide != nil { waited += clock.now() - began }
             record(ending, done)
             guard reply?.id == id else { return .gone }
             work?.endings[step] = Self.ended(doing, ending)
@@ -1381,7 +1381,7 @@ public actor Session {
             if isHeld, status.state != .speaking { ready = sentence } else { await begin(sentence) }
         case .finished(let count):
             guard reply != nil, count == given else { return }
-            (isVoiceDone, quietSince, questionsAloud, readingQuestion) = (true, .now, [], nil)
+            (isVoiceDone, quietSince, questionsAloud, readingQuestion) = (true, clock.now(), [], nil)
             hasAsked = reply?.spoken.hasSuffix("?") == true
             tookTurn()
             restartWait(whileReading: false)
@@ -1422,7 +1422,7 @@ public actor Session {
         asking?.cancel()
         wasHers()
         if isOver { remember() }
-        if isTalking { quietSince = .now }
+        if isTalking { quietSince = clock.now() }
         (reply, work, ready, isHeld, isVoiceDone, questionsAloud, readingQuestion) = (nil, nil, nil, false, true, [], nil)
         status.isWorking = false
         answer(false)

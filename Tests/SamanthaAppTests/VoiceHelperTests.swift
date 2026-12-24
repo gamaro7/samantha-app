@@ -129,19 +129,21 @@ import Testing
         let folder = Folder()
         let program = try folder.program(Self.ready + "\n" + #"""
             while read -r line; do
-              case "$line" in *cancel*) echo "$line" >> "$0.cancelled" ;; esac
+              echo "$line" >> "$0.heard"
             done
             """#)
         let helper = try await VoiceHelper.start(voices: ["af_aoede"], program: program)
-        let listening = Task { try await collect(helper) }
-        try await Task.sleep(for: .milliseconds(100))
-        listening.cancel()
-        let log = program.appendingPathExtension("cancelled")
-        var cancelled = ""
-        for _ in 0..<100 where cancelled.isEmpty {
-            try await Task.sleep(for: .milliseconds(20))
-            cancelled = (try? String(contentsOf: log, encoding: .utf8)) ?? ""
+        let listening = Task { try await collect(helper) }, log = program.appendingPathExtension("heard")
+        func heard(_ count: Int) async throws -> [Substring] {
+            var lines: [Substring] = []
+            for _ in 0..<2_000 where lines.count < count {
+                try await Task.sleep(for: .milliseconds(5))
+                lines = ((try? String(contentsOf: log, encoding: .utf8)) ?? "").split(separator: "\n")
+            }
+            return lines
         }
-        #expect(cancelled.contains(#""cancel":true"#))
+        #expect(try await heard(1).count == 1)
+        listening.cancel()
+        #expect(try await heard(2).last?.contains(#""cancel":true"#) == true)
     }
 }
