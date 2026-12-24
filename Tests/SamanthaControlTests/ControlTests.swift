@@ -87,6 +87,10 @@ extension Slider.Landing {
 }
 
 @Suite struct ControlTests {
+    @Test func aMenuItemThatTakesNoPressIsAProblem() {
+        #expect(throws: Problem.self, "macOS as a whole can't be pressed") { try Computer.pressed(AXElement(AXUIElementCreateSystemWide())) }
+    }
+
     @Test func waitsForAnAnswerOnlyAsLongAsItNeeds() async throws {
         func settle(_ answers: [String?], _ needed: @escaping (String) -> Int = { _ in 4 }, within limit: Duration = .seconds(86_400)) async throws -> (answer: String?, asked: Int) {
             var asked = 0

@@ -907,7 +907,7 @@ public actor Computer: Hands {
         case .select(_, let option):
             guard let element = aim.element else { break }
             guard let item = try await openMenu(of: element).first(where: { $0.label == option }) else { throw Problem("“\(option)” isn't there any more.") }
-            item.perform(kAXPressAction)
+            try Self.pressed(item)
         case .slide(_, let percent):
             guard let element = aim.element else { break }
             return try await slide(element, to: percent / 100, aim)
@@ -919,7 +919,7 @@ public actor Computer: Hands {
         case .hover: if let point = aim.point { await fingers.move(to: point) }
         case .open:
             if let opening = aim.context.opening { try await open(opening, aim) }
-        case .menu: aim.element?.perform(kAXPressAction)
+        case .menu: if let item = aim.element { try Self.pressed(item) }
         case .window(_, let place): try await arrange(aim.app, place)
         case .settings(let pane):
             await showSettings(pane)
@@ -1024,7 +1024,7 @@ public actor Computer: Hands {
         if byNumber, kind == .left {
             if aim.context.target?.isText == true { return try await focus(element, aim) }
             if element.can(kAXPressAction) {
-                if [.success, .cannotComplete].contains(element.perform(kAXPressAction)) { return }
+                if Self.takesPress(element) { return }
             } else if element.canSet(kAXSelectedAttribute), element.set(kAXSelectedAttribute, kCFBooleanTrue) == .success {
                 var list = element.parent
                 for _ in 0..<3 {
@@ -1036,6 +1036,12 @@ public actor Computer: Hands {
             }
         }
         try await click(element, kind, aim)
+    }
+
+    private static func takesPress(_ element: AXElement) -> Bool { [.success, .cannotComplete].contains(element.perform(kAXPressAction)) }
+
+    static func pressed(_ item: AXElement) throws {
+        guard takesPress(item) else { throw Problem("“\(item.label)” didn't take the press.") }
     }
 
     private func click(_ element: AXElement, _ kind: Action.Click, _ aim: Aim) async throws {
