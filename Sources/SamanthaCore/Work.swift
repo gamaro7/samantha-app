@@ -136,31 +136,33 @@ public enum RequestKind {
         "list", "last", "first", "second", "third", "latest", "newest", "oldest", "new", "old", "next", "previous", "other", "others", "same", "top", "unread", "recent", "agent", "assistant", "ai", "bot",
     ])
 
-    static func people(in request: String) -> Set<String> {
+    static func people(in request: String) -> Set<[String]> {
         sentences(of: request).filter(isOrdered).reduce(into: []) { people, sentence in
             let words = Words.tokens(sentence)
             func isCapital(_ i: Int) -> Bool { sentence[words[i].range].first?.isUppercase == true && words[i].word.prefix { $0 != "'" } != "i" }
             func isCut(before i: Int) -> Bool { sentence[words[i - 1].range.upperBound..<words[i].range.lowerBound].contains { !$0.isWhitespace && !"@.".contains($0) } }
-            func named(from start: Int) -> Set<String> {
-                var i = start, all: [(word: String, isCapital: Bool)] = []
+            func plain(_ word: String) -> String { word.folding(options: .diacriticInsensitive, locale: nil) }
+            func named(from start: Int) -> Set<[String]> {
+                var i = start, person = 0, all: [(word: String, isCapital: Bool, person: Int)] = []
                 while i < words.count {
                     let word = words[i].word
-                    if i > start, isCut(before: i), !isCapital(i) { break }
+                    if i > start, isCut(before: i) { if isCapital(i) { person += 1 } else { break } }
                     if i > start, sentence[..<words[i].range.lowerBound].hasSuffix("@") { i += 1; while i < words.count, sentence[..<words[i].range.lowerBound].hasSuffix(".") { i += 1 }; continue }
                     if word == "and" {
                         guard i + 1 < words.count, isCapital(i + 1) else { break }
+                        person += 1
                     } else if determiners.contains(word), !all.isEmpty {
                         break
                     } else if !betweenNames.contains(word) {
                         guard isCapital(i) || i == start && nobody.contains(word) || !small.contains(word) && !placeLeads.contains(word) && !leadsOn.contains(word) else { break }
                         let isOwner = word.hasSuffix("'s")
-                        if !isOwner || i + 1 < words.count && written.contains(words[i + 1].word) { all.append((isOwner ? String(word.dropLast(2)) : word, isCapital(i))) }
+                        if !isOwner || i + 1 < words.count && written.contains(words[i + 1].word) { all.append((isOwner ? String(word.dropLast(2)) : word, isCapital(i), person)) }
                     }
                     i += 1
                 }
                 all.removeAll { nobody.contains($0.word) || places.contains($0.word) }
                 let capitals = all.filter(\.isCapital)
-                return Set((capitals.isEmpty ? all : capitals).map { $0.word.folding(options: .diacriticInsensitive, locale: nil) })
+                return Set(Dictionary(grouping: capitals.isEmpty ? all : capitals, by: \.person).values.map { $0.map { plain($0.word) } })
             }
             for i in words.indices.dropLast() {
                 let word = words[i].word, next = words[i + 1].word, isStart = i == 0 || isCut(before: i) || fillers.contains(words[i - 1].word)
@@ -168,7 +170,7 @@ public enum RequestKind {
                 if telling.contains(word), isStart, !determiners.contains(next) { people.formUnion(named(from: i + 1)) }
                 if ["send", "forward", "write"].contains(word), isStart, !determiners.contains(next), !nobody.contains(next), !places.contains(next), !next.hasSuffix("'s"),
                     isCapital(i + 1) || i + 2 < words.count && determiners.contains(words[i + 2].word) {
-                    people.insert(next.folding(options: .diacriticInsensitive, locale: nil))
+                    people.insert([plain(next)])
                 }
             }
         }

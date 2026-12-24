@@ -77,12 +77,18 @@ public struct SafetyGate: Sendable {
     private static let agreeing: Set<String> = ["ok", "okay", "yes", "continue", "confirm", "accept", "agree", "approve", "enable"]
 
     private func isForThoseNamed(_ c: ActionContext) -> Bool {
-        let named = RequestKind.people(in: c.said.replacing(Self.quotes, with: "")).subtracting(names(c) + Words.normalized(c.app))
-        return named.isEmpty || c.recipients.allSatisfy { recipient in
-            let isAddress = recipient.contains("@") && !recipient.contains(" "), own = isAddress ? String(recipient.prefix { $0 != "@" }) : recipient
-            return !named.isDisjoint(with: Risk.split(own)) || isAddress && named.contains { $0.count >= 3 && own.lowercased().contains($0) }
+        let place = Set(names(c) + Words.normalized(c.app))
+        let named = RequestKind.people(in: c.said.replacing(Self.quotes, with: "")).map { Set($0).subtracting(place) }.filter { !$0.isEmpty }
+        guard !named.isEmpty else { return true }
+        let said = Set(Self.addresses(in: c.said))
+        return !c.recipients.isEmpty && c.recipients.allSatisfy { recipient in
+            let addresses = Self.addresses(in: recipient), shown = Set(Risk.split(recipient))
+            guard addresses.isEmpty else { return said.isSuperset(of: addresses) }
+            return !shown.isEmpty && named.contains { $0.isSubset(of: shown) || shown.isSubset(of: $0) }
         }
     }
+
+    private static func addresses(in text: String) -> [String] { text.matches(of: /[^\s<>()\[\],;:"“”]+@[^\s<>()\[\],;:"“”]+/).map { $0.output.lowercased().trimmingCharacters(in: .punctuationCharacters) } }
 
     private func written(_ action: Action, _ c: ActionContext) -> String? {
         switch action {

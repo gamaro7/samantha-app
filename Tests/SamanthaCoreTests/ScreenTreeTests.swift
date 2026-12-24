@@ -498,11 +498,35 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
         #expect(people("Notes", "Amy Silva") == [])
     }
 
+    @Test(arguments: [
+        ("Type a message to Amy Silva", ["Amy Silva"]), ("Type a message to mum", ["mum"]), ("Type to Amy", ["Amy"]), ("Reply to Bruno", ["Bruno"]), ("Message to Amy Silva", ["Amy Silva"]),
+        ("Message Amy", ["Amy"]), ("Message @bruno", ["@bruno"]), ("Message #general", ["#general"]), ("Message Amy & Bruno", ["Amy", "Bruno"]), ("Type a message to 🌸", []),
+        ("Type a message", []), ("Message", []), ("Message Body", []), ("Message (optional)", []), ("Message text", []), ("Write a message here", []), ("Search", []), ("Comment", []),
+    ] as [(String, [String])]) func aMessageFieldCanSayWhoItIsFor(_ label: String, _ people: [String]) {
+        let page = tree {
+            let web = $0.add(.init("AXWebArea", frame: window, url: URL(string: "https://chat.example")), to: $0.add(node("AXWindow", "Chat", frame: window)))
+            $0.add(node("AXStaticText", value: "Type a message to Dana"), to: web)
+            $0.add(node("AXTextArea", label, frame: CGRect(x: 300, y: 500, width: 400, height: 40)), to: web)
+        }
+        #expect(context(page).recipients == people)
+    }
+
     @Test func sheIsToldWhenMacOSIsAsking() {
         var seen = Snapshot(app: "Notes", window: "Notes")
         #expect(!seen.text.contains("only you can answer"))
         seen.isMacAsking = true
         #expect(seen.text.contains("only you can answer"))
+    }
+
+    @Test func twoOpenChatsNameBoth() {
+        let page = tree {
+            let web = $0.add(.init("AXWebArea", frame: window, url: URL(string: "https://social.example")), to: $0.add(node("AXWindow", "Home", frame: window)))
+            for (label, x) in [("Message Amy", 100.0), ("Message Bruno", 400), ("Message Amy", 700)] { $0.add(node("AXTextArea", label, frame: CGRect(x: x, y: 500, width: 200, height: 40)), to: web) }
+        }
+        #expect(context(page).recipients == ["Amy", "Bruno"])
+        var asked = context(page)
+        (asked.origin, asked.said, asked.target) = (.ai, "Tell Amy I'm late and send it", .init("button", "Send"))
+        #expect(gate.decide(.press(control: 1), asked) == .ask(.send))
     }
 
     @Test func knowsTheFileBehindAnIcon() {

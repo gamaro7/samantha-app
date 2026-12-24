@@ -259,6 +259,10 @@ public struct ScreenTree: Sendable {
         }
     }
 
+    var namedInMessageFields: [String] {
+        nodes.indices.filter { Self.fields.contains(role($0)) }.flatMap { Conversation.people(writingIn: bareTarget($0).label) }.reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
+    }
+
     static let messageWords: Set<String> = [
         "message", "mensagem", "mensaje", "nachricht", "messaggio", "reply", "prompt", "ask", "chat", "compose", "comment", "body", "anything", "follow", "composer", "answer",
     ]

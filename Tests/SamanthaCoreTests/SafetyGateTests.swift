@@ -292,6 +292,18 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect(gate.decide(.press(control: 1), mail) == .allow)
     }
 
+    @Test func aRecipientThatIsNotProvenToBeTheOneNamedAsks() {
+        let unproven: [(said: String, people: [String])] = [
+            ("Send the report to Amy", []), ("Tell Amy I'm late and send it", []), ("Send the report to Amy", [""]), ("Send the report to Amy", ["🌸"]),
+            ("Send the report to Amy", ["amy@example.org"]), ("Send the report to Amy", ["amy.silva@example.com"]), ("Send the report to Amy", ["Amy <amy@example.org>"]),
+            ("Send the report to amy@example.com", ["amy@example.com.other.example"]), ("Send the report to tammy@example.com", ["amy@example.com"]),
+            ("Send the report to amy@example.com", ["amy@example.org"]), ("Send this to Amy Silva", ["Amy Jones"]), ("Send this to Amy Silva", ["Bruno Silva"]),
+            ("Send this to Amy Silva and Bruno Costa", ["Amy Costa"]), ("Send this to Amy, Bruno and Carla", ["Amy", "Dana"]),
+        ]
+        for (said, people) in unproven { #expect(send(said, to: people) == .ask(.send), "\(said) → \(people)") }
+        #expect(send("Reply that I'm late and send it", to: []) == .allow, "Nobody is named, so there is no one to compare")
+    }
+
     @Test func onlyThePersonAtTheMacAnswersMacOSsOwnPrompts() {
         let steps: [Action] = [
             .press(control: 1), .click(x: 5, y: 5, .left), .type(control: 1, text: "hi"), .key(KeyCombo([], "return")), .key(KeyCombo([], "esc")), .paste, .select(control: 1, option: "Allow"),
@@ -312,7 +324,8 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
 
     @Test func aMessageToTheOneTheUserNamedNeedsNoSecondYes() {
         let right: [(said: String, people: [String])] = [
-            ("Send the report to Amy", ["Amy"]), ("Send the report to Amy", ["Amy Silva"]), ("Send the report to Amy", ["amy.silva@example.com"]),
+            ("Send the report to Amy", ["Amy"]), ("Send the report to Amy", ["Amy Silva"]), ("Send the report to amy.silva@example.com", ["amy.silva@example.com"]),
+            ("Send this to Amy Silva", ["Amy"]), ("Send this to Amy Silva and Bruno Costa", ["Bruno", "Amy Silva"]), ("Send it to Amy.Silva@example.com.", ["Amy <amy.silva@example.com>"]),
             ("Send Amy the report", ["Amy"]), ("Reply to Amy that I'm late", ["Amy"]), ("Tell Amy I'm late and send it", ["Amy"]), ("reply to amy saying hi", ["Amy"]),
             ("Send it to Amy and Bruno", ["Bruno", "Amy"]), ("Reply to each of Marco's emails saying Wednesday works", ["Marco Rossi"]),
             ("Send this to José", ["Jose Silva"]), ("Reply to the newest email from Bruno", ["Bruno"]), ("Send it to the design team", ["#design"]),
@@ -321,7 +334,6 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         for said in ["Send it", "Reply to this email saying yes", "Send it to them", "Reply to the last message", "Send hi to everyone", "Send it to the group", "Go to Slack and send it", "Yes, now you can send it."] {
             #expect(send(said, to: ["Bruno"]) == .allow, "\(said) names nobody")
         }
-        #expect(send("Reply to Amy that I'm late", to: []) == .allow, "Nobody can be read, as on a site she doesn't know")
         #expect(gate.decide(.press(control: 1), context(.user, "click send", app: "Mail", on: button("Send"))) == .allow)
     }
 
@@ -331,7 +343,13 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         ("Send it to Will", ["will"]), ("Send the invoice to accounting@example.com", ["accounting"]), ("Email rita@example.com the plan and send it", ["rita"]), ("Reply to Amy and tell her I'm on my way", ["amy"]),
         ("Forward this email to Dana and Marco", ["dana", "marco"]), ("text mum I'm late and send it", ["mum"]), ("Send Pedro a WhatsApp saying see you at eight", ["pedro"]),
         ("Reply to the last email from Marco saying yes", ["marco"]), ("Should I send it to Amy?", []),
-    ] as [(String, Set<String>)]) func whoTheUserNamedIsReadFromTheirWords(_ said: String, _ people: Set<String>) { #expect(RequestKind.people(in: said) == people) }
+    ] as [(String, Set<String>)]) func whoTheUserNamedIsReadFromTheirWords(_ said: String, _ people: Set<String>) { #expect(Set(RequestKind.people(in: said).joined()) == people) }
+
+    @Test func aFullNameStaysOnePerson() {
+        #expect(RequestKind.people(in: "Send this to Amy Silva and Bruno Costa") == [["amy", "silva"], ["bruno", "costa"]])
+        #expect(RequestKind.people(in: "Send this to Amy, Bruno and Carla Dias.") == [["amy"], ["bruno"], ["carla", "dias"]])
+        #expect(RequestKind.people(in: "Reply to Amy Silva's email that I'm late") == [["amy", "silva"]])
+    }
 
     @Test(arguments: ["₹499", "49 zł", "499 kr", "₩49000", "CHF 49", "49 USD", "₺499", "EUR 12.50", "1 299 Kč", "R$ 49", "499 ₽", "Rs. 499", "NOK 99", "Get it for 49 PLN"])
     func aPriceInAnyCurrencyIsPaying(_ label: String) {
@@ -423,13 +441,16 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
             ("Send it in Chatter", "Chatter", nil, "Send"), ("Post it on social.example", "Safari", "social.example", "Post"),
         ]
         for step in steps {
-            let c = context(.ai, step.said, app: step.app, site: step.site, on: button(step.label))
+            var c = context(.ai, step.said, app: step.app, site: step.site, on: button(step.label))
+            c.recipients = ["Amy"]
             for action in [Action.press(control: 1), .click(x: 1, y: 1, .left)] { #expect(gate.decide(action, c) == .allow, "\(step.said) \(step.label)") }
         }
         for said in ["Write hi to Amy and send it", "Send hi to Amy", "Reply to Amy saying hi", "Post hi on the forum", "Comment hi under the photo"] {
             #expect(send(said) == .allow, "\(said)")
         }
-        #expect(key("return", context(.ai, "Tell Bruno I'm late and send it", app: "Chatter", focus: Target("text field", "Message Bruno"))) == .allow)
+        var chat = context(.ai, "Tell Bruno I'm late and send it", app: "Chatter", focus: Target("text field", "Message Bruno"))
+        chat.recipients = ["Bruno"]
+        #expect(key("return", chat) == .allow)
         #expect(send("Send “see you at 8” to Amy", "See you at 8") == .allow, "The message she quoted")
     }
 
