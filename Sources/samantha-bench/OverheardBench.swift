@@ -61,20 +61,21 @@ enum OverheardBench {
     static func run(_ options: Options) async throws {
         let (brain, name) = try Connections.brain(options)
         let profiles = try Stage.store().profiles
-        guard let samantha = profiles.first(where: { $0.id == "samantha" }) else { throw BenchError("Samantha's profile is missing") }
+        let character = options.string("as", "samantha")
+        guard let profile = profiles.first(where: { $0.id == character }) else { throw BenchError("Use --as \(profiles.map(\.id).joined(separator: ", "))") }
         let set = options.string("set", "tuning"), only = options.string("case", ""), times = options.int("times", 1)
-        let sets = ["tuning": Overheard.tuning, "held-out": Overheard.heldOut, "stopped": Overheard.stopped, "stopped-held-out": Overheard.stoppedHeldOut, "aware": Overheard.aware]
+        let sets = ["tuning": Overheard.tuning, "held-out": Overheard.heldOut, "stopped": Overheard.stopped, "stopped-held-out": Overheard.stoppedHeldOut, "aware": Overheard.aware, "time": Overheard.time]
         guard let all = sets[set] else { throw BenchError("Use --set \(sets.keys.sorted().joined(separator: ", "))") }
         let cases = all.filter { only.isEmpty || $0.name == only }
-        let local = sets.values.joined().flatMap(\.said).filter { SpokenControl.parse($0, active: samantha, all: profiles) != nil || InstantCommand.parse($0) != nil }
+        let local = sets.values.joined().flatMap(\.said).filter { SpokenControl.parse($0, active: profile, all: profiles) != nil || InstantCommand.parse($0) != nil }
         guard local.isEmpty else { throw BenchError("These never reach the AI: \(local.joined(separator: " | "))") }
-        print("\n\(name), \(set) set: \(cases.filter { !$0.isHers }.count) lines meant for someone else, \(cases.filter(\.isHers).count) for her")
+        print("\n\(name), \(set) set, \(profile.name): \(cases.filter { !$0.isHers }.count) lines meant for someone else, \(cases.filter(\.isHers).count) for her")
         var runs: [Tally] = []
         for run in 1...max(times, 1) {
             print("Run \(run)")
             var tally = Tally()
             for test in cases {
-                let played = try await Judging.untroubled(test.name, { await play(test, as: samantha, profiles: profiles, brain: WatchedBrain(brain: brain)) }, talked: { $0 })
+                let played = try await Judging.untroubled(test.name, { await play(test, as: profile, profiles: profiles, brain: WatchedBrain(brain: brain)) }, talked: { $0 })
                 tally.usage.add(played.usage)
                 let isRight = test.isHers ? !played.isSilent : played.isSilent
                 if test.isHers { tally.hers += 1 } else { tally.notHers += 1 }
@@ -117,9 +118,12 @@ enum OverheardBench {
         let mac = SimulatedMac(), mute = Mute(), watch = Watch()
         var habits = Session.Habits()
         habits.awake = .seconds(600)
+        let history = History(folder: folder), begun = ContinuousClock.now
+        if let apart = test.apart { try? await history.add(Moment(.reply, "Talk to you later.", by: profile.name, at: test.date.addingTimeInterval(-apart))) }
         let session = Session(
-            profiles: profiles, active: profile, habits: habits, brain: current, voice: mute, ears: mute, hands: mac, history: History(folder: folder),
-            lessons: Lessons(file: folder.appending(path: "Lessons.json")), clock: { .now + ahead.withLock { $0 } }, settings: { await mac.world.own.settings })
+            profiles: profiles, active: profile, habits: habits, brain: current, voice: mute, ears: mute, hands: mac, history: history,
+            lessons: Lessons(file: folder.appending(path: "Lessons.json")), clock: { .now + ahead.withLock { $0 } },
+            date: { test.date.addingTimeInterval((ContinuousClock.now - begun).milliseconds / 1_000) }, settings: { await mac.world.own.settings })
         let voice = Task { for await event in mute.events { await session.voice(event) } }
         let updates = Task {
             var answered = test.stop == .question ? 1 : 0
@@ -173,7 +177,7 @@ enum OverheardBench {
             if test.stop == .question { try? await Task.sleep(for: .milliseconds(700)) }
         }
         let (saidBefore, turnsBefore) = (await mute.said.count, await brain.log.turns.count)
-        let start = await hear(test.heard, after: test.gap)
+        let start = await hear(test.heard.replacing("Samantha", with: profile.name), after: test.gap)
         await settle(since: start)
         await session.stop()
 

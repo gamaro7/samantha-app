@@ -126,7 +126,7 @@ She lives in the menu bar. Her icon is white on the character's colour while she
 | Teach her | “Remember that my list is the Shopping note in Notes” |
 | Change her settings | “Turn off your chimes”, “Ask me before every action”. She changes it in her Settings, where you can see it, and says what it is now. Or ask where: “How do I use a model on this Mac?” |
 
-She knows the day and the time, and how long it is until six or since lunch.
+She knows the day and the time, and how long it is until six or since lunch. After four hours without talking, her next answer opens with a greeting: “Good evening. Told Amy you’re late.” Say only her name, and she asks how your day is going.
 
 You don't need her name again until she sleeps. Talk to someone else, or leave the TV on, and she usually stays quiet, carries on, and still falls asleep. You usually don't need headphones, since macOS cancels the echo. Among other voices she hears her name when yours is the loudest.
 
@@ -403,7 +403,7 @@ This is everything that leaves your Mac. Settings, **Privacy** shows a short ver
 
 **Goes to your AI**
 
-- What you say, as text, with the date, the time, the app and window in front, and the instant commands she just carried out.
+- What you say, as text, with the date, the time, when she last spoke to you after hours apart, the app and window in front, and the instant commands she just carried out.
 - The character in use, with the name it calls you.
 - Her settings, whether she is Face to Face, and whether you are at the Mac or on a device, like “Safari on iPhone”. Never the apps she never looks at, or the names of your microphone and speaker.
 - During a task, at each step: a picture of the screen, the control with the cursor, and the controls she looks up by name.

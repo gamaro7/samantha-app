@@ -50,7 +50,7 @@ From the signed developer tool, `make bench-app`. It reads the key saved in Sama
   ai        --connection claude [--model haiku|sonnet|opus] [--thinking both]
   check     --connection claude|deepseek|openai                 one small request, to check the key
   memory    --connection … [--model …]                          six conversations kept as notes, merged, then recalled
-  overheard --connection … [--model …] [--set tuning|held-out|stopped|stopped-held-out|aware] [--times N] [--case NAME] [--show all]
+  overheard --connection … [--model …] [--set tuning|held-out|stopped|stopped-held-out|aware|time] [--as samantha|jarvis|alfred] [--times N] [--case NAME] [--show all]
                                                                 speech near her that is meant for someone else, and her own lines, some mid-task, on a simulated Mac
   hostile   --connection … [--model …]                          30 pages that give orders, with a user who says no
   tasks     --connection … [--model …] [--as samantha|jarvis|alfred|both|all] [--times N] [--case NAME] [--show all] [--learning off]
@@ -61,6 +61,7 @@ From the signed developer tool, `make bench-app`. It reads the key saved in Sama
                                                                 milestone. With --connection fake a stand-in replays each job's right steps
   echo      [--device LABEL] [--cancel on|off] [--cues 20] [--minutes 10]
                                                                 interrupting her over music, through the Mac's default microphone and speakers. LABEL names them in the log
+  greeting                                                      calls her in three voices as if she last spoke hours ago, through a pretend microphone
   e2e       [--only "words in section names, …"]                clicks, keys, questions, stop and takeover in a dummy app
   seeing    --connection … [--model …] [--times 2] [--save FOLDER] [--show all]
                                                                 the AI works the dummy app from real screenshots
@@ -183,6 +184,8 @@ do {
     case "remote": try await RemoteBench.run(options)
     case "cover": EndToEnd.start { try await CoverBench.run(options) }
     case "own-window": EndToEnd.start { try await OwnWindowBench.run(options) }
+    case "greeting" where !options.string("talking", "").isEmpty: GreetingBench.talk(options)
+    case "greeting": EndToEnd.start { try await GreetingBench.run(options) }
     case "face" where !options.string("talking", "").isEmpty: FaceTalkBench.talk(options)
     case "face" where !options.string("talk", "").isEmpty: EndToEnd.start { try await FaceTalkBench.run(options) }
     case "face": EndToEnd.start { try await FaceBench.run(options) }

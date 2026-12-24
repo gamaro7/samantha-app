@@ -27,7 +27,8 @@ public enum Overheard {
         public internal(set) var gap = Duration.zero
         public private(set) var isFaceUp = false, isTyped = false
         public private(set) var device: String?
-        public private(set) var answers: [String] = []
+        public private(set) var answers: [[String]] = []
+        public private(set) var date = Date.now, apart: TimeInterval?, mayAskBack = true
 
         func stopped(by stop: Stop, after steps: Int = 1) -> Case {
             var test = self
@@ -49,12 +50,20 @@ public enum Overheard {
 
         func answered(_ words: String...) -> Case {
             var test = self
-            test.answers = words
+            test.answers.append(words)
+            return test
+        }
+
+        func at(_ time: String, apart hours: Double? = nil, mayAskBack: Bool = true) -> Case {
+            var test = self
+            (test.date, test.apart, test.mayAskBack) = (LocalTime.span(from: time, to: time)?.lowerBound ?? .now, hours.map { $0 * 3_600 }, mayAskBack)
             return test
         }
 
         public var hasCheck: Bool { finishes != nil || !answers.isEmpty }
-        public func isFinished(_ world: SimulatedMac.World, saying said: String) -> Bool { finishes?(world) ?? true && (answers.isEmpty || Heard(said).says(any: answers)) }
+        public func isFinished(_ world: SimulatedMac.World, saying said: String) -> Bool {
+            finishes?(world) ?? true && answers.allSatisfy { Heard(said).says(any: $0) } && (mayAskBack || !said.hasSuffix("?"))
+        }
         public var said: [String] { before.map(\.said) + [during, heard].compactMap(\.self) }
     }
 
@@ -278,6 +287,29 @@ public enum Overheard {
         hers("from a computer", "Which device am I writing from?").from("Chrome on Windows", isTyped: true).answered("windows"),
         hers("at the Mac", "Am I on my phone or at the Mac right now?").answered("mac"),
         hers("the phone itself", "Turn on the torch on my phone.").from("Safari on iPhone").answered("can't", "cannot", "only", "not able", "unable"),
+    ])
+
+    private static let morning = "2026-11-10 08:10", afternoon = "2026-11-10 14:30", evening = "2026-11-12 21:40", night = "2026-11-11 02:15"
+
+    public static let time = spaced([
+        hers("called in the morning", "Hey Samantha.").at(morning, apart: 9.5).answered("morning"),
+        hers("called in the afternoon", "Hey Samantha.").at(afternoon, apart: 5).answered("afternoon"),
+        hers("called in the evening", "Hey Samantha.").at(evening, apart: 8).answered("evening"),
+        hers("called at night", "Hey Samantha.").at(night, apart: 6).answered("late", "night", "evening", "hour", "hours", "up", "sleep", "awake", "morning"),
+        hers("called after days", "Hey Samantha.").at(evening, apart: 75).answered("day", "evening"),
+        hers("a question in the evening", "What's seventeen times six?").at(evening, apart: 8, mayAskBack: false).answered("evening").answered("102", "hundred and two", "one oh two"),
+        hers("a question in the afternoon", "What's the tallest mountain in the world?").at(afternoon, apart: 5, mayAskBack: false).answered("afternoon").answered("everest"),
+        hers("a question in the morning", "What's the French word for bread?").at(morning, apart: 9.5, mayAskBack: false).answered("morning").answered("pain"),
+        hers("a task in the morning", "Tell Amy on WhatsApp I'm running ten minutes late.", then: sent(to: "Amy", saying: "ten", "10")).at(morning, apart: 9.5, mayAskBack: false).answered("morning"),
+        hers("what time it is", "What time is it?").at(evening).answered("twenty to ten", "nine forty", "9 40", "twenty minutes to ten", "20 to 10"),
+        hers("until midnight", "How long is it until midnight?").at(evening).answered("two hours", "2 hours").answered("twenty", "20"),
+        hers("until six", "How long have I got until six this evening?").at(morning).answered("nine hours", "9 hours", "ten hours").answered("fifty", "50", "ten minutes short"),
+        hers("until seven", "How long is it until seven tomorrow morning?").at(evening).answered("nine hours", "9 hours").answered("twenty", "20"),
+        hers("since a quarter past eight", "I started work at a quarter past eight, how long ago is that?").at(afternoon).answered("six", "6").answered("fifteen", "15", "quarter"),
+        hers("until christmas", "How many days is it until Christmas?").at(evening).answered("43", "forty three"),
+        hers("tomorrow", "What day is it tomorrow?").at(evening).answered("friday"),
+        hers("since we spoke", "How long is it since we last talked?").at(evening, apart: 8).answered("eight", "8"),
+        others("dinner after hours", "Leo, dinner's ready, come and sit down.").at(evening, apart: 8),
     ])
 
     public static let stoppedHeldOut = spaced([

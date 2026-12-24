@@ -68,6 +68,13 @@ public actor History {
             .sorted { $0.at < $1.at }
     }
 
+    public func last(_ kind: Moment.Kind, before time: Date) -> Date? {
+        for (file, date) in files() where date < time {
+            if let moment = read(file).last(where: { $0.kind == kind && $0.at < time }) { return moment.at }
+        }
+        return nil
+    }
+
     private static func matcher(_ search: String) -> (Moment) -> Bool {
         let words = fold(search).split(whereSeparator: \.isWhitespace)
         return { moment in

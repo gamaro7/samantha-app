@@ -132,6 +132,17 @@ private func day(_ day: Int, _ hour: Int = 12, minute: Int = 0) -> Date {
         #expect(await history.moments(in: week, matching: "cafe remind").count == 1)
     }
 
+    @Test func theLastTimeSheSpokeIsFoundAcrossDays() async throws {
+        let folder = Folder(), history = History(folder: folder.url, calendar: calendar)
+        #expect(await history.last(.reply, before: day(9)) == nil)
+        try await history.add(Moment(.reply, "Good night", at: day(3, 23)))
+        try await history.add(Moment(.reply, "Good morning", at: day(5, 8)))
+        try await history.add(Moment(.you, "Play some jazz", at: day(6, 9)))
+        #expect(await history.last(.reply, before: day(9)) == day(5, 8))
+        #expect(await history.last(.reply, before: day(5, 8)) == day(3, 23))
+        #expect(await history.last(.reply, before: day(3, 9)) == nil)
+    }
+
     @Test func troublesNameWhatWasAsked() async throws {
         let folder = Folder(), history = History(folder: folder.url, calendar: calendar)
         try await history.add(Moment(.you, "Tell Amy in Messages I'm here", at: day(3, 9)))

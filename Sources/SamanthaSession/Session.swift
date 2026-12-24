@@ -63,6 +63,8 @@ public actor Session {
         public var firstWord = Duration.seconds(8)
         var glance = Duration.milliseconds(400)
         var follows = Duration.seconds(10)
+        var apart = Duration.seconds(4 * 3_600)
+        var quiet = Duration.seconds(2)
         public init(memory: Duration = .seconds(30 * 60), answer: Duration = .seconds(20), firstWord: Duration = .seconds(8)) {
             (self.memory, self.answer, self.firstWord) = (memory, answer, firstWord)
         }
@@ -91,6 +93,10 @@ public actor Session {
     private var sleepTimer: Task<Void, Never>?
     private var sleepsAt: ContinuousClock.Instant?
     private var memoryTimer: Task<Void, Never>?
+    private var greets: Task<Void, Never>?
+    private var spokeAt: Date?
+    private let openedAt: Date
+    private let date: @Sendable () -> Date
     private var isWakeCertain = true
 
     private var acting: Task<Void, Never>?
@@ -156,6 +162,7 @@ public actor Session {
         var isUnheard = false
         var before: Before?
         var isHers = false
+        var hasSpoken = false
         var spoken: String { heard.joined(separator: " ") }
         var given: String { isUnheard ? sentences.joined(separator: " ") : spoken }
     }
@@ -187,10 +194,10 @@ public actor Session {
     public init(
         profiles: [Profile], active: Profile, habits: Habits = Habits(), brain: any Brain, voice: any Voice, ears: any Ears,
         hands: any Hands, waits: Waits = Waits(), limits: WorkLimits = WorkLimits(), history: History? = nil, lessons: Lessons? = nil,
-        clock: @escaping @Sendable () -> ContinuousClock.Instant = { .now }, mayAsk: @escaping @Sendable () async -> Bool = { true },
+        clock: @escaping @Sendable () -> ContinuousClock.Instant = { .now }, date: @escaping @Sendable () -> Date = { .now }, mayAsk: @escaping @Sendable () async -> Bool = { true },
         settings: @escaping @Sendable () async -> [OwnSetting] = { [] }
     ) {
-        (self.clock, self.settings) = (clock, settings)
+        (self.clock, self.settings, self.date, openedAt) = (clock, settings, date, date())
         (self.profiles, self.habits, self.brain, self.voice, self.ears) = (profiles, habits, brain, voice, ears)
         (self.hands, self.waits, self.limits, self.history, self.lessons, self.mayAsk) = (hands, waits, limits, history, lessons, mayAsk)
         status = Status(profile: active)
@@ -421,9 +428,36 @@ public actor Session {
             if reply != nil { await endReply() }
             status.heard = LiveText()
             tookTurn("the user called you")
-            return await rest()
+            await rest()
+            return isCalled ? greetWhenQuiet(text, from: place) : ()
         }
         await take(request, isForHer: place == .phone || isFollowingHer || isNamed, from: place)
+    }
+
+    private func lastSpoke() async -> Date? {
+        let last = if let spokeAt { spokeAt } else { await history?.last(.reply, before: openedAt) }
+        return last.flatMap { .seconds(date().timeIntervalSince($0)) >= waits.apart ? $0 : nil }
+    }
+
+    static let greetsCaller = "They only said your name now. Greet them for this time of day, by a name you may call them, and ask how their day is going or was."
+    static let greetsFirst = "Your first words now are a greeting for this time of day with a name you may call them, like “Good evening, Amy.”, and what they asked comes right after it. "
+        + "In a task, done begins with the greeting. Don't ask about their day."
+
+    private func isOnlyCalled(_ said: String) -> Bool { caller(said).map { Words.normalized($0.request).isEmpty } ?? false }
+
+    private func greeting(for said: String) async -> String {
+        guard reply?.hasSpoken == false, let last = await lastSpoke() else { return "" }
+        return "You last spoke to the user \(LocalTime.apart(last, date())) ago, on \(LocalTime.now(last)). \(isOnlyCalled(said) ? Self.greetsCaller : Self.greetsFirst)"
+    }
+
+    private func greetWhenQuiet(_ called: String, from place: UserRequest.Place) {
+        greets?.cancel()
+        greets = Task {
+            guard await lastSpoke() != nil else { return }
+            repeat { try? await Task.sleep(for: waits.quiet) } while isHearing && !Task.isCancelled
+            guard !Task.isCancelled, status.state == .listening, !isAtWork else { return }
+            await ask(called, isTyped: false, isAnswer: false, from: place)
+        }
     }
 
     private static let nods: Set<String> = [
@@ -441,6 +475,7 @@ public actor Session {
     }
 
     private func take(_ text: String, isTyped: Bool = false, isForHer: Bool, from place: UserRequest.Place) async {
+        greets?.cancel()
         let isAnswer = answers(text)
         status.notice = nil
         status.heard = LiveText(final: text)
@@ -565,7 +600,7 @@ public actor Session {
 
     private func remember(instant request: UserRequest, saying words: String) async {
         let place = await hands.place()
-        memory.add(asked: Snapshot.turn(request.said, on: place, at: .now), answered: "done \(Snapshot.quote(words, 400))", replacingTheSame: true)
+        memory.add(asked: Snapshot.turn(request.said, on: place, at: date()), answered: "done \(Snapshot.quote(words, 400))", replacingTheSame: true)
     }
 
     private func handOver(_ request: UserRequest, _ id: Int, tried: String, isTyped: Bool, isAnswer: Bool) async {
@@ -696,7 +731,7 @@ public actor Session {
         guard let left = held else { return }
         held = nil
         memory.add(
-            asked: Snapshot.turn(left.work.request.said, on: left.place, at: .now),
+            asked: Snapshot.turn(left.work.request.said, on: left.place, at: date()),
             answered: "done \(Snapshot.quote((left.work.ended + [Self.notFinished]).joined(separator: ", "), 8_000))")
     }
 
@@ -932,7 +967,7 @@ public actor Session {
     }
 
     private func overlook(_ before: Before) async {
-        let heard = reply.map { Snapshot.turn($0.question, on: $0.place, at: .now) }
+        let heard = reply.map { Snapshot.turn($0.question, on: $0.place, at: date()) }
         (reply, work, status.isWorking, status.heard) = (nil, nil, false, LiveText())
         (memory, held) = (before.memory, before.held)
         send.yield(.happened(Moment(.overheard, before.said.text, at: before.said.at)))
@@ -978,6 +1013,7 @@ public actor Session {
         waited = .zero
         if !now.rounds.isEmpty, let unsettled = await hands.settle() { now.results.append(unsettled) }
         own = await settings()
+        let greeting = await greeting(for: now.request.said)
         guard reply?.id == id else { return .gone }
         let place = await hands.place()
         var screen = place + "\n" + Snapshot.unread, picture: Photograph?, failure: String?
@@ -1022,9 +1058,9 @@ public actor Session {
 
         let input = TurnInput(
             instructions: instructions, history: memory.messages + now.rounds,
-            text: Snapshot.turn(now.request.said, on: screen, results: now.results, at: .now, learned: learned, goal: await lessons?.goal?.written ?? "", you: you(from: now.request.place), heard: now.rounds.isEmpty ? now.heard : ""), screenshot: picture.map { .init(jpeg: $0.jpeg) },
+            text: Snapshot.turn(now.request.said, on: screen, results: now.results, at: date(), learned: learned, goal: await lessons?.goal?.written ?? "", you: you(from: now.request.place), heard: now.rounds.isEmpty ? now.heard : "", greeting: greeting), screenshot: picture.map { .init(jpeg: $0.jpeg) },
             isSmart: now.limits.needsSmart, tools: tools)
-        let asked = Snapshot.turn(now.request.said, on: place, results: now.results, at: .now, learned: learned)
+        let asked = Snapshot.turn(now.request.said, on: place, results: now.results, at: date(), learned: learned)
         now.results = []
         work = now
 
@@ -1067,7 +1103,7 @@ public actor Session {
         work?.limits.ended(failure, took: .now - started - waited)
         if let next { return next }
         if !isLastSpeech || work?.steps.count ?? 0 > now.steps.count { return .again(isLookAsked: false) }
-        guard now.rounds.isEmpty, now.steps.isEmpty, !now.isNudged,
+        guard now.rounds.isEmpty, now.steps.isEmpty, !now.isNudged, !isOnlyCalled(now.request.said),
             RequestKind.needsScreen(now.request.said) || RequestKind.promises(reply?.sentences.joined(separator: " ") ?? "")
         else { return .finished }
         work?.isNudged = true
@@ -1104,6 +1140,7 @@ public actor Session {
         if event != .action(.ignore) { wasHers() }
         switch event {
         case .sentence(let sentence):
+            reply?.hasSpoken = true
             await say(sentence, id)
             return nil
         case .refused(let refusal):
@@ -1135,7 +1172,7 @@ public actor Session {
                 note(action.line, await lookUp(from, to, search))
                 return .again(isLookAsked: false)
             case .until(let time):
-                note(action.line, LocalTime.until(time) ?? "not a time")
+                note(action.line, LocalTime.until(time, now: date()) ?? "not a time")
                 return .again(isLookAsked: false)
             case .goal(let goal, let left):
                 guard let lessons = mayKeep("\(goal) \(left)", action.line) else { return nil }
@@ -1378,8 +1415,11 @@ public actor Session {
         if let steps = work?.ended, !steps.isEmpty { lines.append("done \(Snapshot.quote(steps.joined(separator: ", "), 8_000))") }
         if !reply.given.isEmpty { lines.append("say \(Snapshot.quote(reply.given, 4_000))") }
         guard !lines.isEmpty else { return }
-        if !reply.given.isEmpty { happened(.reply, reply.given) }
-        memory.add(asked: Snapshot.turn(reply.question, on: reply.place, results: reply.news, at: .now), answered: lines.joined(separator: "\n"))
+        if !reply.given.isEmpty {
+            happened(.reply, reply.given)
+            spokeAt = date()
+        }
+        memory.add(asked: Snapshot.turn(reply.question, on: reply.place, results: reply.news, at: date()), answered: lines.joined(separator: "\n"))
     }
 }
 

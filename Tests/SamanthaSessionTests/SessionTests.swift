@@ -397,6 +397,94 @@ private struct Stage {
         #expect(await stage.log.chimes == [.awake])
     }
 
+    private func spoke(_ hours: Double) async throws -> (history: History, folder: URL) {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "samantha history \(UUID().uuidString)", directoryHint: .isDirectory)
+        let history = History(folder: folder)
+        try await history.add(Moment(.reply, "Talk soon.", at: .now.addingTimeInterval(-hours * 3_600)))
+        return (history, folder)
+    }
+
+    private func quiet(_ time: Duration) -> Session.Waits {
+        var waits = Session.Waits()
+        waits.quiet = time
+        return waits
+    }
+
+    private static let sinceSpeaking = "You last spoke to the user 5 hours ago, on "
+
+    @Test func calledAfterHoursSheChimesThenGreetsOnce() async throws {
+        let (history, folder) = try await spoke(5)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let stage = Stage([#"say "Good evening, Amy.""#, #"say "Lovely.""#], waits: quiet(.milliseconds(30)), history: history)
+        await stage.hear("Hey Samantha.")
+        #expect(await stage.script.asked.isEmpty)
+        await stage.until("a greeting") { await stage.mouth.sentences == ["Good evening, Amy."] }
+        #expect(await stage.log.chimes == [.awake])
+        let first = try #require(await stage.script.asked.first)
+        #expect(first.text.contains(Self.sinceSpeaking) && first.text.contains(Session.greetsCaller) && first.text.hasSuffix("User said\n\"Hey Samantha.\""))
+        await stage.speakAll(1)
+        await stage.state(.listening)
+        await stage.hear("It was a good day.")
+        await stage.until("the second question") { await stage.script.asked.count == 2 }
+        #expect(await stage.script.asked[1].text.contains("You last spoke") == false)
+    }
+
+    @Test func aGreetingIsNeverTakenForAPromiseToAct() async throws {
+        let (history, folder) = try await spoke(5)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let stage = Stage([#"say "Good evening. I'll ask how your day was.""#, #"done "Greeted Amy""#], waits: quiet(.milliseconds(10)), history: history)
+        await stage.hear("Hey Samantha.")
+        await stage.until("a greeting") { await stage.mouth.said.count == 2 }
+        await stage.speakAll(2)
+        await stage.state(.listening)
+        #expect(await stage.script.asked.count == 1)
+    }
+
+    @Test func calledSoonAfterSheOnlyChimes() async throws {
+        let (history, folder) = try await spoke(3)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let stage = Stage(waits: quiet(.milliseconds(10)), history: history)
+        await stage.hear("Hey Samantha.")
+        await stage.until("a chime") { await stage.log.chimes == [.awake] }
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(await stage.script.asked.isEmpty)
+    }
+
+    @Test func goingOnAfterTheChimeTakesTheGreetingsPlace() async throws {
+        let (history, folder) = try await spoke(5)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let stage = Stage([#"say "Good evening, Amy. It's clear.""#], waits: quiet(.milliseconds(30)), history: history)
+        await stage.hear("Hey Samantha.")
+        await stage.session.heard(.started)
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(await stage.script.asked.isEmpty)
+        await stage.session.heard(.finished("What's the weather?", lastSound: .now))
+        await stage.until("the answer") { await stage.mouth.said.count == 2 }
+        let asked = await stage.script.asked
+        #expect(asked.count == 1 && asked[0].text.contains(Self.sinceSpeaking) && asked[0].text.contains(Session.greetsFirst) && asked[0].text.hasSuffix("User said\n\"What's the weather?\""))
+    }
+
+    @Test func aNoiseAfterTheChimeOnlyDelaysTheGreeting() async throws {
+        let (history, folder) = try await spoke(5)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let stage = Stage([#"say "Good evening, Amy.""#], waits: quiet(.milliseconds(30)), history: history)
+        await stage.hear("Hey Samantha.")
+        await stage.session.heard(.started)
+        try await Task.sleep(for: .milliseconds(100))
+        await stage.session.heard(.nothing)
+        await stage.until("a greeting") { await stage.mouth.sentences == ["Good evening, Amy."] }
+    }
+
+    @Test func theTimeApartStaysThroughATaskUntilSheSpeaks() async throws {
+        let (history, folder) = try await spoke(5)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let stage = Stage([#"open "WhatsApp""#, #"done "Good evening, Amy. Sent.""#], history: history)
+        await stage.session.typed("Tell Pedro I'm late")
+        await stage.until("the end") { await stage.mouth.sentences.joined(separator: " ") == "Good evening, Amy. Sent." }
+        #expect(await stage.script.asked.count == 2)
+        #expect(await stage.script.asked.allSatisfy { $0.text.contains(Self.sinceSpeaking) })
+    }
+
     @Test func remembersAcrossProfiles() async {
         let stage = Stage([#"say "Rome.""#, #"say "Rome, sir.""#])
         await stage.hear("Hey Samantha, where shall I go?")

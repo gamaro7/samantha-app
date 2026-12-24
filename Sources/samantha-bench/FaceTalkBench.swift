@@ -10,7 +10,8 @@ import Synchronization
 enum FaceTalkBench {
     private typealias Step = (said: String, what: String, seconds: Double, isSo: () async -> Bool)
 
-    private static let calculator = "com.apple.calculator", voices = ["Daniel", "Karen", "Samantha"]
+    private static let calculator = "com.apple.calculator"
+    static let voices = ["Daniel", "Karen", "Samantha"]
 
     static func run(_ options: Options) async throws {
         try EndToEnd.needAccessibility()
@@ -116,7 +117,7 @@ enum FaceTalkBench {
         return (FrameTimes.ownSeconds() - before) / seconds * 100
     }
 
-    private static func say(_ samples: [Float], to microphone: PretendMicrophone, seconds: Double, until isSo: () async -> Bool) async -> Int? {
+    static func say(_ samples: [Float], to microphone: PretendMicrophone, seconds: Double, until isSo: () async -> Bool) async -> Int? {
         microphone.say(samples)
         _ = await until(seconds: 30) { microphone.isQuiet }
         let ended = ContinuousClock.now
@@ -135,7 +136,7 @@ enum FaceTalkBench {
     }
 }
 
-private final class PretendMicrophone: Sendable {
+final class PretendMicrophone: Sendable {
     let frames: AsyncStream<AudioEngine.Frame>
     private let waiting = Mutex<[Float]>([])
 
