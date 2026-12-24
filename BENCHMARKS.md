@@ -57,6 +57,27 @@ Measured on 2026-12-24 with `microphone`. It counts empty samples and keeps no s
 
 A single empty sample is common (about 1 in 2,000), a whole empty frame of 32 ms never came. So she tells you after 5 s of nothing but empty frames. Bluetooth microphones weren't measured.
 
+### A microphone and speaker of her own
+
+Measured on 2026-12-25 with `devices`, 3 runs each, without changing the Mac's own devices. The chosen pair is a virtual microphone and a virtual speaker, so nothing is heard. macOS itself says which devices she uses.
+
+| Way | Uses the chosen pair | Ready after | Notes |
+|---|---|---|---|
+| As now, on the Mac's own devices | | 0.75 to 0.78 s | |
+| **One engine, a device set on each bus of its voice unit** | 3 of 3 | 1.4 to 1.7 s | Her voice arrives unchanged, 12 ms later |
+| One engine, `setDeviceID` on its input and output | 0 of 3 | | Keeps the Mac's microphone |
+| One engine, on a private device that joins the two | 0 of 3 | | Refused, error -10851. Set before echo cancellation is turned on, she goes back to the Mac's own |
+| Two engines, one to listen and one to speak | 3 of 3 | 1.4 to 1.5 s | |
+| The same, but the listening one keeps the Mac's speakers | 3 of 3 | 0.9 to 1.4 s | Erases all that the virtual microphone gives, also your voice |
+| The voice unit without an engine | 3 of 3 | 1.2 to 1.4 s | |
+| Two engines without echo cancellation | 3 of 3 | 0.1 s | Her echo stays |
+
+- **Starting:** the extra time comes from the virtual microphone. With the Mac's microphone and the virtual speaker, the first way is ready after 0.39 to 0.85 s. Choosing devices sometimes stops the engine about 50 ms after it starts, and starting it again is enough.
+- **Echo:** on one virtual device that gives back what it plays, all three ways with echo cancellation take her voice from -15 dB to about -90 dB, also when another engine plays it. Echo between two different chosen devices wasn't measured: the virtual speaker is at volume zero, and the canceller compares with what the speaker really plays.
+- **Your voice** passes unchanged from the virtual microphone while the virtual speaker is the one compared with. With the Mac's own speakers it is erased, probably because a virtual microphone's sound is itself played by the Mac. Only a real microphone can tell.
+- **Taken away,** pretended on engines without echo cancellation, as the voice unit takes no pretended device. A speaker that goes is replaced by the Mac's own without a word to the app, and the engine plays on. With a microphone that goes, the engine stops, set to the Mac's own. macOS tells apps that a device is gone after 0.3 to 0.4 s. It comes back under the same identifier but another number.
+- **Not measured:** AirPods and other Bluetooth devices, devices at other sample rates, and a voice in the room through a chosen pair.
+
 ### `make e2e`
 
 **517 of 517, pass,** 2026-12-22, on v1.4.0's code, on one display with real clicks and keys in `FixtureApp`.
@@ -769,6 +790,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `read [--runs 3] [--scene wide\|slow\|frozen\|deep\|changing\|endless\|steps] [--count N] [--delay 100-200] [--seconds 20]` | Accessibility, and for `steps` Screen Recording, an unlocked screen and Samantha quit |
 | `echo [--device LABEL] [--cancel on\|off] [--cues 20] [--minutes 10]` | Microphone, a person |
 | `microphone [--seconds 20]` | Microphone |
+| `devices --microphone NAME --speaker NAME [--runs 3] [--only buses,two,…] [--echo-after 30] [--noise 1] [--silent yes] [--unplug microphone\|speaker]` | Microphone |
 | `e2e`, through `make e2e` | Accessibility |
 | `seeing --connection … [--model …] [--times 2] [--save FOLDER] [--show all]` | Accessibility, Screen Recording, key |
 | `media --connection … [--scenes music,youtube,spotify,browser] [--only 1,4] [--times 3] [--turns N] [--show all]` | Accessibility, Screen Recording, key, the internet. `spotify` needs the Spotify app, signed in, and `browser` needs Chrome and Firefox, with no copy of them or of Safari open |
@@ -806,6 +828,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 - **`overheard`** plays her a short conversation on a simulated Mac, sometimes with lines meant for someone else that she left, sometimes in the middle of a task, then one heard line. Some are meant for someone else: one side of a phone call, talk to someone in the room, a child or a pet, or a TV or video. The others are hers, including short follow-ups and requests that name other people. It counts what happened, not what she says: any word or step on a line for someone else, and any line of hers left. Four cases also check that a task cut into by such a line still gets done, or that a detail heard on a call reaches the note she is asked for. Every line reaches the AI: the test refuses any that her spoken controls or instant commands would take. They also include small talk about herself. Each line comes a set number of seconds after her last turn, on a clock that is moved ahead rather than waited for. `--set tuning` has 24 and 29 lines; `held-out` has 16 and 21. In `stopped` and `stopped-held-out` the line comes after she was stopped partway, by the user taking the Mac or by a question, and what was sent, written or searched is checked at the end. `time` sets the date and the hours since she last spoke, and checks the words of each greeting and answer.
 - **`ai --picture FILE`** sends that picture every turn. Take one with ⇧⌘3, which needs no permission, then `sips -Z 1600 FILE` for the 1600 px that DeepSeek and OpenAI get.
 - **`echo`** has her talk over music through the Mac's default microphone and speakers, and a window says when to say "Samantha, stop". Switch devices in macOS Sound settings: `--device` only names one in the log. `--cancel off` turns echo cancellation off. `--cues 0 --minutes 30` is the 30-minute check.
+- **`devices`** tries ways to use a chosen microphone and speaker without changing the Mac's own. It plays only into virtual devices, checks that macOS has her on them before every sound, and stops each run after 15 s. `--echo-after` is the delay of her echo in ms and `--noise` the room's noise in thousandths. `--silent yes` plays nothing, so it takes real devices too: talk for 5 s, and it shows how loud you are at the microphone and after echo cancellation. `--unplug` waits 8 s for you to take the chosen one away, and says what she uses then. With `--only uncancelled` it pretends that itself.
 - **`seeing`** has her press a button by number, click a blue circle and a red square only the picture shows, and press a button on a web page. `--save` keeps the screenshot and a copy marked with the numbers.
 - **`media`** gives her 11 tasks in Tunes, a music player in the dummy app: play from a playlist, search, the third song, next, like, pause, two volumes, two times in a song, and a song dragged onto a playlist. Then 9 on real YouTube in the dummy app's web window, with no account and nothing kept: two times, the middle, four moments found by what is said, volume and pause. Each task runs 3 times unless `--times` says otherwise, counts by what the player logged, and prints her turns against the fewest that would do. `--turns` caps her rounds. `--scenes spotify` runs 4 tasks in your own Spotify app instead: a recent song of her choice, a song from a film, a named song and pause. A song counts when Spotify's window title names it as playing.
 - **`finding`** gives her 7 dummy-app windows of 1,200 to 3,000 controls: a spreadsheet, a step sequencer, a seat map, a calendar, a pixel editor, a web forum and an admin console. The box and the button she needs come after the first 1,000 controls she could have a number for, at the end of the window or in its middle, up to 6 groups deep, two with made-up names. She writes a given message into the box and presses its button. It counts only when the dummy app logged that exact text in that box when that button was pressed, once, with nothing else typed or pressed. Before the runs it checks that both are past those 1,000 and that `find` reaches them.

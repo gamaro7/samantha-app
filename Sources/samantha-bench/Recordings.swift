@@ -48,12 +48,7 @@ enum Recordings {
                     for try await chunk in kokoro.speak(item.text, voice: item.voice, speed: item.speed) { speech += chunk }
                     speech = try Resampler(from: KokoroVoice.sampleRate, to: 16_000).convert(speech, isLast: true)
                 } else {
-                    let say = Process()
-                    say.executableURL = URL(filePath: "/usr/bin/say")
-                    say.arguments = ["-v", String(item.voice.dropFirst(4)), "-r", "\(Int(175 * item.speed))", "-o", file.path, "--data-format=LEI16@16000", item.text]
-                    try say.run()
-                    say.waitUntilExit()
-                    speech = try read(file)
+                    speech = try say(item.text, String(item.voice.dropFirst(4)), speed: item.speed, to: file)
                 }
                 var samples = cutAfterLastSound(speech)
                 if let noise = item.noise { hiss.add(to: &samples, decibelsBelow: noise) }
@@ -62,6 +57,15 @@ enum Recordings {
             try description.write(to: index, atomically: true, encoding: .utf8)
         }
         return try files.map { try read($0) }
+    }
+
+    static func say(_ text: String, _ voice: String, speed: Float = 1, to file: URL) throws -> [Float] {
+        let say = Process()
+        say.executableURL = URL(filePath: "/usr/bin/say")
+        say.arguments = ["-v", voice, "-r", "\(Int(175 * speed))", "-o", file.path, "--data-format=LEI16@16000", text]
+        try say.run()
+        say.waitUntilExit()
+        return try read(file)
     }
 
     static func read(_ url: URL, rate: Double = 16_000) throws -> [Float] {
