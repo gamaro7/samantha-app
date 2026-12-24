@@ -22,7 +22,7 @@ struct HowItWorks: View {
             }
             Section("While \(she) works") {
                 row("hand.raised", "Say “Stop”, or press Esc twice", "\(she.capitalized) stops whatever \(she) is doing. While \(she) is busy, Esc only goes to \(her).")
-                row("checkmark.shield", "\(she.capitalized) asks first", "Deleting, paying and every message wait for your yes.")
+                row("checkmark.shield", "\(she.capitalized) asks first", "Deleting, paying and other risky steps wait for your yes.")
                 row("lightbulb", "Teach \(her)", "Say “Remember that my list is the Shopping note in Notes”. Settings, Learned shows what \(she) knows.")
             }
             Section {
