@@ -10,8 +10,8 @@ import Testing
     }
 
     private static func blank(_ from: Double, loading: Bool = false) -> Screen { Screen(from: from, before: 0.95, flatness: 0.96, isMoving: false, isLoading: loading) }
-    private static func onItsWay(_ from: Double, before: Double = 0) -> Screen {
-        Screen(from: from, before: before, flatness: 0.4, isMoving: false, isLoading: false, hasNewText: true, isOnItsWay: true)
+    private static func onItsWay(_ from: Double, before: Double = 0, newText: Bool = true) -> Screen {
+        Screen(from: from, before: before, flatness: 0.4, isMoving: false, isLoading: false, hasNewText: newText, isOnItsWay: true)
     }
     private static func full(_ from: Double, moving: Bool = false, loading: Bool = false) -> Screen {
         Screen(from: from, before: 0.6, flatness: 0.4, isMoving: moving, isLoading: loading)
@@ -62,6 +62,18 @@ import Testing
         #expect(ends(.sure, [Self.onItsWay(0, before: 1), Self.full(4_000)]) == (.ready, 4_500), "The browser came forward, still without the page")
         #expect(ends(.sure, [Self.onItsWay(0)]) == (.loading, 10_000))
         #expect(ends(.sure, [Self.onItsWay(0), Self.same(6_000), Self.full(6_600)]) == (.ready, 7_100), "It came, and the browser hasn't drawn it yet")
+    }
+
+    @Test(arguments: [100.0, 800, 3_500, 6_000, 9_500]) func aPressedLinkIsWaitedForHoweverLateItsPageIs(_ late: Double) {
+        #expect(ends(.maybe, [Self.onItsWay(0, newText: false), Self.full(late)]) == (.ready, late + 300))
+        #expect(ends(.maybe, [Self.onItsWay(0, before: 0.3, newText: false), Self.full(late)]) == (.ready, late + 300), "The link's card grew under the pointer")
+        #expect(ends(.maybe, [Self.onItsWay(0, newText: false), Self.same(late), Self.full(late + 200)]) == (.ready, late + 500), "The browser hasn't drawn it yet")
+    }
+
+    @Test func aPressedLinkThatOpensNoPageHoldsHerUpOnlyWhileNothingHappens() {
+        #expect(ends(.maybe, [Self.onItsWay(0, newText: false), Self.onItsWay(200)]) == (.ready, 400), "It changed a number, or started a download")
+        #expect(ends(.maybe, [Self.onItsWay(0, newText: false), Self.onItsWay(200, before: 0.3)]) == (.ready, 500), "It opened something in the page")
+        #expect(ends(.maybe, [Self.onItsWay(0, newText: false)]) == (.ready, 10_200), "Nothing to tell, the AI sees that nothing came")
     }
 
     @Test func aSmallThingThatKeepsMovingDoesNotHoldHerUp() {

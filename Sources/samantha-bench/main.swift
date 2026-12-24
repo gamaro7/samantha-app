@@ -91,7 +91,7 @@ From the signed developer tool, `make bench-app`. It reads the key saved in Sama
   cover     [--runs 3] [--pictures 50] [--shots FOLDER] [--full] covers the screens, and checks what her pictures show and which keys get through, or with --full only that it covers an app in full screen
   face      [--runs 3] [--film "QuickTime Player"] [--others] [--beside] [--job] [--talk [film] [--step WORDS]]   her background right behind a real window, then behind another one, or her line over a full-screen film, filmed to find any flicker
   unlock    [--runs 5] [--asleep 2] [--app PATH] [--visits 1] [--stay locked] asks for the Mac's password, then locks this Mac and unlocks it as from the device
-  tabs      [--app "Firefox,Safari"] [--count 3] [--only tabs|hanging]
+  tabs      [--app "Firefox,Safari"] [--count 3] [--only tabs|hanging|link|zoom]
                                                                 ways to open a page while a blank tab is in front, in each browser
   fitting   --connection …                                      requests that fill the context of a model on this Mac
   local-settings [--model …]                                    connects a model on this Mac in Settings, then goes back

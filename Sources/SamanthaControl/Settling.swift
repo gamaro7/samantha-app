@@ -3,7 +3,7 @@ import SamanthaCore
 
 extension Computer {
     struct Expected: Sendable {
-        let hope: Readiness.Hope, request: Request, app: pid_t, before: Shade, texts: Set<String>?, visit: Visit?
+        let hope: Readiness.Hope, request: Request, app: pid_t, before: Shade, sights: Sights?, visit: Visit?
         var isReloaded: Bool
     }
 
@@ -24,6 +24,8 @@ extension Computer {
     private func visit(_ aim: Aim) -> Visit? {
         let address: String?
         switch (aim.action, aim.context.opening) {
+        case (.press, _), (.click, _):
+            return aim.app.isBrowser ? aim.element?.link.flatMap { Visit(link: $0, from: window(of: aim.app)?.firstPage) } : nil
         case (.open, .website(let url)?): address = url.absoluteString
         case (.key, _) where Self.isAddressBar(aim) && Self.hope(aim) == .sure:
             let text = (aim.context.target ?? aim.context.focus)?.value ?? ""
@@ -38,13 +40,13 @@ extension Computer {
         let last = expected?.visit?.address, visit = visit(aim)
         expected = nil
         guard let hope = Self.hope(aim), let (app, before) = try? await sight() else { return }
-        expected = Expected(hope: hope, request: request, app: app.pid, before: before, texts: shown?.app == app ? shown?.reading.texts(inPage: app.isBrowser) : nil, visit: visit, isReloaded: last != nil && last == visit?.address)
+        expected = Expected(hope: hope, request: request, app: app.pid, before: before, sights: shown?.app == app ? shown.map { Sights($0.reading.tree, isBrowser: app.isBrowser) } : nil, visit: visit, isReloaded: last != nil && last == visit?.address)
     }
 
     public func settle() async -> String? {
         guard let expected else { return nil }
         var verdict = await verdict(on: expected), stage = await stage(of: expected.visit)
-        if verdict == .loading, stage == .there, !expected.isReloaded, await reload(expected) {
+        if verdict == .loading, stage == .there, expected.visit?.isByLink == false, !expected.isReloaded, await reload(expected) {
             (verdict, stage) = (await self.verdict(on: expected), .there)
         }
         let told = told(verdict, isOnItsWay: stage == .onItsWay)
@@ -74,21 +76,23 @@ extension Computer {
         var readiness = Readiness(expected.hope), last = expected.before, lastApp = expected.app, read: (reading: Reading?, at: Double)?
         while !Task.isCancelled, let (app, now) = try? await sight() {
             func change(from other: Shade, of owner: pid_t) -> Double { owner == app.pid ? now.change(from: other) : 1 }
-            let sight = Readiness.Sight(
-                at: start.millisecondsToNow, fromBefore: change(from: expected.before, of: expected.app), fromLast: change(from: last, of: lastApp),
-                flatness: now.flatness(since: expected.app == app.pid ? expected.before : nil),
-                isOnItsWay: await stage(of: expected.visit) == .onItsWay)
             func reading() -> Reading? {
                 if let read, start.millisecondsToNow - read.at < 400 { return read.reading }
                 let now = window(of: app).map { Reading.window($0, focus: nil) }
                 read = (now, start.millisecondsToNow)
                 return now
             }
+            func sights() -> Sights? { reading().map { Sights($0.tree, isBrowser: app.isBrowser) } }
+            let flatness = now.flatness(since: expected.app == app.pid ? expected.before : nil)
+            let sight = Readiness.Sight(
+                at: start.millisecondsToNow, fromBefore: change(from: expected.before, of: expected.app), fromLast: change(from: last, of: lastApp),
+                flatness: flatness >= Readiness.blank && sights()?.isFilled(since: expected.sights, after: expected.hope) == true ? 0 : flatness,
+                isOnItsWay: await stage(of: expected.visit) == .onItsWay)
             let verdict = readiness.judge(
                 sight,
                 hasNewText: {
-                    guard let before = expected.texts, let now = reading()?.texts(inPage: app.isBrowser) else { return false }
-                    return now.symmetricDifference(before).count >= Readiness.newText
+                    guard let before = expected.sights, let now = sights() else { return false }
+                    return expected.visit?.isByLink == true ? now.isNews(since: before) : now.texts.symmetricDifference(before.texts).count >= Readiness.newText
                 }, isLoading: { reading()?.isLoading(app, $0, isNew: expected.visit != nil) ?? true })
             if verdict != .wait { return verdict }
             (last, lastApp) = (now, app.pid)
@@ -117,19 +121,39 @@ extension Computer {
     }
 }
 
-extension Reading {
-    package func texts(inPage: Bool) -> Set<String> {
-        let nodes = tree.nodes, area = nodes.first?.frame ?? .infinite
-        let shown = nodes.indices.filter { area.intersects(nodes[$0].frame) && (!inPage || tree.isWeb($0)) }
-        return Set(shown.flatMap { nodes[$0].words })
+package struct Sights: Sendable {
+    package let texts: Set<String>
+    private let controlsAround: Int, isAsking: Bool
+
+    package init(_ tree: ScreenTree, isBrowser: Bool) {
+        let nodes = tree.nodes, area = nodes.first?.frame ?? .infinite, inside = isBrowser ? nodes.indices.filter(tree.isWeb) : Array(nodes.indices)
+        texts = Set(inside.filter { area.intersects(nodes[$0].frame) }.flatMap { nodes[$0].words })
+        controlsAround = Set(nodes.indices).subtracting(inside).count(where: tree.isControl)
+        isAsking = nodes.dropFirst().contains(where: \.isDialog)
     }
 
+    func isFilled(since before: Sights?, after hope: Readiness.Hope) -> Bool {
+        isAsking || hope == .maybe && texts.count >= max(1, min(before?.texts.count ?? .max, Readiness.newText))
+    }
+
+    func isNews(since before: Sights) -> Bool { texts != before.texts || controlsAround > before.controlsAround }
+}
+
+extension Reading {
     func isLoading(_ app: App, _ sight: Readiness.Sight, isNew: Bool) -> Bool {
         let nodes = tree.nodes, page = nodes.firstIndex { $0.role == "AXWebArea" }.map { elements[$0] }
         if let page, page.bool("AXLoaded") == false || page.bool("AXElementBusy") == true { return true }
         if isNew, sight.isBlank, !nodes.indices.contains(where: { nodes[$0].role != "AXWebArea" && !nodes[$0].words.isEmpty && tree.isWeb($0) }) { return true }
-        return sight.hasChanged && app.isBrowser && page == nil || sight.isBlank && nodes.contains { ["AXProgressIndicator", "AXBusyIndicator"].contains($0.role) }
+        return sight.hasChanged && tree.isWithoutItsPage(isBrowser: app.isBrowser) || sight.isBlank && nodes.contains { ["AXProgressIndicator", "AXBusyIndicator"].contains($0.role) }
     }
+}
+
+extension ScreenTree {
+    func isWithoutItsPage(isBrowser: Bool) -> Bool { isBrowser && !hasPage && !nodes.contains(where: \.isDialog) }
+}
+
+extension AXElement {
+    var link: URL? { sequence(first: self, next: \.parent).prefix(3).first { $0.role == "AXLink" }?.value(kAXURLAttribute) as? URL }
 }
 
 extension ScreenTree.Node {

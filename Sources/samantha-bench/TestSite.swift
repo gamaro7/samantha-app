@@ -72,10 +72,17 @@ final class TestSite: Sendable {
         case "long": send(Self.long(isBox: false), on: connection)
         case "box": send(Self.long(isBox: true), on: connection)
         case "zoom": send("<!doctype html><title>Zoom</title><p id=at></p><script>const full=innerWidth,show=()=>at.textContent='Zoomed to '+Math.round(full/innerWidth*100);onresize=show;show()</script>", on: connection)
+        case "link": send(Self.link(to: "/late/\(path.split(separator: "/").last ?? "")"), on: connection)
+        case "download": send(Self.link(to: "/file"), on: connection)
+        case "count": send(Self.link(to: "/late", "onclick='event.preventDefault();number.textContent++'"), on: connection)
         case "late": DispatchQueue.global().asyncAfter(deadline: .now() + 6) { self.send(page, on: connection) }
         case "file": send("a file", as: "application/octet-stream\r\nContent-Disposition: attachment; filename=samantha-test.bin", on: connection)
         default: send(page, on: connection)
         }
+    }
+
+    private static func link(to address: String, _ extra: String = "") -> String {
+        "<!doctype html><title>Links</title><h1>Reports</h1><p><a href='\(address)' \(extra)>Read the report</a> <b id=number>1</b>"
     }
 
     private static func long(isBox: Bool) -> String {

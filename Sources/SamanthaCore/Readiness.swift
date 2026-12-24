@@ -5,14 +5,14 @@ public struct Readiness: Sendable {
     public struct Sight: Sendable {
         let at: Double, fromBefore: Double, fromLast: Double, flatness: Double, isOnItsWay: Bool
         public fileprivate(set) var hasChanged = false
-        public var isBlank: Bool { hasChanged && flatness >= 0.9 }
+        public var isBlank: Bool { hasChanged && flatness >= Readiness.blank }
 
         public init(at: Double, fromBefore: Double, fromLast: Double, flatness: Double, isOnItsWay: Bool = false) {
             (self.at, self.fromBefore, self.fromLast, self.flatness, self.isOnItsWay) = (at, fromBefore, fromLast, flatness, isOnItsWay)
         }
     }
 
-    public static let newText = 5
+    public static let newText = 5, blank = 0.9
     private static let limit = 10_000.0, patience = 3_000.0
 
     private let hope: Hope
@@ -22,8 +22,9 @@ public struct Readiness: Sendable {
 
     public mutating func judge(_ now: Sight, hasNewText: () -> Bool, isLoading: (Sight) -> Bool) -> Verdict {
         var sight = now
-        sight.hasChanged = !sight.isOnItsWay && sight.fromBefore >= (hope == .sure ? 0.04 : 0.015)
-        if sight.isOnItsWay || sight.fromLast > 0.02 { movedAt = sight.at }
+        let isAwaited = sight.isOnItsWay && (hope == .sure || sight.at < Self.limit && !hasNewText())
+        sight.hasChanged = !isAwaited && sight.fromBefore >= (hope == .sure ? 0.04 : 0.015)
+        if isAwaited || sight.fromLast > 0.02 { movedAt = sight.at }
         let still = sight.at - movedAt, settled = hope == .sure ? 500.0 : 300
         guard sight.hasChanged else {
             if hope == .maybe { return still < 250 || sight.at < Self.patience && isLoading(sight) ? .wait : .ready }

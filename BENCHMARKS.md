@@ -132,7 +132,17 @@ Every YouTube time and the volume land. Three of the four moments found by what 
 
 ### Knowing when results are ready
 
-2026-12-21. After a search, an address, Return, a click or a press, she watches the window before her next look: whether it changed, whether the change is more than one flat shade, whether it still moves, whether its words are new, and whether the page says it is loading. She goes on once it has settled, and otherwise tells the AI that nothing changed, that the window is still empty or that it is still loading. No rule names an app or a site.
+2026-12-21. After a search, an address, Return, a click or a press, she watches the window before her next look: whether it changed, whether the change is more than one flat shade, whether it still moves, whether its words are new, and whether the page says it is loading. She goes on once it has settled. After a search, an address or Return in a search field she otherwise tells the AI that nothing changed, that the window is still empty or that it is still loading. After a click or a press she says nothing when nothing changed, as many of them change nothing. No rule names an app or a site.
+
+2026-12-24. After pressing a link that leads to another page, she waits until the page's address changes, or something else on the page or a new button around it shows that the link did something else, for 10 seconds at most. Measured with `tabs --only link` in Safari, Chrome and Firefox on macOS 26.6.2 in a virtual Mac:
+
+| The link leads to | Before | Now |
+|---|---|---|
+| A page that takes 6 seconds | She went on after 0.5 to 1.0 s, on the old page, in all three | On the new page after 6.5 to 7.1 s, 12 of 12 |
+| Nothing but a new number on the page | 0.5 s | 0.4 to 0.8 s, 12 of 12 |
+| A download | 0.5 to 1.4 s. In Safari, which asks first, 10 s, and the AI was told the connection may be slow | 0.6 to 0.9 s, 3 of 3 |
+
+Two limits. A second download in Chrome while the list of the first is still open looks like nothing happened, so she waits the 10 seconds. The first page of a Firefox that has just started comes in pieces, so she goes on early there, as before.
 
 37 recordings of one search each, replayed with every way of waiting: 10 apps (System Settings, Dictionary, App Store, Maps, Podcasts, Finder, Font Book, Activity Monitor, Weather and Shortcuts) and 17 sites in Chrome, Brave, Firefox and Safari. Five of these ran again on a slow connection, one on a connection that hangs, and four with every core busy.
 
@@ -660,7 +670,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `gliding [--app "Safari,TextEdit"]`: every way of scrolling at a pace, in 11 apps by default | Accessibility, Screen Recording, those apps, with Firefox closed |
 | `probe [--app NAME] [--dump [--find WORDS] [--type TEXT]] [--search]` | Accessibility, the seven apps |
 | `hits [--app NAME] [--count 60]` | Accessibility, that app open |
-| `tabs [--app "Firefox,Safari"] [--count 3] [--only tabs]` or `tabs --only hanging`, or `tabs --only zoom` | Accessibility, Screen Recording and those browsers. The pages come from a small site in the test app |
+| `tabs [--app "Firefox,Safari"] [--count 3] [--only tabs]` or `tabs --only hanging`, `tabs --only link` or `tabs --only zoom` | Accessibility, Screen Recording and those browsers. The pages come from a small site in the test app |
 | `searching --record FILE [--live] [--only words] [--seconds 10] [--proxy PORT] [--hangs] [--tag WORDS]` | Accessibility, Screen Recording, the internet, nobody at the mouse |
 | `searching --replay FILE,FILE` | |
 | `requests [--show all]` | Your own history on this Mac |

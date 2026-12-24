@@ -691,6 +691,61 @@ extension Slider.Landing {
         #expect(stage(old.absoluteString, "piano music", from: old, to: nil) == .unknown, "Words to search for are no address")
     }
 
+    @Test func aPressedLinksPageIsOnItsWayUntilTheTabShowsAnotherOne() {
+        let old = URL(string: "https://example.org/list?page=1")!
+        func visit(_ link: String) -> Visit? { Visit(link: URL(string: link)!, from: old) }
+        for link in ["https://example.org/list?page=2", "https://example.org/", "http://localhost:8080/a", "https://example.net/a#b"] {
+            for bar in [old.absoluteString, link, nil] {
+                #expect(visit(link)?.stage(page: old, bar: bar) == .onItsWay, "\(link)")
+                #expect(visit(link)?.stage(page: nil, bar: bar) == .onItsWay, "Its new tab is still empty")
+                #expect(visit(link)?.stage(page: URL(string: "https://example.com/sign-in"), bar: bar) == .there, "The site sent her on")
+            }
+        }
+        for link in ["https://example.org/list?page=1#top", "https://example.org/list?page=1", "mailto:amy@example.org", "javascript:void(0)"] { #expect(visit(link) == nil, "\(link)") }
+        #expect(Visit(link: URL(string: "https://example.org/")!, from: nil) == nil, "Not in a page")
+    }
+
+    @Test func aBrowserThatAsksSomethingIsNotLoading() {
+        var tree = ScreenTree()
+        let window = tree.add(ScreenTree.Node("AXWindow"))
+        #expect(tree.isWithoutItsPage(isBrowser: true) && !tree.isWithoutItsPage(isBrowser: false))
+        tree.add(ScreenTree.Node("AXGroup", subrole: "AXDialog", title: "Do you want to allow downloads?"), to: window)
+        #expect(!tree.isWithoutItsPage(isBrowser: true))
+    }
+
+    @Test func aWindowThatKeptItsWordsIsNotEmptyAfterAPress() {
+        func isFilled(_ words: Int, before: Int?, after hope: Readiness.Hope = .maybe, asks: Bool = false) -> Bool {
+            func sights(_ words: Int, asks: Bool = false) -> Sights {
+                var tree = ScreenTree()
+                let window = tree.add(ScreenTree.Node("AXWindow"))
+                for word in 0..<words { tree.add(ScreenTree.Node("AXStaticText", value: "\(word)"), to: window) }
+                if asks { tree.add(ScreenTree.Node("AXSheet"), to: window) }
+                return Sights(tree, isBrowser: false)
+            }
+            return sights(words, asks: asks).isFilled(since: before.map { sights($0) }, after: hope)
+        }
+        #expect(isFilled(40, before: 40) && isFilled(5, before: 40) && isFilled(3, before: 3) && isFilled(5, before: nil))
+        #expect(!isFilled(1, before: 40) && !isFilled(0, before: 3) && !isFilled(4, before: nil))
+        #expect(!isFilled(40, before: 40, after: .sure), "The old page's words don't tell whether the new one has come")
+        #expect(isFilled(0, before: 40, asks: true) && isFilled(0, before: 40, after: .sure, asks: true))
+    }
+
+    @Test func aNewControlOutsideThePageIsNews() {
+        func news(_ change: (inout ScreenTree, _ window: Int, _ page: Int) -> Void) -> Bool {
+            var before = ScreenTree()
+            let window = before.add(ScreenTree.Node("AXWindow")), page = before.add(ScreenTree.Node("AXWebArea"), to: window)
+            before.add(ScreenTree.Node("AXButton", title: "Reload"), to: window)
+            before.add(ScreenTree.Node("AXStaticText", value: "1"), to: page)
+            var now = before
+            change(&now, window, page)
+            return Sights(now, isBrowser: true).isNews(since: Sights(before, isBrowser: true))
+        }
+        #expect(!news { _, _, _ in })
+        #expect(!news { tree, window, _ in tree.add(ScreenTree.Node("AXStaticText", value: "http://example.org/a"), to: window) }, "The address the pointer is on")
+        #expect(news { tree, window, _ in tree.add(ScreenTree.Node("AXButton", title: "Downloads"), to: window) })
+        #expect(news { tree, _, page in tree.add(ScreenTree.Node("AXStaticText", value: "2"), to: page) })
+    }
+
     @Test func onlyTheBrowsersOwnBoxIsItsAddressBar() {
         func aim(isBrowser: Bool, _ target: ActionContext.Target?, focus: ActionContext.Target? = nil) -> Computer.Aim {
             let app = App(pid: 1, name: "Any", bundle: "any", isBrowser: isBrowser, engine: nil)

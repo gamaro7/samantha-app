@@ -14,6 +14,7 @@ enum TabBench {
                 do {
                     if ["", "tabs"].contains(only) { try await check(browser, site.address, options.int("count", 3)) }
                     if ["", "hanging"].contains(only) { try await checkHanging(browser, site) }
+                    if ["", "link"].contains(only) { try await checkLink(browser, site.address, options.int("count", 3)) }
                     if ["", "zoom"].contains(only) { try await checkZoom(browser, site.address) }
                 } catch { report(name, false, "\(error)") }
                 try await browser.close()
@@ -42,6 +43,33 @@ enum TabBench {
             last = now
         }
         report("\(browser.name), zoom", isRight, steps.joined(separator: ", ") + " percent")
+    }
+
+    private static func checkLink(_ browser: TestBrowser, _ site: String, _ runs: Int) async throws {
+        let computer = Computer()
+        _ = await computer.perform([.open("\(site)/link/first")], for: UserRequest("Open \(site)/link/first in \(browser.name)"))
+        _ = await computer.settle()
+        try await computer.look()
+        for (kind, what, limit, runs) in [
+            ("link", "a page that takes 6 seconds", 9_000, runs), ("count", "nothing but a new number", 3_000, runs), ("download", "a download", 3_000, 1),
+        ] {
+            for _ in 0..<runs {
+                let name = UUID().uuidString.prefix(6), request = UserRequest("Open \(site)/\(kind)/\(name) in \(browser.name) and read the report")
+                _ = await computer.perform([.open("\(site)/\(kind)/\(name)")], for: request)
+                _ = await computer.settle()
+                try await computer.look()
+                let search = await computer.perform([.find("read the report")], for: request)
+                guard case .text(let found) = search, let number = found.firstMatch(of: /#(\d+)/).flatMap({ Int($0.1) }) else {
+                    throw BenchError("the link isn't found: \(EndToEnd.describe(search))")
+                }
+                let start = ContinuousClock.now, outcome = await computer.perform([.press(control: number, .left)], for: request)
+                guard case .done = outcome else { throw BenchError("the link: \(EndToEnd.describe(outcome))") }
+                let told = await computer.settle(), took = Int(start.millisecondsToNow), isRight = kind != "link" || browser.isShowing("This is /late/\(name)")
+                report(
+                    "\(browser.name), a link to \(what)", isRight && told == nil && took < limit,
+                    "she went on after \(took) ms\(isRight ? "" : ", still on the old page")\(told.map { ". She was told: \($0)" } ?? "")")
+            }
+        }
     }
 
     private static func checkHanging(_ browser: TestBrowser, _ site: TestSite) async throws {

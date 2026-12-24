@@ -134,7 +134,7 @@ enum SearchRecorder {
         if page == nil { await Computer.wake(app.processIdentifier) }
         let loaded = page?.bool("AXLoaded"), busy = page?.bool("AXElementBusy")
         return Words(
-            at: at, took: start.millisecondsToNow - at, seen: reading.texts(inPage: isPage),
+            at: at, took: start.millisecondsToNow - at, seen: Sights(reading.tree, isBrowser: isPage).texts,
             bars: shown.count { ["AXProgressIndicator", "AXBusyIndicator"].contains($0.role) }, isLoading: page == nil ? nil : loaded == false || busy == true)
     }
 }
