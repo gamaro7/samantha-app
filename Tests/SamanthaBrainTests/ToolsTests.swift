@@ -44,6 +44,7 @@ import Testing
         ("look", "", "look"),
         ("history", #"{"from": "2026-03-02", "to": "2026-03-04T18:30", "search": "Amy"}"#, #"history 2026-03-02 2026-03-04T18:30 "Amy""#),
         ("history", #"{"from": "2026-03-02", "to": "2026-03-02"}"#, "history 2026-03-02 2026-03-02"),
+        ("until", #"{"time": "2026-03-02T18:00"}"#, "until 2026-03-02T18:00"),
     ])
     func callsBecomeActions(name: String, arguments: String, line: String) throws {
         #expect(try Tools.action(.init(name: name, arguments: arguments)).get().line == line)
@@ -55,6 +56,7 @@ import Testing
         ("history", #"{"from": "2026-03-02"}"#, #"history {"from":"2026-03-02"}"#, "history needs from"),
         ("history", #"{"from": "2026-03-04", "to": "2026-03-02"}"#, #"history {"from":"2026-03-04","to":"2026-03-02"}"#, "to: End"),
         ("history", #"{"from": "yesterday", "to": "today"}"#, #"history {"from":"yesterday","to":"today"}"#, "like 2026-03-02"),
+        ("until", #"{"time": "midnight"}"#, #"until {"time":"midnight"}"#, "Like 2026-03-02T18:00"),
         ("wait", #"{"milliseconds": 60000}"#, #"wait {"milliseconds":60000}"#, "Up to 10000"),
         ("slide", #"{"control": 12, "percent": 140}"#, #"slide {"control":12,"percent":140}"#, "percent: 0 to 100, up to one decimal, like 61.4"),
         ("slide", #"{"percent": 40}"#, #"slide {"percent":40}"#, "slide needs control"),

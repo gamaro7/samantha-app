@@ -871,6 +871,14 @@ private struct Stage {
         await stage.state(.listening)
     }
 
+    @Test func theAppWorksOutHowLongItIs() async throws {
+        let tomorrow = try #require(Calendar.current.date(byAdding: .day, value: 1, to: .now)), day = LocalTime.short(tomorrow).prefix(10)
+        let stage = Stage(["until \(day)", #"say "Tomorrow.""#])
+        await stage.session.typed("How long until then?")
+        await stage.until("the answer") { await stage.mouth.sentences == ["Tomorrow."] }
+        #expect(await stage.script.asked[1].text.contains("until \(day): 1 day from now"))
+    }
+
     @Test(arguments: [true, false])
     func whatSheLearnedComesWithTheRequestAndSheLearnsMore(learns: Bool) async throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "samantha lessons \(UUID().uuidString)", directoryHint: .isDirectory)

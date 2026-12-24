@@ -121,6 +121,9 @@ public enum CommandParser {
                 search = words
             }
             return .success(.history(from: from, to: to, search: search))
+        case "until":
+            guard rest.count == 1, let time = word(rest[0]), LocalTime.until(time) != nil else { return refuse("use: until 2026-03-02T18:00, or until 2026-03-02 for a day") }
+            return .success(.until(time))
         case "learn": return give(two(rest, filled, filled).map { .learn(when: $0, how: $1) }, "use: learn \"what the user says\" \"what to do\"")
         case "find": return give(one(rest, filled).map(Action.find), "use: find \"words\"")
         case "goal": return give(two(rest, filled, text).map { .goal($0, left: $1) }, "use: goal \"what the user wants\" \"what is left\"")

@@ -42,6 +42,7 @@ import Testing
         (#"find "message input""#, .find("message input")),
         (#"goal "Send Amy the report" "press Send""#, .goal("Send Amy the report", left: "press Send")),
         (#"goal "Send Amy the report" """#, .goal("Send Amy the report", left: "")),
+        ("until 2026-03-02T18:00", .until("2026-03-02T18:00")), ("until 2026-03-02", .until("2026-03-02")),
         ("history 2026-03-02 2026-03-02", .history(from: "2026-03-02", to: "2026-03-02", search: "")),
         (#"history 2026-03-01T22:00 2026-03-02T07:30 "Amy""#, .history(from: "2026-03-01T22:00", to: "2026-03-02T07:30", search: "Amy")),
     ])
@@ -58,7 +59,7 @@ import Testing
         #"menu "File""#, #"menu "File > ""#, #"window "Notes" top"#, "wait 0", "wait 60000", "wait 1.5",
         #"write "Cursor""#, #"write "Cursor" "go" now"#, #"write "Cursor" "" send"#, #"say """#, "look now",
         "circle 5 6 0", "```", "# heading", #"say "a" say "b""#, "rm -rf /", #"run """#,
-        "history", "history 2026-03-02", "history yesterday today", "history 2026-03-03 2026-03-02", "history 2026-02-30 2026-03-02",
+        "until", "until midnight", "until 2026-03-02T18:00 2026-03-03", "until 2026-02-30", "history", "history 2026-03-02", "history yesterday today", "history 2026-03-03 2026-03-02", "history 2026-02-30 2026-03-02",
         "history 2026-03-02T24:00 2026-03-03", #"history "2026-03-02" "2026-03-02""#, "history 2026-03-02 2026-03-02 Amy",
         "slide #12 to 101%", "slide #12 to 61", "slide #12 61%", "slide 12 to 61%", "slide #12 to -5%", "slide #12 to 61.45%", "slide #12 to 100.1%", "slide #12 to .5%",
         "slide #12 to 61.%", "slide #12 to 1000%", "slide #12 to 61% now",
@@ -91,6 +92,28 @@ import Testing
     @Test func nowIsWrittenTheSameWayItIsRead() {
         #expect(LocalTime.now(date(5, 10, 4), calendar: calendar) == "Thursday 2026-03-05 10:04")
         #expect(LocalTime.short(date(5, 22, 9), calendar: calendar) == "2026-03-05 22:09")
+    }
+
+    @Test func theTimeApartIsWorkedOutInDaysHoursAndMinutes() {
+        #expect(LocalTime.apart(date(5, 8), date(5, 17, 50), calendar: calendar) == "9 hours 50 minutes")
+        #expect(LocalTime.apart(date(5, 9), date(3, 8), calendar: calendar) == "2 days 1 hour")
+        #expect(LocalTime.apart(date(5, 8), date(5, 8), calendar: calendar) == "less than a minute")
+    }
+
+    @Test func howLongUntilOrSinceATime() {
+        let now = date(5, 21, 40).addingTimeInterval(35)
+        func until(_ text: String) -> String? { LocalTime.until(text, now: now, calendar: calendar) }
+        #expect(until("2026-03-06T00:00") == "2 hours 20 minutes from now")
+        #expect(until("2026-03-05T20:39") == "1 hour 1 minute ago")
+        #expect(until("2026-03-05 21:40") == "now")
+        #expect(until("2026-03-05") == "today")
+        #expect(until("2026-03-06") == "1 day from now")
+        #expect(until("2026-02-05") == "28 days ago")
+        #expect(until("2026-04-17T00:00") == "43 days from now")
+        #expect(until("2026-03-03T00:00") == "2 days ago")
+        #expect(until("2026-03-05T00:00") == "21 hours 40 minutes ago")
+        #expect(until("2026-03-07T18:00") == "1 day 20 hours 20 minutes from now")
+        #expect(until("midnight") == nil)
     }
 }
 

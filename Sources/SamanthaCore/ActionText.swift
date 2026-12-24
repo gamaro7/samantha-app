@@ -42,6 +42,7 @@ extension Action {
         case .clear: "clear"
         case .run(let command): "run \(quote(command))"
         case .history(let from, let to, let search): "history \(from) \(to)" + (search.isEmpty ? "" : " \(quote(search))")
+        case .until(let time): "until \(time)"
         case .learn(let when, let how): "learn \(quote(when)) \(quote(how))"
         case .find(let words): "find \(quote(words))"
         case .goal(let goal, let left): "goal \(quote(goal)) \(quote(left))"
@@ -92,7 +93,7 @@ extension Action {
     public func did(on screen: Snapshot?) -> String {
         let past = words(on: screen).past
         switch self {
-        case .open, .settings, .window, .write, .run, .wait, .look, .history, .learn, .say, .ask, .done, .ignore, .resume, .clear, .circle, .arrow: return past
+        case .open, .settings, .window, .write, .run, .wait, .look, .history, .until, .learn, .say, .ask, .done, .ignore, .resume, .clear, .circle, .arrow: return past
         default: return screen.map { $0.app.isEmpty ? past : "\(past) in \($0.app)" } ?? past
         }
     }
@@ -136,6 +137,7 @@ extension Action {
         case .arrow: both("Drawing an arrow", "Drew an arrow")
         case .clear: both("Clearing the marks", "Cleared the marks")
         case .history: both("Looking back", "Looked back")
+        case .until: both("Working out the time", "Worked out the time")
         case .learn(let when, _): both("Learning", "Learned", "“\(when.cut(to: 40))”")
         case .say, .ask, .done, .ignore, .resume: both("Working on it", "Worked on it")
         }

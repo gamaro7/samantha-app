@@ -1134,6 +1134,9 @@ public actor Session {
             case .history(let from, let to, let search):
                 note(action.line, await lookUp(from, to, search))
                 return .again(isLookAsked: false)
+            case .until(let time):
+                note(action.line, LocalTime.until(time) ?? "not a time")
+                return .again(isLookAsked: false)
             case .goal(let goal, let left):
                 guard let lessons = mayKeep("\(goal) \(left)", action.line) else { return nil }
                 await lessons.keep(goal: goal, left: left)

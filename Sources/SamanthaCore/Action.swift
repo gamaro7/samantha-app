@@ -35,6 +35,7 @@ public enum Action: Equatable, Sendable {
     case clear
     case run(String)
     case history(from: String, to: String, search: String)
+    case until(String)
     case learn(when: String, how: String)
     case goal(String, left: String)
     case unlock

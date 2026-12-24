@@ -126,6 +126,8 @@ She lives in the menu bar. Her icon is white on the character's colour while she
 | Teach her | “Remember that my list is the Shopping note in Notes” |
 | Change her settings | “Turn off your chimes”, “Ask me before every action”. She changes it in her Settings, where you can see it, and says what it is now. Or ask where: “How do I use a model on this Mac?” |
 
+She knows the day and the time, and how long it is until six or since lunch.
+
 You don't need her name again until she sleeps. Talk to someone else, or leave the TV on, and she usually stays quiet, carries on, and still falls asleep. You usually don't need headphones, since macOS cancels the echo. Among other voices she hears her name when yours is the loudest.
 
 ### Her icon
