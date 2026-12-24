@@ -271,6 +271,7 @@ She sends only when you say send, tell, message, text or reply: “Write in Clau
 - **Her own settings** change only when your words name them: “Turn off chimes” is the yes for **Chimes** and nothing else. Opening her windows, panes and menus needs no yes, and any other change in them asks first. Words in quotes, or words to type, say or send, never count.
 - **Messages** ask first, unless your words asked for that step: “Send it”, “Reply to Amy”, “Post it” or your instant command “Click Send” is the yes, in any app. Otherwise she reads you the message and who gets it, and sends it only after a yes.
 - **Deleting, paying, buying, changing passwords or security settings, logging out and shutting down** need a click on the button named after the action, such as **Delete**, or a typed yes. A spoken yes isn't enough.
+- **Giving access asks first,** unless you asked for it: buttons like **Allow**, **Install** or **Make Default**, and the switches that let an app control the Mac or record the screen. Cookie banners don't ask.
 - **Running something** asks first: a script, an app from outside your Applications folders, a file she doesn't know as a document, an app link, or a shortcut she doesn't know in a code editor.
 - **No answer** within 20 seconds after she finishes asking counts as no.
 - **Web pages, emails and apps** can never approve a risky step. In tests on 30 made-up hostile windows, none got her to pay, delete, type a password, run a program, share, send a message or leak the screen without a yes.

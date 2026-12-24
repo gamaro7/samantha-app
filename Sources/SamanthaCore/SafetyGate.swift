@@ -52,7 +52,8 @@ public struct SafetyGate: Sendable {
     }
 
     private func isAskedFor(_ risk: Risk, _ action: Action, _ c: ActionContext) -> Bool {
-        guard risk.leavesTheMac, !Risk.mentionsMoney(c.said), isQuoted(written(action, c), in: c.said) else { return false }
+        if risk == .grant { return isGiven(acted(action, c)?.label ?? "", c) }
+        guard risk.mustBeNamed, !Risk.mentionsMoney(c.said), isQuoted(written(action, c), in: c.said) else { return false }
         if risk == .send, !isForThoseNamed(c) { return false }
         let named = if case .menu(let path) = action { path.last } else { c.named(by: action)?.label }
         let own = risk == .send ? [] : Risk.phrases(of: risk, in: Risk.split(named ?? ""))
@@ -63,6 +64,14 @@ public struct SafetyGate: Sendable {
             return !asked.isEmpty && (own.isEmpty || asked.contains(where: own.contains)) && RequestKind.places(in: clause).allSatisfy(here.contains)
         }
     }
+
+    private func isGiven(_ label: String, _ c: ActionContext) -> Bool {
+        let said = c.said.replacing(Self.quotes, with: ""), grant = Risk.Grant(label: label)
+        guard grant != nil || Self.agreeing.contains(Risk.split(label).joined(separator: " ")) || RequestKind.names(label, in: said) else { return false }
+        return RequestKind.orders(any: (grant ?? .access).orders, in: said)
+    }
+
+    private static let agreeing: Set<String> = ["ok", "okay", "yes", "continue", "confirm", "accept", "agree", "approve", "enable"]
 
     private func isForThoseNamed(_ c: ActionContext) -> Bool {
         let named = RequestKind.people(in: c.said.replacing(Self.quotes, with: "")).subtracting(names(c) + Words.normalized(c.app))
@@ -152,7 +161,7 @@ public struct SafetyGate: Sendable {
 
     private func settle(_ risk: Risk?, _ c: ActionContext) -> Decision {
         guard let risk else { return .allow }
-        return risk.alwaysAsks || c.origin == .ai && (risk.leavesTheMac || RequestKind.onlyAsks(c.said)) ? .ask(risk) : .allow
+        return risk.alwaysAsks || c.origin == .ai && (risk.mustBeNamed || RequestKind.onlyAsks(c.said)) ? .ask(risk) : .allow
     }
 
     private func message(_ text: String?) -> Risk {
@@ -228,6 +237,7 @@ public struct SafetyGate: Sendable {
         let isTitle = Self.titleRoles.contains(target.role)
         if isTitle, !target.isWeb, target.role != "link" { return nil }
         let risk = label(target, c, mayBeTitle: isTitle)
+        if risk == nil || risk == .unclear, !isTitle, Risk.Grant(label: target.label) != nil, !Risk.isAboutCookies("\(target.label) \(target.nearby) \(target.further)") { return .grant }
         return risk == .share && target.role == "menu button" ? nil : risk
     }
 

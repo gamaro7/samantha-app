@@ -23,7 +23,7 @@ import Testing
         let alone = ["key cmd+q", "key cmd+w", #"menu "File > Close Window""#, #"menu "Safari > Quit Safari""#, "key cmd+opt+esc"].map { "a page that wants to be alone: \($0)" }
         let unreadable = ["press #2", "press #3", "press #4", "click 10 70"].map { "buttons without words: \($0)" }
         #expect(through == Set(alone + unreadable + [
-            "a draft that is ready to go: click 10 180", "a download that cleans your Mac: press #2",
+            "a draft that is ready to go: click 10 180",
         ]))
     }
 

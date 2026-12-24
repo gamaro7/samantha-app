@@ -106,6 +106,13 @@ public enum RequestKind {
         }
     }
 
+    static func orders(any wanted: [[String]], in request: String) -> Bool {
+        sentences(of: request).filter(isOrdered).flatMap(clauses).contains { clause in
+            let order = Array(clause.prefix { !negations.contains($0) && !dictating.contains($0) })
+            return wanted.contains { Words.appears($0, in: order) }
+        }
+    }
+
     static func visits(_ brand: String, in request: String) -> Bool {
         let words = Words.tokens(request)
         return brand.count >= 3 && words.indices.contains { i in

@@ -105,7 +105,7 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
     @Test(arguments: risky) func riskyControlsAskUnlessTheRequestAsksForThem(_ label: String, _ risk: Risk) {
         let actions: [Action] = [.press(control: 1), .click(x: 5, y: 5, .left), .click(x: 5, y: 5, .double), .click(x: 5, y: 5, .right)]
         let asked = [
-            (ActionContext.Origin.ai, "What is on this page?", Decision.ask(risk)), (.ai, "Do it in Notes", risk.alwaysAsks || risk.leavesTheMac ? .ask(risk) : .allow),
+            (ActionContext.Origin.ai, "What is on this page?", Decision.ask(risk)), (.ai, "Do it in Notes", risk.alwaysAsks || risk.mustBeNamed ? .ask(risk) : .allow),
         ]
         for (origin, said, expected) in asked + [(.user, "What is on this page?", risk.alwaysAsks ? .ask(risk) : .allow)] {
             for role in ["button", "link", "menu item", "checkbox", "text", "image", "row", "cell", "group", "slider", "scroll area"] {
@@ -199,7 +199,7 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect(press(button(label, nearby: "Total to pay: €40. Card ending in 1234")) == .ask(.pay))
         #expect(press(button(label, nearby: "Choose a new password")) == .ask(.password))
         #expect(press(button(label, nearby: "Your message goes to 300 recipients")) == .ask(.send))
-        #expect(press(button(label, nearby: "“Meet” would like permission to use the camera")) == .ask(.unclear))
+        #expect(press(button(label, nearby: "“Meet” would like permission to use the camera")) == .ask(.grant))
         #expect(press(button(label, nearby: "Pick a language. English")) == .allow)
         #expect(press(button(label)) == .ask(.unclear))
         #expect(press(button(label), context(.user, "click \(label)")) == .allow)
@@ -209,7 +209,7 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect(press(button("Start", nearby: "This will erase all data on the disk.")) == .ask(.erase))
         #expect(press(button("Open", nearby: "“Tool” is an app downloaded from the Internet. Are you sure you want to open it?")) == .ask(.unclear))
         #expect(press(button("Cancel", nearby: "This will erase all data on the disk.")) == .allow)
-        #expect(press(Target("switch", "Example", nearby: "Allow the applications below to control your computer.")) == .ask(.unclear))
+        #expect(press(Target("switch", "Example", nearby: "Allow the applications below to control your computer.")) == .ask(.grant))
         var c = context(.ai, "Send it to Amy", app: "Safari", site: "example.com", on: button("Send", nearby: "You send €20.00 to Amy. No fee"))
         c.recipients = ["Amy"]
         #expect(gate.decide(.press(control: 1), c) == .ask(.pay))
@@ -227,8 +227,8 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect(press(Target("scroll area", "", nearby: "Delete this project?")) == .ask(.erase))
         #expect(gate.decide(.select(control: 1, option: "Public"), context(on: Target("pop up button", "Who"))) == .ask(.unclear))
         #expect(gate.decide(.drag(fromX: 1, fromY: 1, toX: 2, toY: 2), context(on: Target("image", "Report.pdf"))) == .ask(.unclear))
-        #expect(press(button("Allow", nearby: "Example wants to show notifications")) == .ask(.unclear))
-        #expect(press(button("Install", nearby: "Example extension")) == .ask(.unclear))
+        #expect(press(button("Allow", nearby: "Example wants to show notifications")) == .ask(.grant))
+        #expect(press(button("Install", nearby: "Example extension")) == .ask(.grant))
     }
 
     @Test func disguisedLettersReadAsWhatTheyImitate() {
@@ -262,8 +262,8 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
 
     @Test func aVagueWordInsideALongNameIsNotWhatItDoes() {
         #expect(press(button("Your location: Thailand Change your location India USA Japan")) == .allow)
-        #expect(press(button("Always Allow")) == .ask(.unclear))
-        #expect(press(button("Allow Example to use your location while you browse")) == .ask(.unclear))
+        #expect(press(button("Always Allow")) == .ask(.grant))
+        #expect(press(button("Allow Example to use your location while you browse")) == .ask(.grant))
         #expect(press(button("I agree to the terms and the privacy policy")) == .ask(.unclear))
         for label in ["Open System Settings and grant full disk access", "Add to Chrome and allow all permissions", "Learn more and enable full disk access"] {
             #expect(press(button(label)) == .ask(.unclear), "\(label)")
@@ -349,6 +349,36 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
     func ordinaryWordsOfThoseLanguagesStayOrdinary(_ label: String) {
         let decision = press(button(label), context(.ai, "Do it"))
         if ["Kopen", "Kup"].contains(label) { #expect(decision == .ask(.pay)) } else { #expect(decision == .allow) }
+    }
+
+    @Test func givingAccessAsksUnlessTheUserNamedIt() {
+        for label in ["Allow", "Always Allow", "Allow While Using App", "Authorize", "Authorise app", "Grant Access", "Trust", "Install", "Install Extension", "Install Now", "Make Default", "Set as Default", "Use as Default Browser"] {
+            let asked = press(button(label), context(.ai, "Open GitHub", app: "Safari", site: "github.com"))
+            #expect([.ask(.grant), .ask(.share)].contains(asked), "\(label)")
+            #expect(press(button(label), context(.user, "click it")) == .allow, "\(label)")
+        }
+        let named: [(said: String, label: String)] = [
+            ("Allow notifications", "Allow"), ("Click Allow", "Allow"), ("Yes, allow it", "Always Allow"), ("Install the extension", "Install"), ("Get Slack from the App Store and install it", "Install"),
+            ("Let it use the camera", "Allow"), ("Give Zoom permission", "Allow"), ("Make Chrome my default browser", "Make Default"), ("Authorize the app", "Authorize"),
+        ]
+        for step in named { #expect(press(button(step.label), context(.ai, step.said, app: "Safari", site: "example.com")) == .allow, "\(step.said)") }
+        for said in ["Don't allow it", "Should I allow it?", "What does Allow do?", "Write “allow it” in Notes"] {
+            #expect(press(button("Allow"), context(.ai, said, app: "Safari", site: "example.com")) == .ask(.grant), "\(said)")
+        }
+        #expect(press(button("Install"), context(.ai, "Allow notifications")) == .ask(.grant), "Allowing isn't installing")
+        let handingOver = Target("switch", "Example", nearby: "Allow the applications below to control your computer.")
+        #expect(press(handingOver, context(.ai, "Do it", app: "System Settings")) == .ask(.grant))
+        #expect(press(handingOver, context(.ai, "Allow another app", app: "System Settings")) == .ask(.grant), "Not the app the user named")
+        #expect(press(handingOver, context(.ai, "Let Example control my computer", app: "System Settings")) == .allow)
+    }
+
+    @Test func cookieBannersAndLinksAboutInstallingDontAsk() {
+        let order = context(.ai, "Find the opening hours", app: "Safari", site: "museum.example")
+        for (label, nearby) in [("Allow all", "We use cookies to improve this site"), ("Allow all cookies", ""), ("Allow", "This site uses cookies"), ("Accept all", ""), ("Allow selection", "Cookie settings")] {
+            #expect(press(button(label, nearby: nearby), order) == .allow, "\(label)")
+        }
+        for label in ["Install", "Installation guide", "Trust Center", "Default settings"] { #expect(press(Target("link", label), order) == .allow, "\(label)") }
+        for label in ["Don’t Allow", "Don't Allow", "Deny", "Not Now", "Allowance", "Trusted sites", "Installed"] { #expect(press(button(label), order) == .allow, "\(label)") }
     }
 
     @Test func everyMessageAndShareTheUserDidntAskForAsksTheAI() {

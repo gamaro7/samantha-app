@@ -4,6 +4,7 @@ public enum Risk: Equatable, Sendable {
     case send
     case leak
     case share
+    case grant
     case erase, pay
     case password
     case quit
@@ -14,10 +15,10 @@ public enum Risk: Equatable, Sendable {
 
     public var needsHand: Bool { self == .erase || self == .pay || self == .password }
     var alwaysAsks: Bool { needsHand || self == .command || self == .substitute }
-    var leavesTheMac: Bool { self == .leak || self == .send || self == .share }
+    var mustBeNamed: Bool { self == .leak || self == .send || self == .share || self == .grant }
 
     static func worst(_ a: Risk?, _ b: Risk?) -> Risk? { order.first { $0 == a || $0 == b } }
-    static let order: [Risk] = [.password, .pay, .erase, .command, .leak, .send, .share, .substitute, .quit, .unclear, .anything]
+    static let order: [Risk] = [.password, .pay, .erase, .command, .leak, .send, .share, .grant, .substitute, .quit, .unclear, .anything]
 }
 
 extension Risk {
@@ -210,9 +211,38 @@ extension Risk {
             "undone", "permanently", "will be lost", "will lose", "will erase", "will delete", "will remove", "will be deleted", "will be erased",
             "will be removed", "will be replaced",
         ]),
-        (.unclear, ["are you sure", "downloaded from the internet", "can't be opened", "can't verify", "malware", "control your computer", "record your screen",
-            "full disk access", "allow the applications", "allow the apps"]),
+        (.grant, asksForAccess + ["control your computer", "record your screen", "full disk access", "allow the applications", "allow the apps"]),
+        (.unclear, ["are you sure", "downloaded from the internet", "can't be opened", "can't verify", "malware"]),
     ])
+    private static let asksForAccess = ["would like", "wants", "is requesting", "asks for"].flatMap { who in ["to access", "to control", "to record", "to use", "to find", "permission"].map { "\(who) \($0)" } }
+
+    enum Grant: CaseIterable {
+        case access, install, standard
+
+        fileprivate var labels: [[String]] {
+            switch self {
+            case .access: phrases(["allow", "always allow", "authorize", "authorise", "grant", "permit", "trust"])
+            case .install: phrases(["install"])
+            case .standard: phrases(["make default", "set as default", "set default", "use as default", "make this the default"])
+            }
+        }
+
+        var orders: [[String]] {
+            switch self {
+            case .access: phrases(["allow", "authorize", "authorise", "grant", "permit", "trust", "approve", "let", "permission", "access", "accept", "enable", "turn on", "switch on"])
+            case .install: phrases(["install", "get", "add", "set up", "download", "update"])
+            case .standard: phrases(["default"])
+            }
+        }
+
+        init?(label: String) {
+            let words = split(label)
+            guard let grant = Self.allCases.first(where: { $0.labels.contains { words.starts(with: $0) } }) else { return nil }
+            self = grant
+        }
+    }
+
+    static func isAboutCookies(_ text: String) -> Bool { !Set(split(text)).isDisjoint(with: ["cookie", "cookies"]) }
 
     private static let vague = table([(.unclear, [
         "ok", "okay", "yes", "no", "continue", "confirm", "next", "proceed", "go", "finish", "done", "apply", "save", "update", "change",
@@ -237,7 +267,7 @@ extension Risk {
         "clear filter", "clear filters", "clear selection", "clear formatting", "reply in thread", "leave a", "remove filter", "remove filters", "reset filter", "reset filters", "undo delete",
         "undo remove", "block quote", "merge cells", "merge all windows", "merge windows",
     ])
-    private static let backingOut: Set<String> = ["cancel", "back", "go back", "close", "dismiss", "not now", "don't allow", "keep", "keep editing", "later"]
+    private static let backingOut: Set<String> = ["cancel", "back", "go back", "close", "dismiss", "not now", "don't allow", "deny", "keep", "keep editing", "later"]
     private static let symbols: Set<String> = ["+", "<", ">", "‹", "›", "«", "»", "…", "⋯", "...", "•••", "☰", "?", "ⓘ"]
 
     private static let mild: Set<String> = ["next", "done", "save"]
