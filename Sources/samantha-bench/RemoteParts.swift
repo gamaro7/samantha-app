@@ -142,6 +142,13 @@ final class ChromePhone: @unchecked Sendable {
         throw BenchError("Chrome closed")
     }
 
+    func reload(running script: String) async throws {
+        _ = try await command("Page.enable", [:])
+        _ = try await command("Page.addScriptToEvaluateOnNewDocument", ["source": script + "\nwindow.isPrepared = true"])
+        _ = try await command("Page.reload", [:])
+        try await when("window.isPrepared && document.readyState === 'complete'")
+    }
+
     func addPasskeys() async throws {
         _ = try await command("WebAuthn.enable", [:])
         _ = try await command("WebAuthn.addVirtualAuthenticator", ["options": ["protocol": "ctap2", "ctap2Version": "ctap2_1", "transport": "internal", "hasResidentKey": true, "hasUserVerification": true, "isUserVerified": true, "automaticPresenceSimulation": true, "hasPrf": true]])

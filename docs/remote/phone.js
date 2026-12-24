@@ -1,10 +1,10 @@
 (() => {
-  const SALT = new TextEncoder().encode('samantha link'), PICTURE = 1, VOICE = 2, ASKING = 30000, AWAY = 55000, KEPT = 200
+  const SALT = new TextEncoder().encode('samantha link'), PICTURE = 1, VOICE = 2, ASKING = 30000, AWAY = 55000, KEPT = 200, STUCK = 700
   const [app, gate, guide] = ['app', 'gate', 'guide'].map(id => document.getElementById(id))
   const url = bytes => Link.base64(new Uint8Array(bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
   const html = text => esc(String(text ?? ''))
   const state = {mac: 'your Mac', signals: null, channel: null, passkey: null, picture: null, screen: false, settings: [], phones: [], pane: null, mic: null, clock: null, ending: null, key: null, visit: null, reaching: null, look: ['speaking', '', '']}
-  const voice = {context: null, playhead: 0, round: 0, decoding: Promise.resolve(), playing: new Set(), held: false}
+  const voice = {context: null, isStuck: false, playhead: 0, round: 0, decoding: Promise.resolve(), playing: new Map(), held: false, isOn: localStorage.getItem('voice') !== 'off'}
   const PANES = {General: 'gear', Profiles: 'people', Voice: 'wave', AI: 'spark', Control: 'cursor', Remote: 'phone', Learned: 'bulb', Permissions: 'lockshield', Privacy: 'hand'}
   const SECONDS_FROM_1970_TO_2001 = 978307200, WAITING = 20000
 
@@ -311,13 +311,19 @@
     app.innerHTML = `<div class="ptop"><button class="b" id="gear">Settings</button><b>${html(state.mac)}</b><button class="b" id="out">Sign Out</button></div>
       <div class="pill"><div class="top"><canvas data-l="speaking" aria-hidden="true"></canvas><div class="txt" id="said">I’m here.</div></div></div>
       <div class="chat" id="chat"></div><div id="asked"></div>
-      <div class="tools"><button class="b" id="screen" aria-pressed="${state.screen}">Screen</button><button class="b" id="stop">Stop</button><button class="b" id="skip">Skip</button></div>
+      <div class="tools"><button class="b" id="voice" aria-pressed="${voice.isOn}">Voice</button><button class="b" id="screen" aria-pressed="${state.screen}">Screen</button><button class="b" id="stop">Stop</button><button class="b" id="skip">Skip</button></div>
       <form class="ask" id="ask"><input id="words" autocomplete="off" enterkeyhint="send" aria-label="Ask" placeholder="Ask"><div class="rec" id="rec" hidden><span><i>●</i> Recording</span><span id="clock">0:00</span></div><button type="button" class="micb" id="mic" aria-label="Talk" aria-pressed="false"${navigator.mediaDevices ? '' : ' hidden'}>${ic('mic')}</button><button class="b go" id="sendit" hidden>Send</button></form>
       <div class="layer" id="layer" hidden></div>`
     listen({
       gear: () => settings(''),
       out: () => send({type: 'signOut'}),
       mic: () => talking(!state.mic),
+      voice: event => {
+        voice.isOn = !voice.isOn
+        localStorage.setItem('voice', voice.isOn ? 'on' : 'off')
+        event.currentTarget.setAttribute('aria-pressed', voice.isOn)
+        if (!voice.isOn) skipSound()
+      },
       screen: event => { state.screen = !state.screen; event.currentTarget.setAttribute('aria-pressed', state.screen); send({type: 'screen', on: state.screen}) },
       stop: () => send({type: 'stop'}),
       skip: () => send({type: 'skip'}),
@@ -449,9 +455,11 @@
     if (on) {
       if (!state.channel) return
       finishTalking()
+      soundFor('play-and-record')
       try {
         state.mic = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true}})
       } catch {
+        soundFor('playback')
         return say('step', 'This page isn’t allowed to use the microphone.')
       }
       await state.channel?.speak(state.mic.getAudioTracks()[0])
@@ -500,29 +508,62 @@
     hold(false)
   }
 
+  function soundFor(use) { if (navigator.audioSession) navigator.audioSession.type = use }
+
+  const standsStill = () => !voice.held && voice.context.state !== 'running'
+
   function wake() {
+    if (!voice.context) soundFor('playback')
     voice.context ??= new AudioContext()
-    if (!voice.held) voice.context.resume()
+    if (!standsStill()) return voice.isStuck = false
+    if (voice.isStuck) startAgain()
+    voice.context.resume().catch(() => {})
+  }
+
+  function startAgain() {
+    const unheard = [...voice.playing.values()]
+    voice.context.close().catch(() => {})
+    voice.playing.clear()
+    Object.assign(voice, {context: new AudioContext(), isStuck: false, playhead: 0})
+    for (const {id, sound} of unheard) sing(id, sound)
+  }
+
+  function sing(id, sound) {
+    const source = voice.context.createBufferSource()
+    source.buffer = sound
+    source.connect(voice.context.destination)
+    source.onended = () => { if (voice.playing.delete(source)) send({type: 'played', id}) }
+    voice.playhead = Math.max(voice.playhead, voice.context.currentTime)
+    source.start(voice.playhead)
+    voice.playhead += sound.duration
+    voice.playing.set(source, {id, sound})
   }
 
   function play(bytes) {
     const id = String(new DataView(bytes.buffer, bytes.byteOffset).getUint32(0)), round = voice.round
     voice.decoding = voice.decoding.then(async () => {
+      if (!voice.isOn) return send({type: 'played', id})
       if (!voice.context) throw new Error('the page wasn’t tapped yet, so it may not play sound')
       const sound = await voice.context.decodeAudioData(bytes.slice(4).buffer)
       if (round !== voice.round) return
-      const source = voice.context.createBufferSource()
-      source.buffer = sound
-      source.connect(voice.context.destination)
-      source.onended = () => { voice.playing.delete(source); send({type: 'played', id}) }
-      voice.playhead = Math.max(voice.playhead, voice.context.currentTime)
-      source.start(voice.playhead)
-      voice.playhead += sound.duration
-      voice.playing.add(source)
+      if (!voice.isOn) return send({type: 'played', id})
+      sing(id, sound)
+      if (standsStill()) retry(round)
     }).catch(error => {
       say('step', `This browser couldn’t play part of her voice: ${error.message}`)
       send({type: 'played', id})
     })
+  }
+
+  async function retry(round) {
+    const isSilent = () => !voice.isStuck && round === voice.round && voice.playing.size && standsStill()
+    await Link.pause(STUCK)
+    if (!isSilent()) return
+    voice.context.resume().catch(() => {})
+    await Link.pause(STUCK)
+    if (!isSilent()) return
+    voice.isStuck = true
+    say('step', 'Tap anywhere to hear her.')
   }
 
   function hold(on) {
@@ -533,14 +574,23 @@
 
   function hush() {
     voice.round += 1
-    for (const source of voice.playing) { source.onended = null; source.stop() }
+    endSound()
+  }
+
+  function skipSound() { for (const {id} of endSound()) send({type: 'played', id}) }
+
+  function endSound() {
+    const unheard = [...voice.playing.values()]
+    for (const source of voice.playing.keys()) { source.onended = null; source.stop() }
     voice.playing.clear()
     voice.playhead = 0
+    return unheard
   }
 
   function silence(tracks) {
     state.channel?.speak(null)
     tracks.forEach(track => track.stop())
+    if (tracks.length) soundFor('playback')
   }
 
   function ready(isReady) {

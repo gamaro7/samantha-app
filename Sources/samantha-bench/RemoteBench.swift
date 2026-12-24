@@ -33,7 +33,7 @@ enum RemoteBench {
         let built = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent().appending(path: "samantha-remote")
         let isFree = options.string("sandbox", "") == "none"
         let helperFile = try isFree ? built : sandboxed(built, with: repo.appending(path: "Support/Remote.entitlements"), in: folder)
-        if options.string("page", "") == "true" { return try await page(helperFile, script: script, folder: folder, repo: repo, runs: options.int("runs", 3), drops: options.int("drops", 1), shots: options.string("shots", "")) }
+        if options.string("page", "") == "true" { return try await page(helperFile, script: script, folder: folder, repo: repo, runs: options.int("runs", 3), drops: options.int("drops", 1), isStrict: options.string("strict", "") == "true", shots: options.string("shots", "")) }
         let freezes = options.string("frozen", "").split(separator: ",").compactMap { Int($0) }
         if !freezes.isEmpty { return try await frozen(helperFile, script: script, folder: folder, repo: repo, for: freezes) }
         if options.string("strict", "") == "true" {
@@ -84,7 +84,7 @@ enum RemoteBench {
     }
 
     @MainActor
-    private static func page(_ helperFile: URL, script: String, folder: URL, repo: URL, runs: Int, drops: Int, shots: String) async throws {
+    private static func page(_ helperFile: URL, script: String, folder: URL, repo: URL, runs: Int, drops: Int, isStrict: Bool, shots: String) async throws {
         let port = 8_767, origin = "http://localhost:\(port)"
         let server = try await serveDocs(of: repo, on: port)
         defer { end(server) }
@@ -105,9 +105,11 @@ enum RemoteBench {
             _ = try await helper.services(atLeast: 1, seconds: 15)
             let phone = try await ChromePhone(page: nil, address: "\(origin)/remote/", folder: folder.appending(path: "page-\(round)"), microphone: voice)
             defer { phone.stop() }
+            try await phone.reload(running: soundCanStop + (isStrict ? blocksDirect : ""))
             try await phone.addPasskeys()
             var log: [String] = [], times: [String: Duration] = [:], step = Data(repeating: 9, count: 32), answered: (yes: Bool, faceID: Bool)?, changes: [String] = [], sound: (rate: Int, samples: [Float], afterOff: Int) = (0, [], 0), isTalking = false, played: [(id: Int, at: ContinuousClock.Instant)] = [], sentAt: [Int: ContinuousClock.Instant] = [:]
             var link = "", trusts: [ContinuousClock.Instant] = [], asks: [String] = [], unlocks: [Bool] = [], left = 0, awayShown: [String] = [], backs: [Duration] = []
+            var comesBack = false
             let clock = ContinuousClock(), start = clock.now
             func apply(_ effects: [Visits.Effect]) {
                 for effect in effects {
@@ -297,6 +299,20 @@ enum RemoteBench {
                 apply(visits.voice(6, Data("not a sound".utf8)))
                 try await phone.when("[...document.querySelectorAll('.chat .step')].some(p => p.textContent.startsWith('This browser couldn’t play part of her voice: '))")
                 for _ in 0..<50 where played.count < 5 { try await Task.sleep(for: .milliseconds(100)) }
+                _ = try await phone.evaluate("(() => { const sound = window.sounds.at(-1); sound.isStuck = true; sound.suspend(); return {} })()")
+                apply(visits.voice(7, pieces[0]))
+                try await phone.when("[...document.querySelectorAll('.chat .step')].some(p => p.textContent === 'Tap anywhere to hear her.')")
+                let isHeldBack = played.count == 5
+                try await phone.click("#said")
+                for _ in 0..<100 where played.count < 6 { try await Task.sleep(for: .milliseconds(100)) }
+                comesBack = isHeldBack && played.count == 6
+                try await phone.click("#voice")
+                try await phone.when("document.getElementById('voice').getAttribute('aria-pressed') === 'false' && localStorage.getItem('voice') === 'off'")
+                sentAt[8] = clock.now
+                apply(visits.voice(8, whole))
+                for _ in 0..<50 where played.count < 7 { try await Task.sleep(for: .milliseconds(100)) }
+                try await phone.click("#voice")
+                try await phone.when("document.getElementById('voice').getAttribute('aria-pressed') === 'true' && localStorage.getItem('voice') === 'on'")
                 for drop in 1...drops {
                     let dropped = clock.now, before = trusts.count
                     helper.send(.init(close: link))
@@ -318,15 +334,15 @@ enum RemoteBench {
             let seconds = sound.rate > 0 ? Double(sound.samples.count) / Double(sound.rate) : 0, loudest = sound.samples.map(abs).max() ?? 0
             let heard = played.map(\.id), endedAt = Dictionary(played.map { ($0.id, $0.at) }) { first, _ in first }
             func late(_ id: Int, from sent: Int, length: Double) -> Duration? { endedAt[id].flatMap { end in sentAt[sent].map { $0.duration(to: end) - .seconds(length) } } }
-            let firstStart = late(1, from: 1, length: pieceSeconds), lastLate = late(3, from: 1, length: 3 * pieceSeconds), heldExtra = late(5, from: 5, length: pieceSeconds)
+            let firstStart = late(1, from: 1, length: pieceSeconds), lastLate = late(3, from: 1, length: 3 * pieceSeconds), heldExtra = late(5, from: 5, length: pieceSeconds), silent = late(8, from: 8, length: 0)
             let passed = log.count == 1 && offeredPasskeys == 1 && places.count == (round.isMultiple(of: 2) ? 4 : 5) && Set(places).count == 1 && seconds >= 3.5 && loudest > 0.05 && sound.afterOff == 0
-                && heard == [1, 2, 3, 5, 6] && firstStart.map { $0 < .milliseconds(500) } == true && heldExtra.map { $0 > .milliseconds(900) && $0 < .milliseconds(1_500) } == true
+                && heard == [1, 2, 3, 5, 6, 7, 8] && comesBack && silent.map { $0 < .milliseconds(500) } == true && firstStart.map { $0 < .milliseconds(500) } == true && heldExtra.map { $0 > .milliseconds(900) && $0 < .milliseconds(1_500) } == true
                 && log.first == "code \(phoneCode) from Chrome on Mac" && answered?.yes == true && answered?.faceID == true && visits.signIn.devices.count == 1
                 && changes == ["General/Chimes to Off", "Control/Ask before to Every action", "Control/Apps she never looks at to Mail", "Jarvis: Calls you to Tony, Voice to Lewis, British"]
                 && asks == ["Open Safari"] + (1...drops).map { "Are you there? \($0)" } && trusts.count == drops + 2 && left == 1 && unlocks == [true]
                 && awayShown == (1...drops).map { "While you were away \($0)" } && backs.count == drops
             if !passed { failures += 1 }
-            report("remote page round \(round)", passed, "\(log.joined(separator: "; ")), the page showed \(phoneCode); its card in \(Set(places).count) place over \(places.count) views; " + ["offered", "signed in", "asked", "answered", "changed"].map { "\($0) at \(times[$0].map(ms) ?? "never")" }.joined(separator: ", ") + "; Face ID answer \(answered.map { "yes \($0.yes), checked \($0.faceID)" } ?? "none"); changed \(changes.joined(separator: ", ")); sound \(String(format: "%.2f", seconds)) s at \(sound.rate) Hz, loudest \(String(format: "%.2f", loudest)), talk at \(times["talk"].map(ms) ?? "never"), first sound at \(times["sound"].map(ms) ?? "never"), \(sound.afterOff) samples after stopping; her voice played \(heard), the first piece began \(firstStart.map(ms) ?? "never") after sending, the third ended \(lastLate.map(ms) ?? "never") after its length, the silenced piece \(heard.contains(4) ? "finished" : "never finished"), the held piece ended \(heldExtra.map(ms) ?? "never") after its length, a broken piece \(heard.contains(6) ? "was shown as failed and reported" : "never reported"); after \(drops) dropped links the page was back \(backs.count) times, in \(backs.sorted().dropFirst(backs.count / 2).first.map(ms) ?? "never") at the median and \(backs.max().map(ms) ?? "never") at the slowest; of the lines said while away, \(awayShown.count) were shown, \(Set(awayShown).count) different and in order \(awayShown == awayShown.sorted { $0.localizedStandardCompare($1) == .orderedAscending }); \(asks.count - 1) requests asked while away were heard, \(Set(asks).count - 1) different; the visit ended \(left) times")
+            report("remote page round \(round)", passed, "\(log.joined(separator: "; ")), the page showed \(phoneCode); its card in \(Set(places).count) place over \(places.count) views; " + ["offered", "signed in", "asked", "answered", "changed"].map { "\($0) at \(times[$0].map(ms) ?? "never")" }.joined(separator: ", ") + "; Face ID answer \(answered.map { "yes \($0.yes), checked \($0.faceID)" } ?? "none"); changed \(changes.joined(separator: ", ")); sound \(String(format: "%.2f", seconds)) s at \(sound.rate) Hz, loudest \(String(format: "%.2f", loudest)), talk at \(times["talk"].map(ms) ?? "never"), first sound at \(times["sound"].map(ms) ?? "never"), \(sound.afterOff) samples after stopping; her voice played \(heard), the first piece began \(firstStart.map(ms) ?? "never") after sending, the third ended \(lastLate.map(ms) ?? "never") after its length, the silenced piece \(heard.contains(4) ? "finished" : "never finished"), the held piece ended \(heldExtra.map(ms) ?? "never") after its length, a broken piece \(heard.contains(6) ? "was shown as failed and reported" : "never reported"), stopped sound \(comesBack ? "came back at a tap" : "stayed off"); after \(drops) dropped links the page was back \(backs.count) times, in \(backs.sorted().dropFirst(backs.count / 2).first.map(ms) ?? "never") at the median and \(backs.max().map(ms) ?? "never") at the slowest; of the lines said while away, \(awayShown.count) were shown, \(Set(awayShown).count) different and in order \(awayShown == awayShown.sorted { $0.localizedStandardCompare($1) == .orderedAscending }); \(asks.count - 1) requests asked while away were heard, \(Set(asks).count - 1) different; the visit ended \(left) times")
         }
         report("remote page", failures == 0, "\(failures) rounds failed")
     }
@@ -484,17 +500,32 @@ enum RemoteBench {
         }
     }
 
-    private static func phonePage(link: String, key: Data, isStrict: Bool = false) -> String {
+    private static let soundCanStop = """
+        window.AudioContext = class extends AudioContext {
+          constructor() {
+            super()
+            window.sounds = [...window.sounds ?? [], this]
+          }
+          resume() { return this.isStuck ? new Promise(() => {}) : super.resume() }
+        }
+
         """
-        <!DOCTYPE html><meta charset=utf-8><script>\(link)</script><script>
-        const KEY = Link.unbase64('\(key.base64EncodedString())')
-        if (\(isStrict)) window.RTCPeerConnection = class extends RTCPeerConnection {
+
+    private static let blocksDirect = """
+        window.RTCPeerConnection = class extends RTCPeerConnection {
           constructor(how) {
             const near = how.iceTransportPolicy === 'relay'
             super(near ? how : {iceTransportPolicy: 'relay', iceServers: []})
             if (near) window.door = Number(how.iceServers[0].urls.match(/:(\\d+)\\?/)[1])
           }
         }
+        """
+
+    private static func phonePage(link: String, key: Data, isStrict: Bool = false) -> String {
+        """
+        <!DOCTYPE html><meta charset=utf-8><script>\(link)</script><script>
+        const KEY = Link.unbase64('\(key.base64EncodedString())')
+        \(isStrict ? blocksDirect : "")
         const phone = {
           async start() {
             this.signals = new Link.Signals()
