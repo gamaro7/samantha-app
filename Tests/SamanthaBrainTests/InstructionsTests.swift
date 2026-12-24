@@ -16,6 +16,12 @@ private let profiles = BuiltInProfiles.folder
         }
     }
 
+    @Test func everyPaneInTheRulesExists() throws {
+        let line = try #require(Instructions.rules.split(separator: "\n").first { $0.hasPrefix("- These are there too.") })
+        let panes = line.matches(of: /[.] (\w+):/).map { String($0.1) }
+        #expect(panes.count > 5 && panes.filter { SettingsPane(named: $0) == nil } == [])
+    }
+
     @Test func rulesComeBeforeTheProfile() throws {
         for name in ["samantha", "jarvis", "alfred"] {
             let profile = try Profile.load(from: Data(contentsOf: profiles.appending(path: "\(name).json")))
