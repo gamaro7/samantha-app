@@ -96,19 +96,20 @@ import Testing
 
     @Test func thereIsAWholeAppAtEveryMomentOfTheExchange() async throws {
         try await ready { box, ready in
-            let place = box.place, isDone = Mutex(false)
-            let watching = Task.detached {
-                var missing = 0, looks = 0
+            let place = box.place, isDone = Mutex(false), seen = Mutex((looks: 0, missing: 0))
+            defer { isDone.withLock { $0 = true } }
+            Thread.detachNewThread {
                 while !isDone.withLock({ $0 }) {
-                    looks += 1
-                    if access(place.appending(path: "Contents/MacOS/Samantha").path, X_OK) != 0 { missing += 1 }
+                    let isWhole = access(place.appending(path: "Contents/MacOS/Samantha").path, X_OK) == 0
+                    seen.withLock { $0 = ($0.looks + 1, $0.missing + (isWhole ? 0 : 1)) }
                 }
-                return (looks, missing)
             }
-            for _ in 0..<500 { try ready.stage.exchange() }
-            isDone.withLock { $0 = true }
-            let (looks, missing) = await watching.value
-            #expect(looks > 100 && missing == 0 && box.version == "1.0.0")
+            var exchanges = 0
+            while exchanges < 500 || exchanges % 2 == 1 || seen.withLock({ $0.looks }) < 500 {
+                try ready.stage.exchange()
+                exchanges += 1
+            }
+            #expect(seen.withLock { $0.missing } == 0 && box.version == "1.0.0")
         }
     }
 

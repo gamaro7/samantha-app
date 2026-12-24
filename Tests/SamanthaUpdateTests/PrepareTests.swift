@@ -201,6 +201,18 @@ import Testing
         await #expect(throws: Never.self) { try await box.prepare(image).discard() }
     }
 
+    @Test func aLockThatIsJustBeingLetGoIsWaitedFor() async throws {
+        let box = try await Sandbox()
+        defer { box.remove() }
+        let image = try await box.image()
+        #expect(mkdir(box.stage.path, 0o700) == 0)
+        let lock = open(box.stage.path, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
+        #expect(flock(lock, LOCK_EX | LOCK_NB) == 0)
+        DispatchQueue.global().asyncAfter(deadline: .now() + .milliseconds(100)) { close(lock) }
+        await #expect(throws: Never.self) { try await box.prepare(image).discard() }
+        #expect(box.isClean)
+    }
+
     @Test func aPlantedFolderIsNotUsed() async throws {
         let box = try await Sandbox(), elsewhere = box.folder.appending(path: "elsewhere", directoryHint: .isDirectory)
         defer { box.remove() }

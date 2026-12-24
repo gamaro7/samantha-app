@@ -2,7 +2,7 @@ import Foundation
 import SamanthaCore
 
 final class Stage: Sendable {
-    private static let mostTries = 5, noteName = "version", signName = "started"
+    private static let mostTries = 5, longestRelease = Duration.seconds(1), noteName = "version", signName = "started"
 
     let folder: URL, place: URL
     private let lock: Int32
@@ -21,20 +21,29 @@ final class Stage: Sendable {
 
     static func make(beside place: URL) async throws -> Stage {
         guard mkdir(folder(beside: place).path, 0o700) == 0 || errno == EEXIST else { throw errno == ENOSPC ? Refusal.diskFull : .notAllowed }
-        guard let stage = held(beside: place) else { throw Refusal.alreadyUpdating }
+        guard let stage = await held(beside: place) else {
+            try Task.checkCancellation()
+            throw Refusal.alreadyUpdating
+        }
         await stage.empty()
         return stage
     }
 
-    private static func held(beside place: URL) -> Stage? {
-        let folder = folder(beside: place), lock = open(folder.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
-        guard lock >= 0 else { return nil }
-        let stage = Stage(place, lock)
+    private static func held(beside place: URL) async -> Stage? {
+        let folder = folder(beside: place), end = ContinuousClock.now + longestRelease
+        while true {
+            let lock = open(folder.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+            guard lock >= 0 else { return nil }
+            let stage = Stage(place, lock)
+            if flock(lock, LOCK_EX | LOCK_NB) == 0 { return stage.isInPlace ? stage : nil }
+            guard errno == EWOULDBLOCK, .now < end, (try? await Task.sleep(for: .milliseconds(10))) != nil else { return nil }
+        }
+    }
+
+    private var isInPlace: Bool {
         var held = stat(), named = stat()
-        guard flock(lock, LOCK_EX | LOCK_NB) == 0, fstat(lock, &held) == 0, lstat(folder.path, &named) == 0, held.st_dev == named.st_dev, held.st_ino == named.st_ino,
-            held.st_uid == getuid(), fchmod(lock, 0o700) == 0
-        else { return nil }
-        return stage
+        return fstat(lock, &held) == 0 && lstat(folder.path, &named) == 0 && held.st_dev == named.st_dev && held.st_ino == named.st_ino && held.st_uid == getuid()
+            && fchmod(lock, 0o700) == 0
     }
 
     private func empty() async {
