@@ -1,6 +1,14 @@
 import Foundation
+import NaturalLanguage
 
 public enum Words {
+    public static func isForeign(_ text: String) -> Bool {
+        let recognizer = NLLanguageRecognizer()
+        recognizer.processString(text)
+        let guesses = recognizer.languageHypotheses(withMaximum: 50)
+        return guesses[.english, default: 0] < 0.01 && guesses.values.contains { $0 > 0.7 }
+    }
+
     static func tokens(_ text: String) -> [(word: String, range: Range<String.Index>)] {
         var found: [(String, Range<String.Index>)] = []
         var start: String.Index?

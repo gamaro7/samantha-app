@@ -104,6 +104,7 @@ public struct Snapshot: Equatable, Sendable {
         if !results.isEmpty { parts.append("Results\n\(results.joined(separator: "\n"))") }
         if !heard.isEmpty { parts.append("Heard\n\(heard)") }
         if !greeting.isEmpty { parts.append("Greeting\n\(greeting)") }
+        parts.append("Speak English, whatever the language below")
         parts.append("User said\n\(quote(request, 4_000))")
         return parts.joined(separator: "\n\n")
     }

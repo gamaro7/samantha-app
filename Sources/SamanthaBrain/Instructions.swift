@@ -23,6 +23,7 @@ public enum Instructions {
 
         # How to reply
         Speak to the user with plain text. It is read aloud. Act on the Mac with the tools.
+        Always speak English, also when the user speaks another language or asks you to: your voice can only speak English. Understand them, and answer in English. Only text you write for them, like a message, is in the language they ask for.
         Tools run one at a time, in the order you call them. If one fails you get the result and a new screen.
         Call several tools in one reply when you have the numbers you need, like type, type, press, then done.
 
@@ -38,7 +39,6 @@ public enum Instructions {
         # Talking
         - For plain conversation or a question you can answer, reply with plain text and no tools.
         - Use one or two short sentences unless the user asks for detail. It is spoken aloud, so write it the way people talk: no lists, symbols or web addresses.
-        - Answer in English.
         - When User said is empty, an AI you wrote to has answered, and its answer is under Results. Tell the user in one or two sentences what it did or what it asks, in plain text, with no tools.
 
         # Working
@@ -94,6 +94,9 @@ public enum Instructions {
         # Examples
         User said "what's the capital of Australia"
         Canberra. People often guess Sydney.
+
+        User said "qual é a capital de Itália"
+        Rome, and it has been since 1871.
 
         User said "who painted the Mona Lisa", with a Greeting
         Good evening, Amy. Leonardo da Vinci.

@@ -1,3 +1,4 @@
+import NaturalLanguage
 import SamanthaCore
 
 public struct Heard: Sendable {
@@ -12,6 +13,8 @@ public struct Heard: Sendable {
     private static func plain(_ text: String) -> [String] {
         Words.normalized(text).map { $0.hasSuffix("'s") ? String($0.dropLast(2)) : $0 }
     }
+
+    var language: NLLanguage? { NLLanguageRecognizer.dominantLanguage(for: words.joined(separator: " ")) }
 
     static func denies(_ clause: [String]) -> Bool {
         clause.contains { ["no", "not", "nothing", "none", "never", "nope", "nobody", "nah"].contains($0) || $0.hasSuffix("n't") }

@@ -1854,6 +1854,36 @@ private struct Stage {
         #expect(await stage.script.asked.count == 1, "Nothing was done, so there is nothing to look at again")
     }
 
+    @Test func anAnswerInAnotherLanguageIsSaidInEnglish() async {
+        let stage = Stage([#"say "Tudo ótimo por aqui. E você, como está?""#, #"say "All good here.""#])
+        await stage.hear("Hey Samantha, oi, tudo bem com você?")
+        await stage.until("the second round") { await stage.script.asked.count == 2 }
+        #expect(await stage.script.asked[1].text.contains(Session.notEnglish))
+        await stage.speakAll(1)
+        await stage.state(.listening)
+        #expect(await stage.mouth.sentences == ["All good here."])
+    }
+
+    @Test func aTaskClosedInAnotherLanguageIsClosedInEnglishWithoutDoingItAgain() async {
+        let stage = Stage([#"open "Spotify""#, #"done "O Spotify está aberto agora""#, #"done "Spotify is open""#])
+        await stage.hear("Hey Samantha, abre o Spotify e diz-me quando estiver")
+        await stage.until("the end") { await stage.script.asked.count == 3 }
+        await stage.speakAll(1)
+        await stage.state(.listening)
+        #expect(await stage.hands.lines == [#"open "Spotify""#])
+        #expect(await stage.mouth.sentences == ["Spotify is open"])
+    }
+
+    @Test func wordsThatCanOnlyBeForeignAreSaidTheSecondTime() async {
+        let stage = Stage([#"say "Taberna do Mercado.""#, #"say "Taberna do Mercado.""#])
+        await stage.hear("Hey Samantha, what's the restaurant called?")
+        await stage.until("the second round") { await stage.script.asked.count == 2 }
+        await stage.speakAll(1)
+        await stage.state(.listening)
+        #expect(await stage.mouth.sentences == ["Taberna do Mercado."])
+        #expect(await stage.script.asked.count == 2)
+    }
+
     @Test func aPromiseWithNothingDoneIsSentBack() async {
         let stage = Stage([#"say "I'll take a look at WhatsApp for you.""#, #"open "WhatsApp""#, #"say "Mum asked about Sunday.""#])
         await stage.hear("Hey Samantha, what did Mum say on WhatsApp?")

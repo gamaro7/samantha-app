@@ -3,6 +3,18 @@ import Testing
 @testable import SamanthaCore
 
 @Suite struct SpokenPiecesTests {
+    @Test func onlyWordsClearlyInAnotherLanguageAreForeign() {
+        for text in [
+            "Oi! Tudo ótimo por aqui.", "Tudo ótimo, e você?", "Olá!", "Modo escuro activado.", "Klar, gern!", "Warum können Geister so schlecht lügen?",
+            "La pluie, sans hésiter.", "¿Sabías que los gatos casi no pueden saborear lo dulce?",
+        ] { #expect(Words.isForeign(text), "\(text)") }
+        for text in [
+            "Canberra.", "Done, sir.", "Okay.", "Haha, okay", "Nothing scary.", "Dark mode on", "Good evening, Theodore.", "Leonardo da Vinci.", "Rio de Janeiro", "You'd say bom dia.",
+            "Playing Garota de Ipanema by Tom Jobim", "Added pão de queijo to your list", "The first train to Firenze Santa Maria Novella leaves at 9:15", "It's Taberna do Mercado, in London.",
+            "Le Monde and El País are open now", "9:15", "",
+        ] { #expect(!Words.isForeign(text), "\(text)") }
+    }
+
     @Test func shortSentencesStayWhole() {
         #expect(SpokenPieces.split("Canberra, though people often guess Sydney.") == ["Canberra, though people often guess Sydney."])
         #expect(SpokenPieces.split("  ") == [])

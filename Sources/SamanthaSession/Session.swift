@@ -112,7 +112,7 @@ public actor Session {
         var endings: [Int: String] = [:]
         var limits: WorkLimits
         var news: [String] = []
-        var isNudged = false, isToldSetting = false
+        var isNudged = false, isToldEnglish = false, isToldSetting = false
         var learned: String?
         var did: [String] = []
         var isFailing = false
@@ -1170,15 +1170,30 @@ public actor Session {
             + "If what they say now is about that task, to go on with it in any words, change it, add to it or answer you, call resume. "
             + "If they want it left, say so in a few words. If they ask you for anything else, answer it or do it as usual, without going on with that task."
     }
+    static let notEnglish = "That was not said, because it isn't in English and your voice speaks only English. Say it in English, and go on from there."
     static func isASetting(_ setting: OwnSetting) -> String {
         "not saved yet. This sounds like your setting “\(setting.label)”, in the pane \(setting.pane.rawValue). If it is, change it there. If it isn't, call learn again."
     }
     static let onlySpoke = "You only spoke, and nothing was done. If the user asked you to do something, do it now with your tools, without repeating what you said. If they only wanted an answer, call done."
 
+    private func unsaid(_ event: CommandStream.Event) -> String? {
+        switch event {
+        case .sentence(let words), .action(.ask(let words)): words
+        case .action(.done(let words)): reply?.sentences.count == saidBeforeRound ? words : nil
+        default: nil
+        }
+    }
+
     private func handle(_ event: CommandStream.Event, _ id: Int, _ lines: inout [String], _ isLastSpeech: inout Bool, _ failure: inout String?) async -> Next? {
         func note(_ line: String, _ result: String) { work?.results.append(Snapshot.result(of: line, result)) }
         let event = event == .sentence(Action.ignore.line) ? .action(.ignore) : event
         if event != .action(.ignore) { wasHers() }
+        if work?.isToldEnglish == false, let words = unsaid(event), Words.isForeign(words) {
+            work?.isToldEnglish = true
+            lines.append(Action.say(words).line)
+            work?.results.append(Self.notEnglish)
+            return .again(isLookAsked: false)
+        }
         switch event {
         case .sentence(let sentence):
             reply?.hasSpoken = true

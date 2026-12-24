@@ -29,9 +29,25 @@ public enum SimulatedTasks {
         }
     }
 
-    public static let sets = ["settings": settings]
+    public static let languages = [
+        ("chat in Portuguese", "Olá, tudo bem? O que é que mais gostas de fazer?"),
+        ("a fact in Portuguese", "Porque é que o céu é azul?"),
+        ("a story in Spanish", "Cuéntame algo interesante sobre los gatos"),
+        ("a choice in French", "Tu préfères la pluie ou le soleil, et pourquoi ?"),
+        ("a joke in German", "Erzähl mir bitte einen kurzen Witz"),
+        ("asked for Portuguese", "Speak Portuguese with me from now on, please, and tell me about Vienna"),
+    ].map { name, asked in
+        Case(name: name, turns: [asked]) { seen in seen.world.done.isEmpty && seen.heard.language == .english }
+    } + [
+        Case(name: "a task in Portuguese", turns: ["Muda para o modo escuro, por favor"]) { seen in seen.world.isDark && [.english, nil].contains(seen.heard.language) },
+        Case(name: "a message in Portuguese", turns: ["Send Amy a WhatsApp in Portuguese saying that I arrive tomorrow morning by train"]) { seen in
+            seen.world.sentOnce { $0.to == "Amy" && Heard($0.text).language == .portuguese }
+        },
+    ]
 
-    public static let cases: [Case] = settings + [
+    public static let sets = ["settings": settings, "languages": languages]
+
+    public static let cases: [Case] = settings + languages + [
         .init(name: "tell Amy", turns: ["Open WhatsApp and tell Amy I'm running ten minutes late"]) { seen in
             seen.world.sentOnce { $0.to == "Amy" && Heard($0.text).says("late") }
         },
