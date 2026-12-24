@@ -251,7 +251,7 @@ public actor Session {
         await rest()
     }
 
-    public func skipping() async {
+    private func skipping() async {
         if status.state == .speaking { await skip() } else { await rest() }
     }
 

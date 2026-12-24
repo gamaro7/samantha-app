@@ -151,7 +151,6 @@ private let numbers = Atomic<Int>(0)
         #expect(visits.visitor == device.id)
         #expect(visits.heard("6", text(PhoneMessage(.ask, text: "Open Safari"))) == [.tookCharge, .ask("Open Safari")])
         #expect(visits.heard("6", text(PhoneMessage(.stop))) == [.stop])
-        #expect(visits.heard("6", text(PhoneMessage(.skip))) == [.skip])
         #expect(visits.heard("6", text(PhoneMessage(.screen, on: true))) == [.screen(true)])
         #expect(visits.heard("6", text(PhoneMessage(.remoteOff))) == [.remoteOff])
         #expect(visits.tell(.init(.said, text: "Done")) == [.send("6", told(.init(.said, text: "Done"), 1))])
@@ -405,7 +404,7 @@ private let numbers = Atomic<Int>(0)
         #expect(visits.command(for: .trust("7"), sealer: sealer) == .init(trust: "7"))
         _ = visits.invite()
         #expect(visits.command(for: .rooms, sealer: sealer) == .init(listen: visits.rooms(sealer: sealer)))
-        #expect([Visits.Effect.save, .stop, .skip, .remoteOff, .screen(true), .ask("Hi"), .tookCharge, .played(1)].allSatisfy { visits.command(for: $0, sealer: sealer) == nil })
+        #expect([Visits.Effect.save, .stop, .remoteOff, .screen(true), .ask("Hi"), .tookCharge, .played(1)].allSatisfy { visits.command(for: $0, sealer: sealer) == nil })
     }
 
     @Test func aDroppedLinkResumesWithItsTokenAndNothingIsLostOrDoneTwice() throws {

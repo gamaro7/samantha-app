@@ -308,9 +308,9 @@ enum RemoteBench {
                 try await phone.click("#said")
                 for _ in 0..<100 where played.count < 6 { try await Task.sleep(for: .milliseconds(100)) }
                 comesBack = isHeldBack && played.count == 6
-                for (look, stops, skips) in [("thinking", true, false), ("acting", true, false), ("speaking", true, true), ("needs", true, false), ("listening", false, false), ("paused", false, false)] {
+                for (look, stops) in [("thinking", true), ("acting", true), ("speaking", true), ("needs", true), ("listening", false), ("paused", false)] {
                     apply(visits.tell(.init(.state, text: look, name: look)))
-                    try await phone.when("document.getElementById('said').textContent === '\(look)' && document.getElementById('stop').disabled === \(!stops) && document.getElementById('skip').disabled === \(!skips)")
+                    try await phone.when("document.getElementById('said').textContent === '\(look)' && document.getElementById('stop').disabled === \(!stops)")
                 }
                 func shows(_ width: Int?) async throws {
                     try await phone.when("[...document.querySelectorAll('.shot')].map(shot => shot.naturalWidth).join() === '\(width.map(String.init) ?? "")'")

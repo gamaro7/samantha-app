@@ -340,7 +340,6 @@ final class RemoteService {
                 guard let number = questions.removeValue(forKey: id) else { continue }
                 Task { await session()?.answerFromPhone(yes, to: number, faceID: faceID) }
             case .stop: Task { await session()?.stop() }
-            case .skip: Task { await session()?.skipping() }
             case .screen(let on): watch(on)
             case .remoteOff: turn(false)
             case .unlock(let isChecked): Task { await openMac(isChecked) }

@@ -321,7 +321,7 @@ Remote is off until you turn it on in setup or in Settings, **Remote**. It asks 
 
 ### Use it
 
-- **The conversation.** The page shows her line, what you said and what she did, and asks you her questions. **Stop** ends what she is doing or saying, and **Skip** goes to her next sentence. Each is grey when there is nothing to stop or skip.
+- **The conversation.** The page shows her line, what you said and what she did, and asks you her questions. **Stop** ends what she is doing or saying, and is grey when there is nothing to stop.
 - **Talking.** Tap the microphone, speak, and tap it again; there's no wake phrase. Your words appear as she hears them, the unsure ones lighter. Your voice goes encrypted to the Mac, which turns it into text, and nowhere else. She answers in her own voice, encrypted and lossless, also when an iPhone is on silent. **Voice** turns it off on that device, which remembers it, and you read her instead.
 - **Pictures of the screen** go only to the signed-in device: one with each question she asks before a step, and with **Screen** on, one right away, before each click and whenever the screen changes, up to one a second. Turn **Screen** off and the picture goes. They leave out the apps she never looks at, and are never saved. None is sent while the Mac is locked. A ring marks the control she acts on.
 - **Settings** has the same panes as at the Mac, apart from Help. A change counts as your own click: it is made at once, also while the Mac is locked, and doesn't cover the screens. Letting her look at an app again asks for Face ID or the screen lock. **Edit** opens a profile's fields. When you ask her instead, she changes it in her Settings window and says what it is now.

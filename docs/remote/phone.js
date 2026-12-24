@@ -314,7 +314,7 @@
     app.innerHTML = `<div class="ptop"><button class="b" id="gear">Settings</button><b>${html(state.mac)}</b><button class="b" id="out">Sign Out</button></div>
       <div class="pill"><div class="top"><canvas data-l="speaking" aria-hidden="true"></canvas><div class="txt" id="said">I’m here.</div></div></div>
       <div class="chat" id="chat"></div><div id="asked"></div>
-      <div class="tools"><button class="b" id="voice" aria-pressed="${voice.isOn}">Voice</button><button class="b" id="screen" aria-pressed="${state.screen}">Screen</button><button class="b" id="stop" disabled>Stop</button><button class="b" id="skip" disabled>Skip</button></div>
+      <div class="tools"><button class="b" id="voice" aria-pressed="${voice.isOn}">Voice</button><button class="b" id="screen" aria-pressed="${state.screen}">Screen</button><button class="b" id="stop" disabled>Stop</button></div>
       <form class="ask" id="ask"><input id="words" autocomplete="off" enterkeyhint="send" aria-label="Ask" placeholder="Ask"><div class="rec" id="rec" hidden><span><i>●</i> Recording</span><span id="clock">0:00</span></div><button type="button" class="micb" id="mic" aria-label="Talk" aria-pressed="false"${navigator.mediaDevices ? '' : ' hidden'}>${ic('mic')}</button><button class="b go" id="sendit" hidden>Send</button></form>
       <div class="layer" id="layer" hidden></div>`
     listen({
@@ -334,7 +334,6 @@
         send({type: 'screen', on: state.screen})
       },
       stop: () => send({type: 'stop'}),
-      skip: () => send({type: 'skip'}),
     })
     const words = document.getElementById('words'), chat = document.getElementById('chat')
     new ResizeObserver(() => toEnd(chat)).observe(chat)
@@ -615,7 +614,6 @@
     if (canvas) canvas.dataset.l = look
     if (!said) return
     document.getElementById('stop').disabled = !BUSY.includes(look)
-    document.getElementById('skip').disabled = look !== 'speaking'
     const unsure = document.createElement('span')
     unsure.className = 'un'
     unsure.textContent = changing && (text ? ' ' : '') + changing
