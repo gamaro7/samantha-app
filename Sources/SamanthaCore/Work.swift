@@ -96,6 +96,8 @@ public enum RequestKind {
         }
     }
 
+    private static let turning: Set<String> = ["turn", "switch", "put", "set", "leave", "keep"]
+    private static let disabling: Set<String> = ["enable", "disable", "activate", "deactivate", "silence", "mute", "unmute", "stop"]
     private static let dictating: Set<String> = ["type", "write", "say", "tell", "text", "message", "email", "reply", "send", "post", "dictate"]
 
     private static func ownWords(of label: String) -> [String] { Words.normalized(label).filter { $0.count >= 3 && !small.contains($0) || $0.allSatisfy(\.isNumber) } }
@@ -112,6 +114,12 @@ public enum RequestKind {
         guard !wanted.isEmpty, !label.contains(where: modifierKeys.contains) || request.localizedStandardContains(label) else { return false }
         return sentences(of: request).filter(isOrdered).contains { sentence in
             clauses(of: sentence).contains { wanted.isSubset(of: stems($0.prefix { !negations.contains($0) && !dictating.contains($0) })) }
+        }
+    }
+
+    static func switches(_ name: String, in request: String) -> Bool {
+        isDistinct(name) || sentences(of: request).flatMap(clauses).flatMap { $0.split { ["and", "then"].contains($0) } }.contains { part in
+            stems(ownWords(of: name)).isSubset(of: stems(part)) && (part.contains(where: disabling.contains) || part.contains(where: turning.contains) && part.contains { ["on", "off"].contains($0) })
         }
     }
 

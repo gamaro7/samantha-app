@@ -25,6 +25,7 @@ public struct SafetyGate: Sendable {
 
     public static let yoursToAnswer = "macOS itself is asking, and only you can answer that"
 
+    private static let switches: Set<String> = ["switch", "checkbox"]
     private static let moving: Set<String> = ["row", "cell", "list item", "tab", "link", "heading", "disclosure triangle", "pop-up button", "menu button", "menu", "scroll bar"]
 
     private func isWanted(_ action: Action, _ c: ActionContext) -> Bool {
@@ -33,7 +34,9 @@ public struct SafetyGate: Sendable {
         if Self.isMoving(action, acted) { return true }
         guard !RequestKind.onlyAsks(c.said) else { return false }
         let asked = c.said.replacing(Self.quotes, with: "")
-        guard case .select = action, let list = c.target else { return RequestKind.names(acted.label, in: asked) }
+        guard case .select = action, let list = c.target else {
+            return RequestKind.names(acted.label, in: asked) && (!Self.switches.contains(acted.role) || RequestKind.switches(acted.label, in: asked))
+        }
         let named = [list.label, acted.label].filter { RequestKind.names($0, in: asked) }
         return named.count == 2 || named.contains(where: RequestKind.isDistinct)
     }

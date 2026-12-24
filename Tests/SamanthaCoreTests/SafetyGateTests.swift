@@ -726,15 +726,32 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         let all = SimulatedMac.Own.panes.flatMap { pane, controls in controls.map { (pane, $0) } }
         for (_, asked) in all {
             for (pane, control) in all {
-                let isAsked = asked.label == control.label, isNamed = asked.label.hasPrefix(control.label), target = Target(control.isSwitch ? "switch" : "pop-up button", control.label)
+                let isAsked = asked.label == control.label, target = Target(control.isSwitch ? "switch" : "pop-up button", control.label)
                 for option in control.isSwitch ? [""] : isAsked ? [control.wanted] : control.options {
                     var c = context(.ai, asked.asked, app: "Samantha", on: target)
                     (c.isOwn, c.window, c.destination) = (true, pane.rawValue, control.isSwitch ? nil : Target("menu item", option))
                     let decision = gate.decide(control.isSwitch ? .press(control: 1) : .select(control: 1, option: option), c)
-                    #expect(decision == (isNamed && !control.needsYes ? .allow : .ask(.anything)), "“\(asked.asked)” and \(control.label) \(option)")
+                    #expect(decision == (isAsked && !control.needsYes ? .allow : .ask(.anything)), "“\(asked.asked)” and \(control.label) \(option)")
                 }
             }
         }
+    }
+
+    @Test func aSwitchNamedByOneWordNeedsWordsThatTurnItOnOrOff() {
+        func pressing(_ label: String, _ said: String) -> Decision {
+            var c = context(.ai, said, app: "Samantha", on: Target("switch", label))
+            (c.isOwn, c.window) = (true, "Remote")
+            return press(Target("switch", label), c)
+        }
+        for said in ["Turn off the cover", "Turn the cover off", "Switch your cover back on", "Disable the cover", "Can you turn off your cover?", "Mute your phone, then turn the cover off"] {
+            #expect(pressing("Cover", said) == .allow, "\(said)")
+        }
+        for said in ["Let your cover show black", "Open the cover letter in Pages", "Write a cover letter based on my CV", "Turn off the lights and open the cover letter", "Turn on Wi-Fi, then find a cover for my phone"] {
+            #expect(pressing("Cover", said) == .ask(.anything), "\(said)")
+        }
+        #expect(pressing("Chimes", "Silence your chimes") == .allow)
+        #expect(pressing("Remote", "Find me a remote job") == .ask(.anything))
+        #expect(pressing("Menu bar only", "Use the menu bar only") == .allow, "A longer name is enough")
     }
 
     @Test func keysInHerWindowsChangeNothingTheUserDidNotName() {
