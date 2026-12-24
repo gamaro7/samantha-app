@@ -533,7 +533,7 @@ public actor Computer: Hands {
             guard let list = aim.context.target, ["pop-up button", "menu button"].contains(list.role),
                 [.allow, .ask(.anything)].contains(gate.decide(.press(control: number), aim.context))
             else {
-                throw Problem.notAList(number)
+                throw Problem.notAList(number, aim.context.target?.label ?? "")
             }
             let found = try await choice(option, in: element)
             aim.action = .select(control: number, option: found)
@@ -642,8 +642,7 @@ public actor Computer: Hands {
 
     static func mayType(into context: ActionContext, number: Int) throws {
         guard context.target?.isText != true, context.terminalProgram == nil else { return }
-        let label = context.target.map { $0.label.isEmpty ? "" : " “\($0.label)”" } ?? ""
-        throw Problem("#\(number)\(label) isn't a box to type in, so I typed nothing. Press it first if it opens one.")
+        throw Problem("\(Snapshot.named(number, context.target?.label ?? "")) isn't a box to type in, so I typed nothing. Press it first if it opens one.")
     }
 
     static func empties(_ box: AXElement, _ node: ScreenTree.Node, within limit: Duration) async -> Bool {
@@ -893,7 +892,7 @@ public actor Computer: Hands {
         case .press(let number, let kind):
             if let element = aim.element {
                 try await press(element, kind, aim, byNumber: number != nil)
-                told = await Self.openList(of: element).map(Snapshot.openedList)
+                if let number, let options = await Self.openList(of: element) { told = Snapshot.openedList(options, number: number) }
             }
         case .type(let number, let text):
             if number != nil, let element = aim.element { try await focus(element, aim) } else { try isStillThere(aim) }

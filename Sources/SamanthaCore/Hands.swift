@@ -61,7 +61,9 @@ public struct Problem: Error, Equatable, Sendable {
     public static let moved = Problem("What is at that spot keeps changing, so I left it.")
     public static func noNumber(_ number: Int) -> Problem { Problem("I have no number \(number) for what is there now. Get it with find.") }
     public static func renumbered(_ number: Int, _ label: String, now: Int) -> Problem { Problem("Number \(number) changed when the window did: “\(label)” is #\(now) now.") }
-    public static func notAList(_ number: Int) -> Problem { Problem("#\(number) isn't a list I can choose from. Press it instead.") }
+    public static func notAList(_ number: Int, _ label: String) -> Problem {
+        Problem("\(Snapshot.named(number, label)) isn't a list I can choose from, so I chose nothing. Use the list's own number, or press this one if it is the option itself or opens a list.")
+    }
     public static func notASlider(_ number: Int) -> Problem { Problem("#\(number) isn't a slider. Press or drag it instead.") }
 
     public static func notInMenu(_ name: String, below menu: String?, of app: String, holding titles: [String]) -> Problem {

@@ -250,7 +250,7 @@ public actor SimulatedMac: Hands {
             if case .slide = action, found.role != "slider" { return .problem(Problem.notASlider(number).text) }
             if case .press(_, .double) = action { context.opening = world.opening(parts[number - 1]) }
             if case .select(_, let option) = action {
-                guard found.role == "pop-up button" else { return Problem.notAList(number).outcome }
+                guard found.role == "pop-up button" else { return Problem.notAList(number, found.label).outcome }
                 context.destination = .init("menu item", option, isWeb: false)
             }
         case .type(nil, _): context.target = focus
@@ -319,7 +319,7 @@ public actor SimulatedMac: Hands {
             case .ownPane(let name)?: world.own.pane = name
             case .picker(let name)?:
                 world.openList = name
-                return .text(Snapshot.openedList(world.options(of: name)))
+                return number.map { .text(Snapshot.openedList(world.options(of: name), number: $0)) } ?? .done
             case .option(let option, let list)?: return choose(option, in: list)
             case .ownSwitch(let label)?:
                 world.own.set(label, to: world.own.values[label] == "On" ? "Off" : "On", approved: world.isApproved)
@@ -374,8 +374,7 @@ public actor SimulatedMac: Hands {
         case .paste: return world.paste(replacing: selectsAll)
         case .menu(let path): return world.menu(path, all: selectsAll)
         case .select(let number, let option):
-            guard case .picker(let name)? = part(number) else { return Problem.notAList(number).outcome }
-            return choose(option, in: name)
+            if case .picker(let name)? = part(number) { return choose(option, in: name) }
         case .read(let number):
             switch part(number) {
             case .chat(let name)?: return .text(world.chats[name, default: []].joined(separator: "\n"))

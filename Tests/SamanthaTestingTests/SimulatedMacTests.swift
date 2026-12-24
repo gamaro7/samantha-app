@@ -47,7 +47,7 @@ private func problem(_ mac: SimulatedMac, _ action: Action) async -> Problem? { 
         await run(mac, .settings(.control))
         #expect(await mac.look().window == "Control")
         guard case .text(let told) = await run(mac, .press(control: try await number(mac, "Pace"))) else { Issue.record("The list didn't show its options"); return }
-        #expect(told == Snapshot.openedList(["Normal", "Slow"]))
+        #expect(told == Snapshot.openedList(["Normal", "Slow"], number: try await number(mac, "Pace")))
         await run(mac, .select(control: try await number(mac, "Pace"), option: "slow"))
         await run(mac, .settings(.general))
         await run(mac, .press(control: try await number(mac, "Chimes")))
@@ -85,6 +85,15 @@ private func problem(_ mac: SimulatedMac, _ action: Action) async -> Problem? { 
         await run(mac, .press(control: try await number(mac, "1 minute")))
         #expect(await mac.world.own.values["Stay awake for"] == "1 minute")
         #expect(await mac.number("15 minutes") == nil, "Choosing closes the list")
+    }
+
+    @Test func choosingFromWhatIsNoListChoosesNothingAndSaysSo() async throws {
+        let mac = SimulatedMac()
+        await run(mac, .settings(.voice))
+        await run(mac, .press(control: try await number(mac, "Stay awake for")))
+        let other = try await number(mac, "Interrupt by talking")
+        #expect(await problem(mac, .select(control: other, option: "1 minute")) == .notAList(other, "Interrupt by talking"))
+        #expect(await mac.world.own.touched.isEmpty)
     }
 
     @Test func aWrongNameInAMenuOrAListSaysWhatItHolds() async throws {

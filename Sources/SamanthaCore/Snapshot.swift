@@ -75,6 +75,8 @@ public struct Snapshot: Equatable, Sendable {
         return line
     }
 
+    public static func named(_ number: Int, _ label: String) -> String { "#\(number)" + (label.isEmpty ? "" : " “\(label)”") }
+
     static let noControls = "Controls: none found"
     public static let mostFound = 100
 
@@ -115,8 +117,8 @@ public struct Snapshot: Equatable, Sendable {
 
     public static func called(_ line: String) -> String { line.cut(to: 120) }
 
-    public static func openedList(_ options: [String]) -> String {
-        "This opened a list, and nothing is chosen yet. Choose with select: \(quote(options.joined(separator: ", "), 600))"
+    public static func openedList(_ options: [String], number: Int) -> String {
+        "This opened the list, and nothing is chosen yet. Choose with select #\(number) and one of: \(quote(options.joined(separator: ", "), 600))"
     }
 
     private static let mostHeld = 20, longestHeld = 370

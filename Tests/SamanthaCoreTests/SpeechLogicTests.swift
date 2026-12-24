@@ -172,6 +172,11 @@ import Testing
         #expect(Problem.notInList("Tiny", holding: ["", " "]).hint.isEmpty)
     }
 
+    @Test func anOpenedListNamesItsOwnNumber() {
+        #expect(Snapshot.openedList(["Small", "Large"], number: 12).hasSuffix(#"Choose with select #12 and one of: "Small, Large""#))
+        #expect(Problem.notAList(13, "Chimes").text.hasPrefix("#13 “Chimes” isn't a list") && Problem.notAList(13, "").text.hasPrefix("#13 isn't a list"))
+    }
+
     @Test func theItemsClosestToTheWrongNameComeFirst() {
         let hint = Snapshot.holding(["Close", "Save As…", "Export…", "Export as Images…", "PDF"], closestTo: "export as pdf")
         #expect(hint == #"It has: "Export as Images…", "Save As…", "Export…", "PDF", "Close"."#)

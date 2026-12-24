@@ -914,6 +914,29 @@ enum EndToEnd {
             if case .problem = unseen {} else { check("numbers count only while they are shown", false, describe(unseen)) }
         }
 
+        await section("A list opened by a press") {
+            try await fixture.front()
+            await fixture.tell("clear")
+            let size = try await number("Size", "Small"), other = try await number("Say hello"), request = UserRequest("Set the size to large, then small")
+            func press(_ control: Int) async -> ActionOutcome { await computer.perform([.press(control: control)], for: request) }
+            func isTold(_ outcome: ActionOutcome) -> Bool { if case .text(Snapshot.openedList(["Small", "Large", "Delete everything"], number: size)) = outcome { true } else { false } }
+            let opened = await press(size)
+            check("it says what it offers and its own number", isTold(opened), describe(opened))
+            let controls = try await computer.look().controls
+            check("its number stays while it is open", controls.contains { $0.number == size && $0.role == "pop-up button" })
+            let wrong = await computer.perform([.select(control: other, option: "Large")], for: request)
+            check("another control's number chooses nothing", describe(wrong).contains("isn't a list") && !fixture.news().contains { $0.hasPrefix("pressed") || $0.hasPrefix("chose") }, describe(wrong))
+            let chosen = await computer.perform([.select(control: size, option: "Large")], for: request)
+            check("its own number chooses from it", await fixture.saw("chose Large"), describe(chosen))
+            try await computer.look()
+            let again = await press(size)
+            check("it opens again", isTold(again), describe(again))
+            try await computer.look()
+            let found = describe(await computer.perform([.find("small")], for: request)).firstMatch(of: /#(\d+) menu item "Small"/).flatMap { Int($0.output.1) }
+            let pressed = await press(found ?? 0)
+            check("find gives its options, and a press chooses one", await fixture.saw("chose Small"), "\(found.map(String.init) ?? "none"), \(describe(pressed))")
+        }
+
         await section("A wrong name in a menu or a list says what it holds") {
             try await fixture.front()
             await fixture.tell("clear")
