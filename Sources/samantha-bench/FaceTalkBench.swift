@@ -23,12 +23,12 @@ enum FaceTalkBench {
             own.forgetSettings()
             try? FileManager.default.removeItem(at: folder)
         }
-        own.use(#"{"isRemoteOn":false,"hasChimes":false,"wakesByName":true}"#)
+        own.use(#"{"isRemoteOn":false,"hasChimes":false,"wakesByName":true,"faceAfter":300}"#)
         try own.useAI()
         let app = try await FaceBench.launch(calculator), about = options.string("talk", "")
         defer { app.terminate() }
         let window = try await FaceBench.shown(app)
-        let samantha = try await own.launch(Bundle.main.bundleURL, ["face", "--talking", about, "--runs", "\(runs)", "--log", log.path])
+        let samantha = try await own.launch(Bundle.main.bundleURL, ["face", "--talking", about, "--step", options.string("step", ""), "--runs", "\(runs)", "--log", log.path])
         let isOver = await TrialHome.ended(samantha, within: runs * 150 + 240)
         if !isOver { samantha.forceTerminate() }
         print((try? String(contentsOf: log, encoding: .utf8)) ?? "FAIL  she wrote nothing")
@@ -42,27 +42,25 @@ enum FaceTalkBench {
         let microphone = PretendMicrophone(), runs = options.int("runs", 3), folder = URL(filePath: options.string("log", "")).deletingLastPathComponent()
         SamanthaApp.run(hearing: microphone.frames) { model in
             Task {
-                do { try await converse(with: model, microphone, runs, filmsIn: options.string("talking", "") == "film" ? folder : nil) } catch { print("FAIL  \(error)") }
+                do { try await converse(with: model, microphone, runs, only: options.string("step", ""), filmsIn: options.string("talking", "") == "film" ? folder : nil) } catch { print("FAIL  \(error)") }
                 SamanthaApp.quit()
             }
         }
     }
 
-    private static func converse(with model: AppModel, _ microphone: PretendMicrophone, _ runs: Int, filmsIn folder: URL?) async throws {
+    private static func converse(with model: AppModel, _ microphone: PretendMicrophone, _ runs: Int, only part: String, filmsIn folder: URL?) async throws {
         let face = try await waitFor("her, ready to listen", seconds: 200) { @MainActor in model.isReady ? model.face : nil }
         try await Task.sleep(for: .seconds(3))
-        let resting = try await processor(for: 10)
-        await face.wish(.show)
-        try await Task.sleep(for: .seconds(2))
-        let up = try await processor(for: 10)
-        await face.wish(.hide)
-        print(String(format: "      her processor time, of one core: %.1f%% with the screen as it is, %.1f%% with her on it", resting, up))
-        let heart = Heartbeat(), camera = try await Camera(shrunk: 2)
-        defer { heart.stop() }
+        if part.isEmpty { try await showCost(of: face) }
+        let heart = Heartbeat(), mark = MovingMark(), camera = try await Camera(shrunk: 2, mark: mark)
+        defer {
+            heart.stop()
+            mark.close()
+        }
         var failed = 0
         for round in 0..<runs {
             let (time, minutes) = [("five seconds", 5.0 / 60), ("fifteen seconds", 0.25), ("thirty seconds", 0.5)][round % 3], voice = voices[round % voices.count], film = try await film(for: round, in: folder)
-            let steps: [Step] = film.map { film in watching(film, with: model, face) } ?? [
+            let all: [Step] = film.map { film in watching(film, with: model, face) } ?? [
                 ("Hey Samantha, show yourself.", "she comes up", 10, { face.showing == .her }),
                 ("Open Calculator.", "its window is in the middle", 15, { await showsCalculator(face) }),
                 ("Stop showing it.", "only she is left, and Calculator stays open", 10, { face.showing == .her && isOpen }),
@@ -75,30 +73,53 @@ enum FaceTalkBench {
                 ("Come up after \(time).", "the setting is changed, and she is still up", 45, { minutesSet == minutes && face.isUp }),
                 ("Go away.", "the screen is back, and she sleeps", 10, { face.showing == .nothing && model.status.state == .asleep }),
                 (nil, "she comes back by herself \(time) later, with nobody at the Mac", 60 * minutes + 5, { face.isUp }),
-                ("Hey Samantha, come up after thirty minutes.", "the setting is changed again", 45, { minutesSet == 30 }),
+                ("Hey Samantha, come up after five hours.", "the setting is changed again", 45, { minutesSet == 300 }),
                 ("Go away.", "the screen is back, and she sleeps", 10, { face.showing == .nothing && model.status.state == .asleep }),
             ]
-            var spoken = try await Recordings.load("face-\(film == nil ? "" : "film-")\(voice)", steps.compactMap(\.said).map { Recordings.Item(text: $0, voice: "mac:\(voice)") })
+            let steps = part.isEmpty ? all : all.prefix(1) + all.dropFirst().filter { $0.said?.contains(part) == true }
+            guard part.isEmpty || steps.count > 1 else { throw BenchError("No step says “\(part)”") }
+            var spoken = try await Recordings.load("face-\(film == nil ? "" : "film-")\(part.isEmpty ? "" : "one-")\(voice)", steps.compactMap(\.said).map { Recordings.Item(text: $0, voice: "mac:\(voice)") })
             for step in steps {
                 _ = heart.held()
                 camera.clear()
-                let wasSo = await step.isSo()
+                let start = CACurrentMediaTime(), moved = hasLine(face), wasSo = await step.isSo()
                 let after = await say(step.said == nil ? [] : spoken.removeFirst(), to: microphone, seconds: step.seconds, until: step.isSo)
-                let isRight = !wasSo && after != nil
+                let changed = CACurrentMediaTime(), moves = hasLine(face), isTouched = FaceKeeper.idle < changed - start, isRight = !wasSo && !isTouched && after != nil
                 if !isRight { failed += 1 }
-                report("\(voice): \(step.said.map { "“\($0)” " } ?? "")\(step.what)", isRight, wasSo ? "it was so before" : after.map { "after \($0) ms" } ?? "\(face.showing), \(model.status.state), \(minutesSet.map { 60 * $0 } ?? 0) s set")
+                report("\(voice): \(step.said.map { "“\($0)” " } ?? "")\(step.what)", isRight, wasSo ? "it was so before" : isTouched ? "someone touched the Mac" : after.map { "after \($0) ms" } ?? "\(face.showing), \(model.status.state), \(minutesSet.map { 60 * $0 } ?? 0) s set")
                 _ = await until(seconds: 20) { [.listening, .asleep].contains(model.status.state) }
                 try await Task.sleep(for: .seconds(1.5))
-                print("      her main thread was held up for \(Int(heart.held())) ms at most, and the screen was still for \(Int(camera.gaps.max() ?? 0)) ms at most")
+                let ended = CACurrentMediaTime(), held = heart.held()
+                try await Task.sleep(for: .milliseconds(200))
+                let screen = longest(camera.marks, start, ended), line = longest(camera.times, moved ? start : changed, moves ? ended : changed), away = longest(camera.times, moves ? start : changed, moves ? changed : ended)
+                print("      at most: her main thread held up for \(Int(held)) ms, the screen stopped for \(screen) ms, \(moved || moves ? "her line still for \(line) ms while she was up" : "she wasn’t up")\(moved && moves ? "" : ", nothing else moving for \(away) ms")")
             }
             await film?.close()
         }
-        let last = try await Recordings.load("face-last", ["Hey Samantha, show yourself.", "Open Calculator."].map { Recordings.Item(text: $0, voice: "mac:\(voices[0])") })
-        _ = await say(last[0], to: microphone, seconds: 10) { face.showing == .her }
-        try await Task.sleep(for: .seconds(1.5))
-        _ = await say(last[1], to: microphone, seconds: 15) { await showsCalculator(face) }
+        if part.isEmpty {
+            let last = try await Recordings.load("face-last", ["Hey Samantha, show yourself.", "Open Calculator."].map { Recordings.Item(text: $0, voice: "mac:\(voices[0])") })
+            _ = await say(last[0], to: microphone, seconds: 10) { face.showing == .her }
+            try await Task.sleep(for: .seconds(1.5))
+            _ = await say(last[1], to: microphone, seconds: 15) { await showsCalculator(face) }
+        }
         try await camera.stop()
         report("talking face to face", failed == 0, "\(failed) failed")
+    }
+
+    private static func showCost(of face: FaceKeeper) async throws {
+        let resting = try await processor(for: 10)
+        await face.wish(.show)
+        try await Task.sleep(for: .seconds(2))
+        let up = try await processor(for: 10)
+        await face.wish(.hide)
+        print(String(format: "      her processor time, of one core: %.1f%% with the screen as it is, %.1f%% with her on it", resting, up))
+    }
+
+    private static func hasLine(_ face: FaceKeeper) -> Bool { ![.nothing, .black].contains(face.showing) }
+
+    private static func longest(_ times: [Double], _ start: Double, _ end: Double) -> Int {
+        let moments = [start] + times.filter { $0 > start && $0 < end } + [end]
+        return Int(zip(moments.dropFirst(), moments).map { ($0 - $1) * 1_000 }.max() ?? 0)
     }
 
     private static func film(for round: Int, in folder: URL?) async throws -> MovingWindow? {

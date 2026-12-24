@@ -48,7 +48,7 @@ package final class FaceKeeper {
 
     static func isDue(idle: Double, sentAway: Double, after seconds: Double) -> Bool { min(idle, sentAway) >= seconds }
 
-    private static var idle: Double { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: CGEventType(rawValue: ~0)!) }
+    package static var idle: Double { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: CGEventType(rawValue: ~0)!) }
 
     private func look() async {
         guard isAllowed() else { return await face.isUp ? leave() : face.tidy() }
