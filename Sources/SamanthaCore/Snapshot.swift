@@ -13,14 +13,16 @@ public struct Snapshot: Equatable, Sendable {
         public let value: String?
         let isEnabled: Bool
         public let at: Spot?
+        let near: String
 
-        public init(_ number: Int, _ role: String, _ label: String, value: String? = nil, isEnabled: Bool = true, at: Spot? = nil) {
+        public init(_ number: Int, _ role: String, _ label: String, value: String? = nil, isEnabled: Bool = true, at: Spot? = nil, near: String = "") {
             self.number = number
             self.role = role
             self.label = label
             self.value = value
             self.isEnabled = isEnabled
             self.at = at
+            self.near = near
         }
     }
 
@@ -64,6 +66,7 @@ public struct Snapshot: Equatable, Sendable {
     public static func line(_ control: Control, isFocused: Bool = false) -> String {
         var line = "#\(control.number) \(control.role) \(quote(control.label, maxLabel))"
         if let value = control.value, !value.isEmpty { line += " = \(quote(value, maxValue))" }
+        if !control.near.isEmpty { line += " near \(quote(control.near, maxLabel))" }
         if !control.isEnabled { line += " off" }
         if isFocused { line += " focused" }
         if let at = control.at { line += " @\(at.x),\(at.y)" }

@@ -189,6 +189,35 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
         #expect(music.controls(matching: "search").map(music.label) == ["Search", "What do you want to play?"], "A search box is found whatever its label")
     }
 
+    @Test func buttonsWithTheSameNameAreToldApartByTheTextBesideThem() {
+        let rows = tree {
+            let list = $0.add(node("AXList"), to: $0.add(node("AXWindow", "Files", frame: window)))
+            for name in ["Invoice March", "Al"] {
+                let row = $0.add(node("AXGroup"), to: list)
+                $0.add(node("AXStaticText", value: name), to: row)
+                $0.add(node("AXButton", "Delete"), to: $0.add(node("AXGroup"), to: row))
+            }
+            $0.add(node("AXButton", "Delete all"), to: list)
+        }
+        func near(_ screen: ScreenTree, _ words: String) -> [String?] {
+            let found = screen.controls(matching: words), texts = screen.textsApart(found)
+            return found.map { texts[$0] }
+        }
+        #expect(near(rows, "delete") == ["Invoice March", "Al", nil], "A name of its own needs no more")
+        #expect(near(rows, "delete all") == [nil])
+        let plans = tree {
+            let page = $0.add(node("AXWebArea", "Plans", frame: window))
+            for (name, price) in [("Basic", "5 a month"), ("Pro", "9 a month")] {
+                $0.add(node("AXHeading", name), to: page)
+                $0.add(node("AXStaticText", value: price), to: $0.add(node("AXGroup"), to: page))
+                $0.add(node("AXButton", "Choose"), to: page)
+            }
+            $0.add(node("AXButton", "Choose"), to: page)
+        }
+        #expect(near(plans, "choose") == ["Basic 5 a month", "Pro 9 a month", ""], "Nothing stands between the last two")
+        #expect(Snapshot.line(.init(4, "button", "Delete", at: .init(x: 7, y: 9), near: "Invoice March")) == #"#4 button "Delete" near "Invoice March" @7,9"#)
+    }
+
     @Test func aWindowReadOnlyInPartSaysSo() {
         var screen = tree { $0.add(node("AXWindow", "Notes", frame: window)) }
         #expect(!screen.snapshot(app: "Notes", window: "Notes", area: window).snapshot.text.contains(Snapshot.partial))

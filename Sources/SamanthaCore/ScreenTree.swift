@@ -289,9 +289,26 @@ public struct ScreenTree: Sendable {
         return nil
     }
 
-    public func control(_ index: Int, number: Int, map: ScreenMap?) -> Snapshot.Control {
+    public func control(_ index: Int, number: Int, map: ScreenMap?, near: String = "") -> Snapshot.Control {
         let frame = nodes[index].frame, spot = frame.isEmpty ? nil : map?.pixel(CGPoint(x: frame.midX, y: frame.midY))
-        return Snapshot.Control(number, role(index), label(index), value: shown(index), isEnabled: nodes[index].isEnabled, at: spot.map { .init(x: $0.x, y: $0.y) })
+        return Snapshot.Control(number, role(index), label(index), value: shown(index), isEnabled: nodes[index].isEnabled, at: spot.map { .init(x: $0.x, y: $0.y) }, near: near)
+    }
+
+    public func textsApart(_ controls: [Int]) -> [Int: String] {
+        let alike = Dictionary(grouping: controls) { [role($0), label($0)] }.values.filter { $0.count > 1 }
+        return alike.reduce(into: [:]) { found, same in
+            let paths = same.map { [$0] + ancestors($0) }
+            let holders = paths.joined().reduce(into: [Int: Int]()) { $0[$1, default: 0] += 1 }
+            for (index, path) in zip(same, paths) {
+                guard let branch = path.prefix(while: { holders[$0] == 1 }).last else { continue }
+                var text = branch == index ? "" : texts(in: branch, except: [index]).text
+                if text.isEmpty, let siblings = nodes[branch].parent.map({ nodes[$0].children }), let place = siblings.firstIndex(of: branch) {
+                    let before = siblings[..<place].reversed().prefix { holders[$0] == nil && !isControl($0) }.reversed()
+                    text = before.map { Self.texts.contains(role($0)) ? label($0) : texts(in: $0, except: []).text }.filter { !$0.isEmpty }.joined(separator: " ")
+                }
+                found[index] = text
+            }
+        }
     }
 
     public func controls(matching words: String) -> [Int] {

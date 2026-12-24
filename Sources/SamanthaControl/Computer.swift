@@ -615,15 +615,15 @@ public actor Computer: Hands {
         guard var shown else { throw Problem("Look at the screen first.") }
         let tree = shown.reading.tree
         let searches = Snapshot.searches(in: words).map { search in
-            let matches = tree.controls(matching: search)
-            let controls = matches.prefix(Snapshot.mostFound).map { index in
+            let matches = tree.controls(matching: search), listed = Array(matches.prefix(Snapshot.mostFound)), near = tree.textsApart(listed)
+            let controls = listed.map { index in
                 if !shown.order.contains(index) {
                     shown.order.append(index)
                     found.append(shown.reading.elements[index])
                 }
                 let number = shown.order.firstIndex(of: index)! + 1
                 given[number] = shown.reading.elements[index]
-                return tree.control(index, number: number, map: picture)
+                return tree.control(index, number: number, map: picture, near: near[index] ?? "")
             }
             return (search, controls, matches.count)
         }
