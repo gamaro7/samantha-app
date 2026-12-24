@@ -762,7 +762,7 @@ package final class AppModel {
     }
 
     private func leave() async -> Bool {
-        guard isFree else { return false }
+        guard await parts?.session.isOnTask != true, isFree else { return false }
         isLeaving = true
         keys?.letGo()
         await letGo()
