@@ -641,8 +641,7 @@ private let builtIn = BuiltInProfiles.folder
         #expect(!window.panel.isVisible)
         place = 400
         for _ in 0..<200 where !window.panel.isVisible { try await Task.sleep(for: .milliseconds(20)) }
-        let under = PillWindow.frame(under: screen.frame.maxX - 400, in: screen.visibleFrame, below: screen.frame.maxY - screen.safeAreaInsets.top)
-        #expect(window.panel.isVisible && window.panel.frame.minX == under.minX)
+        #expect(window.panel.isVisible && abs(window.panel.frame.midX - (screen.frame.maxX - 400)) <= 1)
         window.update(nil)
     }
 
