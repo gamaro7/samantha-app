@@ -1083,7 +1083,7 @@ public actor Session {
         let read = shown.map { shown in
             var content = shown
             content.focused = nil
-            return "\(content.text)\n\(content.textDigest)"
+            return "\(content.text)\n\(content.count) \(content.textDigest)"
         } ?? ""
         let isSame = !read.isEmpty && read == now.screen
         if isSame, case .click(_, _, .left)? = now.doneNow.last { now.results.append(Self.nothingChanged) }

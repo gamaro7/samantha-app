@@ -324,7 +324,7 @@ enum FormBench {
         var shown: Snapshot?, count: String?
         while count == nil, ContinuousClock.now - start < .seconds(30) {
             shown = try? await hands.look()
-            count = shown.flatMap { $0.controls.count < 1_000 ? nil : $0.text.firstMatch(of: /Controls: (\d+), found with find/).map { String($0.output.1) } }
+            count = shown.flatMap { $0.controls.count < 1_000 ? nil : $0.count.formatted() }
             if count == nil { try await Task.sleep(for: .milliseconds(250)) }
         }
         guard let shown, let count else { throw BenchError("\(job.name): the window can't be read whole") }

@@ -54,13 +54,14 @@ public struct Snapshot: Equatable, Sendable {
         self.controls = controls
     }
 
+    public var count: Int { controls.count + unlisted }
+
     public var text: String {
         var lines = [place]
         if isMacAsking { lines.append(SafetyGate.yoursToAnswer + ". Tell them if the task waits for it.") }
         if isPartial { lines.append(Self.partial) }
         if let size { lines.append(Self.screenshot((size.width, size.height))) }
-        let count = controls.count + unlisted
-        lines.append(count == 0 ? Self.noControls : "Controls: \(count), found with find")
+        lines.append(count == 0 ? Self.noControls : "Controls: get their numbers with find")
         lines += controls.filter { $0.number == focused }.map { Self.line($0, isFocused: true) }
         return lines.joined(separator: "\n")
     }

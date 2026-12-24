@@ -132,7 +132,7 @@ import Testing
         #expect(screen.text == """
             App: "Safari", window: "Flights"
             Screenshot: 1280 x 800 pixels
-            Controls: 2, found with find
+            Controls: get their numbers with find
             #2 text field "To" = "Rome" focused
             """)
         #expect(Snapshot.line(screen.controls[0]) == "#1 button \"Back\" off")

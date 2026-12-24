@@ -93,7 +93,7 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
         #expect(labels.filter { $0.hasPrefix("Price ") }.count == room / 2)
         #expect(snapshot.controls.last?.role == Snapshot.page)
         #expect(snapshot.unlisted == 1 + prices + tabs - room)
-        #expect(snapshot.text.contains("Controls: \(2 + prices + tabs), found with find"))
+        #expect(snapshot.count == 2 + prices + tabs)
     }
 
     @Test func eachControlSaysWhereItIsInThePicture() {
@@ -119,7 +119,7 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
         let snapshot = screen.snapshot(app: "Safari", window: "Shop", area: window).snapshot
         #expect(snapshot.controls.filter { $0.label.hasPrefix("Item ") }.count == 30)
         #expect(snapshot.controls.filter { $0.label.hasPrefix("Tab ") }.count == 80)
-        #expect(snapshot.unlisted == 0 && snapshot.text.hasSuffix("\nControls: 111, found with find"))
+        #expect(snapshot.unlisted == 0 && snapshot.count == 111)
     }
 
     @Test func aPointOnAnEmptyStripFindsTheTabUnderIt() {
@@ -244,7 +244,7 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
         }
         let snapshot = screen.snapshot(app: "Mail", window: "New", area: window).snapshot
         #expect(snapshot.controls.count == 21)
-        #expect(snapshot.text.hasSuffix("\nControls: 21, found with find\n#21 text area \"Message\" focused"))
+        #expect(snapshot.text.hasSuffix("\nControls: get their numbers with find\n#21 text area \"Message\" focused"))
     }
 
     @Test func passwordsNeverLeaveTheScreen() {
