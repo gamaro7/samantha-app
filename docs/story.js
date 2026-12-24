@@ -61,6 +61,15 @@ whenSeen(facing,async el=>{const hand=el.querySelector('.pointer');
  await hand.animate([{opacity:1,transform:'translate(50cqw,34cqw)'},{opacity:1,transform:'translate(56cqw,28cqw)'}],{duration:450,easing:'ease-out',fill:'forwards'}).finished;
  await view('desk',2200);hand.getAnimations().forEach(a=>a.cancel());line('thinking');await view('her',900)});
 
+const phone=$('.handset'),covered=$('.covered canvas');
+const says=(form,words)=>{covered.dataset.l=phone.querySelector('canvas').dataset.l=form;phone.querySelector('.txt').textContent=words;[...phone.querySelectorAll('.tools span')].forEach((e,i)=>e.classList.toggle('on',i<2||form!=='listening'))};
+const step=(name,at)=>{phone.dataset.v=name;phone.querySelector('.moved span').textContent=at};
+whenSeen(phone,async()=>{step('ask','19:30');says('thinking','Thinking');await wait(1300);
+ step('open','19:30');says('acting','Opening your calendar');await wait(1500);
+ step('ring','19:30');says('acting','Moving dinner to eight');await wait(1500);
+ step('ring','20:00');await wait(1000);
+ step('done','20:00');says('speaking','Done, dinner is at eight.');await wait(2600);says('listening','Listening');await wait(3200)});
+
 const charge=$('[data-scene^="acting|"]');
 charge.insertAdjacentHTML('beforeend',POINTER+'<span class="heard" hidden>“Continue”</span>');
 whenSeen(charge,async el=>{const mic=el.querySelector('.mic canvas'),[acting,paused]=el.querySelectorAll('.glyphs>div'),hand=el.querySelector('.pointer'),heard=el.querySelector('.heard'),w=el.clientWidth,h=el.clientHeight;
