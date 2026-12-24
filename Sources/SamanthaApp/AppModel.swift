@@ -100,7 +100,7 @@ package final class AppModel {
     @ObservationIgnored var makeSettings: () -> Void = {}
     @ObservationIgnored var openSettings: (SettingsPane?) -> Void = { _ in }
     @ObservationIgnored var openSetup: () -> Void = {}
-    @ObservationIgnored var iconFromRight: () -> Double? = { nil }
+    @ObservationIgnored var iconFromRight: (() -> Double?)?
     @ObservationIgnored var openHistory: (HistoryTab) -> Void = { _ in }
     @ObservationIgnored private var keys: Shortcut?
     @ObservationIgnored private let keepAwake = KeepAwake("Keep this Mac awake")

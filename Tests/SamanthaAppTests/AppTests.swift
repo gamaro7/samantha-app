@@ -631,6 +631,22 @@ private let builtIn = BuiltInProfiles.folder
         window.update(nil)
     }
 
+    @Test func aDropAtLaunchWaitsUntilTheIconHasItsPlace() async throws {
+        NSApplication.shared.setActivationPolicy(.accessory)
+        let model = try alone(), screen = try #require(NSScreen.main ?? NSScreen.screens.first)
+        var place: Double?
+        model.iconFromRight = { place }
+        let window = PillWindow(model)
+        model.problem = .shortcutTaken
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(!window.panel.isVisible)
+        place = 400
+        for _ in 0..<200 where !window.panel.isVisible { try await Task.sleep(for: .milliseconds(20)) }
+        let under = PillWindow.frame(under: screen.frame.maxX - 400, in: screen.visibleFrame, below: screen.frame.maxY - screen.safeAreaInsets.top)
+        #expect(window.panel.isVisible && window.panel.frame.minX == under.minX)
+        window.update(nil)
+    }
+
     @Test func itHangsUnderTheIconAndStaysOnTheScreen() {
         let usable = NSRect(x: 0, y: 70, width: 1512, height: 874), margin = PillWindow.margin
         for icon in [40.0, 700, 1300, 1500, 1512] {

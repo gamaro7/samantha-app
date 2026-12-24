@@ -71,7 +71,7 @@ package final class MenuBarItem: NSObject, NSMenuDelegate {
     }
 
     private func findFromRight() -> Double? {
-        guard let button = item.button, let window = button.window, let screen = window.screen else { return lastFromRight }
+        guard let button = item.button, let window = button.window, window.occlusionState.contains(.visible), let screen = window.screen else { return lastFromRight }
         let middle = Double(window.convertToScreen(button.convert(button.bounds, to: nil)).midX)
         let notch = screen.auxiliaryTopLeftArea.flatMap { left in screen.auxiliaryTopRightArea.map { Double(left.maxX)...Double(max(left.maxX, $0.minX)) } }
         lastFromRight = Self.fromRight(middle, of: screen.frame, notch: notch) ?? lastFromRight

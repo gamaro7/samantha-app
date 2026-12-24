@@ -59,12 +59,15 @@ package final class PillWindow {
         panel.lostKeyboard = { [model] in if model.isTyping { model.type(nil) } }
         shown.drew = { [weak self] in self?.drew($0) }
 
-        var last: Pill?
-        follow { [weak self] in
-            let now = model.floating
-            guard now != last else { return }
-            last = now
-            self?.update(now)
+        Task { [weak self] in
+            await self?.iconIsPlaced()
+            var last: Pill?
+            follow {
+                let now = model.floating
+                guard now != last else { return }
+                last = now
+                self?.update(now)
+            }
         }
         follow { model.forgetWhatIsOver() }
         follow { [weak self] in self?.place() }
@@ -74,6 +77,11 @@ package final class PillWindow {
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.place() }
         }
+    }
+
+    private func iconIsPlaced() async {
+        guard model.preferences.values.isMenuBarOnly, let icon = model.iconFromRight else { return }
+        for _ in 0..<40 where icon() == nil { try? await Task.sleep(for: .milliseconds(50)) }
     }
 
     package func update(_ pill: Pill?) {
@@ -147,7 +155,7 @@ package final class PillWindow {
         guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
         let notch = screen.frame.maxY - screen.safeAreaInsets.top, layout = model.preferences.values
         if layout.isMenuBarOnly {
-            let icon = screen.frame.maxX - (model.iconFromRight() ?? 0)
+            let icon = screen.frame.maxX - (model.iconFromRight?() ?? 0)
             whole = Self.frame(under: icon, in: screen.visibleFrame, below: notch)
             shown.hangsAt = icon - whole.minX - Self.margin
         } else {
