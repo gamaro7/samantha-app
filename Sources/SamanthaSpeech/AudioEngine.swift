@@ -50,7 +50,7 @@ public actor AudioEngine: SpeechOutput {
     private var round = 0
     private var wantsEchoCancelled = true
     public private(set) var cancelsEcho = true
-    private var devices: [AudioDeviceID] = []
+    private var devices: [AudioObject] = []
     private var restart: Task<Void, Never>?
     private var observer: (any NSObjectProtocol)?
 
@@ -68,13 +68,7 @@ public actor AudioEngine: SpeechOutput {
     }
 
     public static var microphoneName: String? { AVCaptureDevice.default(for: .audio)?.localizedName }
-    public static var speakerName: String? {
-        guard let device = defaultDevices.last, device != 0 else { return nil }
-        var address = AudioObjectPropertyAddress(mSelector: kAudioObjectPropertyName, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
-        var name: Unmanaged<CFString>?, size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
-        guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, &name) == noErr else { return nil }
-        return name?.takeRetainedValue() as String?
-    }
+    public static var speakerName: String? { defaultDevices.last?.text(kAudioObjectPropertyName) }
 
     public func start(listening: Bool, cancelEcho: Bool = true) throws {
         (isListening, wantsEchoCancelled) = (listening, cancelEcho)
@@ -162,12 +156,7 @@ public actor AudioEngine: SpeechOutput {
         let format = input.outputFormat(forBus: 0)
         guard format.sampleRate > 0, format.channelCount > 0 else { throw Failure.noMicrophone }
 
-        let ring = RingBuffer(capacity: Int(format.sampleRate))
-        let sink = AVAudioSinkNode { _, frames, list in
-            guard let data = list.pointee.mBuffers.mData else { return noErr }
-            ring.write(data.assumingMemoryBound(to: Float.self), count: Int(frames))
-            return noErr
-        }
+        let ring = RingBuffer(capacity: Int(format.sampleRate)), sink = ring.makeSink()
         self.sink = sink
         engine.attach(sink)
         engine.connect(input, to: sink, format: format)
@@ -194,19 +183,12 @@ public actor AudioEngine: SpeechOutput {
 
     private static let watched = [kAudioHardwarePropertyDefaultInputDevice, kAudioHardwarePropertyDefaultOutputDevice]
 
-    private static var defaultDevices: [AudioDeviceID] {
-        watched.map { selector in
-            var address = AudioObjectPropertyAddress(mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
-            var device = AudioDeviceID(), size = UInt32(MemoryLayout<AudioDeviceID>.size)
-            AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &device)
-            return device
-        }
-    }
+    package static var defaultDevices: [AudioObject] { watched.map { AudioObject(AudioObject.system.value($0, or: kAudioObjectUnknown)) } }
 
     private func watchDevices() {
         for selector in Self.watched {
-            var address = AudioObjectPropertyAddress(mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
-            AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, nil) { [weak self] _, _ in
+            var address = AudioObject.address(selector, kAudioObjectPropertyScopeGlobal)
+            AudioObjectAddPropertyListenerBlock(AudioObject.system.id, &address, nil) { [weak self] _, _ in
                 Task { await self?.devicesMayHaveChanged() }
             }
         }
@@ -228,8 +210,8 @@ public actor AudioEngine: SpeechOutput {
 }
 
 extension AudioUnit {
-    fileprivate func use(_ device: AudioDeviceID, onBus bus: AudioUnitElement) throws {
-        var now = AudioDeviceID(), wanted = device, size = UInt32(MemoryLayout<AudioDeviceID>.size)
+    fileprivate func use(_ device: AudioObject, onBus bus: AudioUnitElement) throws {
+        var now = AudioDeviceID(), wanted = device.id, size = UInt32(MemoryLayout<AudioDeviceID>.size)
         AudioUnitGetProperty(self, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, bus, &now, &size)
         guard now != wanted else { return }
         let status = AudioUnitSetProperty(self, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, bus, &wanted, size)
