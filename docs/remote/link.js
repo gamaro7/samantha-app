@@ -210,11 +210,13 @@ const Link = (() => {
 
     async knock(room, body, reply) {
       const now = Date.now()
-      for (const [id, until] of this.seen) if (until < now) this.seen.delete(id)
+      for (const [id, call] of this.seen) if (call.until < now) this.seen.delete(id)
       if (body?.kind !== 'offer' || !Array.isArray(body.sdps) || typeof body.at !== 'number' || Math.abs(now - body.at) > FRESH) return
-      const id = body.sdps.join('').slice(-64) + body.at
-      if (this.seen.has(id) || this.pending.size >= CALLERS) return
-      this.seen.set(id, body.at + 2 * FRESH)
+      const id = body.sdps.join('').slice(-64) + body.at, known = this.seen.get(id)
+      if (known?.answer) return reply(known.answer)
+      if (known || this.pending.size >= CALLERS) return
+      const call = {until: body.at + 2 * FRESH, answer: null}
+      this.seen.set(id, call)
       const caller = {}
       this.pending.add(caller)
       setTimeout(() => this.pending.delete(caller), 10000)
@@ -243,7 +245,8 @@ const Link = (() => {
         } catch { return '' }
       }))
       setTimeout(() => { if (!caller.taken) connections.forEach(connection => connection.close()) }, 10000)
-      await reply({kind: 'answer', sdps})
+      call.answer = {kind: 'answer', sdps}
+      await reply(call.answer)
     }
   }
 

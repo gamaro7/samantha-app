@@ -34,6 +34,8 @@ enum RemoteBench {
         let sandbox = options.string("sandbox", "client")
         let helperFile = try sandbox == "none" ? built : sandboxed(built, with: repo.appending(path: "Support/Remote.entitlements"), in: folder)
         if options.string("page", "") == "true" { return try await page(helperFile, script: script, folder: folder, repo: repo, runs: options.int("runs", 3), drops: options.int("drops", 1), shots: options.string("shots", "")) }
+        let freezes = options.string("frozen", "").split(separator: ",").compactMap { Int($0) }
+        if !freezes.isEmpty { return try await frozen(helperFile, script: script, folder: folder, repo: repo, for: freezes) }
         var failures = 0
         for round in (0..<options.int("runs", 3)).map({ $0 + 1 }) {
             let key = Data((0..<32).map { _ in UInt8.random(in: 0...255) })
@@ -83,10 +85,8 @@ enum RemoteBench {
         let port = 8_767, origin = "http://localhost:\(port)"
         let server = try await serveDocs(of: repo, on: port)
         defer { end(server) }
-        let voice = folder.appending(path: "voice.wav")
-        _ = shell("/usr/bin/say", ["-o", voice.path, "--data-format=LEI16@48000", "Find trains to Florence on Friday, and put the cheapest one in my calendar."])
-        let herFile = folder.appending(path: "her.wav"), rate = KokoroVoice.sampleRate
-        _ = shell("/usr/bin/say", ["-o", herFile.path, "--data-format=LEI16@24000", "Three trains leave for Florence on Friday. The cheapest one leaves at nine. Shall I put it in your calendar?"])
+        let voice = record("Find trains to Florence on Friday, and put the cheapest one in my calendar.", as: "voice", at: 48_000, in: folder), rate = KokoroVoice.sampleRate
+        let herFile = record("Three trains leave for Florence on Friday. The cheapest one leaves at nine. Shall I put it in your calendar?", as: "her", at: 24_000, in: folder)
         let her = try Recordings.read(herFile, rate: rate), third = her.count / 3, pieceSeconds = Double(third) / rate
         let pieces = try (0..<3).map { try Flac.encode(Array(her[($0 * third)..<(($0 + 1) * third)]), rate: rate) }, whole = try Flac.encode(her, rate: rate)
         var failures = 0
@@ -326,6 +326,95 @@ enum RemoteBench {
             report("remote page round \(round)", passed, "\(log.joined(separator: "; ")), the page showed \(phoneCode); its card in \(Set(places).count) place over \(places.count) views; " + ["offered", "signed in", "asked", "answered", "changed"].map { "\($0) at \(times[$0].map(ms) ?? "never")" }.joined(separator: ", ") + "; Face ID answer \(answered.map { "yes \($0.yes), checked \($0.faceID)" } ?? "none"); changed \(changes.joined(separator: ", ")); sound \(String(format: "%.2f", seconds)) s at \(sound.rate) Hz, loudest \(String(format: "%.2f", loudest)), talk at \(times["talk"].map(ms) ?? "never"), first sound at \(times["sound"].map(ms) ?? "never"), \(sound.afterOff) samples after stopping; her voice played \(heard), the first piece began \(firstStart.map(ms) ?? "never") after sending, the third ended \(lastLate.map(ms) ?? "never") after its length, the silenced piece \(heard.contains(4) ? "finished" : "never finished"), the held piece ended \(heldExtra.map(ms) ?? "never") after its length, a broken piece \(heard.contains(6) ? "was shown as failed and reported" : "never reported"); after \(drops) dropped links the page was back \(backs.count) times, in \(backs.sorted().dropFirst(backs.count / 2).first.map(ms) ?? "never") at the median and \(backs.max().map(ms) ?? "never") at the slowest; of the lines said while away, \(awayShown.count) were shown, \(Set(awayShown).count) different and in order \(awayShown == awayShown.sorted { $0.localizedStandardCompare($1) == .orderedAscending }); \(asks.count - 1) requests asked while away were heard, \(Set(asks).count - 1) different; the visit ended \(left) times")
         }
         report("remote page", failures == 0, "\(failures) rounds failed")
+    }
+
+    private static func record(_ words: String, as name: String, at rate: Int, in folder: URL) -> URL {
+        let file = folder.appending(path: "\(name).wav")
+        _ = shell("/usr/bin/say", ["-o", file.path, "--data-format=LEI16@\(rate)", words])
+        return file
+    }
+
+    private static func frozen(_ helperFile: URL, script: String, folder: URL, repo: URL, for freezes: [Int]) async throws {
+        let port = 8_767, server = try await serveDocs(of: repo, on: port), voice = record("Open Safari.", as: "voice", at: 48_000, in: folder)
+        defer { end(server) }
+        var failures = 0
+        for (index, seconds) in freezes.enumerated() {
+            let answers = try await freeze(seconds, helperFile, script: script, folder: folder.appending(path: "frozen-\(index)-s"), voice: voice, origin: "http://localhost:\(port)")
+            if !answers { failures += 1 }
+        }
+        report("remote frozen", failures == 0, "\(failures) of \(freezes.count) failed")
+    }
+
+    @MainActor
+    private static func freeze(_ seconds: Int, _ helperFile: URL, script: String, folder: URL, voice: URL, origin: String) async throws -> Bool {
+        let sealer = Sealer(file: folder.appending(path: "Seal"), chip: .software), clock = ContinuousClock()
+        var visits = Visits(signIn: SignIn(origin: origin, site: "localhost"), version: "1.6.0", mac: "Test Mac")
+        let helper = try HelperProcess(helperFile, echo: false)
+        defer { helper.stop() }
+        try await helper.next { $0.ready == true }
+        helper.send(.init(load: script))
+        let secret = visits.invite()
+        helper.send(.init(listen: visits.rooms(sealer: sealer)))
+        _ = try await helper.services(atLeast: 1, seconds: 15)
+        let phone = try await ChromePhone(page: nil, address: "\(origin)/remote/#pair=\(secret.base64URL)", folder: folder, microphone: voice)
+        defer { phone.stop() }
+        try await phone.addPasskeys()
+        var link = "", links = 0, dropped: ContinuousClock.Instant?
+        func apply(_ effects: [Visits.Effect]) {
+            for effect in effects {
+                if case .trust(let trusted) = effect { (link, links) = (trusted, links + 1) }
+                if case .ask(let text) = effect { apply(visits.tell(.init(.said, text: "You said: \(text)", name: "her"))) }
+                if let command = visits.command(for: effect, sealer: sealer) { helper.send(command) }
+            }
+        }
+        let pump = Task { @MainActor in
+            while !Task.isCancelled, let event = try? await helper.next(seconds: 120, { _ in true }) {
+                if event.closed != nil, visits.visitor != nil { dropped = clock.now }
+                apply(visits.received(event))
+            }
+        }
+        defer { pump.cancel() }
+        func ask(_ text: String) async throws -> Duration {
+            let asked = clock.now
+            _ = try await phone.evaluate("(() => { document.getElementById('words').value = '\(text)'; document.getElementById('ask').requestSubmit(); return {} })()")
+            try await phone.when("[...document.querySelectorAll('.chat .her')].some(p => p.textContent === 'You said: \(text)')", seconds: 40)
+            return asked.duration(to: clock.now)
+        }
+        try await phone.when("document.getElementById('make')")
+        _ = try await phone.evaluate("(() => { document.getElementById('make').click(); return {} })()")
+        while visits.signIn.pending == nil { try await Task.sleep(for: .milliseconds(100)) }
+        apply(visits.pair(sealer: sealer))
+        try await phone.when("document.getElementById('go')")
+        try await phone.click("#go")
+        try await phone.when("document.getElementById('words')")
+        apply(visits.tell(.init(.state, text: "Listening", name: "listening")))
+        try await phone.when("!document.getElementById('words').disabled")
+        let before = try await ask("before"), opened = links
+        phone.freeze(true)
+        let frozen = clock.now
+        try await Task.sleep(for: .seconds(seconds))
+        phone.freeze(false)
+        let after = try? await ask("after")
+        report("remote frozen for \(seconds) s", after != nil, """
+            answered in \(ms(before)) before and \(after.map { ms($0) } ?? "never") after; the Mac \(dropped.map { "let go after \(ms(frozen.duration(to: $0)))" } ?? "kept the link"), \
+            the page connected again \(links - opened) times
+            """)
+        guard after != nil else { return false }
+        _ = try await phone.evaluate("""
+            (() => {
+                const receive = Link.Signals.prototype.receive
+                let until
+                Link.Signals.prototype.receive = function (socket, data) {
+                    if (JSON.parse(data).answer) until ??= performance.now() + 1000
+                    return performance.now() < until ? undefined : receive.call(this, socket, data)
+                }
+                return {}
+            })()
+            """)
+        helper.send(.init(close: link))
+        let lost = try? await ask("lost")
+        let isQuick = report("remote link dropped, the Mac’s first answer lost", lost.map { $0 < .seconds(10) } == true, lost.map { "back and answered in \(ms($0))" } ?? "never back")
+        return isQuick
     }
 
     private static func sandboxed(_ built: URL, with entitlements: URL, in folder: URL) throws -> URL {

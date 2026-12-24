@@ -18,12 +18,18 @@ const Mac = (() => {
     links.set(link, channel)
     channel.onText = text => out({heard: {link, text}})
     channel.onBytes = () => out({bytes: {link}})
-    channel.onClose = () => {
-      if (hearing?.link === link) hear(link, false)
-      if (links.delete(link)) out({closed: {link}})
-    }
+    channel.onClose = () => close(link)
     out({open: {link, room: room.name}})
   })
+  function close(link) {
+    const channel = links.get(link)
+    if (!channel) return
+    if (hearing?.link === link) hear(link, false)
+    links.delete(link)
+    channel.close()
+    out({closed: {link}})
+  }
+
   async function hear(link, on) {
     const turn = ++turns
     hearing?.stop()
@@ -64,13 +70,7 @@ const Mac = (() => {
     },
     send(link, text) { links.get(link)?.send(text) },
     sendBytes(link, kind, data) { links.get(link)?.sendBytes(kind, Link.unbase64(data)) },
-    close(link) {
-      const channel = links.get(link)
-      if (!channel) return
-      links.delete(link)
-      channel.close()
-      out({closed: {link}})
-    },
+    close,
     status() { out({status: {services: signals.connected, refused: signals.refused}}) },
   }
 })()
