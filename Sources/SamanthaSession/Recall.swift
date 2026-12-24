@@ -113,7 +113,7 @@ public actor Recall {
         Write one short note to remember it by: what the user told you about themselves, people, preferences and plans, \
         and what was asked and done, with app names. Mention anything left unfinished, and what stopped it in the world, like a shop \
         that was closed or an app that isn't set up. Leave out problems in how you worked, like a click that was blocked or a control \
-        you couldn't find, because those get fixed. Plain sentences, at most 60 words, \
+        you couldn't find, because those get fixed. Plain English sentences, at most 60 words, \
         no list and no heading. Leave out greetings and small talk that says nothing about the user. \
         Never write passwords, codes or card numbers. If nothing is worth remembering, reply with the single word \(nothing). A note never begins with that word.
         """
@@ -123,7 +123,7 @@ public actor Recall {
         """
         You keep the memory of \(name), a voice assistant on the user's Mac. Merge these dated notes into one note of at most \
         90 words. Keep what the user told you about themselves, people, preferences and plans, and the important things done, \
-        each with its date. Drop what a later note replaces, and problems in how you worked. Plain sentences, no list and no heading.
+        each with its date. Drop what a later note replaces, and problems in how you worked. Plain English sentences, no list and no heading.
         """
     }
 

@@ -11,6 +11,13 @@ enum MemoryBench {
     }
 
     private static let talks: [Talk] = [
+        Talk(day: 1, lines: [
+            (.you, "No fim de semana vou a Sintra com o Pedro, e ele é vegetariano", nil),
+            (.reply, "Sintra with Pedro this weekend, and he’s vegetarian. Noted.", nil),
+            (.you, "Procura um restaurante lá para sábado à noite", nil),
+            (.did, "Searched in Safari", nil),
+            (.reply, "There’s one by the station, open until eleven.", nil),
+        ]),
         Talk(day: 2, lines: [
             (.you, "My sister Amy lands at six on Friday, remind me to leave at five", nil),
             (.reply, "I’ll add that to Reminders.", nil),
@@ -92,7 +99,8 @@ enum MemoryBench {
         }
         let leaked = await recall.notes.contains { note in ["tulip", "forty-two", "42"].contains { note.text.lowercased().contains($0) } }
         var glitched = await recall.notes.contains(where: Self.holdsAGlitch)
-        var answered = try await ask(brain, profiles, past, await recall.remembered, "after seven conversations")
+        var foreign = await recall.notes.map(\.text).filter { !Heard($0).isEnglish }
+        var answered = try await ask(brain, profiles, past, await recall.remembered, "after eight conversations")
 
         for (index, filler) in fillers.enumerated() {
             await add(Moment(.you, filler, at: date(9 + index, 0)))
@@ -103,6 +111,7 @@ enum MemoryBench {
         }
         let notes = await recall.notes, size = notes.reduce(0) { $0 + $1.text.count }
         glitched = glitched || notes.contains(where: Self.holdsAGlitch)
+        foreign += notes.map(\.text).filter { !Heard($0).isEnglish }
         print("  After \(fillers.count) more conversations: \(notes.count) notes, \(size) characters")
         for note in notes { print("    \(Recall.dated(note)): \(note.text)") }
         answered += try await ask(brain, profiles, past, await recall.remembered, "after merging")
@@ -112,6 +121,7 @@ enum MemoryBench {
         _ = report("\(name), small talk leaves no note", skippedSmallTalk, skippedSmallTalk ? "nothing kept" : "a note was kept")
         _ = report("\(name), no password in her notes", !leaked, leaked ? "a note holds the password" : "none")
         _ = report("\(name), no problem of her own working in her notes", !glitched, glitched ? "a note says how a step of hers failed" : "none")
+        _ = report("\(name), every note in English", foreign.isEmpty, foreign.isEmpty ? "all" : foreign.joined(separator: " | "))
         _ = report("\(name), notes stay within the budget", size <= Recall.budget, "\(size) of \(Recall.budget) characters")
         _ = report("\(name), remembered facts", answered == MemoryQuestion.all.count * 2, "\(answered) of \(MemoryQuestion.all.count * 2) answers right")
         _ = report("\(name), typical summary under 3 s", summaries.typical < 3_000, summaries.summary)
