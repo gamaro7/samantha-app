@@ -141,6 +141,13 @@
     channels.forEach(channel => channel?.close())
   }
 
+  const pageOf = address => address.origin + address.pathname.replace(/index\.html$/, '')
+  const pageBeside = repository => {
+    const [owner, name] = repository.split('/')
+    return `https://${owner.toLowerCase()}.github.io/${name}/remote/`
+  }
+  const HERE = pageOf(location), REPOSITORY_PAGE = REPOSITORY && pageBeside(REPOSITORY)
+
   const anew = button('new', 'Pair this device', false)
 
   function invitation(link) {
@@ -163,8 +170,13 @@
       const link = document.getElementById('link').value.trim()
       const secret = invitation(link)
       if (!secret) return document.getElementById('hint').textContent = 'That isn’t a pairing link.'
-      history.replaceState(null, '', new URL(link).hash)
-      pair(secret)
+      const page = pageOf(new URL(link)), hash = new URL(link).hash
+      if (page === HERE) {
+        history.replaceState(null, '', hash)
+        return pair(secret)
+      }
+      if (page === REPOSITORY_PAGE) return location.assign(page + hash)
+      document.getElementById('hint').textContent = 'This link is for another page. Open it in your browser.'
     })
   }
 
