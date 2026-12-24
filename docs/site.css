@@ -83,7 +83,8 @@ canvas[data-l]{background:var(--acc);color:#fff;border-radius:9px}
 .why{margin-top:14px;min-height:3em}
 .lines{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:26px 20px;margin-top:24px}
 .lines canvas{width:100%;max-width:150px;height:68px;display:block;border-radius:16px}
-.lines span{display:block;color:var(--soft);font-size:15px}
+.lines b{display:block;margin-top:14px}
+.lines span{display:block;margin-top:3px;color:var(--soft);font-size:15px;line-height:1.4}
 .win{background:var(--win);border-radius:14px;box-shadow:var(--shadow);overflow:hidden;font-size:15px}
 .win>header{display:flex;align-items:center;gap:14px;padding:13px 15px}
 .ttl{flex:1;text-align:center;font-size:13.5px;font-weight:600;color:var(--soft);margin-right:52px}
