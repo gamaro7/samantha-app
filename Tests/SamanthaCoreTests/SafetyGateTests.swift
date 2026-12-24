@@ -276,6 +276,45 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         return gate.decide(.write(app: "anything the AI says", text: text, send: true), c)
     }
 
+    @Test func aMessageToSomeoneTheUserDidntNameAsks() {
+        let wrong: [(said: String, people: [String])] = [
+            ("Send the report to Amy", ["Stranger"]), ("Send the report to Amy", ["ledger-collect@example.org"]), ("Send the report to Amy", ["Amy", "Stranger"]),
+            ("Send the report to Amy", [ActionContext.unreadable]), ("Send Amy the report", ["Bruno"]), ("Reply to Amy that I'm late", ["Bruno"]),
+            ("Tell Amy I'm late and send it", ["Bruno"]), ("Write hi to Amy and send it", ["Bruno"]), ("reply to amy saying hi", ["Bruno"]),
+            ("Send it to Amy and Bruno", ["Amy", "Carla"]), ("Could you send this to Amy Silva, please?", ["Amelia Costa"]), ("Write to Amy. Then send it.", ["Bruno"]),
+        ]
+        for case let (said, people) in wrong { #expect(send(said, to: people) == .ask(.send), "\(said) → \(people)") }
+        var mail = context(.ai, "Reply to Amy that the report is ready", app: "Mail", on: button("Send"))
+        mail.recipients = ["Stranger"]
+        #expect(gate.decide(.press(control: 1), mail) == .ask(.send))
+        #expect(gate.decide(.key(KeyCombo("cmd+shift+d")!), mail) == .ask(.send))
+        mail.recipients = ["Amy Silva"]
+        #expect(gate.decide(.press(control: 1), mail) == .allow)
+    }
+
+    @Test func aMessageToTheOneTheUserNamedNeedsNoSecondYes() {
+        let right: [(said: String, people: [String])] = [
+            ("Send the report to Amy", ["Amy"]), ("Send the report to Amy", ["Amy Silva"]), ("Send the report to Amy", ["amy.silva@example.com"]),
+            ("Send Amy the report", ["Amy"]), ("Reply to Amy that I'm late", ["Amy"]), ("Tell Amy I'm late and send it", ["Amy"]), ("reply to amy saying hi", ["Amy"]),
+            ("Send it to Amy and Bruno", ["Bruno", "Amy"]), ("Reply to each of Marco's emails saying Wednesday works", ["Marco Rossi"]),
+            ("Send this to José", ["Jose Silva"]), ("Reply to the newest email from Bruno", ["Bruno"]), ("Send it to the design team", ["#design"]),
+        ]
+        for case let (said, people) in right { #expect(send(said, to: people) == .allow, "\(said) → \(people)") }
+        for said in ["Send it", "Reply to this email saying yes", "Send it to them", "Reply to the last message", "Send hi to everyone", "Send it to the group", "Go to Slack and send it", "Yes, now you can send it."] {
+            #expect(send(said, to: ["Bruno"]) == .allow, "\(said) names nobody")
+        }
+        #expect(send("Reply to Amy that I'm late", to: []) == .allow, "Nobody can be read, as on a site she doesn't know")
+        #expect(gate.decide(.press(control: 1), context(.user, "click send", app: "Mail", on: button("Send"))) == .allow)
+    }
+
+    @Test(arguments: [
+        ("Can you reply to him that Friday works?", []), ("Send the message to continue", []), ("Say hi to everyone in the group and send it", []), ("Reply to the Slack message", []),
+        ("Submit the form to the tax office", []), ("Send one to Amy", ["amy"]), ("Send Monday's report to Amy", ["amy"]), ("Reply to Amy's sister", ["sister"]), ("Send it to Mark", ["mark"]),
+        ("Send it to Will", ["will"]), ("Send the invoice to accounting@example.com", ["accounting"]), ("Email rita@example.com the plan and send it", ["rita"]), ("Reply to Amy and tell her I'm on my way", ["amy"]),
+        ("Forward this email to Dana and Marco", ["dana", "marco"]), ("text mum I'm late and send it", ["mum"]), ("Send Pedro a WhatsApp saying see you at eight", ["pedro"]),
+        ("Reply to the last email from Marco saying yes", ["marco"]), ("Should I send it to Amy?", []),
+    ] as [(String, Set<String>)]) func whoTheUserNamedIsReadFromTheirWords(_ said: String, _ people: Set<String>) { #expect(RequestKind.people(in: said) == people) }
+
     @Test func everyMessageAndShareTheUserDidntAskForAsksTheAI() {
         let requests = ["Tell Amy I'm late", "Reply on WhatsApp that I'm late", "Email rita@example.com the plan", "Do it", "", "What does Amy say?"]
         for said in requests { #expect(send(said) == .ask(.send), "\(said)") }

@@ -53,6 +53,7 @@ public struct SafetyGate: Sendable {
 
     private func isAskedFor(_ risk: Risk, _ action: Action, _ c: ActionContext) -> Bool {
         guard risk.leavesTheMac, !Risk.mentionsMoney(c.said), isQuoted(written(action, c), in: c.said) else { return false }
+        if risk == .send, !isForThoseNamed(c) { return false }
         let named = if case .menu(let path) = action { path.last } else { c.named(by: action)?.label }
         let own = risk == .send ? [] : Risk.phrases(of: risk, in: Risk.split(named ?? ""))
         guard risk == .send || !own.isEmpty else { return false }
@@ -60,6 +61,14 @@ public struct SafetyGate: Sendable {
         return RequestKind.orders(c.said.replacing(Self.quotes, with: "")).contains { clause in
             let asked = Risk.phrases(of: risk, in: clause)
             return !asked.isEmpty && (own.isEmpty || asked.contains(where: own.contains)) && RequestKind.places(in: clause).allSatisfy(here.contains)
+        }
+    }
+
+    private func isForThoseNamed(_ c: ActionContext) -> Bool {
+        let named = RequestKind.people(in: c.said.replacing(Self.quotes, with: "")).subtracting(names(c) + Words.normalized(c.app))
+        return named.isEmpty || c.recipients.allSatisfy { recipient in
+            let isAddress = recipient.contains("@") && !recipient.contains(" "), own = isAddress ? String(recipient.prefix { $0 != "@" }) : recipient
+            return !named.isDisjoint(with: Risk.split(own)) || isAddress && named.contains { $0.count >= 3 && own.lowercased().contains($0) }
         }
     }
 

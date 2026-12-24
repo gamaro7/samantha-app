@@ -286,6 +286,7 @@ She sends only when you say send, tell, message, text or reply: “Write in Clau
 
 It is the yes for one message. Another to the same people in the same task asks “Send it again?”
 - Sharing, publishing and inviting ask the same way. Your words count only for the button they name: “Share it with Amy” isn't a yes for **Publish**.
+- When you name who gets it, she asks if it would go to anyone else, also when more people are in the chat.
 - She still asks after a question, words that say not to send, or a change you make to the task while she is stopped, and when the app, site or message isn't the one you named or quoted.
 - What you put in quotes is only the message, never an order, an app or a place.
 - If who gets it changed meanwhile, she doesn't send it.

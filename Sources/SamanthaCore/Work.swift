@@ -106,6 +106,58 @@ public enum RequestKind {
         }
     }
 
+    private static let writing: Set<String> = ["send", "reply", "respond", "answer", "write", "say", "forward", "email", "message", "text", "post", "compose", "draft"]
+    private static let telling: Set<String> = ["tell", "text", "message", "email", "ping", "ask"]
+    private static let determiners: Set<String> = ["the", "a", "an", "my", "our", "your", "their", "his", "this", "that", "these", "those", "some", "any"]
+    private static let betweenNames: Set<String> = ["the", "a", "an", "my", "our", "all", "each", "every", "both", "of", "from", "by"]
+    private static let written: Set<String> = [
+        "email", "emails", "mail", "mails", "message", "messages", "text", "texts", "thread", "threads", "chat", "chats", "conversation", "comment", "comments", "post", "posts", "review", "reviews",
+        "question", "questions", "one", "ones", "request", "requests", "invitation", "invite", "note", "notes", "reply",
+    ]
+    private static let leadsOn: Set<String> = ["to", "via", "using", "if", "because", "before", "after"]
+    private static let nobody: Set<String> = written.union([
+        "it", "this", "that", "these", "those", "them", "him", "her", "me", "us", "you", "myself", "everyone", "everybody", "all", "both", "anyone", "someone", "people", "group", "groups", "team", "channel",
+        "list", "last", "first", "second", "third", "latest", "newest", "oldest", "new", "old", "next", "previous", "other", "others", "same", "top", "unread", "recent", "agent", "assistant", "ai", "bot",
+    ])
+
+    static func people(in request: String) -> Set<String> {
+        sentences(of: request).filter(isOrdered).reduce(into: []) { people, sentence in
+            let words = Words.tokens(sentence)
+            func isCapital(_ i: Int) -> Bool { sentence[words[i].range].first?.isUppercase == true && words[i].word.prefix { $0 != "'" } != "i" }
+            func isCut(before i: Int) -> Bool { sentence[words[i - 1].range.upperBound..<words[i].range.lowerBound].contains { !$0.isWhitespace && !"@.".contains($0) } }
+            func named(from start: Int) -> Set<String> {
+                var i = start, all: [(word: String, isCapital: Bool)] = []
+                while i < words.count {
+                    let word = words[i].word
+                    if i > start, isCut(before: i), !isCapital(i) { break }
+                    if i > start, sentence[..<words[i].range.lowerBound].hasSuffix("@") { i += 1; while i < words.count, sentence[..<words[i].range.lowerBound].hasSuffix(".") { i += 1 }; continue }
+                    if word == "and" {
+                        guard i + 1 < words.count, isCapital(i + 1) else { break }
+                    } else if determiners.contains(word), !all.isEmpty {
+                        break
+                    } else if !betweenNames.contains(word) {
+                        guard isCapital(i) || i == start && nobody.contains(word) || !small.contains(word) && !placeLeads.contains(word) && !leadsOn.contains(word) else { break }
+                        let isOwner = word.hasSuffix("'s")
+                        if !isOwner || i + 1 < words.count && written.contains(words[i + 1].word) { all.append((isOwner ? String(word.dropLast(2)) : word, isCapital(i))) }
+                    }
+                    i += 1
+                }
+                all.removeAll { nobody.contains($0.word) || places.contains($0.word) }
+                let capitals = all.filter(\.isCapital)
+                return Set((capitals.isEmpty ? all : capitals).map { $0.word.folding(options: .diacriticInsensitive, locale: nil) })
+            }
+            for i in words.indices.dropLast() {
+                let word = words[i].word, next = words[i + 1].word, isStart = i == 0 || isCut(before: i) || fillers.contains(words[i - 1].word)
+                if word == "to", words[..<i].contains(where: { writing.contains($0.word) }), isCapital(i + 1) || !verbs.contains(next) && !acting.contains(next) { people.formUnion(named(from: i + 1)) }
+                if telling.contains(word), isStart, !determiners.contains(next) { people.formUnion(named(from: i + 1)) }
+                if ["send", "forward", "write"].contains(word), isStart, !determiners.contains(next), !nobody.contains(next), !places.contains(next), !next.hasSuffix("'s"),
+                    isCapital(i + 1) || i + 2 < words.count && determiners.contains(words[i + 2].word) {
+                    people.insert(next.folding(options: .diacriticInsensitive, locale: nil))
+                }
+            }
+        }
+    }
+
     private static func stems(_ words: some Sequence<String>) -> Set<String> {
         var stems: Set<String> = [], rest = Array(words)[...]
         while let word = rest.popFirst() {
