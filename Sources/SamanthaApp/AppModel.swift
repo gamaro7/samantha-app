@@ -232,14 +232,14 @@ package final class AppModel {
             return
         }
         do {
-            guard Computer.isAllowed else { throw Cover.Failure.notAllowed }
+            guard AccessibilityAccess.isAllowed else { throw Cover.Failure.notAllowed }
             guard let monitor else { throw Cover.Failure.notHeld }
             try cover.raise(preferences.values.coverLook, accent: status.profile.accentColor)
             monitor.isCovered = true
             guard monitor.isHolding else { throw Cover.Failure.notHeld }
         } catch {
             log.error("The cover failed: \(error.explained, privacy: .public)")
-            remote.disconnect(saying: error.explained + (Computer.isAllowed ? " So this Mac locked." : ""))
+            remote.disconnect(saying: error.explained + (AccessibilityAccess.isAllowed ? " So this Mac locked." : ""))
         }
     }
 
@@ -248,7 +248,7 @@ package final class AppModel {
         _ = await unlocking?.value
         var problem: String?
         do {
-            guard Computer.isAllowed else { throw Cover.Failure.notAllowed }
+            guard AccessibilityAccess.isAllowed else { throw Cover.Failure.notAllowed }
             try await ScreenLock.lock()
         } catch { problem = error.explained }
         guard !Task.isCancelled else { return }
@@ -481,8 +481,8 @@ package final class AppModel {
                 isCalled = false
                 if !preferences.values.wakesByName { Task { await updateMicrophone() } }
             }
-            monitor?.isWorking = new.isWorking && new.state != .needsYou && Computer.isAllowed
-            monitor?.isBusy = [.thinking, .acting, .speaking].contains(new.state) && Computer.isAllowed
+            monitor?.isWorking = new.isWorking && new.state != .needsYou && AccessibilityAccess.isAllowed
+            monitor?.isBusy = [.thinking, .acting, .speaking].contains(new.state) && AccessibilityAccess.isAllowed
             if let face { Task { await face.follow(new) } }
             guard new.state != old.state else { return }
             slowTimer?.cancel()
@@ -838,7 +838,7 @@ package final class AppModel {
 extension AppModel.Problem {
     var pill: Pill {
         switch self {
-        case .notAllowed(let permission): Pill(.problem, "I need \(permission.rawValue) to work.", button: .allow)
+        case .notAllowed(let permission): Pill(.problem, "I need \(permission.name) to work.", button: .allow)
         case .noMicrophone: Pill(.muted, "No microphone found. You can still type.", button: .dismiss)
         case .shortcutTaken: Pill(.problem, "macOS or another app uses my shortcut. My name and the menu bar still work.", button: .otherShortcut)
         case .downloadStopped: Pill(.problem, "The download stopped. Check the internet and try again.", button: .retry)

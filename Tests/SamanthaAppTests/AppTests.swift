@@ -96,7 +96,7 @@ private let builtIn = BuiltInProfiles.folder
     preferences.values.faceAfter = 0.25
     let told = await model.ownSettings(), shown = await model.settingRows().map(\.shown)
     let labels = Set(told.map(\.label)), changeable = shown.filter { [.toggle, .choice].contains($0.kind) && $0.group == nil }.map(\.label)
-    #expect(labels.isSuperset(of: changeable) && labels.isSuperset(of: ["Remote", "Profile", "AI in use", "Version"] + Permission.allCases.map(\.rawValue)))
+    #expect(labels.isSuperset(of: changeable) && labels.isSuperset(of: ["Remote", "Profile", "AI in use", "Version"] + Permission.allCases.map(\.name)))
     #expect(told.first { $0.label == "Comes up after" }?.value == "15 seconds")
     #expect(!told.contains { $0.pane == .voice && $0.label == "Microphone" } && labels.isDisjoint(with: ["Speaker", "Used today", "Apps she never looks at", "What she knows", "Calls you", "Personality", "How it speaks"]))
     let list = OwnSetting.list(told), devices = shown.filter { $0.pane == "Voice" && ["Microphone", "Speaker"].contains($0.label) && $0.value != "None" }.map(\.value)

@@ -156,7 +156,7 @@ extension PhoneSetting {
     }
 
     static func permission(_ permission: Permission, isAllowed: Bool) -> Self {
-        Self(.permissions, permission.rawValue, note: permission.why, .info, value: isAllowed ? "Allowed" : "Not allowed", isAtMacOnly: true)
+        Self(.permissions, permission.name, note: permission.why, .info, value: isAllowed ? "Allowed" : "Not allowed", isAtMacOnly: true)
     }
 
     static func keepHistory(_ days: Int, _ name: String) -> Self {

@@ -152,8 +152,8 @@ enum EndToEnd {
     }
 
     static func needAccessibility() throws {
-        guard !Computer.isAllowed else { return }
-        Computer.askForPermission()
+        guard !AccessibilityAccess.isAllowed else { return }
+        AccessibilityAccess.ask()
         throw BenchError("Accessibility isn't allowed yet. Turn on SamanthaBench in System Settings, Privacy & Security, Accessibility")
     }
 

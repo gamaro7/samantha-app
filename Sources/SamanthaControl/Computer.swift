@@ -94,17 +94,15 @@ public actor Computer: Hands {
 
     package func slide(by ways: [SlideWay]?) { slidingWays = ways }
 
-    public static var isAllowed: Bool { AXIsProcessTrusted() }
-
-    public static func askForPermission() { _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary) }
+    private static let notAllowed = "I need \(AccessibilityAccess.name) in System Settings before I can press or type."
 
     public func place() async -> String {
         guard let app = await Desktop.front else { return Snapshot(app: "", window: "").place }
-        return Snapshot(app: app.name, window: Self.isAllowed && !isNeverSeen(app) ? window(of: app)?.label ?? "" : "").place
+        return Snapshot(app: app.name, window: AccessibilityAccess.isAllowed && !isNeverSeen(app) ? window(of: app)?.label ?? "" : "").place
     }
 
     public func perform(_ command: InstantCommand, for request: UserRequest) async -> ActionOutcome {
-        guard Self.isAllowed else { return .problem("I need Accessibility in System Settings before I can press or type.") }
+        guard AccessibilityAccess.isAllowed else { return .problem(Self.notAllowed) }
         await endLesson()
         var command = command
         if case .click(.number(let number), let kind) = command, !hasNumbers { command = .click(.label("\(number)"), kind) }
@@ -135,13 +133,13 @@ public actor Computer: Hands {
     public func perform(_ action: Action, for request: UserRequest) async -> ActionOutcome { await perform([action], for: request) }
 
     public func perform(_ actions: [Action], for request: UserRequest) async -> ActionOutcome {
-        guard Self.isAllowed else { return .problem("I need Accessibility in System Settings before I can press or type.") }
+        guard AccessibilityAccess.isAllowed else { return .problem(Self.notAllowed) }
         if lessonID != request.id { await endLesson() }
         return await run(actions[...], Request(origin: .ai, words: request))
     }
 
     public func unlock(_ password: String, isCheckedByFaceID: Bool) async -> ActionOutcome {
-        guard Self.isAllowed else { return .problem("I need Accessibility in System Settings before I can press or type.") }
+        guard AccessibilityAccess.isAllowed else { return .problem(Self.notAllowed) }
         var context = ActionContext(.user, said: "", app: "")
         (context.place, context.isCheckedByFaceID) = (.phone, isCheckedByFaceID)
         for _ in 1...Self.unlockTries where !Task.isCancelled {
@@ -257,7 +255,7 @@ public actor Computer: Hands {
     }
 
     public func prepare() async {
-        guard Self.isAllowed, let app = await Desktop.front, !isNeverSeen(app), !hasNumbers else { return }
+        guard AccessibilityAccess.isAllowed, let app = await Desktop.front, !isNeverSeen(app), !hasNumbers else { return }
         if let early, early.app == app, .now - early.at < .milliseconds(300) { return }
         early?.reading.cancel()
         early = (app, .now, Task.detached { try? await Self.read(app) })

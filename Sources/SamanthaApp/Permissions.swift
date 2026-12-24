@@ -6,6 +6,8 @@ import SwiftUI
 package enum Permission: String, CaseIterable {
     case microphone = "Microphone", accessibility = "Accessibility", screenRecording = "Screen Recording"
 
+    var name: String { self == .accessibility ? AccessibilityAccess.name : rawValue }
+
     var why: String {
         switch self {
         case .microphone: "To hear you."
@@ -19,7 +21,7 @@ package enum Permission: String, CaseIterable {
     private var isAllowed: Bool {
         switch self {
         case .microphone: AudioEngine.isMicrophoneAllowed
-        case .accessibility: Computer.isAllowed
+        case .accessibility: AccessibilityAccess.isAllowed
         case .screenRecording: ScreenCapture.isAllowed
         }
     }
@@ -44,7 +46,7 @@ package enum Permission: String, CaseIterable {
         case .accessibility, .screenRecording:
             guard !wasAsked else { return openSystemSettings() }
             wasAsked = true
-            if self == .accessibility { Computer.askForPermission() } else { ScreenCapture.askForPermission() }
+            if self == .accessibility { AccessibilityAccess.ask() } else { ScreenCapture.askForPermission() }
         }
     }
 
@@ -91,10 +93,10 @@ struct PermissionList: View {
             if model.allowed.contains(permission) {
                 Text("\(Image(systemName: "checkmark")) Allowed").foregroundStyle(.green)
             } else {
-                Button("Allow") { permission.ask() }.accessibilityLabel("Allow \(permission.rawValue)")
+                Button("Allow") { permission.ask() }.accessibilityLabel("Allow \(permission.name)")
             }
         } label: {
-            Text(permission.rawValue)
+            Text(permission.name)
             Text(permission.why)
         }
     }

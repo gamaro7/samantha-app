@@ -21,7 +21,7 @@ enum WatchBench {
     static let ways: [WatchReading] = [.every(1), .every(2), .every(5), .told(lost: 0, net: nil), .told(lost: 0, net: 10)]
 
     static func run(_ options: Options) async throws {
-        guard Computer.isAllowed else {
+        guard AccessibilityAccess.isAllowed else {
             throw BenchError("Accessibility isn't allowed for SamanthaBench. Turn it on in System Settings, Privacy & Security, Accessibility")
         }
         guard let fixture = Bundle.main.url(forResource: "FixtureApp", withExtension: "app") else {

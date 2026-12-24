@@ -101,7 +101,7 @@ The name alone proves nothing, since anyone can make a certificate called Samant
 </p>
 
 1. **Character.** Samantha, Jarvis or Alfred, and your name.
-2. **Permissions.** Microphone, Accessibility and Screen Recording. She needs all three, and Screen Recording may need her reopened. **Open at login** is here too.
+2. **Permissions.** Microphone, Accessibility and Screen Recording. She needs all three, and Screen Recording may need her reopened. From macOS 27.3, Accessibility is called **System & App Protection Override** for apps like her, and she needs it for all apps. **Open at login** is here too.
 3. **Ears and voice.** About 920 MB, once. The first start takes a few minutes.
 4. **Your AI.** A model on your Mac, or an API key for Claude, DeepSeek or OpenAI. Or skip: instant commands work without it.
 5. **Your device.** Optional, on macOS 26 or later. **Set up Remote** turns it on and pairs a device, as in [From another device](#from-another-device).
