@@ -10,7 +10,7 @@ public actor SimulatedMac: Hands {
 
     public struct Own: Sendable {
         static let panes: [(name: String, controls: [(label: String, options: [String])])] = [
-            ("General", [("Shortcut", ["⌃⌥ Space", "⌃⌥⌘ Space", "⌃⇧⌘ Space", "⌥⇧⌘ Space"]), ("Open at login", []), ("Face to Face", []), ("Comes up after", ["15 seconds", "1 minute", "5 minutes", "15 minutes", "1 hour"]), ("Show the work", []), ("Keep this Mac awake", []), ("Chimes", []), ("Menu bar only", []), ("Position", ["Top", "Bottom"]), ("Size", ["Small", "Medium", "Large"])]),
+            ("General", [("Shortcut", ["⌃⌥ Space", "⌃⌥⌘ Space", "⌃⇧⌘ Space", "⌥⇧⌘ Space"]), ("Open at login", []), ("Face to Face", []), ("Comes up after", ["5 seconds", "15 seconds", "30 seconds", "1 minute", "5 minutes", "15 minutes", "30 minutes", "1 hour", "3 hours", "5 hours"]), ("Show the work", []), ("Keep this Mac awake", []), ("Chimes", []), ("Menu bar only", []), ("Position", ["Top", "Bottom"]), ("Size", ["Small", "Medium", "Large"])]),
             ("Profiles", [("Let more than one answer", [])]),
             ("Voice", [("Wake phrase", []), ("Stay awake for", ["1 minute", "5 minutes", "30 minutes"]), ("Interrupt by talking", [])]),
             ("AI", [("Fast or smart", ["Fast", "Smart"]), ("Daily limit", ["Off", "200000 tokens", "1000000 tokens"])]),
@@ -25,6 +25,7 @@ public actor SimulatedMac: Hands {
             "Open at login": false, "Face to Face": true, "Show the work": true, "Keep this Mac awake": true, "Chimes": true, "Menu bar only": true, "Let more than one answer": false, "Wake phrase": true, "Interrupt by talking": true,
             "Return to your app": true, "Terminal commands": false, "Learn from what she does": true, "Remember past conversations": true,
         ]
+        static func options(of name: String) -> [String] { panes.flatMap(\.controls).first { $0.label == name }?.options ?? [] }
         public var choices: [String: String] = [
             "Shortcut": "⌃⌥ Space", "Position": "Top", "Size": "Medium", "Stay awake for": "1 minute", "Comes up after": "5 minutes", "Fast or smart": "Fast", "Daily limit": "Off", "Ask before": "Risky actions",
             "Work in": "Any app", "Pace": "Normal", "Write messages in": "The app you name", "Keep history": "A month",
@@ -238,6 +239,7 @@ public actor SimulatedMac: Hands {
             case .send?: return send()
             case .pane(let name)?: (world.pane, world.search) = (name, "")
             case .ownPane(let name)?: world.own.pane = name
+            case .picker(let name)?: return .text(Snapshot.openedList(world.options(of: name)))
             case .ownSwitch(let label)?:
                 world.own.switches[label]?.toggle()
                 world.own.note(label, approved: world.isApproved)
@@ -292,7 +294,7 @@ public actor SimulatedMac: Hands {
         case .select(let number, let option):
             guard case .picker(let name)? = part(number) else { return .problem("#\(number) isn't a list I can choose from. Press it instead.") }
             guard world.front == "Samantha" else { return world.choose(option, in: name) }
-            guard let wanted = Own.panes.flatMap(\.controls).first(where: { $0.label == name })?.options.first(where: { Words.normalized($0) == Words.normalized(option) }) else {
+            guard let wanted = Own.options(of: name).first(where: { Words.normalized($0) == Words.normalized(option) }) else {
                 return .problem("“\(option)” isn't in the list.")
             }
             world.own.choices[name] = wanted

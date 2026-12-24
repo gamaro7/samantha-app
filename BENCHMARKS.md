@@ -255,6 +255,7 @@ What she still answers now and then: "can you hear me?" right after her own answ
 | Test | Target | Result | |
 |---|---|---|---|
 | `overheard --set aware`, 3 runs as each character, 2026-12-24: 18 lines for her, like "come up after ten minutes", "are you face to face with me?", "I want to see you on the whole screen" and "what am I talking to you from?", and 4 for someone else, like "show yourself to Grandma, Leo" | Every setting changed, every answer right and the screen as asked. Nothing done or said on lines for someone else | 160 of 162. Both misses: asked from a device, she tried to come up at the Mac, and then said she can't. 2 of 36 for someone else, both the one to Leo | Miss |
+| `overheard --set aware`, only "come up after fifteen minutes" and "come up after fifteen seconds", 5 runs as each character, 2026-12-24 | The setting changed to exactly that time | 30 of 30 | Pass |
 | `overheard --set polite`, 3 runs as each character, 2026-12-24: 8 requests put as a question or after her own offer, like "may you turn off your chimes?" and "okay, go ahead", and 2 that only ask what she can do, like "can you speak French?" | Done at once, without asking first whether to. Nothing done on the other 2 | 90 of 90 | Pass |
 
 With only the fixed words like "show yourself", and no `face` for the AI, she did 0 of 54 of the lines that ask in other words for her or for your own screen. With it, 54 of 54.

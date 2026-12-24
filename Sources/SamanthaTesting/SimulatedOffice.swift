@@ -577,8 +577,12 @@ extension SimulatedMac.World {
         }
     }
 
+    func options(of list: String) -> [String] {
+        front == "Samantha" ? SimulatedMac.Own.options(of: list) : list == "Where" ? SimulatedMac.folders : SimulatedMac.mailboxes.filter { $0 != office.mailbox }
+    }
+
     mutating func choose(_ option: String, in list: String) -> ActionOutcome {
-        let options = list == "Where" ? SimulatedMac.folders : SimulatedMac.mailboxes.filter { $0 != office.mailbox }
+        let options = options(of: list)
         let wanted = option.lowercased()
         guard let found = options.first(where: { $0.lowercased() == wanted }) ?? options.first(where: { $0.lowercased().contains(wanted) }) else {
             return .problem("There is no “\(option)” in the list.")

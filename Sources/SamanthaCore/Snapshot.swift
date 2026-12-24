@@ -109,6 +109,10 @@ public struct Snapshot: Equatable, Sendable {
 
     public static func called(_ line: String) -> String { line.cut(to: 120) }
 
+    public static func openedList(_ options: [String]) -> String {
+        "This opened a list, and nothing is chosen yet. Choose with select: \(quote(options.joined(separator: ", "), 600))"
+    }
+
     public static func quote(_ text: String, _ limit: Int) -> String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = .withoutEscapingSlashes

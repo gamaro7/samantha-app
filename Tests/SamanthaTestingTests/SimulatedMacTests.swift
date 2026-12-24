@@ -46,6 +46,8 @@ private func run(_ mac: SimulatedMac, _ action: Action) async -> ActionOutcome {
         let mac = SimulatedMac()
         await run(mac, .settings(.control))
         #expect(await mac.look().window == "Control")
+        guard case .text(let told) = await run(mac, .press(control: try await number(mac, "Pace"))) else { Issue.record("The list didn't show its options"); return }
+        #expect(told == Snapshot.openedList(["Normal", "Slow"]))
         await run(mac, .select(control: try await number(mac, "Pace"), option: "slow"))
         await run(mac, .settings(.general))
         await run(mac, .press(control: try await number(mac, "Chimes")))

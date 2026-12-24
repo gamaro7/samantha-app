@@ -880,7 +880,7 @@ public actor Computer: Hands {
         case .press(let number, let kind):
             if let element = aim.element {
                 try await press(element, kind, aim, byNumber: number != nil)
-                if let options = await Self.openList(of: element) { told = "This opened a list, and nothing is chosen yet. Choose with select: \(Snapshot.quote(options.joined(separator: ", "), 600))" }
+                told = await Self.openList(of: element).map(Snapshot.openedList)
             }
         case .type(let number, let text):
             if number != nil, let element = aim.element { try await focus(element, aim) } else { try isStillThere(aim) }
