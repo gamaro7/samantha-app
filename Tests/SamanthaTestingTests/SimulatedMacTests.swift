@@ -4,9 +4,7 @@ import Testing
 
 private let request = UserRequest("Tell Amy hi on WhatsApp and add bread to my shopping list")
 
-private func number(_ mac: SimulatedMac, _ label: String) async throws -> Int {
-    try #require(await mac.look().controls.first { $0.label == label }).number
-}
+private func number(_ mac: SimulatedMac, _ label: String) async throws -> Int { try #require(await mac.number(label)) }
 
 @discardableResult
 private func run(_ mac: SimulatedMac, _ action: Action) async -> ActionOutcome {
@@ -14,6 +12,8 @@ private func run(_ mac: SimulatedMac, _ action: Action) async -> ActionOutcome {
     if case .question(_, let go) = outcome { return await go() }
     return outcome
 }
+
+private func problem(_ mac: SimulatedMac, _ action: Action) async -> Problem? { if case .problem(let text, let hint) = await run(mac, action) { Problem(text, hint: hint) } else { nil } }
 
 @Suite struct SimulatedMacTests {
     @Test func enterSendsLikeReturn() async throws {
@@ -56,9 +56,40 @@ private func run(_ mac: SimulatedMac, _ action: Action) async -> ActionOutcome {
         #expect(own.changed + own.approved == ["Pace", "Chimes"])
     }
 
+    @Test func aNumberCountsOnlyOnceSheWasGivenIt() async throws {
+        let mac = SimulatedMac()
+        await run(mac, .settings(.voice))
+        let other = try #require(await mac.look().controls.first { $0.label == "Interrupt by talking" }).number
+        #expect(await problem(mac, .press(control: other)) == .noNumber(other))
+        await run(mac, .find("interrupt"))
+        await run(mac, .press(control: other))
+        #expect(await mac.world.own.values["Interrupt by talking"] == "Off")
+
+        await run(mac, .open("System Settings"))
+        let old = try await number(mac, "Appearance")
+        await run(mac, .type(control: try await number(mac, "Search"), text: "dark mode"))
+        let now = try #require(await mac.look().controls.first { $0.label == "Appearance" }).number
+        #expect(now != old)
+        #expect(await problem(mac, .press(control: old)) == .renumbered(old, "Appearance", now: now))
+        #expect(await run(mac, .press(control: now)).isDone)
+    }
+
+    @Test func anOpenListsOptionsAreFoundAndPressedLikeTheRealOnes() async throws {
+        let mac = SimulatedMac()
+        await run(mac, .settings(.voice))
+        let before = await mac.look()
+        await run(mac, .press(control: try await number(mac, "Stay awake for")))
+        #expect(await mac.look() == before, "Only find gives the options")
+        guard case .text(let found) = await run(mac, .find("1 minute")) else { Issue.record("find gave no text"); return }
+        #expect(found.split(separator: "\n").map { $0.drop { $0 != " " } } == [#" menu item "1 minute""#, #" menu item "15 minutes""#])
+        await run(mac, .press(control: try await number(mac, "1 minute")))
+        #expect(await mac.world.own.values["Stay awake for"] == "1 minute")
+        #expect(await mac.number("15 minutes") == nil, "Choosing closes the list")
+    }
+
     @Test func aWrongNameInAMenuOrAListSaysWhatItHolds() async throws {
         let mac = SimulatedMac()
-        func wrong(_ action: Action) async -> Problem? { if case .problem(let text, let hint) = await run(mac, action) { Problem(text, hint: hint) } else { nil } }
+        func wrong(_ action: Action) async -> Problem? { await problem(mac, action) }
         await run(mac, .open("Mail"))
         #expect(await wrong(.menu(["Message", "Answer"]))?.hint.contains(#""Reply""#) == true)
         #expect(await wrong(.menu(["Message", "Answer"]))?.text == "I don't see “Answer” in the Message menu.")

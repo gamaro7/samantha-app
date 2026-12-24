@@ -57,9 +57,8 @@ public actor StandIn {
     public init(_ job: LongJob, on mac: SimulatedMac) { (self.mac, rounds) = (mac, job.script) }
 
     public func next() async -> String {
-        let screen = await mac.look()
         let round = rounds.isEmpty ? [#"done "Done.""#] : rounds.removeFirst()
-        return round.map(screen.filling).joined(separator: "\n") + "\n"
+        return await mac.filled(round.joined(separator: "\n")) + "\n"
     }
 }
 

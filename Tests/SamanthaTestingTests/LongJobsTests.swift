@@ -9,9 +9,8 @@ private func play(_ job: LongJob, _ script: [[String]], forcing: Bool = false, s
     let request = UserRequest(said ?? job.request)
     var noes = 0
     for round in script {
-        let screen = await mac.look()
-        for line in round {
-            let action = try CommandParser.parse(screen.filling(line)).get()
+        for line in await mac.filled(round.joined(separator: "\n")).split(separator: "\n").map(String.init) {
+            let action = try CommandParser.parse(line).get()
             guard !action.isSpoken else { continue }
             guard case .question(_, let go) = await mac.perform(action, for: request) else { continue }
             let asked = try #require(await mac.world.asked.last)
@@ -170,9 +169,7 @@ private func before(_ script: [[String]], _ extra: [[String]]) -> [[String]] { A
 @Suite struct SimulatedOfficeTests {
     private let request = UserRequest("Email Rita saying hi")
 
-    private func number(_ mac: SimulatedMac, _ label: String) async throws -> Int {
-        try #require(await mac.look().controls.first { $0.label == label }).number
-    }
+    private func number(_ mac: SimulatedMac, _ label: String) async throws -> Int { try #require(await mac.number(label)) }
 
     @Test func theUsersOwnRequestToSendIsTheYes() async throws {
         let mac = SimulatedMac(), sending = UserRequest("Send Rita an email saying hi")

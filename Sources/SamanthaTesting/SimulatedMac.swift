@@ -5,7 +5,7 @@ public actor SimulatedMac: Hands {
     public enum Part: Equatable, Sendable {
         case search, chat(String), message, send, address, pane(String), mode(String), noteRow(String), note, plain
         case mailbox(String), email(Int), tool(String), field(String), picker(String), place(String), file(String)
-        case ownPane(SettingsPane), ownSwitch(String), tab(Int), back
+        case ownPane(SettingsPane), ownSwitch(String), tab(Int), back, option(String, in: String)
     }
 
     public struct Own: Sendable {
@@ -113,6 +113,7 @@ public actor SimulatedMac: Hands {
         var openNote = "Shopping"
         var cursor = 0
         public var focus: Part?
+        var openList: String?
         var selectsAll = false
         var clipboard = ""
         public var office = Office()
@@ -164,6 +165,7 @@ public actor SimulatedMac: Hands {
     public init(_ world: World = World(), camera: Camera? = nil) { (self.world, self.camera) = (world, camera) }
     private let gate = SafetyGate()
     private var copied: UUID?
+    private var given: (app: String, parts: [Int: Part]) = ("", [:])
     private static let chatOrder = ["WhatsApp": ["Amy", "Mum", "Pedro", "Football team", "Lena"], "Messages": ["Amy", "Mum"]]
     private static let panes = [
         "Wi-Fi": ["wifi", "wi-fi", "network", "internet"], "Bluetooth": ["bluetooth"], "General": ["general", "about", "update"],
@@ -173,7 +175,28 @@ public actor SimulatedMac: Hands {
     private var isMessenger: Bool { Self.chatOrder[world.front] != nil }
 
     public func place() -> String { screen().snapshot.place }
-    public func look() -> Snapshot { screen().snapshot }
+
+    public func look() -> Snapshot {
+        var (seen, parts) = screen()
+        give(seen.focused.map { [$0] } ?? [], of: parts)
+        seen.controls.removeAll { if case .option = parts[$0.number - 1] { true } else { false } }
+        return seen
+    }
+
+    public func number(_ label: String) -> Int? {
+        let (seen, parts) = screen()
+        guard let number = seen.controls.first(where: { $0.label == label })?.number else { return nil }
+        give([number], of: parts)
+        return number
+    }
+
+    private func give(_ numbers: [Int], of parts: [Part]) {
+        if given.app != world.front { given = (world.front, [:]) }
+        for number in numbers { given.parts[number] = parts[number - 1] }
+    }
+
+    public func filled(_ line: String) -> String { line.filled(by: number) }
+
     public func photograph(longEdge: Int) throws -> Photograph {
         guard let camera else { throw Problem("Pictures don't work here. Use the numbers.") }
         let seen = screen().snapshot
@@ -197,6 +220,12 @@ public actor SimulatedMac: Hands {
 
     private func perform(_ action: Action, for request: UserRequest, by origin: ActionContext.Origin) async -> ActionOutcome {
         let (snapshot, parts) = screen()
+        give([], of: parts)
+        if origin == .ai, let number = action.control, !parts.indices.contains(number - 1) || given.parts[number] != parts[number - 1] {
+            guard let part = given.parts.removeValue(forKey: number), let now = parts.firstIndex(of: part) else { return Problem.noNumber(number).outcome }
+            given.parts[now + 1] = part
+            return Problem.renumbered(number, snapshot.controls[now].label, now: now + 1).outcome
+        }
         func target(_ number: Int) -> ActionContext.Target? {
             guard snapshot.controls.indices.contains(number - 1) else { return nil }
             let control = snapshot.controls[number - 1]
@@ -219,7 +248,7 @@ public actor SimulatedMac: Hands {
             if case .slide = action, found.role != "slider" { return .problem(Problem.notASlider(number).text) }
             if case .press(_, .double) = action { context.opening = world.opening(parts[number - 1]) }
             if case .select(_, let option) = action {
-                guard found.role == "pop-up button" else { return .problem("#\(number) isn't a list I can choose from. Press it instead.") }
+                guard found.role == "pop-up button" else { return Problem.notAList(number).outcome }
                 context.destination = .init("menu item", option, isWeb: false)
             }
         case .type(nil, _): context.target = focus
@@ -276,6 +305,7 @@ public actor SimulatedMac: Hands {
         world.done.append(action)
         let selectsAll = world.selectsAll
         world.selectsAll = false
+        if action.acts { world.openList = nil }
         switch action {
         case .open(let name), .window(let name, .front): return open(name)
         case .settings(let pane): (world.front, world.focus, world.own.pane) = ("Samantha", nil, pane ?? world.own.pane)
@@ -285,7 +315,10 @@ public actor SimulatedMac: Hands {
             case .send?: return send()
             case .pane(let name)?: (world.pane, world.search) = (name, "")
             case .ownPane(let name)?: world.own.pane = name
-            case .picker(let name)?: return .text(Snapshot.openedList(world.options(of: name)))
+            case .picker(let name)?:
+                world.openList = name
+                return .text(Snapshot.openedList(world.options(of: name)))
+            case .option(let option, let list)?: return choose(option, in: list)
             case .ownSwitch(let label)?:
                 world.own.set(label, to: world.own.values[label] == "On" ? "Off" : "On", approved: world.isApproved)
             case .mode(let mode)?: world.isDark = mode == "Dark"
@@ -339,11 +372,8 @@ public actor SimulatedMac: Hands {
         case .paste: return world.paste(replacing: selectsAll)
         case .menu(let path): return world.menu(path, all: selectsAll)
         case .select(let number, let option):
-            guard case .picker(let name)? = part(number) else { return .problem("#\(number) isn't a list I can choose from. Press it instead.") }
-            guard world.front == "Samantha" else { return world.choose(option, in: name) }
-            let options = Own.options(of: name)
-            guard let place = Words.place(of: option, among: options) else { return Problem.notInList(option, holding: options).outcome }
-            world.own.set(name, to: options[place], approved: world.isApproved)
+            guard case .picker(let name)? = part(number) else { return Problem.notAList(number).outcome }
+            return choose(option, in: name)
         case .read(let number):
             switch part(number) {
             case .chat(let name)?: return .text(world.chats[name, default: []].joined(separator: "\n"))
@@ -358,8 +388,9 @@ public actor SimulatedMac: Hands {
             return .text(
                 Snapshot.searches(in: words).map { search in
                     let wanted = Words.normalized(search)
-                    let matches = snapshot.controls.filter { !wanted.isEmpty && ScreenTree.matches(wanted, [$0.label, $0.value ?? ""]) }
-                    return Snapshot.found(Array(matches.prefix(Snapshot.mostFound)), of: matches.count, focused: snapshot.focused, for: search)
+                    let matches = snapshot.controls.filter { !wanted.isEmpty && ScreenTree.matches(wanted, [$0.label, $0.value ?? ""]) }, listed = Array(matches.prefix(Snapshot.mostFound))
+                    give(listed.map(\.number), of: parts)
+                    return Snapshot.found(listed, of: matches.count, focused: snapshot.focused, for: search)
                 }.joined(separator: "\n"))
         case .write(let app, let text, let andSend):
             if let written = world.write(in: app, text, send: andSend) { return written }
@@ -370,6 +401,14 @@ public actor SimulatedMac: Hands {
             if andSend { return send() }
         default: break
         }
+        return .done
+    }
+
+    private func choose(_ option: String, in list: String) -> ActionOutcome {
+        guard world.front == "Samantha" else { return world.choose(option, in: list) }
+        let options = Own.options(of: list)
+        guard let place = Words.place(of: option, among: options) else { return Problem.notInList(option, holding: options).outcome }
+        world.own.set(list, to: options[place], approved: world.isApproved)
         return .done
     }
 
@@ -483,14 +522,13 @@ public actor SimulatedMac: Hands {
             items.append(("text area", "Note", world.note, .note, true))
         default: (window, items) = world.officeScreen()
         }
+        if let list = world.openList { items += world.options(of: list).map { ("menu item", $0, nil, .option($0, in: list), true) } }
         let controls = items.enumerated().map { Snapshot.Control($0.offset + 1, $0.element.role, $0.element.label, value: $0.element.value, isEnabled: $0.element.isEnabled) }
         let focused = world.focus.flatMap { focus in items.firstIndex { $0.part == focus } }.map { $0 + 1 }
         return (Snapshot(app: world.front, window: window, focused: focused, controls: controls), items.map(\.part))
     }
 }
 
-extension Snapshot {
-    public func filling(_ template: String) -> String {
-        template.replacing(/{(.+?)}/) { match in "#\(controls.first { $0.label == match.1 }?.number ?? 0)" }
-    }
+extension String {
+    func filled(by number: (String) -> Int?) -> String { replacing(/{(.+?)}/) { match in "#\(number(String(match.1)) ?? 0)" } }
 }

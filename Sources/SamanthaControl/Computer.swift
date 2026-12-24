@@ -469,9 +469,9 @@ public actor Computer: Hands {
 
     func aim(_ action: Action, _ request: Request, at point: CGPoint? = nil) async throws -> Aim {
         if request.origin == .ai, let number = action.control, var shown, !Self.isGiven(number, given, in: shown) {
-            guard let now = Self.renumber(number, &given, &found, in: &shown) else { throw Problem("I have no number \(number) for what is there now. Get it with find.") }
+            guard let now = Self.renumber(number, &given, &found, in: &shown) else { throw Problem.noNumber(number) }
             self.shown = shown
-            throw Problem("Number \(number) changed when the window did: “\(shown.reading.tree.label(shown.order[now - 1]))” is #\(now) now.")
+            throw Problem.renumbered(number, shown.reading.tree.label(shown.order[now - 1]), now: now)
         }
         var aim: Aim
         do { aim = try await locate(action, request, at: point) } catch where action.touchesTheAppInFront && Desktop.isMacAsking { throw Self.yoursToAnswer }
@@ -533,7 +533,7 @@ public actor Computer: Hands {
             guard let list = aim.context.target, ["pop-up button", "menu button"].contains(list.role),
                 [.allow, .ask(.anything)].contains(gate.decide(.press(control: number), aim.context))
             else {
-                throw Problem("#\(number) isn't a list I can choose from. Press it instead.")
+                throw Problem.notAList(number)
             }
             let found = try await choice(option, in: element)
             aim.action = .select(control: number, option: found)
