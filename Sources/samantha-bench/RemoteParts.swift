@@ -115,6 +115,7 @@ final class ChromePhone: @unchecked Sendable {
                 socket = URLSession.shared.webSocketTask(with: URL(string: address)!)
                 socket?.maximumMessageSize = 16 << 20
                 socket?.resume()
+                try await when("document.readyState === 'complete'")
                 return
             }
             try await Task.sleep(for: .milliseconds(100))
