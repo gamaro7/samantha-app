@@ -11,7 +11,7 @@ public struct Snapshot: Equatable, Sendable {
         public let role: String
         public let label: String
         public let value: String?
-        let isEnabled: Bool
+        public let isEnabled: Bool
         public let at: Spot?
         let near: String
 
@@ -70,13 +70,17 @@ public struct Snapshot: Equatable, Sendable {
         var line = "#\(control.number) \(control.role) \(quote(control.label, maxLabel))"
         if let value = control.value, !value.isEmpty { line += " = \(quote(value, maxValue))" }
         if !control.near.isEmpty { line += " near \(quote(control.near, maxLabel))" }
-        if !control.isEnabled { line += " off" }
+        if !control.isEnabled { line += ", greyed out" }
         if isFocused { line += " focused" }
         if let at = control.at { line += " @\(at.x),\(at.y)" }
         return line
     }
 
     public static func named(_ number: Int, _ label: String) -> String { "#\(number)" + (label.isEmpty ? "" : " “\(label)”") }
+
+    public static func greyedOut(_ number: Int, _ label: String) -> String {
+        "\(named(number, label)) is greyed out, so this likely changed nothing. Something else has to change first. Do that only if it is part of what the user asked, otherwise tell them what it is. Say it is done only if you see that it changed."
+    }
 
     static let noControls = "Controls: none found"
     public static let mostFound = 100

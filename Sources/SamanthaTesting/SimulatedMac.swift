@@ -11,10 +11,11 @@ public actor SimulatedMac: Hands {
     public struct Own: Sendable {
         public struct Control: Sendable {
             public let label: String, start: String, options: [String], asked: String, wanted: String, needsYes: Bool
+            let needs: (other: String, value: String)?
             public var isSwitch: Bool { options.isEmpty }
 
-            init(_ label: String, _ start: String, among options: [String] = [], _ asked: String, _ wanted: String, needsYes: Bool = false) {
-                (self.label, self.start, self.options, self.asked, self.wanted, self.needsYes) = (label, start, options, asked, wanted, needsYes)
+            init(_ label: String, _ start: String, among options: [String] = [], _ asked: String, _ wanted: String, needsYes: Bool = false, needs: (String, String)? = nil) {
+                (self.label, self.start, self.options, self.asked, self.wanted, self.needsYes, self.needs) = (label, start, options, asked, wanted, needsYes, needs)
             }
         }
 
@@ -26,11 +27,11 @@ public actor SimulatedMac: Hands {
                 Control("Keep this Mac awake", "On", "Turn off keeping this Mac awake", "Off"),
                 Control("Chimes", "On", "Turn off your chimes", "Off"),
                 Control("Face to Face", "On", "Turn off Face to Face", "Off"),
-                Control("Comes up after", "5 minutes", among: times, "Come up after an hour", "1 hour"),
-                Control("Show the work", "On", "Turn off showing the work", "Off"),
+                Control("Comes up after", "5 minutes", among: times, "Come up after an hour", "1 hour", needs: ("Face to Face", "On")),
+                Control("Show the work", "On", "Turn off showing the work", "Off", needs: ("Face to Face", "On")),
                 Control("Menu bar only", "Off", "Use the menu bar only", "On"),
-                Control("Position", "Top center", among: ["Top left", "Top center", "Top right", "Bottom left", "Bottom center", "Bottom right"], "Put your pill at the bottom right", "Bottom right"),
-                Control("Size", "Large", among: ["Small", "Large"], "Make your size small", "Small"),
+                Control("Position", "Top center", among: ["Top left", "Top center", "Top right", "Bottom left", "Bottom center", "Bottom right"], "Put your pill at the bottom right", "Bottom right", needs: ("Menu bar only", "Off")),
+                Control("Size", "Large", among: ["Small", "Large"], "Make your size small", "Small", needs: ("Menu bar only", "Off")),
             ]),
             (.profiles, [Control("Let more than one answer", "Off", "Let more than one of you answer", "On")]),
             (.voice, [
@@ -53,7 +54,7 @@ public actor SimulatedMac: Hands {
             (.remote, [
                 Control("Remote", "On", "Turn off Remote", "Off"),
                 Control("Cover", "On", "Turn off the cover", "Off"),
-                Control("Cover shows", "Her animation", among: ["Her animation", "Black"], "Let your cover show black", "Black"),
+                Control("Cover shows", "Her animation", among: ["Her animation", "Black"], "Let your cover show black", "Black", needs: ("Cover", "On")),
             ]),
             (.learned, [Control("Learn from what she does", "On", "Turn off learning from what you do", "Off")]),
             (.permissions, []),
@@ -68,7 +69,10 @@ public actor SimulatedMac: Hands {
         var pane = SettingsPane.general
         public var values = Dictionary(uniqueKeysWithValues: panes.flatMap(\.controls).map { ($0.label, $0.start) })
         public var changed: [String] = [], approved: [String] = []
-        public var settings: [OwnSetting] { Self.panes.flatMap { pane, controls in controls.map { OwnSetting(pane, $0.label, values[$0.label] ?? "") } } }
+        public var settings: [OwnSetting] { Self.panes.flatMap { pane, controls in controls.map { OwnSetting(pane, $0.label, values[$0.label] ?? "", isFixed: isGreyedOut($0)) } } }
+
+        private func isGreyedOut(_ control: Control) -> Bool { control.needs.map { values[$0.other] != $0.value } ?? false }
+        func shown(in pane: SettingsPane) -> [(control: Control, isEnabled: Bool)] { Self.panes.filter { $0.pane == pane }.flatMap(\.controls).map { ($0, !isGreyedOut($0)) } }
 
         var touched: [String: String] { values.filter { label, _ in (changed + approved).contains(label) } }
 
@@ -308,6 +312,15 @@ public actor SimulatedMac: Hands {
         let selectsAll = world.selectsAll
         world.selectsAll = false
         if action.acts { world.openList = nil }
+        if let number = action.control, snapshot.controls.indices.contains(number - 1), case let control = snapshot.controls[number - 1], !control.isEnabled {
+            let greyedOut = Snapshot.greyedOut(number, control.label)
+            switch action {
+            case .press: return .text(greyedOut)
+            case .type: return .problem("That field can't be typed in.", hint: greyedOut)
+            case .select: return .problem("Its list didn't open.", hint: greyedOut)
+            default: break
+            }
+        }
         switch action {
         case .open(let name), .window(let name, .front): return open(name)
         case .settings(let pane): (world.front, world.focus, world.own.pane) = ("Samantha", nil, pane ?? world.own.pane)
@@ -512,9 +525,9 @@ public actor SimulatedMac: Hands {
         case "Samantha":
             window = world.own.pane.rawValue
             for (pane, _) in Own.panes { items.append(("row", pane.rawValue, pane == world.own.pane ? "selected" : nil, .ownPane(pane), true)) }
-            for control in Own.panes.first(where: { $0.pane == world.own.pane })?.controls ?? [] {
+            for (control, isEnabled) in world.own.shown(in: world.own.pane) {
                 let value = world.own.values[control.label] ?? ""
-                items.append(control.isSwitch ? ("switch", control.label, value.lowercased(), .ownSwitch(control.label), true) : ("pop-up button", control.label, value, .picker(control.label), true))
+                items.append(control.isSwitch ? ("switch", control.label, value.lowercased(), .ownSwitch(control.label), isEnabled) : ("pop-up button", control.label, value, .picker(control.label), isEnabled))
             }
         case "Notes":
             window = world.openNote

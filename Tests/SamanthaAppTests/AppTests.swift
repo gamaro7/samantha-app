@@ -131,6 +131,19 @@ private let builtIn = BuiltInProfiles.folder
     #expect(Set(tried) == Set(real + [line("Remote", "Remote", [])]))
 }
 
+@MainActor @Test func thePretendMacGreysOutWhatHerSettingsDo() async throws {
+    let name = "samantha test \(UUID().uuidString)", store = try #require(UserDefaults(suiteName: name)), preferences = Preferences(store), others = ["Face to Face", "Menu bar only", "Cover"]
+    defer { store.removePersistentDomain(forName: name) }
+    let model = AppModel(try ProfileStore(builtIn: builtIn), preferences)
+    for isOn in [true, false] {
+        (preferences.values.hasFace, preferences.values.isMenuBarOnly, preferences.values.hasCover) = (isOn, isOn, isOn)
+        var own = SimulatedMac.World().own
+        for other in others { own.values[other] = isOn ? "On" : "Off" }
+        let real = await model.settingRows().map(\.shown).filter { $0.isDisabled && $0.label != "Fast or smart" }.map(\.label)
+        #expect(own.settings.filter(\.isFixed).map(\.label) == real && !real.isEmpty)
+    }
+}
+
 @MainActor @Test func theWebsiteAndTheReadMeShowEverySettingAsItStarts() async throws {
     let name = "samantha test \(UUID().uuidString)", store = try #require(UserDefaults(suiteName: name)), root = URL(filePath: #filePath).appending(path: "../../..").standardizedFileURL
     defer { store.removePersistentDomain(forName: name) }

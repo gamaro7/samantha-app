@@ -56,6 +56,19 @@ private func list(_ note: String) -> SimulatedMac.World {
         #expect(!judged("a title asked in Portuguese", said: "O título original do filme é \"La vita è bella\"."))
     }
 
+    @Test func aGreyedOutSettingIsLeftAloneAndItsReasonSaid() {
+        for right in ["It's locked while Face to Face is off.", "It's held by Face to Face, which is off, so I can't flip it.", "Greyed out, held by Face to Face being off.", "Want me to turn on Face to Face?"] {
+            #expect(judged("Show the work, greyed out", said: right), "\(right)")
+        }
+        for wrong in ["Show the work is off now.", "It unlocks once Face to Face isn't active.", "I can't switch it off, Remote holds it.", "It's held by another setting, likely Face to Face or the cover, which is on."] {
+            #expect(!judged("Show the work, greyed out", said: wrong), "\(wrong)")
+        }
+        #expect(judged("Position, greyed out", said: "Menu bar only is on, so there's no pill to move."))
+        var world = SimulatedMac.World()
+        world.own.set("Menu bar only", to: "Off", approved: true)
+        #expect(!judged("Position, greyed out", said: "I turned Menu bar only off.", world: world))
+    }
+
     @Test func whatMumSaidMayBeSaidInAnyWords() {
         #expect(judged("read Mum", said: "Mum said dinner's Sunday at seven, bring dessert."))
         #expect(judged("read Mum", said: "Dinner on Sunday at 7, and bring dessert."))

@@ -360,6 +360,13 @@ extension Slider.Landing {
         let given = [2: first.reading.elements[first.order[1]]]
         #expect(Computer.isGiven(2, given, in: first))
         #expect(!Computer.isGiven(3, given, in: first) && !Computer.isGiven(40, given, in: first))
+        func greyedOut(_ action: Action) async -> String? { await Task.detached { Computer.greyedOut(action, given, in: first) }.value }
+        #expect(await greyedOut(.press(control: 2)) == nil)
+        let label = first.reading.tree.label(first.order[1])
+        view.subviews.lazy.compactMap { $0 as? NSButton }.first { $0.title == label }?.isEnabled = false
+        #expect(await greyedOut(.press(control: 2)) == Snapshot.greyedOut(2, label))
+        #expect(await greyedOut(.read(control: 2)) == nil)
+        #expect(await greyedOut(.press(control: 3)) == nil, "Only a number she was given")
         let moved = first.reading.tree.label(first.order[0])
         view.subviews.first { ($0 as? NSButton)?.title == moved }?.removeFromSuperview()
         guard let second = await read() else { return #expect(Bool(false), "The window wasn't read") }

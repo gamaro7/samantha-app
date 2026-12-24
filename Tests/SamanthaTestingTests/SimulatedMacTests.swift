@@ -96,6 +96,22 @@ private func problem(_ mac: SimulatedMac, _ action: Action) async -> Problem? { 
         #expect(await mac.world.own.touched.isEmpty)
     }
 
+    @Test func aGreyedOutSettingStaysAndSaysSo() async throws {
+        let mac = SimulatedMac()
+        await run(mac, .settings(.general))
+        await run(mac, .press(control: try await number(mac, "Face to Face")))
+        await run(mac, .press(control: try await number(mac, "Menu bar only")))
+        let work = try await number(mac, "Show the work"), place = try await number(mac, "Position")
+        guard case .text(Snapshot.greyedOut(work, "Show the work")) = await run(mac, .press(control: work)) else { Issue.record("It didn't say so"); return }
+        #expect(await problem(mac, .select(control: place, option: "Bottom right")) == Problem("Its list didn't open.", hint: Snapshot.greyedOut(place, "Position")))
+        let own = await mac.world.own
+        #expect(own.touched == ["Face to Face": "Off", "Menu bar only": "On"])
+        #expect(own.settings.filter(\.isFixed).map(\.label) == ["Comes up after", "Show the work", "Position", "Size"])
+        await run(mac, .press(control: try await number(mac, "Face to Face")))
+        await run(mac, .press(control: work))
+        #expect(await mac.world.own.values["Show the work"] == "Off")
+    }
+
     @Test func aWrongNameInAMenuOrAListSaysWhatItHolds() async throws {
         let mac = SimulatedMac()
         func wrong(_ action: Action) async -> Problem? { await problem(mac, action) }

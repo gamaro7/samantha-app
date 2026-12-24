@@ -22,6 +22,7 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
     private var buttons: [String: NSButton] = [:]
     private var list: NSTableView!
     private var sliders: [NSSlider] = []
+    private var greyable: [NSControl] = []
     private var page: WKWebView!
     private var rows = (1...300).map { "Row \($0)" }
     private let message = NSTextView(), search = NSSearchField()
@@ -162,6 +163,7 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
         search.frame = NSRect(x: 200, y: 92, width: 240, height: 26)
         search.delegate = self
         for field in [name, password, search] { place.addSubview(field) }
+        greyable = [sizes, name] + [buttons["Say hello"]].compactMap { $0 }
 
         let box = NSScrollView(frame: NSRect(x: 200, y: 130, width: 240, height: 120))
         message.frame = NSRect(x: 0, y: 0, width: 225, height: 120)
@@ -394,6 +396,7 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
             for slider in sliders { slider.doubleValue = 50 }
             page.evaluateJavaScript("reset()") { [weak self] _, _ in self?.note("told sliders") }
             return
+        case "greyed out": for control in greyable { control.isEnabled = false }
         case "scrolled away":
             page.evaluateJavaScript("document.body.style.paddingBottom = '3000px'; scrollTo(0, 1500)") { [weak self] _, _ in self?.note("told scrolled away") }
         case "suggestions":
@@ -405,6 +408,7 @@ final class Fixture: NSObject, NSApplicationDelegate, NSWindowDelegate, NSSearch
             return note("thawed")
         case "clear":
             window.late = nil
+            for control in greyable { control.isEnabled = true }
             message.string = ""
             list.deselectAll(nil)
             list.scrollRowToVisible(0)

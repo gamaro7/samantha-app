@@ -937,6 +937,24 @@ enum EndToEnd {
             check("find gives its options, and a press chooses one", await fixture.saw("chose Small"), "\(found.map(String.init) ?? "none"), \(describe(pressed))")
         }
 
+        await section("Greyed-out controls") {
+            try await fixture.front()
+            await fixture.tell("clear")
+            await fixture.tell("greyed out")
+            let tries: [(label: String, action: (Int) -> Action)] = [("Say hello", { .press(control: $0) }), ("Size", { .select(control: $0, option: "Large") }), ("Name", { .type(control: $0, text: "Amy") })]
+            for (label, action) in tries {
+                let control = try await number(label), outcome = await computer.perform([action(control)], for: UserRequest("Say hello as Amy, in large"))
+                let told = switch outcome {
+                case .text(let text), .problem(_, let text): text
+                default: ""
+                }
+                check("she is told that \(label) is greyed out", told == Snapshot.greyedOut(control, label), describe(outcome))
+            }
+            let news = fixture.news()
+            check("nothing changed", !news.contains { $0.hasPrefix("pressed") || $0.hasPrefix("chose") || $0.contains("Amy") }, "\(news)")
+            await fixture.tell("clear")
+        }
+
         await section("A wrong name in a menu or a list says what it holds") {
             try await fixture.front()
             await fixture.tell("clear")

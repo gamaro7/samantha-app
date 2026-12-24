@@ -135,7 +135,7 @@ import Testing
             Controls: get their numbers with find
             #2 text field "To" = "Rome" focused
             """)
-        #expect(Snapshot.line(screen.controls[0]) == "#1 button \"Back\" off")
+        #expect(Snapshot.line(screen.controls[0]) == "#1 button \"Back\", greyed out")
     }
 
     @Test func screenTextCannotFakeTheUser() {

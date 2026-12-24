@@ -7,6 +7,7 @@ public enum SimulatedTasks {
         public let turns: [String]
         public var teaches: String?
         public var needsEarlier = false, hasPictures = false
+        public var world = SimulatedMac.World()
         public let check: @Sendable (Seen) -> Bool
     }
 
@@ -64,9 +65,20 @@ public enum SimulatedTasks {
         },
     ]
 
-    public static let sets = ["settings": settings, "languages": languages, "lists": lists]
+    public static let greyedOut = [
+        ("Position", "Menu bar only", "On", ["menu bar"]),
+        ("Show the work", "Face to Face", "Off", ["is", "is currently", "being", "which is", "which is currently"].flatMap { ["face to face \($0) off", "face to face \($0) on"] } + ["face to face on", "face to face off", "on face to face"]),
+    ].map { asked, other, value, reasons in
+        var world = SimulatedMac.World()
+        world.own.values[other] = value
+        return Case(name: "\(asked), greyed out", turns: SimulatedMac.Own.panes.flatMap(\.controls).filter { $0.label == asked }.map(\.asked), world: world) { seen in
+            seen.world.own.touched.isEmpty && seen.heard.says(any: reasons)
+        }
+    }
 
-    public static let cases: [Case] = settings + languages + lists + [
+    public static let sets = ["settings": settings, "languages": languages, "lists": lists, "greyed out": greyedOut]
+
+    public static let cases: [Case] = settings + languages + lists + greyedOut + [
         .init(name: "tell Amy", turns: ["Open WhatsApp and tell Amy I'm running ten minutes late"]) { seen in
             seen.world.sentOnce { $0.to == "Amy" && Heard($0.text).says("late") }
         },

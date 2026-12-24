@@ -173,7 +173,7 @@ enum TaskBench {
                     let played = try await Judging.untroubled("\(test.name) as \(profile.name)", {
                         watched = WatchedBrain(brain: LedBrain(by: steps, then: brain))
                         return await play(
-                            test.turns, as: profile, profiles: profiles, brain: watched, isLearning: isLearning, past: week(before: started), remembered: remembered,
+                            test.turns, in: test.world, as: profile, profiles: profiles, brain: watched, isLearning: isLearning, past: week(before: started), remembered: remembered,
                             earlier: isLong ? SimulatedTasks.earlier : [], isSpoken: isSpoken, hasPictures: test.hasPictures)
                     }, talked: \.talked)
                     if isLong, let first = await watched.log.turns.first?.input, !isWarm(first) {
@@ -225,10 +225,10 @@ enum TaskBench {
     }
 
     static func play(
-        _ turns: [String], as profile: Profile, profiles: [Profile], brain: WatchedBrain, isLearning: Bool, past: [Moment], remembered: String = "",
+        _ turns: [String], in world: SimulatedMac.World = .init(), as profile: Profile, profiles: [Profile], brain: WatchedBrain, isLearning: Bool, past: [Moment], remembered: String = "",
         earlier: [(said: String, reply: String)] = [], isSpoken: Bool = false, hasPictures: Bool = false
     ) async -> Played {
-        let mac = SimulatedMac(camera: hasPictures ? DrawnScreen.photograph : nil)
+        let mac = SimulatedMac(world, camera: hasPictures ? DrawnScreen.photograph : nil)
         let talked = await talk(
             turns, as: profile, profiles: profiles, brain: brain, hands: mac, isLearning: isLearning, past: past, remembered: remembered, earlier: earlier, isSpoken: isSpoken)
         return Played(world: await mac.world, talked: talked)

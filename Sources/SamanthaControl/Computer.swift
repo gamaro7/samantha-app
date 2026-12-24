@@ -400,7 +400,8 @@ public actor Computer: Hands {
         default: if action.control == nil { await Desktop.front } else { shown?.app }
         }
         if let app, let lost = await lost(app) { return .lost(lost) }
-        return .problem(Self.describe(error), hint: (error as? Problem)?.hint ?? "")
+        let hint = (error as? Problem)?.hint ?? ""
+        return .problem(Self.describe(error), hint: hint.isEmpty ? Self.greyedOut(action, given, in: shown) ?? "" : hint)
     }
 
     static func isRunning(_ pid: pid_t) -> Bool { kill(pid, 0) == 0 || errno == EPERM }
@@ -675,6 +676,11 @@ public actor Computer: Hands {
 
     static func isOff(_ element: AXElement?) -> Bool { element?.bool(kAXEnabledAttribute) == false }
 
+    static func greyedOut(_ action: Action, _ given: [Int: AXElement], in shown: Shown?) -> String? {
+        guard action.acts, let number = action.control, let shown, isGiven(number, given, in: shown), isOff(given[number]) else { return nil }
+        return Snapshot.greyedOut(number, shown.reading.tree.label(shown.order[number - 1]))
+    }
+
     static func filledBox(_ typed: Typed?, in request: UUID) -> (element: AXElement, node: ScreenTree.Node)? {
         typed.flatMap { $0.request == request ? filledBox($0.box) : nil }
     }
@@ -883,7 +889,7 @@ public actor Computer: Hands {
         }
         defer { early = nil }
         await expect(aim, request)
-        let sends = gate.sends(aim.action, aim.context), wasOff = Self.isOff(aim.element)
+        let sends = gate.sends(aim.action, aim.context), wasOff = Self.isOff(aim.element), greyedOut = Self.greyedOut(aim.action, given, in: shown)
         let box = sends ? messageBox(aim) : Self.takesBox(aim) ? Self.filledBox(typed, in: request.words.id) : nil
         var told: String?
         switch aim.action {
@@ -952,7 +958,7 @@ public actor Computer: Hands {
             let earlier = sent?.request == request.words.id ? sent?.conversations ?? [] : []
             sent = (request.words.id, earlier.union([aim.context.conversation]))
         }
-        guard let box, await Self.empties(box.element, box.node, within: .milliseconds(sends ? 1_500 : 600)) else { return told }
+        guard let box, await Self.empties(box.element, box.node, within: .milliseconds(sends ? 1_500 : 600)) else { return told ?? greyedOut }
         went = Typing(request: request.words.id, box: box.element, text: box.node.value ?? "")
         return sends ? ActionOutcome.messageWent : "The box you typed in is empty now, so its text went with the press."
     }
