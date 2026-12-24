@@ -96,6 +96,15 @@ private func problem(_ mac: SimulatedMac, _ action: Action) async -> Problem? { 
         #expect(await mac.world.own.touched.isEmpty)
     }
 
+    @Test func aChangedControlChangesTheScreen() async throws {
+        let mac = SimulatedMac()
+        await run(mac, .settings(.general))
+        let before = await mac.look().textDigest, control = try await number(mac, "Chimes")
+        #expect(await mac.look().textDigest == before)
+        await run(mac, .press(control: control))
+        #expect(await mac.look().textDigest != before)
+    }
+
     @Test func aGreyedOutSettingStaysAndSaysSo() async throws {
         let mac = SimulatedMac()
         await run(mac, .settings(.general))

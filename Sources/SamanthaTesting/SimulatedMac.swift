@@ -186,6 +186,9 @@ public actor SimulatedMac: Hands {
         var (seen, parts) = screen()
         give(seen.focused.map { [$0] } ?? [], of: parts)
         seen.controls.removeAll { if case .option = parts[$0.number - 1] { true } else { false } }
+        var text = Hasher()
+        for control in seen.controls { text.combine(control.label); text.combine(control.value) }
+        seen.textDigest = text.finalize()
         return seen
     }
 
