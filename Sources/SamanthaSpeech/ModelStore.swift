@@ -4,10 +4,7 @@ import Foundation
 import SamanthaCore
 
 public enum ModelStore {
-    public enum Failure: Error, Equatable {
-        case diskFull(neededBytes: Int)
-        case corrupt(String)
-    }
+    public enum Failure: Error, Equatable { case diskFull(neededBytes: Int) }
 
     public struct Progress: Equatable, Sendable {
         public var done: Int
@@ -27,11 +24,11 @@ public enum ModelStore {
     package static let roomNeeded = 2_000_000_000
 
     public static func download(deep: Bool = false, progress: @escaping @Sendable (Progress) -> Void) async throws {
-        try await download(folders, to: root, deep: deep, with: ModelDownload(), progress: progress)
+        try await download(folders, to: root, deep: deep, with: Download(), progress: progress)
     }
 
     package static func download(
-        _ folders: [ModelFolder], to root: URL, deep: Bool, with downloader: ModelDownload, room: Int = roomNeeded,
+        _ folders: [ModelFolder], to root: URL, deep: Bool, with downloader: Download, room: Int = roomNeeded,
         progress: @escaping @Sendable (Progress) -> Void
     ) async throws {
         let missing = folders.map { ($0, $0.missing(in: root, deep: deep)) }
@@ -47,8 +44,10 @@ public enum ModelStore {
                 let before = done
                 progress(Progress(done: before, total: total, hearing: hearing))
                 do {
-                    try await downloader.fetch(file, of: folder, to: root) { progress(Progress(done: before + $0, total: total, hearing: hearing)) }
-                } catch let error where (error as? CocoaError)?.code == .fileWriteOutOfSpace || (error as? POSIXError)?.code == .ENOSPC {
+                    try await downloader.fetch(
+                        folder.source.appending(path: file.path), to: root.appending(path: folder.name).appending(path: file.path), bytes: file.bytes, sha256: file.sha256
+                    ) { progress(Progress(done: before + $0, total: total, hearing: hearing)) }
+                } catch let error where error.isDiskFull {
                     throw Failure.diskFull(neededBytes: max(room, total - before))
                 }
                 done += file.bytes

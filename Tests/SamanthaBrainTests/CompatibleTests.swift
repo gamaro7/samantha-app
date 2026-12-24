@@ -1,4 +1,5 @@
 import Foundation
+import SamanthaTesting
 import Testing
 @testable import SamanthaBrain
 @testable import SamanthaCore

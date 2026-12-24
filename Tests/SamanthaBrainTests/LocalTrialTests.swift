@@ -1,5 +1,6 @@
 import Foundation
 import ImageIO
+import SamanthaTesting
 import Testing
 @testable import SamanthaBrain
 @testable import SamanthaCore

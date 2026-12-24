@@ -1,4 +1,5 @@
 import Foundation
+import SamanthaTesting
 import Testing
 @testable import SamanthaBrain
 @testable import SamanthaCore
@@ -7,33 +8,6 @@ let actingInput = TurnInput(
     instructions: "fixed", history: [.init(.user, "Screen\nx\n\nUser said\n\"go\""), .init(.assistant, "say \"Hi.\"\npress #3")],
     text: "Screen\ny\n\nResults\npress #3: done\n\nUser said\n\"go\"", screenshot: .init(jpeg: Data([1, 2, 3])), tools: .mac)
 let badPress = CommandParser.Refusal(line: "press {}", reason: "press needs control: The control's number, from Screen or find")
-
-final class FakeServer: URLProtocol, @unchecked Sendable {
-    struct Reply { var status = 200; var headers: [String: String] = [:]; var chunks: [String] = [] }
-    nonisolated(unsafe) private static var replies: [String: Reply] = [:]
-    private static let lock = NSLock()
-
-    static func session(_ reply: Reply) -> URLSession {
-        let id = UUID().uuidString
-        lock.withLock { replies[id] = reply }
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [FakeServer.self]
-        configuration.httpAdditionalHeaders = ["x-test": id]
-        return URLSession(configuration: configuration)
-    }
-
-    override class func canInit(with request: URLRequest) -> Bool { true }
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-    override func stopLoading() {}
-    override func startLoading() {
-        let id = request.value(forHTTPHeaderField: "x-test") ?? ""
-        guard let reply = Self.lock.withLock({ Self.replies[id] }), let url = request.url else { return }
-        let response = HTTPURLResponse(url: url, statusCode: reply.status, httpVersion: nil, headerFields: reply.headers)!
-        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        for chunk in reply.chunks { client?.urlProtocol(self, didLoad: Data(chunk.utf8)) }
-        client?.urlProtocolDidFinishLoading(self)
-    }
-}
 
 private func brain(_ reply: FakeServer.Reply, model: ClaudeBrain.Model = .haiku, _ thinking: ClaudeBrain.Thinking = .off) -> ClaudeBrain {
     ClaudeBrain(model: model, thinking: thinking, events: EventStream(session: FakeServer.session(reply)), key: "test")

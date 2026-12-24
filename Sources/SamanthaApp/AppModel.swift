@@ -359,7 +359,7 @@ package final class AppModel {
         } catch {
             return problem = switch error {
             case ModelStore.Failure.diskFull(let bytes): .diskFull(gigabytes: Int((Double(bytes) / 1e9).rounded(.up)))
-            case ModelStore.Failure.corrupt: .downloadDamaged
+            case Download.Failure.damaged: .downloadDamaged
             default: .downloadStopped
             }
         }

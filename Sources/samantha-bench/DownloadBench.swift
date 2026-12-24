@@ -1,4 +1,5 @@
 import Foundation
+import SamanthaCore
 import SamanthaSpeech
 import Synchronization
 
@@ -12,7 +13,7 @@ enum DownloadBench {
         let place = root.appending(path: folder.name).appending(path: largest.path), part = place.appendingPathExtension("part")
         @Sendable func size(_ url: URL) -> Int { (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int) ?? 0 }
         func download(_ session: URLSession = .shared, deep: Bool = false, room: Int = ModelStore.roomNeeded, _ progress: @escaping @Sendable (Int) -> Void = { _ in }) async throws {
-            try await ModelStore.download([folder], to: root, deep: deep, with: ModelDownload(session: session), room: room) { progress($0.done) }
+            try await ModelStore.download([folder], to: root, deep: deep, with: Download(session: session), room: room) { progress($0.done) }
         }
 
         do {
@@ -55,7 +56,7 @@ enum DownloadBench {
         guard options.string("all", "") == "true" else { return }
         let everything = root.appending(path: "everything", directoryHint: .isDirectory), start = ContinuousClock.now
         let bytes = Mutex(0)
-        try await ModelStore.download(ModelStore.folders, to: everything, deep: true, with: ModelDownload()) { step in bytes.withLock { $0 = step.total } }
+        try await ModelStore.download(ModelStore.folders, to: everything, deep: true, with: Download()) { step in bytes.withLock { $0 = step.total } }
         let wrongFiles = ModelStore.folders.flatMap { $0.missing(in: everything, deep: true) }.count
         report(
             "Every model a new Mac needs is there to fetch, with every checksum right", wrongFiles == 0,

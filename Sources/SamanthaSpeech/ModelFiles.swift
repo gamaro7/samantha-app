@@ -1,5 +1,5 @@
-import CryptoKit
 import Foundation
+import SamanthaCore
 
 package struct ModelFile: Sendable {
     package let path: String
@@ -30,89 +30,7 @@ package struct ModelFolder: Sendable {
             }
             let place = folder.appending(path: file.path)
             let size = (try? FileManager.default.attributesOfItem(atPath: place.path)[.size] as? Int) ?? -1
-            return size != file.bytes || (deep && Self.checksum(place) != file.sha256)
-        }
-    }
-
-    static func checksum(_ url: URL) -> String? {
-        guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
-        defer { try? handle.close() }
-        var hash = SHA256()
-        while let data = try? handle.read(upToCount: 4 << 20), !data.isEmpty { hash.update(data: data) }
-        return hash.finalize().map { String(format: "%02x", $0) }.joined()
-    }
-}
-
-package struct ModelDownload: Sendable {
-    let session: URLSession
-
-    package init(session: URLSession = .shared) { self.session = session }
-
-    func fetch(_ file: ModelFile, of folder: ModelFolder, to root: URL, progress: @escaping @Sendable (Int) -> Void) async throws {
-        let place = root.appending(path: folder.name).appending(path: file.path)
-        let part = place.appendingPathExtension("part")
-        let files = FileManager.default
-        try files.createDirectory(at: place.deletingLastPathComponent(), withIntermediateDirectories: true)
-        if !files.fileExists(atPath: part.path) { files.createFile(atPath: part.path, contents: nil) }
-        let handle = try FileHandle(forWritingTo: part)
-        defer { try? handle.close() }
-        var have = Int(try handle.seekToEnd())
-        if have > file.bytes { try handle.truncate(atOffset: 0); have = 0 }
-
-        if have < file.bytes {
-            var request = URLRequest(url: folder.source.appending(path: file.path), timeoutInterval: 30)
-            if have > 0 { request.setValue("bytes=\(have)-", forHTTPHeaderField: "Range") }
-            let writer = Writer(handle: handle, have: have, progress: progress)
-            let task = session.dataTask(with: request)
-            task.delegate = writer
-            try await withTaskCancellationHandler {
-                try await withCheckedThrowingContinuation { writer.done = $0; task.resume() }
-            } onCancel: { task.cancel() }
-        }
-        guard ModelFolder.checksum(part) == file.sha256 else {
-            try? files.removeItem(at: part)
-            throw ModelStore.Failure.corrupt(file.path)
-        }
-        try? files.removeItem(at: place)
-        try files.moveItem(at: part, to: place)
-    }
-
-    private final class Writer: NSObject, URLSessionDataDelegate, @unchecked Sendable {
-        var done: CheckedContinuation<Void, Error>?
-        private let handle: FileHandle
-        private var have: Int
-        private let progress: @Sendable (Int) -> Void
-        private var failure: Error?
-
-        init(handle: FileHandle, have: Int, progress: @escaping @Sendable (Int) -> Void) {
-            (self.handle, self.have, self.progress) = (handle, have, progress)
-        }
-
-        func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse) async -> URLSession.ResponseDisposition {
-            switch (response as? HTTPURLResponse)?.statusCode {
-            case 206: return .allow
-            case 200:
-                do { try handle.truncate(atOffset: 0); have = 0; return .allow } catch { failure = error; return .cancel }
-            default:
-                failure = URLError(.badServerResponse)
-                return .cancel
-            }
-        }
-
-        func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
-            do {
-                try handle.write(contentsOf: data)
-                have += data.count
-                progress(have)
-            } catch {
-                failure = error
-                dataTask.cancel()
-            }
-        }
-
-        func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-            if let error = failure ?? error { done?.resume(throwing: error) } else { done?.resume() }
-            done = nil
+            return size != file.bytes || (deep && Download.checksum(place) != file.sha256)
         }
     }
 }

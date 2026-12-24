@@ -27,7 +27,7 @@ Commit with your GitHub noreply address. The scan refuses any other.
 | `Sources/Samantha` | The app's launcher, which starts `SamanthaApp` |
 | `Sources/SamanthaApp` | The menu bar and its moving icon, the pill, Face to Face, setup, Settings and History |
 | `Sources/SamanthaCore` | Commands, the safety gate, profiles and the rules for what she may do |
-| `Sources/SamanthaSpeech` | Listening with Parakeet, speaking with Kokoro, the audio engine and the model downloads |
+| `Sources/SamanthaSpeech` | Listening with Parakeet, speaking with Kokoro, the audio engine and which models to download |
 | `Sources/samantha-voice` | The small helper her voice runs in |
 | `Sources/SamanthaControl` | Reading the screen and clicking, typing and pressing keys in other apps |
 | `Sources/SamanthaBrain` | The connections to Claude, DeepSeek, OpenAI and a model on the Mac, the test a model on the Mac passes first, and what she is told |
