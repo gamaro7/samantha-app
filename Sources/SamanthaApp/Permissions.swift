@@ -16,6 +16,11 @@ package enum Permission: String, CaseIterable {
         }
     }
 
+    fileprivate var whyAndHow: String {
+        guard self == .accessibility, AccessibilityAccess.isOnlyInSettings else { return why }
+        return "\(why) On the page that opens, click +, choose Samantha, then Override System Protections."
+    }
+
     @concurrent static func allowed(checking some: [Self] = allCases, known: Set<Self> = []) async -> Set<Self> { known.subtracting(some).union(some.filter(\.isAllowed)) }
 
     private var isAllowed: Bool {
@@ -99,7 +104,7 @@ struct PermissionList: View {
             }
         } label: {
             Text(permission.name)
-            Text(permission.why)
+            Text(model.allowed.contains(permission) ? permission.why : permission.whyAndHow)
         }
     }
 }
