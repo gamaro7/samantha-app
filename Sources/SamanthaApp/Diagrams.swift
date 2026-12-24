@@ -4,6 +4,7 @@ import SwiftUI
 package enum Diagrams {
     package static func states() -> Data? { Pictures.png(StatesDiagram(), scale: 2) }
     package static func howItWorks() -> Data? { Pictures.png(HowItWorksDiagram(), scale: 2) }
+    package static func howSheSees() -> Data? { Pictures.png(SeeingDiagram(), scale: 2) }
 }
 
 private enum Mark {
@@ -76,6 +77,27 @@ private struct Caption: View {
         .foregroundStyle(Her.line)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+}
+
+private struct Card: View {
+    let symbol: String, title: String, detail: String?
+    let size: CGSize
+
+    var body: some View {
+        VStack(spacing: 3) {
+            MarkView(mark: .symbol(symbol))
+            Text(title).font(.system(size: 15.5, weight: .semibold)).foregroundStyle(Color(white: 0.13))
+            if let detail { Text(detail).font(.system(size: 12.5)).foregroundStyle(Color(white: 0.4)) }
+        }
+        .frame(width: size.width, height: size.height)
+        .background(Sheet(radius: 18))
+    }
+}
+
+private struct Sheet: View {
+    let radius: CGFloat
+
+    var body: some View { RoundedRectangle(cornerRadius: radius, style: .continuous).fill(.white).shadow(color: Her.ember.opacity(0.45), radius: 12, y: 6) }
 }
 
 private struct StatesDiagram: View {
@@ -202,7 +224,7 @@ private struct HowItWorksDiagram: View {
                 for arrow in Self.arrows { arrow.draw(in: context) }
             }
             Caption(title: "On your Mac", text: "Your voice goes nowhere else.\nWith a model on your Mac, nothing does.").frame(width: 330).position(x: 220, y: 118)
-            Caption(title: nil, text: "Every step passes the safety gate.\nDeleting, paying and every message\nwait for your yes.")
+            Caption(title: nil, text: "Every step passes the safety gate.\nDeleting and paying always wait\nfor your yes.")
                 .frame(width: 330).position(x: 220, y: 506)
             Tag(text: "an instant command").position(x: Self.columns[3], y: (Self.rows[1] + Self.rows[2]) / 2)
             ForEach(crossings.indices, id: \.self) { index in
@@ -221,7 +243,7 @@ private struct HowItWorksDiagram: View {
                 Text("Ollama, LM Studio\nor llama.cpp").font(.system(size: 13.5)).multilineTextAlignment(.center).foregroundStyle(Color(white: 0.4))
             }
             .frame(width: Self.ai.width, height: Self.ai.height)
-            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.white).shadow(color: Her.ember.opacity(0.45), radius: 12, y: 6))
+            .background(Sheet(radius: 22))
             .position(x: Self.ai.midX, y: Self.ai.midY)
             Tag(text: "or").position(x: (Self.ai.maxX + Self.cloud.minX) / 2, y: Self.ai.midY)
             VStack(spacing: 10) {
@@ -235,17 +257,99 @@ private struct HowItWorksDiagram: View {
             .position(x: Self.cloud.midX, y: Self.cloud.midY)
             ForEach(parts.indices, id: \.self) { index in
                 let part = parts[index]
-                VStack(spacing: 3) {
-                    MarkView(mark: .symbol(part.symbol))
-                    Text(part.title).font(.system(size: 15.5, weight: .semibold)).foregroundStyle(Color(white: 0.13))
-                    if let detail = part.detail { Text(detail).font(.system(size: 12.5)).foregroundStyle(Color(white: 0.4)) }
-                }
-                .frame(width: Self.card.width, height: Self.card.height)
-                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.white).shadow(color: Her.ember.opacity(0.45), radius: 12, y: 6))
-                .position(part.center)
+                Card(symbol: part.symbol, title: part.title, detail: part.detail, size: Self.card).position(part.center)
             }
         }
         .frame(width: Self.size.width, height: Self.size.height)
         .environment(\.colorScheme, .light)
+    }
+}
+
+private struct SeeingDiagram: View {
+    private static let size = CGSize(width: 1_140, height: 700)
+    private static let picture = CGRect(x: 398, y: 92, width: 300, height: 250), tree = CGRect(x: 742, y: 92, width: 358, height: 250)
+    private static let card = CGSize(width: 176, height: 96), row: CGFloat = 486
+    private static let columns: [CGFloat] = [128, 349, 570, 791, 1_012]
+
+    private let steps = [
+        ("eye", "Look", "the picture and the tree"), ("cpu", "Your AI", "“Press number 2.”"), ("checkmark.shield", "Safety gate", "It’s Send. Allowed?"),
+        ("cursorarrow.click", "Press", "right in the app"), ("hourglass", "Wait", "until the window answers"),
+    ]
+
+    private static var arrows: [Arrow] {
+        let half = card.width / 2, low = row + card.height / 2
+        return zip(columns, columns.dropFirst()).map { .straight(CGPoint(x: $0 + half, y: row), CGPoint(x: $1 - half, y: row)) } + [
+            .curve(CGPoint(x: columns[4], y: low), CGPoint(x: columns[4], y: low + 92), CGPoint(x: columns[0], y: low + 92), CGPoint(x: columns[0], y: low)),
+        ]
+    }
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            Canvas { context, size in
+                let area = CGRect(origin: .zero, size: size)
+                Her.ground(context, Path(roundedRect: area, cornerRadius: 32, style: .continuous), area)
+                for arrow in Self.arrows { arrow.draw(in: context) }
+            }
+            Caption(title: "How she sees", text: "macOS lists every button, field and link\nin a window, with its name and place:\nthe accessibility tree.\n\nThat’s how she knows what she clicks.")
+                .frame(width: 320).position(x: 200, y: 217)
+            Tag(text: "a picture").position(x: Self.picture.midX, y: 58)
+            Tag(text: "the accessibility tree").position(x: Self.tree.midX, y: 58)
+            chat.frame(width: Self.picture.width, height: Self.picture.height).background(Sheet(radius: 18)).position(x: Self.picture.midX, y: Self.picture.midY)
+            list.frame(width: Self.tree.width, height: Self.tree.height).background(Sheet(radius: 18)).position(x: Self.tree.midX, y: Self.tree.midY)
+            ForEach(steps.indices, id: \.self) { index in
+                Card(symbol: steps[index].0, title: steps[index].1, detail: steps[index].2, size: Self.card).position(x: Self.columns[index], y: Self.row)
+            }
+            Tag(text: "again, until it’s done").position(x: Self.size.width / 2, y: Self.row + Self.card.height / 2 + 40)
+            Text("Something the tree doesn’t list, like a drawing, she clicks in the picture.")
+                .font(.system(size: 16, weight: .medium)).foregroundStyle(Her.line.opacity(0.92)).position(x: Self.size.width / 2, y: 650)
+        }
+        .frame(width: Self.size.width, height: Self.size.height)
+        .environment(\.colorScheme, .light)
+    }
+
+    private var chat: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 7) {
+                ForEach(0..<3, id: \.self) { _ in Circle().fill(Color(white: 0.84)).frame(width: 11, height: 11) }
+                Spacer()
+                Text("Amy").font(.system(size: 15.5, weight: .semibold))
+                Spacer()
+                Color.clear.frame(width: 47, height: 11)
+            }
+            Text("Are you close?").padding(.horizontal, 13).padding(.vertical, 9).background(Capsule().fill(Color(white: 0.93)))
+            Spacer(minLength: 0)
+            HStack(spacing: 10) {
+                Text("On my way").frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 13).padding(.vertical, 9)
+                    .background(Capsule().stroke(Color(white: 0.8), lineWidth: 1.2))
+                Text("Send").fontWeight(.semibold).foregroundStyle(.white).padding(.horizontal, 16).padding(.vertical, 9).background(Capsule().fill(Her.ember))
+            }
+        }
+        .font(.system(size: 15))
+        .foregroundStyle(Color(white: 0.13))
+        .padding(18)
+    }
+
+    private var list: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            line("window", "Amy", depth: 0)
+            line("text", "Are you close?", depth: 1)
+            line("text field", "Message", depth: 1, number: 1)
+            line("button", "Send", depth: 1, number: 2, isChosen: true)
+        }
+        .padding(16)
+    }
+
+    private func line(_ role: String, _ name: String, depth: CGFloat, number: Int? = nil, isChosen: Bool = false) -> some View {
+        HStack(spacing: 9) {
+            if let number { Text("\(number)").fontWeight(.bold).frame(width: 26, height: 26).background(Circle().fill(isChosen ? .white : Color(white: 0.92))).foregroundStyle(Her.ember) }
+            Text(role).foregroundStyle(isChosen ? .white.opacity(0.85) : Color(white: 0.45))
+            Text(name).fontWeight(.semibold).foregroundStyle(isChosen ? .white : Color(white: 0.13))
+            Spacer(minLength: 0)
+        }
+        .font(.system(size: 16))
+        .padding(.horizontal, 12)
+        .frame(height: 46)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(isChosen ? Her.ember : .clear))
+        .padding(.leading, depth * 22)
     }
 }

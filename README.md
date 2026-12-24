@@ -244,6 +244,12 @@ Anything else goes to your AI, which works out the steps and does them one by on
 >
 > “Where do I click to share this note? Don't click it.”
 
+She knows what she clicks from the accessibility tree, macOS's own list of what's in a window, and looks again after every step:
+
+<p align="center">
+  <img src="docs/images/how-she-sees.webp" width="100%" alt="A chat window with Amy, seen in two ways. One is a picture. The other is the accessibility tree, macOS's list of every button, field and link in a window, with its name and place: 1, text field, Message, and 2, button, Send. That's how she knows what she clicks. Below, the steps she repeats until the task is done: look at the picture and the tree, your AI says Press number 2, the safety gate checks whether Send is allowed, she presses it right in the app, and waits until the window answers. Something the tree doesn't list, like a drawing, she clicks in the picture.">
+</p>
+
 In your apps she can:
 
 - click, double click, right click, drag, scroll, glide and press keys

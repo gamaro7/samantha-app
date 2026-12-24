@@ -70,9 +70,10 @@ func drawReadmePictures(to folder: URL) throws {
     }
     try places.write(to: folder.appending(path: "places.png"))
     try menuBar.write(to: folder.appending(path: "menu-bar.png"))
-    guard let states = Diagrams.states(), let flow = Diagrams.howItWorks() else { throw BenchError("The diagrams weren't drawn") }
+    guard let states = Diagrams.states(), let flow = Diagrams.howItWorks(), let seeing = Diagrams.howSheSees() else { throw BenchError("The diagrams weren't drawn") }
     try states.write(to: folder.appending(path: "states.png"))
     try flow.write(to: folder.appending(path: "how-it-works.png"))
+    try seeing.write(to: folder.appending(path: "how-she-sees.png"))
     try drawBanner(to: folder.appending(path: "samantha.gif"))
     let shown = ["setup-1": "characters", "settings-learned": "learned"], store = try Stage.store()
     try inEachLook { name, scheme, _ in
