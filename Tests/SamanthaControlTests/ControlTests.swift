@@ -2,6 +2,7 @@ import AppKit
 import Carbon.HIToolbox
 import CoreGraphics
 import Foundation
+import SamanthaTesting
 import Testing
 
 @testable import SamanthaControl
@@ -94,8 +95,7 @@ extension Slider.Landing {
     }
 
     @MainActor @Test func aWrongNameInAMenuSaysWhichItemsCanBeUsed() async throws {
-        NSApplication.shared.setActivationPolicy(.accessory)
-        NSApp.finishLaunching()
+        OwnWindow.launch()
         let bar = NSMenu(), file = NSMenu(title: "File"), before = NSApp.mainMenu
         file.autoenablesItems = false
         for title in ["Save", "Export as PDF…", "Export…"] { file.addItem(withTitle: title, action: nil, keyEquivalent: "") }
@@ -132,20 +132,13 @@ extension Slider.Landing {
     }
 
     @MainActor @Test func herOwnWindowsAreReadOnTheMainThread() async {
-        NSApplication.shared.setActivationPolicy(.accessory)
-        NSApp.finishLaunching()
-        let window = NSWindow(contentRect: CGRect(x: -20_000, y: -20_000, width: 40, height: 40), styleMask: .borderless, backing: .buffered, defer: false)
-        (window.isReleasedWhenClosed, window.animationBehavior, window.contentView) = (false, .none, ReadAloud())
-        window.orderFrontRegardless()
+        let window = OwnWindow.open(ReadAloud(frame: CGRect(x: 0, y: 0, width: 40, height: 40)))
         defer { window.orderOut(nil) }
         await Task.detached { _ = AXElement.app(getpid()).descendants().map(\.role) }.value
         #expect(!ReadAloud.onMain.isEmpty && ReadAloud.onMain.allSatisfy(\.self))
     }
 
     @MainActor @Test func theFocusedFieldIsReadWhenAWindowIsTooBigToReadWhole() async {
-        NSApplication.shared.setActivationPolicy(.accessory)
-        NSApp.finishLaunching()
-        let window = NSWindow(contentRect: CGRect(x: -20_000, y: -20_000, width: 300, height: 300), styleMask: .borderless, backing: .buffered, defer: false)
         let view = NSView(frame: CGRect(x: 0, y: 0, width: 300, height: 300))
         for step in 0..<30 {
             let button = NSButton(title: "Step \(step)", target: nil, action: nil)
@@ -156,8 +149,7 @@ extension Slider.Landing {
         input.setAccessibilityLabel("Message input")
         box.documentView = input
         view.addSubview(box)
-        (window.isReleasedWhenClosed, window.animationBehavior, window.contentView) = (false, .none, view)
-        window.orderFrontRegardless()
+        let window = OwnWindow.open(view)
         defer { window.orderOut(nil) }
         let misses = await Task.detached { () -> [String] in
             let app = AXElement.app(getpid())
@@ -177,17 +169,13 @@ extension Slider.Landing {
     }
 
     @MainActor @Test func aFoundNumberLastsUntilTheWindowReallyChanges() async {
-        NSApplication.shared.setActivationPolicy(.accessory)
-        NSApp.finishLaunching()
-        let window = NSWindow(contentRect: CGRect(x: -20_000, y: -20_000, width: 300, height: 300), styleMask: .borderless, backing: .buffered, defer: false)
         let view = NSView(frame: CGRect(x: 0, y: 0, width: 300, height: 300))
         for step in 0..<8 {
             let button = NSButton(title: "Kept \(step)", target: nil, action: nil)
             button.frame = CGRect(x: 0, y: step * 30, width: 100, height: 24)
             view.addSubview(button)
         }
-        (window.isReleasedWhenClosed, window.animationBehavior, window.contentView) = (false, .none, view)
-        window.orderFrontRegardless()
+        let window = OwnWindow.open(view)
         defer { window.orderOut(nil) }
         let app = App(pid: getpid(), name: "Test", bundle: "", isBrowser: false, engine: nil)
         func read() async -> Computer.Shown? {
@@ -214,9 +202,6 @@ extension Slider.Landing {
     }
 
     @MainActor @Test func aFoundNumberLastsWhenTheCursorMovesIntoAFoundBox() async {
-        NSApplication.shared.setActivationPolicy(.accessory)
-        NSApp.finishLaunching()
-        let window = NSWindow(contentRect: CGRect(x: -20_000, y: -20_000, width: 300, height: 300), styleMask: .borderless, backing: .buffered, defer: false)
         let view = NSView(frame: CGRect(x: 0, y: 0, width: 300, height: 300))
         for step in 0..<6 {
             let button = NSButton(title: "Focus \(step)", target: nil, action: nil)
@@ -226,8 +211,7 @@ extension Slider.Landing {
         let input = NSTextField(frame: CGRect(x: 120, y: 0, width: 150, height: 24))
         input.setAccessibilityLabel("Focus box")
         view.addSubview(input)
-        (window.isReleasedWhenClosed, window.animationBehavior, window.contentView) = (false, .none, view)
-        window.orderFrontRegardless()
+        let window = OwnWindow.open(view)
         defer { window.orderOut(nil) }
         let app = App(pid: getpid(), name: "Test", bundle: "", isBrowser: false, engine: nil)
         func read(focused: Bool) async -> Reading? {
@@ -252,15 +236,11 @@ extension Slider.Landing {
     }
 
     @MainActor @Test func aMessageBoxThatEmptiesIsSeenAsSent() async {
-        NSApplication.shared.setActivationPolicy(.accessory)
-        NSApp.finishLaunching()
-        let window = NSWindow(contentRect: CGRect(x: -20_000, y: -20_000, width: 300, height: 200), styleMask: .borderless, backing: .buffered, defer: false)
         let box = NSScrollView(frame: CGRect(x: 20, y: 20, width: 260, height: 80)), input = NSTextView(frame: CGRect(x: 0, y: 0, width: 260, height: 80))
         input.setAccessibilityLabel("Message to the team")
         input.string = "See you at 8"
         box.documentView = input
-        (window.isReleasedWhenClosed, window.animationBehavior, window.contentView) = (false, .none, box)
-        window.orderFrontRegardless()
+        let window = OwnWindow.open(box)
         defer { window.orderOut(nil) }
         guard let field = await Task.detached(operation: { AXElement.app(getpid()).firstDescendant { $0.role == kAXTextAreaRole && $0.label == "Message to the team" } }).value
         else { return #expect(Bool(false), "No box") }
@@ -274,8 +254,7 @@ extension Slider.Landing {
     }
 
     @MainActor @Test func herFloatingPanelsLetHerOwnClicksThroughAndThenCatchClicksAgain() async {
-        NSApplication.shared.setActivationPolicy(.accessory)
-        NSApp.finishLaunching()
+        OwnWindow.launch()
         let frame = CGRect(x: -20_000, y: -20_000, width: 300, height: 200)
         func window(_ level: NSWindow.Level, ignoring: Bool = false) -> NSWindow {
             let window = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -331,15 +310,11 @@ extension Slider.Landing {
     }
 
     @MainActor @Test func aBoxIsWatchedAfterAPressOnlyWhileItHoldsTextOfTheSameRequest() async {
-        NSApplication.shared.setActivationPolicy(.accessory)
-        NSApp.finishLaunching()
-        let window = NSWindow(contentRect: CGRect(x: -20_000, y: -20_000, width: 300, height: 200), styleMask: .borderless, backing: .buffered, defer: false)
         let box = NSScrollView(frame: CGRect(x: 20, y: 20, width: 260, height: 80)), input = NSTextView(frame: CGRect(x: 0, y: 0, width: 260, height: 80))
         input.setAccessibilityLabel("Watched note")
         input.string = "Swing at 58 percent"
         box.documentView = input
-        (window.isReleasedWhenClosed, window.animationBehavior, window.contentView) = (false, .none, box)
-        window.orderFrontRegardless()
+        let window = OwnWindow.open(box)
         defer { window.orderOut(nil) }
         guard let field = await Task.detached(operation: { AXElement.app(getpid()).firstDescendant { $0.role == kAXTextAreaRole && $0.label == "Watched note" } }).value
         else { return #expect(Bool(false), "No box") }
@@ -352,33 +327,25 @@ extension Slider.Landing {
     }
 
     @MainActor @Test func aPressOnAButtonThatIsOffSendsNothing() async {
-        NSApplication.shared.setActivationPolicy(.accessory)
-        NSApp.finishLaunching()
-        let window = NSWindow(contentRect: CGRect(x: -20_000, y: -20_000, width: 300, height: 100), styleMask: .borderless, backing: .buffered, defer: false)
         let view = NSView(frame: CGRect(x: 0, y: 0, width: 300, height: 100))
         let off = NSButton(title: "Send off", target: nil, action: nil), on = NSButton(title: "Send on", target: nil, action: nil)
         (off.frame, on.frame, off.isEnabled) = (CGRect(x: 0, y: 0, width: 100, height: 24), CGRect(x: 120, y: 0, width: 100, height: 24), false)
         view.addSubview(off)
         view.addSubview(on)
-        (window.isReleasedWhenClosed, window.animationBehavior, window.contentView) = (false, .none, view)
-        window.orderFrontRegardless()
+        let window = OwnWindow.open(view)
         defer { window.orderOut(nil) }
         let buttons = await Task.detached { ["Send off", "Send on"].map { name in AXElement.app(getpid()).firstDescendant { $0.role == kAXButtonRole && $0.label == name } } }.value
         #expect(await Task.detached { Computer.isOff(buttons[0]) && !Computer.isOff(buttons[1]) && !Computer.isOff(nil) }.value)
     }
 
     @MainActor @Test func theAIUsesOnlyNumbersItWasGiven() async {
-        NSApplication.shared.setActivationPolicy(.accessory)
-        NSApp.finishLaunching()
-        let window = NSWindow(contentRect: CGRect(x: -20_000, y: -20_000, width: 300, height: 300), styleMask: .borderless, backing: .buffered, defer: false)
         let view = NSView(frame: CGRect(x: 0, y: 0, width: 300, height: 300))
         for step in 0..<6 {
             let button = NSButton(title: "Given \(step)", target: nil, action: nil)
             button.frame = CGRect(x: 0, y: step * 30, width: 100, height: 24)
             view.addSubview(button)
         }
-        (window.isReleasedWhenClosed, window.animationBehavior, window.contentView) = (false, .none, view)
-        window.orderFrontRegardless()
+        let window = OwnWindow.open(view)
         defer { window.orderOut(nil) }
         let app = App(pid: getpid(), name: "Test", bundle: "", isBrowser: false, engine: nil)
         func read() async -> Computer.Shown? {
@@ -465,18 +432,14 @@ extension Slider.Landing {
     }
 
     @MainActor @Test func anAppKitSliderIsSetByItsValueAndTheAppHearsIt() async {
-        NSApplication.shared.setActivationPolicy(.accessory)
-        NSApp.finishLaunching()
         let heard = Heard()
-        let window = NSWindow(contentRect: CGRect(x: -20_000, y: -20_000, width: 300, height: 200), styleMask: .borderless, backing: .buffered, defer: false)
         let view = NSView(frame: CGRect(x: 0, y: 0, width: 300, height: 200))
         for (frame, isVertical) in [(CGRect(x: 20, y: 20, width: 240, height: 20), false), (CGRect(x: 270, y: 20, width: 20, height: 150), true)] {
             let slider = NSSlider(value: 50, minValue: 0, maxValue: 100, target: heard, action: #selector(Heard.slid))
             (slider.frame, slider.isVertical) = (frame, isVertical)
             view.addSubview(slider)
         }
-        (window.isReleasedWhenClosed, window.animationBehavior, window.contentView) = (false, .none, view)
-        window.orderFrontRegardless()
+        let window = OwnWindow.open(view)
         defer { window.orderOut(nil) }
         let misses = await Task.detached { () -> [String] in
             let sliders = AXElement.app(getpid()).descendants().filter { $0.role == kAXSliderRole }

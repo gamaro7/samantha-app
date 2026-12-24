@@ -616,8 +616,7 @@ private let builtIn = BuiltInProfiles.folder
     }
 
     @Test func itGoesBackIntoTheIconByItselfButAQuestionStays() async throws {
-        NSApplication.shared.setActivationPolicy(.accessory)
-        NSApp.finishLaunching()
+        OwnWindow.launch()
         let model = try alone(), window = PillWindow(model), problem = AppModel.Problem.shortcutTaken.pill
         window.stay = .milliseconds(150)
         model.problem = .shortcutTaken
@@ -632,7 +631,7 @@ private let builtIn = BuiltInProfiles.folder
     }
 
     @Test func aDropAtLaunchWaitsUntilTheIconHasItsPlace() async throws {
-        NSApplication.shared.setActivationPolicy(.accessory)
+        OwnWindow.launch()
         let model = try alone(), screen = try #require(NSScreen.main ?? NSScreen.screens.first)
         var place: Double?
         model.iconFromRight = { place }
@@ -787,7 +786,7 @@ private let builtIn = BuiltInProfiles.folder
 
 @MainActor @Suite struct PillWindowTests {
     @Test func lettersTypedBeforeHerBoxHasTheCursorAreKept() async throws {
-        NSApplication.shared.setActivationPolicy(.accessory)
+        OwnWindow.launch()
         let window = PillWindow(AppModel(try ProfileStore(builtIn: builtIn)))
         defer { window.update(nil) }
         window.update(.typing)
@@ -806,8 +805,7 @@ private let builtIn = BuiltInProfiles.folder
     }
 
     @Test func onlyAPillThatWaitsForYouTakesAClickAndOnlyWhereItIsDrawn() async throws {
-        NSApplication.shared.setActivationPolicy(.accessory)
-        NSApp.finishLaunching()
+        OwnWindow.launch()
         let model = AppModel(try ProfileStore(builtIn: builtIn)), saved = model.preferences.values
         defer { model.preferences.values = saved }
         model.preferences.values.isMenuBarOnly = false
