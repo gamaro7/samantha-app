@@ -10,12 +10,31 @@ package final class FaceKeeper {
         package init(isOn: Bool, after: Double, showsWork: Bool, neverSeen: Set<String> = []) { (self.isOn, self.after, self.showsWork, self.neverSeen) = (isOn, after, showsWork, neverSeen) }
     }
 
+    package struct Turn {
+        private var isAnswered = false
+        package private(set) var isBusy = false, worksSince: ContinuousClock.Instant?
+        package init() {}
+
+        package mutating func follow(_ status: Session.Status) -> Bool {
+            let isAtRest = !status.isWorking && [.listening, .asleep].contains(status.state)
+            let isOver = isBusy && isAtRest || isAnswered && status.state == .thinking
+            if isOver { self = Turn() }
+            if status.isWorking {
+                (worksSince, isAnswered) = (worksSince ?? .now, false)
+            } else if worksSince != nil, status.state == .speaking {
+                isAnswered = true
+            }
+            if status.isWorking || [.thinking, .acting].contains(status.state) { isBusy = true }
+            return isOver
+        }
+    }
+
     private static let quick = Duration.seconds(1), lingers = Duration.seconds(60), opens = Duration.seconds(10)
 
     private let face: FaceToFace
     private let isAllowed: () -> Bool, choices: () -> Choices
     private var sentAway = ContinuousClock.now - .seconds(86_400), played = ContinuousClock.now
-    private var jobSince: ContinuousClock.Instant?, isHidden = false, isTold = false
+    private var turn = Turn(), isHidden = false, isTold = false
     private var asked: UUID?, before: Int?, opening: Task<Void, Never>?, isPaused = false
     private var film: ShownWindow?, unwanted: pid_t?, pointer: CGPoint?, isAwake = false
     package var hold: (Bool) -> Bool = { _ in false }
@@ -43,7 +62,7 @@ package final class FaceKeeper {
 
     var needsTime: Bool { face.isUp || face.hasMovedWindows }
     private var neverSeen: Set<String> { choices().neverSeen }
-    private var isFree: Bool { face.isUp && face.showing != .black && jobSince == nil && !keepsWindow }
+    private var isFree: Bool { face.isUp && face.showing != .black && turn.worksSince == nil && !isHidden && !keepsWindow }
     private var keepsWindow: Bool { asked != nil && (opening != nil || [.window, .film].contains(face.showing)) }
 
     static func isDue(idle: Double, sentAway: Double, after seconds: Double) -> Bool { min(idle, sentAway) >= seconds }
@@ -108,9 +127,9 @@ package final class FaceKeeper {
             await comeUp { before == sentAway }
         case .hide, .goAway: await leave()
         case .show, .justHer:
-            (isHidden, unwanted) = (jobSince != nil, nil)
+            (isHidden, unwanted) = (turn.isBusy, nil)
             stopKeeping()
-            if jobSince == nil {
+            if !turn.isBusy {
                 let playing = await playing() ?? film
                 guard face.isUp else { return }
                 unwanted = playing?.app.processIdentifier
@@ -149,22 +168,15 @@ package final class FaceKeeper {
     package func follow(_ status: Session.Status) async {
         let wasAwake = isAwake
         isAwake = status.state != .asleep
-        if status.isWorking || [.thinking, .acting].contains(status.state) {
-            jobSince = jobSince ?? .now
-        } else if jobSince != nil, [.listening, .asleep].contains(status.state) {
-            jobSince = nil
-            await finish()
+        if turn.follow(status) {
+            isHidden = false
+            await showWhatPlays()
         }
         if isAwake, !wasAwake, face.showing == .black { await face.showHer() }
     }
 
-    private func finish() async {
-        isHidden = false
-        await showWhatPlays()
-    }
-
     package func beforeLooking() async {
-        guard face.isUp, let jobSince, !isHidden, choices().showsWork, .now - jobSince > Self.quick else { return await face.settled() }
+        guard face.isUp, let since = turn.worksSince, !isHidden, choices().showsWork, .now - since > Self.quick else { return await face.settled() }
         await showFront()
     }
 
@@ -201,7 +213,7 @@ package final class FaceKeeper {
     }
 
     private func intruded() async {
-        guard jobSince != nil || opening != nil, let front = NSWorkspace.shared.frontmostApplication, front != face.window?.app else { return await face.pushBack() }
+        guard turn.worksSince != nil || opening != nil, let front = NSWorkspace.shared.frontmostApplication, front != face.window?.app else { return await face.pushBack() }
         if !isHidden, opening != nil || choices().showsWork { await showFront() } else { await face.showHer() }
     }
 

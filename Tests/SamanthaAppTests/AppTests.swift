@@ -392,6 +392,26 @@ private let builtIn = BuiltInProfiles.folder
         #expect(!FaceKeeper.isDue(idle: 4_000, sentAway: 120, after: 300) && !FaceKeeper.isDue(idle: 3_599, sentAway: 9_000, after: 3_600))
     }
 
+    @Test func onlyWorkBringsUpAWindowFaceToFaceAndNeverJustTalking() throws {
+        var status = Session.Status(profile: try #require(try ProfileStore(builtIn: builtIn)["samantha"])), turn = FaceKeeper.Turn()
+        func follow(_ state: Session.State, isWorking: Bool = false) -> Bool {
+            (status.state, status.isWorking) = (state, isWorking)
+            return turn.follow(status)
+        }
+        for state in [Session.State.listening, .thinking, .speaking, .thinking, .speaking, .thinking, .speaking] {
+            #expect(!follow(state) && turn.worksSince == nil, "Talking without a pause, \(state)")
+        }
+        #expect(turn.isBusy && follow(.listening) && !turn.isBusy)
+
+        #expect(!follow(.thinking) && !follow(.acting, isWorking: true))
+        let since = try #require(turn.worksSince)
+        #expect(!follow(.speaking, isWorking: true) && !follow(.thinking, isWorking: true) && !follow(.acting, isWorking: true) && turn.worksSince == since)
+        #expect(!follow(.thinking) && !follow(.acting, isWorking: true) && turn.worksSince == since, "Someone else talks while she works")
+        #expect(!follow(.speaking) && turn.worksSince == since, "Her window stays while she says how it went")
+        #expect(follow(.thinking) && turn.worksSince == nil && turn.isBusy, "Then talking again takes it away")
+        #expect(!follow(.speaking) && follow(.asleep) && !turn.isBusy)
+    }
+
     @Test func aDeviceIsToldWhatSheWaitsForOrIsMissing() {
         let model = AppModel(try! ProfileStore(builtIn: builtIn))
         model.recheckPermissions(Set(Permission.allCases))
