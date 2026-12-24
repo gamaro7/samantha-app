@@ -10,7 +10,7 @@ public actor SimulatedMac: Hands {
 
     public struct Own: Sendable {
         static let panes: [(name: String, controls: [(label: String, options: [String])])] = [
-            ("General", [("Shortcut", ["⌃⌥ Space", "⌃⌥⌘ Space", "⌃⇧⌘ Space", "⌥⇧⌘ Space"]), ("Open at login", []), ("Face to Face", []), ("Comes up after", ["1 minute", "5 minutes", "10 minutes", "1 hour"]), ("Show the work", []), ("Keep this Mac awake", []), ("Chimes", []), ("Menu bar only", []), ("Position", ["Top", "Bottom"]), ("Size", ["Small", "Medium", "Large"])]),
+            ("General", [("Shortcut", ["⌃⌥ Space", "⌃⌥⌘ Space", "⌃⇧⌘ Space", "⌥⇧⌘ Space"]), ("Open at login", []), ("Face to Face", []), ("Comes up after", ["15 seconds", "1 minute", "5 minutes", "15 minutes", "1 hour"]), ("Show the work", []), ("Keep this Mac awake", []), ("Chimes", []), ("Menu bar only", []), ("Position", ["Top", "Bottom"]), ("Size", ["Small", "Medium", "Large"])]),
             ("Profiles", [("Let more than one answer", [])]),
             ("Voice", [("Wake phrase", []), ("Stay awake for", ["1 minute", "5 minutes", "30 minutes"]), ("Interrupt by talking", [])]),
             ("AI", [("Fast or smart", ["Fast", "Smart"]), ("Daily limit", ["Off", "200000 tokens", "1000000 tokens"])]),

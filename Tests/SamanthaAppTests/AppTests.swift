@@ -77,11 +77,11 @@ private let builtIn = BuiltInProfiles.folder
     defer { store.removePersistentDomain(forName: name) }
     let preferences = Preferences(store), model = AppModel(try ProfileStore(builtIn: builtIn), preferences)
     preferences.values.rules.neverSeen = ["com.apple.Safari"]
-    preferences.values.faceAfter = 25
+    preferences.values.faceAfter = 0.25
     let told = await model.ownSettings(), shown = await model.settingRows().map(\.shown)
     let labels = Set(told.map(\.label)), changeable = shown.filter { [.toggle, .choice].contains($0.kind) && $0.group == nil }.map(\.label)
     #expect(labels.isSuperset(of: changeable) && labels.isSuperset(of: ["Remote", "Profile", "AI in use", "Version"] + Permission.allCases.map(\.rawValue)))
-    #expect(told.first { $0.label == "Comes up after" }?.value == "25 minutes")
+    #expect(told.first { $0.label == "Comes up after" }?.value == "15 seconds")
     #expect(!told.contains { $0.pane == .voice && $0.label == "Microphone" } && labels.isDisjoint(with: ["Speaker", "Used today", "Apps she never looks at", "What she knows", "Calls you", "Personality", "How it speaks"]))
     let list = OwnSetting.list(told), devices = shown.filter { $0.pane == "Voice" && ["Microphone", "Speaker"].contains($0.label) && $0.value != "None" }.map(\.value)
     #expect(!list.contains("Safari\n") && !devices.contains(where: list.contains))
@@ -283,9 +283,22 @@ private let builtIn = BuiltInProfiles.folder
         #expect(!isHeld())
     }
 
+    @Test func aTimeSheNoLongerOffersBecomesTheClosestOne() throws {
+        let name = "samantha test \(UUID().uuidString)", store = try #require(UserDefaults(suiteName: name))
+        defer { store.removePersistentDomain(forName: name) }
+        for (saved, minutes) in [("1", 1.0), ("5", 5), ("20", 15), ("25", 30), ("120", 60), ("300", 300)] {
+            store.set(Data(#"{"faceAfter":\#(saved)}"#.utf8), forKey: "preferences")
+            #expect(Preferences(store).values.faceAfter == minutes, "\(saved)")
+        }
+        for (minutes, _) in PhoneSetting.faceAfter {
+            Preferences(store).values.faceAfter = minutes
+            #expect(Preferences(store).values.faceAfter == minutes)
+        }
+    }
+
     @Test func sheComesUpOnlyWhenNobodyTouchedTheMacAndNobodySentHerAwayForThatLong() {
-        #expect(PhoneSetting.faceAfter.map(\.0) == [1, 5, 10, 15, 20, 25, 30, 60, 120, 180, 240, 300])
-        #expect(PhoneSetting.faceAfter.map(\.1).filter { !$0.contains("minutes") } == ["1 minute", "1 hour", "2 hours", "3 hours", "4 hours", "5 hours"])
+        #expect(PhoneSetting.faceAfter.map { 60 * $0.0 } == [5, 15, 30, 60, 300, 900, 1_800, 3_600, 10_800, 18_000])
+        #expect(PhoneSetting.faceAfter.map(\.1) == ["5 seconds", "15 seconds", "30 seconds", "1 minute", "5 minutes", "15 minutes", "30 minutes", "1 hour", "3 hours", "5 hours"])
         #expect(Preferences.Values().hasFace && Preferences.Values().faceAfter == 5 && Preferences.Values().showsWork)
         #expect(FaceKeeper.isDue(idle: 300, sentAway: 86_400, after: 300) && !FaceKeeper.isDue(idle: 299, sentAway: 86_400, after: 300))
         #expect(!FaceKeeper.isDue(idle: 4_000, sentAway: 120, after: 300) && !FaceKeeper.isDue(idle: 3_599, sentAway: 9_000, after: 3_600))

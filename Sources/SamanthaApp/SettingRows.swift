@@ -11,12 +11,14 @@ extension PhoneSetting {
     static let paces = [(false, "Normal"), (true, "Slow")]
     static let thinking = [(false, "Fast"), (true, "Smart")]
     static let histories = [(7, "A week"), (30, "A month"), (365, "A year"), (0, "Off")]
-    static let awake = [1, 5, 30].map { ($0, minutes($0)) }
-    static let faceAfter = ([1] + Array(stride(from: 5, through: 30, by: 5)) + (1...5).map { $0 * 60 }).map { ($0, minutes($0)) }
+    static let awake = [1, 5, 30].map { ($0, time(60 * $0)) }
+    static let faceAfter = [5, 15, 30, 60, 300, 900, 1_800, 3_600, 10_800, 18_000].map { (Double($0) / 60, time($0)) }
     static let anyApp = "Any app", namedApp = "The app you name", noLimit = "Off"
 
-    private static func minutes(_ count: Int) -> String {
-        let (number, unit) = count < 60 ? (count, "minute") : (count / 60, "hour")
+    static func closestFaceAfter(to minutes: Double) -> Double { faceAfter.map(\.0).min { abs($0 - minutes) < abs($1 - minutes) } ?? minutes }
+
+    private static func time(_ seconds: Int) -> String {
+        let (number, unit) = seconds < 60 ? (seconds, "second") : seconds < 3_600 ? (seconds / 60, "minute") : (seconds / 3_600, "hour")
         return "\(number) \(unit)\(number == 1 ? "" : "s")"
     }
 

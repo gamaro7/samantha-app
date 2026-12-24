@@ -1,5 +1,6 @@
 import Foundation
 import SamanthaCore
+import SamanthaRemote
 import SamanthaSession
 
 @MainActor
@@ -9,7 +10,7 @@ final class Preferences {
         var shortcut = Shortcut.Keys.controlOption
         var keepsMacAwake = true
         var hasFace = true
-        var faceAfter = 5
+        var faceAfter = 5.0
         var showsWork = true
         var hasChimes = true
         var everyoneAnswers = false
@@ -40,7 +41,9 @@ final class Preferences {
 
     init(_ store: UserDefaults = .standard) {
         self.store = store
-        values = store.data(forKey: "preferences").flatMap(Self.read) ?? Values()
+        var saved = store.data(forKey: "preferences").flatMap(Self.read) ?? Values()
+        saved.faceAfter = PhoneSetting.closestFaceAfter(to: saved.faceAfter)
+        values = saved
     }
 
     static func read(_ data: Data) -> Values? {

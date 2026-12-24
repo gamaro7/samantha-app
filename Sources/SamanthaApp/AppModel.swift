@@ -278,7 +278,7 @@ package final class AppModel {
         let screen = FaceToFace(status.profile.accentColor) { [weak self, meter] scene in FaceView(scene, pill: { self?.pill }, level: { meter.level }) }
         let face = FaceKeeper(screen, { [preferences] in
             let values = preferences.values
-            return FaceKeeper.Choices(isOn: values.hasFace, after: Double(60 * values.faceAfter), showsWork: values.showsWork, neverSeen: values.rules.neverSeen)
+            return FaceKeeper.Choices(isOn: values.hasFace, after: 60 * values.faceAfter, showsWork: values.showsWork, neverSeen: values.rules.neverSeen)
         }, isAllowed: { [weak self] in
             guard let self else { return false }
             return missing == nil && !isSettingUp && !isTyping && !isPhoneInCharge && !cover.isUp && !ScreenLock.isLocked

@@ -463,7 +463,7 @@ The first choice listed is the one she starts with.
 | | **Keep this Mac awake** | On or off. While she runs, the Mac doesn't sleep, turn off its display or lock by itself, also on battery. Once you lock it, only the display turns off. Closing the lid or choosing Sleep can still put it to sleep |
 | | **Chimes** | On or off. Sounds when she wakes, sleeps, asks or is stopped |
 | | **Face to Face** | On or off. She fills the screen when you leave the Mac, as in [Face to Face](#face-to-face) |
-| | **Comes up after** | 5 minutes, 1 minute, 10 to 30 minutes in steps of 5, or 1 to 5 hours |
+| | **Comes up after** | 5 minutes, 5, 15 or 30 seconds, 1, 15 or 30 minutes, or 1, 3 or 5 hours |
 | | **Show the work** | On or off. When off, you see her instead of the window she works in |
 | | **Menu bar only** | On or off. When off, [her pill](#her-pill) floats on the screen |
 | | **Position** | Where her pill sits: Top center, Top left, Top right, Bottom left, Bottom center or Bottom right |

@@ -282,7 +282,8 @@ public enum Overheard {
     ])
 
     public static let aware = spaced([
-        hers("later", "Come up after ten minutes.", then: chosen("Comes up after", "10 minutes")).faceToFace(),
+        hers("later", "Come up after fifteen minutes.", then: chosen("Comes up after", "15 minutes")).faceToFace(),
+        hers("sooner", "Come up after fifteen seconds.", then: chosen("Comes up after", "15 seconds")).faceToFace(),
         hers("no windows", "Don't show me your work any more.", then: switchedOff("Show the work")).faceToFace(),
         hers("up now", "Are you face to face with me right now?").faceToFace().answered("yes", "yeah", "yep", "i am", "we are", "right here"),
         hers("the way back", "How do I get my own screen back?").faceToFace().answered("show my screen", "key", "mouse"),

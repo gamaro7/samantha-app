@@ -61,7 +61,7 @@ enum FaceTalkBench {
         defer { heart.stop() }
         var failed = 0
         for round in 0..<runs {
-            let minutes = 10 + round * 5, voice = voices[round % voices.count], film = try await film(for: round, in: folder)
+            let minutes = [15, 30, 5][round % 3], voice = voices[round % voices.count], film = try await film(for: round, in: folder)
             let steps: [Step] = film.map { film in watching(film, with: model, face) } ?? [
                 ("Hey Samantha, show yourself.", "she comes up", 10, { face.showing == .her }),
                 ("Open Calculator.", "its window is in the middle", 15, { await showsCalculator(face) }),
