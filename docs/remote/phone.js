@@ -323,7 +323,7 @@
       skip: () => send({type: 'skip'}),
     })
     const words = document.getElementById('words'), chat = document.getElementById('chat')
-    new ResizeObserver(() => { chat.scrollTop = chat.scrollHeight }).observe(chat)
+    new ResizeObserver(() => toEnd(chat)).observe(chat)
     focus()
     words.addEventListener('input', () => {
       document.getElementById('sendit').hidden = !words.value.trim()
@@ -559,7 +559,7 @@
     unsure.className = 'un'
     unsure.textContent = changing && (text ? ' ' : '') + changing
     said.replaceChildren(text, unsure)
-    said.scrollTop = said.scrollHeight
+    toEnd(said)
   }
 
   function say(who, text) {
@@ -569,21 +569,28 @@
     line.className = ['you', 'her', 'step'].includes(who) ? who : 'her'
     line.textContent = text
     chat.append(line)
-    line.scrollIntoView({block: 'end'})
+    toEnd(chat)
   }
 
-  function picture(bytes) {
-    if (state.picture) URL.revokeObjectURL(state.picture)
-    state.picture = URL.createObjectURL(new Blob([bytes], {type: 'image/jpeg'}))
-    const chat = document.getElementById('chat')
+  function toEnd(list) { list.scrollTop = list.scrollHeight }
+
+  async function picture(bytes) {
+    const image = new Image(), chat = document.getElementById('chat')
     if (!chat) return
-    chat.querySelector('img.shot')?.remove()
-    const image = document.createElement('img')
     image.className = 'shot'
     image.alt = `A picture of ${state.mac}’s screen`
-    image.src = state.picture
+    image.decoding = 'sync'
+    image.src = URL.createObjectURL(new Blob([bytes], {type: 'image/jpeg'}))
+    state.picture = image
+    await image.decode()
+    if (state.picture !== image) return URL.revokeObjectURL(image.src)
+    const old = chat.querySelector('.shot')
     chat.append(image)
-    image.addEventListener('load', () => image.scrollIntoView({block: 'end'}))
+    if (old) {
+      old.remove()
+      URL.revokeObjectURL(old.src)
+    }
+    toEnd(chat)
   }
 
   async function proof(message) {
