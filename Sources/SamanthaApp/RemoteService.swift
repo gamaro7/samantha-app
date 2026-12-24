@@ -54,8 +54,7 @@ final class RemoteService {
     @ObservationIgnored private var ticker: Task<Void, Never>?
     @ObservationIgnored private var questions: [String: Int] = [:]
     @ObservationIgnored private var changes: [String: Change] = [:]
-    @ObservationIgnored private var showsScreen = false
-    @ObservationIgnored private var lastPicture = Date.distantPast
+    @ObservationIgnored private var watching: Task<Void, Never>?
     @ObservationIgnored private var spots: (step: CGRect?, question: CGRect?) = (nil, nil)
     @ObservationIgnored private var sentSettings: [PhoneSetting]?
     @ObservationIgnored private var askedToUnlock: Date?
@@ -210,7 +209,6 @@ final class RemoteService {
         let (line, question) = mirror.follow(status)
         if let line { tell(line) }
         if let question { Task { await ask(question.0, question.number) } }
-        if showsScreen, status.state == .acting, Date.now.timeIntervalSince(lastPicture) > 1 { Task { await showScreen(ringing: spots.step) } }
     }
 
     func refreshSettings() { Task { await sendSettings() } }
@@ -232,16 +230,28 @@ final class RemoteService {
     func record(_ moment: Moment) {
         guard visitor != nil, let said = PhoneMirror.said(moment) else { return }
         tell(said)
-        guard moment.kind != .reply else { return }
-        let spot = spots.step
-        spots.step = nil
-        if showsScreen, moment.kind == .did { Task { await showScreen(ringing: spot) } }
+        if moment.kind != .reply { spots.step = nil }
     }
 
     func acts(at spot: CGRect?, asks: Bool) async {
         guard visitor != nil else { return }
         if asks { spots.question = spot } else { spots.step = spot }
-        if showsScreen, !asks { await showScreen(ringing: spot) }
+        if watching != nil, !asks { await showScreen(ringing: spot) }
+    }
+
+    private func watch(_ on: Bool) {
+        watching?.cancel()
+        watching = on ? Task { [weak self] in
+            while !Task.isCancelled {
+                await self?.showChange()
+                try? await Task.sleep(for: .seconds(1))
+            }
+        } : nil
+    }
+
+    private func showChange() async {
+        guard visits?.awaitsPicture == true, let jpeg = await picture(ringing: spots.step), watching != nil else { return }
+        apply(visits?.showChange(jpeg) ?? [])
     }
 
     static func ownerConfirms(_ reason: String) async -> Bool {
@@ -314,7 +324,8 @@ final class RemoteService {
                 showState()
             case .left(let device):
                 guard visitor == device else { continue }
-                (visitor, showsScreen, sentSettings, changes, spots) = (nil, false, nil, [:], (nil, nil))
+                watch(false)
+                (visitor, sentSettings, changes, spots) = (nil, nil, [:], (nil, nil))
                 phoneChanged(nil)
                 talks(false)
                 inCharge(false)
@@ -330,9 +341,7 @@ final class RemoteService {
                 Task { await session()?.answerFromPhone(yes, to: number, faceID: faceID) }
             case .stop: Task { await session()?.stop() }
             case .skip: Task { await session()?.skipping() }
-            case .screen(let on):
-                showsScreen = on
-                if on { Task { await showScreen(ringing: spots.step) } }
+            case .screen(let on): watch(on)
             case .remoteOff: turn(false)
             case .unlock(let isChecked): Task { await openMac(isChecked) }
             case .talk(let on): on && ScreenLock.isLocked ? askToUnlock() : talks(on)
@@ -439,7 +448,6 @@ final class RemoteService {
 
     private func picture(ringing spot: CGRect?) async -> Data? {
         guard await !Permission.allowed(checking: [.screenRecording]).isEmpty, !ScreenLock.isLocked else { return nil }
-        lastPicture = .now
         let accent = Accent(status()?.profile.accentColor ?? "")
         return try? await ScreenCapture.picture(hidden: hidden(), ringing: spot, in: CGColor(srgbRed: accent.red, green: accent.green, blue: accent.blue, alpha: 1))
     }

@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import SamanthaCore
 import SamanthaRemote
 import SamanthaSpeech
@@ -109,7 +109,7 @@ enum RemoteBench {
             try await phone.addPasskeys()
             var log: [String] = [], times: [String: Duration] = [:], step = Data(repeating: 9, count: 32), answered: (yes: Bool, faceID: Bool)?, changes: [String] = [], sound: (rate: Int, samples: [Float], afterOff: Int) = (0, [], 0), isTalking = false, played: [(id: Int, at: ContinuousClock.Instant)] = [], sentAt: [Int: ContinuousClock.Instant] = [:]
             var link = "", trusts: [ContinuousClock.Instant] = [], asks: [String] = [], unlocks: [Bool] = [], left = 0, awayShown: [String] = [], backs: [Duration] = []
-            var comesBack = false
+            var comesBack = false, screens: [Bool] = []
             let clock = ContinuousClock(), start = clock.now
             func apply(_ effects: [Visits.Effect]) {
                 for effect in effects {
@@ -145,6 +145,7 @@ enum RemoteBench {
                         step = Data(text.utf8)
                         apply(visits.ask("Delete “Budget.xlsx”?", detail: "From Documents, with its 3 versions", choices: (no: "Keep it", yes: "Delete"), about: step, faceID: true))
                     case .answer(_, let yes, let faceID):
+                        guard answered == nil else { break }
                         times["answered"] = start.duration(to: clock.now)
                         answered = (yes, faceID)
                     case .setting(let id, let wanted):
@@ -159,6 +160,7 @@ enum RemoteBench {
                         if isTalking { sound.samples += samples } else { sound.afterOff += samples.count }
                     case .played(let id):
                         played.append((id, clock.now))
+                    case .screen(let on): screens.append(on)
                     case .left: left += 1
                     case .unlock(let isChecked): unlocks.append(isChecked)
                     case .edit(let group, let fields):
@@ -306,6 +308,31 @@ enum RemoteBench {
                 try await phone.click("#said")
                 for _ in 0..<100 where played.count < 6 { try await Task.sleep(for: .milliseconds(100)) }
                 comesBack = isHeldBack && played.count == 6
+                for (look, stops, skips) in [("thinking", true, false), ("acting", true, false), ("speaking", true, true), ("needs", true, false), ("listening", false, false), ("paused", false, false)] {
+                    apply(visits.tell(.init(.state, text: look, name: look)))
+                    try await phone.when("document.getElementById('said').textContent === '\(look)' && document.getElementById('stop').disabled === \(!stops) && document.getElementById('skip').disabled === \(!skips)")
+                }
+                func shows(_ width: Int?) async throws {
+                    try await phone.when("[...document.querySelectorAll('.shot')].map(shot => shot.naturalWidth).join() === '\(width.map(String.init) ?? "")'")
+                }
+                try await phone.click("#screen")
+                for _ in 0..<50 where screens.count < 1 { try await Task.sleep(for: .milliseconds(100)) }
+                for width in [40, 60, 80] {
+                    apply(visits.showChange(try blank(width)))
+                    try await shows(width)
+                    for _ in 0..<50 where !visits.awaitsPicture { try await Task.sleep(for: .milliseconds(100)) }
+                }
+                try await shoot("screen")
+                try await phone.click("#screen")
+                try await shows(nil)
+                apply(visits.show(try blank(100)))
+                try await Task.sleep(for: .milliseconds(500))
+                try await shows(nil)
+                apply(visits.ask("Send it?", choices: (no: "No", yes: "Send"), about: Data("send".utf8), faceID: false))
+                try await shows(100)
+                try await Task.sleep(for: .milliseconds(700))
+                try await phone.click("#no")
+                try await shows(nil)
                 try await phone.click("#voice")
                 try await phone.when("document.getElementById('voice').getAttribute('aria-pressed') === 'false' && localStorage.getItem('voice') === 'off'")
                 sentAt[8] = clock.now
@@ -336,7 +363,7 @@ enum RemoteBench {
             func late(_ id: Int, from sent: Int, length: Double) -> Duration? { endedAt[id].flatMap { end in sentAt[sent].map { $0.duration(to: end) - .seconds(length) } } }
             let firstStart = late(1, from: 1, length: pieceSeconds), lastLate = late(3, from: 1, length: 3 * pieceSeconds), heldExtra = late(5, from: 5, length: pieceSeconds), silent = late(8, from: 8, length: 0)
             let passed = log.count == 1 && offeredPasskeys == 1 && places.count == (round.isMultiple(of: 2) ? 4 : 5) && Set(places).count == 1 && seconds >= 3.5 && loudest > 0.05 && sound.afterOff == 0
-                && heard == [1, 2, 3, 5, 6, 7, 8] && comesBack && silent.map { $0 < .milliseconds(500) } == true && firstStart.map { $0 < .milliseconds(500) } == true && heldExtra.map { $0 > .milliseconds(900) && $0 < .milliseconds(1_500) } == true
+                && heard == [1, 2, 3, 5, 6, 7, 8] && comesBack && screens == [true, false] && silent.map { $0 < .milliseconds(500) } == true && firstStart.map { $0 < .milliseconds(500) } == true && heldExtra.map { $0 > .milliseconds(900) && $0 < .milliseconds(1_500) } == true
                 && log.first == "code \(phoneCode) from Chrome on Mac" && answered?.yes == true && answered?.faceID == true && visits.signIn.devices.count == 1
                 && changes == ["General/Chimes to Off", "Control/Ask before to Every action", "Control/Apps she never looks at to Mail", "Jarvis: Calls you to Tony, Voice to Lewis, British"]
                 && asks == ["Open Safari"] + (1...drops).map { "Are you there? \($0)" } && trusts.count == drops + 2 && left == 1 && unlocks == [true]
@@ -345,6 +372,13 @@ enum RemoteBench {
             report("remote page round \(round)", passed, "\(log.joined(separator: "; ")), the page showed \(phoneCode); its card in \(Set(places).count) place over \(places.count) views; " + ["offered", "signed in", "asked", "answered", "changed"].map { "\($0) at \(times[$0].map(ms) ?? "never")" }.joined(separator: ", ") + "; Face ID answer \(answered.map { "yes \($0.yes), checked \($0.faceID)" } ?? "none"); changed \(changes.joined(separator: ", ")); sound \(String(format: "%.2f", seconds)) s at \(sound.rate) Hz, loudest \(String(format: "%.2f", loudest)), talk at \(times["talk"].map(ms) ?? "never"), first sound at \(times["sound"].map(ms) ?? "never"), \(sound.afterOff) samples after stopping; her voice played \(heard), the first piece began \(firstStart.map(ms) ?? "never") after sending, the third ended \(lastLate.map(ms) ?? "never") after its length, the silenced piece \(heard.contains(4) ? "finished" : "never finished"), the held piece ended \(heldExtra.map(ms) ?? "never") after its length, a broken piece \(heard.contains(6) ? "was shown as failed and reported" : "never reported"), stopped sound \(comesBack ? "came back at a tap" : "stayed off"); after \(drops) dropped links the page was back \(backs.count) times, in \(backs.sorted().dropFirst(backs.count / 2).first.map(ms) ?? "never") at the median and \(backs.max().map(ms) ?? "never") at the slowest; of the lines said while away, \(awayShown.count) were shown, \(Set(awayShown).count) different and in order \(awayShown == awayShown.sorted { $0.localizedStandardCompare($1) == .orderedAscending }); \(asks.count - 1) requests asked while away were heard, \(Set(asks).count - 1) different; the visit ended \(left) times")
         }
         report("remote page", failures == 0, "\(failures) rounds failed")
+    }
+
+    private static func blank(_ width: Int) throws -> Data {
+        guard let context = CGContext(data: nil, width: width, height: 40, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue),
+            let image = context.makeImage(), let jpeg = NSBitmapImageRep(cgImage: image).representation(using: .jpeg, properties: [:])
+        else { throw BenchError("no picture") }
+        return jpeg
     }
 
     private static func record(_ words: String, as name: String, at rate: Int, in folder: URL) -> URL {

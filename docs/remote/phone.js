@@ -1,9 +1,9 @@
 (() => {
-  const SALT = new TextEncoder().encode('samantha link'), PICTURE = 1, VOICE = 2, ASKING = 30000, AWAY = 55000, KEPT = 200, STUCK = 700
+  const SALT = new TextEncoder().encode('samantha link'), PICTURE = 1, VOICE = 2, ASKING = 30000, AWAY = 55000, KEPT = 200, STUCK = 700, BUSY = ['thinking', 'acting', 'speaking', 'needs']
   const [app, gate, guide] = ['app', 'gate', 'guide'].map(id => document.getElementById(id))
   const url = bytes => Link.base64(new Uint8Array(bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
   const html = text => esc(String(text ?? ''))
-  const state = {mac: 'your Mac', signals: null, channel: null, passkey: null, picture: null, screen: false, settings: [], phones: [], pane: null, mic: null, clock: null, ending: null, key: null, visit: null, reaching: null, look: ['speaking', '', '']}
+  const state = {mac: 'your Mac', signals: null, channel: null, passkey: null, picture: null, asking: null, screen: false, settings: [], phones: [], pane: null, mic: null, clock: null, ending: null, key: null, visit: null, reaching: null, look: ['speaking', '', '']}
   const voice = {context: null, isStuck: false, playhead: 0, round: 0, decoding: Promise.resolve(), playing: new Map(), held: false, isOn: localStorage.getItem('voice') !== 'off'}
   const PANES = {General: 'gear', Profiles: 'people', Voice: 'wave', AI: 'spark', Control: 'cursor', Remote: 'phone', Learned: 'bulb', Permissions: 'lockshield', Privacy: 'hand'}
   const SECONDS_FROM_1970_TO_2001 = 978307200, WAITING = 20000
@@ -76,7 +76,10 @@
     channel.onText = text => { try { hear(JSON.parse(text)) } catch {} }
     channel.onBytes = (kind, bytes) => {
       if (bytes.length < 4 || !fresh(new DataView(bytes.buffer, bytes.byteOffset).getUint32(0))) return
-      if (kind === PICTURE) picture(bytes.subarray(4))
+      if (kind === PICTURE) {
+        send({type: 'played', id: 'picture'})
+        picture(bytes.subarray(4))
+      }
       if (kind === VOICE) play(bytes.subarray(4))
     }
     channel.onClose = () => closed(channel)
@@ -311,7 +314,7 @@
     app.innerHTML = `<div class="ptop"><button class="b" id="gear">Settings</button><b>${html(state.mac)}</b><button class="b" id="out">Sign Out</button></div>
       <div class="pill"><div class="top"><canvas data-l="speaking" aria-hidden="true"></canvas><div class="txt" id="said">I’m here.</div></div></div>
       <div class="chat" id="chat"></div><div id="asked"></div>
-      <div class="tools"><button class="b" id="voice" aria-pressed="${voice.isOn}">Voice</button><button class="b" id="screen" aria-pressed="${state.screen}">Screen</button><button class="b" id="stop">Stop</button><button class="b" id="skip">Skip</button></div>
+      <div class="tools"><button class="b" id="voice" aria-pressed="${voice.isOn}">Voice</button><button class="b" id="screen" aria-pressed="${state.screen}">Screen</button><button class="b" id="stop" disabled>Stop</button><button class="b" id="skip" disabled>Skip</button></div>
       <form class="ask" id="ask"><input id="words" autocomplete="off" enterkeyhint="send" aria-label="Ask" placeholder="Ask"><div class="rec" id="rec" hidden><span><i>●</i> Recording</span><span id="clock">0:00</span></div><button type="button" class="micb" id="mic" aria-label="Talk" aria-pressed="false"${navigator.mediaDevices ? '' : ' hidden'}>${ic('mic')}</button><button class="b go" id="sendit" hidden>Send</button></form>
       <div class="layer" id="layer" hidden></div>`
     listen({
@@ -324,12 +327,18 @@
         event.currentTarget.setAttribute('aria-pressed', voice.isOn)
         if (!voice.isOn) skipSound()
       },
-      screen: event => { state.screen = !state.screen; event.currentTarget.setAttribute('aria-pressed', state.screen); send({type: 'screen', on: state.screen}) },
+      screen: event => {
+        state.screen = !state.screen
+        event.currentTarget.setAttribute('aria-pressed', state.screen)
+        if (!state.screen) hide()
+        send({type: 'screen', on: state.screen})
+      },
       stop: () => send({type: 'stop'}),
       skip: () => send({type: 'skip'}),
     })
     const words = document.getElementById('words'), chat = document.getElementById('chat')
     new ResizeObserver(() => toEnd(chat)).observe(chat)
+    if (state.screen) send({type: 'screen', on: true})
     focus()
     words.addEventListener('input', () => {
       document.getElementById('sendit').hidden = !words.value.trim()
@@ -605,6 +614,8 @@
     const canvas = app.querySelector('.pill canvas'), said = document.getElementById('said')
     if (canvas) canvas.dataset.l = look
     if (!said) return
+    document.getElementById('stop').disabled = !BUSY.includes(look)
+    document.getElementById('skip').disabled = look !== 'speaking'
     const unsure = document.createElement('span')
     unsure.className = 'un'
     unsure.textContent = changing && (text ? ' ' : '') + changing
@@ -624,7 +635,28 @@
 
   function toEnd(list) { list.scrollTop = list.scrollHeight }
 
-  async function picture(bytes) {
+  function picture(bytes) {
+    if (state.screen) draw(bytes)
+    else state.asking = bytes
+  }
+
+  function drop(image) {
+    if (!image) return
+    image.remove()
+    URL.revokeObjectURL(image.src)
+  }
+
+  function hide() {
+    state.picture = null
+    drop(document.querySelector('.shot'))
+  }
+
+  function asked() {
+    document.getElementById('asked')?.replaceChildren()
+    if (!state.screen) hide()
+  }
+
+  async function draw(bytes) {
     const image = new Image(), chat = document.getElementById('chat')
     if (!chat) return
     image.className = 'shot'
@@ -634,13 +666,11 @@
     state.picture = image
     await image.decode()
     if (state.picture !== image) return URL.revokeObjectURL(image.src)
-    const old = chat.querySelector('.shot')
-    chat.append(image)
-    if (old) {
-      old.remove()
-      URL.revokeObjectURL(old.src)
-    }
-    toEnd(chat)
+    const old = chat.querySelector('.shot'), isAtEnd = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 40
+    if (old && !isAtEnd) old.before(image)
+    else chat.append(image)
+    drop(old)
+    if (isAtEnd) toEnd(chat)
   }
 
   async function proof(message) {
@@ -654,7 +684,7 @@
   function locked(message) {
     if (!message.on) return gate.hidden = Boolean(state.visit)
     unmic()
-    document.getElementById('asked')?.replaceChildren()
+    asked()
     card('speaking', 'Your Mac is locked', message.text, message.challenge ? {main: button('unlock', 'Unlock it'), hint: 'Its password stays on your Mac', unlock: async event => {
       const pressed = event.currentTarget
       pressed.disabled = true
@@ -666,13 +696,15 @@
   }
 
   function question(message) {
-    const asked = document.getElementById('asked')
-    if (!asked) return
+    const place = document.getElementById('asked')
+    if (!place) return
+    if (state.asking) draw(state.asking)
+    state.asking = null
     const shown = Date.now()
-    asked.innerHTML = `<div class="card"><b>${html(message.text)}</b>${message.detail ? `<q>${html(message.detail)}</q>` : ''}${message.faceID ? '<span class="hint">Your device checks it’s you first.</span>' : ''}<div class="acts"><button class="b" id="no">${html(message.choices?.[0] ?? 'No')}</button><button class="b go" id="yes">${html(message.choices?.[1] ?? 'Yes')}</button></div></div>`
+    place.innerHTML = `<div class="card"><b>${html(message.text)}</b>${message.detail ? `<q>${html(message.detail)}</q>` : ''}${message.faceID ? '<span class="hint">Your device checks it’s you first.</span>' : ''}<div class="acts"><button class="b" id="no">${html(message.choices?.[0] ?? 'No')}</button><button class="b go" id="yes">${html(message.choices?.[1] ?? 'Yes')}</button></div></div>`
     const answer = async yes => {
       if (Date.now() - shown < 600) return
-      asked.innerHTML = ''
+      asked()
       if (!yes || !message.faceID) return send({type: 'answer', id: message.id, yes})
       send(await proof(message) ?? {type: 'answer', id: message.id, yes: false})
     }

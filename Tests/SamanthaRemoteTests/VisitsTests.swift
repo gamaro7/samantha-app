@@ -160,6 +160,39 @@ private let numbers = Atomic<Int>(0)
         #expect(visits.visitor == nil && visits.tell(.init(.said, text: "Done")).isEmpty && visits.show(Data([1])).isEmpty)
     }
 
+    @Test func theScreenIsSentOnceItChangedAndTheLastPictureArrived() throws {
+        var visits = Visits(signIn: SignIn(origin: origin, site: site), version: "1.6.0", mac: "MacBook Pro"), phone = SoftPasskey(site: site, origin: origin)
+        let device = try paired(&visits, phone)
+        #expect(!visits.awaitsPicture)
+        _ = opened(&visits, device, &phone, as: "6")
+        let arrived = PhoneMessage(.played, id: "picture")
+        #expect(visits.awaitsPicture)
+        #expect(visits.showChange(Data([1])) == [.picture("6", bytes(1) + Data([1]))])
+        #expect(!visits.awaitsPicture && visits.showChange(Data([2])).isEmpty)
+        #expect(visits.heard("6", text(arrived)).isEmpty)
+        #expect(visits.awaitsPicture && visits.showChange(Data([1])).isEmpty)
+        #expect(visits.showChange(Data([2])) == [.picture("6", bytes(2) + Data([2]))])
+        #expect(visits.show(Data([2])) == [.picture("6", bytes(3) + Data([2]))])
+        #expect(visits.heard("6", text(arrived)).isEmpty && visits.awaitsPicture)
+        #expect(visits.heard("6", text(.init(.screen, on: true))) == [.screen(true)])
+        #expect(visits.showChange(Data([2])) == [.picture("6", bytes(4) + Data([2]))])
+        _ = visits.heard("6", text(arrived))
+        _ = visits.closed("6")
+        #expect(!visits.awaitsPicture)
+    }
+
+    @Test func picturesDontKeepAForgottenDeviceSignedIn() throws {
+        var visits = Visits(signIn: SignIn(origin: origin, site: site), version: "1.6.0", mac: "MacBook Pro"), phone = SoftPasskey(site: site, origin: origin)
+        let device = try paired(&visits, phone), start = Date.now
+        _ = opened(&visits, device, &phone, as: "6", now: start)
+        for second in stride(from: 1.0, to: SignIn.idle, by: 60) {
+            _ = visits.showChange(Data([UInt8(second / 60)]))
+            _ = visits.heard("6", text(.init(.played, id: "picture")), now: start + second)
+            #expect(visits.awaitsPicture)
+        }
+        #expect(visits.tick(now: start + SignIn.idle + 1).contains(.left(device.id)))
+    }
+
     @Test func oneVisitAtATimeAndTenMinutesIdleEndsIt() throws {
         var visits = Visits(signIn: SignIn(origin: origin, site: site), version: "1.6.0", mac: "MacBook Pro")
         var phone = SoftPasskey(site: site, origin: origin), other = SoftPasskey(site: site, origin: origin)

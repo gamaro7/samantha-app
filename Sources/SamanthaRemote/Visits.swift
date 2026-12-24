@@ -95,6 +95,7 @@ public struct Visits: Sendable {
     private let version: String, mac: String
 
     public var visitor: UUID? { current?.device }
+    public var awaitsPicture: Bool { current.map { $0.link != nil && !$0.isPictureOnItsWay } ?? false }
     public var isInCharge: Bool { current?.isInCharge == true }
 
     private enum Posted: Sendable {
@@ -123,7 +124,8 @@ public struct Visits: Sendable {
         var link: String?
         var away: Date?
         var token = SignIn.random(), lastToken: Data?
-        var isInCharge = false, isTalking = false, isShutOut = false
+        var isInCharge = false, isTalking = false, isShutOut = false, isPictureOnItsWay = false
+        var lastPicture: Data?
         var questions: [String: Data] = [:], unlocks: [String: Data] = [:]
         var posted = 0, heard = 0, forgotten = 0, kept = 0
         var outbox: [(number: Int, item: Posted)] = []
@@ -209,7 +211,10 @@ public struct Visits: Sendable {
         guard let number = message.number, number > visit.heard else { return [] }
         current?.heard = number
         current?.lastToken = nil
-        if message.type == .played { return message.id.flatMap(Int.init).map { [.played($0)] } ?? [] }
+        if message.type == .played {
+            if message.id == "picture" { current?.isPictureOnItsWay = false }
+            return message.id.flatMap(Int.init).map { [.played($0)] } ?? []
+        }
         guard (try? signIn.used(device, now: now)) != nil else { return end() }
         let commands = message.type == .talk ? message.on == true : message.type == .ask
         if commands, let notReady { return tell(.init(.said, text: notReady, name: "step")) }
@@ -231,7 +236,9 @@ public struct Visits: Sendable {
         case .answer: return answer(device, message, now: now)
         case .stop: return [.stop]
         case .skip: return [.skip]
-        case .screen: return [.screen(message.on == true)]
+        case .screen:
+            current?.lastPicture = nil
+            return [.screen(message.on == true)]
         case .signOut:
             signIn.signOut(device)
             return end(saying: "You signed out.")
@@ -323,7 +330,13 @@ public struct Visits: Sendable {
         return message
     }
 
-    public mutating func show(_ picture: Data) -> [Effect] { current?.post { .picture(Self.number($0) + picture) } ?? [] }
+    public mutating func show(_ picture: Data) -> [Effect] {
+        current?.isPictureOnItsWay = true
+        current?.lastPicture = picture
+        return current?.post { .picture(Self.number($0) + picture) } ?? []
+    }
+
+    public mutating func showChange(_ picture: Data) -> [Effect] { awaitsPicture && picture != current?.lastPicture ? show(picture) : [] }
 
     public mutating func voice(_ id: Int, _ piece: Data) -> [Effect] { current?.post { .voice(Self.number($0) + Self.number(id) + piece) } ?? [] }
 
