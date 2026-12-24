@@ -8,7 +8,7 @@ import Synchronization
 
 @MainActor
 enum FaceTalkBench {
-    private typealias Step = (said: String, what: String, seconds: Double, isSo: () async -> Bool)
+    private typealias Step = (said: String?, what: String, seconds: Double, isSo: () async -> Bool)
 
     private static let calculator = "com.apple.calculator"
     static let voices = ["Daniel", "Karen", "Samantha"]
@@ -61,27 +61,32 @@ enum FaceTalkBench {
         defer { heart.stop() }
         var failed = 0
         for round in 0..<runs {
-            let minutes = [15, 30, 5][round % 3], voice = voices[round % voices.count], film = try await film(for: round, in: folder)
+            let (time, minutes) = [("five seconds", 5.0 / 60), ("fifteen seconds", 0.25), ("thirty seconds", 0.5)][round % 3], voice = voices[round % voices.count], film = try await film(for: round, in: folder)
             let steps: [Step] = film.map { film in watching(film, with: model, face) } ?? [
                 ("Hey Samantha, show yourself.", "she comes up", 10, { face.showing == .her }),
                 ("Open Calculator.", "its window is in the middle", 15, { await showsCalculator(face) }),
                 ("Stop showing it.", "only she is left, and Calculator stays open", 10, { face.showing == .her && isOpen }),
                 ("Show my screen.", "the screen is back, and she still listens", 10, { face.showing == .nothing && model.status.state == .listening }),
                 ("Can you show yourself?", "she is back", 10, { face.showing == .her }),
-                ("Come up after \(minutes) minutes.", "the setting is changed, and she is still up", 45, { minutesSet == minutes && face.isUp }),
                 ("Can I have my own screen back now?", "her AI gives the screen back", 20, { face.showing == .nothing }),
                 ("I want to see you on the whole screen.", "her AI brings her up", 20, { face.showing == .her }),
                 ("Good night.", "the screen is black, and she sleeps", 15, { face.showing == .black && model.status.state == .asleep }),
                 ("Hey Samantha.", "her name brings her back", 10, { face.showing == .her && model.status.state != .asleep }),
+                ("Come up after \(time).", "the setting is changed, and she is still up", 45, { minutesSet == minutes && face.isUp }),
+                ("Go away.", "the screen is back, and she sleeps", 10, { face.showing == .nothing && model.status.state == .asleep }),
+                (nil, "she comes back by herself \(time) later, with nobody at the Mac", 60 * minutes + 5, { face.isUp }),
+                ("Hey Samantha, come up after thirty minutes.", "the setting is changed again", 45, { minutesSet == 30 }),
                 ("Go away.", "the screen is back, and she sleeps", 10, { face.showing == .nothing && model.status.state == .asleep }),
             ]
-            let spoken = try await Recordings.load("face-\(film == nil ? "" : "film-")\(voice)", steps.map { Recordings.Item(text: $0.said, voice: "mac:\(voice)") })
-            for (step, samples) in zip(steps, spoken) {
+            var spoken = try await Recordings.load("face-\(film == nil ? "" : "film-")\(voice)", steps.compactMap(\.said).map { Recordings.Item(text: $0, voice: "mac:\(voice)") })
+            for step in steps {
                 _ = heart.held()
                 camera.clear()
-                let after = await say(samples, to: microphone, seconds: step.seconds, until: step.isSo)
-                if after == nil { failed += 1 }
-                report("\(voice): “\(step.said)” \(step.what)", after != nil, after.map { "after \($0) ms" } ?? "\(face.showing), \(model.status.state), \(minutesSet ?? 0) minutes set")
+                let wasSo = await step.isSo()
+                let after = await say(step.said == nil ? [] : spoken.removeFirst(), to: microphone, seconds: step.seconds, until: step.isSo)
+                let isRight = !wasSo && after != nil
+                if !isRight { failed += 1 }
+                report("\(voice): \(step.said.map { "“\($0)” " } ?? "")\(step.what)", isRight, wasSo ? "it was so before" : after.map { "after \($0) ms" } ?? "\(face.showing), \(model.status.state), \(minutesSet.map { 60 * $0 } ?? 0) s set")
                 _ = await until(seconds: 20) { [.listening, .asleep].contains(model.status.state) }
                 try await Task.sleep(for: .seconds(1.5))
                 print("      her main thread was held up for \(Int(heart.held())) ms at most, and the screen was still for \(Int(camera.gaps.max() ?? 0)) ms at most")
@@ -126,8 +131,8 @@ enum FaceTalkBench {
         return await until(seconds: seconds, every: .milliseconds(100), isSo) ? Int((ContinuousClock.now - ended).milliseconds) : nil
     }
 
-    private static var minutesSet: Int? {
-        UserDefaults.standard.data(forKey: "preferences").flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }?["faceAfter"] as? Int
+    private static var minutesSet: Double? {
+        UserDefaults.standard.data(forKey: "preferences").flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }?["faceAfter"] as? Double
     }
 
     private static var isOpen: Bool { !NSRunningApplication.runningApplications(withBundleIdentifier: calculator).isEmpty }
