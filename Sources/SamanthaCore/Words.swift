@@ -14,7 +14,7 @@ public enum Words {
 
     private static func foreignWords(in text: String) -> Int {
         let unquoted = text.replacing(/“[^”]*”?|«[^»]*»?|"[^"]*"?/, with: " ")
-        let all = tokens(unquoted), words = all.prefix(1) + all.dropFirst().filter { !unquoted[$0.range.lowerBound].isUppercase }
+        let all = tokens(unquoted), words = all.prefix(1) + all.dropFirst().filter { !unquoted[$0.range.lowerBound].isUppercase && $0.word != "sir" }
         let nameless = words.map { unquoted[$0.range] }.joined(separator: " ")
         let recognizer = NLLanguageRecognizer()
         recognizer.processString(nameless)

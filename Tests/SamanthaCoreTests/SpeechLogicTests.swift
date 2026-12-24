@@ -9,6 +9,7 @@ import Testing
         for text in [
             "Oi! Tudo ótimo por aqui.", "Tudo ótimo, e você?", "Olá!", "Olá, Theodore!", "Oi, Theodore!", "Bonjour, monsieur.", "Modo escuro activado.", "Klar, gern!",
             "Warum können Geister so schlecht lügen?", "La pluie, sans hésiter.", "¿Sabías que los gatos casi no pueden saborear lo dulce?", "Het gaat goed, dank je wel.",
+            "Claro que sim, sir.", "Prefiro ficar por aqui a conversar contigo, sir.",
         ] { #expect(Words.isForeign(text, inReplyTo: Self.inPortuguese), "\(text)") }
     }
 
@@ -22,7 +23,7 @@ import Testing
 
     @Test func englishWithNamesFromOtherLanguagesIsNeverForeign() {
         for text in [
-            "Canberra.", "Done, sir.", "Okay.", "Haha, okay", "Nothing scary.", "Dark mode on", "Good evening, Theodore.", "Leonardo da Vinci.", "Rio de Janeiro", "You'd say bom dia.",
+            "Canberra.", "Done, sir.", "Quite so, sir.", "Right you are, sir.", "Okay.", "Haha, okay", "Nothing scary.", "Dark mode on", "Good evening, Theodore.", "Leonardo da Vinci.", "Rio de Janeiro", "You'd say bom dia.",
             "Playing Garota de Ipanema by Tom Jobim", "Added pão de queijo to your list", "The first train to Firenze Santa Maria Novella leaves at 9:15", "It's Taberna do Mercado, in London.",
             "Le Monde and El País are open now", "Playing Volare now.", "Opening Porto Editora.", "Cien años de soledad is by the bed, as it were.", "Águas de Março, Garota de Ipanema, and Corcovado.",
             "In Portuguese, it's \"bom dia.\"", "Sent Amy: “Chego amanhã de manhã de comboio.”", "« Où est la gare la plus proche ?", "9:15", "",
