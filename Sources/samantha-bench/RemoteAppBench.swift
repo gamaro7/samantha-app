@@ -40,7 +40,7 @@ enum RemoteAppBench {
         try check("she keeps the Mac from sleeping by itself", isKeptAwake(by: pid))
         try await phone.click("#gear")
         var rows: [String] = []
-        for pane in ["General", "AI", "Voice", "Control", "Privacy", "Profiles", "Remote"] {
+        for pane in ["General", "AI", "Voice", "Control", "Privacy", "Characters", "Remote"] {
             try await phone.click("[data-pane=\(pane)]")
             try await phone.when("document.querySelectorAll('#layer .group > *').length > 0")
             try await phone.shoot("app-\(pane.lowercased())", to: shots)
@@ -157,7 +157,7 @@ enum RemoteAppBench {
             try await phone.when("!document.querySelector('[data-item=Safari]')", seconds: 5)
         }
         try await phone.click("#back")
-        try await phone.click("[data-pane=Profiles]")
+        try await phone.click("[data-pane=Characters]")
         try await timed("what Jarvis calls you saved from the device") {
             try await phone.click("[data-edit=Jarvis]")
             _ = try await phone.evaluate("(() => { document.querySelector('[data-field=\"Calls you\"]').value = 'Tony, the “boss”'; document.getElementById('save').click(); return {} })()")

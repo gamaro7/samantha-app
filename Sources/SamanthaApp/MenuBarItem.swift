@@ -137,7 +137,7 @@ package final class MenuBarItem: NSObject, NSMenuDelegate {
         for profile in model.profiles {
             add(profile.name, in: profiles) { model.use(profile.id) }.state = profile.id == model.status.profile.id ? .on : .off
         }
-        add("Profile") {}.submenu = profiles
+        add("Character") {}.submenu = profiles
         menu.addItem(.separator())
         _ = add("History…", key: "y") { model.openHistory(.conversations) }
         _ = add("Settings…", key: ",") { model.openSettings(nil) }

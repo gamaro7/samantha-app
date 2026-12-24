@@ -70,7 +70,7 @@ extension PhoneSetting {
         Self(.general, "Size", .choice, value: values.pillSize.name, options: PillSize.allCases.map(\.name), isDisabled: values.isMenuBarOnly)
     }
 
-    static func profile(_ profile: Profile, of all: [Profile]) -> Self { Self(.profiles, "Profile", .profile, value: profile.name, options: all.map(\.name)) }
+    static func profile(_ profile: Profile, of all: [Profile]) -> Self { Self(.profiles, "Character", .profile, value: profile.name, options: all.map(\.name)) }
 
     static func callsYou(_ profile: Profile) -> Self {
         Self(.profiles, "Calls you", note: "Put a comma between two names", .text, value: profile.callsYou.joined(separator: ", "), group: profile.name)
@@ -174,7 +174,7 @@ extension PhoneSetting {
     }
 
     static func deleteMyData(problem: String? = nil) -> Self {
-        Self(.privacy, "Delete my data", note: problem ?? "Removes models, keys, settings, history, memories, what was learned, your own profiles, paired devices and the Mac’s password", .info, value: "", isAtMacOnly: true)
+        Self(.privacy, "Delete my data", note: problem ?? "Removes models, keys, settings, history, memories, what was learned, your own characters, paired devices and the Mac’s password", .info, value: "", isAtMacOnly: true)
     }
 }
 
@@ -271,7 +271,7 @@ extension AppModel {
     }
 
     func edit(_ name: String, _ wanted: [String: String]) -> String? {
-        guard var profile = profiles.first(where: { $0.name == name }) else { return "This profile is gone." }
+        guard var profile = profiles.first(where: { $0.name == name }) else { return "This character is gone." }
         for field in ProfileField.all(of: profile) { if let text = wanted[field.shown.label] { field.set(&profile, text) } }
         do {
             try profile.validate()

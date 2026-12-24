@@ -23,7 +23,7 @@ struct ProfilesPane: View {
                 ForEach(model.profiles) { row($0) }
             } footer: {
                 HStack {
-                    Button("New profile") { edited = Edited(profile: model.store.copy(of: model.status.profile), isNew: true) }
+                    Button("New character") { edited = Edited(profile: model.store.copy(of: model.status.profile), isNew: true) }
                     Button("Import…") { isImporting = true }
                     Menu("Export") { ForEach(model.profiles) { profile in Button(profile.name) { export(profile) } } }.fixedSize()
                     Spacer()

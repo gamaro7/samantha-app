@@ -868,8 +868,8 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
     }
 
     @Test func aProfileEditedOnThePhoneChangesOnlyTheFieldsItsWordsName() {
-        var c = context(.ai, "Edit Jarvis in your Settings, Profiles. Set Calls you to “Tony”, the Voice to Lewis British, the Colour to Blue, then press Save.", app: "Samantha")
-        (c.isOwn, c.window, c.place) = (true, "Profiles", .phone)
+        var c = context(.ai, "Edit Jarvis in your Settings, Characters. Set Calls you to “Tony”, the Voice to Lewis British, the Colour to Blue, then press Save.", app: "Samantha")
+        (c.isOwn, c.window, c.place) = (true, "Characters", .phone)
         #expect(press(Target("button", "Edit Jarvis"), c) == .allow)
         #expect(press(Target("button", "Edit Alfred"), c) == .ask(.anything))
         func type(_ text: String, into field: String) -> Decision {

@@ -298,8 +298,8 @@ const versionRow=k=>{const u=UPDATES[k]??{t:()=>'Up to date. Checked 2 hours ago
 const T={
  General:()=>g(r('Shortcut','Tap to talk, hold to push to talk, tap twice to type',pop('⌃⌥ Space')),r('Open at login','Starts again after you restart the Mac',sw(true,'Open at login')),r('Keep this Mac awake',`While ${she()[0]} runs, it doesn’t sleep, turn off its display or lock by itself, also on battery`,sw(true,'Keep this Mac awake')),r('Chimes',`When ${she()[0]} wakes, sleeps, asks or is stopped`,sw(true,'Chimes')))+faceRows()+pillRows()
   +versionRow(),
- Profiles:()=>g(...Object.entries(P).map(([k,p])=>{const v=voice(p.v);return r(`<i class="dot" style="background:var(--c-${k})"></i>${p.n}`,`“${p.w}”. ${v.n}, ${about(v)}`,two(k===who?val('In use'):btn('Use',` data-use="${k}"`),btn('Edit')))}))
-  +`<div class="acts" style="max-width:360px">${btn('New profile')}${btn('Import…')}<button class="b pop">Export</button></div>`
+ Characters:()=>g(...Object.entries(P).map(([k,p])=>{const v=voice(p.v);return r(`<i class="dot" style="background:var(--c-${k})"></i>${p.n}`,`“${p.w}”. ${v.n}, ${about(v)}`,two(k===who?val('In use'):btn('Use',` data-use="${k}"`),btn('Edit')))}))
+  +`<div class="acts" style="max-width:360px">${btn('New character')}${btn('Import…')}<button class="b pop">Export</button></div>`
   +g(r('Let more than one answer','Each answers to its own name. This can wake them by mistake more often',sw(false,'Let more than one answer'))),
  Voice:()=>{const p=P[who],[s,o]=she();return g(r('Wake phrase',`Listens for “${p.w}” on this Mac only`,sw(true,'Wake phrase')),r('Stay awake for',`After you stop talking. Say “Goodbye ${p.n}” to end sooner`,pop('1 minute')),r('Interrupt by talking',`Talk over ${o} and ${s} goes quiet`,sw(true,'Interrupt by talking')))
   +g(r('Microphone','',val('MacBook Pro Microphone')),r('Speaker','',val('MacBook Pro Speakers')),r(quiet('Follows the devices macOS uses, also when they change'),'',btn('Sound Settings…')))
@@ -323,7 +323,7 @@ const T={
  Privacy:(to='Anthropic')=>{const n=P[who].n;return sh('History')+g(r('Keep history',`Your conversations and actions, day by day, on this Mac only. ${n} looks things up in it when you ask about earlier. Anything said about a password or code is left out, and card numbers are hidden. Older days are deleted`,pop('A month')),r(quiet('Search past days, or clear them'),'',btn('Show History…',' data-h="Conversations"')))
   +sh('Memory')+g(r('Remember past conversations',`When a conversation ends, ${n} keeps a short note of it, to pick up where you left off`,sw(true,'Remember past conversations')),r(quiet('Read the notes, or forget them'),'',btn('Show Memories…',' data-h="Memories"')))
   +sh('What is sent')+sent(to)+note(`With Remote on, the conversation, ${n}’s voice, pictures of the screen and these settings also go to the device you connect, encrypted.`)
-  +g(r('Delete my data','Removes models, keys, settings, history, memories, what was learned, your own profiles, paired devices and the Mac’s password',btn('Delete…')))},
+  +g(r('Delete my data','Removes models, keys, settings, history, memories, what was learned, your own characters, paired devices and the Mac’s password',btn('Delete…')))},
  Help:()=>help(true)};
 document.addEventListener('animationiteration',({target,animationName})=>animationName==='reach'&&target.parentElement.classList.toggle('wide'));
 {const dark=matchMedia('(prefers-color-scheme:dark)'),look=()=>{R.dataset.look=dark.matches?'dark':'light';tint()};look();dark.addEventListener('change',look)}

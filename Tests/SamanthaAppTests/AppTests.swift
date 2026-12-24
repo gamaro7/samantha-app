@@ -44,7 +44,7 @@ private let builtIn = BuiltInProfiles.folder
             changed.insert(shown.label)
         }
     }
-    #expect(changed.isSuperset(of: ["Shortcut", "Face to Face", "Comes up after", "Show the work", "Keep this Mac awake", "Chimes", "Menu bar only", "Position", "Size", "Profile", "Wake phrase", "Stay awake for", "Daily limit"]))
+    #expect(changed.isSuperset(of: ["Shortcut", "Face to Face", "Comes up after", "Show the work", "Keep this Mac awake", "Chimes", "Menu bar only", "Position", "Size", "Character", "Wake phrase", "Stay awake for", "Daily limit"]))
     #expect(changed.isSuperset(of: ["Ask before", "Work in", "Pace", "Write messages in", "Terminal commands", "Cover", "Cover shows", "Keep history", "Remember past conversations"]))
     let never = "Control/Apps she never looks at"
     #expect(try await row(never).shown.options == ["Notes", "Safari"])
@@ -111,7 +111,7 @@ private let builtIn = BuiltInProfiles.folder
     preferences.values.faceAfter = 0.25
     let told = await model.ownSettings(), shown = await model.settingRows().map(\.shown)
     let labels = Set(told.map(\.label)), changeable = shown.filter { [.toggle, .choice].contains($0.kind) && $0.group == nil }.map(\.label)
-    #expect(labels.isSuperset(of: changeable) && labels.isSuperset(of: ["Remote", "Profile", "AI in use", "Version"] + Permission.allCases.map(\.name)))
+    #expect(labels.isSuperset(of: changeable) && labels.isSuperset(of: ["Remote", "Character", "AI in use", "Version"] + Permission.allCases.map(\.name)))
     #expect(told.first { $0.label == "Comes up after" }?.value == "15 seconds")
     #expect(!told.contains { $0.pane == .voice && $0.label == "Microphone" } && labels.isDisjoint(with: ["Speaker", "Used today", "Apps she never looks at", "What she knows", "Calls you", "Personality", "How it speaks"]))
     let list = OwnSetting.list(told), devices = shown.filter { $0.pane == "Voice" && ["Microphone", "Speaker"].contains($0.label) && $0.value != "None" }.map(\.value)
@@ -141,7 +141,7 @@ private let builtIn = BuiltInProfiles.folder
     #expect(after.callsYou == ["Tony", "the “boss”"] && after.voice == voice.id && after.personality == "Dry \"wit\".\nShort.")
     #expect(after.wakePhrase == before.wakePhrase && after.accentColor == before.accentColor && after.speakingRules == before.speakingRules)
     #expect(model.edit("Jarvis", ["Name": ""]) == "Choose a name that isn’t an everyday word.")
-    #expect(model.edit("Nobody", ["Name": "Amy"]) == "This profile is gone.")
+    #expect(model.edit("Nobody", ["Name": "Amy"]) == "This character is gone.")
     #expect(model.profiles.first { $0.name == "Jarvis" } == after)
 }
 

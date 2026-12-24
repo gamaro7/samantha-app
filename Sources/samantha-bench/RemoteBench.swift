@@ -259,7 +259,7 @@ enum RemoteBench {
                 for _ in 0..<100 where changes.count < 3 { try await Task.sleep(for: .milliseconds(100)) }
                 try await shoot("control")
                 try await phone.click("#back")
-                try await phone.click("[data-pane=Profiles]")
+                try await phone.click("[data-pane=Characters]")
                 try await phone.click("[data-edit=Jarvis]")
                 try await phone.when("document.querySelector('[data-field=\"Calls you\"]')")
                 _ = try await phone.evaluate("(() => { document.querySelector('[data-field=\"Calls you\"]').value = 'Tony'; document.querySelector('[data-field=\"Voice\"]').value = 'Lewis, British'; return {} })()")

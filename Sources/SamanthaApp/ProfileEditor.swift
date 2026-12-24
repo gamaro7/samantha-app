@@ -57,7 +57,7 @@ struct ProfileEditor: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("\(count.formatted()) of \(Profile.maxPersonalityCharacters.formatted()) characters").monospacedDigit()
                             .font(.callout).foregroundStyle(count > Profile.maxPersonalityCharacters ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
-                        Note("A profile changes style only. It can’t change what needs your approval, permissions, the AI or shortcuts.")
+                        Note("A character changes style only. It can’t change what needs your approval, permissions, the AI or shortcuts.")
                     }
                 }
             }
@@ -127,14 +127,14 @@ struct ProfileEditor: View {
 
     static func describe(_ error: any Error) -> String {
         switch error {
-        case ProfileError.fileTooLarge, ProfileError.unreadable: "This isn’t a profile."
-        case ProfileError.unsupportedSchema: "This profile is for a newer version of the app."
+        case ProfileError.fileTooLarge, ProfileError.unreadable: "This isn’t a character’s file."
+        case ProfileError.unsupportedSchema: "This character is for a newer version of the app."
         case ProfileError.invalid("name"): "Choose a name that isn’t an everyday word."
         case ProfileError.invalid("wakePhrase"): "Choose a wake phrase of up to five words, with a name in it."
         case ProfileError.invalid("callsYou"): "Up to ten names for you, of up to 40 characters."
         case ProfileError.invalid("personality"): "The personality is too long."
-        case ProfileError.invalid: "Something in this profile can’t be used."
-        default: "The profile couldn’t be saved."
+        case ProfileError.invalid: "Something in this character can’t be used."
+        default: "The character couldn’t be saved."
         }
     }
 

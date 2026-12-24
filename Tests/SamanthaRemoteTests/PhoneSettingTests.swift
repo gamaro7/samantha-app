@@ -9,12 +9,12 @@ import Testing
         #expect(chimes.takes("Off") && !chimes.takes("On") && !chimes.takes("Maybe"))
         let asks = PhoneSetting(.control, "Ask before", .choice, value: "Risky actions", options: ["Risky actions", "Every action"])
         #expect(asks.takes("Every action") && !asks.takes("Some actions"))
-        let profile = PhoneSetting(.profiles, "Profile", .profile, value: "Samantha", options: ["Samantha", "Jarvis", "Alfred"])
+        let profile = PhoneSetting(.profiles, "Character", .profile, value: "Samantha", options: ["Samantha", "Jarvis", "Alfred"])
         #expect(profile.takes("Jarvis") && !profile.takes("Friday"))
         let unseen = PhoneSetting(.control, "Apps she never looks at", .list, value: "", options: ["Safari"], action: "Remove")
         #expect(unseen.takes("Safari") && !unseen.takes("Mail"))
         let calls = PhoneSetting(.profiles, "Calls you", .text, value: "Tony", group: "Jarvis")
-        #expect(calls.id == "Profiles/Jarvis/Calls you" && calls.takes("The “boss”") && calls.takes("") && !calls.takes(String(repeating: "a", count: 2_001)))
+        #expect(calls.id == "Characters/Jarvis/Calls you" && calls.takes("The “boss”") && calls.takes("") && !calls.takes(String(repeating: "a", count: 2_001)))
     }
 
     @Test func aSettingThatIsOffOrOnlyAtTheMacTakesNothing() {

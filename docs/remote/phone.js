@@ -5,7 +5,7 @@
   const html = text => esc(String(text ?? ''))
   const state = {mac: 'your Mac', signals: null, channel: null, passkey: null, picture: null, asking: null, screen: false, settings: [], phones: [], pane: null, mic: null, clock: null, ending: null, key: null, visit: null, reaching: null, look: ['speaking', '', '']}
   const voice = {context: null, isStuck: false, playhead: 0, round: 0, decoding: Promise.resolve(), playing: new Map(), held: false, isOn: localStorage.getItem('voice') !== 'off'}
-  const PANES = {General: 'gear', Profiles: 'people', Voice: 'wave', AI: 'spark', Control: 'cursor', Remote: 'phone', Learned: 'bulb', Permissions: 'lockshield', Privacy: 'hand'}
+  const PANES = {General: 'gear', Characters: 'people', Voice: 'wave', AI: 'spark', Control: 'cursor', Remote: 'phone', Learned: 'bulb', Permissions: 'lockshield', Privacy: 'hand'}
   const SECONDS_FROM_1970_TO_2001 = 978307200, WAITING = 20000
 
   const ua = navigator.userAgent
@@ -423,7 +423,7 @@
     }
     if (plain.length) out += g(...plain)
     if (groups.length) out += g(...groups.map(name => r(html(name), '', `<button class="b" data-edit="${html(name)}">Edit</button>`)))
-      + note('New profile, Import, Export, Reset and Delete are only at the Mac.')
+      + note('New character, Import, Export, Reset and Delete are only at the Mac.')
     return out + (pane === 'Permissions' ? note('Permissions change only at the Mac, in System Settings.') : '')
   }
 

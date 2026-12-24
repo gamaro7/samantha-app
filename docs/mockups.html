@@ -17,7 +17,7 @@
 <p class="lead">These mockups mirror the app as built: every text, step, row and button here matches the app’s code. She is one line. It ripples when you talk, turns as a ribbon while she thinks, reaches out when she acts and swells when she speaks. Everything else stays out of the way. Names, messages and steps below are samples.</p>
 </div></div>
 <div class="bar"><div class="in">
-<div class="seg" id="who" role="group" aria-label="Profile"></div>
+<div class="seg" id="who" role="group" aria-label="Character"></div>
 <div class="seg" id="where" role="group" aria-label="Where she shows"><button data-v="only">Menu bar only</button><button data-v="">With the pill</button></div>
 <div class="seg" id="look" role="group" aria-label="Appearance"><button data-v="light">Light</button><button data-v="dark">Dark</button></div>
 </div></div>
@@ -75,7 +75,7 @@
 </div></section>
 <section class="band" style="padding-top:0"><div class="in">
 <h2>One line, eight shapes</h2>
-<p class="lead">In the pill, her line is white on the profile’s colour, like the icon, in light and dark. Each state has its own shape, so colour is never the only clue. With Reduce Motion on, the shapes hold still, as they would in a photo.</p>
+<p class="lead">In the pill, her line is white on the character’s colour, like the icon, in light and dark. Each state has its own shape, so colour is never the only clue. With Reduce Motion on, the shapes hold still, as they would in a photo.</p>
 <div class="lines" id="lines"></div>
 </div></section>
 
@@ -177,7 +177,7 @@
 
 <section class="band" style="padding-top:0"><div class="in">
 <div class="two">
-<div><h2>Profile editor</h2><p class="lead">A sheet over the Profiles pane, from Edit or New profile. A changed wake phrase is tried three times before it can be saved, unless there’s no microphone to try it with: change it here to see. A built-in profile offers Reset to original… once edited, your own profiles offer Delete… there instead, and a new one neither.</p>
+<div><h2>Character editor</h2><p class="lead">A sheet over the Characters pane, from Edit or New character. A changed wake phrase is tried three times before it can be saved, unless there’s no microphone to try it with: change it here to see. A built-in character offers Reset to original… once edited, your own characters offer Delete… there instead, and a new one neither.</p>
 <div class="win" style="margin-top:20px">
 <div class="body ed" style="display:grid;padding-top:22px">
   <label class="fld"><span>Name</span><input class="inp" id="f-name"></label>
@@ -188,9 +188,9 @@
   <div class="fld" id="trial" hidden><span>Say it three times</span><div class="three"></div><span class="sub" style="font-weight:400"></span></div>
   <label class="fld full"><span>Personality</span><textarea class="inp" id="f-pers"></textarea></label>
   <label class="fld full"><span>How it speaks</span><textarea class="inp" id="f-rules" style="min-height:90px"></textarea></label>
-  <p class="sub full"><span id="f-left"></span><br>A profile changes style only. It can’t change what needs your approval, permissions, the AI or shortcuts.</p></div>
+  <p class="sub full"><span id="f-left"></span><br>A character changes style only. It can’t change what needs your approval, permissions, the AI or shortcuts.</p></div>
 <div class="foot"><button class="b" id="reset" disabled>Reset to original…</button><span class="acts"><button class="b">Cancel</button><button class="b go" id="save">Save</button></span></div></div></div>
-<div><h2>Menu bar</h2><p class="lead">The icon is her ribbon. While she is awake and not muted it is white on the profile’s colour, the same on a light and a dark menu bar. Otherwise it has no colour and follows the menu bar’s text. It is struck through when muted. The menu follows the state picked at the top. Without the pill, it starts with her words; the two items below only appear when they apply.</p>
+<div><h2>Menu bar</h2><p class="lead">The icon is her ribbon. While she is awake and not muted it is white on the character’s colour, the same on a light and a dark menu bar. Otherwise it has no colour and follows the menu bar’s text. It is struck through when muted. The menu follows the state picked at the top. Without the pill, it starts with her words; the two items below only appear when they apply.</p>
 <div class="wall" style="margin-top:20px"><div class="menu" id="menu"></div></div>
 <div class="pick" id="menuflags" role="group" aria-label="Menu extras"><button data-f="setup">Setup not finished</button><button data-f="update">Newer version out</button></div></div>
 </div></div></section>
@@ -223,11 +223,11 @@ function drawMenu(){const p=P[who],s=S[state];
  $('#menu').innerHTML=(layout.isBar&&head(state)?head(state)+'<hr>':'')+(flags.setup?it('Finish setting up…')+'<hr>':'')+it(`${p.n} ${s.st}`,'',1)
   +(s.broken?it('Try again'):s.missing?it(`Allow ${s.missing}…`):it(mic(s),'',1))+'<hr>'
   +(s.awake?it('Go to sleep'):'')+it(s.muted?'Unmute':'Mute','⌘M')+it('Type a request…','⌘T',s.notReady||s.broken)
-  +`<div class="h"><span>Profile</span><span>›</span><div class="menu sm">${Object.values(P).map(x=>`<div><span><b class="ck">${x===p?'✓':''}</b>${x.n}</span></div>`).join('')}</div></div><hr>`
+  +`<div class="h"><span>Character</span><span>›</span><div class="menu sm">${Object.values(P).map(x=>`<div><span><b class="ck">${x===p?'✓':''}</b>${x.n}</span></div>`).join('')}</div></div><hr>`
   +it('History…','⌘Y')+it('Settings…','⌘,')+it('Help')+menuUpdate(s.update??(flags.update?'new':''),it)+it('Quit','⌘Q');
  $$('#menuflags button').forEach(e=>e.setAttribute('aria-pressed',flags[e.dataset.f]))}
 
-const NAV={General:'gear',Profiles:'people',Voice:'wave',AI:'spark',Control:'cursor',Remote:'phone',Learned:'bulb',Permissions:'lockshield',Privacy:'hand',Help:'question'};
+const NAV={General:'gear',Characters:'people',Voice:'wave',AI:'spark',Control:'cursor',Remote:'phone',Learned:'bulb',Permissions:'lockshield',Privacy:'hand',Help:'question'};
 function drawPane(){$('#tabs').innerHTML='<div class="lights"><i></i><i></i><i></i></div>'+Object.keys(T).map(k=>`<button data-t="${k}" aria-pressed="${k===tab}">${ic(NAV[k])}${k}</button>`).join('');$('#pane').innerHTML=`<h3>${tab}</h3>`+T[tab]()}
 
 const DAYS=[['Today',[['09:42','reply','Jarvis','Done. Amy has it.'],['09:42','did','Done','Sent a message in Messages'],['09:41','question','Jarvis asked','Send the message to Amy in Messages?','You answered Yes'],['09:41','you','You said','Tell Amy I’m running ten minutes late'],['09:20','overheard','Overheard','I’ll call you back after lunch'],['09:12','did','Done','Opened Safari']]],

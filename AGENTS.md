@@ -19,7 +19,7 @@ A standalone, open-source voice agent for the Mac, in native Swift. It listens w
 - **Never test writing into the window that is building this app.** Open a separate one.
 - **Run tests that need Accessibility or Screen Recording from the signed app,** so those permissions aren't given to the terminal.
 - **The icon comes first.** People see her menu bar icon from the start, and the pill only when they turn it on. Design a new state or message for the icon, decide whether it drops out of it, then draw it for the pill, and show both in `docs/mockups.html`.
-- **Profiles change style only.** They can't affect safety, permissions, the AI connection or shortcuts.
+- **Characters change style only.** They can't affect safety, permissions, the AI connection or shortcuts.
 - **A new version only when the app's code changes.** Tests, benchmarks, docs and the website never bump the version or make a release.
 - **One change per commit.** Each commit holds one feature or one fix, with its tests and docs, so it can be reviewed and undone alone.
 - **Commits and pull requests** have no AI attribution lines.
@@ -30,7 +30,7 @@ A standalone, open-source voice agent for the Mac, in native Swift. It listens w
 - The DeepSeek API key, or any other AI key. The user pastes it into Samantha's AI settings themselves. Never ask for it in chat.
 - The Keychain approval for the signing certificate, and macOS permissions
 - Any target that is missed or needs to change
-- Any change to the built-in profiles or the design
+- Any change to the built-in characters or the design
 - Publishing a release
 - Removing leftovers of the old version
 - Any change to the old repo
