@@ -76,11 +76,7 @@ public struct Snapshot: Equatable, Sendable {
         return line
     }
 
-    public static func named(_ number: Int, _ label: String) -> String { "#\(number)" + (label.isEmpty ? "" : " “\(label)”") }
-
-    public static func greyedOut(_ number: Int, _ label: String) -> String {
-        "\(named(number, label)) is greyed out, so this likely changed nothing. Something else has to change first. Do that only if it is part of what the user asked, otherwise tell them what it is. Say it is done only if you see that it changed."
-    }
+    public static func named(_ number: Int, _ label: String) -> String { "#\(number)" + (label.isEmpty ? "" : " “\(label.cut(to: maxLabel))”") }
 
     static let noControls = "Controls: none found"
     public static let mostFound = 100

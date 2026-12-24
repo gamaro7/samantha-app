@@ -64,6 +64,12 @@ public struct Problem: Error, Equatable, Sendable {
     public static func notAList(_ number: Int, _ label: String) -> Problem {
         Problem("\(Snapshot.named(number, label)) isn't a list I can choose from, so I chose nothing. Use the list's own number, or press this one if it is the option itself or opens a list.")
     }
+    public static func greyedOut(_ number: Int, _ label: String) -> Problem {
+        Problem(
+            "\(Snapshot.named(number, label)) is greyed out, so this likely changed nothing.",
+            hint: "Something else has to change first. Do that only if it is part of what the user asked, otherwise tell them what it is. Say it is done only if you see that it changed.")
+    }
+    public func explained(by cause: Problem?) -> Problem { hint.isEmpty ? Problem(text, hint: cause.map { "\($0.text) \($0.hint)" } ?? "") : self }
     public static func notASlider(_ number: Int) -> Problem { Problem("#\(number) isn't a slider. Press or drag it instead.") }
 
     public static func notInMenu(_ name: String, below menu: String?, of app: String, holding titles: [String]) -> Problem {

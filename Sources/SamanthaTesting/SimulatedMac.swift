@@ -316,11 +316,11 @@ public actor SimulatedMac: Hands {
         world.selectsAll = false
         if action.acts { world.openList = nil }
         if let number = action.control, snapshot.controls.indices.contains(number - 1), case let control = snapshot.controls[number - 1], !control.isEnabled {
-            let greyedOut = Snapshot.greyedOut(number, control.label)
+            let greyedOut = Problem.greyedOut(number, control.label)
             switch action {
-            case .press: return .text(greyedOut)
-            case .type: return .problem("That field can't be typed in.", hint: greyedOut)
-            case .select: return .problem("Its list didn't open.", hint: greyedOut)
+            case .press: return greyedOut.outcome
+            case .type: return Problem("That field can't be typed in.").explained(by: greyedOut).outcome
+            case .select: return Problem("Its list didn't open.").explained(by: greyedOut).outcome
             default: break
             }
         }

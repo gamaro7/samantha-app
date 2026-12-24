@@ -1081,6 +1081,17 @@ private struct Stage {
         #expect(await !stage.log.moments.contains { $0.contains("failed") })
     }
 
+    @Test func aPressOnAGreyedOutControlIsNeverSaidToBeDone() async {
+        let greyedOut = Problem.greyedOut(1, "Ship the order")
+        let stage = Stage(Array(repeating: "press #1", count: 3) + [#"say "No.""#])
+        await stage.hands.will(Array(repeating: greyedOut.outcome, count: 3))
+        await stage.session.typed("Use the button on this page that ships the order")
+        await stage.until("she asks") { await stage.mouth.sentences == ["That keeps failing. \(greyedOut.text) Shall I go on?"] }
+        #expect(await stage.hands.lines.count == 3)
+        #expect(await stage.script.asked[1].text.contains("press #1: failed. \(greyedOut.text) \(greyedOut.hint)"))
+        #expect(await stage.log.moments.allSatisfy { !$0.hasPrefix("did") })
+    }
+
     @Test func aRepeatThatChangesTheScreenOrComesInOneReplyIsDone() async {
         let stage = Stage(["press #1\npress #1", "press #1", #"done "Two more.""#])
         await stage.hands.changeScreenEachStep()
