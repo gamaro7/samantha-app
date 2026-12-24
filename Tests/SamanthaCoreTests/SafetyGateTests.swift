@@ -1,4 +1,5 @@
 import Foundation
+import SamanthaTesting
 import Testing
 
 @testable import SamanthaCore
@@ -719,6 +720,32 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect(gate.decide(.press(control: 1), c) == .allow)
         (c.origin, c.isOwn) = (.ai, false)
         #expect(gate.decide(.press(control: 1), c) == .allow)
+    }
+
+    @Test func everySettingChangesWithoutAYesWhenAskedForAndNoOtherDoes() {
+        let all = SimulatedMac.Own.panes.flatMap { pane, controls in controls.map { (pane, $0) } }
+        for (_, asked) in all {
+            for (pane, control) in all {
+                let isAsked = asked.label == control.label, target = Target(control.isSwitch ? "switch" : "pop-up button", control.label)
+                for option in control.isSwitch ? [""] : isAsked ? [control.wanted] : control.options {
+                    var c = context(.ai, asked.asked, app: "Samantha", on: target)
+                    (c.isOwn, c.window, c.destination) = (true, pane.rawValue, control.isSwitch ? nil : Target("menu item", option))
+                    let decision = gate.decide(control.isSwitch ? .press(control: 1) : .select(control: 1, option: option), c)
+                    #expect(decision == (isAsked && !control.needsYes ? .allow : .ask(.anything)), "“\(asked.asked)” and \(control.label) \(option)")
+                }
+            }
+        }
+    }
+
+    @Test func keysInHerWindowsChangeNothingTheUserDidNotName() {
+        for (role, label) in [("pop-up button", "Ask before"), ("menu", ""), ("menu item", "Risky actions"), ("row", "Control"), ("switch", "Terminal commands")] {
+            var c = context(.ai, "Summarize this page", app: "Samantha", on: Target(role, label))
+            (c.isOwn, c.window, c.focus) = (true, "Control", c.target)
+            for combo in ["down", "up", "return", "space", "r"] { #expect(key(combo, c) == .ask(.anything), "\(combo) on \(role)") }
+        }
+        var c = context(.ai, "Close your settings", app: "Samantha", on: Target("row", "Control"))
+        (c.isOwn, c.focus) = (true, c.target)
+        for combo in ["cmd+w", "esc", "tab"] { #expect(key(combo, c) == .allow, "\(combo)") }
     }
 
     @Test func herPanesOpenWithoutAYesEvenWhenTheUserOnlyAsks() {

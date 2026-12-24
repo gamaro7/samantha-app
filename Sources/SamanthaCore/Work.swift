@@ -98,8 +98,12 @@ public enum RequestKind {
 
     private static let dictating: Set<String> = ["type", "write", "say", "tell", "text", "message", "email", "reply", "send", "post", "dictate"]
 
+    private static func ownWords(of label: String) -> [String] { Words.normalized(label).filter { $0.count >= 3 && !small.contains($0) || $0.allSatisfy(\.isNumber) } }
+
+    static func isDistinct(_ option: String) -> Bool { ownWords(of: option).count { !$0.allSatisfy(\.isNumber) } > 1 }
+
     static func names(_ label: String, in request: String) -> Bool {
-        let wanted = stems(Words.normalized(label).filter { $0.count >= 3 && !small.contains($0) || $0.allSatisfy(\.isNumber) })
+        let wanted = stems(ownWords(of: label))
         guard !wanted.isEmpty, !label.contains(where: modifierKeys.contains) || request.localizedStandardContains(label) else { return false }
         return sentences(of: request).filter(isOrdered).contains { sentence in
             clauses(of: sentence).contains { wanted.isSubset(of: stems($0.prefix { !negations.contains($0) && !dictating.contains($0) })) }
@@ -254,7 +258,7 @@ public enum RequestKind {
         "the", "and", "but", "for", "from", "with", "that", "this", "these", "those", "there", "here", "what", "when", "where", "which", "who", "how",
         "you", "your", "yours", "i'm", "i'll", "i've", "i'd", "it's", "its", "his", "her", "him", "she", "they", "them", "our", "out", "into", "onto",
         "about", "some", "any", "all", "can", "could", "would", "will", "should", "please", "just", "now", "then", "also", "again", "too", "very",
-        "say", "says", "saying", "said", "that's", "let's", "lets", "one", "get", "got", "are", "was", "were", "been", "have", "has", "had", "not",
+        "say", "says", "saying", "said", "that's", "let's", "lets", "one", "get", "got", "are", "was", "were", "been", "have", "has", "had", "does", "not",
         "don't", "okay", "hey", "thanks", "thank", "today", "tonight", "tomorrow", "yesterday", "something", "thing", "things",
     ]
     private static let asking: Set<String> = ["tell", "text", "message", "ask", "write"]

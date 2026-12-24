@@ -30,7 +30,12 @@ public struct SafetyGate: Sendable {
     private func isWanted(_ action: Action, _ c: ActionContext) -> Bool {
         guard let acted = acted(action, c) else { return false }
         if case .type(_, let text) = action, !isQuoted(text, in: c.said) { return false }
-        return Self.isMoving(acted) || !RequestKind.onlyAsks(c.said) && RequestKind.names(acted.label, in: c.said.replacing(Self.quotes, with: ""))
+        if Self.isMoving(action, acted) { return true }
+        guard !RequestKind.onlyAsks(c.said) else { return false }
+        let asked = c.said.replacing(Self.quotes, with: "")
+        guard case .select = action, let list = c.target else { return RequestKind.names(acted.label, in: asked) }
+        let named = [list.label, acted.label].filter { RequestKind.names($0, in: asked) }
+        return named.count == 2 || named.contains(where: RequestKind.isDistinct)
     }
 
     private func acted(_ action: Action, _ c: ActionContext) -> (role: String, label: String)? {
@@ -39,7 +44,7 @@ public struct SafetyGate: Sendable {
 
     private func isOnlyAtTheMac(_ action: Action, _ c: ActionContext) -> Bool {
         let control = acted(action, c)
-        if c.window == SettingsPane.permissions.rawValue { return action.changes && control.map(Self.isMoving) != true }
+        if c.window == SettingsPane.permissions.rawValue { return action.changes && control.map { Self.isMoving(action, $0) } != true }
         if Self.pairing.contains(c.window) { return control.flatMap { Words.normalized($0.label).first }.map(["pair", "copy", "change"].contains) == true }
         return false
     }
@@ -50,8 +55,9 @@ public struct SafetyGate: Sendable {
 
     private static let pairing: Set<String> = [SettingsPane.remote.rawValue, Samantha.setupWindow]
 
-    private static func isMoving(_ acted: (role: String, label: String)) -> Bool {
-        moving.contains(acted.role) || acted.label.hasSuffix("…") || acted.label.hasSuffix("...")
+    private static func isMoving(_ action: Action, _ acted: (role: String, label: String)) -> Bool {
+        if case .key(let combo) = action, !combo.modifiers.contains(.cmd), !["esc", "tab"].contains(combo.key) { return false }
+        return moving.contains(acted.role) || acted.label.hasSuffix("…") || acted.label.hasSuffix("...")
     }
 
     private func isAskedFor(_ risk: Risk, _ action: Action, _ c: ActionContext) -> Bool {
