@@ -259,8 +259,19 @@ public enum RequestKind {
     ]
     private static let asking: Set<String> = ["tell", "text", "message", "ask", "write"]
 
+    private static let everyday = fillers.union([
+        "good", "great", "nice", "cool", "fine", "bad", "better", "best", "funny", "love", "really", "actually", "basically", "because", "maybe", "still",
+        "even", "ever", "never", "always", "know", "think", "thought", "mean", "guess", "feel", "see", "seeing", "saw", "come", "came", "going", "gone",
+        "doing", "done", "did", "does", "being", "much", "more", "most", "many", "little", "bit", "lot", "way", "kind", "back", "down", "over", "first",
+        "last", "next", "other", "another", "same", "before", "after", "while", "instead", "yourself", "myself", "everything", "anything", "nothing",
+        "than", "why", "wow", "god",
+    ])
+
     public static func likeness(_ request: String, _ other: String) -> Int {
-        func keywords(_ text: String) -> Set<String> { Set(Words.normalized(text).filter { $0.count >= 3 && !small.contains($0) }) }
+        func keywords(_ text: String) -> Set<String> {
+            let all = Set(Words.normalized(text).filter { $0.count >= 3 && !small.contains($0) }), telling = all.subtracting(everyday)
+            return telling.isEmpty ? all : telling
+        }
         return keywords(request).intersection(keywords(other)).reduce(0) { $0 + (verbs.contains($1) || asking.contains($1) ? 1 : 2) }
     }
 

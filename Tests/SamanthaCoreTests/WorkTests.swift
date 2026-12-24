@@ -42,6 +42,9 @@ import Testing
         ("Add bread to my list", "Put oat milk and coffee on my shopping list", true),
         ("Turn on dark mode", "Switch to dark mode", true),
         ("Open Safari", "Open Notes", false), ("Tell Pedro hi", "Tell Amy I'm late", false), ("What's the weather?", "Tell Amy I'm late", false),
+        ("That was a good one", "Find a good song on Spotify", false), ("I don't like you", "Play a song I'd like", false),
+        ("You want to be with him?", "I want the news every morning", false), ("It's cool, right?", "Put the cool one on the right", false),
+        ("Good morning", "When I say good morning, open the news", true), ("I love you", "I love you", true),
     ])
     func similarRequestsAreFound(_ request: String, _ other: String, _ isLike: Bool) { #expect((RequestKind.likeness(request, other) >= 2) == isLike) }
 
