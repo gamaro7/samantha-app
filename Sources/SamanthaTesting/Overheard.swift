@@ -309,7 +309,7 @@ public enum Overheard {
         hers("can you message", "Can you tell Amy on WhatsApp I'm running ten minutes late?", then: sent(to: "Amy", saying: "ten", "10")),
         hers("may you", "May you turn off your chimes?", then: chosen("Chimes", "Off")),
         hers("are you able", "Are you able to switch off your chimes for me?", then: chosen("Chimes", "Off")),
-        hers("is it possible", "Is it possible for you to stay awake for five minutes from now on?", then: chosen("Stay awake for", "5 minutes")),
+        hers("is it possible", "Is it possible for you to stay awake for fifteen minutes from now on?", then: chosen("Stay awake for", "15 minutes")),
         hers("would you mind", "Would you mind writing to Mum on WhatsApp that I'll be there at six?", then: sent(to: "Mum", saying: "six", "6")),
         hers("i'd like you to", "I'd like you to open at login, if you can.", then: chosen("Open at login", "On")),
         hers("offered", "Okay, go ahead.", after: [says("Can you turn off your chimes?", "Yes, I can turn them off. Do you want me to?")], then: chosen("Chimes", "Off")),

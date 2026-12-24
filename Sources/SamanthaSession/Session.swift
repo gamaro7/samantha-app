@@ -49,7 +49,7 @@ public actor Session {
     public struct Habits: Equatable, Sendable {
         public var answering: Set<String> = []
         public var wakesByName = true
-        public var awake = Duration.seconds(60)
+        public var awake = Duration.seconds(300)
         public var mayBeInterrupted = true
         public var mayRunCommands = false
         public var writesIn: String?

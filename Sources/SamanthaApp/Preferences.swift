@@ -15,7 +15,7 @@ final class Preferences {
         var hasChimes = true
         var everyoneAnswers = false
         var wakesByName = true
-        var minutesAwake = 1.0
+        var minutesAwake = 5.0
         var mayBeInterrupted = true
         var rules = ControlRules()
         var writesIn: String?

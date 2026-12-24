@@ -192,7 +192,7 @@ private let builtIn = BuiltInProfiles.folder
     @Test func oneUnreadableValueDoesntCostTheOthers() throws {
         let values = try #require(read(#"{"shortcut": "fromTheFuture", "minutesAwake": "ten", "rules": {"neverSeen": ["com.example.diary"]}}"#))
         #expect(values.shortcut == .controlOption)
-        #expect(values.minutesAwake == 1)
+        #expect(values.minutesAwake == 5)
         #expect(values.rules.neverSeen == ["com.example.diary"])
     }
 

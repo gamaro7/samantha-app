@@ -35,7 +35,7 @@ public actor SimulatedMac: Hands {
             (.profiles, [Control("Let more than one answer", "Off", "Let more than one of you answer", "On")]),
             (.voice, [
                 Control("Wake phrase", "On", "Turn off your wake phrase", "Off"),
-                Control("Stay awake for", "1 minute", among: times, "Stay awake for 5 minutes after I stop talking", "5 minutes"),
+                Control("Stay awake for", "5 minutes", among: times, "Stay awake for 1 minute after I stop talking", "1 minute"),
                 Control("Interrupt by talking", "On", "Turn off interrupting you by talking", "Off"),
             ]),
             (.ai, [

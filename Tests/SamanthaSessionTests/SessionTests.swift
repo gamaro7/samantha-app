@@ -2524,7 +2524,9 @@ private struct Stage {
     }
 
     @Test func speechMeantForSomeoneElseDoesNotKeepHerAwake() async {
-        let time = HandClock(), stage = Stage(Array(repeating: "ignore", count: 3), habits: Session.Habits(), clock: time.timekeeper)
+        var habits = Session.Habits()
+        habits.awake = .seconds(60)
+        let time = HandClock(), stage = Stage(Array(repeating: "ignore", count: 3), habits: habits, clock: time.timekeeper)
         await stage.session.listen()
         for said in 1...3 {
             await stage.hear("Yes, I'm still here, go on.")

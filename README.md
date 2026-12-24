@@ -122,7 +122,7 @@ The certificate's name alone proves nothing, since anyone can use it. Its public
 | Take over | Use the mouse or keyboard, and she pauses. Say “Continue”, or what to do instead |
 | Answer her | Yes, no, or your own words, like “Yes, but make it twenty minutes” |
 | Switch character | “Switch to Jarvis”, “Let me talk to Alfred” |
-| Send her to sleep | “Goodbye Samantha”, or “Thanks, bye” right after she answers. She also sleeps when your screen locks and after a quiet minute, or the time you choose. She keeps the conversation for 30 minutes |
+| Send her to sleep | “Goodbye Samantha”, or “Thanks, bye” right after she answers. She also sleeps when your screen locks and after 5 quiet minutes, or the time you choose. She keeps the conversation for 30 minutes |
 | Teach her | “Remember that my list is the Shopping note in Notes” |
 | Change a setting | “Turn off your chimes”, “Ask me before every action” |
 
@@ -502,7 +502,7 @@ The first choice listed is the one she starts with.
 | | **Version** | **Check now** looks for a new version, and **Update** installs it. When she can't, she says why, and **Download** opens its page |
 | **Characters** | **Let more than one answer** | Off or on. Each answers to its own name. The rest is under [Characters](#characters) |
 | **Voice** | **Wake phrase** | On or off. When off, she wakes only by the shortcut or the menu bar |
-| | **Stay awake for** | 1 minute, 5, 15 or 30 seconds, 5, 15 or 30 minutes, or 1, 3 or 5 hours after you stop talking |
+| | **Stay awake for** | 5 minutes, 5, 15 or 30 seconds, 1, 15 or 30 minutes, or 1, 3 or 5 hours after you stop talking |
 | | **Interrupt by talking** | On or off. When off, only words like “Stop” and “Skip”, her name or the shortcut cut her short |
 | | **Microphone** and **Speaker** | The ones macOS uses. **Sound Settings…** opens the place to choose others |
 | **AI** | **Set up**, **Add key** and **Use** | Connects a model on your Mac, Claude, DeepSeek or OpenAI, as in [AI](#ai) |
