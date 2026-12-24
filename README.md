@@ -522,7 +522,7 @@ The first choice listed is the one she starts with.
 |---|---|
 | macOS can't check the app | **Open Anyway** in System Settings, **Privacy & Security**, as in [Install](#install) |
 | No AI after moving to a new Mac | Paste your key again in Settings, **AI** |
-| She doesn't hear you | A line through her icon means she is muted: choose **Unmute**, or quit and open her again. With the wake phrase off in Settings, **Voice**, press ⌃⌥ Space. Choose the microphone in System Settings, **Sound** |
+| She doesn't hear you | A line through her icon means she is muted: choose **Unmute**, or quit and open her again. With the wake phrase off in Settings, **Voice**, press ⌃⌥ Space. If she says your microphone is silent, turn off its mute switch or open the lid of your laptop. Choose the microphone in System Settings, **Sound** |
 | She says “I need … to work” | Click **Allow**, or use the menu bar or Settings, **Permissions**. Screen Recording may need her reopened |
 | Your device can't reach the Mac | Check that the Mac is awake, Samantha is open and Remote is on. On a strict network, join the Mac's Wi-Fi or use mobile data |
 | Only on the same network it can't | Turn on **Samantha** in System Settings, **Privacy & Security**, **Local Network**. Settings, **Remote** says when macOS blocks it. With the firewall on, also allow her in **Network**, **Firewall**, **Options…** |

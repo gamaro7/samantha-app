@@ -43,6 +43,19 @@
 
 `talk` speaks through Kokoro in-process, not the voice helper. The cross-check voices had no part in tuning, and their misses are words heard wrong, like "Hey Jarvis" as "Page R V". `shortcut` runs in `make test-models`. It also plays a line with a 1.5 s pause through the device's path, at the browser's 48 kHz in 0.1 s pieces in real time, and checks she hears it as one line only after the tap that ends it: 3 of 3 on 2026-12-22, the line ending 5.6 to 6.0 ms after the tap.
 
+### A microphone that gives nothing
+
+Measured on 2026-12-24 with `microphone`. It counts empty samples and keeps no sound.
+
+| Microphone | Echo | Sound frames that were fully empty | She notices |
+|---|---|---|---|
+| A MacBook Pro's own, in a quiet room, 20 s each | cancelled | 0 of 625 | no |
+| | not cancelled | 0 of 625 | no |
+| A virtual Mac's, which gives nothing, 8 s each | cancelled | 250 of 250 | after 5.0 s |
+| | not cancelled | 250 of 250 | after 5.1 s |
+
+A single empty sample is common (about 1 in 2,000), a whole empty frame of 32 ms never came. So she tells you after 5 s of nothing but empty frames. Bluetooth microphones weren't measured.
+
 ### `make e2e`
 
 **517 of 517, pass,** 2026-12-22, on v1.4.0's code, on one display with real clicks and keys in `FixtureApp`.
@@ -665,6 +678,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `watch [--minutes 24] [--seed 1] [--save FILE] [--rounds 1,2] [--show reads]` | Accessibility, an unlocked screen |
 | `read [--runs 3] [--scene wide\|slow\|frozen\|deep\|changing\|endless] [--count N] [--delay 100-200] [--seconds 20]` | Accessibility |
 | `echo [--device LABEL] [--cancel on\|off] [--cues 20] [--minutes 10]` | Microphone, a person |
+| `microphone [--seconds 20]` | Microphone |
 | `e2e`, through `make e2e` | Accessibility |
 | `seeing --connection … [--model …] [--times 2] [--save FOLDER] [--show all]` | Accessibility, Screen Recording, key |
 | `media --connection … [--scenes music,youtube,spotify,browser] [--only 1,4] [--times 3] [--turns N] [--show all]` | Accessibility, Screen Recording, key, the internet. `spotify` needs the Spotify app, signed in, and `browser` needs Chrome and Firefox, with no copy of them or of Safari open |

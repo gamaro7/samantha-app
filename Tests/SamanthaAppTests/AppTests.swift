@@ -280,6 +280,40 @@ private let builtIn = BuiltInProfiles.folder
         #expect(model.missing == nil && model.problem == nil)
     }
 
+    @Test func aSilentMicrophoneIsToldOnceAndGoesWithTheFirstSound() async {
+        let model = AppModel(try! ProfileStore(builtIn: builtIn))
+        model.recheckPermissions(Set(Permission.allCases))
+        await model.changed(.silent(microphone: "Desk"))
+        #expect(model.problem == .silentMicrophone && !model.canHear && model.pill?.button == .dismiss)
+        await model.changed(.sounds)
+        #expect(model.problem == nil && model.canHear)
+        await model.changed(.silent(microphone: "Desk"))
+        #expect(model.problem == nil)
+        await model.changed(.silent(microphone: "Headset"))
+        #expect(model.problem == .silentMicrophone)
+    }
+
+    @Test func aSilentMicrophoneHidesNoOtherProblemAndIsNotToldWhileMuted() async {
+        let model = AppModel(try! ProfileStore(builtIn: builtIn))
+        model.recheckPermissions(Set(Permission.allCases))
+        model.problem = .shortcutTaken
+        await model.changed(.silent(microphone: "Desk"))
+        #expect(model.problem == .shortcutTaken)
+        await model.changed(.sounds)
+        #expect(model.problem == .shortcutTaken)
+        model.problem = nil
+        model.setMuted(true)
+        await model.changed(.silent(microphone: "Desk"))
+        #expect(model.problem == nil)
+    }
+
+    @Test func nothingButEmptySamplesStaysEmptyWhenResampled() throws {
+        let resampler = Resampler(from: 48_000, to: 16_000)
+        _ = try resampler.convert((0..<4_800).map { sin(Float($0) / 20) })
+        _ = try resampler.convert([Float](repeating: 0, count: 4_800))
+        #expect(try resampler.convert([Float](repeating: 0, count: 4_800)).allSatisfy { $0 == 0 })
+    }
+
     @Test func theMacIsKeptFromSleepingOnlyWhileTheSettingIsOn() {
         func isHeld(_ kind: String = kIOPMAssertPreventUserIdleSystemSleep) -> Bool {
             var all: Unmanaged<CFDictionary>?
@@ -379,7 +413,7 @@ private let builtIn = BuiltInProfiles.folder
 
     @Test func noLineEndsInADot() {
         let notices = [Session.limitReached, Session.notice(for: URLError(.notConnectedToInternet))]
-        let problems: [AppModel.Problem] = [.notAllowed(.microphone), .noMicrophone, .shortcutTaken, .downloadStopped, .downloadDamaged, .diskFull(gigabytes: 3), .notStarted]
+        let problems: [AppModel.Problem] = [.notAllowed(.microphone), .noMicrophone, .silentMicrophone, .shortcutTaken, .downloadStopped, .downloadDamaged, .diskFull(gigabytes: 3), .notStarted]
         let pills = notices.map { Pill($0) } + problems.map(\.pill) + [
             Pill(hearing: LiveText(settled: ["Scroll"], changing: ["down."])), Pill(.speaking, "Done."),
             Pill(asking: Question("Close this in Notes? It has unsaved work.", yes: "Close", no: "Keep it open")),
@@ -435,7 +469,7 @@ private let builtIn = BuiltInProfiles.folder
     @Test func onlyWhatTheIconAndHerVoiceCannotSayComesOut() {
         let out = [
             Pill.typing, Pill(asking: Self.erase), Pill(asking: Self.long), Pill(asking: Self.message, isAloud: false), Pill(.problem, "My voice didn’t load"),
-            AppModel.Problem.notAllowed(.microphone).pill, AppModel.Problem.noMicrophone.pill, AppModel.Problem.shortcutTaken.pill, AppModel.Problem.downloadStopped.pill, Pill(Session.limitReached),
+            AppModel.Problem.notAllowed(.microphone).pill, AppModel.Problem.noMicrophone.pill, AppModel.Problem.silentMicrophone.pill, AppModel.Problem.shortcutTaken.pill, AppModel.Problem.downloadStopped.pill, Pill(Session.limitReached),
         ]
         let kept = [
             Pill(hearing: LiveText()), Pill(hearing: LiveText(final: "Search")), Pill(.thinking, "Thinking"), Pill(.acting, "Opening Safari"), Pill(.speaking, "Done"),

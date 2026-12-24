@@ -186,6 +186,18 @@ private let samantha = store["samantha"]!, jarvis = store["jarvis"]!, alfred = s
         #expect(Silence.trimmingLead([0.3, 0], keep: 100) == [0.3, 0])
         #expect(Silence.trimmingLead([0, 0.001], keep: 100).isEmpty)
     }
+
+    @Test func aMicrophoneIsSilentOnlyAfterNothingButEmptySamples() {
+        var watch = SilenceWatch(limit: 1_000)
+        let empty = [Float](repeating: 0, count: 500), quiet = [Float](repeating: 0, count: 499) + [0.000_001]
+        #expect(!watch.changes(with: empty) && !watch.isSilent)
+        #expect(!watch.changes(with: quiet) && !watch.isSilent)
+        #expect(!watch.changes(with: empty) && !watch.isSilent)
+        #expect(watch.changes(with: empty) && watch.isSilent)
+        #expect(!watch.changes(with: empty) && watch.isSilent)
+        #expect(watch.changes(with: quiet) && !watch.isSilent)
+        #expect(!watch.changes(with: quiet) && !watch.isSilent)
+    }
 }
 
 @Suite struct InstantCommandTests {

@@ -26,9 +26,12 @@ public actor AudioEngine: SpeechOutput {
     public enum Change: Equatable, Sendable {
         case restarted(microphone: String?)
         case failed
+        case silent(microphone: String)
+        case sounds
     }
 
     static let listeningRate = 16_000.0
+    private static let longestSilence = 5
 
     public nonisolated let frames: AsyncStream<Frame>
     public nonisolated let changes: AsyncStream<Change>
@@ -166,8 +169,9 @@ public actor AudioEngine: SpeechOutput {
         engine.connect(input, to: sink, format: format)
 
         let rate = format.sampleRate
-        reader = Task.detached(priority: .high) { [frame] in
+        reader = Task.detached(priority: .high) { [frame, change] in
             let resampler = Resampler(from: rate, to: Self.listeningRate)
+            var watch = SilenceWatch(limit: Int(Self.listeningRate) * Self.longestSilence)
             var waiting: [Float] = []
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(16), tolerance: .milliseconds(4))
@@ -177,6 +181,7 @@ public actor AudioEngine: SpeechOutput {
                     let samples = Array(waiting.prefix(VoiceDetector.frameSamples))
                     waiting.removeFirst(VoiceDetector.frameSamples)
                     frame.yield(Frame(samples: samples, heard: now - .seconds(Double(waiting.count) / Self.listeningRate)))
+                    if watch.changes(with: samples) { change.yield(watch.isSilent ? .silent(microphone: Self.microphoneName ?? "") : .sounds) }
                 }
             }
         }

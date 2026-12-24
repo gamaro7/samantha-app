@@ -13,13 +13,13 @@ let log = Logger.samantha("app")
 @Observable
 package final class AppModel {
     package enum Problem: Equatable {
-        case notAllowed(Permission), noMicrophone, shortcutTaken
+        case notAllowed(Permission), noMicrophone, silentMicrophone, shortcutTaken
         case downloadStopped, downloadDamaged, diskFull(gigabytes: Int), notStarted
 
         var stopsHer: Bool {
             switch self {
             case .downloadStopped, .downloadDamaged, .diskFull, .notStarted: true
-            case .notAllowed, .noMicrophone, .shortcutTaken: false
+            case .notAllowed, .noMicrophone, .silentMicrophone, .shortcutTaken: false
             }
         }
     }
@@ -62,7 +62,7 @@ package final class AppModel {
     package var isReady: Bool { parts != nil }
     private(set) var allowed: Set<Permission> = []
     var missing: Permission? { Permission.allCases.first { !allowed.contains($0) } }
-    var canHear: Bool { missing == nil && problem != .noMicrophone }
+    var canHear: Bool { missing == nil && problem != .noMicrophone && problem != .silentMicrophone }
     var isSettingUp = false
 
     @ObservationIgnored let meter = Meter()
@@ -71,6 +71,7 @@ package final class AppModel {
     private var parts: Parts?
     @ObservationIgnored private var isPreparing = false
     @ObservationIgnored private var microphoneName: String?
+    @ObservationIgnored private var knownSilent: Set<String> = []
     @ObservationIgnored private var isMicrophoneStale = false
     @ObservationIgnored private var isUpdatingMicrophone = false
     private(set) var isMicrophoneOn = false
@@ -580,7 +581,7 @@ package final class AppModel {
         defer { isUpdatingMicrophone = false }
         while isMicrophoneStale {
             isMicrophoneStale = false
-            if problem == .noMicrophone { problem = nil }
+            if problem == .noMicrophone || problem == .silentMicrophone { problem = nil }
             try? await parts.listener.reset()
             var isOn = false
             if wantsMicrophone {
@@ -603,14 +604,22 @@ package final class AppModel {
         }
     }
 
-    private func changed(_ change: AudioEngine.Change) async {
+    func changed(_ change: AudioEngine.Change) async {
         switch change {
         case .restarted(let name):
             if wantsMicrophone, !isMicrophoneOn { return await updateMicrophone() }
+            if problem == .silentMicrophone { problem = nil }
             await parts?.speaker.playAgain()
             if let name, let old = microphoneName, name != old, status.state != .asleep { show(Pill(.listening, "Switched to \(name)"), for: .seconds(3)) }
             microphoneName = name ?? microphoneName
         case .failed: await updateMicrophone()
+        case .silent(let microphone):
+            log.notice("The microphone gives no sound")
+            guard wantsMicrophone, problem == nil, knownSilent.insert(microphone).inserted else { return }
+            problem = .silentMicrophone
+        case .sounds:
+            log.notice("The microphone gives sound again")
+            if problem == .silentMicrophone { problem = nil }
         }
     }
 
@@ -853,6 +862,7 @@ extension AppModel.Problem {
         switch self {
         case .notAllowed(let permission): Pill(.problem, "I need \(permission.name) to work.", button: .allow)
         case .noMicrophone: Pill(.muted, "No microphone found. You can still type.", button: .dismiss)
+        case .silentMicrophone: Pill(.muted, "Your microphone is silent. You can type.", button: .dismiss)
         case .shortcutTaken: Pill(.problem, "macOS or another app uses my shortcut. My name and the menu bar still work.", button: .otherShortcut)
         case .downloadStopped: Pill(.problem, "The download stopped. Check the internet and try again.", button: .retry)
         case .downloadDamaged: Pill(.problem, "A downloaded file is damaged. Try again to replace it.", button: .retry)

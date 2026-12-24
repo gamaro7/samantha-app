@@ -61,6 +61,7 @@ From the signed developer tool, `make bench-app`. It reads the key saved in Sama
                                                                 milestone. With --connection fake a stand-in replays each job's right steps
   echo      [--device LABEL] [--cancel on|off] [--cues 20] [--minutes 10]
                                                                 interrupting her over music, through the Mac's default microphone and speakers. LABEL names them in the log
+  microphone [--seconds 20]                                     how many empty samples the default microphone gives, with echo cancelled and without. It keeps no sound
   greeting                                                      calls her in three voices as if she last spoke hours ago, through a pretend microphone
   e2e       [--only "words in section names, …"]                clicks, keys, questions, stop and takeover in a dummy app
   seeing    --connection … [--model …] [--times 2] [--save FOLDER] [--show all]
@@ -198,6 +199,7 @@ do {
     case "states": try StatesBench.run(options)
     case "smooth": EndToEnd.start { try await SmoothBench.run(options) }
     case "menubar": try await MenuBarBench.run(options)
+    case "microphone": try await MicrophoneBench.run(options)
     case "echo":
         CueWindow.open { cue in
             do {
