@@ -236,7 +236,8 @@ extension InstantCommand {
             }
             _ = phrase.takeLast(["window"])
             _ = phrase.take(["the", "my"])
-            return phrase.words.count <= 3 ? phrase.rest : nil
+            guard phrase.words.count <= 3 else { return nil }
+            return phrase.rest
         }
         if let verb = phrase.take(["maximize", "maximise", "minimize", "minimise"]) {
             return app(phrase).map { .arrange(app: $0, verb.hasPrefix("max") ? .full : .minimize) }

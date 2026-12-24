@@ -290,6 +290,7 @@ private let samantha = store["samantha"]!, jarvis = store["jarvis"]!, alfred = s
         "Close the window", "Select the second paragraph", "Move the meeting to the afternoon", "Click that one", "Click that", "Click it", "Click this button", "Press this", "Select this one", "Click on a link",
         "Click any button", "Press the last one", "Zoom in on the map", "Zoom in on the photo a bit", "Zoom to 150%", "Zoom in thirty times", "Zoom", "Normal size", "Zoom the map in",
         "Open Zoom and join the meeting", "Make the text bigger", "Make it bigger", "Reset", "Zoom in and find the total",
+        "Put your pill at the bottom right", "Move the photo of the beach to the left", "Put the second picture from the top on the right",
     ])
     func everythingElseGoesToTheAI(text: String) { #expect(InstantCommand.parse(text)?.resolved(after: nil) == nil) }
 
