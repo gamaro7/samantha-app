@@ -38,7 +38,10 @@ final class CoverKeeper {
 
     func raise(_ look: Cover.Look?, accent: String) throws {
         try mac.mayLock()
-        if isDeviceInCharge { stopLocking() } else if locking != nil { throw Cover.Failure.locking }
+        if isDeviceInCharge {
+            stopLocking()
+            cover.problem = nil
+        } else if locking != nil { throw Cover.Failure.locking }
         let wasUp = isUp
         if !wasUp { try cover.raise(look, accent: accent) } else if look != nil, !hidesScreens { cover.wear(look, accent: accent) }
         guard mac.hold(true) else {

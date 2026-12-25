@@ -231,6 +231,22 @@ private let up = ["up", "held"], lockedThenDown = up + ["locked", "let go", "dow
         try mac.keeper.raise(.animation, accent: "")
         #expect(await mac.stays(mac.log) && mac.keeper.isUp)
     }
+
+    @Test func aDeviceThatTakesOverClearsTheLockProblemAndTheNextIsToldAgain() async throws {
+        let mac = try covered(), problem = ScreenLock.Failure.refused.explained
+        mac.refusals = .max
+        mac.keeper.lock()
+        while mac.cover.problem == nil { try await Task.sleep(for: .milliseconds(1)) }
+        mac.keeper.isDeviceInCharge = true
+        try mac.keeper.raise(.animation, accent: "")
+        #expect(await mac.stays(mac.log) && mac.cover.problem == nil && mac.told == [problem])
+        mac.keeper.isDeviceInCharge = false
+        mac.keeper.lock()
+        while mac.cover.problem == nil { try await Task.sleep(for: .milliseconds(1)) }
+        #expect(mac.told == [problem, problem])
+        mac.refusals = 0
+        #expect(await mac.becomes { !$0.keeper.isUp })
+    }
 }
 
 final class PaperDefaults: UserDefaults {
