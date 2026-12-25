@@ -46,7 +46,7 @@ final class RemoteService {
 
     @ObservationIgnored private var visits: Visits?
     @ObservationIgnored private var mirror = PhoneMirror()
-    @ObservationIgnored private var helper: Process?
+    @ObservationIgnored var helper: Process?
     @ObservationIgnored private var input: FileHandle?
     @ObservationIgnored private let sending = DispatchQueue(label: "samantha.remote.sending")
     @ObservationIgnored private var ticker: Task<Void, Never>?

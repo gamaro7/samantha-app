@@ -307,6 +307,18 @@ final class PaperDefaults: UserDefaults {
         #expect(await model.quit() && !model.needsTimeToQuit)
     }
 
+    @Test func remoteStaysOnWhileTheMacWontLock() async throws {
+        let (model, mac) = try visited(), helper = Process()
+        (helper.executableURL, helper.arguments) = (URL(filePath: "/bin/sleep"), ["60"])
+        try helper.run()
+        defer { helper.terminate() }
+        model.remote.helper = helper
+        mac.refusals = 1
+        #expect(await model.quit() == false && model.remote.isRunning)
+        #expect(await mac.becomes { $0.isLocked })
+        #expect(await model.quit() && !model.remote.isRunning)
+    }
+
     @Test func anUpdateWaitsUntilTheCoverIsGone() async throws {
         let (model, mac) = try model()
         #expect(model.isFree)

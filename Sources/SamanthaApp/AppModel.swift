@@ -862,8 +862,9 @@ package final class AppModel {
 
     func quit() async -> Bool {
         await face?.quit()
+        guard await cover.leave() else { return false }
         await leaveRemote()
-        return await cover.leave()
+        return true
     }
 
     package func recheckLock() {
