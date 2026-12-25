@@ -28,6 +28,7 @@ public struct ActionContext: Equatable, Sendable {
     public var said: String
     public var app: String
     public var window = ""
+    public var address: URL?
     var site: String?
     public var recipients: [String] = []
     public var isOwn = false

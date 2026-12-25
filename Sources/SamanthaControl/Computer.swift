@@ -29,9 +29,11 @@ public actor Computer: Hands {
 
         func name(or fallback: String) -> String { context.target.flatMap { $0.label.isEmpty ? nil : "“\($0.label)”" } ?? fallback }
 
-        func isSame(as other: Aim) -> Bool {
+        func isSame(as other: Aim, for risk: Risk? = nil) -> Bool {
+            let followsTheCursor = element == nil || risk == .send || risk?.needsHand == true
             func close(_ context: ActionContext) -> ActionContext {
                 var context = context
+                if !followsTheCursor { context.focus = nil }
                 for part in [\ActionContext.target, \.focus, \.destination, \.defaultButton] {
                     guard var target = context[keyPath: part] else { continue }
                     (target.nearby, target.further, target.isCut) = ("", "", false)
@@ -39,11 +41,26 @@ public actor Computer: Hands {
                     if target.role == "slider" { target.value = nil }
                     context[keyPath: part] = target
                 }
-                context.window = ""
+                (context.window, context.address) = ("", nil)
                 return context
             }
             return app.pid == other.app.pid && window == other.window && action == other.action && element == other.element && selection == other.selection
                 && close(context) == close(other.context)
+        }
+    }
+
+    struct KeptYes: Sendable {
+        private let asked: Aim, risk: Risk, request: UUID
+
+        init?(to asked: Aim, _ risk: Risk, _ request: UUID) {
+            guard !risk.needsHand, risk != .command else { return nil }
+            (self.asked, self.risk, self.request) = (asked, risk, request)
+        }
+
+        func covers(_ aim: Aim, _ risk: Risk, _ request: UUID) -> Bool {
+            var same = aim
+            if aim.element != nil, aim.action.isOnlyRenumbered(from: asked.action) { same.action = asked.action }
+            return request == self.request && risk == self.risk && aim.context.address == asked.context.address && same.isSame(as: asked, for: risk)
         }
     }
 
@@ -61,6 +78,7 @@ public actor Computer: Hands {
     private var given: [Int: AXElement] = [:]
     private var sent: (request: UUID, conversations: Set<String>)?
     private var copied: UUID?
+    private var keptYes: KeptYes?
     private var went: Typing?
     var unseen: Typing?
     private var picture: ScreenMap?
@@ -380,6 +398,9 @@ public actor Computer: Hands {
                     if let text = try await carryOut(aim, request) { return .text(text) }
                 case .refuse(let why): return .problem("I can't do that: \(why).")
                 case .ask(let risk):
+                    let isAllowed = keptYes?.covers(aim, risk, request.words.id) == true
+                    keptYes = nil
+                    if isAllowed { return await goOn(aim, risk, rest, request, isKept: true) }
                     if risk == .erase { noteSelection(pressing: &aim) }
                     await tellWhere(aim, request, asks: true)
                     let (asked, rest) = (aim, rest)
@@ -415,18 +436,20 @@ public actor Computer: Hands {
         return "\(app.name) isn’t responding."
     }
 
-    private func goOn(_ asked: Aim, _ risk: Risk, _ rest: ArraySlice<Action>, _ request: Request) async -> ActionOutcome {
+    private func goOn(_ asked: Aim, _ risk: Risk, _ rest: ArraySlice<Action>, _ request: Request, isKept: Bool = false) async -> ActionOutcome {
+        func leave() -> ActionOutcome {
+            keptYes = isKept ? nil : KeptYes(to: asked, risk, request.words.id)
+            return .problem("The screen changed while I was asking, so I left it.")
+        }
         do {
             var aim = try await aim(asked.action, request, at: asked.point)
             if risk == .erase { noteSelection(pressing: &aim) }
             if asked.context.recipients != aim.context.recipients { aim.context.recipients = recipients(aim) }
             aim.context.sentBefore = isSentBefore(aim.context, request)
             aim.context.hasCopied = copied == request.words.id
-            guard aim.isSame(as: asked), [.allow, .ask(risk)].contains(gate.decide(aim.action, aim.context)) else {
-                return .problem("The screen changed while I was asking, so I left it.")
-            }
+            guard aim.isSame(as: asked, for: risk), [.allow, .ask(risk)].contains(gate.decide(aim.action, aim.context)) else { return leave() }
             if let text = try await carryOut(aim, request) { return .text(text) }
-        } catch is CancellationError { return .done } catch { return await failed(error, asked.action) }
+        } catch is CancellationError { return .done } catch let problem as Problem where problem == .moved { return leave() } catch { return await failed(error, asked.action) }
         return await run(rest, request)
     }
 

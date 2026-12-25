@@ -28,7 +28,7 @@ extension ActionContext {
     public init(_ origin: Origin, said: String, app: String, isBrowser: Bool, window: String, page: URL?, tree: ScreenTree) {
         let host = (tree.page ?? page).flatMap { Website.isOnTheWeb($0) ? $0.host()?.lowercased() : nil }
         self.init(origin, said: said, app: app, site: isBrowser ? host ?? "" : nil)
-        self.window = window
+        (self.window, address) = (window, tree.page ?? page)
         recipients = tree.addressees
         if recipients.isEmpty { recipients = Conversation.people(app: app, window: window) }
         if recipients.isEmpty, let assistant = (site.map { Website.names(of: $0).flatMap(\.self) } ?? [app]).first(where: Assistant.isApp) {

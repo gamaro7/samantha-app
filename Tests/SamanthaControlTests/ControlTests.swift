@@ -646,6 +646,57 @@ extension Slider.Landing {
         #expect(!aim(page: "BTCUSD 44,431.02 ▲ +0.1%", nearby: "44,431.02", label: "Gmail").isSame(as: asked))
     }
 
+    private static let writer = App(pid: 1, name: "TextEdit", bundle: "com.apple.TextEdit", isBrowser: false, engine: nil)
+    private static let saveButton = AXElement(AXUIElementCreateApplication(1)), otherButton = AXElement(AXUIElementCreateApplication(2))
+
+    private static func press(_ control: Int = 7, on element: AXElement = saveButton, _ change: (inout ActionContext) -> Void = { _ in }) -> Computer.Aim {
+        var context = ActionContext(.ai, said: "save it and close it", app: writer.name)
+        context.target = .init("button", "Save", isWeb: false)
+        context.focus = .init("text area", "Letter", isWeb: false)
+        context.focus?.value = "Dear Amy"
+        change(&context)
+        return Computer.Aim(action: .press(control: control), app: writer, context: context, element: element)
+    }
+
+    @Test func aYesStandsWhileTheCursorMoves() {
+        let asked = Self.press()
+        #expect(Self.press { $0.focus = nil }.isSame(as: asked, for: .unclear) && Self.press { $0.focus?.label = "Title" }.isSame(as: asked, for: nil))
+        let rewritten = Self.press { $0.focus?.value = "Dear Bo" }, renamed = Self.press { $0.target?.label = "Delete" }
+        for risk in [Risk.send, .pay, .erase, .password] { #expect(!rewritten.isSame(as: asked, for: risk), "\(risk)") }
+        #expect(!renamed.isSame(as: asked, for: .unclear))
+        func key(_ box: String) -> Computer.Aim {
+            var context = ActionContext(.ai, said: "press return", app: Self.writer.name)
+            context.focus = .init("text field", box, isWeb: false)
+            return Computer.Aim(action: .key(KeyCombo([], "return")), app: Self.writer, context: context)
+        }
+        #expect(!key("Search").isSame(as: key("Name"), for: .unclear), "A key goes where the cursor is")
+    }
+
+    @Test func aYesThatDidNothingStandsForTheSameStepOnly() {
+        let request = UUID(), page = URL(string: "https://mail.example/1")
+        func message(_ text: String = "See you at six", to people: [String] = ["Amy"], at address: URL? = page) -> Computer.Aim {
+            Self.press {
+                ($0.recipients, $0.address) = (people, address)
+                $0.focus?.value = text
+            }
+        }
+        let kept = Computer.KeptYes(to: message(), .send, request)
+        #expect(kept?.covers(message(), .send, request) == true)
+        #expect(kept?.covers(message("See you at seven"), .send, request) == false && kept?.covers(message(to: ["Bo"]), .send, request) == false)
+        #expect(kept?.covers(message(to: ["Amy", "Bo"]), .send, request) == false && kept?.covers(message(to: []), .send, request) == false)
+        #expect(kept?.covers(message(at: URL(string: "https://mail.example/2")), .send, request) == false, "Another page")
+        #expect(kept?.covers(message(), .send, UUID()) == false, "Another request")
+        #expect(kept?.covers(message(), .unclear, request) == false)
+
+        let pressing = Computer.KeptYes(to: Self.press(), .unclear, request), renamed = Self.press { $0.target?.label = "Delete" }
+        #expect(pressing?.covers(Self.press(9), .unclear, request) == true, "The same control under a new number")
+        #expect(pressing?.covers(Self.press(on: Self.otherButton), .unclear, request) == false, "Another control under the same number")
+        #expect(pressing?.covers(renamed, .unclear, request) == false)
+        #expect(pressing?.covers(Self.press { $0.said = "close it without saving" }, .unclear, request) == false, "The user said more since")
+        #expect(pressing?.covers(Self.press { $0.app = "Pages" }, .unclear, request) == false)
+        for risk in [Risk.pay, .erase, .password, .command] { #expect(Computer.KeptYes(to: Self.press(), risk, request) == nil, "\(risk) is asked about every time") }
+    }
+
     @Test func aYesDoesNotCoverAMessageThatChangedSince() {
         let app = App(pid: 1, name: "Brave Browser", bundle: "com.brave.Browser", isBrowser: true, engine: .chromium)
         func aim(_ message: String, to person: String = "Lena") -> Computer.Aim {

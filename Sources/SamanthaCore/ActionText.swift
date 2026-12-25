@@ -59,6 +59,11 @@ extension Action {
         }
     }
 
+    public func isOnlyRenumbered(from other: Action) -> Bool {
+        guard let control, let was = other.control else { return false }
+        return line.replacing("#\(control)", with: "#", maxReplacements: 1) == other.line.replacing("#\(was)", with: "#", maxReplacements: 1)
+    }
+
     public var glide: Glide? { if case .glide(_, let glide) = self { glide } else { nil } }
 
     public var isSpoken: Bool {
