@@ -91,12 +91,12 @@ whenSeen($('.saids .screen'),async el=>{const hills=el.querySelector('.hills');
   await wait(scrolls?1500:650);chip.classList.remove('on')}});
 
 const choices=$('.choices .body'),MODEL='qwen3.5:27b';
-const pane=(mac,inUse)=>g(mac,r('Claude','Key saved on this Mac',inUse?btn('Use'):two(val('In use'),btn('⋯'))),r('DeepSeek','Not connected',btn('Add key')),r('OpenAI','Not connected',btn('Add key')));
+const pane=mac=>g(mac,...['Claude','DeepSeek','OpenAI'].map(cloud=>r(cloud,'Not connected',btn('Add key'))));
 const ready=()=>pane(r('On this Mac','Ollama, LM Studio or llama.cpp',btn('Set up')));
 const room=()=>{choices.style.minHeight='';choices.innerHTML=pane(onThisMac(MODEL,true));choices.style.minHeight=choices.offsetHeight+'px';choices.innerHTML=ready()};
 addEventListener('resize',room);room();
 whenSeen(choices,async el=>{await wait(900);await press(el.querySelector('.group>div:first-child .b'));
  el.innerHTML=pane(onThisMac(MODEL));await wait(1600);await press(el.querySelector('.local .b.go'));
  el.innerHTML=pane(onThisMac(MODEL,true));await wait(2200);
- el.innerHTML=pane(r('On this Mac',MODEL,two(val('In use'),btn('⋯'))),true);await wait(3800);el.innerHTML=ready()});
+ el.innerHTML=pane(r('On this Mac',MODEL,two(val('In use'),btn('⋯'))));await wait(3800);el.innerHTML=ready()});
 }

@@ -61,6 +61,10 @@ Nothing goes to an AI cloud, and there's no AI bill. For a bigger model, add you
   <img src="docs/images/own-ai-at-home.webp" width="100%" alt="Your devices, a phone, a tablet and another computer, reach your Mac at home through Remote, a direct and encrypted link. On the Mac, Samantha hears you, talks back, thinks with your model there, through Ollama, LM Studio or llama.cpp, and works in your apps.">
 </p>
 
+1. Connect a [model on your Mac](#ai).
+2. Turn on [Remote](#remote) and pair your devices.
+3. In Settings, **General**, turn on **Open at login** and leave **Keep this Mac awake** on. After a restart, log in at the Mac first.
+
 ## How she sees your Mac
 
 Mac apps tell macOS what is in their windows: each button, field and link, with its name and place. This list is the accessibility tree, the one screen readers use. She reads it, and takes a picture of the screen. Your AI picks a control by its number, and she presses that very one. What an app leaves out of the list, like a drawing, she clicks in the picture.
@@ -125,7 +129,7 @@ Settings, **Privacy** shows a short version of this list.
 - **Voice and typing.** Say “Hey Samantha” or press ⌃⌥ Space. Interrupt her any time.
 - **Characters.** Samantha, Jarvis and Alfred, or your own.
 - **Safety.** Deleting, paying and other risky steps wait for your yes.
-- **Local or cloud AI.** A model on your Mac, or Claude, DeepSeek or OpenAI.
+- **Local or cloud AI.** A model on your Mac, or your own key for Claude, DeepSeek or OpenAI.
 - **Instant commands.** “Scroll down”, “open Safari” or “new tab”, at once and without the AI.
 - **Scrolling as you read.** “Scroll down slowly”, then “faster”, “slower”, “stop” or “continue”.
 - **Memory.** Past conversations, your history, and how you like things done.
@@ -378,7 +382,7 @@ Fast suits most requests. After two failed steps in a task, she uses Smart for t
 
 **A model on your Mac**
 
-1. Start Ollama, LM Studio or llama.cpp's server with a model that reads pictures and uses tools, and a context length of at least 32,768 tokens.
+1. Start Ollama, LM Studio or llama.cpp's server with a model that reads pictures and uses tools, and a context length of at least 32,768 tokens. Longer tasks go best from about 20B parameters. Smaller models are quick for chat and simple steps.
 2. In Settings, **AI**, choose **Set up** next to **On this Mac**. The address starts as Ollama's, `http://localhost:11434/v1`. LM Studio's is usually `http://localhost:1234/v1`, and llama.cpp's `http://localhost:8080/v1`.
 3. Pick a model and choose **Connect**.
 
@@ -387,7 +391,6 @@ Fast suits most requests. After two failed steps in a task, she uses Smart for t
 
 - **The test.** **Connect** saves a model only if it can type a code word from a screenshot into a search field. This can take a few minutes with a large one. Otherwise she says why.
 - **Speed.** It costs nothing per use, but takes memory and starts slower: the first request can take half a minute.
-- **Size.** Longer tasks go best from about 20B parameters. Smaller models are quick for chat and simple steps.
 - **Limits.** Each request keeps the newest part of the conversation that fits. A request that is too long, such as a long page, keeps its start and end.
 - **Ollama's cloud models,** whose names end in `cloud`, need you signed in to Ollama, and what she sends then goes to its cloud.
 
