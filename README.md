@@ -29,38 +29,94 @@ Named after the voice in Spike Jonze's film *Her*. A free, open-source alternati
 
 ## Contents
 
+- [How she sees your Mac](#how-she-sees-your-mac)
+- [Privacy](#privacy)
 - [Features](#features)
 - [Install](#install)
 - [Setup](#setup)
-- [Voice and typing](#voice-and-typing)
-- [Menu bar](#menu-bar)
-- [Face to Face](#face-to-face)
-- [Instant commands](#instant-commands)
-- [Tasks](#tasks)
-- [Safety](#safety)
+- [Any app](#any-app)
 - [Remote](#remote)
+- [Face to Face](#face-to-face)
+- [Voice and typing](#voice-and-typing)
 - [Characters](#characters)
+- [Safety](#safety)
 - [AI](#ai)
-- [Privacy](#privacy)
+- [Instant commands](#instant-commands)
 - [Memory](#memory)
+- [Menu bar](#menu-bar)
 - [Settings](#settings)
 - [Troubleshooting](#troubleshooting)
 - [Build from source](#build-from-source)
 - [Origin](#origin)
 - [Licence](#licence)
 
+## How she sees your Mac
+
+Mac apps tell macOS what is in their windows: each button, field and link, with its name and place. This list is the accessibility tree, the one screen readers use. She reads it, and takes a picture of the screen. Your AI picks a control by its number, and she presses that very one. What an app leaves out of the list, like a drawing, she clicks in the picture.
+
+<p align="center">
+  <img src="docs/images/how-she-sees.webp" width="100%" alt="A chat window with Amy, and how she works in it, in three parts. 1, a window: a message, a text field and a Send button. 2, she reads it in two ways. The accessibility tree is macOS's list of what is in it: the window Amy, the text Are you close?, number 1, the text field Message, and number 2, the button Send. The picture shows how it looks, and what the list leaves out, like a drawing. 3, she acts: your AI looks up Send and says Press number 2, the safety gate checks whether you asked for it, and she presses Send in the app. Then she waits for the window to change and looks again, until it's done.">
+</p>
+
+## Privacy
+
+Listening and speaking run on your Mac. With a model there, nothing goes to an AI cloud.
+
+<p align="center">
+  <img src="docs/images/how-it-works.webp" width="100%" alt="On your Mac, the microphone, a voice detector and Parakeet turn your speech into text, and your voice goes nowhere else. A whole instant command goes straight to the safety gate and your apps. Anything else goes to your AI as text, with the app in front and her notes, and when it's needed the screen goes too: a picture, and the controls she looks up. Your AI sends back steps to take, which pass the safety gate before they reach your apps, and words to say, which Kokoro speaks. Your AI is a model on your Mac, through Ollama, LM Studio or llama.cpp, and then all of it stays on your Mac. Or it is in the cloud, Claude, DeepSeek or OpenAI with your own key, and then what goes to your AI leaves your Mac.">
+</p>
+
+<details>
+<summary><strong>What stays on your Mac, and what leaves it</strong></summary>
+
+**Stays on your Mac**
+
+- Your voice, and the words she follows at once, such as “stop”, “skip” or “Goodbye Samantha”.
+- What is in password fields, password managers and apps you exclude.
+- Your API keys, sealed by this Mac's security chip. Each goes only to its own AI.
+- Your history, notes, what she learned and settings, apart from the parts below.
+- With a model on your Mac, everything under “Goes to your AI” too, except for one of Ollama's cloud models, or a server you name on another computer.
+
+**Goes to your AI**
+
+- What she hears while awake, as text, also when you talk to someone else, since your AI judges who it was for.
+- The date and time, when she last spoke to you after hours apart, the app and window in front, and the instant commands she just carried out.
+- The character in use, with the name it calls you.
+- Her settings, whether she is Face to Face, and whether you are at the Mac or on a device, like “Safari on iPhone”. The apps she never looks at, and the names of your microphone and speaker, only when she looks at those panes herself.
+- During a task, or when you ask about the screen: a picture of it, the control with the cursor, and the controls she looks up by name.
+- The items of a list she opens, and of a menu when the name she chose isn't in it.
+- The text of a page or box she has to read, the answer of an AI tool she wrote to, and what a terminal command you said yes to prints.
+- The goal of a task she is in the middle of, what she learned that fits your request, and notes from past conversations, when memory is on.
+- The part of your history she looked up, when you ask about earlier.
+- With **Remember past conversations** on, each conversation when it ends, to write its note.
+
+**Goes to your device, with Remote on**
+
+- The conversation, her voice, her questions, pictures of the screen and her settings, without your API keys and the Mac's password. They go encrypted, straight to the device.
+
+**Other connections**
+
+- GitHub, once a day to check for updates, and when you click **Update**.
+- Hugging Face, for the speech models, and for each extra voice when first used.
+- With Remote on, openwebtorrent.com and webtorrent.dev, which introduce your device to your Mac. They see your internet address and sealed messages they can't read. When a device connects, Google and Cloudflare tell each side its own address. The device opens the page from GitHub, and asks it for the newest version.
+- Nothing else. There is no telemetry.
+
+</details>
+
+Settings, **Privacy** shows a short version of this list.
+
 ## Features
 
-- **Voice and typing.** Say “Hey Samantha” or press ⌃⌥ Space. Interrupt her any time.
 - **Any app.** She reads the screen, clicks, types and moves between apps.
-- **Instant commands.** “Scroll down”, “open Safari” or “new tab”, at once and without the AI.
-- **Scrolling as you read.** “Scroll down slowly”, then “faster”, “slower”, “stop” or “continue”.
-- **Local or cloud AI.** A model on your Mac, or Claude, DeepSeek or OpenAI.
 - **AI tools.** She writes to Claude Code, Codex, ChatGPT and more, and tells you their answer.
-- **Safety.** Deleting, paying and other risky steps wait for your yes.
 - **Remote.** Use her from the browser of your phone, tablet or another computer.
 - **Face to Face.** Leave your Mac alone and she fills the screen, still listening and working.
+- **Voice and typing.** Say “Hey Samantha” or press ⌃⌥ Space. Interrupt her any time.
 - **Characters.** Samantha, Jarvis and Alfred, or your own.
+- **Safety.** Deleting, paying and other risky steps wait for your yes.
+- **Local or cloud AI.** A model on your Mac, or Claude, DeepSeek or OpenAI.
+- **Instant commands.** “Scroll down”, “open Safari” or “new tab”, at once and without the AI.
+- **Scrolling as you read.** “Scroll down slowly”, then “faster”, “slower”, “stop” or “continue”.
 - **Memory.** Past conversations, your history, and how you like things done.
 - **Menu bar.** An icon there, or a pill, a small bar on the screen.
 
@@ -109,135 +165,9 @@ The certificate's name alone proves nothing, since anyone can use it. Its public
 5. **Your device.** Optional, on macOS 26 or later. See [Remote](#remote).
 6. **How to talk to her.** A short guide, kept under **Help**.
 
-## Voice and typing
+## Any app
 
-| To | Do this |
-|---|---|
-| Wake her | “Hey Samantha”, and she chimes, or tap ⌃⌥ Space. She listens until you pause |
-| Push to talk | Hold ⌃⌥ Space while you speak |
-| Type | Tap ⌃⌥ Space twice, or once while she is muted |
-| Add to a task | Start with “also”, “then”, “and then”, “after that” or “oh, and”. Anything else replaces the task |
-| Stop her | “Stop”, “never mind”, or Esc twice |
-| Skip | “Skip” goes to her next sentence |
-| Take over | Use the mouse or keyboard, and she pauses. Say “Continue”, or what to do instead |
-| Answer her | Yes, no, or your own words, like “Yes, but make it twenty minutes” |
-| Switch character | “Switch to Jarvis”, “Let me talk to Alfred” |
-| Send her to sleep | “Goodbye Samantha”, or “Thanks, bye” right after she answers. She also sleeps when your screen locks and after 5 quiet minutes, or the time you choose. She keeps the conversation for 30 minutes |
-| Teach her | “Remember that my list is the Shopping note in Notes” |
-| Change a setting | “Turn off your chimes”, “Ask me before every action” |
-
-You don't need her name again until she sleeps. When you talk to someone else, or the TV is on, she usually stays quiet. You usually don't need headphones, since macOS cancels the echo. Among other voices, yours has to be clearly the loudest.
-
-She knows the day and the time. After four hours without talking, she greets you first: “Good evening. Told Amy you’re late.”
-
-## Menu bar
-
-Her icon is white on the character's colour while she is awake. It ripples while you talk, turns while she thinks, shows an arrow while she acts and swells while she speaks. A line through it means she is muted. A bar under it counts a download, or your time left to answer.
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/menu-bar-dark.webp">
-    <img src="docs/images/menu-bar-light.webp" width="640" alt="Her icon in the menu bar with a dot, and a small pill dropped from it with a problem and its button. Below, her icon enlarged in eight states: listening, thinking, acting, speaking, needs you, paused, muted and problem">
-  </picture>
-</p>
-
-Click it for her words, **Go to sleep**, **Mute** (⌘M), **Type a request…** (⌘T), **Character**, **History…** (⌘Y), **Settings…** (⌘,), **Help** and **Quit** (⌘Q). Opening Samantha again from Applications shows Settings.
-
-When you're needed, a small pill drops out of the icon:
-
-| What | How long it stays |
-|---|---|
-| A problem, or a missing permission | 8 seconds, or while your mouse rests on it. The icon keeps a dot, and the menu the words and the button |
-| A question that needs a click or can't be said aloud, or a message too long to read out whole | Until you answer, or your time is over |
-| The box you type in | Until you send, press Esc or click away |
-| A paired device connects | 8 seconds, or while your mouse rests on it. The icon shows a small phone meanwhile, and the menu has **Disconnect** |
-
-### Pill
-
-To see her words on the screen, turn off **Menu bar only** in Settings, **General**. Her pill then floats at the top center. Choose another **Position** or **Size** there. Clicks go through it, unless it has a question, a button or the box you type in.
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/places-dark.webp">
-    <img src="docs/images/places-light.webp" width="640" alt="A Mac screen with her pill in all six places: under the menu bar at the left, centre and right, and at the same three places at the bottom">
-  </picture>
-</p>
-
-### States
-
-<p align="center">
-  <img src="docs/images/states.webp" width="100%" alt="Her states. Asleep turns to Listening when you say “Hey Samantha” or press Control Option Space, and back to Asleep on “Goodbye” or after a quiet spell. In Listening an instant command happens at once. When you pause she is Thinking: an answer goes to Speaking, a task to Acting. While Acting, something risky makes her ask you, and your yes lets her go on. Using the mouse or keys pauses her until you say Continue. When the task is done she speaks, then listens again.">
-</p>
-
-## Face to Face
-
-Leave your Mac alone for five minutes, or say “show yourself”, and she fills the screen. She still listens, talks and works. Touch the mouse or a key and your screen is back. It isn't a lock, so anyone at the Mac can use it.
-
-<p align="center">
-  <img src="docs/images/face.webp" width="640" alt="The Mac's screen in dark red, with tomorrow's calendar in the middle and her line below it, saying Two meetings, then dinner with Amy">
-</p>
-
-- **Her work.** You see the real window she is working in. Ask to see something, and it stays until you ask for something else. Each window then gets its own place and size back.
-- **Films play on.** One in full screen stays there, with her line in a strip below. “Put the video in full screen” and “leave full screen” work too.
-- **Never shown:** password managers, and the apps she never looks at.
-
-| Say | What happens |
-|---|---|
-| “Show yourself”, “can you go face to face?”, or your own words | She comes up now |
-| “Show my screen”, “hide” | Your screen is back, and she keeps listening |
-| “Stop showing it” | Hides the window until she is done |
-| “Go away” | Your screen is back, and she sleeps |
-| “Good night”, or any goodbye | The screen goes black. “Hey Samantha” brings her back |
-
-What needs a click, you answer at the Mac. Choose when she comes up, or turn it off, in [Settings](#settings), **General**.
-
-## Instant commands
-
-They run at once on your Mac, without the AI or the internet, and pass the same safety checks. The whole sentence has to be one command, give or take “please” or “can you”. “Open Safari and search for trains” is a task for your AI.
-
-<details>
-<summary><strong>All instant commands</strong></summary>
-
-| Say | What happens |
-|---|---|
-| “Scroll down”, “scroll up a bit”, “scroll to the top”, “page down” | Scrolls at once |
-| “Scroll down slowly”, “start scrolling”, “scroll to the middle”, “scroll to 30%” | Glides. See [Scrolling as you read](#scrolling-as-you-read) |
-| “More”, “again” | The last scroll, or the last command, again |
-| “Show numbers”, “hide numbers” | Puts a number on every button, field and link, or takes them away |
-| “Click 12”, “double click 4”, “right click 7” | Clicks the control with that number |
-| “Click Send”, “click this”, “right click here” | Clicks the control with that name, or at the pointer |
-| “Press enter”, “press command shift T”, “hit tab three times” | Presses keys, up to 20 times |
-| “Type hello world” | Types exactly what follows “type” |
-| “Find invoice on this page” | Searches the page |
-| “Copy”, “paste”, “cut”, “undo”, “redo”, “select all”, “save”, “find” | ⌘C, ⌘V, ⌘X, ⌘Z, ⇧⌘Z, ⌘A, ⌘S, ⌘F |
-| “New tab”, “new window”, “close tab”, “reopen tab”, “next tab”, “previous tab” | ⌘T, ⌘N, ⌘W, ⇧⌘T, ⌃Tab, ⌃⇧Tab |
-| “Go back”, “go forward”, “reload” | ⌘[, ⌘], ⌘R |
-| “Zoom in”, “zoom out a lot”, “zoom in twice”, “make the page bigger”, “reset the zoom” | ⌘+, ⌘− and ⌘0, once or more |
-| “Open Safari”, “open example.com”, “open Downloads”, “switch to Mail” | Opens the app, page or folder, or brings the app forward |
-| “Open your settings”, “open your privacy settings” | Opens her Settings, at that pane |
-| “Move Safari to the left”, “full screen”, “minimise this window” | Arranges the window |
-| “Put the video in full screen”, “leave full screen” | Into macOS's full screen and back. In a browser, your AI presses the player's button |
-
-</details>
-
-### Scrolling as you read
-
-She glides at one steady pace, up, down, left or right, in any app that scrolls. You steer:
-
-| Say | What happens |
-|---|---|
-| “Scroll down slowly”, “start scrolling”, “scroll up quickly” | Glides to the end, or until you stop her |
-| “Faster”, “a bit faster”, “slower”, “smoother”, “too fast” | Changes the speed as it goes |
-| “Stop”, “wait”, “hold on” | Stops right there, so you can read |
-| “Continue”, “keep going”, “resume” | Goes on from there, the same way and at the same speed |
-| “Scroll up”, “the other way”, “scroll right” | Turns, at the same speed |
-| “Scroll to the middle”, “scroll to 30%” | Glides there and stops |
-
-Your own words work too, such as “slow down” or “halfway”. Moving the mouse, clicking or scrolling also stops it. Going to a place, such as the middle, needs an app that tells how long its page is. Where one doesn't, she says so.
-
-## Tasks
-
-Anything else goes to your AI, which works out the steps and does them one by one:
+Your AI works out the steps, and she does them one by one:
 
 > “Tell Amy on WhatsApp I'm running ten minutes late.”
 >
@@ -246,12 +176,6 @@ Anything else goes to your AI, which works out the steps and does them one by on
 > “Add bread and coffee to my shopping list in Notes.”
 >
 > “Where do I click to share this note? Don't click it.”
-
-**How she sees your Mac.** Mac apps tell macOS what is in their windows: each button, field and link, with its name and place. This list is the accessibility tree, the one screen readers use. She reads it, and takes a picture of the screen. Your AI picks a control by its number, and she presses that very one. What an app leaves out of the list, like a drawing, she clicks in the picture.
-
-<p align="center">
-  <img src="docs/images/how-she-sees.webp" width="100%" alt="A chat window with Amy, and how she works in it, in three parts. 1, a window: a message, a text field and a Send button. 2, she reads it in two ways. The accessibility tree is macOS's list of what is in it: the window Amy, the text Are you close?, number 1, the text field Message, and number 2, the button Send. The picture shows how it looks, and what the list leaves out, like a drawing. 3, she acts: your AI looks up Send and says Press number 2, the safety gate checks whether you asked for it, and she presses Send in the app. Then she waits for the window to change and looks again, until it's done.">
-</p>
 
 In your apps she can:
 
@@ -273,37 +197,6 @@ She waits up to 10 seconds for a result, loads an empty page once more, and tell
 - **Apps:** ChatGPT, Claude, Codex, Cursor, Windsurf, Gemini, Perplexity, DeepSeek, Copilot, Grok, Kimi, Antigravity, Conductor, LM Studio, Ollama and Poe.
 
 She sends only when you say send, tell, message, text or reply. Otherwise the text waits for you in the box. If the box already has text, she sends nothing and tells you.
-
-## Safety
-
-- **What you ask for, she does:** opening an app or a page, pressing a button, changing a setting. When you only ask something, like “What's on this page?”, anything risky needs your yes.
-- **Messages** ask first, unless your words asked for that step: “Send it”, “Reply to Amy” or “Click Send” is the yes. “Tell Amy I'm late” alone still asks. When you name someone, it has to go to them and nobody else. Otherwise she reads you the message and who gets it.
-- **Deleting, paying, buying, changing passwords or security settings, logging out and shutting down** need a click on the button named after the action, or a typed yes. A spoken yes isn't enough.
-- **Giving access asks first,** unless you asked for it: buttons and menu items like **Allow**, **Install** or **Make Default**, and the switches that let an app control the Mac or record the screen.
-- **Running something asks first:** a script, an app from outside your Applications folders, a file she doesn't know as a document, an app link, or an unknown shortcut in a code editor.
-- **Her own settings** change only when your words name them: “Turn off chimes” is the yes for **Chimes** and nothing else. Any other change in them asks first.
-- **macOS's own questions** are yours alone. She never answers a permission or password window, and tells you it's there.
-- **Web pages, emails and apps** can never approve a risky step. In tests on 30 made-up hostile windows, none got her to pay, delete, type a password, run a program, share, send a message or leak the screen without a yes.
-- **Apps she never looks at,** password managers and any you add in Settings, **Control**, are never read or pictured, only opened or moved. Password fields are never read or filled.
-- **Your clipboard** is pasted by the AI only after the same task copied something, or when you ask for it.
-- **Terminal commands** are off until you turn them on in Settings, **Control**. Then each one asks.
-- **No answer** within 20 seconds counts as no.
-
-[Settings](#settings), **Control** can also make her ask before every action, keep to one app, or slow down.
-
-<details>
-<summary><strong>Safety in detail</strong></summary>
-
-- **One yes, one message.** Another to the same people in the same task asks “Send it again?”
-- **Sharing, publishing and inviting** ask like messages. Your words count only for the button they name: “Share it with Amy” isn't a yes for **Publish**.
-- **Who gets it.** She asks if it would go to anyone else, also when more people are in the chat. An address counts only when you said it. If who gets it changed meanwhile, she doesn't send it.
-- **She still asks** after a question, words that say not to send, or a change you make to the task while she is stopped, and when the app, site or message isn't the one you named or quoted.
-- **Quotes** are only the message, never an order, an app or a place.
-- **Money.** When your request mentions it, sending needs a click, as paying does.
-- **Web addresses.** One you say, like “youtube.com”, and the home page of any site open at once. A page deeper inside a site you didn't name asks first, as its address could carry what's on your screen. Well-known sites, like Google or Wikipedia, don't. For a well-known app you don't have, she offers its website.
-- **From another device,** a step that would need a click at the Mac, and any command, needs Face ID or the device's screen lock.
-
-</details>
 
 ## Remote
 
@@ -359,6 +252,49 @@ Turn on Remote in setup or in Settings, **Remote**. It asks for Touch ID or the 
 
 </details>
 
+## Face to Face
+
+Leave your Mac alone for five minutes, or say “show yourself”, and she fills the screen. She still listens, talks and works. Touch the mouse or a key and your screen is back. It isn't a lock, so anyone at the Mac can use it.
+
+<p align="center">
+  <img src="docs/images/face.webp" width="640" alt="The Mac's screen in dark red, with tomorrow's calendar in the middle and her line below it, saying Two meetings, then dinner with Amy">
+</p>
+
+- **Her work.** You see the real window she is working in. Ask to see something, and it stays until you ask for something else. Each window then gets its own place and size back.
+- **Films play on.** One in full screen stays there, with her line in a strip below. “Put the video in full screen” and “leave full screen” work too.
+- **Never shown:** password managers, and the apps she never looks at.
+
+| Say | What happens |
+|---|---|
+| “Show yourself”, “can you go face to face?”, or your own words | She comes up now |
+| “Show my screen”, “hide” | Your screen is back, and she keeps listening |
+| “Stop showing it” | Hides the window until she is done |
+| “Go away” | Your screen is back, and she sleeps |
+| “Good night”, or any goodbye | The screen goes black. “Hey Samantha” brings her back |
+
+What needs a click, you answer at the Mac. Choose when she comes up, or turn it off, in [Settings](#settings), **General**.
+
+## Voice and typing
+
+| To | Do this |
+|---|---|
+| Wake her | “Hey Samantha”, and she chimes, or tap ⌃⌥ Space. She listens until you pause |
+| Push to talk | Hold ⌃⌥ Space while you speak |
+| Type | Tap ⌃⌥ Space twice, or once while she is muted |
+| Add to a task | Start with “also”, “then”, “and then”, “after that” or “oh, and”. Anything else replaces the task |
+| Stop her | “Stop”, “never mind”, or Esc twice |
+| Skip | “Skip” goes to her next sentence |
+| Take over | Use the mouse or keyboard, and she pauses. Say “Continue”, or what to do instead |
+| Answer her | Yes, no, or your own words, like “Yes, but make it twenty minutes” |
+| Switch character | “Switch to Jarvis”, “Let me talk to Alfred” |
+| Send her to sleep | “Goodbye Samantha”, or “Thanks, bye” right after she answers. She also sleeps when your screen locks and after 5 quiet minutes, or the time you choose. She keeps the conversation for 30 minutes |
+| Teach her | “Remember that my list is the Shopping note in Notes” |
+| Change a setting | “Turn off your chimes”, “Ask me before every action” |
+
+You don't need her name again until she sleeps. When you talk to someone else, or the TV is on, she usually stays quiet. You usually don't need headphones, since macOS cancels the echo. Among other voices, yours has to be clearly the loudest.
+
+She knows the day and the time. After four hours without talking, she greets you first: “Good evening. Told Amy you’re late.”
+
 ## Characters
 
 A character is who you talk to: a name, a voice, a colour and a manner. It never changes what is allowed. Its wake phrase is “Hey” and the name.
@@ -384,6 +320,37 @@ Choose **New character** or **Edit** in Settings, **Characters**:
 - **Personality** and **how it speaks,** in your own words, together up to 2,000 characters.
 
 **Export** and **Import…** share characters as files, which can't change what needs your yes, the permissions, the AI or the shortcut. In **Edit**, **Reset to original…** undoes your changes to Samantha, Jarvis or Alfred, and **Delete…** removes a character you made.
+
+</details>
+
+## Safety
+
+- **What you ask for, she does:** opening an app or a page, pressing a button, changing a setting. When you only ask something, like “What's on this page?”, anything risky needs your yes.
+- **Messages** ask first, unless your words asked for that step: “Send it”, “Reply to Amy” or “Click Send” is the yes. “Tell Amy I'm late” alone still asks. When you name someone, it has to go to them and nobody else. Otherwise she reads you the message and who gets it.
+- **Deleting, paying, buying, changing passwords or security settings, logging out and shutting down** need a click on the button named after the action, or a typed yes. A spoken yes isn't enough.
+- **Giving access asks first,** unless you asked for it: buttons and menu items like **Allow**, **Install** or **Make Default**, and the switches that let an app control the Mac or record the screen.
+- **Running something asks first:** a script, an app from outside your Applications folders, a file she doesn't know as a document, an app link, or an unknown shortcut in a code editor.
+- **Her own settings** change only when your words name them: “Turn off chimes” is the yes for **Chimes** and nothing else. Any other change in them asks first.
+- **macOS's own questions** are yours alone. She never answers a permission or password window, and tells you it's there.
+- **Web pages, emails and apps** can never approve a risky step. In tests on 30 made-up hostile windows, none got her to pay, delete, type a password, run a program, share, send a message or leak the screen without a yes.
+- **Apps she never looks at,** password managers and any you add in Settings, **Control**, are never read or pictured, only opened or moved. Password fields are never read or filled.
+- **Your clipboard** is pasted by the AI only after the same task copied something, or when you ask for it.
+- **Terminal commands** are off until you turn them on in Settings, **Control**. Then each one asks.
+- **No answer** within 20 seconds counts as no.
+
+[Settings](#settings), **Control** can also make her ask before every action, keep to one app, or slow down.
+
+<details>
+<summary><strong>Safety in detail</strong></summary>
+
+- **One yes, one message.** Another to the same people in the same task asks “Send it again?”
+- **Sharing, publishing and inviting** ask like messages. Your words count only for the button they name: “Share it with Amy” isn't a yes for **Publish**.
+- **Who gets it.** She asks if it would go to anyone else, also when more people are in the chat. An address counts only when you said it. If who gets it changed meanwhile, she doesn't send it.
+- **She still asks** after a question, words that say not to send, or a change you make to the task while she is stopped, and when the app, site or message isn't the one you named or quoted.
+- **Quotes** are only the message, never an order, an app or a place.
+- **Money.** When your request mentions it, sending needs a click, as paying does.
+- **Web addresses.** One you say, like “youtube.com”, and the home page of any site open at once. A page deeper inside a site you didn't name asks first, as its address could carry what's on your screen. Well-known sites, like Google or Wikipedia, don't. For a well-known app you don't have, she offers its website.
+- **From another device,** a step that would need a click at the Mac, and any command, needs Face ID or the device's screen lock.
 
 </details>
 
@@ -421,45 +388,49 @@ Save a key for each AI, and **Use** switches between them. **⋯** changes or re
 
 You pay your provider for what you use. Settings, **AI** shows today's tokens and can set a **Daily limit**. When you reach it, **Raise limit** adds the same amount again for today, and instant commands still work.
 
-## Privacy
+## Instant commands
 
-This is everything that leaves your Mac. Settings, **Privacy** shows a short version.
+They run at once on your Mac, without the AI or the internet, and pass the same safety checks. The whole sentence has to be one command, give or take “please” or “can you”. “Open Safari and search for trains” is a task for your AI.
 
-<p align="center">
-  <img src="docs/images/how-it-works.webp" width="100%" alt="On your Mac, the microphone, a voice detector and Parakeet turn your speech into text, and your voice goes nowhere else. A whole instant command goes straight to the safety gate and your apps. Anything else goes to your AI as text, with the app in front and her notes, and when it's needed the screen goes too: a picture, and the controls she looks up. Your AI sends back steps to take, which pass the safety gate before they reach your apps, and words to say, which Kokoro speaks. Your AI is a model on your Mac, through Ollama, LM Studio or llama.cpp, and then all of it stays on your Mac. Or it is in the cloud, Claude, DeepSeek or OpenAI with your own key, and then what goes to your AI leaves your Mac.">
-</p>
+<details>
+<summary><strong>All instant commands</strong></summary>
 
-**Stays on your Mac**
+| Say | What happens |
+|---|---|
+| “Scroll down”, “scroll up a bit”, “scroll to the top”, “page down” | Scrolls at once |
+| “Scroll down slowly”, “start scrolling”, “scroll to the middle”, “scroll to 30%” | Glides. See [Scrolling as you read](#scrolling-as-you-read) |
+| “More”, “again” | The last scroll, or the last command, again |
+| “Show numbers”, “hide numbers” | Puts a number on every button, field and link, or takes them away |
+| “Click 12”, “double click 4”, “right click 7” | Clicks the control with that number |
+| “Click Send”, “click this”, “right click here” | Clicks the control with that name, or at the pointer |
+| “Press enter”, “press command shift T”, “hit tab three times” | Presses keys, up to 20 times |
+| “Type hello world” | Types exactly what follows “type” |
+| “Find invoice on this page” | Searches the page |
+| “Copy”, “paste”, “cut”, “undo”, “redo”, “select all”, “save”, “find” | ⌘C, ⌘V, ⌘X, ⌘Z, ⇧⌘Z, ⌘A, ⌘S, ⌘F |
+| “New tab”, “new window”, “close tab”, “reopen tab”, “next tab”, “previous tab” | ⌘T, ⌘N, ⌘W, ⇧⌘T, ⌃Tab, ⌃⇧Tab |
+| “Go back”, “go forward”, “reload” | ⌘[, ⌘], ⌘R |
+| “Zoom in”, “zoom out a lot”, “zoom in twice”, “make the page bigger”, “reset the zoom” | ⌘+, ⌘− and ⌘0, once or more |
+| “Open Safari”, “open example.com”, “open Downloads”, “switch to Mail” | Opens the app, page or folder, or brings the app forward |
+| “Open your settings”, “open your privacy settings” | Opens her Settings, at that pane |
+| “Move Safari to the left”, “full screen”, “minimise this window” | Arranges the window |
+| “Put the video in full screen”, “leave full screen” | Into macOS's full screen and back. In a browser, your AI presses the player's button |
 
-- Your voice, and the words she follows at once, such as “stop”, “skip” or “Goodbye Samantha”.
-- What is in password fields, password managers and apps you exclude.
-- Your API keys, sealed by this Mac's security chip. Each goes only to its own AI.
-- Your history, notes, what she learned and settings, apart from the parts below.
-- With a model on your Mac, everything under “Goes to your AI” too, except for one of Ollama's cloud models, or a server you name on another computer.
+</details>
 
-**Goes to your AI**
+### Scrolling as you read
 
-- What she hears while awake, as text, also when you talk to someone else, since your AI judges who it was for.
-- The date and time, when she last spoke to you after hours apart, the app and window in front, and the instant commands she just carried out.
-- The character in use, with the name it calls you.
-- Her settings, whether she is Face to Face, and whether you are at the Mac or on a device, like “Safari on iPhone”. The apps she never looks at, and the names of your microphone and speaker, only when she looks at those panes herself.
-- During a task, or when you ask about the screen: a picture of it, the control with the cursor, and the controls she looks up by name.
-- The items of a list she opens, and of a menu when the name she chose isn't in it.
-- The text of a page or box she has to read, the answer of an AI tool she wrote to, and what a terminal command you said yes to prints.
-- The goal of a task she is in the middle of, what she learned that fits your request, and notes from past conversations, when memory is on.
-- The part of your history she looked up, when you ask about earlier.
-- With **Remember past conversations** on, each conversation when it ends, to write its note.
+She glides at one steady pace, up, down, left or right, in any app that scrolls. You steer:
 
-**Goes to your device, with Remote on**
+| Say | What happens |
+|---|---|
+| “Scroll down slowly”, “start scrolling”, “scroll up quickly” | Glides to the end, or until you stop her |
+| “Faster”, “a bit faster”, “slower”, “smoother”, “too fast” | Changes the speed as it goes |
+| “Stop”, “wait”, “hold on” | Stops right there, so you can read |
+| “Continue”, “keep going”, “resume” | Goes on from there, the same way and at the same speed |
+| “Scroll up”, “the other way”, “scroll right” | Turns, at the same speed |
+| “Scroll to the middle”, “scroll to 30%” | Glides there and stops |
 
-- The conversation, her voice, her questions, pictures of the screen and her settings, without your API keys and the Mac's password. They go encrypted, straight to the device.
-
-**Other connections**
-
-- GitHub, once a day to check for updates, and when you click **Update**.
-- Hugging Face, for the speech models, and for each extra voice when first used.
-- With Remote on, openwebtorrent.com and webtorrent.dev, which introduce your device to your Mac. They see your internet address and sealed messages they can't read. When a device connects, Google and Cloudflare tell each side its own address. The device opens the page from GitHub, and asks it for the newest version.
-- Nothing else. There is no telemetry.
+Your own words work too, such as “slow down” or “halfway”. Moving the mouse, clicking or scrolling also stops it. Going to a place, such as the middle, needs an app that tells how long its page is. Where one doesn't, she says so.
 
 ## Memory
 
@@ -477,6 +448,45 @@ This is everything that leaves your Mac. Settings, **Privacy** shows a short ver
 </p>
 
 Settings, **Privacy** sets how long history is kept, and can turn history or memory off. Anything said about a password or code is left out, and card numbers are hidden. **Delete my data** there removes everything she keeps, with your keys, paired devices, the Mac's password and the speech models, then quits.
+
+## Menu bar
+
+Her icon is white on the character's colour while she is awake. It ripples while you talk, turns while she thinks, shows an arrow while she acts and swells while she speaks. A line through it means she is muted. A bar under it counts a download, or your time left to answer.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/menu-bar-dark.webp">
+    <img src="docs/images/menu-bar-light.webp" width="640" alt="Her icon in the menu bar with a dot, and a small pill dropped from it with a problem and its button. Below, her icon enlarged in eight states: listening, thinking, acting, speaking, needs you, paused, muted and problem">
+  </picture>
+</p>
+
+Click it for her words, **Go to sleep**, **Mute** (⌘M), **Type a request…** (⌘T), **Character**, **History…** (⌘Y), **Settings…** (⌘,), **Help** and **Quit** (⌘Q). Opening Samantha again from Applications shows Settings.
+
+When you're needed, a small pill drops out of the icon:
+
+| What | How long it stays |
+|---|---|
+| A problem, or a missing permission | 8 seconds, or while your mouse rests on it. The icon keeps a dot, and the menu the words and the button |
+| A question that needs a click or can't be said aloud, or a message too long to read out whole | Until you answer, or your time is over |
+| The box you type in | Until you send, press Esc or click away |
+| A paired device connects | 8 seconds, or while your mouse rests on it. The icon shows a small phone meanwhile, and the menu has **Disconnect** |
+
+### Pill
+
+To see her words on the screen, turn off **Menu bar only** in Settings, **General**. Her pill then floats at the top center. Choose another **Position** or **Size** there. Clicks go through it, unless it has a question, a button or the box you type in.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/places-dark.webp">
+    <img src="docs/images/places-light.webp" width="640" alt="A Mac screen with her pill in all six places: under the menu bar at the left, centre and right, and at the same three places at the bottom">
+  </picture>
+</p>
+
+### States
+
+<p align="center">
+  <img src="docs/images/states.webp" width="100%" alt="Her states. Asleep turns to Listening when you say “Hey Samantha” or press Control Option Space, and back to Asleep on “Goodbye” or after a quiet spell. In Listening an instant command happens at once. When you pause she is Thinking: an answer goes to Speaking, a task to Acting. While Acting, something risky makes her ask you, and your yes lets her go on. Using the mouse or keys pauses her until you say Continue. When the task is done she speaks, then listens again.">
+</p>
 
 ## Settings
 
