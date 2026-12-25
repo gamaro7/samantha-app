@@ -36,10 +36,12 @@ enum DeviceBench {
             }
         }
         print("\(scene). The Mac's own: \(names(SoundUse.allCases.map(AudioObject.macs))). Chosen: \(names([pair.microphone, pair.speaker]))")
+        let usual = pair.microphone.rate
         var fine = 0
         for number in 1...runs {
             let limit = Task.detached {
                 try await Task.sleep(for: .seconds(longest))
+                if scene == "rates", pair.isVirtual { try? pair.microphone.setRate(usual) }
                 print("  \(number): stopped after \(longest) s")
                 exit(1)
             }
@@ -62,6 +64,8 @@ enum DeviceBench {
         }
         return Pair(microphone: try find("microphone"), speaker: try find("speaker"))
     }
+
+    private static let lasting = Hearing()
 
     private static var own: AudioObject? { AudioObject.system.list(kAudioHardwarePropertyProcessObjectList).first { $0.value(kAudioProcessPropertyPID, or: pid_t(0)) == getpid() } }
     private static func used(_ scope: AudioObjectPropertyScope) -> [AudioObject] { own?.list(kAudioProcessPropertyDevices, in: scope) ?? [] }
@@ -94,19 +98,20 @@ enum DeviceBench {
     private static func tryRates(of pair: Pair) async throws -> String {
         let microphone = pair.microphone, usual = microphone.rate
         guard pair.isVirtual else { throw BenchError("only a virtual microphone may change its rate") }
+        await lasting.audio.stop()
         guard await until(seconds: 3, { !microphone.isInUse }) else { throw BenchError("another app uses the microphone") }
         defer { try? microphone.setRate(usual) }
         var lines: [String] = []
         for hertz in [16_000.0, 44_100, 48_000] {
             try microphone.setRate(hertz)
-            lines.append(try await hearing {
-                let line = try await start($0, pair, cancelsEcho: false)
-                _ = $0.take()
-                try await Task.sleep(for: .seconds(1))
-                let heard = $0.take().count
-                guard abs(heard - rate) < rate / 10 else { throw BenchError("\(heard) samples came in a second at \(hertz) Hz, not \(rate)") }
-                return "\(line), \(heard) samples a second"
-            })
+            try await Task.sleep(for: .milliseconds(300))
+            let line = try await start(lasting, pair, cancelsEcho: false)
+            _ = lasting.take()
+            try await Task.sleep(for: .seconds(1))
+            let heard = lasting.take().count
+            guard abs(heard - rate) < rate / 10 else { throw BenchError("\(heard) samples came in a second at \(hertz) Hz, not \(rate)") }
+            lines.append("\(line), \(heard) samples a second")
+            await lasting.audio.stop()
         }
         return lines.joined(separator: "\n     ")
     }
