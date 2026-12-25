@@ -560,8 +560,8 @@ public actor Session {
     }
 
     private enum Ending: Equatable {
-        case done, text(String), problem(String, hint: String), lost(String), declined, allowedBefore(Question), doneBefore(String), avoidable(String)
-        var isDone: Bool { if case .text = self { true } else { self == .done } }
+        case done, landed(String), text(String), problem(String, hint: String), lost(String), declined, allowedBefore(Question), doneBefore(String), avoidable(String)
+        var isDone: Bool { switch self { case .done, .landed, .text: true; default: false } }
     }
 
     private func act(_ command: InstantCommand, _ request: UserRequest, saying words: String, isTyped: Bool = false, isAnswer: Bool = false) async {
@@ -628,7 +628,7 @@ public actor Session {
 
     private func record(_ ending: Ending, _ done: String) {
         switch ending {
-        case .done, .text: happened(.did, done)
+        case .done, .landed, .text: happened(.did, done)
         case .problem(let problem, _), .lost(let problem): happened(.failed, done, detail: problem)
         case .declined, .allowedBefore, .doneBefore, .avoidable: break
         }
@@ -652,7 +652,7 @@ public actor Session {
         tookTurn()
         switch ending {
         case .problem(let problem, _), .lost(let problem): status.notice = Notice(problem)
-        case .done, .text, .declined, .allowedBefore, .doneBefore, .avoidable: break
+        case .done, .landed, .text, .declined, .allowedBefore, .doneBefore, .avoidable: break
         }
         await rest()
     }
@@ -667,10 +667,9 @@ public actor Session {
         var outcome = outcome, allowed: [Question] = []
         while true {
             switch outcome {
-            case .done, .text:
+            case .done, .landed, .text:
                 work?.allowed.formUnion(allowed)
-                if case .text(let text) = outcome { return .text(text) }
-                return .done
+                return switch outcome { case .landed(let place): .landed(place); case .text(let text): .text(text); default: .done }
             case .problem(let problem, let hint): return .problem(problem, hint: hint)
             case .lost(let lost): return .lost(lost)
             case .doneBefore(let why): return .doneBefore(why)
@@ -1372,7 +1371,7 @@ public actor Session {
             guard reply?.id == id else { return .gone }
             work?.endings[step] = Self.ended(doing, ending)
             switch ending {
-            case .done, .text:
+            case .done, .landed, .text:
                 work?.isFailing = false
                 work?.did.append(done)
                 work?.doneNow.append(action)
@@ -1384,8 +1383,8 @@ public actor Session {
             case .declined, .allowedBefore, .doneBefore, .avoidable: break
             }
             switch ending {
-            case .done:
-                note(action.line, "done")
+            case .done: note(action.line, "done")
+            case .landed(let place): note(action.line, "done, \(place)")
             case .text(let text):
                 note(action.line, Snapshot.quote(text, 8_000))
                 return .again(isLookAsked: false)
@@ -1437,7 +1436,7 @@ public actor Session {
 
     private static func ended(_ doing: String, _ ending: Ending) -> String {
         switch ending {
-        case .done, .text: doing
+        case .done, .landed, .text: doing
         case .problem(let problem, _), .lost(let problem): "\(doing) (failed: \(problem))"
         case .declined: "\(doing) (not done: the user didn't say yes)"
         case .allowedBefore, .doneBefore: "\(doing) (not done again: it was done earlier)"

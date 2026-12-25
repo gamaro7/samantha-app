@@ -85,6 +85,7 @@ public actor PaperHands: Hands {
         case .allow:
             done.append(action)
             if case .read(let number) = action { return .text(tree.text(of: order[number - 1])) }
+            if case .click(_, let y, _) = action, let spot = under(y) { return .landed(tree.landing(spot)) }
             return .done
         case .refuse(let why):
             refused.append(action)
@@ -95,13 +96,15 @@ public actor PaperHands: Hands {
         }
     }
 
+    private func under(_ y: Int) -> Int? {
+        tree.nodes.indices.last { tree.nodes[$0].frame.height < 100 && tree.nodes[$0].frame.minY...tree.nodes[$0].frame.maxY ~= CGFloat(y) }
+    }
+
     private func aim(_ action: Action, _ request: UserRequest) throws -> ActionContext {
         func place(_ number: Int) throws -> Int {
             guard order.indices.contains(number - 1) else { throw Problem("I don't see number \(number).") }
             return order[number - 1]
         }
-        func under(_ y: Int) -> Int? { tree.nodes.indices.last { tree.nodes[$0].frame.height < 100 && tree.nodes[$0].frame.minY...tree.nodes[$0].frame.maxY ~= CGFloat(y) } }
-
         var context = ActionContext(.ai, said: request.order, app: page.app, isBrowser: page.address != nil, window: page.window, page: nil, tree: tree)
         context.terminalProgram = page.program
         switch action {

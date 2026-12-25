@@ -122,7 +122,7 @@ enum StepReadBench {
         let doing = try await part {
             let outcome = await computer.perform([action], for: UserRequest(kind.request))
             switch outcome {
-            case .done, .text: break
+            case .done, .landed, .text: break
             default: throw BenchError("\(kind.rawValue): \(EndToEnd.describe(outcome))")
             }
         }

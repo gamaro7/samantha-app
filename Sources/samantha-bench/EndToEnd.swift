@@ -134,6 +134,7 @@ enum EndToEnd {
     nonisolated static func describe(_ outcome: ActionOutcome) -> String {
         switch outcome {
         case .done: "done"
+        case .landed(let place): "done, \(place)"
         case .text(let text): "text: \(text.prefix(60))"
         case .problem(let problem, let hint): "problem: \(problem) \(hint)"
         case .lost(let lost): "lost: \(lost)"

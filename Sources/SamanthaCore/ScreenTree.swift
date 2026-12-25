@@ -136,6 +136,13 @@ public struct ScreenTree: Sendable {
 
     public func isControl(_ index: Int) -> Bool { Self.pressable.contains(role(index)) || Self.fields.contains(role(index)) }
 
+    public func landing(_ index: Int) -> String {
+        let pressed = pressed(index), role = role(pressed), label = label(pressed)
+        let isPlain = isWeb(pressed) && (role == "image" || Self.texts.contains(role))
+        let name = if !label.isEmpty { "\(role) \(Snapshot.quote(label, Snapshot.maxLabel))" } else if isBlank(pressed) { "a spot with no name" } else { ("aeiou".contains(role.prefix(1)) ? "an " : "a ") + role }
+        return "on " + name + (isPlain ? ", which is no link or button" : "")
+    }
+
     private func tellingLabel(_ index: Int) -> String {
         let role = role(index), names = names(index)
         var label = names.first ?? ""

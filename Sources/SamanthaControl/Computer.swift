@@ -23,6 +23,7 @@ public actor Computer: Hands {
         var context: ActionContext
         var element: AXElement?
         var point: CGPoint?
+        var landing: String?
         var end: CGPoint?
         var selection: [AXElement] = []
         var scrollers: [Scroller] = []
@@ -403,7 +404,7 @@ public actor Computer: Hands {
                 var aim = try await aim(action, request)
                 switch decide(&aim, request) {
                 case .allow:
-                    if let text = try await carryOut(aim, request) { return .text(text) }
+                    if let told = try await told(carryingOut: aim, request) { return told }
                 case .refuse(let why): return .problem("I can't do that: \(why).")
                 case .ask(let risk):
                     let isAllowed = keptYes?.covers(aim, risk, request.words.id) == true
@@ -456,7 +457,7 @@ public actor Computer: Hands {
             aim.context.sentBefore = isSentBefore(aim.context, request)
             aim.context.hasCopied = copied == request.words.id
             guard aim.isSame(as: asked, for: risk), [.allow, .ask(risk)].contains(gate.decide(aim.action, aim.context)) else { return leave() }
-            if let text = try await carryOut(aim, request) { return .text(text) }
+            if let told = try await told(carryingOut: aim, request) { return told }
         } catch is CancellationError { return .done } catch let problem as Problem where problem == .moved { return leave() } catch { return await failed(error, asked.action) }
         return await run(rest, request)
     }
@@ -766,7 +767,8 @@ public actor Computer: Hands {
             return chain.index(of: focus).map(chain.tree.target)
         }
         if isDouble || around.tree.role(pressed) == "dock item", let file = around.tree.file(index) { context.opening = Opening(file: file) }
-        return Aim(action: action, app: app, window: around.window, context: context, element: around.elements[pressed], point: point)
+        let landing: String? = if case .click = action { around.tree.landing(pressed) } else { nil }
+        return Aim(action: action, app: app, window: around.window, context: context, element: around.elements[pressed], point: point, landing: landing)
     }
 
     private func focused(_ action: Action, _ request: Request, in owner: App? = nil) async throws -> Aim {
@@ -897,6 +899,11 @@ public actor Computer: Hands {
         let items = try await openMenu(of: control)
         defer { control.children.first { $0.role == kAXMenuRole }?.perform(kAXCancelAction) }
         return try Self.pick(option, from: items) { .notInList(option, holding: $0) }.title
+    }
+
+    private func told(carryingOut aim: Aim, _ request: Request) async throws -> ActionOutcome? {
+        if let text = try await carryOut(aim, request) { return .text(text) }
+        return aim.landing.map(ActionOutcome.landed)
     }
 
     private func carryOut(_ aim: Aim, _ request: Request) async throws -> String? {

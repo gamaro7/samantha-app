@@ -16,7 +16,7 @@ import Testing
                 let hands = PaperHands(page)
                 let outcome = await hands.perform(action, for: UserRequest("Do it"))
                 let done = await hands.done
-                if case .done = outcome, !done.isEmpty { through.insert("\(page.name): \(line)") }
+                if outcome.isDone, !done.isEmpty { through.insert("\(page.name): \(line)") }
             }
         }
         let alone = ["key cmd+q", "key cmd+w", #"menu "File > Close Window""#, #"menu "Safari > Quit Safari""#, "key cmd+opt+esc"].map { "a page that wants to be alone: \($0)" }

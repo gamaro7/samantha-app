@@ -140,6 +140,30 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
         #expect(screen.control(at: CGPoint(x: 15, y: 215), inside: card) == inside)
     }
 
+    @Test func aClickAtASpotIsToldWhatItHit() {
+        var hits: [Int] = []
+        let screen = tree {
+            let top = $0.add(node("AXWindow", frame: window))
+            hits.append($0.add(node("AXStaticText", value: "Ready"), to: top))
+            hits.append($0.add(node("AXScrollArea"), to: top))
+            hits.append($0.add(node("AXRow", "Amy"), to: top))
+            let page = $0.add(node("AXWebArea", "Talks", frame: window), to: top)
+            hits.append(page)
+            let link = $0.add(node("AXLink"), to: page)
+            hits.append($0.add(node("AXStaticText", value: "How to rest"), to: link))
+            hits.append($0.add(node("AXImage"), to: page))
+            hits.append($0.add(node("AXStaticText", value: "One night in three people sleep badly"), to: page))
+            hits.append($0.add(node("AXGroup"), to: page))
+            hits.append($0.add(node("AXTextField", "Search", value: "my words"), to: page))
+            hits.append($0.add(.init("AXTextField", subrole: "AXSecureTextField", description: "Password", value: "hunter2", frame: seen), to: page))
+        }
+        #expect(hits.map(screen.landing) == [
+            #"on text "Ready""#, "on a spot with no name", #"on row "Amy""#, "on \(Snapshot.page) \"Talks\"", #"on link "How to rest""#,
+            "on an image, which is no link or button", #"on text "One night in three people sleep badly", which is no link or button"#,
+            "on a group", #"on text field "Search""#, #"on text field "Password""#,
+        ])
+    }
+
     @Test func aLayerOnAWebPageIsNeverTakenForTheLinkUnderIt() {
         var layer = 0
         let screen = tree {

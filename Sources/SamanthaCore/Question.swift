@@ -2,6 +2,7 @@ import Foundation
 
 public enum ActionOutcome: Sendable {
     case done
+    case landed(String)
     case text(String)
     case problem(String, hint: String = "")
     case lost(String)
@@ -11,7 +12,7 @@ public enum ActionOutcome: Sendable {
 
 extension ActionOutcome {
     public static let messageWent = "The message box is empty now, so the message went."
-    public var isDone: Bool { if case .done = self { true } else { false } }
+    public var isDone: Bool { switch self { case .done, .landed: true; default: false } }
 }
 
 public struct Question: Hashable, Sendable {

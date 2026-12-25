@@ -250,6 +250,17 @@ It costs 0.2 s a step: `seeing`, 12 tasks each way, took 1.3 s a reply without i
 | Brave | 10 | 0 | 60, 74, 297 ms |
 | Claude | 34 | 0 | 69, 306, 352 ms |
 
+### What she is told about a click at a spot
+
+2026-12-25, DeepSeek Fast. Five moments from a page of talks, right after a click that hit a picture or plain text next to the title, sent to the AI again 10 times each.
+
+| After the click she is told | Next step opens the right talk |
+|---|---|
+| "done" | 9 of 50 |
+| "done", and what was under the spot | 31 of 50 |
+
+Most of the other steps close the page's cookie banner first.
+
 ### A page in the browser's blank tab
 
 2026-12-21, `tabs`. Ways to open a page while a blank tab is in front, 3 times each in Chrome, Brave, Firefox and Safari. A longer address of the same site was in each browser's history.

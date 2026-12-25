@@ -1025,6 +1025,16 @@ private struct Stage {
         #expect(await waiting.hands.lines == ["press #1", "wait 500"])
     }
 
+    @Test func sheIsToldWhatAClickAtASpotHitAndTheRestOfHerStepsStillRun() async {
+        let place = #"on link "How to rest""#
+        let stage = Stage(["click 100 100\nwait 500", #"done "It's playing.""#])
+        await stage.hands.will([.landed(place)])
+        await stage.session.typed("Play the talk about rest on this page")
+        await stage.until("the answer") { await stage.mouth.sentences == ["It's playing."] }
+        #expect(await stage.hands.lines == ["click 100 100", "wait 500"])
+        #expect(await stage.script.asked[1].text.contains("click 100 100: done, \(place)"))
+    }
+
     @Test func lookingIsNeverARepeat() async {
         let looks = [#"find "Dispatch""#, #"find "Dispatch""#, "read #1", "read #1", #"find "Dispatch""#]
         let stage = Stage(looks + [#"done "There's no Dispatch button.""#])
