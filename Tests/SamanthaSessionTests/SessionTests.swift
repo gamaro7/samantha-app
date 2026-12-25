@@ -2195,6 +2195,64 @@ private struct Stage {
         }
     }
 
+    private static let afterHerVoice = Duration.milliseconds(600)
+
+    private func speaksOver(_ stage: Stage, _ lines: String...) async {
+        await stage.session.voice(.began(Self.sendingAloud))
+        for line in lines { await stage.hear(line) }
+        #expect(await stage.mouth.sentences == [Self.sendingAloud], "She finishes reading first")
+        await stage.session.voice(.finished(count: 1))
+    }
+
+    @Test(arguments: ["Do it.", "Yes.", "Yes, send it.", "Yes, send this to Pedro.", "Go ahead.", "Off it goes then, mate."])
+    func aYesHeardWhileSheReadsIsAskedForOnceMore(_ yes: String) async {
+        let stage = await sending([Self.reads("agrees"), Self.reads("agrees")])
+        await speaksOver(stage, yes, yes)
+        await stage.until("she asks once more") { await stage.mouth.sentences.last == Session.shallI }
+        #expect(await stage.hands.done.isEmpty)
+        #expect(await stage.log.questions.count == 1)
+        await stage.session.voice(.began(Session.shallI))
+        await stage.hear("Yes.")
+        await stage.session.voice(.finished(count: 2))
+        try? await Task.sleep(for: Self.afterHerVoice)
+        #expect(await stage.mouth.sentences.count == 2, "Once per card")
+        await stage.hear("Do it.")
+        await stage.until("sent") { await stage.hands.done == ["send"] }
+    }
+
+    @Test(arguments: ["Pedro.", "It says.", "Send this to Pedro.", "Send this to Pedro and WhatsApp.", "Leo, shoes on."])
+    func whatIsHersOrNoYesIsNotAskedAbout(_ line: String) async {
+        let stage = await sending([Self.reads("unclear"), "resume", "press #1"])
+        await speaksOver(stage, line)
+        try? await Task.sleep(for: Self.afterHerVoice)
+        #expect(await !stage.mouth.sentences.contains(Session.shallI))
+        #expect(await stage.hands.done.isEmpty)
+    }
+
+    @Test func anAnswerAfterAnEarlyYesNeedsNoAsking() async {
+        for (answer, done) in [("Yes.", ["send"]), ("No.", [])] {
+            let stage = await sending([#"done "Sent.""#])
+            await speaksOver(stage, "Do it.")
+            if done.isEmpty { await stage.hear(answer) } else { await stage.answer(true) }
+            try? await Task.sleep(for: Self.afterHerVoice)
+            #expect(await !stage.mouth.sentences.contains(Session.shallI), "\(answer)")
+            #expect(await stage.hands.done == done)
+        }
+    }
+
+    @Test func anEarlyYesToTheWorstIsToldWhatItNeeds() async {
+        let stage = Stage(["press #1"])
+        let deleting = Question("Delete “Old notes”?", yes: "Delete", no: "Keep it", needsHand: true)
+        await stage.hands.will([Self.asking(deleting, stage.hands)])
+        await stage.hear("Hey Samantha, delete my old notes")
+        await stage.until("a question") { await stage.log.questions.count == 1 }
+        await stage.session.voice(.began(deleting.spoken))
+        await stage.hear("Do it.")
+        await stage.session.voice(.finished(count: 1))
+        await stage.until("she says what it needs") { await stage.mouth.sentences.last == Session.needsAClick }
+        #expect(await stage.hands.done.isEmpty)
+    }
+
     @Test func aYesThatSaysWhatItAllowsLetsTheWorkGoOn() async {
         let stage = Stage(["press #1\npress #2", #"done "Done.""#])
         let unclear = Question("Press something on www.youtube.com? I can’t tell what it does.", yes: "Press it", no: "Don’t")

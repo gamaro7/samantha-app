@@ -100,6 +100,7 @@ public actor Session {
     private let openedAt: Date
     private let date: @Sendable () -> Date
     private var isWakeCertain = true
+    private var askedOnceMore: Int?
     private var unread: (said: Said, reading: Task<Void, Never>)?
 
     private var acting: Task<Void, Never>?
@@ -328,7 +329,7 @@ public actor Session {
     public func heard(_ event: HearingEvent, from place: UserRequest.Place = .mac) async {
         switch event {
         case .started:
-            isOverheard = place == .mac && (isTalking || quietSince.map { clock.now() - $0 < .milliseconds(500) } ?? false)
+            isOverheard = place == .mac && mayStillHearHerself
             lineBegan()
             isHearing = true
             guard status.state != .asleep else { return }
@@ -707,10 +708,9 @@ public actor Session {
     }
 
     private func ask(aloud question: Question) async {
-        guard let id = reply?.id, waiting != nil, status.question == question else { return }
+        guard reply != nil, waiting != nil, status.question == question else { return }
         questionsAloud.append((question.spoken, status.questions))
-        await say(question.spoken, id)
-        saidBeforeRound += 1
+        await sayMore(question.spoken)
     }
 
     public func answer(_ yes: Bool, to question: Int) {
@@ -784,7 +784,8 @@ public actor Session {
         var said = Said(text: text, mayBeHers: !byHand && place == .mac && isOverheard, byHand: byHand, isTyped: isTyped, place: place)
         let hers = reply?.spoken ?? "", tellsHerToGoOn = SpokenControl.parse(text, active: status.profile, all: profiles) == .carryOn
         let plain = tellsHerToGoOn ? true : question.answer(text)
-        if said.mayBeHers, plain != false, plain == true || EchoCheck.isEcho(heard: text, of: hers) || words.isSubset(of: Words.normalized(hers)) { return }
+        if said.mayBeHers, plain == true { return EchoCheck.isHers(yes: text, of: hers) ? () : askOnceMore() }
+        if said.mayBeHers, plain == nil, EchoCheck.isEcho(heard: text, of: hers) || words.isSubset(of: Words.normalized(hers)) { return }
         if let plain, !plain || unread == nil { return await settle(said, plain, question) }
         if let unread { (said.text, said.mayBeHers) = ("\(unread.said.text) \(text)", said.mayBeHers || unread.said.mayBeHers) }
         said.isPlain = false
@@ -795,7 +796,7 @@ public actor Session {
             while isHearing, !Task.isCancelled { try? await clock.sleep(.milliseconds(50)) }
             guard !Task.isCancelled else { return }
             unread = nil
-            if answer != true || !said.mayBeHers { await settle(said, answer, question) }
+            if answer == true, said.mayBeHers { askOnceMore() } else { await settle(said, answer, question) }
         })
     }
 
@@ -823,7 +824,22 @@ public actor Session {
     }
 
     private func sayMore(_ sentence: String) async {
-        if let id = reply?.id { await say(sentence, id) } else { await announce(sentence) }
+        guard let id = reply?.id else { return await announce(sentence) }
+        await say(sentence, id)
+        saidBeforeRound += 1
+    }
+
+    static let shallI = "Shall I?"
+
+    private func askOnceMore() {
+        let card = status.questions
+        guard askedOnceMore != card else { return }
+        askedOnceMore = card
+        Task {
+            while waiting != nil, status.questions == card, mayStillHearHerself || isHearing || unread != nil { try? await clock.sleep(.milliseconds(50)) }
+            guard waiting != nil, status.questions == card, let question = status.question else { return }
+            await sayMore(question.needsHand ? Self.needsAClick : Self.shallI)
+        }
     }
 
     private func dropAction() {
@@ -920,6 +936,8 @@ public actor Session {
     }
 
     private var isTalking: Bool { reply.map { !$0.heard.isEmpty } == true && !isVoiceDone }
+
+    private var mayStillHearHerself: Bool { isTalking || quietSince.map { clock.now() - $0 < .milliseconds(500) } ?? false }
 
     private var isBusy: Bool { [.thinking, .speaking].contains(status.state) || status.state == .acting && reply != nil }
 
