@@ -114,6 +114,10 @@ private let done = "data: [DONE]\n\n"
         #expect(brain(temperature: 0).body(quick)["temperature"] as? Double == 0)
         #expect(brain(temperature: 0).body(thinking)["temperature"] == nil && brain(isSmart: true, temperature: 0).body(quick)["temperature"] == nil)
         #expect(brain(.init(), .openAI, temperature: 0).body(quick)["temperature"] == nil)
+        var aside = quick
+        aside.isAside = true
+        let short = brain(isSmart: true).body(aside)
+        #expect(short["temperature"] as? Double == 0 && (short["thinking"] as? [String: String])?["type"] == "disabled", "The same short question gets the same answer, at once")
     }
 
     @Test func theInstructionsComeFirstAndThePictureLast() throws {

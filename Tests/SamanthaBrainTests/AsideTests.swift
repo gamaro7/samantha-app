@@ -1,5 +1,6 @@
 import Foundation
 import SamanthaCore
+import SamanthaTesting
 import Testing
 @testable import SamanthaBrain
 
@@ -65,6 +66,30 @@ private struct ShortBrain: Brain {
         #expect(await asking.value == nil)
     }
 
+    @Test func questionsAskedAtOnceEachGetTheirOwnAnswer() async throws {
+        let session = FakeServer.session { request in
+            usleep(.random(in: 0...20_000))
+            let sent = request.httpBodyStream.map(Self.read) ?? Data(), body = try? JSONSerialization.jsonObject(with: sent) as? [String: Any]
+            let asked = (body?["messages"] as? [[String: Any]])?.last?["content"] as? String ?? ""
+            return .init(chunks: asked.map { chunk("\"content\":\"\($0)\"") } + [chunk("", "\"stop\""), "data: [DONE]\n\n"])
+        }
+        let brain = CompatibleBrain(.deepSeek, events: EventStream(session: session), key: "test"), main = Task { await collect(brain, TurnInput(instructions: "i", text: "t")).error }
+        let answers = await withTaskGroup(of: (Int, String?).self) { group in
+            for number in 0..<40 { group.addTask { (number, await brain.askAside("ask \(number)", instructions: "i", within: .seconds(60)).answer) } }
+            return await group.reduce(into: [Int: String]()) { $0[$1.0] = $1.1 }
+        }
+        for number in 0..<40 { #expect(answers[number] == "ask \(number)") }
+        #expect(await main.value == nil)
+    }
+
+    private static func read(_ stream: InputStream) -> Data {
+        var data = Data(), buffer = [UInt8](repeating: 0, count: 4_096)
+        stream.open()
+        defer { stream.close() }
+        while case let count = stream.read(&buffer, maxLength: buffer.count), count > 0 { data.append(contentsOf: buffer[..<count]) }
+        return data
+    }
+
     @Test func aQuestionAsideLeavesTheReplyItComesFromRunning() async throws {
         let runner = TurnRunner()
         func reply(isAside: Bool, _ words: String, after wait: Duration) -> AsyncThrowingStream<BrainEvent, Error> {
@@ -76,7 +101,7 @@ private struct ShortBrain: Brain {
         func read(_ stream: AsyncThrowingStream<BrainEvent, Error>) -> Task<[BrainEvent], Never> { Task { await collect(stream).events } }
         let reply1 = read(reply(isAside: false, "press #2", after: .milliseconds(300)))
         try await Task.sleep(for: .milliseconds(50))
-        let aside = read(reply(isAside: true, "does: Play it", after: .zero))
+        let aside = read(reply(isAside: true, "yes", after: .zero))
         #expect(await aside.value == [.text("yes")])
         #expect(await reply1.value == [.text("press #2")])
         let cut = read(reply(isAside: false, "press #3", after: .milliseconds(300)))
