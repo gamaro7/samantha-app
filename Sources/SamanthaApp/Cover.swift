@@ -1,4 +1,5 @@
 import AppKit
+import SamanthaControl
 import SamanthaCore
 import SwiftUI
 
@@ -67,8 +68,7 @@ package final class Cover {
         awake.isOn = false
         beat?.cancel()
         watchdog?.terminationHandler = nil
-        try? toWatchdog?.write(contentsOf: Data("d".utf8))
-        try? toWatchdog?.close()
+        toWatchdog.map(LockGuard.dismiss)
         (watchdog, toWatchdog, beat) = (nil, nil, nil)
     }
 
@@ -83,7 +83,7 @@ package final class Cover {
         (watchdog, toWatchdog) = (process, writing)
         beat = Task { @MainActor in
             while !Task.isCancelled {
-                try? writing.write(contentsOf: Data("b".utf8))
+                LockGuard.beat(to: writing)
                 try? await Task.sleep(for: .seconds(1))
             }
         }
