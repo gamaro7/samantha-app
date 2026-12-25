@@ -126,6 +126,7 @@ public actor Session {
         var doneOnScreen: [Action] = []
         var told: [Action] = []
         var nameless: [Action] = []
+        var toldOnce: Set<Question> = []
         var allowed: Set<Question> = []
         var isTyped = false
         var heard = ""
@@ -553,7 +554,7 @@ public actor Session {
     }
 
     private enum Ending: Equatable {
-        case done, text(String), problem(String, hint: String), lost(String), declined, allowedBefore, doneBefore(String), nameless
+        case done, text(String), problem(String, hint: String), lost(String), declined, allowedBefore(Question), doneBefore(String), nameless
         var isDone: Bool { if case .text = self { true } else { self == .done } }
     }
 
@@ -660,7 +661,7 @@ public actor Session {
             case .lost(let lost): return .lost(lost)
             case .doneBefore(let why): return .doneBefore(why)
             case .question(let question, let go):
-                guard question.isMessage || work?.allowed.contains(question) != true else { return .allowedBefore }
+                guard question.isMessage || work?.allowed.contains(question) != true else { return .allowedBefore(question) }
                 guard mayBeNameless || !question.isNameless else { return .nameless }
                 let isAllowed = await isAllowed(question)
                 happened(.question, question.text, detail: isAllowed ? "Yes" : "No")
@@ -1155,6 +1156,8 @@ public actor Session {
     static let nothingChanged = "That click landed, and no text on the screen changed. If a click was all that was asked, it is done. If it was meant to open or play something, "
         + "check that it did before you say so."
     static let allowedBefore = "not done again. The user said yes to exactly this earlier in this task, and it was done then, " + alreadyWorked
+        + " One yes counts once, so if they wanted it more than once, tell them it was done once and that they can ask again."
+    static let aYesCountsOnce = "You said yes once, so I did it once. Ask me again to repeat it."
     static let nameless = "not done. It needs the user's yes, and nothing at that spot says its name, so they couldn't tell what they allow. "
         + "Get the link or control it belongs to with find, by the words beside it in the screenshot, and press its number. Only if find has none, click the same spot again, and the user is asked."
     static func doneBefore(_ why: String) -> String { "not done again. \(why), " + alreadyWorked }
@@ -1311,7 +1314,12 @@ public actor Session {
                 note(action.line, "failed. \(problem)" + (hint.isEmpty ? "" : " " + hint))
                 failure = problem
                 return .again(isLookAsked: false)
-            case .allowedBefore:
+            case .allowedBefore(let question):
+                if work?.toldOnce.contains(question) == true {
+                    if reply?.sentences.count == saidBeforeRound { await say(Self.aYesCountsOnce, id) }
+                    return .finished
+                }
+                work?.toldOnce.insert(question)
                 note(action.line, Self.allowedBefore)
                 failure = Self.allowedBefore
                 return .again(isLookAsked: false)

@@ -2154,6 +2154,20 @@ private struct Stage {
         #expect(await stage.hands.done == ["quit", "quit"], "A new request may do it again")
     }
 
+    @Test func insistingOnWhatTheUserAllowedOnceEndsWithPlainWords() async {
+        let stage = Stage(["press #2", "press #3", "press #4", "press #2", #"done "Quit twice.""#])
+        await stage.hands.will((1...4).map { _ in Self.asking(Self.quitting, stage.hands) })
+        await stage.hands.changeOnlyTheTextEachStep()
+        await stage.hear("Hey Samantha, close my Pages documents twice")
+        await stage.until("a question") { await stage.log.questions.count == 1 }
+        await stage.hear("Yes.")
+        await stage.until("the end") { await stage.mouth.sentences == ["Quit Pages?", Session.aYesCountsOnce] }
+        #expect(await stage.hands.done == ["quit"])
+        #expect(await stage.log.questions.count == 1)
+        #expect(await stage.script.asked.count == 3)
+        #expect(await !stage.log.moments.contains { $0.contains("failed") })
+    }
+
     @Test func aYesForOneUnnamedControlIsNotAYesForTheNext() async {
         let stage = Stage(["click 100 100", "click 100 100", "drag 100 100 300 100", #"done "Louder.""#])
         let unnamed = ActionContext(.ai, said: "", app: "Music Player"), click = Action.click(x: 100, y: 100, .left)
