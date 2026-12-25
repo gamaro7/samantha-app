@@ -69,6 +69,7 @@ From the signed developer tool, `make bench-app`. It reads the key saved in Sama
                                                                 Real devices are only started, in silence. The rest needs virtual ones, so nothing is heard
                                                                 --unplug waits 8 s for you to take the chosen one away
   greeting                                                      calls her in three voices as if she last spoke hours ago, through a pretend microphone
+  reopening [--runs 20]                                         how soon she hears again after unlocking, with a stand-in for the lock and a pretend microphone
   e2e       [--only "words in section names, …"]                clicks, keys, questions, stop and takeover in a dummy app
   seeing    --connection … [--model …] [--times 2] [--save FOLDER] [--show all]
                                                                 the AI works the dummy app from real screenshots
@@ -194,6 +195,8 @@ do {
     case "remote": try await RemoteBench.run(options)
     case "cover": EndToEnd.start { try await CoverBench.run(options) }
     case "own-window": EndToEnd.start { try await OwnWindowBench.run(options) }
+    case "reopening" where !options.string("calling", "").isEmpty: ReopeningBench.call(options)
+    case "reopening": EndToEnd.start { try await ReopeningBench.run(options) }
     case "greeting" where !options.string("talking", "").isEmpty: GreetingBench.talk(options)
     case "greeting": EndToEnd.start { try await GreetingBench.run(options) }
     case "face" where !options.string("talking", "").isEmpty: FaceTalkBench.talk(options)
