@@ -385,7 +385,7 @@ $$('[data-scene]').forEach(e=>{e.innerHTML=scene(e.dataset.scene);const line=e.q
 $$('[data-head]').forEach(e=>e.innerHTML=head(e.dataset.head));
 const playHero=()=>{const k=still.matches?'speaking':PLAYED[played++%PLAYED.length];$('#here').innerHTML=icon(k)};
 playHero();setInterval(()=>{if(!still.matches)playHero()},2800);
-if(REPOSITORY)$$('a[data-gh]').forEach(a=>{a.href=`https://github.com/${REPOSITORY}${a.dataset.gh}`});
+linkRepository();
 tick(drawLines);
 }
 </script>

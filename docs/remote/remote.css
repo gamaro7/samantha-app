@@ -27,7 +27,8 @@ body:has(.gate:not([hidden])) #app{visibility:hidden}
 .hint{color:var(--glasssoft);font-size:14px;text-wrap:balance}
 .panel .hint{min-height:1lh}
 .hint svg{width:15px;height:15px;vertical-align:-2.5px;margin-right:5px}
-#how{color:var(--glassink);background:var(--glass);border:1px solid var(--glassline);backdrop-filter:blur(20px)}
+.more{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.more .b{display:grid;place-items:center;min-height:44px;color:var(--glassink);background:var(--glass);border:1px solid var(--glassline);backdrop-filter:blur(20px);text-decoration:none}
 #guide{width:min(100% - 24px,600px);max-width:none;max-height:calc(100dvh - 24px);margin:auto;padding:0;border:0;border-radius:26px;background:var(--bg);color:var(--ink);box-shadow:var(--shadow);overflow:hidden}
 #guide[open]{display:flex;flex-direction:column;animation:slide .4s cubic-bezier(.2,.9,.3,1)}
 #guide::backdrop{background:#0009;animation:dim .3s ease-out}
@@ -46,12 +47,12 @@ body:has(.gate:not([hidden])) #app{visibility:hidden}
 .wordmark{align-self:end;font-size:clamp(32px,calc((100vw - 424px - max(18px,env(safe-area-inset-left)) - max(18px,env(safe-area-inset-right))) / 4.35),96px)}
 .panel{grid-area:1/2/3/3;gap:9px}
 .panel canvas{display:none}
-#how{align-self:start}
+.more{align-self:start}
 }
 @keyframes slide{from{transform:translateY(100dvh)}}
 @keyframes dim{from{opacity:0}}
 @media (prefers-reduced-motion:reduce){#guide[open],#guide::backdrop{animation:none}}
-@media (prefers-reduced-transparency:reduce){.panel,#how{background:var(--win);backdrop-filter:none}}
+@media (prefers-reduced-transparency:reduce){.panel,.more .b{background:var(--win);backdrop-filter:none}}
 .chat{flex:1;display:flex;flex-direction:column;gap:9px;min-height:0;overflow-y:auto;padding-bottom:4px}
 .chat>:first-child{margin-top:auto}
 .chat p{max-width:85%;padding:8px 12px;border-radius:16px;font-size:15px;line-height:1.35;margin:0;overflow-wrap:anywhere}

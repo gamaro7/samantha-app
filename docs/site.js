@@ -1,4 +1,5 @@
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],R=document.documentElement;
+const linkRepository=()=>{if(REPOSITORY)$$('a[data-gh]').forEach(a=>{a.href=`https://github.com/${REPOSITORY}${a.dataset.gh}`})};
 const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const SW={Coral:'#d73b23',Blue:'#1d7cb3',Green:'#1f6f54',Gold:'#956f18',Purple:'#8a5fa8'};
 const VOICES=['af_alloy','af_aoede','af_bella','af_heart','af_jessica','af_kore','af_nicole','af_nova','af_river','af_sarah','af_sky','am_adam','am_echo','am_eric','am_fenrir','am_liam','am_michael','am_onyx','am_puck','am_santa','bf_alice','bf_emma','bf_isabella','bf_lily','bm_daniel','bm_fable','bm_george','bm_lewis'].map(id=>({id,n:id[3].toUpperCase()+id.slice(4),b:id[0]==='b',f:id[1]==='f'}));

@@ -711,6 +711,7 @@
 
   async function start() {
     tick(drawLines)
+    linkRepository()
     for (const row of guide.querySelectorAll('[data-ic]')) row.insertAdjacentHTML('afterbegin', ic(row.dataset.ic))
     document.getElementById('how').addEventListener('click', () => guide.showModal())
     guide.addEventListener('click', event => event.target === guide && guide.close())
