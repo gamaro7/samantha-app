@@ -1669,22 +1669,28 @@ private struct Stage {
     }
 
     @Test func theWorstNeedsAHand() async {
-        let stage = await asking(true)
-        for text in ["Yes.", "Samantha, yes.", "Do it.", "Proceed.", "Go on."] { await stage.hear(text) }
-        #expect(await stage.hands.done.isEmpty)
-        #expect(await stage.log.status?.state == .needsYou)
-        await stage.answer(true)
-        await stage.state(.listening)
-        #expect(await stage.hands.done == ["did it"])
-        await stage.answer(true)
-        try? await Task.sleep(for: .milliseconds(20))
-        #expect(await stage.hands.done.count == 1)
+        for text in ["Yes.", "Samantha, yes.", "Do it.", "Proceed.", "Go on."] {
+            let stage = await asking(true)
+            await stage.hear(text)
+            await stage.speakAll(1)
+            #expect(await stage.mouth.sentences == [Session.needsAClick])
+            #expect(await stage.hands.done.isEmpty)
+            #expect(await stage.log.status?.state == .needsYou)
+            await stage.answer(true)
+            await stage.state(.listening)
+            #expect(await stage.hands.done == ["did it"])
+            await stage.answer(true)
+            try? await Task.sleep(for: .milliseconds(20))
+            #expect(await stage.hands.done.count == 1)
+        }
     }
 
     @Test func fromThePhoneOnlyFaceIDSaysYesToTheWorst() async {
         let stage = await asking(true)
         let question = await stage.log.status?.questions ?? 0
         await stage.session.fromPhone("Yes, do it")
+        await stage.speakAll(1)
+        #expect(await stage.mouth.sentences == [Session.needsAClick])
         await stage.session.answerFromPhone(true, to: question, faceID: false)
         try? await Task.sleep(for: .milliseconds(50))
         #expect(await stage.hands.done.isEmpty)
@@ -2172,8 +2178,7 @@ private struct Stage {
             let stage = await asking(true)
             await stage.script.will([Self.reads("agrees")])
             if isTyped { await stage.session.typed("Off you go then") } else { await stage.hear("Off you go then.") }
-            await stage.until("it is read") { await stage.script.asked.last?.isAside == true }
-            try? await Task.sleep(for: .milliseconds(50))
+            await stage.until("she says what it needs") { await stage.mouth.sentences == [Session.needsAClick] }
             #expect(await stage.hands.done.isEmpty)
             #expect(await stage.log.status?.state == .needsYou)
         }

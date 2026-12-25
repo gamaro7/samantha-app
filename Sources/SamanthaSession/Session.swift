@@ -776,6 +776,8 @@ public actor Session {
         let byHand: Bool, isTyped: Bool, place: UserRequest.Place
     }
 
+    static let needsAClick = "This one needs a click."
+
     private func answered(_ text: String, byHand: Bool, isTyped: Bool = false, from place: UserRequest.Place) async {
         let text = WakePhrase(status.profile).withoutName(text), words = Set(Words.normalized(text))
         guard let question = status.question, !words.isEmpty else { return }
@@ -808,7 +810,7 @@ public actor Session {
         switch answer {
         case true?:
             let needsHand = said.place == .phone ? question.needsFaceID : question.needsHand
-            if !needsHand || said.byHand && said.isPlain { self.answer(true) }
+            if !needsHand || said.byHand && said.isPlain { self.answer(true) } else { await sayMore(Self.needsAClick) }
         case false?: self.answer(false)
         case nil:
             if let work, let step = work.steps.indices.last {
@@ -818,6 +820,10 @@ public actor Session {
             self.answer(false)
             await take(said.text, isTyped: said.isTyped, isForHer: true, from: said.place)
         }
+    }
+
+    private func sayMore(_ sentence: String) async {
+        if let id = reply?.id { await say(sentence, id) } else { await announce(sentence) }
     }
 
     private func dropAction() {
