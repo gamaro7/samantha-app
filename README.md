@@ -361,7 +361,7 @@ Choose **New character** or **Edit** in Settings, **Characters**:
 - **One yes, one message.** Another to the same people in the same task asks “Send it again?”
 - **Sharing, publishing and inviting** ask like messages. Your words count only for the button they name: “Share it with Amy” isn't a yes for **Publish**.
 - **Who gets it.** She asks if it would go to anyone else, also when more people are in the chat. An address counts only when you said it. If who gets it changed meanwhile, she doesn't send it.
-- **A yes while she reads the question** doesn't count, as it could be her own voice. Nor does one in your own words with an “if” or a “but” in it. She asks “Shall I?” once instead.
+- **A yes while she reads the question** doesn't count, as it could be her own voice. Nor does one in your own words with an “if” or a “but” in it, or with only the start of the button's name, like “Yes, reply” for **Reply all**. She asks “Shall I?” once instead.
 - **She still asks** after a question, words that say not to send, or a change you make to the task while she is stopped, and when the app, site or message isn't the one you named or quoted.
 - **Quotes** are only the message, never an order, an app or a place.
 - **Money.** When your request mentions it, sending needs a click, as paying does.

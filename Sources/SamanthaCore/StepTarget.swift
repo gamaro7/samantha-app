@@ -26,11 +26,19 @@ struct StepTarget: Hashable, Sendable {
 
     func isAll(_ named: Set<String>) -> Bool { named.isSubset(of: own(in: named)) }
 
-    func isNamedWhole(in text: String) -> Bool {
-        let said = Words.normalized(text), done = zip(said, said.dropFirst()).filter { ["it", "that", "this", "them"].contains($1) }.map(\.0)
-        let verbs = labels.compactMap { Words.normalized($0).first }.filter(done.contains)
-        return isAll(Self.words(text).intersection(Self.words((people + labels + group).joined(separator: " "))).subtracting(Self.words(verbs.joined(separator: " "))))
+    enum Naming { case whole, begun, part }
+
+    func naming(in text: String) -> Naming {
+        let label = (labels.first.map(Words.normalized) ?? []).filter(Self.isTelling), own = Self.words(labels.joined(separator: " "))
+        let named = Self.words(text).intersection(own.union(Self.words((people + group).joined(separator: " "))))
+        if isAll(named) { return named.isDisjoint(with: own) || RequestKind.stems(label).isSubset(of: RequestKind.stems(Words.normalized(text))) ? .whole : .begun }
+        guard isAll(named.subtracting(own)), let verb = label.first, let said = Question.clauses(of: text).first(where: { $0.contains(verb) }) else { return .part }
+        let after = said.drop { $0 != verb }.dropFirst(), hasPronoun = after.first.map { ["it", "that", "this", "them"].contains($0) } ?? false
+        let isStart = label.dropFirst().starts(with: after.filter(Self.isTelling))
+        return hasPronoun && isStart ? .whole : hasPronoun || isStart ? .begun : .part
     }
+
+    private static func isTelling(_ word: String) -> Bool { word != "them" && !Question.agreeing.contains(word) }
 
     func spoken(in text: String) -> String? {
         let own = own(in: Self.words(text)), said = Words.normalized(text).filter { !Self.words($0).isDisjoint(with: own) }

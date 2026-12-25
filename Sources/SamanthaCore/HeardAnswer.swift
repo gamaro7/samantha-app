@@ -2,7 +2,7 @@ import Foundation
 
 public struct HeardAnswer: Sendable {
     public let text: String
-    private let step: Set<String>, target: StepTarget, isNamedWhole: Bool, mayTurn: Bool
+    private let step: Set<String>, target: StepTarget, naming: StepTarget.Naming, mayTurn: Bool
 
     private static let longest = 400
     private static let conditions: Set<String> = ["if", "unless", "until", "till", "when", "whenever", "while", "once", "after", "before", "provided", "assuming"]
@@ -11,7 +11,7 @@ public struct HeardAnswer: Sendable {
         let said = said.split(whereSeparator: \.isWhitespace).joined(separator: " ").filter { !"“”\"".contains($0) }
         guard !said.isEmpty, said.count <= Self.longest else { return nil }
         text = ["Shall I \(question.kind)?", question.target.spoken(in: said).map { "It is for: “\($0)”" }, "Answer: “\(said)”"].compactMap(\.self).joined(separator: "\n")
-        (step, target, isNamedWhole) = (StepTarget.words(question.kind), question.target, question.target.isNamedWhole(in: said))
+        (step, target, naming) = (StepTarget.words(question.kind), question.target, question.target.naming(in: said))
         mayTurn = Question.turns(said) && !question.endsInItsOrder(said) || !Self.conditions.isDisjoint(with: Words.normalized(said))
     }
 
@@ -34,10 +34,10 @@ public struct HeardAnswer: Sendable {
         func says(_ fact: String, _ word: String) -> Bool { read[fact]?.lowercased() == word }
         guard says("unclear", "no") else { return .other }
         if says("refuses", "yes") { return says("changes", "no") && !says("agrees", "yes") ? .no : .other }
-        guard isNamedWhole, says("agrees", "yes"), says("refuses", "no"), let people = read["people"], let names = read["names"] else { return .other }
+        guard naming != .part, says("agrees", "yes"), says("refuses", "no"), let people = read["people"], let names = read["names"] else { return .other }
         guard says("changes", "no") || says("changes", "yes") && onlyRepeats(read["wanted"] ?? "") else { return .other }
         guard target.isAll(StepTarget.words("\(people) \(names)")) else { return .other }
-        return mayTurn ? .maybe : .yes
+        return mayTurn || naming == .begun ? .maybe : .yes
     }
 
     private func onlyRepeats(_ wanted: String) -> Bool {

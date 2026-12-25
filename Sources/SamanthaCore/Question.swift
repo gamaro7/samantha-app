@@ -196,7 +196,7 @@ public struct Question: Hashable, Sendable {
 
     public func answer(_ text: String) -> Bool? {
         if let plain = Self.answer(text) { return plain }
-        guard !Self.asks(text), target.isNamedWhole(in: text) else { return nil }
+        guard !Self.asks(text), target.naming(in: text) == .whole else { return nil }
         let clauses = Self.clauses(of: text)
         if clauses.first.map(Self.isYes) == true, clauses.dropFirst().joined().allSatisfy(asked.contains) { return true }
         return clauses.contains(where: orders) && clauses.allSatisfy { orders($0) || Self.isYes($0) } ? true : nil
@@ -219,7 +219,7 @@ public struct Question: Hashable, Sendable {
 
     private static func isYes(_ clause: [String]) -> Bool { clause.count == 1 && leadingYeses.contains(clause[0]) }
 
-    private static func clauses(of text: String) -> [[String]] {
+    static func clauses(of text: String) -> [[String]] {
         let clauses = text.split(separator: /[,!?;:]|\.(?=\s|$)/).map { Words.normalized(String($0)) }.filter { !$0.isEmpty }
         guard let first = clauses.first, first.count > 1, leadingYeses.contains(first[0]) else { return clauses }
         return [[first[0]], Array(first.dropFirst())] + clauses.dropFirst()

@@ -178,6 +178,44 @@ import Testing
         #expect(decision("It's at 30%. Set it to 70%.", to: Self.volume, "agrees") == true)
     }
 
+    private static func onAPage(_ label: String) -> Question { asked(.press(control: 1), .unclear, in: "Safari") { ($0.target, $0.site) = (.init("button", label), "on.example") } }
+
+    @Test(arguments: [
+        ("Continue to dates", "Yes, continue"), ("Continue to dates", "Yes please, continue"), ("Skip Ad", "Yes, skip"), ("Skip Ad", "Skip, please"), ("Accept terms and conditions", "Yeah, accept"), ("Sign in with Google", "Yes, sign in"),
+        ("Log out of all devices", "Sure, log out"), ("Turn off captions", "Okay, turn off"), ("Save draft", "Go ahead and save"), ("Start free trial", "Okay, you can start now"), ("Update 4 apps", "Yep, update"), ("Discard changes", "Let's discard"),
+    ])
+    func theStartOfTheControlsNameIsAskedAboutOnceMore(_ label: String, _ said: String) {
+        #expect(Self.onAPage(label).answer(said) == nil)
+        #expect(meaning(said, to: Self.onAPage(label), Self.facts("agrees")) == .maybe)
+    }
+
+    @Test(arguments: [
+        ("Turn off captions", "Yes, turn it off"), ("Open in Preview", "Yes, open it"), ("Save to Watch Later", "Yes, save it"), ("Place order", "Okay, place it"), ("How it works", "Yes, press how it works"), ("Go to checkout", "Yes please, go ahead now"),
+    ])
+    func itStandsForTheRestOfTheName(_ label: String, _ said: String) {
+        #expect(Self.onAPage(label).answer(said) == true)
+        #expect(decision("Right, \(said.lowercased())", to: Self.onAPage(label), "agrees") == true)
+    }
+
+    @Test(arguments: [
+        ("Don’t Save", "Yes, save"), ("Don’t Save", "Save"), ("Don’t Save", "Yes, please save it"), ("Never save passwords", "Yes, save"), ("Save as…", "Yes, save"), ("Reply all", "Yes, reply"), ("Save & Close", "Yes, save"),
+        ("Continue without saving", "Yes, continue"), ("Restart later", "Yes, restart"), ("Turn off captions", "Yes, turn it on"), ("Turn off captions", "Turn on"),
+        ("Turn on captions", "Turn the captions off"), ("Log in to Slack", "Log out of Slack"), ("Scroll up", "Yes, scroll it down"), ("Continue to dates", "Yes, continue to checkout"), ("Skip Ad", "Yes, skip intro"), ("Skip Ad", "Yes, press skip"), ("Save draft", "Yes, press save"),
+        ("Budget 2025", "Yes, budget"), ("Amy Silva", "Yes, Amy"), ("Report a problem", "The report, yes"),
+    ])
+    func aYesThatMayNameAnotherControlIsNone(_ label: String, _ said: String) {
+        #expect(Self.onAPage(label).answer(said) == nil)
+        #expect(decision(said, to: Self.onAPage(label), "agrees") == nil)
+    }
+
+    @Test(arguments: [("Don’t Save", "Yes, save"), ("Don’t Save", "Save it"), ("Never save passwords", "Yes, save"), ("Skip Ad", "Yes, skip intro"), ("Continue to dates", "Yes, continue to checkout"), ("Turn off captions", "Turn on")])
+    func aYesThatNamesAnotherControlIsANewRequest(_ label: String, _ said: String) { #expect(meaning(said, to: Self.onAPage(label), Self.facts("agrees")) == .other) }
+
+    @Test func thePartOfAnOptionThatOthersShareIsNoGoAhead() {
+        let choosing = Self.asked(.select(control: 1, option: "Open Sans Bold"), .anything, in: "Pages") { $0.target = .init("pop-up button", "Font") }
+        #expect(choosing.answer("Yes, open sans") == nil && choosing.answer("Yes, open") == nil && decision("Yes, open", to: choosing, "agrees") == nil && choosing.answer("Yes, open sans bold") == true)
+    }
+
     @Test func aChangeThatOnlyRepeatsTheStepIsNone() {
         #expect(decision("Set it to seventy percent then", to: Self.volume, "agrees changes", wanted: "set it to seventy percent") == true)
         #expect(decision("Make it seventy", to: Self.volume, "agrees changes", wanted: "make it seventy") == nil)
