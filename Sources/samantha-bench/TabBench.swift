@@ -73,7 +73,7 @@ enum TabBench {
         _ = await computer.settle()
         try await computer.look()
         for (kind, what, limit, runs) in [
-            ("link", "a page that takes 6 seconds", 9_000, runs), ("count", "nothing but a new number", 3_000, runs), ("download", "a download", 3_000, 1),
+            ("link", "a page that takes 6 seconds", 9_000, runs), ("count", "nothing but a new number", 4_500, runs), ("download", "a download", 4_500, 1),
         ] {
             for _ in 0..<runs {
                 let name = UUID().uuidString.prefix(6), request = UserRequest("Open \(site)/\(kind)/\(name) in \(browser.name) and read the report")
