@@ -45,7 +45,7 @@ public struct ClaudeBrain: Brain {
     }
 
     public func turn(_ input: TurnInput) -> AsyncThrowingStream<BrainEvent, Error> {
-        runner.stream { continuation in
+        runner.stream(isAside: input.isAside) { continuation in
             var usage = Usage(), reply = Tools.Reply(usesTools: input.tools != nil), calls: [Int: Tools.Call] = [:]
             defer { continuation.yield(reply.pause()) }
             try await events.run(request(body(input)), failure: Self.failure) { event in

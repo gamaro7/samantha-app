@@ -90,7 +90,7 @@ actor TurnRunner {
     }
 
     nonisolated func stream(
-        _ work: @escaping @Sendable (AsyncThrowingStream<BrainEvent, Error>.Continuation) async throws -> Void
+        isAside: Bool, _ work: @escaping @Sendable (AsyncThrowingStream<BrainEvent, Error>.Continuation) async throws -> Void
     ) -> AsyncThrowingStream<BrainEvent, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
@@ -102,7 +102,7 @@ actor TurnRunner {
                 }
             }
             continuation.onTermination = { _ in task.cancel() }
-            Task { await self.start(task) }
+            if !isAside { Task { await self.start(task) } }
         }
     }
 }

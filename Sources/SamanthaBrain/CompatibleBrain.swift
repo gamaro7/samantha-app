@@ -46,7 +46,7 @@ struct CompatibleBrain: Brain {
     }
 
     func turn(_ input: TurnInput) -> AsyncThrowingStream<BrainEvent, Error> {
-        runner.stream { continuation in
+        runner.stream(isAside: input.isAside) { continuation in
             var usage: Usage?, ending: String?, calls: [Int: Tools.Call] = [:], current: Int?, reply = Tools.Reply(usesTools: input.tools != nil)
             func endCall() {
                 if let current, let call = calls[current] { continuation.yield(reply.act(call)) }

@@ -18,7 +18,7 @@ extension Brain {
                         try await clock.sleep(patience)
                         guard !begun.hasPassed else { return }
                         late.pass()
-                        await interrupt()
+                        if !input.isAside { await interrupt() }
                         reading.cancel()
                     }
                     let result = await withTaskCancellationHandler { await reading.result } onCancel: { reading.cancel() }

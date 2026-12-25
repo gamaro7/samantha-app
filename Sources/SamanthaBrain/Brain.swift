@@ -36,6 +36,7 @@ public struct TurnInput: Sendable {
     public var text: String
     public var screenshot: Screenshot?
     public var isSmart: Bool
+    public var isAside = false
     public var tools: Toolset?
 
     public init(
