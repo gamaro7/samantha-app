@@ -10,7 +10,7 @@ struct TestBrowser {
 
     init(_ name: String) async throws {
         let old = Self.running(name)
-        if name == "Firefox", !old.isEmpty { throw BenchError("your own is open") }
+        if name != "Safari", !old.isEmpty { throw BenchError("your own is open, and pages would open there") }
         let profile = try BrowserProfile(for: name)
         try profile.open()
         var opened: NSRunningApplication?
