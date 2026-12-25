@@ -55,7 +55,7 @@ enum MediaBench {
         Job("browser", "Safari", "Search YouTube for piano music", inOneTab("youtube.com/results"), best: 1),
         Job("browser", "Safari", "Open two tabs in Safari, one with wikipedia dot org and one with example dot com", { $0.first == "new tabs 1" }, best: 3),
         Job("browser", "Safari", "Open Safari and look up the weather in Oslo", inOneTab("http"), best: 2),
-    ]
+    ] + ["Safari", "Google Chrome", "Brave Browser", "Firefox"].map { Job("browser", $0, "Search YouTube for learn Spanish and play the second video", inOneTab("youtube.com/watch"), best: 2) }
 
     static func run(_ options: Options) async throws {
         let (brain, name) = try Connections.brain(options)
@@ -82,7 +82,7 @@ enum MediaBench {
                         try await player.prepare(job.setup)
                         let talked = await TaskBench.talk(
                             [job.request], as: samantha, profiles: profiles, brain: WatchedBrain(brain: brain), hands: hands, isLearning: false, past: [],
-                            limits: WorkLimits(rounds: options.int("turns", WorkLimits.rounds)))
+                            limits: WorkLimits(rounds: options.int("turns", WorkLimits.rounds)), answering: { _, _ in scene == "browser" ? .no : .yes })
                         try await Task.sleep(for: .milliseconds(500))
                         return (talked, await player.heard())
                     }, talked: { $0.0 })
