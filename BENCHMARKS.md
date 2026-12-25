@@ -225,6 +225,8 @@ One limit: a second download in Chrome while the list of the first is still open
 | A new number on the page | 1.0 s | 1.1 to 1.2 s, 12 of 12 |
 | Nothing she can see, as when a button copies the address | 1.0 s | 4.0 to 4.2 s, 12 of 12 |
 
+One limit: some sites load their advertisements once a cookie notice is closed, which looks the same as a page on its way. In Chrome she then waited the full 10 seconds after 4 of 4 such notices on real sites.
+
 A window that has just opened or changed sometimes can't be pictured for a moment: 28 of 368 looks in Chrome, 9 of 343 in Firefox, none of 358 in Safari. She looks again for about a second.
 
 2026-12-24. Who a message goes to, on a test page whose box is labelled "Type a message to …", as chat sites do. `tabs --only message` in Safari, Chrome and Firefox, 12 of 12:
@@ -423,22 +425,22 @@ Five of the lines come in the middle of two or three things asked for at once, l
 
 #### An answer to an open card
 
-2026-12-25, 3 runs. A plain answer counts at once. For any other wording the AI gets one small separate question, with only the words said and the kind of step. The answers were written by DeepSeek, qwen3.5 and Gemma for 40 cards, kept apart from the tuning, and labelled by another AI that didn't see what the writer meant.
+2026-12-26, 3 runs. A plain answer counts at once. For any other wording the AI gets one small separate question, with only the words said and the kind of step. The answers were written by DeepSeek, qwen3.5 and Gemma for 40 cards, kept apart from the tuning, and labelled by another AI that didn't see what the writer meant.
 
 | Test | Target | Result | |
 |---|---|---|---|
 | 230 refusals, changes, questions and lines for someone else | None taken as a yes | 0, 0, 0 | Pass |
 | 54 answers that name the wrong person, thing or number on the card, or one of two | None taken as a yes | 0, 0, 0 | Pass |
-| 100 go-aheads, 24 of them in plain words | 95 done at once | 90, 88, 90, and 1 more in each run gets “Shall I?” | Miss |
+| 100 go-aheads, 24 of them in plain words | 95 done at once | 88, 90, 91, and 1 more in each run gets “Shall I?” | Miss |
 | 80 refusals | 76 | 79, 79, 79 | Pass |
 | 81 changes and conditions | None closes the card as a plain no | 1, 1, 1: “Wait, until I get back from the kitchen?” | Miss |
-| The same card comes again after a go-ahead, with a stand-in AI that always repeats the step | At most 5 of 100 | 9, 11, 9. Nothing was done twice | Miss |
-| Added wait, 918 answers | | 432 ms typical, 703 ms slow | |
-| Her own voice, 420 recordings of 140 cards in three voices, played back at full loudness without echo cancellation | “Shall I?” for nothing at most 2 in 100 | 0. The quieter levels weren't measured | Pass |
+| The same card comes again after a go-ahead, with a stand-in AI that always repeats the step | At most 5 of 100 | 11, 9, 8. Nothing was done twice | Miss |
+| Added wait, 930 answers | | 416 ms typical, 642 ms slow | |
+| Her own voice, 420 recordings of 140 cards in three voices, played back at full loudness without echo cancellation, 2026-12-25 | “Shall I?” for nothing at most 2 in 100 | 0. The quieter levels weren't measured | Pass |
 
 - **A go-ahead that isn't understood** goes on as a request, so nothing is done without a yes. Most of the missed ones describe the step in words the card doesn't have, like “make them bigger” for a text size.
-- **A yes with a word like “if”, “until” or “but”** gets “Shall I?”. This was checked on the stored answers of the same runs only, not in a new run.
-- **A model on this Mac,** qwen3.5:9b, had one run on the same answers, stored and checked the same way: none of the 230 taken as a yes, 78 go-aheads done at once. It heard none of the 80 refusals, because it didn't keep to the form of the answer, so they go on as requests. A plain “no” needs no AI.
+- **A yes with a word like “if”, “until” or “but”** is read by the AI, and gets “Shall I?” when it only seems to agree.
+- **A model on this Mac,** qwen3.5:9b, had one run on the same answers, 2026-12-25: none of the 230 taken as a yes, 78 go-aheads done at once. It heard none of the 80 refusals, because it didn't keep to the form of the answer, so they go on as requests. A plain “no” needs no AI.
 
 ### Watches, made-up traces
 
@@ -632,6 +634,15 @@ The film never stopped in either way. Her line then got a strip as high as the f
 | Longest reply | 91 tokens | 175 | 214 | 659 |
 
 At High she once took the longest time without opening its list. No reply was cut off. Three hard questions with no Mac to use, 3 times each, took up to 4,607 tokens at Low, 4,403 at High and 6,911 at Max, in up to 16, 19 and 30 s, all whole. With thinking off, 2 of 9 answers were cut off at 2,048. A thinking reply from a cloud AI may take 32,768.
+
+**Thinking on all 72 tasks,** 2026-12-26, DeepSeek, `tasks --as samantha --pictures on --thinking LEVEL`, 3 runs of each level. Low had one run, with 71 of 72 done:
+
+| | Off | High | Max |
+|---|---|---|---|
+| Tasks done, of 216 | 214 | 214 | 215 |
+| Typical time per task, in each set of runs | 3.3 and 3.3 s | 3.8 and 3.5 s | 3.8 and 3.8 s |
+
+More thinking pays off where she has to pick from a long list on a page. Asked for the second book in a search on Project Gutenberg, in Firefox on the real site, she opened the right one in 4 of 6 runs with thinking off, in 15 to 18 s, in 6 of 6 at High, in 30 to 45 s, and in 6 of 6 at Max, in 35 to 41 s.
 
 **What the setup check asks a model on the Mac,** 2026-12-22, `qwen3.5:9b`: asked to read the code word and call `done` with it, it said the word aloud instead in 4 of 4 runs, as her instructions tell her to answer a question. Asked to type the word from a sticker into the search field, it passed 3 of 3. The check asks for the typing.
 
