@@ -133,8 +133,8 @@ private let done = "data: [DONE]\n\n"
         let messages = try #require(brain().body(input)["messages"] as? [[String: Any]])
         #expect(messages.map { $0["role"] as? String } == ["system", "user", "assistant", "user"])
         let content = try #require(messages.last?["content"] as? [[String: Any]])
-        #expect(content.map { $0["type"] as? String } == ["image_url", "text"])
-        #expect((content[0]["image_url"] as? [String: String])?["url"] == "data:image/jpeg;base64,AQID")
+        #expect(content.map { $0["type"] as? String } == ["text", "image_url"])
+        #expect((content[1]["image_url"] as? [String: String])?["url"] == "data:image/jpeg;base64,AQID")
         #expect(brain().body(input)["tools"] == nil)
     }
 
@@ -147,7 +147,7 @@ private let done = "data: [DONE]\n\n"
         #expect(messages[2]["content"] as? String == "Hi." && (call["function"] as? [String: Any])?["arguments"] as? String == #"{"control":3}"#)
         #expect(messages[3]["tool_call_id"] as? String == call["id"] as? String && messages[3]["content"] as? String == "done")
         let last = try #require(messages[4]["content"] as? [[String: Any]])
-        #expect(last.map { $0["type"] as? String } == ["image_url", "text"] && last[1]["text"] as? String == "Screen\ny\n\nUser said\n\"go\"")
+        #expect(last.map { $0["type"] as? String } == ["text", "image_url"] && last[0]["text"] as? String == "Screen\ny\n\nUser said\n\"go\"")
     }
 
     @Test func eachAIKeepsItsOwnKey() {

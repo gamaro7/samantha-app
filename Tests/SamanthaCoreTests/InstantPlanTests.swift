@@ -68,6 +68,14 @@ import Testing
         #expect(map.pixel(CGPoint(x: area.maxX + 1, y: area.midY)) == nil)
     }
 
+    @Test(arguments: [
+        (1512, 982, 1_568, 1_018), (1920, 1080, 1_568, 882), (3440, 1440, 1_568, 656), (1024, 768, 1_460, 1_095), (1080, 1920, 882, 1_568), (1280, 1440, 1_192, 1_341), (1000, 1000, 1_264, 1_264),
+    ]) func aSquarerDisplayGetsASmallerPicture(_ width: Int, _ height: Int, _ across: Int, _ down: Int) {
+        let map = ScreenMap.picture(of: CGRect(x: 0, y: 0, width: width, height: height), scale: 2)
+        #expect(map.width == across && map.height == down)
+        #expect(Double(map.width * map.height) <= 0.6505 * Double(ScreenMap.longEdge * ScreenMap.longEdge))
+    }
+
     @Test func aSmallAreaIsNeverEnlarged() {
         let map = ScreenMap(area: CGRect(x: 0, y: 0, width: 300, height: 200), scale: 1)
         #expect(map.width == 300 && map.height == 200)

@@ -84,7 +84,7 @@ private let end = event(#"{"type":"message_stop"}"#)
         let messages = try #require(haiku["messages"] as? [[String: Any]])
         #expect(messages.map { $0["role"] as? String } == ["user", "assistant", "user"])
         let content = try #require(messages.last?["content"] as? [[String: Any]])
-        #expect(content.map { $0["type"] as? String } == ["image", "text"])
+        #expect(content.map { $0["type"] as? String } == ["text", "image"])
         #expect(haiku["tools"] == nil)
     }
 
@@ -113,8 +113,8 @@ private let end = event(#"{"type":"message_stop"}"#)
         let reply = try #require(messages[1]["content"] as? [[String: Any]])
         #expect(reply.map { $0["type"] as? String } == ["text", "tool_use"] && reply[1]["name"] as? String == "press")
         let last = try #require(messages[2]["content"] as? [[String: Any]])
-        #expect(last.map { $0["type"] as? String } == ["tool_result", "image", "text"])
+        #expect(last.map { $0["type"] as? String } == ["tool_result", "text", "image"])
         #expect(last[0]["tool_use_id"] as? String == reply[1]["id"] as? String && last[0]["content"] as? String == "done")
-        #expect(last[2]["text"] as? String == "Screen\ny\n\nUser said\n\"go\"")
+        #expect(last[1]["text"] as? String == "Screen\ny\n\nUser said\n\"go\"")
     }
 }

@@ -351,7 +351,7 @@ public actor Computer: Hands {
 
     package func measure() async throws -> ScreenMap {
         guard let display = await Desktop.display(showing: window(of: try await frontApp())?.frame ?? .zero) else { throw Problem("I can't find a display.") }
-        let map = ScreenMap(area: display.frame, scale: display.scale)
+        let map = ScreenMap.picture(of: display.frame, scale: display.scale)
         picture = map
         return map
     }

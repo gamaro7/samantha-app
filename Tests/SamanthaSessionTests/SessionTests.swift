@@ -1597,7 +1597,7 @@ private struct Stage {
         await stage.until("the end") { await stage.mouth.sentences == ["Done."] }
         #expect(await stage.hands.lines == ["click 100 200"])
         let asked = await stage.script.asked
-        #expect(asked[0].screenshot != nil && asked[0].text.contains("Screenshot: 1600 x 1000 pixels\nControls: none found"))
+        #expect(asked[0].screenshot != nil && asked[0].text.contains("Screenshot: 1568 x 980 pixels\nControls: none found"))
         #expect(asked[0].text.contains("look: failed."))
     }
 
@@ -1992,7 +1992,7 @@ private struct Stage {
         let stage = Stage(["press #1", #"say "A cat.""#])
         await stage.hear("Hey Samantha, what's on my screen?")
         await stage.speakAll(1)
-        #expect(await stage.script.asked.map { $0.screenshot != nil && $0.text.contains("Screenshot: 1600 x 1000 pixels") } == [true, true])
+        #expect(await stage.script.asked.map { $0.screenshot != nil && $0.text.contains("Screenshot: 1568 x 980 pixels") } == [true, true])
         #expect(await stage.hands.pictures == 2)
     }
 

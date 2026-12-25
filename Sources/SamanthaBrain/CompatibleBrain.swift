@@ -112,7 +112,8 @@ struct CompatibleBrain: Brain {
                 }
                 var picture = ["url": "data:image/jpeg;base64,\(screenshot.jpeg.base64EncodedString())"]
                 if !server.isLocal { picture["detail"] = "high" }
-                messages.append(["role": "user", "content": [["type": "image_url", "image_url": picture], ["type": "text", "text": text]]])
+                let parts: [[String: Any]] = [["type": "text", "text": text], ["type": "image_url", "image_url": picture]]
+                messages.append(["role": "user", "content": server.isLocal ? parts.reversed() : parts])
             }
         }
 

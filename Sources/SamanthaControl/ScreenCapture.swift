@@ -76,7 +76,7 @@ public enum ScreenCapture {
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         guard let source = content.displays.first(where: { $0.displayID == display.id }) else { throw Problem("I can't find a display.") }
         let own = await ownWindows, left = content.applications.filter { $0.processID == getpid() || isSecret($0.bundleIdentifier, hidden) }
-        let map = ScreenMap(area: display.frame, scale: display.scale, longEdge: longEdge)
+        let map = ScreenMap.picture(of: display.frame, scale: display.scale, longEdge: longEdge)
         let how = SCStreamConfiguration()
         (how.width, how.height, how.showsCursor, how.captureResolution) = (map.width, map.height, false, .best)
         let screen = try await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(display: source, excludingApplications: left, exceptingWindows: content.windows.filter { own.contains($0.windowID) }), configuration: how)

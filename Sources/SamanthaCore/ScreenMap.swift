@@ -1,7 +1,8 @@
 import CoreGraphics
 
 public struct ScreenMap: Equatable, Sendable {
-    public static let longEdge = 1_600
+    public static let longEdge = 1_568
+    private static let widescreen: CGFloat = 0.65
 
     public let area: CGRect
     public let width: Int, height: Int
@@ -11,6 +12,11 @@ public struct ScreenMap: Equatable, Sendable {
         let factor = min(scale, CGFloat(longEdge) / long)
         self.area = area
         (width, height) = (max(1, Int((area.width * factor).rounded())), max(1, Int((area.height * factor).rounded())))
+    }
+
+    public static func picture(of display: CGRect, scale: CGFloat, longEdge: Int = Self.longEdge) -> Self {
+        let shape = min(display.width, display.height) / max(display.width, display.height, 1)
+        return Self(area: display, scale: scale, longEdge: shape > widescreen ? Int((CGFloat(longEdge) * (widescreen / shape).squareRoot()).rounded()) : longEdge)
     }
 
     public func point(x: Int, y: Int) -> CGPoint? {

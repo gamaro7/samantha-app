@@ -84,6 +84,7 @@ struct ClaudeBrain: Brain {
                 messages.append(["role": "assistant", "content": said + uses.map { ["type": "tool_use", "id": $0.id, "name": $0.name, "input": $0.input] }])
             case .user(let text, let answers, let screenshot):
                 var content: [[String: Any]] = answers.map { ["type": "tool_result", "tool_use_id": $0.id, "content": $0.result] }
+                content.append(["type": "text", "text": text])
                 if let screenshot {
                     content.append([
                         "type": "image",
@@ -91,7 +92,6 @@ struct ClaudeBrain: Brain {
                         "source": ["type": "base64", "media_type": "image/jpeg", "data": screenshot.jpeg.base64EncodedString()],
                     ])
                 }
-                content.append(["type": "text", "text": text])
                 messages.append(["role": "user", "content": content])
             }
         }
