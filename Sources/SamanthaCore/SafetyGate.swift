@@ -357,14 +357,16 @@ public struct SafetyGate: Sendable {
     private func isPlain(_ url: URL, _ c: ActionContext) -> Bool {
         guard let host = url.host()?.lowercased() else { return false }
         if Website.isThisMac(host) { return true }
+        let isPortNamed = url.port.map { c.said.contains(":\($0)") } ?? true
+        guard url.user() == nil, isPortNamed, !Website.passesOn(url.path()) else { return false }
         let place = Website.plain(host) + url.path()
         if Self.searches.contains(where: place.hasPrefix) { return true }
-        let said = Words.normalized(c.said)
-        if Website.names(of: host).contains(where: { Words.appears($0, in: said) }) { return true }
-        guard url.fragment() == nil, url.user() == nil, url.port == nil, host.count <= 40 else { return false }
-        if RequestKind.names(site: Website.brand(of: host), in: c.said), isInOwnWords(url, host, said) { return true }
+        guard !Website.holdsAddress(url.query(percentEncoded: false)) else { return false }
+        if Website.isNamed(host, in: c.said) { return true }
+        guard url.fragment() == nil, host.count <= 40 else { return false }
+        if RequestKind.names(site: Website.brand(of: host), in: c.said), isInOwnWords(url, host, Words.normalized(c.said)) { return true }
         guard url.query() == nil, url.path().count <= 60 else { return false }
-        return Website.isHome(host) && ["", "/"].contains(url.path()) || Website.isWellKnown(host, url.path())
+        return Website.isHome(host) && ["", "/"].contains(url.path()) || Website.isWellKnown(host)
     }
 
     private static let mostAddedLetters = 20
@@ -458,7 +460,10 @@ public struct SafetyGate: Sendable {
     private func risk(visiting text: String?, _ c: ActionContext) -> Risk? {
         guard let text else { return .unclear }
         switch Opening(text) {
-        case .app?, nil: return text.contains(/^\s*\S+:|^\s*[\/~]/) ? .unclear : nil
+        case .app?, nil:
+            if text.contains(/^\s*\S+:|^\s*[\/~]/) { return .unclear }
+            let typed = Website.typed(text)
+            return typed.isAddress ? typed.url.map { risk(opening: .website($0), c) } ?? .leak : nil
         case .link(let url)? where Self.searchOperators.contains(url.scheme?.lowercased() ?? ""): return nil
         case let opening: return risk(opening: opening, c)
         }

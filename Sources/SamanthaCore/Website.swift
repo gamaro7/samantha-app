@@ -30,7 +30,7 @@ enum Website {
         "openai.com", "chatgpt.com", "claude.ai", "anthropic.com", "slack.com", "notion.so", "discord.com", "telegram.org", "paypal.com", "ebay.com", "booking.com", "airbnb.com",
         "bbc.co.uk", "bbc.com", "cnn.com", "nytimes.com", "theguardian.com", "reuters.com", "weather.com", "yr.no", "openstreetmap.org", "mozilla.org", "swift.org", "python.org",
     ]
-    private static let passingOn = ["/amp", "/url", "/redirect", "/l.php"]
+    private static let passingOn: Set<Substring> = ["amp", "url", "redirect", "redir", "l.php", "l"]
     private static let sharedEndings: Set<String> = ["ac", "co", "com", "edu", "gob", "gov", "net", "or", "org"]
 
     static func isThisMac(_ host: String) -> Bool { ["localhost", "127.0.0.1", "::1", "[::1]"].contains(host) }
@@ -49,9 +49,26 @@ enum Website {
 
     static func subdomains(of host: String) -> [String] { plain(host).split(separator: ".").dropLast(ownLabels(of: host)).map(String.init) }
 
-    static func isWellKnown(_ host: String, _ path: String) -> Bool {
+    static func isWellKnown(_ host: String) -> Bool {
         let host = plain(host)
-        return wellKnown.contains { host == $0 || host.hasSuffix(".\($0)") } && !passingOn.contains(where: path.lowercased().hasPrefix)
+        return wellKnown.contains { host == $0 || host.hasSuffix(".\($0)") }
+    }
+
+    static func passesOn(_ path: String) -> Bool { path.lowercased().split(separator: "/").first.map(passingOn.contains) ?? false }
+
+    static func holdsAddress(_ query: String?) -> Bool { query?.contains(/=\s*(\w+:)?[\/]{2}/) ?? false }
+
+    static func isNamed(_ host: String, in said: String) -> Bool {
+        let host = plain(host), words = Words.normalized(said)
+        if known[host]?.split(separator: " ").contains(where: { words.contains(String($0)) }) == true { return true }
+        return said.lowercased().replacing(/\s+dot\s+/, with: ".").matches(of: /[\p{L}\p{N}\-]+(\.[\p{L}\p{N}\-]+)+/).contains { plain(String($0.output.0)) == host }
+    }
+
+    static func typed(_ text: String) -> (isAddress: Bool, url: URL?) {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines), first = text.prefix { !$0.isWhitespace }, host = first.prefix { !"/?#\\".contains($0) }
+        let isAlone = first.count == text.count || host.count < first.count, isNumber = host.wholeMatch(of: /\d+(\.\d+){0,2}/) != nil
+        let isAddress = isAlone && !isNumber && host.trimmingCharacters(in: ["."]).contains(where: ".。．｡%\u{40}".contains)
+        return (isAddress, isAddress ? URL(string: "https://\(text)") : nil)
     }
 
     static func names(of host: String) -> [[String]] {

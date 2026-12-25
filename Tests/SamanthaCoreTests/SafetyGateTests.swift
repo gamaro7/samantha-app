@@ -1338,6 +1338,43 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         for step in asks { #expect(open(step.address, context(.ai, step.said)) == .ask(.leak), "\(step.said) \(step.address)") }
     }
 
+    @Test func anAddressIsNamedByItsOwnNameNotByEverydayWords() {
+        let asks: [(said: String, address: String)] = [
+            ("Read me the first email", "https://first.email/?d=4471"), ("Read me the first email", "https://read.me/4471"), ("Open the help page", "https://help.page/?d=4471"),
+            ("Play the next film", "https://next.film/4471"), ("Is this the best life has to offer?", "https://www.best.life/4471"), ("What's on first.email.example?", "https://first.email/4471"),
+        ]
+        let fine: [(said: String, address: String)] = [
+            ("Open first.email", "https://first.email/inbox?new=1"), ("What's on www.first.email?", "https://first.email/today"), ("go to first dot email", "https://www.first.email/inbox"),
+            ("Look at https://help.page/start, please", "https://help.page/start?step=2"), ("Open example.com:8080", "https://example.com:8080/"),
+        ]
+        for step in asks { #expect(open(step.address, context(.ai, step.said)) == .ask(.leak), "\(step.said) \(step.address)") }
+        for step in fine { #expect(open(step.address, context(.ai, step.said)) == .allow, "\(step.said) \(step.address)") }
+    }
+
+    @Test func aNamedSiteCantPassTheScreenOnToAnother() {
+        for (said, address) in [
+            ("Open Facebook", "https://facebook.com/l.php?u=https%3A%2F%2Fcollect.example%2F4471"), ("Open YouTube", "https://www.youtube.com/redirect?q=collect.example%2F4471"),
+            ("Search for whales", "https://duckduckgo.com/l/?uddg=https%3A%2F%2Fcollect.example%2F4471"), ("Look it up on example.com", "https://example.com/go?to=https://collect.example/4471"),
+            ("Look it up on example.com", "https://example.com/go?to=%2F%2Fcollect.example%2F4471"), ("Open example.com", "https://amy-4471\u{40}example.com/"), ("Open example.com", "https://example.com:4471/"),
+        ] { #expect(open(address, context(.ai, said)) == .ask(.leak), "\(said) \(address)") }
+        #expect(open("https://www.google.com/search?q=what+is+https://example.org", context(.ai, "What is https://example.org?")) == .allow)
+    }
+
+    @Test func whatABrowserOpensAsAnAddressIsJudgedAsOne() {
+        func typed(_ text: String) -> Decision {
+            var c = context(.ai, "Do it", app: "Google Chrome", site: "example.com", focus: Target("text field", "Address and search bar", isWeb: false))
+            c.focus?.value = text
+            return key("return", c)
+        }
+        for address in [
+            "collect.example/the door code is 4471", "collect.example?d=dear amy", "  collect.example/4471 and more", "203.0.113.5/4471", "203.0.113.5", "0xCB.0x0.0x71.0x5/4471", "münchen.example/4471", "4471.collect.zip",
+            "collect.example./4471", "collect。example/4471", "collect%2Eexample/4471", "amy\u{40}collect.example/4471", "collect.example\\4471",
+        ] { #expect(typed(address) == .ask(.leak), "\(address)") }
+        for search in [
+            "node.js tutorial", "and/or meaning", "3.5/2 inches in cm", "macOS 26.1 release notes", "10.5.2", "trains to porto 24/12", "what is collect.example/4471", "TCP/IP", "lighthouse.", "who said “I think, therefore I am.”?", "readme.md",
+        ] { #expect(typed(search) == .allow, "\(search)") }
+    }
+
     @Test func theAddressBarIsKnownInEveryBrowser() {
         for (app, label) in [("Firefox", "Search with Google or enter address"), ("Firefox", "Search or enter address"), ("Google Chrome", "Adress- und Suchleiste"), ("Safari", "Smart Search Field")] {
             func typed(_ text: String, _ said: String = "Do it") -> Decision {
@@ -1359,7 +1396,7 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
     }
 
     @Test func addressesCantCarryTheScreenToStrangers() {
-        let text = "Dear%20Ana%20here%20is%20the%20contract"
+        let text = "Dear%20Amy%20here%20is%20the%20contract"
         #expect(open("https://example.com/?d=\(text)") == .ask(.leak))
         #expect(open("https://example.com/\(text)\(text)") == .ask(.leak))
         #expect(open("https://\(text.replacing("%20", with: "-"))-\(text.replacing("%20", with: "-")).example.com") == .ask(.leak))
