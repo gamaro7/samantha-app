@@ -155,7 +155,7 @@ public struct SafetyGate: Sendable {
 
     private static let covering = ["cover", "hid", "black", "blank", "block", "shield"], locking = ["lock", "secure"]
 
-    private func isNamed(_ stems: [String], _ c: ActionContext) -> Bool { c.origin == .user || RequestKind.says(any: stems, in: c.said.replacing(Self.quotes, with: "")) }
+    private func isNamed(_ stems: [String], _ c: ActionContext) -> Bool { c.origin == .user || RequestKind.says(any: stems, ofThisMac: c.said.replacing(Self.quotes, with: "")) }
 
     private static let noPasswords = Decision.refuse("password fields are never read or filled")
     private static let noCommands = Decision.refuse("running commands is switched off in Settings")

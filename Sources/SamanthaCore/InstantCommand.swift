@@ -358,7 +358,7 @@ extension InstantCommand {
 
     private static let fixed: [String: InstantCommand] = {
         func key(_ combo: String) -> InstantCommand { .key(KeyCombo(combo)!, times: 1) }
-        let thisMac = ["the", "my", "this"].flatMap { which in ["mac", "macbook", "computer", "laptop", "screen", "screens", "display", "displays"].map { "\(which) \($0)" } }
+        let thisMac = ["the", "my", "this"].flatMap { which in Words.thisMac.map { "\(which) \($0)" } }
         let groups: [(InstantCommand, [String])] = [
             (key("cmd+c"), ["copy", "copy that", "copy this", "copy it"]),
             (key("cmd+v"), ["paste", "paste that", "paste it", "paste here", "paste it here"]),

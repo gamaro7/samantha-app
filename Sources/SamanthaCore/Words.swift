@@ -70,6 +70,8 @@ public enum Words {
 
     public static func normalized(_ text: String) -> [String] { tokens(text).map(\.word) }
 
+    static let thisMac: Set<String> = ["mac", "macbook", "computer", "laptop", "screen", "screens", "display", "displays", "monitor", "monitors"]
+
     static let politely: Set<String> = ["can", "could", "would", "will", "may"]
     private static let softeners: Set<String> = ["please", "just", "now"]
     static let politeEndings = [["for", "me"], ["please"], ["right", "now"], ["now"]]

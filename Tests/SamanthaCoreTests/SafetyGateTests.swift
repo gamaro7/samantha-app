@@ -1552,12 +1552,14 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
 
     @Test func aCoverTheUserAskedForComesUpAtOnceAndAnyOtherAsksOnce() {
         let direct = [
-            "Cover the screen", "I need to leave, cover the screen", "I have to go so just cover the screen now", "Finish the email and cover the screen", "Would you activate the privacy cover?", "I want my screens covered",
-            "Hide the display", "Black out the screens", "Go blank, please", "Block the view", "Shield the monitor", "Lock the Mac and cover the screen",
+            "Cover the screen", "I need to leave, cover the screen", "I have to go so just cover the screen now", "Finish the email and cover the screen", "I want my screens covered",
+            "Hide the display", "Black out the screens", "Block this computer from view", "Shield the monitor", "Cover both of my monitors", "Lock the Mac and cover the screen",
+            "I have to run, cover it", "Cover up, please", "Hide everything", "Black it all out, then cover all of it",
         ]
         let other = [
             "I need to leave", "I'm off, see you tomorrow", "Leave the meeting", "Read me this page", "Do it", "", "Don't cover the screen", "I'm leaving, but don't cover the screen", "Never hide it", "Uncover the screen",
             "Send “cover the screen” to Amy", "Add to my list “milk, cover the screen”",
+            "Would you activate the privacy cover?", "Go blank, please", "Block the view", "Cover the camera", "Hide the sidebar", "Block this sender", "Read me the cover letter", "Cover the lens and dim the screen", "My Mac is old, cover the lens",
         ]
         var strict = ControlRules()
         (strict.asksEveryTime, strict.onlyApp) = (true, "Mail")
@@ -1582,11 +1584,12 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
     @Test func onlyTheUsersOwnWordsLockTheMac() {
         let orders = [
             "Lock the Mac", "Can you lock the screen?", "Lock it", "I have to go so lock my laptop", "Send it to Amy and lock the Mac", "Make sure the Mac is locked", "Get it locked up, would you?",
-            "Secure this computer", "Activate lock", "Cover the screen, then lock the Mac", "Don't send it, just lock the Mac",
+            "Secure this computer", "Cover the screen, then lock the Mac", "Don't send it, just lock the Mac", "Lock both monitors", "Lock yourself, I'm leaving", "Lock everything down",
         ]
         let others = [
             "I need to leave", "I'm off, see you tomorrow", "Cover the screen", "Hide the screen", "Do it", "", "Read me this page", "Don't lock the Mac", "I'm leaving, but don't lock the Mac", "Never lock the screen", "Unlock the Mac",
             "Send “lock the Mac” to Amy", "Add to my list “milk, lock the Mac”",
+            "Lock the note", "Secure the front door", "Turn on the rotation lock", "Lock the door and turn off the screen", "My Mac is on, lock the door",
         ]
         let ways: [(Action, String)] = [(.lock, ""), (.key(KeyCombo([.ctrl, .cmd], "q")), "Safari"), (.menu(["Apple", "Lock Screen"]), "Finder")]
         var strict = ControlRules()

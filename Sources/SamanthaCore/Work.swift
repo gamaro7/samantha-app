@@ -91,9 +91,11 @@ public enum RequestKind {
     ]
 
     static func orders(_ request: String) -> [[String]] {
-        sentences(of: request).filter(isOrdered).flatMap { sentence in
-            clauses(of: sentence).flatMap { clause in clause.prefix { !negations.contains($0) }.split { $0 == "and" || $0 == "then" }.compactMap(command) }
-        }
+        sentences(of: request).filter(isOrdered).flatMap(wishes).compactMap(command)
+    }
+
+    private static func wishes(in sentence: String) -> [ArraySlice<String>] {
+        clauses(of: sentence).flatMap { $0.prefix { !negations.contains($0) }.split { $0 == "and" || $0 == "then" } }
     }
 
     private static let turning: Set<String> = ["turn", "switch", "put", "set", "leave", "keep"]
@@ -103,7 +105,17 @@ public enum RequestKind {
     private static func ownWords(of label: String) -> [String] { Words.normalized(label).filter { $0.count >= 3 && !small.contains($0) || $0.allSatisfy(\.isNumber) } }
 
     public static func says(any stems: [String], in request: String) -> Bool {
-        sentences(of: request).flatMap(clauses).contains { $0.prefix { !negations.contains($0) }.contains { stems.contains(where: $0.hasPrefix) } }
+        sentences(of: request).flatMap(wishes).contains { $0.contains { stems.contains(where: $0.hasPrefix) } }
+    }
+
+    private static let itself: Set<String> = ["it", "up", "yourself", "everything", "all", "down"]
+
+    static func says(any stems: [String], ofThisMac request: String) -> Bool {
+        sentences(of: request).flatMap(wishes).contains { wish in
+            wish.indices.contains { at in
+                stems.contains(where: wish[at].hasPrefix) && (wish[(at + 1)...].first.map(itself.contains) == true || !Words.thisMac.isDisjoint(with: wish))
+            }
+        }
     }
 
     static func isDistinct(_ option: String) -> Bool { ownWords(of: option).count { !$0.allSatisfy(\.isNumber) } > 1 }
