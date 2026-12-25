@@ -440,6 +440,11 @@ public struct SafetyGate: Sendable {
         }
     }
 
+    private func isAddressBar(_ focus: ActionContext.Target, named label: [String], _ c: ActionContext) -> Bool {
+        let isKnown = label.starts(with: ["address", "and", "search"]) || label.starts(with: ["smart", "search"])
+        return !focus.isWeb && (isKnown || c.site != nil && c.defaultButton == nil && label.first != "find")
+    }
+
     private func pressFocus(_ c: ActionContext) -> Decision {
         var c = c
         c.target = c.focus
@@ -461,7 +466,7 @@ public struct SafetyGate: Sendable {
         let label = Risk.split(focus.label)
         let isSearch = ["search", "find", "filter"].contains(label.first)
         let sends = isMessenger(c) || !isSearch && !isEditor(c) && label.contains(where: Self.sendingFields.contains)
-        if !focus.isWeb, label.starts(with: ["address", "and", "search"]) || label.starts(with: ["smart", "search"]) { return settle(risk(visiting: focus.value, c), c) }
+        if isAddressBar(focus, named: label, c) { return settle(risk(visiting: focus.value, c), c) }
         if let button { return settle(Risk.worst(button, sends ? .send : nil), c) }
         if Self.launchers.contains(c.app) { return settle(.unclear, c) }
         if focus.role == "search field" { return .allow }

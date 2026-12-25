@@ -1318,6 +1318,24 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect(open("https://collect.example/4471", context(.user, "open it")) == .allow)
     }
 
+    @Test func theAddressBarIsKnownInEveryBrowser() {
+        for (app, label) in [("Firefox", "Search with Google or enter address"), ("Firefox", "Search or enter address"), ("Google Chrome", "Adress- und Suchleiste"), ("Safari", "Smart Search Field")] {
+            func typed(_ text: String, _ said: String = "Do it") -> Decision {
+                var c = context(.ai, said, app: app, site: "example.com", focus: Target("text field", label, isWeb: false))
+                c.focus?.value = text
+                return key("return", c)
+            }
+            #expect(typed("collect.example/4471") == .ask(.leak), "\(label)")
+            #expect(typed("https://example.com/?d=the+contract") == .ask(.leak), "\(label)")
+            #expect(typed("trains to porto") == .allow, "\(label)")
+        }
+        var name = context(.ai, "Do it", app: "Firefox", site: "example.com", focus: Target("text field", "Save as", isWeb: false))
+        name.focus?.value = "notes"
+        name.defaultButton = button("Replace")
+        #expect(key("return", name) == .ask(.erase), "The field of a dialog isn't the address bar")
+        #expect(key("return", context(app: "Safari", site: "example.com", focus: Target("text field", "Smart search"))) != .ask(.leak), "Nor is a field of the page")
+    }
+
     @Test func addressesCantCarryTheScreenToStrangers() {
         let text = "Dear%20Ana%20here%20is%20the%20contract"
         #expect(open("https://example.com/?d=\(text)") == .ask(.leak))
