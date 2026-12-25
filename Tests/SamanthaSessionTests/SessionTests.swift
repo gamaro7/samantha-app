@@ -1969,14 +1969,19 @@ private struct Stage {
         #expect(await stage.script.asked[1].text.contains("press the button: not understood"))
     }
 
-    @Test func thePageSheJustLeftIsStillInThePictureForOneStep() async {
-        let stage = Stage(["press #1", "press #2", "press #1", "press #2", #"done "Rain, eight degrees.""#])
-        await stage.hands.willShow(["Weather", "Trains", "Trains", "Trains"])
+    @Test func whatSheSawInThePlaceSheLeftStaysUntilSheLeavesTheNextOne() async throws {
+        let stage = Stage(["press #1", "press #2", "press #1", "press #2", "press #1", #"done "Rain, eight degrees.""#])
+        await stage.hands.willShow(["Weather", "Trains", "Trains", "Mail"])
         await stage.hear("Hey Samantha, check the weather on this page and come back")
         await stage.until("the end") { await stage.mouth.sentences == ["Rain, eight degrees."] }
-        let earlier = await stage.script.asked.map { asked in asked.history.indices.filter { asked.history[$0].screenshot != nil }.map { asked.history.count - $0 } }
-        #expect(earlier == [[], [2], [2], [], []], "Only with the turn before, and only when the page or window changed")
-        #expect(await stage.script.asked.allSatisfy { $0.screenshot != nil })
+        let asked = await stage.script.asked
+        func places(_ turn: TurnInput, _ isKept: (TurnInput.Message) -> Bool) -> [String] {
+            turn.history.filter { $0.role == .user && isKept($0) }.compactMap { $0.text.firstMatch(of: /window: "(\w+)"/).map { String($0.output.1) } }
+        }
+        let pictures = asked.map { places($0) { $0.screenshot != nil } }, words = asked.map { places($0) { $0.text.contains("Controls:") } }
+        #expect(pictures.suffix(4) == [["Weather"], ["Weather"], ["Trains"], ["Trains"]], "\(pictures)")
+        #expect(words.last?.suffix(2) == ["Weather", "Trains"], "\(words)")
+        #expect(asked.allSatisfy { $0.screenshot != nil })
     }
 
     @Test func thePageSheLeftIsNotSentAloneAsIfItWereTheScreen() async {

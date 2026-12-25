@@ -125,6 +125,7 @@ public actor Session {
         var isSecret = false
         var screen = ""
         var place = ""
+        var lastSeen = "", left: Int?
         var doneNow: [Action] = []
         var doneOnScreen: [Action] = []
         var told: [Action] = []
@@ -136,7 +137,13 @@ public actor Session {
         var parting: SpokenControl?
         var tried: String?
         var stoppedFor = ""
-        mutating func forgetPictures() { for index in rounds.indices { rounds[index].screenshot = nil } }
+        mutating func leave(for place: String) {
+            defer { self.place = place }
+            guard place != self.place, let last = rounds.lastIndex(where: { $0.role == .user }) else { return }
+            rounds[last] = .init(.user, lastSeen, screenshot: rounds[last].screenshot)
+            left = last
+        }
+        mutating func forgetPictures() { for index in rounds.indices where index != left { rounds[index].screenshot = nil } }
         var ended: [String] { steps.indices.map { endings[$0] ?? "\(steps[$0]) (cut off, so it may not have happened)" } }
     }
     private struct Held: Sendable {
@@ -1166,8 +1173,9 @@ public actor Session {
         if isSame, case .click(_, _, .left)? = now.doneNow.last { now.results.append(Self.nothingChanged) }
         now.doneOnScreen = isSame ? now.doneOnScreen + now.doneNow : []
         (now.screen, now.doneNow) = (read, [])
-        if now.place == place || picture == nil { now.forgetPictures() }
-        now.place = place
+        now.leave(for: place)
+        if picture == nil { now.left = nil }
+        now.forgetPictures()
 
         let screenshot = picture.map { TurnInput.Screenshot(jpeg: $0.jpeg) }
         var input = TurnInput(
@@ -1175,7 +1183,8 @@ public actor Session {
             text: Snapshot.turn(now.request.said, on: screen, results: now.results, at: date(), learned: learned, goal: await lessons?.goal?.written ?? "", you: you(from: now.request.place), heard: now.rounds.isEmpty ? now.heard : "", greeting: greeting), screenshot: screenshot,
             needsThinking: now.limits.needsThinking, tools: tools)
         input.isSeeing = shown != nil || pictured != nil
-        let asked = Snapshot.turn(now.request.said, on: place, results: now.results, at: date(), learned: learned)
+        func turn(on screen: String) -> String { Snapshot.turn(now.request.said, on: screen, results: now.results, at: date(), learned: learned) }
+        let (asked, seen) = (turn(on: place), turn(on: shown == nil ? place : screen))
         now.results = []
         work = now
 
@@ -1215,6 +1224,7 @@ public actor Session {
         guard reply?.id == id, !Task.isCancelled else { return .gone }
         if lines.isEmpty { return .problem(Self.noAnswer) }
         work?.forgetPictures()
+        work?.lastSeen = seen
         work?.rounds += [.init(.user, asked, screenshot: screenshot), .init(.assistant, lines.joined(separator: "\n"))]
         work?.limits.ended(failure, took: clock.now() - started - waited)
         if let next { return next }
