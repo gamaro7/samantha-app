@@ -90,7 +90,7 @@ public actor Computer: Hands {
     private let draw: @Sendable ([Mark]) async -> Void
     private let acts: @Sendable (_ spot: CGRect?, _ asks: Bool) async -> Void
     private let showSettings: @Sendable (SettingsPane?) async -> Void
-    private let cover: @Sendable () async throws -> Void
+    private let cover: @Sendable () async throws -> Void, lock: @Sendable () async throws -> Void
     private var numbers: [Mark] = [], lesson: [Mark] = [], target: Mark?
     private var hasNumbers = false
     private var slidingWays: [SlideWay]?
@@ -105,9 +105,10 @@ public actor Computer: Hands {
         isAssistant: @escaping @Sendable (String) -> Bool = Assistant.isApp, draw: @escaping @Sendable ([Mark]) async -> Void = { _ in },
         acts: @escaping @Sendable (_ spot: CGRect?, _ asks: Bool) async -> Void = { _, _ in },
         showSettings: @escaping @Sendable (SettingsPane?) async -> Void = { _ in },
-        cover: @escaping @Sendable () async throws -> Void = { throw Problem("This program has no cover.") }
+        cover: @escaping @Sendable () async throws -> Void = { throw Problem("This program has no cover.") },
+        lock: @escaping @Sendable () async throws -> Void = { throw Problem("This program doesn’t lock this Mac.") }
     ) {
-        (self.isAssistant, self.draw, self.acts, self.showSettings, self.cover) = (isAssistant, draw, acts, showSettings, cover)
+        (self.isAssistant, self.draw, self.acts, self.showSettings, self.cover, self.lock) = (isAssistant, draw, acts, showSettings, cover, lock)
     }
 
     public func use(_ rules: ControlRules) { gate.rules = rules }
@@ -519,7 +520,7 @@ public actor Computer: Hands {
     static func mayAct(_ action: Action, from origin: ActionContext.Origin, inHiddenApp isHidden: Bool) -> Bool {
         guard isHidden, origin == .ai else { return true }
         switch action {
-        case .open, .settings, .cover, .wait, .window: return true
+        case .open, .settings, .cover, .lock, .wait, .window: return true
         default: return false
         }
     }
@@ -618,7 +619,7 @@ public actor Computer: Hands {
         case .point(let number, _):
             let (app, element, _) = try control(number)
             return Aim(action: action, app: app, context: plain(app, request), element: element)
-        case .settings, .cover, .circle, .arrow, .clear, .run:
+        case .settings, .cover, .lock, .circle, .arrow, .clear, .run:
             let app = await Desktop.front ?? App(pid: 0, name: "", bundle: "", isBrowser: false, engine: nil)
             return Aim(action: action, app: app, context: plain(app, request))
         case .find:
@@ -976,6 +977,7 @@ public actor Computer: Hands {
         case .arrow(let x, let y, let toX, let toY): await teach(.arrow(try place(x, y), try place(toX, toY)), request)
         case .clear: await endLesson()
         case .cover: try await cover()
+        case .lock: try await lock()
         case .run(let command): return try await Shell.run(command)
         case .find(let words): return try find(words)
         case .look, .say, .ask, .done, .ignore, .resume, .history, .until, .face, .learn, .goal, .unlock: break

@@ -15,6 +15,7 @@ private func context(
 }
 private func button(_ label: String, nearby: String = "") -> Target { Target("button", label, nearby: nearby) }
 private let runIsOff = Decision.refuse("running commands is switched off in Settings")
+private let notAskedToLock = Decision.refuse("only the user’s own words lock this Mac, like “lock this Mac”")
 private let noPasswords = Decision.refuse("password fields are never read or filled")
 
 @Suite struct SafetyGateTests {
@@ -1575,6 +1576,37 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect(Action.cover.acts && !Action.cover.changes && !Risk.cover.needsHand)
         let question = Question(about: .cover, .cover, context(.ai, "I need to leave", app: "Safari"))
         #expect((question.text, question.yes, question.no) == ("Cover the screen?", "Cover it", "Not now") && !question.needsFaceID)
+    }
+
+    @Test func onlyTheUsersOwnWordsLockTheMac() {
+        let orders = [
+            "Lock the Mac", "Can you lock the screen?", "Lock it", "I have to go so lock my laptop", "Send it to Amy and lock the Mac", "Make sure the Mac is locked", "Get it locked up, would you?",
+            "Secure this computer", "Activate lock", "Cover the screen, then lock the Mac", "Don't send it, just lock the Mac",
+        ]
+        let others = [
+            "I need to leave", "I'm off, see you tomorrow", "Cover the screen", "Hide the screen", "Do it", "", "Read me this page", "Don't lock the Mac", "I'm leaving, but don't lock the Mac", "Never lock the screen", "Unlock the Mac",
+            "Send “lock the Mac” to Amy", "Add to my list “milk, lock the Mac”",
+        ]
+        let ways: [(Action, String)] = [(.lock, ""), (.key(KeyCombo([.ctrl, .cmd], "q")), "Safari"), (.menu(["Apple", "Lock Screen"]), "Finder")]
+        var strict = ControlRules()
+        (strict.asksEveryTime, strict.onlyApp) = (true, "Mail")
+        for place in [UserRequest.Place.mac, .phone] {
+            for (action, app) in ways {
+                func decide(_ said: String, _ origin: ActionContext.Origin = .ai, by gate: SafetyGate = gate) -> Decision {
+                    var c = context(origin, said, app: app)
+                    c.place = place
+                    return gate.decide(action, c)
+                }
+                for said in orders { #expect(decide(said) == .allow, "\(action) \(said)") }
+                for said in others { #expect(decide(said) == notAskedToLock, "\(action) \(said)") }
+                #expect(decide("", .user) == .allow)
+            }
+            var c = context(.ai, "Lock the Mac", app: "Safari")
+            (c.place, c.isMacPrompt) = (place, true)
+            #expect(SafetyGate(strict).decide(.lock, c) == .allow)
+        }
+        #expect(Action.lock.acts && !Action.lock.changes)
+        #expect(gate.decide(.menu(["View", "Lock Screen"]), context(.ai, "Open the Lock Screen settings", app: "System Settings")) == .allow, "A pane of System Settings")
     }
 }
 

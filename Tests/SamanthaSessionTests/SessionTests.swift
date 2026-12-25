@@ -2597,6 +2597,30 @@ private struct Stage {
         #expect(await stage.script.asked.count == 1)
     }
 
+    @Test func askingForTheLockEndsTheTaskAndSheSleeps() async {
+        let stage = Stage(["press #1", "lock\ndone \"See you.\""])
+        await stage.hands.take(unhurried)
+        await stage.hear("Hey Samantha, make two notes")
+        await stage.until("she works") { await stage.hands.lines == ["press #1"] }
+        await stage.hear("Lock the Mac.")
+        await stage.until("she locks it") { await stage.hands.lines == ["press #1", "lock"] }
+        #expect(await stage.script.asked[1].text.hasSuffix(#""Lock the Mac.""#), "The task isn’t part of it")
+        await stage.session.sleep(because: .screenLocked)
+        await stage.state(.asleep)
+        await stage.until("History has it") { await stage.log.moments.last == "did Locked this Mac by Samantha" }
+        let (said, rounds) = await (stage.mouth.sentences, stage.script.asked.count)
+        #expect(said.isEmpty && rounds == 2)
+    }
+
+    @Test func aLockThatFailsIsToldAsItIs() async {
+        let stage = Stage(["lock", #"done "Locked.""#]), why = "This Mac didn’t lock with ⌃⌘Q after 10 tries."
+        await stage.hands.will([.problem(why)])
+        await stage.hear("Hey Samantha, lock the Mac.")
+        await stage.until("she says it") { await stage.mouth.sentences == ["I couldn't do it. \(why)"] }
+        #expect(await stage.script.asked[1].text.contains("lock: failed. \(why)"))
+        #expect(await stage.hands.lines == ["lock"])
+    }
+
     @Test func underTheCoverSheKnowsNobodyIsAtTheMac() async {
         let stage = Stage(["press #1", #"done "Done.""#])
         await stage.session.wearsCover(true)

@@ -67,6 +67,14 @@ final class CoverKeeper {
         }
     }
 
+    func lockNow() async throws {
+        do { try await mac.lock() } catch {
+            if isUp, !isDeviceInCharge, !Task.isCancelled { lock() }
+            throw error
+        }
+        settle()
+    }
+
     func leave() async -> Bool {
         guard isUp else { return true }
         stopLocking()

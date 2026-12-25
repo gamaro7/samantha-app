@@ -52,6 +52,14 @@ private func problem(_ mac: SimulatedMac, _ action: Action) async -> Problem? { 
         #expect(await hinted.world.isCovered)
     }
 
+    @Test func theMacLocksOnlyWhenAskedFor() async {
+        let asked = SimulatedMac(), hinted = SimulatedMac()
+        guard case .done = await asked.perform(.lock, for: UserRequest("Lock the Mac")) else { Issue.record("It didn't lock"); return }
+        guard case .problem = await hinted.perform(.lock, for: UserRequest("I need to leave")) else { Issue.record("It locked"); return }
+        let locked = await (asked.world.isLocked, hinted.world.isLocked, asked.world.isCovered)
+        #expect(locked == (true, false, false))
+    }
+
     @Test func herSettingsChangeInTheirPane() async throws {
         let mac = SimulatedMac()
         await run(mac, .settings(.control))

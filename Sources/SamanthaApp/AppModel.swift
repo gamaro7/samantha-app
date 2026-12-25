@@ -253,6 +253,10 @@ package final class AppModel {
         do { try raiseCover(preferences.values.coverLook) } catch { throw SamanthaCore.Problem(error.explained) }
     }
 
+    func lockMac() async throws {
+        do { try await cover.lockNow() } catch { throw Task.isCancelled ? error : SamanthaCore.Problem(error.explained) }
+    }
+
     func activateCover() {
         guard let computer = parts?.computer else { return }
         Task { if case .problem(let why, _) = await computer.perform(chosenByHand: .cover) { show(Pill(.problem, why), for: nil) } }
@@ -437,7 +441,7 @@ package final class AppModel {
         let computer = Computer(
             draw: { [weak self] marks in await self?.show(marks) }, acts: { [weak self] spot, asks in await self?.remote.acts(at: spot, asks: asks) },
             showSettings: { [weak self] pane in await self?.show(pane) },
-            cover: { [weak self] in try await self?.coverScreens() })
+            cover: { [weak self] in try await self?.coverScreens() }, lock: { [weak self] in try await self?.lockMac() })
         await computer.use(preferences.values.rules)
         let hands = GuardedHands(computer: computer, missing: { [weak self] in await self?.askForMissing() }, face: { [weak self] in await self?.face })
         let session = Session(

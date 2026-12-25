@@ -115,7 +115,7 @@ public struct SafetyGate: Sendable {
 
     private func isIn(_ only: String, _ action: Action, _ c: ActionContext) -> Bool {
         if case .settings = action { return true }
-        if action == .cover { return true }
+        if [.cover, .lock].contains(action) { return true }
         if case .open = action {
             if c.origin == .user { return true }
             if case .app(let name)? = c.opening { return name == only }
@@ -148,16 +148,18 @@ public struct SafetyGate: Sendable {
         case .key(let combo): return key(combo, c)
         case .run: return rules.mayRunCommands ? .ask(.command) : Self.noCommands
         case .cover: return isNamed(Self.covering, c) ? .allow : .ask(.cover)
+        case .lock: return isNamed(Self.locking, c) ? .allow : Self.onlyTheUserLocks
         case .unlock: return c.origin == .user && c.place == .phone && c.isCheckedByFaceID && c.isLocked ? .allow : Self.onlyThePhoneUnlocks
         }
     }
 
-    private static let covering = ["cover", "hid", "black", "blank", "block", "shield"]
+    private static let covering = ["cover", "hid", "black", "blank", "block", "shield"], locking = ["lock", "secure"]
 
     private func isNamed(_ stems: [String], _ c: ActionContext) -> Bool { c.origin == .user || RequestKind.says(any: stems, in: c.said.replacing(Self.quotes, with: "")) }
 
     private static let noPasswords = Decision.refuse("password fields are never read or filled")
     private static let noCommands = Decision.refuse("running commands is switched off in Settings")
+    private static let onlyTheUserLocks = Decision.refuse("only the user’s own words lock this Mac, like “lock this Mac”")
     private static let onlyThePhoneUnlocks = Decision.refuse("only your paired device unlocks this Mac, after Face ID, while it is locked")
     private static let nothingCopied = Decision.refuse("nothing was copied for this task, and the clipboard may hold something private")
 
@@ -319,6 +321,7 @@ public struct SafetyGate: Sendable {
         let items = path.dropFirst()
         guard let last = items.last else { return settle(.unclear, c) }
         if let special = clipboard(last, c) { return special }
+        if path == ["Apple", "Lock Screen"] { return judge(.lock, c) }
         var risk: Risk? = Self.running.contains(path[0]) ? .command : nil
         for item in items {
             if ["comment", "reply", "reply all"].contains(Risk.split(item).joined(separator: " ")) { continue }
@@ -396,6 +399,7 @@ public struct SafetyGate: Sendable {
         let held = combo.modifiers, isPlain = held.isSubset(of: [.shift]), inText = c.focus?.isText ?? false, unknown: Risk = Self.coders.contains(c.app) ? .command : .unclear
         switch combo.key {
         case "return", "enter": return returnKey(held, c)
+        case "q" where held == [.ctrl, .cmd]: return judge(.lock, c)
         case "q" where held.contains(.cmd): return settle(held.contains(.shift) ? .erase : .quit, c)
         case "w" where held.contains(.cmd): return settle(closing(c), c)
         case "v" where held.contains(.cmd): return judge(.paste, c)

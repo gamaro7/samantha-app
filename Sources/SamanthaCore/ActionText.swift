@@ -48,6 +48,7 @@ extension Action {
         case .find(let words): "find \(quote(words))"
         case .goal(let goal, let left): "goal \(quote(goal)) \(quote(left))"
         case .cover: "cover"
+        case .lock: "lock"
         case .unlock: "unlock"
         }
     }
@@ -100,7 +101,7 @@ extension Action {
     public func did(on screen: Snapshot?) -> String {
         let past = words(on: screen).past
         switch self {
-        case .open, .settings, .cover, .window, .write, .run, .wait, .look, .history, .until, .face, .learn, .say, .ask, .done, .ignore, .resume, .clear, .circle, .arrow: return past
+        case .open, .settings, .cover, .lock, .window, .write, .run, .wait, .look, .history, .until, .face, .learn, .say, .ask, .done, .ignore, .resume, .clear, .circle, .arrow: return past
         default: return screen.map { $0.app.isEmpty ? past : "\(past) in \($0.app)" } ?? past
         }
     }
@@ -139,6 +140,7 @@ extension Action {
         case .write(let app, _, _): both("Writing in", "Wrote in", app)
         case .run: both("Running a command", "Ran a command")
         case .cover: both("Covering", "Covered", "the screen")
+        case .lock: both("Locking", "Locked", "this Mac")
         case .unlock: both("Unlocking", "Unlocked", "this Mac")
         case .point(_, let label): both("Showing you", "Showed you", "“\(label.cut(to: 80))”")
         case .circle: both("Circling", "Circled")

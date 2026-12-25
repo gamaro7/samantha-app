@@ -148,6 +148,48 @@ private let up = ["up", "held"], lockedThenDown = up + ["locked", "let go", "dow
         #expect(mac.cover.problem == nil)
     }
 
+    @Test func askedToLockItLocksAndLeavesNoCoverWithoutADevice() async throws {
+        let mac = PaperMac()
+        try await mac.keeper.lockNow()
+        #expect(await mac.stays(["locked"]) && mac.isLocked)
+        let afterATask = try covered()
+        try await afterATask.keeper.lockNow()
+        #expect(await afterATask.comes(to: lockedThenDown))
+    }
+
+    @Test func aDeviceThatLocksTheMacKeepsTheCoverToUnlockIt() async throws {
+        for look in [Cover.Look.animation, nil] {
+            let mac = try covered(look, byDevice: true)
+            try await mac.keeper.lockNow()
+            #expect(await mac.stays(up + ["locked"]) && mac.keeper.isUp)
+            mac.keeper.isDeviceInCharge = false
+            #expect(await mac.comes(to: lockedThenDown))
+        }
+    }
+
+    @Test func aRefusedLockIsToldAndRaisesNoCover() async throws {
+        let mac = PaperMac()
+        mac.refusals = 1
+        await #expect(throws: ScreenLock.Failure.refused) { try await mac.keeper.lockNow() }
+        #expect(await mac.stays(["refused"]) && !mac.keeper.isUp && mac.told.isEmpty)
+        let afterATask = try covered()
+        afterATask.refusals = 2
+        await #expect(throws: ScreenLock.Failure.refused) { try await afterATask.keeper.lockNow() }
+        #expect(await afterATask.comes(to: up + ["refused", "refused", "locked", "let go", "down"]), "A cover that is up keeps trying")
+        let byDevice = try covered(byDevice: true)
+        byDevice.refusals = 1
+        await #expect(throws: ScreenLock.Failure.refused) { try await byDevice.keeper.lockNow() }
+        #expect(await byDevice.stays(up + ["refused"]) && byDevice.keeper.isUp)
+    }
+
+    @Test func aLockThatIsCalledOffLocksNothing() async throws {
+        let mac = PaperMac()
+        let asked = Task { try await mac.keeper.lockNow() }
+        asked.cancel()
+        await #expect(throws: CancellationError.self) { try await asked.value }
+        #expect(await mac.stays([]) && !mac.isLocked)
+    }
+
     @Test func aCoverThatCannotHoldTheMacGoesAgainWithoutALock() async throws {
         let mac = PaperMac()
         mac.canHold = false
@@ -294,6 +336,15 @@ private final class PaperDefaults: UserDefaults {
         mac.canHold = false
         #expect(throws: SamanthaCore.Problem(Cover.Failure.notHeld.explained)) { try model.coverScreens() }
         #expect(await mac.stays(up + ["let go", "down"]) && !mac.isLocked)
+    }
+
+    @Test func aLockThatFailsSaysWhyAndCoversNothing() async throws {
+        let (model, mac) = try model()
+        mac.refusals = 1
+        await #expect(throws: SamanthaCore.Problem(ScreenLock.Failure.refused.explained)) { try await model.lockMac() }
+        #expect(await mac.stays(["refused"]) && !mac.keeper.isUp)
+        try await model.lockMac()
+        #expect(await mac.stays(["refused", "locked"]))
     }
 
     @Test func theMenuCoversTheScreenOnlyOnceSheIsReady() throws {
