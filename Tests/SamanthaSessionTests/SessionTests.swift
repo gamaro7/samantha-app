@@ -2295,6 +2295,26 @@ private struct Stage {
         #expect(await stage.script.asked.last { !$0.isAside }?.text.contains("If he's in, off it goes.") == true)
     }
 
+    @Test func aQuestionAboutTheCardGoesToTheAI() async {
+        for said in ["What does it do?", "Okay, can it do that", "Send this to Pedro?"] {
+            let stage = await sending([Self.reads("unclear"), #"say "It sends the hotel to Pedro.""#])
+            await stage.hear(said)
+            await stage.until("her answer") { await stage.mouth.sentences.last == "It sends the hotel to Pedro." }
+            #expect(await stage.hands.done.isEmpty, "\(said)")
+            #expect(await stage.script.asked.filter(\.isAside).count == 1, "\(said)")
+        }
+    }
+
+    @Test func goingOnWithAQuestionMarkIsNoYes() async {
+        for said in ["Continue?", "Go on?", "Proceed?"] {
+            let stage = await sending([Self.reads("unclear")])
+            await stage.hear(said)
+            await stage.until("the end") { await stage.mouth.sentences.last == "Okay, I left it." }
+            #expect(await stage.script.asked.last?.isAside == true, "\(said)")
+            #expect(await stage.hands.done.isEmpty, "\(said)")
+        }
+    }
+
     @Test func anEarlyYesToTheWorstIsToldWhatItNeeds() async {
         let stage = Stage(["press #1"])
         let deleting = Question("Delete “Old notes”?", yes: "Delete", no: "Keep it", needsHand: true)

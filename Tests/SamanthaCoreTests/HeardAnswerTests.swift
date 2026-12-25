@@ -121,6 +121,30 @@ import Testing
         #expect(Self.toAmy.answer("Yes, send it to Amy") == true && Self.sending("Hi", to: "Amy", "Bo").answer("Yes, send it") == true)
     }
 
+    @Test(arguments: [
+        "What does Archive do?", "What does Archive do", "Okay, what does it do?", "Okay, what does it do", "Sure, can it do that", "Can it archive that", "Can you press Archive", "And can the button archive it", "Do you archive it",
+        "Archive it?", "Press Archive?", "Yes?", "Okay?", "Go ahead?", "Do it? Archive?", "Archive it, you know what it does", "Archive it, it's clear how it works",
+    ])
+    func aQuestionIsNeverAYesByItself(_ said: String) {
+        #expect(Self.pressing("Archive").answer(said) == nil)
+        #expect(meaning(said, to: Self.pressing("Archive"), Self.facts("agrees unclear")) == .other)
+    }
+
+    @Test func aYesMayNameAControlWhoseNameAsks() {
+        for (label, said) in [("What’s New", "Press what's new"), ("What’s New", "Yes, press it"), ("Is this you", "Okay, press is this you")] {
+            #expect(Self.pressing(label).answer(said) == true, "\(said)")
+        }
+    }
+
+    @Test func whatTheCardSaysBesidesItsQuestionIsNoGoAhead() {
+        let closing = Self.asked(.key(KeyCombo([.cmd], "w")), .quit, in: "Pages") { $0.hasUnsavedWork = true }
+        let leaking = Self.asked(.open("notes.example/4"), .leak, in: "Safari") { $0.opening = .website(URL(string: "https://notes.example/4")!) }
+        for (question, said) in [(closing, "Okay, it has unsaved work"), (closing, "Yes, unsaved work"), (leaking, "Yes, it may carry text from that screen"), (Self.pressing("Archive"), "Okay, I tell you"), (Self.pressing("Archive"), "Sure, I can do that")] {
+            #expect(question.answer(said) == nil, "\(said)")
+        }
+        #expect(closing.answer("Yes, close it") == true && leaking.answer("Sure, open it") == true)
+    }
+
     @Test func aNoAfterRepeatingHerQuestionIsNoGoAhead() {
         let zoom = Self.asked(.open("Zoom"), .substitute, in: "Finder") { $0.opening = .website(URL(string: "https://zoom.us")!) }
         for said in ["Open? No.", "Open zoom.us? Nope", "Open it, no"] { #expect(zoom.answer(said) != true, "\(said)") }

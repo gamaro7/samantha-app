@@ -801,7 +801,7 @@ public actor Session {
         var said = Said(text: text, mayBeHers: !byHand && place == .mac && isOverheard, byHand: byHand, isTyped: isTyped, place: place)
         let hers = reply?.spoken ?? question.spoken, control = SpokenControl.parse(text, active: status.profile, all: profiles)
         if control == .stop, held != nil { return await stop() }
-        let plain = control == .carryOn ? true : question.answer(text)
+        let plain = control == .carryOn && !Question.asks(text) ? true : question.answer(text)
         if said.mayBeHers, plain == true { return EchoCheck.isHers(yes: text, of: hers) ? () : askOnceMore() }
         if said.mayBeHers, plain == nil, EchoCheck.isEcho(heard: text, of: hers) || words.isSubset(of: Words.normalized(hers)) { return }
         if let plain, !plain || unread == nil { return await settle(said, plain, question) }

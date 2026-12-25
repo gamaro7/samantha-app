@@ -66,12 +66,22 @@ public enum RequestKind {
         "your", "my", "our", "their", "his", "her", "this", "that", "general", "theory", "balance", "fact", "short", "particular", "any", "other",
     ]
     private static let questionStarts: Set<String> = ["what", "why", "how", "which", "who", "where", "when", "hypothetically", "theoretically", "suppose", "imagine"]
+    private static let beforeQuestions = leads.union(["please", "well", "oh", "no"])
+    private static let questionVerbs = Words.politely.union(["is", "are", "was", "were", "does", "did", "has", "have", "should", "shall"])
     private static let doneThings: Set<String> = ["it", "that", "this", "so", "again"]
     private static let askingNext: Set<String> = [
         "me", "us", "what", "how", "why", "who", "where", "when", "if", "whether", "about", "out", "to", "you", "i", "we", "they", "these", "those", "not",
     ]
 
     public static func onlyAsks(_ request: String) -> Bool { !sentences(of: request).contains(where: isOrdered) }
+
+    static func asks(_ word: String) -> Bool { questionStarts.contains(String(word.prefix { $0 != "'" })) }
+
+    static func isQuestion(_ clause: [String]) -> Bool {
+        let words = clause.drop(while: beforeQuestions.contains)
+        guard let first = words.first, let next = words.dropFirst().first else { return false }
+        return asks(first) || (first == "do" ? ["i", "you", "we", "they"].contains(next) : questionVerbs.contains(String(first.prefix { $0 != "'" })) && next != "do")
+    }
 
     private static func sentences(of text: String) -> [String] { text.matches(of: /[^!?;\n]+?(?:[!?;\n]|\.(?=\s|$)|$)/).map { String($0.output) } }
 
