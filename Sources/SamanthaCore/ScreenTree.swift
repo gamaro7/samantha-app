@@ -134,6 +134,8 @@ public struct ScreenTree: Sendable {
         return index
     }
 
+    static func isSearch(_ role: String, _ words: [String]) -> Bool { role == "search field" || ["search", "find", "filter"].contains(words.first) }
+
     public func isInField(_ index: Int) -> Bool { ([index] + ancestors(index)).contains { ActionContext.Target.textRoles.contains(role($0)) } }
 
     public func isControl(_ index: Int) -> Bool { Self.pressable.contains(role(index)) || Self.fields.contains(role(index)) }
@@ -243,7 +245,7 @@ public struct ScreenTree: Sendable {
         if let defaultButton { return defaultButton }
         guard let index, isWeb(index), submits(index) || isInDialog(index) else { return nil }
         let words = Words.normalized(label(index))
-        let isSearch = role(index) == "search field" || ["search", "find", "filter"].contains(words.first)
+        let isSearch = Self.isSearch(role(index), words)
         let isAlone = isSearch || role(index) == "text area" || !Self.messageWords.isDisjoint(with: words)
         var seen: [Int] = []
         let above = Set(ancestors(index))

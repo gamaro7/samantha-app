@@ -14,7 +14,7 @@ extension Computer {
         case .type: return target?.role == "search field" ? .sure : nil
         case .key(let combo):
             guard ["return", "enter"].contains(combo.key) else { return combo.modifiers.contains(.cmd) ? .maybe : nil }
-            return isAddressBar(aim) || target?.role == "search field" ? .sure : .maybe
+            return aim.isInAddressBar || target?.role == "search field" ? .sure : .maybe
         case .press(_, let kind), .click(_, _, let kind): return kind == .right ? nil : .maybe
         case .select, .menu: return .maybe
         default: return nil
@@ -27,7 +27,7 @@ extension Computer {
         case (.press, _), (.click, _):
             return aim.app.isBrowser ? aim.element?.link.flatMap { Visit(link: $0, from: window(of: aim.app)?.tab.page) } : nil
         case (.open, .website(let url)?): address = url.absoluteString
-        case (.key, _) where Self.isAddressBar(aim) && Self.hope(aim) == .sure:
+        case (.key, _) where aim.isInAddressBar && Self.hope(aim) == .sure:
             let text = (aim.context.target ?? aim.context.focus)?.value ?? ""
             address = if case .website(let url)? = Opening(text) { url.absoluteString } else { nil }
         default: return nil

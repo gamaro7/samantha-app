@@ -8,11 +8,6 @@ extension Computer {
 
     static func holdsOnly(_ link: String, _ text: String?) -> Bool { text?.hasSuffix(link) == true }
 
-    static func isAddressBar(_ aim: Aim) -> Bool {
-        guard let box = aim.context.target ?? aim.context.focus else { return false }
-        return aim.app.isBrowser && box.isText && !box.isWeb
-    }
-
     func open(_ opening: Opening, _ aim: Aim) async throws {
         let browser = await Desktop.browser(for: aim.context.said, front: aim.app)
         if case .website(let url) = opening, try await fillBlankTab(of: browser, with: url.absoluteString) { return }

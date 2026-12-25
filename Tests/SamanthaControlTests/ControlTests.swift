@@ -820,17 +820,18 @@ extension Slider.Landing {
     @Test func onlyTheBrowsersOwnBoxIsItsAddressBar() {
         func aim(isBrowser: Bool, _ target: ActionContext.Target?, focus: ActionContext.Target? = nil) -> Computer.Aim {
             let app = App(pid: 1, name: "Any", bundle: "any", isBrowser: isBrowser, engine: nil)
-            var context = ActionContext(.ai, said: "go to example.com", app: app.name)
+            var context = ActionContext(.ai, said: "go to example.com", app: app.name, isBrowser: isBrowser, window: "", page: nil, tree: ScreenTree())
             (context.target, context.focus) = (target, focus)
             return Computer.Aim(action: .type(control: nil, text: "example.com"), app: app, context: context)
         }
         let bar = ActionContext.Target("text field", "Address", isWeb: false), box = ActionContext.Target("text field", "Name", isWeb: true)
-        #expect(Computer.isAddressBar(aim(isBrowser: true, nil, focus: bar)))
-        #expect(Computer.isAddressBar(aim(isBrowser: true, bar, focus: box)))
-        #expect(!Computer.isAddressBar(aim(isBrowser: true, box, focus: bar)))
-        #expect(!Computer.isAddressBar(aim(isBrowser: false, bar)))
-        #expect(!Computer.isAddressBar(aim(isBrowser: true, ActionContext.Target("button", "Reload", isWeb: false))))
-        #expect(!Computer.isAddressBar(aim(isBrowser: true, nil)))
+        #expect(aim(isBrowser: true, nil, focus: bar).isInAddressBar)
+        #expect(aim(isBrowser: true, bar, focus: box).isInAddressBar)
+        #expect(!aim(isBrowser: true, box, focus: bar).isInAddressBar)
+        #expect(!aim(isBrowser: false, bar).isInAddressBar)
+        #expect(!aim(isBrowser: true, ActionContext.Target("button", "Reload", isWeb: false)).isInAddressBar)
+        #expect(!aim(isBrowser: true, nil).isInAddressBar)
+        #expect(!aim(isBrowser: true, ActionContext.Target("text field", "Find in page", isWeb: false)).isInAddressBar)
     }
 
     @Test func anAppCountsAsClosedOnlyWhenItsProcessIsGone() throws {

@@ -28,6 +28,8 @@ public actor Computer: Hands {
         var selection: [AXElement] = []
         var scrollers: [Scroller] = []
 
+        var isInAddressBar: Bool { (context.target ?? context.focus).map(context.isAddressBar) == true }
+
         func name(or fallback: String) -> String { context.target.flatMap { $0.label.isEmpty ? nil : "“\($0.label)”" } ?? fallback }
 
         func isSame(as other: Aim, for risk: Risk? = nil) -> Bool {
@@ -1212,7 +1214,7 @@ public actor Computer: Hands {
         }
         unseen = isReadable ? field.map { Typing(request: request, box: $0, text: text, before: before) } : nil
         func hasArrived() -> Bool { !isReadable || field.map { Self.arrived(text, in: $0, since: before) } == true }
-        if text.count <= 400, !Self.isAddressBar(aim), !text.contains(where: { $0.isNewline || $0 == "\t" }) {
+        if text.count <= 400, !aim.isInAddressBar, !text.contains(where: { $0.isNewline || $0 == "\t" }) {
             await fingers.type(text)
             try Task.checkCancellation()
             try await wait(for: Self.notSeen, Self.arrival) { hasArrived() }

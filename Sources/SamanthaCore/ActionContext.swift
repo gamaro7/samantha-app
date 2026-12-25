@@ -60,6 +60,11 @@ public struct ActionContext: Equatable, Sendable {
         }
     }
 
+    public func isAddressBar(_ box: Target) -> Bool {
+        let label = Risk.split(box.label), isKnown = label.starts(with: ["address", "and", "search"]) || label.starts(with: ["smart", "search"])
+        return box.isText && !box.isWeb && (isKnown || site != nil && defaultButton == nil && label.first != "find")
+    }
+
     public func edits(with combo: KeyCombo) -> Bool { (focus?.isText == true || terminalProgram != nil) && combo.modifiers.isDisjoint(with: [.cmd, .ctrl]) }
 
     public struct Selection: Equatable, Sendable {
