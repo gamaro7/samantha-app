@@ -104,7 +104,20 @@ import Testing
         (asked(.press(control: 1), .erase, in: "Notes") { $0.selection = .init("Old notes", count: 4) }, ["Yes, the old notes", "Just old notes, go ahead", "Yes, delete old notes"]),
     ])
     func namingOneOfTwoIsNoGoAheadWhateverTheAIMakesOfIt(_ question: Question, _ answers: [String]) {
-        for said in answers { #expect(decision(said, to: question, "agrees") == nil, "\(said)") }
+        for said in answers { #expect(question.answer(said) != true && decision(said, to: question, "agrees") == nil, "\(said)") }
+    }
+
+    @Test func aStepNamedWholeOrByItsVerbNeedsNoAI() {
+        let skipping = Self.pressing("Skip Ad"), replacing = Self.pressing("Replace Report with Draft")
+        for said in ["Skip it", "Yes, skip that", "Skip ad"] { #expect(skipping.answer(said) == true, "\(said)") }
+        #expect(replacing.answer("Replace it") == true && decision("Fine, replace it", to: replacing, "agrees") == true && decision("Fine, replace the report with the draft", to: replacing, "agrees") == true)
+        #expect(Self.toAmy.answer("Yes, send it to Amy") == true && Self.sending("Hi", to: "Amy", "Bo").answer("Yes, send it") == true)
+    }
+
+    @Test func aNoAfterRepeatingHerQuestionIsNoGoAhead() {
+        let zoom = Self.asked(.open("Zoom"), .substitute, in: "Finder") { $0.opening = .website(URL(string: "https://zoom.us")!) }
+        for said in ["Open? No.", "Open zoom.us? Nope", "Open it, no"] { #expect(zoom.answer(said) != true, "\(said)") }
+        #expect(zoom.answer("No, it's not here, open it") == true)
     }
 
     @Test func aChangeThatOnlyRepeatsTheStepIsNone() {

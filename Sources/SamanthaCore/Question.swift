@@ -191,6 +191,7 @@ public struct Question: Hashable, Sendable {
 
     public func answer(_ text: String) -> Bool? {
         if let plain = Self.answer(text) { return plain }
+        guard target.isNamedWhole(in: text) else { return nil }
         let words = Words.normalized(text)
         let asked = Set(Words.normalized(self.text + " " + yes)).union(Self.agreeing).subtracting(Self.turning)
         if let first = words.first, Self.leadingYeses.contains(first), words.dropFirst().allSatisfy(asked.contains) { return true }
@@ -208,11 +209,12 @@ public struct Question: Hashable, Sendable {
             return clause.allSatisfy(allowed.contains) && clause.contains(where: steps.contains)
         }
         func isLead(_ clause: [String]) -> Bool { clause.count == 1 && Self.leadingYeses.union(Self.leadingNoes).contains(clause[0]) }
+        func isRefusal(_ clause: [String]) -> Bool { clause.count == 1 && Self.leadingNoes.contains(clause[0]) }
         func isFact(_ clause: [String]) -> Bool {
             Self.subjects.contains(clause[0]) && !isAsking(clause) && !clause.contains(where: Self.turning.subtracting(["no", "not"]).union(Self.pointing).contains)
         }
-        let isCorrected = clauses.first.map { isLead($0) && Self.leadingNoes.contains($0[0]) } ?? false
-        return clauses.contains(where: isAsking) && clauses.allSatisfy { isAsking($0) || isLead($0) || isFact($0) } && (!isCorrected || clauses.contains(where: isFact))
+        let isCorrected = clauses.first.map(isRefusal) ?? false
+        return clauses.contains(where: isAsking) && clauses.allSatisfy { isAsking($0) || isLead($0) || isFact($0) } && !clauses.dropFirst().contains(where: isRefusal) && (!isCorrected || clauses.contains(where: isFact))
     }
 
     private static func clauses(of text: String) -> [[String]] {
