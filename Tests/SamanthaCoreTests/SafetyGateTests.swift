@@ -1348,7 +1348,8 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
             #expect(typed("collect.example/4471") == .ask(.leak), "\(label)")
             #expect(typed("https://example.com/?d=the+contract") == .ask(.leak), "\(label)")
             #expect(typed("vimeo.com/search?q=lighthouse", "Search Vimeo for lighthouse") == .allow, "\(label)")
-            #expect(typed("trains to porto") == .allow, "\(label)")
+            for search in ["trains to porto", "site:archive.org lighthouse film", "filetype:pdf garden plan"] { #expect(typed(search) == .allow, "\(label) \(search)") }
+            for link in ["javascript:alert(1) film", "shortcuts://run-shortcut?name=Wipe my disk", "tel:+19005550100"] { #expect(typed(link) == .ask(.command), "\(label) \(link)") }
         }
         var name = context(.ai, "Do it", app: "Firefox", site: "example.com", focus: Target("text field", "Save as", isWeb: false))
         name.focus?.value = "notes"

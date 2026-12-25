@@ -451,12 +451,14 @@ public struct SafetyGate: Sendable {
         }
     }
 
+    private static let searchOperators: Set<String> = ["site", "intitle", "allintitle", "inurl", "allinurl", "intext", "allintext", "filetype", "ext", "related", "define"]
     private static let launchers: Set<String> = ["Spotlight", "Raycast", "Alfred", "LaunchBar"]
 
     private func risk(visiting text: String?, _ c: ActionContext) -> Risk? {
         guard let text else { return .unclear }
         switch Opening(text) {
         case .app?, nil: return text.contains(/^\s*\S+:|^\s*[\/~]/) ? .unclear : nil
+        case .link(let url)? where Self.searchOperators.contains(url.scheme?.lowercased() ?? ""): return nil
         case let opening: return risk(opening: opening, c)
         }
     }
