@@ -5,19 +5,16 @@ import SamanthaCore
 public final class InputMonitor {
     public enum Event: Sendable { case stop, takeover, touched }
 
-    static let distance: CGFloat = 24
     static let grace = Duration.milliseconds(700)
-    static let settling = Duration.milliseconds(1_500)
-    static let bump = Duration.seconds(1)
     private static let touches: Set<CGEventType> = [.keyDown, .flagsChanged, .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel]
     private static let moves: Set<CGEventType> = [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged]
 
     private enum Hold { case nothing, keys, everything }
 
     private let tell: (Event) -> Void
-    private var tap: CFMachPort?, held = Hold.nothing, hands: Any?, isTouched = false
+    private var tap: CFMachPort?, held = Hold.nothing, hands: Any?, touch: Touch?
     private var escape = EscapeTwice()
-    private var moved: CGFloat = 0, since = ContinuousClock.now, lastMove = ContinuousClock.now
+    private var moved = 0.0, since = ContinuousClock.now
 
     public var hers: (code: Int64, modifiers: NSEvent.ModifierFlags)?
 
@@ -33,14 +30,14 @@ public final class InputMonitor {
 
     public var isCovered = false {
         didSet {
-            if isCovered { (moved, since, isTouched) = (0, .now, false) }
+            if isCovered { touch = Touch(at: .now, afterStillness: true) }
             if isCovered != oldValue { watch() }
         }
     }
 
     public var isFaceUp = false {
         didSet {
-            if isFaceUp { (moved, isTouched) = (0, false) }
+            if isFaceUp { touch = Touch(at: .now, afterStillness: isCovered) }
             if isFaceUp != oldValue { watch() }
         }
     }
@@ -88,16 +85,10 @@ public final class InputMonitor {
 
     private func covering(_ kind: CGEventType, _ event: CGEvent) -> Bool {
         if isOwn(event) || !isCovered && kind.rawValue == NSEvent.EventType.systemDefined.rawValue { return true }
-        if !isCovered, Self.moves.contains(kind) {
-            if .now - lastMove > Self.bump { moved = 0 }
-            lastMove = .now
-        }
-        if Self.moves.contains(kind) { moved += hypot(event.getDoubleValueField(.mouseEventDeltaX), event.getDoubleValueField(.mouseEventDeltaY)) }
-        let isTouch = Self.touches.contains(kind) || Self.moves.contains(kind) && moved >= Self.distance
-        if isTouch, !isTouched, !isCovered || .now - since > Self.settling {
-            isTouched = true
-            DispatchQueue.main.async { self.tell(.touched) }
-        }
+        let isMove = Self.moves.contains(kind)
+        guard isMove || Self.touches.contains(kind) else { return false }
+        let distance = isMove ? hypot(event.getDoubleValueField(.mouseEventDeltaX), event.getDoubleValueField(.mouseEventDeltaY)) : nil
+        if touch?.begins(moving: distance, at: .now) == true { DispatchQueue.main.async { self.tell(.touched) } }
         return false
     }
 
@@ -123,7 +114,7 @@ public final class InputMonitor {
         if event.type == .mouseMoved {
             guard .now - since > Self.grace else { return }
             moved += hypot(event.deltaX, event.deltaY)
-            guard moved >= Self.distance else { return }
+            guard moved >= Touch.distance else { return }
         }
         takeOver()
     }
