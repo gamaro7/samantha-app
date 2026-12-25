@@ -360,8 +360,29 @@ public struct SafetyGate: Sendable {
         if Self.searches.contains(where: place.hasPrefix) { return true }
         let said = Words.normalized(c.said)
         if Website.names(of: host).contains(where: { Words.appears($0, in: said) }) { return true }
-        guard url.query() == nil, url.fragment() == nil, url.user() == nil, url.port == nil, url.path().count <= 60, host.count <= 40 else { return false }
-        return Website.isHome(host) && ["", "/"].contains(url.path()) || Website.isWellKnown(host, url.path()) || RequestKind.visits(Website.brand(of: host), in: c.said)
+        guard url.fragment() == nil, url.user() == nil, url.port == nil, host.count <= 40 else { return false }
+        if RequestKind.names(site: Website.brand(of: host), in: c.said), isInOwnWords(url, host, said) { return true }
+        guard url.query() == nil, url.path().count <= 60 else { return false }
+        return Website.isHome(host) && ["", "/"].contains(url.path()) || Website.isWellKnown(host, url.path())
+    }
+
+    private static let mostAddedLetters = 20
+
+    private func isInOwnWords(_ url: URL, _ host: String, _ said: [String]) -> Bool {
+        let parts = Website.subdomains(of: host) + url.path(percentEncoded: true).split(separator: "/").map(String.init)
+            + (url.query(percentEncoded: true) ?? "").split(whereSeparator: "&=".contains).map(String.init)
+        var added = "", own = 0
+        for part in parts {
+            guard let text = part.replacing("+", with: " ").removingPercentEncoding else { return false }
+            let words = Words.normalized(text)
+            if Words.appears(words, in: said) {
+                own += words.count
+            } else {
+                guard text.allSatisfy({ $0.isLetter || "-_.:[]".contains($0) }) else { return false }
+                added += words.joined()
+            }
+        }
+        return added.count <= Self.mostAddedLetters && own <= said.count
     }
 
     private func isFinder(_ c: ActionContext) -> Bool { c.app == "Finder" }

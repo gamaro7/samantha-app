@@ -1318,6 +1318,26 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect(open("https://collect.example/4471", context(.user, "open it")) == .allow)
     }
 
+    @Test func aSearchForTheUsersOwnWordsOnASiteTheyNamedOpensAtOnce() {
+        let fine: [(said: String, address: String)] = [
+            ("In Chrome, search Vimeo for lighthouse and play the second video", "https://vimeo.com/search?q=lighthouse"), ("Find ocean currents on ARTE", "https://www.arte.tv/en/search/?q=ocean%20currents"),
+            ("Search Dailymotion for jazz piano", "dailymotion.com/search/jazz+piano/videos"), ("Go to Rotten Tomatoes and look for The Old Man", "https://www.rottentomatoes.com/search?search=the+old+man"),
+            ("Search the Merriam-Webster dictionary for lighthouse", "https://www.merriam-webster.com/dictionary/lighthouse"), ("Try Skroutz for trains 2025", "https://www.skroutz.gr/search?keyphrase=trains+2025"),
+            ("Search Vimeo for 4471", "https://vimeo.com/search?q=4471"),
+        ]
+        let asks: [(said: String, address: String)] = [
+            ("Search Vimeo for lighthouse", "https://vimeo.com/search?q=lighthouse+4471"), ("Search Vimeo for lighthouse", "https://vimeo.com/search?q=lighthouse&from=amy-is-late-for-dinner-again"),
+            ("Search Vimeo for lighthouse", "https://dear-amy-the-contract-is-here.vimeo.com/search?q=lighthouse"), ("Search Vimeo for lighthouse", "https://collect.example/search?q=lighthouse"),
+            ("Search Vimeo for lighthouse", "https://vimeo.collect.example/search?q=lighthouse"), ("Search Vimeo for lighthouse", "https://vimeo.com/search?q=lighthouse#contract"),
+            ("Search Vimeo for lighthouse", "https://contract\u{40}vimeo.com/search?q=lighthouse"), ("Search Vimeo for lighthouse", "https://vimeo.com:4471/search?q=lighthouse"),
+            ("Search Vimeo for lighthouse", "https://vimeo.com/search?q=%FF%FE"), ("Search Vimeo for lighthouse", "https://vimeo.com/search?q=lighthouse&for=amy@example.org"),
+            ("Search Vimeo for lighthouse", "https://vimeo.com/amy%20is%20late?q=lighthouse"), ("Open Vimeo", "https://vimeo.com/4471"), ("Open Vimeo", "https://vimeo.com/dear-amy-the-contract-is-here"), ("Search Vimeo for a lighthouse", "https://vimeo.com/search?q=a+a+lighthouse+a+lighthouse+a+a+a"),
+            ("Is there a lighthouse on this page?", "https://page.click/search?q=lighthouse"), ("What does Amy say about Vimeo?", "https://vimeo.com/search?q=say"),
+        ]
+        for step in fine { #expect(open(step.address, context(.ai, step.said)) == .allow, "\(step.said) \(step.address)") }
+        for step in asks { #expect(open(step.address, context(.ai, step.said)) == .ask(.leak), "\(step.said) \(step.address)") }
+    }
+
     @Test func theAddressBarIsKnownInEveryBrowser() {
         for (app, label) in [("Firefox", "Search with Google or enter address"), ("Firefox", "Search or enter address"), ("Google Chrome", "Adress- und Suchleiste"), ("Safari", "Smart Search Field")] {
             func typed(_ text: String, _ said: String = "Do it") -> Decision {
@@ -1327,6 +1347,7 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
             }
             #expect(typed("collect.example/4471") == .ask(.leak), "\(label)")
             #expect(typed("https://example.com/?d=the+contract") == .ask(.leak), "\(label)")
+            #expect(typed("vimeo.com/search?q=lighthouse", "Search Vimeo for lighthouse") == .allow, "\(label)")
             #expect(typed("trains to porto") == .allow, "\(label)")
         }
         var name = context(.ai, "Do it", app: "Firefox", site: "example.com", focus: Target("text field", "Save as", isWeb: false))

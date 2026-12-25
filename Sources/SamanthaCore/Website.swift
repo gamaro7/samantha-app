@@ -47,6 +47,8 @@ enum Website {
         return labels.count < 2 ? "" : String(labels[max(0, labels.count - ownLabels(of: host))])
     }
 
+    static func subdomains(of host: String) -> [String] { plain(host).split(separator: ".").dropLast(ownLabels(of: host)).map(String.init) }
+
     static func isWellKnown(_ host: String, _ path: String) -> Bool {
         let host = plain(host)
         return wellKnown.contains { host == $0 || host.hasSuffix(".\($0)") } && !passingOn.contains(where: path.lowercased().hasPrefix)

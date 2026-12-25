@@ -146,12 +146,14 @@ public enum RequestKind {
         }
     }
 
-    static func visits(_ brand: String, in request: String) -> Bool {
-        let words = Words.tokens(request)
+    private static let siteLeads: Set<String> = ["to", "open", "visit", "on", "at", "search", "check", "try", "browse", "use", "using"]
+
+    static func names(site brand: String, in request: String) -> Bool {
+        let words = Words.tokens(request), brand = brand.replacing("-", with: "")
         return brand.count >= 3 && words.indices.contains { i in
-            guard words[i].word == brand, request[words[i].range].first?.isUppercase == true else { return false }
-            let before = words[..<i].reversed().drop { ["the", "my"].contains($0.word) }.first?.word
-            return before.map(["to", "open", "visit", "on", "at"].contains) == true
+            var name = ""
+            guard request[words[i].range].first?.isUppercase == true, words[i...].contains(where: { name += $0.word; return name.count >= brand.count }), name == brand else { return false }
+            return words[..<i].reversed().drop { ["the", "my"].contains($0.word) }.first.map { siteLeads.contains($0.word) } == true
         }
     }
 

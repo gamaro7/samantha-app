@@ -87,7 +87,7 @@ public struct Question: Hashable, Sendable {
         case (.lock, _): self.init("Lock this Mac?", yes: "Lock it", no: "Not now")
         case (.leak, _):
             let address = if case .website(let url)? = c.opening { url.absoluteString } else { draft ?? "" }
-            self.init("Open “\(Self.short(address))”? It may carry text from your screen to a site you didn’t name.", yes: "Open", no: "Don’t open")
+            self.init("Open “\(Self.short(address))”? It may carry text from your screen.", yes: "Open", no: "Don’t open")
         case (.erase, .key(let combo)) where ["return", "enter"].contains(combo.key):
             let button = Self.short(c.defaultButton?.label ?? "")
             self.init("Press Return \(place)? It may \(button.isEmpty ? "delete something" : "press “\(button)”").", yes: "Press it", no: "Don’t", needsHand: hand)
