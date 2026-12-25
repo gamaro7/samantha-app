@@ -9,7 +9,17 @@ public protocol SpeechOutput: Sendable {
     func silence() async
 }
 
-public actor AudioEngine: SpeechOutput {
+public protocol SoundEngine: SpeechOutput {
+    var frames: AsyncStream<AudioEngine.Frame> { get }
+    var changes: AsyncStream<AudioEngine.Change> { get }
+    var microphoneName: String? { get async }
+    var cancelsEcho: Bool { get async }
+    func start(listening: Bool, on chosen: AudioEngine.Chosen) async throws
+    func stop() async
+    func watch() async
+}
+
+public actor AudioEngine: SoundEngine {
     public enum Failure: Error { case noMicrophone, noPermission, left, refused(OSStatus) }
 
     public struct Chosen: Equatable, Sendable {
@@ -86,7 +96,9 @@ public actor AudioEngine: SpeechOutput {
 
     public var microphoneName: String? { (used[.microphone] ?? find(.microphone))?.name }
 
-    public func start(listening: Bool, on chosen: Chosen = Chosen(), cancelEcho: Bool = true) throws {
+    public func start(listening: Bool, on chosen: Chosen = Chosen()) throws { try start(listening: listening, on: chosen, cancelEcho: true) }
+
+    public func start(listening: Bool, on chosen: Chosen = Chosen(), cancelEcho: Bool) throws {
         (isListening, self.chosen, wantsEchoCancelled) = (listening, chosen, cancelEcho)
         try open()
         watch()

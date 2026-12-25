@@ -57,6 +57,11 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         DistributedNotificationCenter.default().addObserver(forName: .init("com.apple.screenIsUnlocked"), object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { model.screenUnlocked() }
         }
+        for returned in [NSWorkspace.didWakeNotification, NSWorkspace.sessionDidBecomeActiveNotification] {
+            NSWorkspace.shared.notificationCenter.addObserver(forName: returned, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { model.recheckLock() }
+            }
+        }
         if SetupWindow.isDone {
             model.start()
         } else {

@@ -366,12 +366,30 @@ private struct Stage {
 
     @Test func withTheMicrophoneOffSheAnswersAndGoesBackToSleep() async {
         let stage = Stage([#"say "Canberra.""#])
-        await stage.session.setMuted(true)
+        await stage.session.hears(false, isMuted: true)
         await stage.session.typed("What's the capital of Australia?")
         await stage.speakAll(1)
         await stage.state(.asleep)
         #expect(await stage.mouth.sentences == ["Canberra."])
         #expect(await stage.log.chimes.isEmpty)
+    }
+
+    @Test func aClosedMicrophoneIsNoMuteAndLeavesATaskGoing() async {
+        let stage = Stage(["press #1", "press #2", #"done "Both done.""#])
+        await stage.hands.take(.milliseconds(200))
+        await stage.hear("Hey Samantha, make two notes")
+        await stage.until("she works") { await stage.hands.lines.count == 1 }
+        await stage.session.hears(false, isMuted: false)
+        await stage.speakAll(1)
+        await stage.state(.asleep)
+        #expect(await stage.hands.lines == ["press #1", "press #2"])
+        #expect(await stage.mouth.sentences == ["Both done."])
+        #expect(await stage.log.status?.isMuted == false)
+        await stage.session.hears(true, isMuted: false)
+        await stage.session.listen()
+        await stage.state(.listening)
+        await stage.session.hears(false, isMuted: false)
+        await stage.state(.asleep)
     }
 
     @Test func wakesAndAnswersInOneBreath() async {
@@ -2529,7 +2547,7 @@ private struct Stage {
     @Test func pausedWorkWaitsAlsoWithTheMicrophoneOff() async {
         let stage = Stage(["press #1", #"done "Done.""#])
         await stage.hands.take(unhurried)
-        await stage.session.setMuted(true)
+        await stage.session.hears(false, isMuted: true)
         await stage.session.typed("make a new note")
         await stage.until("she works") { await stage.hands.lines.count == 1 }
         await stage.session.userTookOver()
@@ -3155,7 +3173,7 @@ private struct Stage {
         await stage.hear("Hey Samantha, tell Grok to fix the test and send it")
         await stage.speakAll(1)
         await stage.state(.listening)
-        await stage.session.setMuted(true)
+        await stage.session.hears(false, isMuted: true)
         await stage.state(.asleep)
         await stage.session.heard(.started)
         await stage.hands.letAnswerGo()

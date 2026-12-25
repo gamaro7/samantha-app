@@ -567,7 +567,7 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
         (status.doing, status.saying) = ("Pressing Search", "All done.")
         for (state, steps, isSlow, text, whenMuted) in cases {
             for isMuted in [false, true] {
-                (status.state, status.steps, status.isMuted) = (state, steps, isMuted)
+                (status.state, status.steps, status.hears) = (state, steps, !isMuted)
                 let pill = try #require(Pill(status, isSlow: isSlow))
                 #expect(pill.text.text == (isMuted ? whenMuted ?? text : text) && pill.detail == nil && !pill.waitsForYou, "\(state) \(steps.count) \(isSlow) \(isMuted)")
             }

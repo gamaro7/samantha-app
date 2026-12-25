@@ -8,7 +8,7 @@ public final class PhoneEars: Sendable {
     private let tick: Duration
 
     private struct Line {
-        var isCovered = false
+        var isMacClosed = false
         var isTalking = false
         var isEnding = false
         var turn = 0
@@ -16,7 +16,7 @@ public final class PhoneEars: Sendable {
         var resampler: Resampler?
         var waiting: [Float] = []
 
-        var place: UserRequest.Place? { isTalking || isEnding ? .phone : isCovered ? nil : .mac }
+        var place: UserRequest.Place? { isTalking || isEnding ? .phone : isMacClosed ? nil : .mac }
     }
 
     private static let rate = Int(AudioEngine.listeningRate), size = VoiceDetector.frameSamples
@@ -42,7 +42,7 @@ public final class PhoneEars: Sendable {
     public func talk(_ on: Bool) -> Bool {
         let turn: Int? = line.withLock { line in
             guard on != line.isTalking else { return nil }
-            line = Line(isCovered: line.isCovered, isTalking: on, isEnding: !on, turn: line.turn + 1)
+            line = Line(isMacClosed: line.isMacClosed, isTalking: on, isEnding: !on, turn: line.turn + 1)
             return line.turn
         }
         guard let turn else { return false }
@@ -70,7 +70,7 @@ public final class PhoneEars: Sendable {
 
     public func ended() { line.withLock { if !$0.isTalking { $0.isEnding = false } } }
 
-    public func cover(_ on: Bool) { line.withLock { $0.isCovered = on } }
+    public func closeMac(_ isClosed: Bool) { line.withLock { $0.isMacClosed = isClosed } }
 
     private func finish(_ turn: Int) async {
         while line.withLock({ $0.turn == turn && $0.isEnding }) {

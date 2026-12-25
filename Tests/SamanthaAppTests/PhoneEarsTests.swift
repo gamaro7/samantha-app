@@ -53,22 +53,22 @@ import Testing
         #expect(ears.place == .mac)
     }
 
-    @Test func underTheCoverOnlyADeviceThatTalksIsHeard() {
+    @Test func whileTheMacsMicrophoneIsClosedOnlyADeviceIsHeard() {
         let ears = PhoneEars(tick: .milliseconds(2))
-        ears.cover(true)
+        ears.closeMac(true)
         #expect(ears.place == nil)
         #expect(ears.talk(true) && ears.place == .phone)
         #expect(ears.talk(false) && ears.place == .phone)
         ears.ended()
         #expect(ears.place == nil)
-        ears.cover(false)
+        ears.closeMac(false)
         #expect(ears.place == .mac)
     }
 
-    @Test func aSentenceInTheRoomThatEndsUnderTheCoverIsNoRequestFromTheDevice() {
+    @Test func aSentenceInTheRoomThatEndsOnceItIsClosedIsNoRequest() {
         let ears = PhoneEars(tick: .milliseconds(2)), said = HearingEvent.finished("send it", lastSound: .now)
         #expect(ears.placed(said)?.event == said && ears.placed(said)?.place == .mac)
-        ears.cover(true)
+        ears.closeMac(true)
         for event in [said, .nothing] { #expect(ears.placed(event)?.event == .nothing) }
         for event in [HearingEvent.started, .partial(LiveText(final: "send")), .paused] { #expect(ears.placed(event) == nil) }
         #expect(ears.placed(.failed("no sound"))?.event == .failed("no sound"))

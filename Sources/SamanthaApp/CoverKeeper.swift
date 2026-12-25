@@ -29,6 +29,7 @@ final class CoverKeeper {
 
     var isUp: Bool { cover.isUp }
     var hidesScreens: Bool { cover.hidesScreens }
+    var isMacLocked: Bool { mac.isLocked() }
 
     var isDeviceInCharge = false {
         didSet { settle() }

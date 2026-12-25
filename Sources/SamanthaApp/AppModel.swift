@@ -26,7 +26,7 @@ package final class AppModel {
 
     private struct Parts {
         let session: Session
-        let listener: Listener
+        let listener: any SpeechEars
         let speaker: Speaker
         let route: SpeechRoute
         let voice: Result<VoiceHelper, VoiceFailure>
@@ -71,7 +71,7 @@ package final class AppModel {
     var isSettingUp = false
 
     @ObservationIgnored let meter = Meter()
-    @ObservationIgnored private let audio = AudioEngine()
+    @ObservationIgnored private let audio: any SoundEngine
     @ObservationIgnored private let heard: AsyncStream<AudioEngine.Frame>
     private var parts: Parts?
     @ObservationIgnored private var isPreparing = false
@@ -79,10 +79,11 @@ package final class AppModel {
     @ObservationIgnored private var knownSilent: Set<String> = []
     @ObservationIgnored private var isMicrophoneStale = false
     @ObservationIgnored private var isUpdatingMicrophone = false
-    private(set) var isMicrophoneOn = false
+    package private(set) var isMicrophoneOn = false
     private(set) var isMuted = UserDefaults.standard.bool(forKey: "isMuted")
     @ObservationIgnored private var isLeaving = false
     private var isCalled = false
+    private var isLocked = false
     @ObservationIgnored private var briefTimer: Task<Void, Never>?
     @ObservationIgnored private var slowTimer: Task<Void, Never>?
     @ObservationIgnored private let overlay = OverlayWindow()
@@ -113,12 +114,15 @@ package final class AppModel {
 
     package convenience init(_ store: ProfileStore) { self.init(store, Preferences()) }
 
-    init(_ store: ProfileStore, _ preferences: Preferences, hearing: AsyncStream<AudioEngine.Frame>? = nil, cover: CoverKeeper? = nil) {
-        (self.store, self.preferences, heard) = (store, preferences, hearing ?? audio.frames)
+    init(
+        _ store: ProfileStore, _ preferences: Preferences, hearing: AsyncStream<AudioEngine.Frame>? = nil, cover: CoverKeeper? = nil, audio: any SoundEngine = AudioEngine()
+    ) {
+        (self.store, self.preferences, self.audio, heard) = (store, preferences, audio, hearing ?? audio.frames)
         known = Known(store.profiles)
         let saved = UserDefaults.standard.string(forKey: "profile") ?? ProfileStore.standard
         status = Session.Status(profile: store[saved] ?? store.profiles[0])
         self.cover = cover ?? ownCover()
+        isLocked = self.cover.isMacLocked
         wireCover()
         wireRemote()
         updates.leave = { [weak self] in await self?.leave() == true }
@@ -126,7 +130,9 @@ package final class AppModel {
         updates.arguments = { [weak self] in self?.isMuted == true ? ["-isMuted", "YES"] : [] }
     }
 
-    private var wantsMicrophone: Bool { !isMuted && !isLeaving && missing == nil && (preferences.values.wakesByName || isCalled || trial != nil) }
+    private var isUserHere: Bool { !isLocked && !cover.isUp && phone == nil }
+
+    private var wantsMicrophone: Bool { isUserHere && !isMuted && !isLeaving && missing == nil && (preferences.values.wakesByName || isCalled || trial != nil) }
 
     func start() {
         Task { await prepare() }
@@ -140,7 +146,7 @@ package final class AppModel {
         self.keys = keys
         takeShortcut()
         preferences.changed = { [weak self] in self?.preferencesChanged(from: $0) }
-        (keepAwake.isOn, keepAwake.keepsDisplayOn) = (preferences.values.keepsMacAwake, !ScreenLock.isLocked)
+        (keepAwake.isOn, keepAwake.keepsDisplayOn) = (preferences.values.keepsMacAwake, !isLocked)
         if preferences.values.isRemoteOn, RemoteService.isSupported { remote.start() }
         Task { [weak self] in
             while true {
@@ -232,12 +238,11 @@ package final class AppModel {
     private var coverShown: Cover.Look? { cover.hidesScreens ? preferences.values.coverLook : nil }
 
     private func covered(_ on: Bool) {
-        phoneEars.cover(on)
+        Task { await updateMicrophone() }
         guard let parts else { return }
         let send = toPhone.continuation
         let phone: @Sendable (SpeechRoute.ToPhone) -> Void = { say in _ = send.yield(say) }
         Task {
-            if on { try? await parts.listener.reset() }
             await parts.session.wearsCover(on)
             await parts.route.usePhone(on ? phone : nil)
             await parts.speaker.playAgain()
@@ -278,6 +283,7 @@ package final class AppModel {
         remote.showPane = { [weak self] in self?.openSettings(.remote) }
         remote.phoneChanged = { [weak self] name in
             self?.phone = name.map { Pill.phone($0, since: .now) }
+            Task { await self?.updateMicrophone() }
             if name != nil { self?.lookAtLogin() }
             guard let session = self?.parts?.session else { return }
             Task { await session.isUsed(from: name) }
@@ -331,7 +337,7 @@ package final class AppModel {
             return FaceKeeper.Choices(isOn: values.hasFace, after: 60 * values.faceAfter, showsWork: values.showsWork, neverSeen: values.rules.neverSeen)
         }, isAllowed: { [weak self] in
             guard let self else { return false }
-            return missing == nil && !isSettingUp && !isTyping && !cover.isUp && !ScreenLock.isLocked
+            return missing == nil && !isSettingUp && !isTyping && !cover.isUp && !isLocked
         })
         face.hold = { [weak self] on in
             self?.monitor?.isFaceUp = on
@@ -436,8 +442,14 @@ package final class AppModel {
             wakePhrases: { known.profiles.withLock { $0.map(WakePhrase.init) } },
             isComplete: { text in Session.isComplete(text, profiles: known.profiles.withLock { $0 }) })
         async let helper = Self.startVoice(Set(profiles.map(\.voice)))
-        let listener = try await ears
-        let voice = await helper, route = SpeechRoute(mac: audio), speaker = Speaker(output: route, voice: voice.map { $0 })
+        await begin(hearingWith: try await ears, await helper)
+        await useMemories()
+        Task { await keepHistory() }
+        Task { await settle() }
+    }
+
+    func begin(hearingWith listener: any SpeechEars, _ voice: Result<VoiceHelper, VoiceFailure>) async {
+        let route = SpeechRoute(mac: audio), speaker = Speaker(output: route, voice: voice.map { $0 })
         let computer = Computer(
             draw: { [weak self] marks in await self?.show(marks) }, acts: { [weak self] spot, asks in await self?.remote.acts(at: spot, asks: asks) },
             showSettings: { [weak self] pane in await self?.show(pane) },
@@ -466,9 +478,6 @@ package final class AppModel {
         face = startFace(session, computer)
         remote.followReadiness()
 
-        await useMemories()
-        Task { await keepHistory() }
-        Task { await settle() }
         Task { for await update in session.updates { await received(update) } }
         Task.detached { [weak self, phoneEars] in
             for await heard in listener.events where await self?.isTrying(heard) != true {
@@ -485,7 +494,7 @@ package final class AppModel {
                 case .failed(let problem): log.error("Hearing failed: \(problem, privacy: .public)")
                 case .partial, .paused: break
                 }
-                if case .finished = event, place == .phone, ScreenLock.isLocked {
+                if case .finished = event, place == .phone, await self?.isLocked == true {
                     await self?.remote.askToUnlock()
                 } else {
                     await session.heard(event, from: place)
@@ -503,7 +512,7 @@ package final class AppModel {
     }
 
     private nonisolated static func listen(
-        to frames: AsyncStream<AudioEngine.Frame>, with listener: Listener, for session: Session, counts: @Sendable (AudioEngine.Frame) -> Bool
+        to frames: AsyncStream<AudioEngine.Frame>, with listener: any SpeechEars, for session: Session, counts: @Sendable (AudioEngine.Frame) -> Bool
     ) async {
         var isDeaf = false
         for await frame in frames where counts(frame) {
@@ -625,7 +634,9 @@ package final class AppModel {
     }
 
     private func updateMicrophone() async {
+        phoneEars.closeMac(!isUserHere)
         guard let parts else { return }
+        func tell(isOn: Bool) async { await parts.session.hears(isOn || phone != nil && !isMuted, isMuted: isMuted) }
         isMicrophoneStale = true
         guard !isUpdatingMicrophone else { return }
         isUpdatingMicrophone = true
@@ -633,7 +644,8 @@ package final class AppModel {
         while isMicrophoneStale {
             isMicrophoneStale = false
             if problem == .noMicrophone || problem == .silentMicrophone { problem = nil }
-            try? await parts.listener.reset()
+            if !wantsMicrophone { await tell(isOn: false) }
+            if phoneEars.place != .phone { try? await parts.listener.reset() }
             var isOn = false
             if wantsMicrophone, absent(.microphone) == nil {
                 do {
@@ -654,7 +666,7 @@ package final class AppModel {
             isMicrophoneOn = isOn
             let echo = await audio.cancelsEcho ? "echo cancelled" : "echo not cancelled", name = await audio.microphoneName ?? "none"
             log.notice("Microphone \(isOn ? "on" : "off", privacy: .public), \(name, privacy: .public), \(echo, privacy: .public), problem \(String(describing: self.problem ?? self.lostDevice), privacy: .public)")
-            await parts.session.setMuted(!isOn)
+            await tell(isOn: isOn)
         }
     }
 
@@ -697,7 +709,7 @@ package final class AppModel {
             return
         }
         guard askForMissing() == nil else { return }
-        switch meaning.whenMuted(isMuted) {
+        switch meaning.whenMuted(isMuted || phone != nil) {
         case .talk: talk()
         case .finish: if isMicrophoneOn { Task { await session.finishTalking() } }
         case .type: (brief, isTyping) = (nil, true)
@@ -845,12 +857,21 @@ package final class AppModel {
         return await cover.leave()
     }
 
-    func screenUnlocked() {
+    func recheckLock() {
+        guard isLocked != cover.isMacLocked else { return }
+        if isLocked { screenUnlocked() } else { screenLocked() }
+    }
+
+    package func screenUnlocked() {
+        isLocked = false
+        Task { await updateMicrophone() }
         keepAwake.keepsDisplayOn = true
         remote.unlocked()
     }
 
-    func screenLocked() {
+    package func screenLocked() {
+        isLocked = true
+        Task { await updateMicrophone() }
         keepAwake.keepsDisplayOn = false
         remote.followLock()
         cover.settle()

@@ -6,7 +6,7 @@ import Testing
 
 @testable import SamanthaApp
 
-@MainActor private final class PaperCover: Covering {
+@MainActor final class PaperCover: Covering {
     private(set) var isUp = false, look: Cover.Look?
     var problem: String?, startsWithout: Cover.Failure?, tell: (String) -> Void = { _ in }
     var hidesScreens: Bool { look != nil }
@@ -25,7 +25,7 @@ import Testing
     }
 }
 
-@MainActor private final class PaperMac {
+@MainActor final class PaperMac {
     var isLocked = false, refusals = 0, canHold = true, mayLock = true
     private(set) var log: [String] = [], told: [String] = []
     let cover = PaperCover()
@@ -224,7 +224,7 @@ private let up = ["up", "held"], lockedThenDown = up + ["locked", "let go", "dow
     }
 }
 
-private final class PaperDefaults: UserDefaults {
+final class PaperDefaults: UserDefaults {
     private var values: [String: Any] = [:]
     override func set(_ value: Any?, forKey key: String) { values[key] = value }
     override func data(forKey key: String) -> Data? { values[key] as? Data }

@@ -86,7 +86,7 @@ She hears, speaks and thinks on your Mac, with your own model.
 
 **Stays on your Mac**
 
-- Your voice, and the words she follows at once, such as “stop”, “skip” or “Goodbye Samantha”.
+- Your voice, and the words she follows at once, such as “stop”, “skip” or “Goodbye Samantha”. The Mac's microphone is off while the Mac is locked or covered, or a device is connected.
 - What is in password fields, password managers and apps you exclude.
 - Your API keys, sealed by this Mac's security chip. Each goes only to its own AI.
 - Your history, notes, what she learned and settings, apart from the parts below.
@@ -251,7 +251,7 @@ Turn on Remote in setup or in Settings, **Remote**. It asks for Touch ID or the 
 <summary><strong>Remote in detail</strong></summary>
 
 - **Only at the Mac:** permissions, pairing, the Mac's password, the AI and its keys, a character's wake phrase, and **Delete my data**. Also History and Memories, adding an app, adding or editing a lesson, looking for a new version, and making, importing, exporting, resetting or deleting a character.
-- **Meanwhile at the Mac,** its speakers, microphone and chimes stay quiet. Plugging a display in or out locks it like a touch, and so do quitting her and turning Remote off. If Samantha stops working, a small program beside her locks it. If macOS doesn't lock, the cover stays and shows why.
+- **Meanwhile at the Mac,** its microphone is off, and its speakers and chimes stay quiet. The microphone comes back once no device is connected and the Mac is unlocked. Plugging a display in or out locks it like a touch, and so do quitting her and turning Remote off. If Samantha stops working, a small program beside her locks it. If macOS doesn't lock, the cover stays and shows why.
 - **A locked Mac.** Tap **Unlock it**, and confirm with Face ID or the screen lock. The Mac types its own password, which stays out of History. It is sealed by the security chip, and deleted when you turn Remote off. After a restart, log in at the Mac first.
 - **On a strict Wi-Fi,** the Mac opens a port for your device alone, on the same network only. It takes a key made for that one connection, and closes once your device is connected, or after 20 seconds. Some networks block that too: use mobile data there.
 - **A dropped link** is made again by itself for up to a minute, with nothing lost or done twice. After that, you sign in again.
@@ -564,7 +564,7 @@ The first choice listed is the one she starts with.
 |---|---|
 | macOS can't check the app | **Open Anyway** in System Settings, **Privacy & Security**, as in [Install](#install) |
 | No AI after moving to a new Mac | Paste your key again in Settings, **AI** |
-| She doesn't hear you | A line through her icon means she is muted: choose **Unmute**, or quit and open her again. With the wake phrase off in Settings, **Voice**, press ⌃⌥ Space. If she says your microphone is silent, turn off its mute switch or open the lid of your laptop. Choose another microphone in Settings, **Voice** |
+| She doesn't hear you | Her microphone is off while the Mac is covered or a device is connected. A line through her icon means she is muted: choose **Unmute**, or quit and open her again. With the wake phrase off in Settings, **Voice**, press ⌃⌥ Space. If she says your microphone is silent, turn off its mute switch or open the lid of your laptop. Choose another microphone in Settings, **Voice** |
 | She can't find your microphone or speaker | The one chosen in Settings, **Voice** isn't connected. Connect it, or click **Use the Mac's**, which lasts until it's back |
 | She says “I need … to work” | Click **Allow**, or use the menu bar or Settings, **Permissions**. Screen Recording may need her reopened |
 | Your device can't reach the Mac | Check that the Mac is awake, Samantha is open and Remote is on. On a strict network, join the Mac's Wi-Fi or use mobile data |

@@ -1,7 +1,14 @@
 import Foundation
 import SamanthaCore
 
-public actor Listener: Ears {
+public protocol SpeechEars: Ears {
+    var events: AsyncStream<HearingEvent> { get }
+    func hear(_ frame: AudioEngine.Frame) async throws
+    func reset() async throws
+    func keepOpen(_ on: Bool) async
+}
+
+public actor Listener: SpeechEars {
     private static let rate = Int(AudioEngine.listeningRate)
     private static let lead = rate / 2
     private static let interval = rate / 4

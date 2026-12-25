@@ -23,7 +23,7 @@ public actor Session {
         public var heard = LiveText()
         public var saying = ""
         public var notice: Notice?
-        public var isMuted = false
+        public var isMuted = false, hears = true
         public var question: Question?
         public var questions = 0
         public var answerBy: Date?
@@ -276,10 +276,10 @@ public actor Session {
         if status.state != .asleep { warmUp() }
     }
 
-    public func setMuted(_ muted: Bool) async {
-        status.isMuted = muted
-        status.heard = LiveText()
-        if muted, status.state == .listening { await sleep(nil, because: .muted) }
+    public func hears(_ on: Bool, isMuted: Bool) async {
+        guard on != status.hears || isMuted != status.isMuted else { return }
+        (status.hears, status.isMuted, status.heard) = (on, isMuted, LiveText())
+        if !on, status.state == .listening { await sleep(nil, because: .muted) }
     }
 
     public func sleep(because reason: SleepReason = .asked) async {
@@ -936,7 +936,7 @@ public actor Session {
 
     private func rest(until deadline: ContinuousClock.Instant? = nil) async {
         guard reply == nil, waiting == nil, status.state != .asleep else { return }
-        if status.isMuted, held == nil { return await sleep(nil, because: .muted) }
+        if !status.hears, held == nil { return await sleep(nil, because: .muted) }
         keepAwake(until: deadline)
         await enter(held == nil ? .listening : .paused, hasIgnored: deadline != nil)
     }
