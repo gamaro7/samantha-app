@@ -48,7 +48,7 @@ package final class AppModel {
     var profiles: [Profile] { store.profiles }
     @ObservationIgnored private let known: Known
     package private(set) var status: Session.Status {
-        didSet { if status.profile.accentColor != oldValue.profile.accentColor { dressCover(); face?.dress(status.profile.accentColor) } }
+        didSet { if status.profile.accentColor != oldValue.profile.accentColor { cover.wear(coverShown, accent: status.profile.accentColor); face?.dress(status.profile.accentColor) } }
     }
     package var problem: Problem?
     private(set) var isTyping = false
@@ -94,9 +94,7 @@ package final class AppModel {
     let remote = RemoteService()
     @ObservationIgnored private let phoneEars = PhoneEars()
     @ObservationIgnored private let toPhone = AsyncStream<SpeechRoute.ToPhone>.makeStream()
-    @ObservationIgnored private var isPhoneInCharge = false
-    @ObservationIgnored private let cover = Cover()
-    @ObservationIgnored private var uncovering: Task<Void, Never>?
+    @ObservationIgnored private(set) var cover: CoverKeeper!
     @ObservationIgnored private var unlocking: Task<String?, Never>?
     let history = History(folder: OwnData.history)
     let recall = Recall(file: OwnData.memories)
@@ -115,11 +113,13 @@ package final class AppModel {
 
     package convenience init(_ store: ProfileStore) { self.init(store, Preferences()) }
 
-    init(_ store: ProfileStore, _ preferences: Preferences, hearing: AsyncStream<AudioEngine.Frame>? = nil) {
+    init(_ store: ProfileStore, _ preferences: Preferences, hearing: AsyncStream<AudioEngine.Frame>? = nil, cover: CoverKeeper? = nil) {
         (self.store, self.preferences, heard) = (store, preferences, hearing ?? audio.frames)
         known = Known(store.profiles)
         let saved = UserDefaults.standard.string(forKey: "profile") ?? ProfileStore.standard
         status = Session.Status(profile: store[saved] ?? store.profiles[0])
+        self.cover = cover ?? ownCover()
+        wireCover()
         wireRemote()
         updates.leave = { [weak self] in await self?.leave() == true }
         updates.comeBack = { [weak self] in await self?.comeBack() }
@@ -187,18 +187,70 @@ package final class AppModel {
         return missing
     }
 
-    private func wireRemote() {
+    private func ownCover() -> CoverKeeper {
+        let shown = Cover()
+        shown.guardEnded = { [weak self] in self?.leaveCover("The program that locks this Mac if Samantha stops has stopped itself, so this Mac locked.") }
+        func mayLock() throws {
+            guard AccessibilityAccess.isAllowed else { throw Cover.Failure.notAllowed }
+            try ScreenLock.key()
+        }
+        return CoverKeeper(shown, .init(mayLock: mayLock, isLocked: { ScreenLock.isLocked }, lock: { [weak self] in
+            self?.unlocking?.cancel()
+            _ = await self?.unlocking?.value
+            guard !ScreenLock.isLocked else { return }
+            try mayLock()
+            try await ScreenLock.lock()
+        }, hold: { [weak self] on in
+            self?.monitor?.isCovered = on
+            return self?.monitor?.isHolding == true
+        }))
+    }
+
+    private func wireCover() {
+        cover.changed = { [weak self] in self?.covered($0) }
+        cover.failed = { [weak self] problem in
+            log.error("The Mac didn’t lock: \(problem, privacy: .public)")
+            self?.remote.disconnect(saying: problem)
+            self?.show(Pill(.problem, problem), for: nil)
+        }
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self, self.layout != Backdrop.layout else { return }
                 self.layout = Backdrop.layout
-                self.leaveFace()
-                guard self.cover.isUp else { return }
-                self.cover.fit(self.preferences.values.cover, accent: self.status.profile.accentColor)
-                if !ScreenLock.isLocked { self.leaveCover("A display changed at this Mac, so it locked.") }
+                self.displaysChanged()
             }
         }
-        cover.guardEnded = { [weak self] in self?.leaveCover("The program that locks this Mac if Samantha stops has stopped itself, so this Mac locked.") }
+    }
+
+    func displaysChanged() {
+        leaveFace()
+        guard cover.isUp else { return }
+        cover.fit(coverShown, accent: status.profile.accentColor)
+        leaveCover("A display changed at this Mac, so it locked.")
+    }
+
+    private var coverShown: Cover.Look? { cover.hidesScreens ? preferences.values.coverLook : nil }
+
+    private func covered(_ on: Bool) {
+        phoneEars.cover(on)
+        guard let parts else { return }
+        let send = toPhone.continuation
+        let phone: @Sendable (SpeechRoute.ToPhone) -> Void = { say in _ = send.yield(say) }
+        Task {
+            if on { try? await parts.listener.reset() }
+            await parts.route.usePhone(on ? phone : nil)
+            await parts.speaker.playAgain()
+        }
+    }
+
+    func leaveCover(_ why: String) {
+        guard cover.isUp else { return }
+        log.notice("\(why, privacy: .public)")
+        remote.shutOut(saying: why)
+        cover.lock()
+    }
+
+    private func wireRemote() {
         remote.session = { [weak self] in self?.parts?.session }
         remote.status = { [weak self] in self?.status }
         remote.hidden = { [weak self] in self?.preferences.values.rules.neverSeen ?? [] }
@@ -228,55 +280,18 @@ package final class AppModel {
         Task { [remote, said = toPhone.stream] in for await say in said { remote.speak(say) } }
     }
 
-    private func phoneInCharge(_ on: Bool) {
-        guard on != isPhoneInCharge else { return }
-        isPhoneInCharge = on
-        phoneEars.cover(on)
-        covers(on)
-        guard isPhoneInCharge == on, let parts else { return }
-        let send = toPhone.continuation
-        let phone: @Sendable (SpeechRoute.ToPhone) -> Void = { say in _ = send.yield(say) }
-        Task {
-            if on { try? await parts.listener.reset() }
-            await parts.route.usePhone(on ? phone : nil)
-            await parts.speaker.playAgain()
-        }
-    }
-
-    private func covers(_ on: Bool) {
-        uncovering?.cancel()
-        leaveFace()
-        guard on else {
-            uncovering = Task { await uncover() }
-            return
-        }
+    func phoneInCharge(_ on: Bool) {
+        guard on != cover.isDeviceInCharge else { return }
+        cover.isDeviceInCharge = on
+        guard on else { return }
         do {
-            guard AccessibilityAccess.isAllowed else { throw Cover.Failure.notAllowed }
-            guard let monitor else { throw Cover.Failure.notHeld }
+            leaveFace()
             try cover.raise(preferences.values.cover, accent: status.profile.accentColor)
-            monitor.isCovered = true
-            guard monitor.isHolding else { throw Cover.Failure.notHeld }
         } catch {
             log.error("The cover failed: \(error.explained, privacy: .public)")
             remote.disconnect(saying: error.explained + (AccessibilityAccess.isAllowed ? " So this Mac locked." : ""))
+            cover.lock()
         }
-    }
-
-    private func uncover() async {
-        unlocking?.cancel()
-        _ = await unlocking?.value
-        var problem: String?
-        do {
-            guard AccessibilityAccess.isAllowed else { throw Cover.Failure.notAllowed }
-            try await ScreenLock.lock()
-        } catch { problem = error.explained }
-        guard !Task.isCancelled else { return }
-        monitor?.isCovered = false
-        cover.lower()
-        guard let problem else { return }
-        log.error("The Mac didn’t lock: \(problem, privacy: .public)")
-        remote.disconnect(saying: problem)
-        show(Pill(.problem, problem), for: nil)
     }
 
     private func unlock() async -> String? {
@@ -291,8 +306,6 @@ package final class AppModel {
         return await work.value
     }
 
-    private func dressCover() { cover.wear(preferences.values.cover, accent: status.profile.accentColor) }
-
     private func startFace(_ session: Session, _ computer: Computer) -> FaceKeeper {
         let screen = FaceToFace(status.profile.accentColor) { [weak self, meter] scene in FaceView(scene, pill: { self?.pill }, level: { meter.level }) }
         let face = FaceKeeper(screen, { [preferences] in
@@ -300,7 +313,7 @@ package final class AppModel {
             return FaceKeeper.Choices(isOn: values.hasFace, after: 60 * values.faceAfter, showsWork: values.showsWork, neverSeen: values.rules.neverSeen)
         }, isAllowed: { [weak self] in
             guard let self else { return false }
-            return missing == nil && !isSettingUp && !isTyping && !isPhoneInCharge && !cover.isUp && !ScreenLock.isLocked
+            return missing == nil && !isSettingUp && !isTyping && !cover.isUp && !ScreenLock.isLocked
         })
         face.hold = { [weak self] on in
             self?.monitor?.isFaceUp = on
@@ -312,12 +325,6 @@ package final class AppModel {
     }
 
     private func leaveFace() { Task { await face?.leave() } }
-
-    private func leaveCover(_ why: String) {
-        guard cover.isUp else { return }
-        log.notice("\(why, privacy: .public)")
-        remote.shutOut(saying: why)
-    }
 
     private func phoneTalks(_ on: Bool) {
         guard let parts, phoneEars.talk(on) else { return }
@@ -331,17 +338,20 @@ package final class AppModel {
         if keys?.use(preferences.values.shortcut) == false { problem = .shortcutTaken } else if problem == .shortcutTaken { problem = nil }
     }
 
-    private func preferencesChanged(from old: Preferences.Values) {
+    func preferencesChanged(from old: Preferences.Values) {
         let new = preferences.values
         keepAwake.isOn = new.keepsMacAwake
         if new.isRemoteOn != old.isRemoteOn {
-            if new.isRemoteOn, RemoteService.isSupported { remote.start() } else { remote.turnedOff() }
+            if new.isRemoteOn, RemoteService.isSupported { remote.start() } else {
+                remote.turnedOff()
+                leaveCover("Remote was turned off, so this Mac locked.")
+            }
         }
         if new.shortcut != old.shortcut {
             takeShortcut()
             monitor?.hers = new.shortcut.press
         }
-        if new.cover != old.cover { dressCover() }
+        if new.cover != old.cover { cover.wear(new.cover, accent: status.profile.accentColor) }
         if old.hasFace, !new.hasFace { leaveFace() }
         remote.refreshSettings()
         if (new.pillPlace, new.pillSize, new.isMenuBarOnly) != (old.pillPlace, old.pillSize, old.isMenuBarOnly) { show(Pill(.speaking, "I’ll be here"), for: .seconds(3)) }
@@ -494,7 +504,7 @@ package final class AppModel {
 
     private func received(_ update: Session.Update) async {
         switch update {
-        case .chime(let chime): if preferences.values.hasChimes, !isPhoneInCharge, absent(.speaker) == nil { chime.play(on: preferences.values.sound.speaker) }
+        case .chime(let chime): if preferences.values.hasChimes, !cover.isUp, absent(.speaker) == nil { chime.play(on: preferences.values.sound.speaker) }
         case .used(let usage): spent.add(usage)
         case .happened(let moment):
             if preferences.values.historyDays > 0 { try? await history.add(moment) }
@@ -783,7 +793,7 @@ package final class AppModel {
     }
 
     var isFree: Bool {
-        status.state == .asleep && !isTyping && !isMenuOpen && !isSettingUp && !isPreparing && trial == nil && remote.visitor == nil && remote.pairing == .idle
+        status.state == .asleep && !isTyping && !isMenuOpen && !isSettingUp && !isPreparing && trial == nil && !cover.isUp && remote.visitor == nil && remote.pairing == .idle
             && face?.needsTime != true && !NSApplication.shared.windows.contains { $0.isSheet && $0.isVisible }
     }
 
@@ -802,11 +812,18 @@ package final class AppModel {
         await takeBack()
     }
 
-    func leaveRemote() async {
+    private func leaveRemote() async {
         guard remote.isRunning else { return }
         remote.stop(saying: "\(status.profile.name) was closed on your Mac.")
         try? await Task.sleep(for: .seconds(1))
-        await uncovering?.value
+    }
+
+    var needsTimeToQuit: Bool { cover.isUp || remote.visitor != nil || face?.needsTime == true }
+
+    func quit() async -> Bool {
+        await face?.quit()
+        await leaveRemote()
+        return await cover.leave()
     }
 
     func screenUnlocked() {
@@ -817,6 +834,7 @@ package final class AppModel {
     func screenLocked() {
         keepAwake.keepsDisplayOn = false
         remote.followLock()
+        cover.settle()
         leaveFace()
         type(nil)
         sleep(because: .screenLocked)
@@ -876,7 +894,7 @@ package final class AppModel {
         brief = nil
     }
 
-    private var isAloud: Bool { isPhoneInCharge || absent(.speaker) == nil }
+    private var isAloud: Bool { cover.isUp || absent(.speaker) == nil }
 
     var pill: Pill? {
         if isTyping { return .typing }

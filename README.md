@@ -216,7 +216,7 @@ To an AI tool, she sends only when you say send, tell, message, text or reply. O
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/device-dark.webp">
-    <img src="docs/images/device-light.webp" width="560" alt="Your conversation with Samantha in a phone's browser, in front of the Mac, whose screen is covered and says Working from another device">
+    <img src="docs/images/device-light.webp" width="560" alt="Your conversation with Samantha in a phone's browser, in front of the Mac, whose screen says This Mac is covered">
   </picture>
 </p>
 
@@ -226,7 +226,7 @@ Your Mac in the browser of your phone, tablet or another computer, with nothing 
 - **Talk or write.** She answers in her own voice, or in writing with **Voice** off.
 - **Your yes, from there.** Each question comes with a picture of the screen. Deleting and paying need Face ID or the screen lock.
 - **Unlock your Mac** from the device. The password never leaves the Mac.
-- **Cover.** Every screen of the Mac is hidden meanwhile, and a touch there locks it.
+- **Cover.** Every screen of the Mac is hidden, also after your visit, and a touch there locks it.
 - **Straight to your Mac.** The link is direct and encrypted, and only your paired devices get in. [Privacy](#privacy) names the public services that introduce them.
 
 ### Pair a device
@@ -245,17 +245,17 @@ Turn on Remote in setup or in Settings, **Remote**. It asks for Touch ID or the 
 - **Stop** ends what she is doing or saying.
 - **Screen** shows the Mac's screen, with a ring on what she presses. With it off, you still get a picture with each question. Pictures leave out the apps she never looks at, are never saved, and never sent while the Mac is locked.
 - **Settings** has the same panes as at the Mac, apart from Help, and changes them at once.
-- **Cover** hides the Mac from the device's first request: every screen shows her animation, or black, and the keyboard, mouse and trackpad do nothing. A touch stops her and locks the Mac. It also locks when the visit ends. With **Cover** off in Settings, **Remote**, the screens stay visible, and the rest is the same.
+- **Cover** hides the Mac from the device's first request: every screen shows her animation, or black, and the keyboard, mouse and trackpad do nothing. It stays up after your visit, and only a touch at the Mac ends it, which stops her and locks the Mac. With **Cover** off in Settings, **Remote**, the screens stay visible, and the Mac locks when your visit ends.
 
 <details>
 <summary><strong>Remote in detail</strong></summary>
 
 - **Only at the Mac:** permissions, pairing, the Mac's password, the AI and its keys, a character's wake phrase, and **Delete my data**. Also History and Memories, adding an app, adding or editing a lesson, looking for a new version, and making, importing, exporting, resetting or deleting a character.
-- **Meanwhile at the Mac,** its speakers, microphone and chimes stay quiet. Plugging a display in or out locks it like a touch. If Samantha stops working, a small program beside her locks it.
+- **Meanwhile at the Mac,** its speakers, microphone and chimes stay quiet. Plugging a display in or out locks it like a touch, and so do quitting her and turning Remote off. If Samantha stops working, a small program beside her locks it. If macOS doesn't lock, the cover stays and shows why.
 - **A locked Mac.** Tap **Unlock it**, and confirm with Face ID or the screen lock. The Mac types its own password, which stays out of History. It is sealed by the security chip, and deleted when you turn Remote off. After a restart, log in at the Mac first.
 - **On a strict Wi-Fi,** the Mac opens a port for your device alone, on the same network only. It takes a key made for that one connection, and closes once your device is connected, or after 20 seconds. Some networks block that too: use mobile data there.
 - **A dropped link** is made again by itself for up to a minute, with nothing lost or done twice. After that, you sign in again.
-- **A task goes on without the device,** for example with its screen off. A question nobody answers counts as no, and the Mac locks a minute after the task. When you sign in again, the page shows what she said.
+- **A task goes on without the device,** for example with its screen off. A question nobody answers counts as no. With **Cover** off, the Mac locks a minute after the task. When you sign in again, the page shows what she said.
 - **Not ready.** While she loads, when a permission is off or when Samantha is closed, the page says so and takes no request. If her voice can't start again, she answers in writing.
 - **Nothing kept on the page.** The key to reach this Mac comes from the device's passkey each time, so the page keeps no key, conversation or picture. The Mac's copy is sealed by its security chip.
 - **The newest version.** The page works only with the newest Samantha, and says so when the Mac needs an update.
@@ -542,7 +542,7 @@ The first choice listed is the one she starts with.
 | | **Apps she never looks at** | Password managers, always, and any you add with **Add app…** |
 | **Remote** | **Remote** | Off or on. Lets a paired device reach her, as in [Remote](#remote) |
 | | **Devices** | Each paired device, when it was last used, and **Forget**. **Pair a device…** adds one |
-| | **Cover** | On or off. Hides every screen while a device uses the Mac. When off, the screens stay visible, and a touch still locks the Mac |
+| | **Cover** | On or off. Hides every screen from a device's first request until a touch at the Mac, which locks it. When off, the screens stay visible, and the Mac locks at a touch or when the visit ends |
 | | **Cover shows** | Her animation or Black |
 | | **Mac's password** | Lets your device unlock this Mac. **Change…** saves a new one |
 | **Learned** | **Learn from what she does** | On or off. Keeps the steps of a task that worked |

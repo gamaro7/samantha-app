@@ -20,8 +20,15 @@ public enum ScreenLock {
     public static var isLocked: Bool { (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool == true }
 
     @MainActor
+    @discardableResult
+    package static func key() throws -> (CGKeyCode, CGEventFlags) {
+        guard let key = Keyboard.current()?.key(shortcut) else { throw Failure.noKey }
+        return key
+    }
+
+    @MainActor
     public static func lock() async throws {
-        guard let (code, flags) = Keyboard.current()?.key(shortcut) else { throw Failure.noKey }
+        let (code, flags) = try key()
         for _ in 0..<tries where !isLocked {
             try Task.checkCancellation()
             let source = CGEventSource(stateID: .hidSystemState)

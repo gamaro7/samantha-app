@@ -256,8 +256,12 @@ enum RemoteAppBench {
     }
 
     private static func leave(_ phone: ChromePhone, _ pid: pid_t) async throws {
-        try await timed("the Mac locks when the visit ends, then the cover goes") {
+        try await timed("the cover stays when the visit ends, and a key pressed at the Mac locks it") {
             try await phone.click("#out")
+            try await phone.when("document.body.innerText.includes('You signed out.')", seconds: 5)
+            try await Task.sleep(for: .seconds(5))
+            guard !ScreenLock.isLocked, CoverBench.coverWindows(of: pid) > 0 else { throw BenchError("locked \(ScreenLock.isLocked), \(CoverBench.coverWindows(of: pid)) cover windows after the visit") }
+            await CoverBench.key(11, isHers: false)
             try await locks(pid)
         }
     }

@@ -143,8 +143,8 @@ extension PhoneSetting {
     }
 
     static func cover(_ values: Preferences.Values) -> Self {
-        let hides = "Hides every screen from the device’s first request. A touch at the Mac locks it"
-        return Self(.remote, "Cover", note: values.hasCover ? hides : "Anyone near this Mac sees its screens while a device uses it. A touch still locks it", .toggle, value: onOff(values.hasCover))
+        let hides = "Hides every screen from the device’s first request until a touch at the Mac, which locks it"
+        return Self(.remote, "Cover", note: values.hasCover ? hides : "Anyone near this Mac sees its screens while a device uses it. A touch locks it, and so does the end of the visit", .toggle, value: onOff(values.hasCover))
     }
 
     static func coverShows(_ values: Preferences.Values) -> Self {

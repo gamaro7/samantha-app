@@ -231,7 +231,7 @@ figure{margin:0}
 .split.flip>.copy{order:2}
 .away{position:relative;width:min(100%,980px);margin:clamp(32px,4vw,48px) auto 0;box-sizing:border-box;padding:0 0 64px 130px}
 .covered{aspect-ratio:16/10;border-radius:18px;box-shadow:var(--shadow);background:color-mix(in srgb,var(--acc) 55%,#000);color:#fff;display:grid;place-content:center;justify-items:center;gap:14px;font-weight:500;padding-left:180px}
-.covered canvas{width:min(190px,60%);height:84px;background:none}.covered.whole{padding:0;grid-template-columns:100%;text-align:center}
+.covered canvas{width:128px;height:84px;background:none}.covered.whole{padding:0;text-align:center}
 .handset{position:absolute;left:0;bottom:0;width:272px;height:min(548px,100%);border-radius:32px;overflow:hidden;color:var(--glassink);background:linear-gradient(var(--sky1),var(--sky2) 70%);box-shadow:var(--shadow),0 0 0 6px #1c1b1a,0 0 0 7px #6d6a66;padding:18px 12px 12px;display:flex;flex-direction:column;gap:10px;font-size:13px}
 .handset>*{position:relative}.handset>.hills{position:absolute;inset:auto 0 0;width:100%;height:42%}
 .handset .ptop{display:flex;align-items:center;justify-content:space-between;font-size:11px}.handset .ptop span{padding:3px 7px;border-radius:8px;font-size:10px;font-weight:600;background:var(--glass);border:1px solid var(--glassline)}

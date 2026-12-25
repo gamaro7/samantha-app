@@ -392,7 +392,7 @@ private let numbers = Atomic<Int>(0)
         #expect(visits.heard("6", text(PhoneMessage(.played, id: "7"))) == [.played(7)])
         #expect(visits.heard("6", text(PhoneMessage(.played, id: "seven"))).isEmpty)
         #expect(visits.heard("6", text(PhoneMessage(.signOut))) == [.send("6", .init(.signedOut, text: "You signed out.")), .close("6"), .left(device.id)])
-        #expect(!visits.isInCharge && visits.voice(8, Data([1])).isEmpty)
+        #expect(!visits.isInCharge && visits.voice(8, Data([1])) == [.unheard], "Her voice waits for nobody")
     }
 
     @Test func herVoiceBeingPlayedIsNotUseSoTheVisitStillEndsAfterTenMinutes() throws {

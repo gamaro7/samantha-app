@@ -373,7 +373,7 @@ final class RemoteService {
 
     func speak(_ say: SpeechRoute.ToPhone) {
         switch say {
-        case .voice(let id, let flac): apply(visits?.voice(id, flac) ?? [])
+        case .voice(let id, let flac): apply(visits?.voice(id, flac) ?? [.unheard])
         case .failed(let problem): tell(.init(.said, text: problem, name: "step"))
         case .hold(let on): tell(.init(.hold, on: on))
         case .silence: tell(.init(.silence))

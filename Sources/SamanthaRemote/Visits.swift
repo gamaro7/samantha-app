@@ -357,7 +357,7 @@ public struct Visits: Sendable {
     public mutating func showChange(_ picture: Data) -> [Effect] { awaitsPicture && picture != current?.lastPicture ? show(picture) : [] }
 
     public mutating func voice(_ id: Int, _ piece: Data) -> [Effect] {
-        if current?.hasLeft == true { return [.unheard] }
+        guard current?.hasLeft == false else { return [.unheard] }
         return current?.post { .voice(Self.number($0) + Self.number(id) + piece) } ?? []
     }
 

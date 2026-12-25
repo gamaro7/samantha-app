@@ -69,12 +69,8 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard let model, model.remote.visitor != nil || model.face?.needsTime == true else { return .terminateNow }
-        Task {
-            await model.face?.quit()
-            await model.leaveRemote()
-            sender.reply(toApplicationShouldTerminate: true)
-        }
+        guard let model, model.needsTimeToQuit else { return .terminateNow }
+        Task { sender.reply(toApplicationShouldTerminate: await model.quit()) }
         return .terminateLater
     }
 

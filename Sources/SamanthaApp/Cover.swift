@@ -4,28 +4,32 @@ import SamanthaCore
 import SwiftUI
 
 @MainActor
-package final class Cover {
+package final class Cover: Covering {
     package enum Look: String, Codable, CaseIterable { case animation = "Her animation", black = "Black" }
 
     enum Failure: LocalizedError {
-        case noGuard(String), notHeld, notAllowed
+        case noGuard(String), notHeld, notAllowed, locking
 
         var errorDescription: String? {
             switch self {
             case .noGuard(let why): "The program that locks this Mac if Samantha stops couldn’t start: \(why)."
             case .notHeld: "Samantha couldn’t hold this Mac’s keyboard and trackpad."
             case .notAllowed: "Samantha needs Accessibility on this Mac before she can work for you."
+            case .locking: "This Mac is locking."
             }
         }
     }
 
-    static let keepsAppsDrawing = 0.9999
+    static let keepsAppsDrawing = 0.9999, words = "This Mac is covered"
 
     private(set) var windows: [NSWindow] = []
     private var watchdog: Process?, toWatchdog: FileHandle?, beat: Task<Void, Never>?
-    private let awake = KeepAwake("A device uses this Mac")
+    private let awake = KeepAwake("This Mac is covered")
 
     private(set) var isUp = false
+    private var look: Look?, accent = ""
+    var hidesScreens: Bool { !windows.isEmpty }
+    var problem: String? { didSet { if problem != oldValue { dress() } } }
     package var guardEnded: () -> Void = {}
 
     package init() {}
@@ -39,32 +43,39 @@ package final class Cover {
     }
 
     func fit(_ look: Look?, accent: String) {
+        (self.look, self.accent) = (look, accent)
         let before = windows
-        windows = look.map { look in NSScreen.screens.map { Self.window(over: $0, look, accent: accent) } } ?? []
+        windows = look.map { look in NSScreen.screens.map { Self.window(over: $0, look, accent: accent, problem: problem) } } ?? []
         windows.forEach { $0.orderFrontRegardless() }
         before.forEach { $0.close() }
     }
 
     func wear(_ look: Look?, accent: String) {
         guard isUp else { return }
-        guard let look, !windows.isEmpty else { return fit(look, accent: accent) }
-        windows.forEach { Self.dress($0, look, accent: accent) }
+        guard look != nil, hidesScreens else { return fit(look, accent: accent) }
+        (self.look, self.accent) = (look, accent)
+        dress()
     }
 
-    static func window(over screen: NSScreen, _ look: Look, accent: String) -> NSWindow {
+    private func dress() {
+        guard let look else { return }
+        windows.forEach { Self.dress($0, look, accent: accent, problem: problem) }
+    }
+
+    static func window(over screen: NSScreen, _ look: Look, accent: String, problem: String? = nil) -> NSWindow {
         let window = NSPanel(over: screen, .black)
         window.alphaValue = keepsAppsDrawing
-        dress(window, look, accent: accent)
+        dress(window, look, accent: accent, problem: problem)
         return window
     }
 
-    private static func dress(_ window: NSWindow, _ look: Look, accent: String) {
-        window.contentView = NSHostingView(rootView: CoverView(look: look, ground: Color(nsColor: Backdrop.color(accent))))
+    private static func dress(_ window: NSWindow, _ look: Look, accent: String, problem: String?) {
+        window.contentView = NSHostingView(rootView: CoverView(look: look, ground: Color(nsColor: Backdrop.color(accent)), problem: problem))
     }
 
     package func lower() {
         windows.forEach { $0.close() }
-        (windows, isUp) = ([], false)
+        (windows, isUp, problem) = ([], false, nil)
         awake.isOn = false
         beat?.cancel()
         watchdog?.terminationHandler = nil
@@ -93,14 +104,15 @@ package final class Cover {
 private struct CoverView: View {
     let look: Cover.Look
     let ground: Color
+    let problem: String?
 
     var body: some View {
         ZStack {
             look == .black ? Color.black : ground
-            if look == .animation {
-                VStack(spacing: 32) {
-                    HerAtRest(size: CGSize(width: 480, height: 216))
-                    Text("Working from another device").font(.system(size: 28, weight: .medium)).foregroundStyle(.white)
+            VStack(spacing: 32) {
+                if look == .animation { HerAtRest(size: CGSize(width: 480, height: 216)) }
+                if let words = problem ?? (look == .animation ? Cover.words : nil) {
+                    Text(words).font(.system(size: 28, weight: .medium)).foregroundStyle(.white).multilineTextAlignment(.center).frame(maxWidth: 720)
                 }
             }
         }
