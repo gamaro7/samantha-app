@@ -193,7 +193,7 @@ public enum RequestKind {
         }
     }
 
-    private static func stems(_ words: some Sequence<String>) -> Set<String> {
+    static func stems(_ words: some Sequence<String>) -> Set<String> {
         var stems: Set<String> = [], rest = Array(words)[...]
         while let word = rest.popFirst() {
             if let next = rest.first, let number = Words.number([word, next]) {

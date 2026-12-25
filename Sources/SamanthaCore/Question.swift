@@ -22,6 +22,8 @@ public struct Question: Hashable, Sendable {
     public let isMessage: Bool
     let window: String
     private(set) var step = ""
+    private(set) var kind = "do this step"
+    private(set) var target = StepTarget()
     private(set) var isCommand = false
     public private(set) var isNameless = false
 
@@ -44,6 +46,7 @@ public struct Question: Hashable, Sendable {
     public init(about action: Action, _ risk: Risk, _ c: ActionContext) {
         self.init(asked: action, risk, c)
         isCommand = risk == .command
+        (kind, target) = (Self.kind(of: action, risk, c), StepTarget(of: action, risk, c))
         if case .click = action { isNameless = !isAbout(c) }
     }
 
@@ -114,6 +117,29 @@ public struct Question: Hashable, Sendable {
         step = thing == nil ? action.line : String(action.line.prefix { $0 != " " })
     }
 
+    private static func kind(of action: Action, _ risk: Risk, _ c: ActionContext) -> String {
+        switch (risk, action) {
+        case (.send, _): c.sentBefore ? "send the message or the post again" : "send the message or the post"
+        case (.substitute, _): "open the website in place of the app"
+        case (.erase, _): "delete it"
+        case (.quit, .key(let combo)) where combo.key == "q": "close the app"
+        case (.quit, _): "close the window"
+        case (.command, _): "run the command"
+        case (_, .open):
+            switch c.opening {
+            case .website, .link: "open the website"
+            case .document: "open the file"
+            case .folder: "open the folder"
+            default: "open the app"
+            }
+        case (_, .type), (_, .write), (_, .paste): "write the text"
+        case (_, .select): "choose the option"
+        case (_, .slide): "set the slider"
+        case (_, .key): "press the key"
+        default: "press the button"
+        }
+    }
+
     private static func to(_ recipients: [String]) -> String {
         let readable = recipients.filter { $0 != ActionContext.unreadable }
         var names = readable.prefix(1).map(short) + (readable.count > 1 ? ["\(readable.count - 1) more"] : [])
@@ -154,7 +180,7 @@ public struct Question: Hashable, Sendable {
 
     private static let leadingYeses: Set<String> = ["yes", "yeah", "yep", "yup", "sure", "ok", "okay"]
     private static let leadingNoes: Set<String> = ["no", "nope", "nah"]
-    private static let agreeing: Set<String> = ["you", "can", "please", "go", "ahead", "and", "do", "it", "that", "this", "just", "now", "then"]
+    static let agreeing: Set<String> = ["you", "can", "please", "go", "ahead", "and", "do", "it", "that", "this", "just", "now", "then"]
     private static let goingOn: Set<String> = ["go", "continue", "proceed", "resume", "carry", "keep", "pick", "finish"]
     private static let resuming: Set<String> = ["on", "going", "up", "where", "left", "off", "with", "the", "rest", "task", "i'm", "done", "thanks"]
     private static let turning: Set<String> = [

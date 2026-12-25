@@ -348,6 +348,7 @@ Choose **New character** or **Edit** in Settings, **Characters**:
 - **Apps she never looks at,** password managers and any you add in Settings, **Control**, are never read or pictured, only opened or moved. Password fields are never read or filled.
 - **Your clipboard** is pasted by the AI only after the same task copied something, or when you ask for it.
 - **Terminal commands** are off until you turn them on in Settings, **Control**. Then each one asks.
+- **Answer in your own words,** like “Off it goes” or “I'll ring her instead”. Your AI gets only those words and the kind of step, never the card or the screen. A name or number you say must be the one the step is for.
 - **No answer** within 20 seconds counts as no.
 
 [Settings](#settings), **Control** can also make her ask before every action, keep to one app, or slow down.

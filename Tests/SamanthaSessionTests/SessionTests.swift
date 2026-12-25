@@ -33,6 +33,7 @@ private actor Script {
     private(set) var time: Duration
     init(_ replies: [String], error: BrainError? = nil, time: Duration = .zero) { (self.replies, self.error, self.time) = (replies, error, time) }
     func take(_ time: Duration) { self.time = time }
+    func will(_ replies: [String]) { self.replies = replies }
     func next(_ input: TurnInput) throws -> String {
         asked.append(input)
         if let error { throw error }
@@ -2079,6 +2080,116 @@ private struct Stage {
         #expect(await stage.script.asked[1].text.contains("press #1: done"))
     }
 
+    private static func reads(_ meaning: String, people: String = "none") -> String {
+        ["agrees", "refuses", "changes", "unclear"].map { "\($0): \(meaning == $0 ? "yes" : "no")\n" }.joined() + "people: \(people)\nnames: none"
+    }
+
+    private func sending(_ replies: [String], waits: Session.Waits = .untimed()) async -> Stage {
+        let stage = Stage(["press #1"] + replies, waits: waits)
+        await stage.hands.will([Self.asking(Self.toPedro, stage.hands), Self.asking(Self.toPedro, stage.hands)])
+        await stage.hear("Hey Samantha, tell Pedro the hotel")
+        await stage.until("a question") { await stage.log.questions.count == 1 }
+        return stage
+    }
+
+    @Test func anAnswerInTheUsersOwnWordsCountsTheFirstTime() async throws {
+        let stage = await sending([Self.reads("agrees"), #"done "Sent.""#])
+        await stage.hear("Off it goes then, mate.")
+        await stage.until("the end") { await stage.mouth.sentences.last == "Sent." }
+        #expect(await stage.hands.done == ["send"])
+        #expect(await stage.log.questions.count == 1)
+        let asked = await stage.script.asked
+        try #require(asked.count == 3)
+        #expect(asked[1].isAside && asked[1].instructions == HeardAnswer.instructions && asked[1].tools == nil && asked[1].history.isEmpty && asked[1].screenshot == nil)
+        #expect(asked[1].text == "Shall I do this step?\nAnswer: “Off it goes then, mate.”", "Nothing of the card and nothing from the screen")
+        #expect(!asked[2].text.contains("Off it goes"))
+    }
+
+    @Test func aRefusalInTheUsersOwnWordsIsNoNewRequest() async {
+        let stage = await sending([Self.reads("refuses")])
+        await stage.hear("I'd sooner ring him myself.")
+        await stage.until("the end") { await stage.mouth.sentences.last == "Okay, I left it." }
+        #expect(await stage.hands.done.isEmpty)
+        #expect(await stage.log.questions.count == 1)
+        #expect(await stage.hands.requests.map(\.order) == ["tell Pedro the hotel"])
+    }
+
+    @Test(arguments: [Self.reads("agrees", people: "Bo"), Self.reads("changes"), Self.reads("unclear"), "yes", "", "I would say yes."])
+    func whatIsNotPlainlyAGoAheadGoesOnAsARequest(_ reading: String) async {
+        let stage = await sending([reading, "resume", "press #1"])
+        await stage.hear("Off it goes to someone.")
+        await stage.until("she asks again") { await stage.log.questions.count == 2 }
+        #expect(await stage.hands.done.isEmpty)
+        #expect(await stage.script.asked.last { !$0.isAside }?.text.contains("Off it goes to someone.") == true)
+    }
+
+    @Test func aReadingThatComesTooLateGoesOnAsARequest() async {
+        var waits = Session.Waits.untimed()
+        waits.reading = .milliseconds(40)
+        let stage = await sending([Self.reads("agrees"), "resume", "press #1"], waits: waits)
+        await stage.script.take(.milliseconds(400))
+        await stage.hear("Off it goes then.")
+        await stage.until("she asks again") { await stage.log.questions.count == 2 }
+        #expect(await stage.hands.done.isEmpty)
+    }
+
+    @Test func aReadingNeverAnswersAnotherCard() async {
+        let stage = await sending([Self.reads("agrees"), "press #2"])
+        await stage.script.take(.milliseconds(150))
+        await stage.hear("Off it goes then.")
+        await stage.until("it is read") { await stage.script.asked.last?.isAside == true }
+        await stage.answer(true)
+        await stage.until("the next card") { await stage.log.questions.count == 2 }
+        try? await Task.sleep(for: .milliseconds(250))
+        #expect(await stage.hands.done == ["send"])
+        #expect(await stage.log.status?.state == .needsYou)
+    }
+
+    @Test func anAnswerInTwoLinesIsReadAsOne() async throws {
+        let stage = await sending([Self.reads("agrees"), Self.reads("changes"), "resume", "press #1"])
+        await stage.script.take(.milliseconds(100))
+        await stage.hear("Off it goes then.")
+        await stage.until("it is read") { await stage.script.asked.last?.isAside == true }
+        await stage.hear("But add the dates.")
+        await stage.until("she asks again") { await stage.log.questions.count == 2 }
+        #expect(await stage.hands.done.isEmpty, "The first half alone was a go-ahead")
+        #expect(await stage.script.asked[2].text.hasSuffix("Answer: “Off it goes then. But add the dates.”"))
+    }
+
+    @Test func aPlainNoCountsWhileAnAnswerIsRead() async {
+        let stage = await sending([Self.reads("agrees")])
+        await stage.script.take(.milliseconds(100))
+        await stage.hear("Off it goes then.")
+        await stage.until("it is read") { await stage.script.asked.last?.isAside == true }
+        await stage.hear("No.")
+        await stage.until("the end") { await stage.mouth.sentences.last == "Okay, I left it." }
+        try? await Task.sleep(for: .milliseconds(150))
+        #expect(await stage.hands.done.isEmpty)
+    }
+
+    @Test func aGoAheadInTheUsersOwnWordsIsNotEnoughForTheWorst() async {
+        for isTyped in [false, true] {
+            let stage = await asking(true)
+            await stage.script.will([Self.reads("agrees")])
+            if isTyped { await stage.session.typed("Off you go then") } else { await stage.hear("Off you go then.") }
+            await stage.until("it is read") { await stage.script.asked.last?.isAside == true }
+            try? await Task.sleep(for: .milliseconds(50))
+            #expect(await stage.hands.done.isEmpty)
+            #expect(await stage.log.status?.state == .needsYou)
+        }
+    }
+
+    @Test func aYesHeardWhileSheReadsNeverCounts() async {
+        for text in ["Yes.", "Do it.", "Yes, send it.", "Off it goes then, mate."] {
+            let stage = await sending([Self.reads("agrees")])
+            await stage.session.voice(.began(Self.sendingAloud))
+            await stage.hear(text)
+            try? await Task.sleep(for: .milliseconds(100))
+            #expect(await stage.hands.done.isEmpty, "\(text)")
+            #expect(await stage.log.status?.state == .needsYou, "\(text)")
+        }
+    }
+
     @Test func aYesThatSaysWhatItAllowsLetsTheWorkGoOn() async {
         let stage = Stage(["press #1\npress #2", #"done "Done.""#])
         let unclear = Question("Press something on www.youtube.com? I can’t tell what it does.", yes: "Press it", no: "Don’t")
@@ -2373,14 +2484,14 @@ private struct Stage {
     }
 
     @Test func aReplyThatIsNoPlainYesReachesTheAIWithTheQuestion() async {
-        let stage = Stage(["press #1", "resume", "press #2", #"done "Sent.""#])
+        let stage = Stage(["press #1", Self.reads("changes"), "resume", "press #2", #"done "Sent.""#])
         await stage.hands.will([Self.asking(Self.toPedro, stage.hands), Self.asking(Self.toPedro, stage.hands)])
         await stage.hear("Hey Samantha, tell Pedro the hotel")
         await stage.until("a question") { await stage.log.questions.count == 1 }
         await stage.hear("Yes, but add the dates.")
         await stage.until("she asks again") { await stage.log.questions.count == 2 }
         #expect(await stage.hands.done.isEmpty, "Only a plain yes lets the step happen")
-        let asked = await stage.script.asked
+        let asked = await stage.script.asked.filter { !$0.isAside }
         #expect(asked[1].text.contains("You asked the user \"\(Self.toPedro.text)\"") && asked[1].text.hasSuffix(#""Yes, but add the dates.""#), "\(asked[1].text)")
         #expect(asked[2].text.hasSuffix(#""tell Pedro the hotel\nYes, but add the dates.""#))
         #expect(asked[1].text.contains("\nHeard\n") && !asked[2].text.contains("\nHeard\n"), "Who it was meant for is settled once")
@@ -2403,14 +2514,14 @@ private struct Stage {
         await paused.hear("Continue.")
         await paused.until("the end") { await paused.mouth.sentences == [Session.pausedForYou, "Done."] }
 
-        let asking = Stage(["press #1", "ignore", "press #1", #"done "Sent.""#])
+        let asking = Stage(["press #1", Self.reads("unclear"), "ignore", "press #1", #"done "Sent.""#])
         await asking.hands.will([Self.asking(Self.toPedro, asking.hands), Self.asking(Self.toPedro, asking.hands)])
         await asking.hear("Hey Samantha, tell Pedro the hotel")
         await asking.until("a question") { await asking.log.questions.count == 1 }
         await asking.hear("Leo, dinner's on the table!")
         await asking.until("she asks again") { await asking.log.questions.count == 2 }
         #expect(await asking.hands.done.isEmpty)
-        #expect(await asking.script.asked[2].text.hasSuffix("User said\n\"tell Pedro the hotel\""))
+        #expect(await asking.script.asked[3].text.hasSuffix("User said\n\"tell Pedro the hotel\""))
     }
 
     @Test func thereIsNothingToTakeUpWhenSheHasntStopped() async {

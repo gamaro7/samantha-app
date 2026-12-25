@@ -62,6 +62,7 @@ public actor Session {
         public var answer = Duration.seconds(20)
         public var firstWord = Duration.seconds(8)
         var glance = Duration.milliseconds(400)
+        var reading = Duration.seconds(4)
         var follows = Duration.seconds(10)
         var apart = Duration.seconds(4 * 3_600)
         var quiet = Duration.seconds(2)
@@ -99,6 +100,7 @@ public actor Session {
     private let openedAt: Date
     private let date: @Sendable () -> Date
     private var isWakeCertain = true
+    private var unread: (said: Said, reading: Task<Void, Never>)?
 
     private var acting: Task<Void, Never>?
     private var acts = 0
@@ -717,6 +719,8 @@ public actor Session {
     }
 
     private func answer(_ yes: Bool) {
+        unread?.reading.cancel()
+        unread = nil
         guard let (answer, timer, _) = waiting else { return }
         timer.cancel()
         waiting = nil
@@ -767,23 +771,52 @@ public actor Session {
         await start(work)
     }
 
+    private struct Said {
+        var text: String, mayBeHers: Bool, isPlain = true
+        let byHand: Bool, isTyped: Bool, place: UserRequest.Place
+    }
+
     private func answered(_ text: String, byHand: Bool, isTyped: Bool = false, from place: UserRequest.Place) async {
-        let text = WakePhrase(status.profile).withoutName(text)
-        let words = Words.normalized(text)
-        guard !words.isEmpty else { return }
-        let mayBeHers = !byHand && place == .mac && isOverheard, hers = reply?.spoken ?? ""
-        let tellsHerToGoOn = SpokenControl.parse(text, active: status.profile, all: profiles) == .carryOn
-        switch tellsHerToGoOn ? true : status.question.map({ $0.answer(text) }) ?? Question.answer(text) {
-        case true?: if byHand || !mayBeHers && (place == .phone ? status.question?.needsFaceID : status.question?.needsHand) == false { answer(true) }
-        case false?: answer(false)
-        case nil where mayBeHers && (EchoCheck.isEcho(heard: text, of: hers) || Set(words).isSubset(of: Words.normalized(hers))): return
+        let text = WakePhrase(status.profile).withoutName(text), words = Set(Words.normalized(text))
+        guard let question = status.question, !words.isEmpty else { return }
+        var said = Said(text: text, mayBeHers: !byHand && place == .mac && isOverheard, byHand: byHand, isTyped: isTyped, place: place)
+        let hers = reply?.spoken ?? "", tellsHerToGoOn = SpokenControl.parse(text, active: status.profile, all: profiles) == .carryOn
+        let plain = tellsHerToGoOn ? true : question.answer(text)
+        if said.mayBeHers, plain != false, plain == true || EchoCheck.isEcho(heard: text, of: hers) || words.isSubset(of: Words.normalized(hers)) { return }
+        if let plain, !plain || unread == nil { return await settle(said, plain, question) }
+        if let unread { (said.text, said.mayBeHers) = ("\(unread.said.text) \(text)", said.mayBeHers || unread.said.mayBeHers) }
+        said.isPlain = false
+        unread?.reading.cancel()
+        restartWait(whileReading: isTalking)
+        unread = (said, Task { [said] in
+            let answer = await reading(of: said.text, to: question)
+            while isHearing, !Task.isCancelled { try? await clock.sleep(.milliseconds(50)) }
+            guard !Task.isCancelled else { return }
+            unread = nil
+            if answer != true || !said.mayBeHers { await settle(said, answer, question) }
+        })
+    }
+
+    private func reading(of text: String, to question: Question) async -> Bool? {
+        guard let heard = HeardAnswer(text, to: question), await mayAsk() else { return nil }
+        let (answer, used) = await brain.askAside(heard.text, instructions: HeardAnswer.instructions, within: waits.reading, clock: clock)
+        send.yield(.used(used))
+        return answer.flatMap(heard.decision)
+    }
+
+    private func settle(_ said: Said, _ answer: Bool?, _ question: Question) async {
+        switch answer {
+        case true?:
+            let needsHand = said.place == .phone ? question.needsFaceID : question.needsHand
+            if !needsHand || said.byHand && said.isPlain { self.answer(true) }
+        case false?: self.answer(false)
         case nil:
-            if let work, let step = work.steps.indices.last, let question = status.question {
+            if let work, let step = work.steps.indices.last {
                 self.work?.stoppedFor = Self.asked(question)
                 self.work?.endings[step] = Self.ended(work.steps[step], .declined)
             }
-            answer(false)
-            await take(text, isTyped: isTyped, isForHer: true, from: place)
+            self.answer(false)
+            await take(said.text, isTyped: said.isTyped, isForHer: true, from: said.place)
         }
     }
 
@@ -864,7 +897,7 @@ public actor Session {
     }
 
     private func rest(until deadline: ContinuousClock.Instant? = nil) async {
-        guard reply == nil, status.state != .asleep else { return }
+        guard reply == nil, waiting == nil, status.state != .asleep else { return }
         if status.isMuted, held == nil { return await sleep(nil, because: .muted) }
         keepAwake(until: deadline)
         await enter(held == nil ? .listening : .paused, hasIgnored: deadline != nil)
