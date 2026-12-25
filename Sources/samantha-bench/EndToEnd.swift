@@ -139,6 +139,7 @@ enum EndToEnd {
         case .problem(let problem, let hint): "problem: \(problem) \(hint)"
         case .lost(let lost): "lost: \(lost)"
         case .doneBefore(let why): "done before: \(why)"
+        case .stopped(let isBegun): isBegun ? "stopped halfway" : "stopped before it began"
         case .question(let question, _): "question: \(question.text)"
         }
     }

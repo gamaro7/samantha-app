@@ -3,6 +3,7 @@ import Carbon.HIToolbox
 import CoreGraphics
 import Foundation
 import SamanthaTesting
+import Synchronization
 import Testing
 
 @testable import SamanthaControl
@@ -602,6 +603,24 @@ extension Slider.Landing {
         let name = "No Such App \(UUID())", request = Computer.Request(origin: .ai, words: UserRequest("tell it hello"))
         await #expect(throws: Problem("\(name) isn't open. Open it first, then I can write in it.")) {
             try await Computer().aimToWrite(name, "Hello", send: false, request)
+        }
+    }
+
+    @Test func aStoppedStepTellsWhetherItHadBegun() async {
+        func ends(_ actions: [Action], by origin: ActionContext.Origin, isStoppedFirst: Bool = false, cover: @escaping @Sendable () async throws -> Void) async -> (isBegun: Bool?, locks: Int) {
+            let locks = Mutex(0), computer = Computer(cover: cover, lock: { locks.withLock { $0 += 1 } })
+            let outcome = await Task {
+                if isStoppedFirst { withUnsafeCurrentTask { $0?.cancel() } }
+                return await computer.run(actions[...], Computer.Request(origin: origin, words: UserRequest("Lock the Mac and cover the screen")))
+            }.value
+            let isBegun: Bool? = if case .stopped(let isBegun) = outcome { isBegun } else { nil }
+            return (isBegun, locks.withLock { $0 })
+        }
+        for origin in [ActionContext.Origin.user, .ai] {
+            for actions in [[Action.lock], [.cover, .lock], [.wait(milliseconds: 1), .lock]] { #expect(await ends(actions, by: origin, isStoppedFirst: true, cover: {}) == (false, 0), "\(actions)") }
+            #expect(await ends([.cover, .lock], by: origin) { withUnsafeCurrentTask { $0?.cancel() } } == (true, 0), "The cover came up")
+            #expect(await ends([.cover, .lock], by: origin) { throw CancellationError() } == (true, 0), "The cover was on its way")
+            #expect(await ends([.cover, .lock], by: origin) {} == (nil, 1))
         }
     }
 

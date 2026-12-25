@@ -566,7 +566,7 @@ public actor Session {
     }
 
     private enum Ending: Equatable {
-        case done, landed(String), text(String), problem(String, hint: String), lost(String), declined, allowedBefore(Question), doneBefore(String), avoidable(String)
+        case done, landed(String), text(String), problem(String, hint: String), lost(String), declined, allowedBefore(Question), doneBefore(String), stopped(isBegun: Bool), avoidable(String)
         var isDone: Bool { switch self { case .done, .landed, .text: true; default: false } }
     }
 
@@ -632,11 +632,14 @@ public actor Session {
         return isAnswer
     }
 
+    static let cutOff = "It was cut off, so it may not have happened."
+
     private func record(_ ending: Ending, _ done: String) {
         switch ending {
         case .done, .landed, .text: happened(.did, done)
         case .problem(let problem, _), .lost(let problem): happened(.failed, done, detail: problem)
-        case .declined, .allowedBefore, .doneBefore, .avoidable: break
+        case .stopped(isBegun: true): happened(.failed, done, detail: Self.cutOff)
+        case .declined, .allowedBefore, .doneBefore, .stopped, .avoidable: break
         }
     }
 
@@ -658,7 +661,7 @@ public actor Session {
         tookTurn()
         switch ending {
         case .problem(let problem, _), .lost(let problem): status.notice = Notice(problem)
-        case .done, .landed, .text, .declined, .allowedBefore, .doneBefore, .avoidable: break
+        case .done, .landed, .text, .declined, .allowedBefore, .doneBefore, .stopped, .avoidable: break
         }
         await rest()
     }
@@ -679,6 +682,7 @@ public actor Session {
             case .problem(let problem, let hint): return .problem(problem, hint: hint)
             case .lost(let lost): return .lost(lost)
             case .doneBefore(let why): return .doneBefore(why)
+            case .stopped(let isBegun): return .stopped(isBegun: isBegun)
             case .question(let question, let go):
                 guard question.isMessage || work?.allowed.contains(question) != true else { return .allowedBefore(question) }
                 if let why = avoiding(question) { return .avoidable(why) }
@@ -1395,7 +1399,7 @@ public actor Session {
             case .problem(let problem, _), .lost(let problem):
                 work?.isFailing = true
                 work?.problem = problem
-            case .declined, .allowedBefore, .doneBefore, .avoidable: break
+            case .declined, .allowedBefore, .doneBefore, .stopped, .avoidable: break
             }
             switch ending {
             case .done: note(action.line, "done")
@@ -1425,6 +1429,10 @@ public actor Session {
                 note(action.line, Self.doneBefore(why))
                 failure = Self.doneBefore(why)
                 return .again(isLookAsked: false)
+            case .stopped:
+                note(action.line, "failed. \(Self.cutOff)")
+                failure = Self.cutOff
+                return .again(isLookAsked: false)
             case .avoidable(let why):
                 note(action.line, why)
                 failure = Snapshot.result(of: action.line, why)
@@ -1449,11 +1457,12 @@ public actor Session {
         return "I couldn't do it. \(problem)"
     }
 
-    private static func ended(_ doing: String, _ ending: Ending) -> String {
+    private static func ended(_ doing: String, _ ending: Ending) -> String? {
         switch ending {
         case .done, .landed, .text: doing
         case .problem(let problem, _), .lost(let problem): "\(doing) (failed: \(problem))"
         case .declined: "\(doing) (not done: the user didn't say yes)"
+        case .stopped: nil
         case .allowedBefore, .doneBefore: "\(doing) (not done again: it was done earlier)"
         case .avoidable: "\(doing) (not done: there may be a way that needs no question)"
         }

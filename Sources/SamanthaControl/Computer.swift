@@ -5,6 +5,7 @@ public actor Computer: Hands {
     struct Request: Sendable {
         let origin: ActionContext.Origin
         let words: UserRequest
+        var hasBegun = false
         var said: String { words.order }
     }
 
@@ -145,7 +146,7 @@ public actor Computer: Hands {
                 if hasNumbers { await showNumbers(false) }
                 return outcome
             }
-        } catch let lost as AppLost { return .lost(lost.text) } catch { return .problem(Self.describe(error)) }
+        } catch let lost as AppLost { return .lost(lost.text) } catch is CancellationError { return .stopped(isBegun: false) } catch { return .problem(Self.describe(error)) }
     }
 
     private func player(isElsewhere: Bool) async -> String? {
@@ -399,7 +400,7 @@ public actor Computer: Hands {
     package static func describe(_ error: any Error) -> String { (error as? Problem)?.text ?? "That didn't work." }
 
     func run(_ actions: ArraySlice<Action>, _ request: Request) async -> ActionOutcome {
-        var rest = actions, moves = 0
+        var rest = actions, moves = 0, request = request
         while let action = rest.popFirst() {
             do {
                 try Task.checkCancellation()
@@ -407,6 +408,7 @@ public actor Computer: Hands {
                 switch decide(&aim, request) {
                 case .allow:
                     if let told = try await told(carryingOut: aim, request) { return told }
+                    request.hasBegun = true
                 case .refuse(let why): return .problem("I can't do that: \(why).")
                 case .ask(let risk):
                     let isAllowed = keptYes?.covers(aim, risk, request.words.id) == true
@@ -414,10 +416,10 @@ public actor Computer: Hands {
                     if isAllowed { return await goOn(aim, risk, rest, request, isKept: true) }
                     if risk == .erase { noteSelection(pressing: &aim) }
                     await tellWhere(aim, request, asks: true)
-                    let (asked, rest) = (aim, rest)
+                    let (asked, rest, request) = (aim, rest, request)
                     return .question(Question(about: aim.action, risk, aim.context)) { await self.goOn(asked, risk, rest, request) }
                 }
-            } catch is CancellationError { return .done } catch let problem as Problem where problem == .moved && moves < 3 {
+            } catch is CancellationError { return .stopped(isBegun: request.hasBegun) } catch let problem as Problem where problem == .moved && moves < 3 {
                 moves += 1
                 rest = [action] + rest
             } catch { return await failed(error, action) }
@@ -460,7 +462,9 @@ public actor Computer: Hands {
             aim.context.hasCopied = copied == request.words.id
             guard aim.isSame(as: asked, for: risk), [.allow, .ask(risk)].contains(gate.decide(aim.action, aim.context)) else { return leave() }
             if let told = try await told(carryingOut: aim, request) { return told }
-        } catch is CancellationError { return .done } catch let problem as Problem where problem == .moved { return leave() } catch { return await failed(error, asked.action) }
+        } catch is CancellationError { return .stopped(isBegun: request.hasBegun) } catch let problem as Problem where problem == .moved { return leave() } catch { return await failed(error, asked.action) }
+        var request = request
+        request.hasBegun = true
         return await run(rest, request)
     }
 
@@ -904,11 +908,14 @@ public actor Computer: Hands {
     }
 
     private func told(carryingOut aim: Aim, _ request: Request) async throws -> ActionOutcome? {
-        if let text = try await carryOut(aim, request) { return .text(text) }
+        try await getReady(for: aim, request)
+        defer { early = nil }
+        try Task.checkCancellation()
+        do { if let text = try await carryOut(aim, request) { return .text(text) } } catch is CancellationError { return .stopped(isBegun: true) }
         return aim.landing.map(ActionOutcome.landed)
     }
 
-    private func carryOut(_ aim: Aim, _ request: Request) async throws -> String? {
+    private func getReady(for aim: Aim, _ request: Request) async throws {
         try Task.checkCancellation()
         let target = aim.element ?? typed?.box
         if Self.typesAgain(aim.action, into: target, after: went, in: request.words.id) {
@@ -923,8 +930,10 @@ public actor Computer: Hands {
         case .press, .click, .select, .slide, .drag, .type(control: _?, _): try await show(aim)
         default: break
         }
-        defer { early = nil }
         await expect(aim, request)
+    }
+
+    private func carryOut(_ aim: Aim, _ request: Request) async throws -> String? {
         let sends = gate.sends(aim.action, aim.context), wasOff = Self.isOff(aim.element), greyedOut = Self.greyedOut(aim.action, given, in: shown)
         let box = sends ? messageBox(aim) : Self.takesBox(aim) ? Self.filledBox(typed, in: request.words.id) : nil
         var told: String?
@@ -964,7 +973,7 @@ public actor Computer: Hands {
             guard let point = aim.point else { break }
             if await Desktop.pointer != point { await fingers.move(to: point) }
             await fingers.scroll(at: point, direction, pixels: pixels)
-        case .glide(_, let glide): try await self.glide(glide, over: aim.scrollers, in: aim.app)
+        case .glide(_, let glide): do { try await self.glide(glide, over: aim.scrollers, in: aim.app) } catch is CancellationError {}
         case .hover: if let point = aim.point { await fingers.move(to: point) }
         case .open:
             if let opening = aim.context.opening { try await open(opening, aim) }

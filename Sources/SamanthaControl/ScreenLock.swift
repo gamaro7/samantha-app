@@ -39,7 +39,7 @@ public enum ScreenLock {
                 OwnInput.post(key)
             }
             Modifiers.release(flags)
-            for _ in 0..<40 where !isLocked { try await Task.sleep(for: .milliseconds(50)) }
+            for _ in 0..<40 where !isLocked { try? await Task.sleep(for: .milliseconds(50)) }
         }
         guard isLocked else { throw Failure.refused }
     }

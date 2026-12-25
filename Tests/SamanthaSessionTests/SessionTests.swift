@@ -112,6 +112,8 @@ private struct Stage {
         func holdPlace(_ on: Bool) { isPlaceHeld = on }
         func holdCommand(_ on: Bool) { isCommandHeld = on }
         func holdStep(_ on: Bool) { isStepHeld = on }
+        func stopsHalfway() { isBegunWhenStopped = true }
+        private var isBegunWhenStopped = false
         private func letGo(of isHeld: () -> Bool) async { while isHeld() { await Task { try? await Task.sleep(for: .milliseconds(5)) }.value } }
         private let log: Log
         init(_ log: Log) { self.log = log }
@@ -147,7 +149,7 @@ private struct Stage {
             await letGo { isCommandHeld }
             do {
                 if time > .zero { try await Task.sleep(for: time) }
-            } catch { done.append("stopped"); return .done }
+            } catch { done.append("stopped"); return command.glide != nil || command == .lock ? .done : .stopped(isBegun: isBegunWhenStopped) }
             return outcome
         }
         func perform(_ action: Action, for request: UserRequest) async -> ActionOutcome {
@@ -161,7 +163,7 @@ private struct Stage {
             do { if time > .zero { try await Task.sleep(for: time) } } catch {
                 await Task { [timeToStop] in try? await Task.sleep(for: timeToStop) }.value
                 done.append("stopped")
-                return .done
+                return action.glide != nil || action == .lock ? .done : .stopped(isBegun: isBegunWhenStopped)
             }
             return outcomes.isEmpty ? .done : outcomes.removeFirst()
         }
@@ -2431,6 +2433,23 @@ private struct Stage {
         await stage.until("the end") { await stage.mouth.sentences.last == "Ran and tested." }
         #expect(await stage.hands.done == ["press it", "press it"], "The same key again is not done again")
         #expect(await stage.log.status?.questions == 2)
+    }
+
+    @Test(arguments: [false, true]) func aStoppedStepIsInHistoryOnlyIfItHadBegun(_ isBegun: Bool) async {
+        for isInstant in [false, true] {
+            for end in ["stop", "another request"] {
+                let stage = Stage([isInstant ? #"say "Hello.""# : "press #1", #"say "Hello.""#])
+                await stage.hands.take(unhurried)
+                if isBegun { await stage.hands.stopsHalfway() }
+                await stage.hear(isInstant ? "Hey Samantha, open Notes." : "Hey Samantha, make a new note")
+                await stage.until("she works") { await isInstant ? stage.log.commands.count == 1 : stage.hands.lines.count == 1 }
+                if end == "stop" { await stage.session.stop() } else { await stage.session.typed("How are you?") }
+                await stage.until("it stopped") { await stage.hands.done == ["stopped"] }
+                try? await Task.sleep(for: .milliseconds(100))
+                let moments = await stage.log.moments.filter { $0.hasPrefix("did ") || $0.hasPrefix("failed ") }
+                #expect(moments.count == (isBegun ? 1 : 0) && moments.allSatisfy { $0.hasPrefix("failed ") && $0.contains(Session.cutOff) }, "\(end) \(moments)")
+            }
+        }
     }
 
     @Test func anEarlyYesToTheWorstIsToldWhatItNeeds() async {
