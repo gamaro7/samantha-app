@@ -64,6 +64,7 @@ public actor AudioEngine: SpeechOutput {
     public private(set) var cancelsEcho = true
     private var chosen = Chosen()
     private var used: [SoundUse: AudioObject] = [:]
+    private var usedFormat: AVAudioFormat?
     private var known: SoundDevices?
     private var isWatching = false
     private var wordsEnd = ContinuousClock.now
@@ -80,8 +81,14 @@ public actor AudioEngine: SpeechOutput {
     public static func askForMicrophone() async -> Bool { await AVCaptureDevice.requestAccess(for: .audio) }
 
     public var inputDescription: String {
-        let format = ears.inputNode.outputFormat(forBus: 0)
-        return "\(microphoneName ?? "none"), \(Int(format.sampleRate)) Hz, \(format.channelCount) channels"
+        let format = microphoneFormat
+        return "\(microphoneName ?? "none"), \(Int(format?.sampleRate ?? 0)) Hz, \(format?.channelCount ?? 0) channels"
+    }
+
+    private var microphoneFormat: AVAudioFormat? {
+        let input = ears.inputNode
+        if cancelsEcho { return input.outputFormat(forBus: 0) }
+        return AVAudioFormat(standardFormatWithSampleRate: input.inputFormat(forBus: 0).sampleRate, channels: 1)
     }
 
     public var microphoneName: String? { (used[.microphone] ?? find(.microphone))?.name }
@@ -136,6 +143,7 @@ public actor AudioEngine: SpeechOutput {
     }
 
     private var isRunning: Bool { engines.allSatisfy(\.isRunning) }
+    private var hasNewFormat: Bool { isListening && microphoneFormat != usedFormat }
 
     private func tearDown() {
         reader?.cancel()
@@ -211,13 +219,13 @@ public actor AudioEngine: SpeechOutput {
     }
 
     private func connectMicrophone() throws -> AVAudioFormat {
-        let input = ears.inputNode, format = input.outputFormat(forBus: 0)
-        guard format.sampleRate > 0, format.channelCount > 0 else { throw Failure.noMicrophone }
+        usedFormat = microphoneFormat
+        guard let format = usedFormat, format.sampleRate > 0, format.channelCount > 0 else { throw Failure.noMicrophone }
 
         let ring = RingBuffer(capacity: Int(format.sampleRate)), sink = ring.makeSink()
         self.sink = sink
         ears.attach(sink)
-        ears.connect(input, to: sink, format: format)
+        ears.connect(ears.inputNode, to: sink, format: format)
 
         let rate = format.sampleRate, name = microphoneName ?? ""
         reader = Task.detached(priority: .high) { [frame, change, keeper] in
@@ -262,7 +270,7 @@ public actor AudioEngine: SpeechOutput {
             let now = SoundDevices.now
             if now != known { change.yield(.devices(now)) }
             known = now
-            guard isOn, !isRunning || keeper.hasLeft || used != wanted else { return }
+            guard isOn, !isRunning || hasNewFormat || keeper.hasLeft || used != wanted else { return }
             do {
                 try open()
                 change.yield(.restarted(microphone: isListening ? microphoneName : nil))

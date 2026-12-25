@@ -27,7 +27,7 @@ final class PretendRoom: Sendable {
         self.air = air
         for device in [microphone, speaker] {
             guard device.isVirtual else { throw BenchError("\(device.name ?? "This") isn't a virtual device, so the test could be heard") }
-            guard device.value(kAudioDevicePropertyNominalSampleRate, or: 0.0) == Self.rate else { throw BenchError("\(device.name ?? "This") doesn't run at \(Int(Self.rate)) Hz") }
+            guard device.rate == Self.rate else { throw BenchError("\(device.name ?? "This") doesn't run at \(Int(Self.rate)) Hz") }
         }
         users = try [
             DeviceUser(microphone) { input, count in

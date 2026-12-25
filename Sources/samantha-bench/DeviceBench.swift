@@ -20,14 +20,15 @@ enum DeviceBench {
     static func run(_ options: Options) async throws {
         guard await AudioEngine.askForMicrophone() else { throw BenchError("The microphone isn't allowed yet") }
         let runs = options.int("runs", 3), scene = options.string("scene", "talk"), cancelsEcho = options.string("cancel", "on") == "on", pair = try pair(options)
-        guard ["talk", "switched", "microphone-gone", "speaker-gone", "moved"].contains(scene) else { throw BenchError("--scene has to be talk, switched, microphone-gone, speaker-gone or moved") }
-        let hers = scene == "microphone-gone" || scene == "speaker-gone" ? [] : try speech(hers, "Samantha"), yours = ["talk", "switched"].contains(scene) ? try speech(yours, "Daniel") : []
+        guard ["talk", "switched", "rates", "microphone-gone", "speaker-gone", "moved"].contains(scene) else { throw BenchError("--scene has to be talk, switched, rates, microphone-gone, speaker-gone or moved") }
+        let hers = ["talk", "switched", "moved"].contains(scene) ? try speech(hers, "Samantha") : [], yours = ["talk", "switched"].contains(scene) ? try speech(yours, "Daniel") : []
         func act() async throws -> String {
             switch scene {
             case "switched": try await hearing {
                 let next = Pair(microphone: pair.speaker, speaker: pair.microphone)
                 return [try await start($0, pair), try await start($0, next), try await talk($0, next, hers, yours)].joined(separator: "\n     ")
             }
+            case "rates": try await tryRates(of: pair)
             case "microphone-gone": try await hearing { try await lose($0, .microphone, of: pair) }
             case "speaker-gone": try await hearing { try await lose($0, .speaker, of: pair) }
             case "moved": try await move(pair, hers, cancelsEcho: cancelsEcho)
@@ -78,9 +79,9 @@ enum DeviceBench {
         }
     }
 
-    private static func start(_ hearing: Hearing, _ pair: Pair, on real: Pair? = nil) async throws -> String {
+    private static func start(_ hearing: Hearing, _ pair: Pair, on real: Pair? = nil, cancelsEcho: Bool = true) async throws -> String {
         let before = SoundDevices.now, start = ContinuousClock.now
-        try await hearing.audio.start(listening: true, on: pair.chosen)
+        try await hearing.audio.start(listening: true, on: pair.chosen, cancelEcho: cancelsEcho)
         hearing.awaitSound()
         guard await until(seconds: 5, { hearing.first != nil }), let first = hearing.first else { throw BenchError("no sound came") }
         try await Task.sleep(for: .seconds(1))
@@ -88,6 +89,26 @@ enum DeviceBench {
         guard heardOn.contains((real ?? pair).microphone), playedOn.contains((real ?? pair).speaker) else { throw BenchError("macOS has it on \(names(heardOn)) and \(names(playedOn))") }
         guard SoundDevices.now == before else { throw BenchError("the devices to choose from changed: \(SoundDevices.now)") }
         return "ready in \(Int((first - start).milliseconds)) ms, \(await hearing.audio.inputDescription), echo \(await hearing.audio.cancelsEcho ? "" : "not ")cancelled, speaks on \(names(playedOn)), \(hearing.restarts) restarts"
+    }
+
+    private static func tryRates(of pair: Pair) async throws -> String {
+        let microphone = pair.microphone, usual = microphone.rate
+        guard pair.isVirtual else { throw BenchError("only a virtual microphone may change its rate") }
+        guard await until(seconds: 3, { !microphone.isInUse }) else { throw BenchError("another app uses the microphone") }
+        defer { try? microphone.setRate(usual) }
+        var lines: [String] = []
+        for hertz in [16_000.0, 44_100, 48_000] {
+            try microphone.setRate(hertz)
+            lines.append(try await hearing {
+                let line = try await start($0, pair, cancelsEcho: false)
+                _ = $0.take()
+                try await Task.sleep(for: .seconds(1))
+                let heard = $0.take().count
+                guard abs(heard - rate) < rate / 10 else { throw BenchError("\(heard) samples came in a second at \(hertz) Hz, not \(rate)") }
+                return "\(line), \(heard) samples a second"
+            })
+        }
+        return lines.joined(separator: "\n     ")
     }
 
     private static func speech(_ text: String, _ voice: String) throws -> [Float] {
@@ -132,7 +153,13 @@ enum DeviceBench {
     private static func lose(_ hearing: Hearing, _ use: SoundUse, of pair: Pair) async throws -> String {
         let real = use == .microphone ? pair.microphone : pair.speaker, uid = "samantha-bench-\(getpid())"
         let pretend = try PrivateDevice.make(of: real, uid: uid)
-        let line = try await start(hearing, use == .microphone ? Pair(microphone: pretend, speaker: pair.speaker) : Pair(microphone: pair.microphone, speaker: pretend), on: pair)
+        let line: String
+        do {
+            line = try await start(hearing, use == .microphone ? Pair(microphone: pretend, speaker: pair.speaker) : Pair(microphone: pair.microphone, speaker: pretend), on: pair)
+        } catch {
+            AudioHardwareDestroyAggregateDevice(pretend.id)
+            throw error
+        }
         await hearing.audio.play([Float](repeating: 0, count: 6 * Int(KokoroVoice.sampleRate))) {}
         let gone = ContinuousClock.now
         AudioHardwareDestroyAggregateDevice(pretend.id)
@@ -269,6 +296,15 @@ enum PrivateDevice {
 }
 
 extension AudioObject {
+    var isInUse: Bool { value(kAudioDevicePropertyDeviceIsRunningSomewhere, or: UInt32(0)) != 0 }
+    var rate: Double { value(kAudioDevicePropertyNominalSampleRate, or: 0) }
+
+    func setRate(_ wanted: Double) throws {
+        var address = Self.address(kAudioDevicePropertyNominalSampleRate, kAudioObjectPropertyScopeGlobal), value = wanted
+        try check(AudioObjectSetPropertyData(id, &address, 0, nil, UInt32(MemoryLayout<Double>.size), &value), "changing the rate")
+        for _ in 0..<100 where rate != wanted { usleep(10_000) }
+    }
+
     var isVirtual: Bool { [kAudioDeviceTransportTypeVirtual, kAudioDeviceTransportTypeAggregate].contains(value(kAudioDevicePropertyTransportType, or: UInt32(0))) }
 }
 
