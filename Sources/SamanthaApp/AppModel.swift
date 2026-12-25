@@ -234,7 +234,7 @@ package final class AppModel {
         leaveFace()
         guard cover.isUp else { return }
         cover.fit(coverShown, accent: status.profile.accentColor)
-        leaveCover("A display changed at this Mac, so it locked.")
+        if !cover.isMacLocked { leaveCover("A display changed at this Mac, so it locked.") }
     }
 
     private var coverShown: Cover.Look? { cover.hidesScreens ? preferences.values.coverLook : nil }

@@ -62,7 +62,7 @@ import Testing
     }
 
     func stays(_ now: [String]) async -> Bool {
-        try? await Task.sleep(for: .milliseconds(80))
+        for _ in 0..<40 where log == now { try? await Task.sleep(for: .milliseconds(2)) }
         return log == now
     }
 }
@@ -267,6 +267,16 @@ final class PaperDefaults: UserDefaults {
             end(model)
             #expect(await mac.comes(to: lockedThenDown))
         }
+    }
+
+    @Test func aDisplayThatWakesAtALockedMacLeavesTheDeviceToUnlockIt() async throws {
+        let (model, mac) = try visited()
+        mac.isLocked = true
+        model.displaysChanged()
+        #expect(await mac.stays(up) && mac.keeper.isUp && mac.cover.look == .animation)
+        mac.isLocked = false
+        model.displaysChanged()
+        #expect(await mac.comes(to: lockedThenDown))
     }
 
     @Test func turningRemoteOffLocks() async throws {
