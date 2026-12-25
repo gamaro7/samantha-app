@@ -231,12 +231,13 @@ package final class AppModel {
     private func phoneInCharge(_ on: Bool) {
         guard on != isPhoneInCharge else { return }
         isPhoneInCharge = on
-        phoneEars.take(on)
+        phoneEars.cover(on)
         covers(on)
         guard isPhoneInCharge == on, let parts else { return }
         let send = toPhone.continuation
         let phone: @Sendable (SpeechRoute.ToPhone) -> Void = { say in _ = send.yield(say) }
         Task {
+            if on { try? await parts.listener.reset() }
             await parts.route.usePhone(on ? phone : nil)
             await parts.speaker.playAgain()
         }
@@ -441,8 +442,8 @@ package final class AppModel {
         Task { await settle() }
         Task { for await update in session.updates { await received(update) } }
         Task.detached { [weak self, phoneEars] in
-            for await event in listener.events where await self?.isTrying(event) != true {
-                let place = phoneEars.place
+            for await heard in listener.events where await self?.isTrying(heard) != true {
+                guard let (event, place) = phoneEars.placed(heard) else { continue }
                 switch event {
                 case .started: log.info("Hearing speech")
                 case .finished(let text, _):

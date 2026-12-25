@@ -53,15 +53,27 @@ import Testing
         #expect(ears.place == .mac)
     }
 
-    @Test func whileThePhoneIsInChargeTheMacIsNotHeardEvenBetweenLines() {
+    @Test func underTheCoverOnlyADeviceThatTalksIsHeard() {
         let ears = PhoneEars(tick: .milliseconds(2))
-        ears.take(true)
-        #expect(ears.place == .phone)
-        #expect(ears.talk(true) && ears.talk(false))
+        ears.cover(true)
+        #expect(ears.place == nil)
+        #expect(ears.talk(true) && ears.place == .phone)
+        #expect(ears.talk(false) && ears.place == .phone)
         ears.ended()
-        #expect(ears.place == .phone)
-        ears.take(false)
+        #expect(ears.place == nil)
+        ears.cover(false)
         #expect(ears.place == .mac)
+    }
+
+    @Test func aSentenceInTheRoomThatEndsUnderTheCoverIsNoRequestFromTheDevice() {
+        let ears = PhoneEars(tick: .milliseconds(2)), said = HearingEvent.finished("send it", lastSound: .now)
+        #expect(ears.placed(said)?.event == said && ears.placed(said)?.place == .mac)
+        ears.cover(true)
+        for event in [said, .nothing] { #expect(ears.placed(event)?.event == .nothing) }
+        for event in [HearingEvent.started, .partial(LiveText(final: "send")), .paused] { #expect(ears.placed(event) == nil) }
+        #expect(ears.placed(.failed("no sound"))?.event == .failed("no sound"))
+        #expect(ears.talk(true))
+        #expect(ears.placed(said)?.event == said && ears.placed(said)?.place == .phone)
     }
 
     @Test func talkingAgainWhileTheLastLineEndsKeepsOneStreamOfSilence() async {

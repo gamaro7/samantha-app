@@ -8,7 +8,7 @@ public final class PhoneEars: Sendable {
     private let tick: Duration
 
     private struct Line {
-        var isInCharge = false
+        var isCovered = false
         var isTalking = false
         var isEnding = false
         var turn = 0
@@ -16,7 +16,7 @@ public final class PhoneEars: Sendable {
         var resampler: Resampler?
         var waiting: [Float] = []
 
-        var place: UserRequest.Place { isInCharge || isTalking || isEnding ? .phone : .mac }
+        var place: UserRequest.Place? { isTalking || isEnding ? .phone : isCovered ? nil : .mac }
     }
 
     private static let rate = Int(AudioEngine.listeningRate), size = VoiceDetector.frameSamples
@@ -28,12 +28,21 @@ public final class PhoneEars: Sendable {
         self.tick = tick
     }
 
-    public var place: UserRequest.Place { line.withLock { $0.place } }
+    public var place: UserRequest.Place? { line.withLock { $0.place } }
+
+    public func placed(_ event: HearingEvent) -> (event: HearingEvent, place: UserRequest.Place)? {
+        if let place { return (event, place) }
+        switch event {
+        case .finished, .nothing: return (.nothing, .mac)
+        case .failed: return (event, .mac)
+        case .started, .partial, .paused: return nil
+        }
+    }
 
     public func talk(_ on: Bool) -> Bool {
         let turn: Int? = line.withLock { line in
             guard on != line.isTalking else { return nil }
-            line = Line(isInCharge: line.isInCharge, isTalking: on, isEnding: !on, turn: line.turn + 1)
+            line = Line(isCovered: line.isCovered, isTalking: on, isEnding: !on, turn: line.turn + 1)
             return line.turn
         }
         guard let turn else { return false }
@@ -61,7 +70,7 @@ public final class PhoneEars: Sendable {
 
     public func ended() { line.withLock { if !$0.isTalking { $0.isEnding = false } } }
 
-    public func take(_ on: Bool) { line.withLock { $0.isInCharge = on } }
+    public func cover(_ on: Bool) { line.withLock { $0.isCovered = on } }
 
     private func finish(_ turn: Int) async {
         while line.withLock({ $0.turn == turn && $0.isEnding }) {
