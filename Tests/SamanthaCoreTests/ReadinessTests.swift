@@ -70,9 +70,13 @@ import Testing
         #expect(ends(.maybe, [Self.onItsWay(0, newText: false), Self.same(late), Self.full(late + 200)]) == (.ready, late + 500), "The browser hasn't drawn it yet")
     }
 
-    @Test func aPressedLinkThatOpensNoPageHoldsHerUpOnlyWhileNothingHappens() {
-        #expect(ends(.maybe, [Self.onItsWay(0, newText: false), Self.onItsWay(200)]) == (.ready, 400), "It changed a number, or started a download")
-        #expect(ends(.maybe, [Self.onItsWay(0, newText: false), Self.onItsWay(200, before: 0.3)]) == (.ready, 500), "It opened something in the page")
+    @Test(arguments: [800.0, 1_500, 2_900]) func newWordsOnTheOldPageArentThePageOfAPressedLink(_ late: Double) {
+        #expect(ends(.maybe, [Self.onItsWay(0, newText: false), Self.onItsWay(200), Self.full(late)]) == (.ready, late + 300), "A preview opened under the pointer")
+    }
+
+    @Test func aPressedLinkThatOpensNoPageHoldsHerUpForThreeSeconds() {
+        #expect(ends(.maybe, [Self.onItsWay(0, newText: false), Self.onItsWay(200)]) == (.ready, 3_200), "It changed a number, or started a download")
+        #expect(ends(.maybe, [Self.onItsWay(0, newText: false), Self.onItsWay(200, before: 0.3)]) == (.ready, 3_200), "It opened something in the page")
         #expect(ends(.maybe, [Self.onItsWay(0, newText: false)]) == (.ready, 10_200), "Nothing to tell, the AI sees that nothing came")
     }
 
