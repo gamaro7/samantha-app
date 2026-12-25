@@ -9,12 +9,15 @@ import Testing
         private(set) var locks = 0, ends = 0
         private(set) var guardian: LockGuard?
 
-        init(tick: DispatchTimeInterval = .seconds(60)) throws {
+        init(tick: DispatchTimeInterval = .seconds(60), locksIn time: Duration = .zero) throws {
             (app.executableURL, app.arguments) = (URL(filePath: "/bin/sleep"), ["60"])
             try app.run()
             guardian = LockGuard(
                 watching: app.processIdentifier, hearing: pipe.fileHandleForReading, tick: tick,
-                lock: { [weak self] in self?.locks += 1 }, end: { [weak self] in self?.ends += 1 })
+                lock: { [weak self] in
+                    self?.locks += 1
+                    try? await Task.sleep(for: time)
+                }, end: { [weak self] in self?.ends += 1 })
         }
 
         func ends(within limit: Duration = .seconds(5)) async -> Bool {
@@ -40,6 +43,15 @@ import Testing
         #expect(await watched.ends() && watched.locks == 1)
         watched.app.waitUntilExit()
         #expect(watched.app.terminationReason == .uncaughtSignal)
+    }
+
+    @Test func onceItLocksItSignalsNoProcess() async throws {
+        let watched = try Watched(locksIn: .milliseconds(500)), guardian = try #require(watched.guardian)
+        defer { watched.letGo() }
+        try watched.pipe.fileHandleForWriting.close()
+        while watched.locks == 0 { try await Task.sleep(for: .milliseconds(1)) }
+        for _ in 0..<20 { guardian.lookForTheBeat() }
+        #expect(await watched.ends() && watched.locks == 1 && watched.app.isRunning)
     }
 
     @Test func aBeatNowAndThenIsEnough() async throws {

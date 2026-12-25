@@ -41,6 +41,7 @@ public final class LockGuard {
     }
 
     func lookForTheBeat() {
+        guard !isLocking else { return }
         missed += 1
         guard missed > Self.mostMissed else { return }
         kill(parent, SIGKILL)
