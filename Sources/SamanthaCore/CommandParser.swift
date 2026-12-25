@@ -125,7 +125,7 @@ public enum CommandParser {
             guard rest.count == 1, let time = word(rest[0]), LocalTime.until(time) != nil else { return refuse("use: until 2026-03-02T18:00, or until 2026-03-02 for a day") }
             return .success(.until(time))
         case "face":
-            guard rest.count == 1, let wish = word(rest[0]).flatMap(FaceWish.init), FaceWish.forTheAI.contains(wish) else { return refuse("use: face show, or face hide") }
+            guard rest.count == 1, let wish = word(rest[0]).flatMap(FaceWish.init), FaceWish.forTheAI.contains(wish) else { return refuse("use: face yourself, or face their-screen") }
             return .success(.face(wish))
         case "learn": return give(two(rest, filled, filled).map { .learn(when: $0, how: $1) }, "use: learn \"what the user says\" \"what to do\"")
         case "find": return give(one(rest, filled).map(Action.find), "use: find \"words\"")

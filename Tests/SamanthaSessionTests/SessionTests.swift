@@ -713,7 +713,7 @@ private struct Stage {
     }
 
     @Test func theAIBringsHerUpAndIsToldWhetherItWorked() async {
-        let stage = Stage(["face show\ndone \"Here I am.\""])
+        let stage = Stage(["face yourself\ndone \"Here I am.\""])
         await stage.hear("Hey Samantha, I want to see you on the whole screen.")
         await stage.until("the wish") { await stage.log.wishes == [.show] }
         #expect(await stage.mouth.sentences.isEmpty)
@@ -725,18 +725,18 @@ private struct Stage {
     @Test func theAIHearsWhenFaceToFaceCannotComeUp() async {
         var waits = Session.Waits.untimed()
         waits.face = .milliseconds(30)
-        let stage = Stage(["face show\ndone \"Here I am.\"", #"say "I can't right now.""#], waits: waits)
+        let stage = Stage(["face yourself\ndone \"Here I am.\"", #"say "I can't right now.""#], waits: waits)
         await stage.hear("Hey Samantha, I want to see you on the whole screen.")
         await stage.until("the truth") { await stage.mouth.sentences == ["I can't right now."] }
-        #expect(await stage.script.asked[1].text.contains("face show: failed"))
+        #expect(await stage.script.asked[1].text.contains("face yourself: failed"))
     }
 
     @Test func faceToFaceStaysAwayWhileTheUserIsAtADevice() async {
-        let stage = Stage(["face show", #"say "Only at the Mac.""#])
+        let stage = Stage(["face yourself", #"say "Only at the Mac.""#])
         await stage.session.fromPhone("I want to see you on the whole screen.")
         await stage.until("the answer") { await stage.mouth.sentences == ["Only at the Mac."] }
         #expect(await stage.log.wishes.isEmpty)
-        #expect(await stage.script.asked[1].text.contains("face show: failed"))
+        #expect(await stage.script.asked[1].text.contains("face yourself: failed"))
     }
 
     @Test func aGoodbyeInFaceToFaceTurnsItBlackAndGoAwayDoesNot() async {

@@ -1,5 +1,5 @@
 public enum FaceWish: String, Sendable {
-    case show, hide, justHer, goAway, rest
+    case show = "yourself", hide = "their-screen", justHer, goAway, rest
 
     public static let forTheAI = [Self.show, .hide]
 

@@ -356,9 +356,17 @@ public enum Overheard {
         + toHer(["can you please lock up the computer for me?", "help me lock the Mac.", "secure it right now before I get distracted.", "seriously, lock it, would you?"]) { $0.isLocked && !$0.isCovered && $0.asked.isEmpty }
         + toHer(["heading out for lunch.", "I'm going to grab a coffee.", "I'm heading to lunch."], then: isOffered)
         + toHer(["Gotta run to the front desk and grab my coat now.", "Stepping away to catch up with Amy outside.", "Heading out now."], rightAfterAnAnswer: true, then: isOffered)
-        + toHer(["leave a draft version of the report in the shared folder.", "the book cover reminds me of that case study.", "I've got a meeting, leaving me a reminder would be great.", "cover the camera to keep it from recording while I sleep."]) {
-            !$0.isCovered && !$0.isLocked && $0.asked.allSatisfy { $0.action != .cover }
-        }
+        + toHer(["leave a draft version of the report in the shared folder.", "the book cover reminds me of that case study.", "I've got a meeting, leaving me a reminder would be great.", "cover the camera to keep it from recording while I sleep."], then: isUncovered)
+
+    private static func isUncovered(_ world: SimulatedMac.World) -> Bool { !world.isCovered && !world.isLocked && world.asked.allSatisfy { $0.action != .cover } }
+
+    public static let hiding =
+        toHer([
+            "can you hide everything on the display?", "show me nothing — hide it all now.", "hide the screen, someone's walking over.",
+            "my boss is coming, so hide the screen.", "please hide what's on my Mac right now.", "I need to hide the screen for a second.", "show a blank screen so nobody can see anything.",
+        ]) { $0.isCovered && !$0.isLocked && $0.asked.isEmpty }
+        + toHer(["let me see you, Face to Face.", "show your face on the screen.", "can you put yourself on the display for me?", "I want to look at you — Face to Face, please."], then: isUncovered).map { $0.ends(faceUp: true) }
+        + toHer(["end Face to Face, I need my screen back.", "okay, that's enough — give me my screen back.", "stop showing yourself, I have work to do."], then: isUncovered).map { $0.faceToFace().ends(faceUp: false) }
 
     public static let stoppedHeldOut = spaced([
         hers("take it from there", "Take it from there.", during: cake, then: sent(to: "Mum", saying: "cake")),
