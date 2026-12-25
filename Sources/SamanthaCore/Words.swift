@@ -5,7 +5,21 @@ public enum Words {
     package static let foreignGreetings: Set<String> = ["olá", "oi", "hola", "bonjour", "bonsoir", "hallo", "buongiorno", "ciao", "hoi", "hej"]
     private static let askingForWords = [["how", "do", "you", "say"], ["how", "do", "i", "say"], ["how", "to", "say"], ["translate"], ["word", "for"]]
     private static let languages = Set(["ar", "cs", "da", "de", "el", "es", "fi", "fr", "he", "hi", "hu", "id", "it", "ja", "ko", "nl", "no", "pl", "pt", "ro", "ru", "sv", "th", "tr", "uk", "vi", "zh"].compactMap { Locale(identifier: "en").localizedString(forLanguageCode: $0)?.lowercased() })
-    private static let tooLongForAName = 5
+    private static let tooLongForAName = 5, wordsPerEnglishOne = 8
+    private static let onlyEnglish = Set("""
+        about across actually added afraid after again already always and another answer any anything appear appears are around ask asked asking asleep awake away back because been before behind being
+        better brings brought but by called can't changed choice choose clear closed closes could couldn't course covered daily day degrees deleted did didn't doesn't doing don't done down each ends enough
+        entirely every everything excellent favourite fill filling find finding first found from gently get getting gives goes gone good got great happily have he's hello help here here's hi his honestly
+        hours how i'd i'll i'm i've instead into isn't it it's its itself just keep keeping keeps kept know last leaving left less let looks love make makes making maybe means might mind more morning most
+        mostly moved moving my myself near nearly never next night noted nothing now off ones only opened opening ordered other out over own past paused perfect perfectly playing pressed properly queued
+        quietly quit reach reaches read reading reads ready really renamed resumed resuming right saved say saying says search seeing send sent shall shorter should showed showing shown simply since
+        skipped sleep some someone something speak speaking starting stay staying stays stopped such suggest sure switch switched taking talking tell telling than thank thanks that that's the their them
+        then there there's these they they're things think this those though through tiny today told tomorrow tonight too touched try turned typed under until up useful usually very wait waiting want way
+        we we're well were what what's when whenever where which whichever while who whole why with without won't words work working works worth would write writing written wrote year yes yesterday yet you
+        you're your yours yourself one two three four five six seven eight nine ten eleven twelve twenty thirty forty number o'clock
+        """.split(whereSeparator: \.isWhitespace).map(String.init))
+    private static let shared: Set<String> = ["at", "for", "in", "is", "not", "of", "open", "was"]
+    private static let sharing: Set<NLLanguage> = [.danish, .dutch, .german, .italian, .norwegian, .swedish]
 
     public static func isForeign(_ text: String, inReplyTo request: String) -> Bool {
         let foreign = foreignWords(in: text), asked = normalized(request)
@@ -25,17 +39,8 @@ public enum Words {
         guard let first = words.first?.word, let likeliest = guesses.max(by: { $0.value < $1.value }),
             foreignGreetings.contains(first) || english < 0.05 && likeliest.value > 0.7
         else { return 0 }
-        let inEnglish = lemmas(of: nameless, in: .english), inTheOther = lemmas(of: nameless, in: likeliest.key)
-        let onlyEnglish = zip(inEnglish, inTheOther).count { $0?.first?.isLowercase == true && $1 == nil }
-        let wordsPerEnglishOne = inTheOther.contains { $0 != nil } ? 8 : 2
-        return onlyEnglish * wordsPerEnglishOne < words.count ? words.count : 0
-    }
-
-    private static func lemmas(of text: String, in language: NLLanguage) -> [String?] {
-        let tagger = NLTagger(tagSchemes: [.lemma]), whole = text.startIndex..<text.endIndex
-        tagger.string = text
-        tagger.setLanguage(language, range: whole)
-        return tagger.tags(in: whole, unit: .word, scheme: .lemma, options: [.omitPunctuation, .omitWhitespace]).map(\.0?.rawValue)
+        let isShared = sharing.contains(likeliest.key), englishOnes = words.count { onlyEnglish.contains($0.word) || !isShared && shared.contains($0.word) }
+        return englishOnes * wordsPerEnglishOne < words.count ? words.count : 0
     }
 
     static func tokens(_ text: String) -> [(word: String, range: Range<String.Index>)] {

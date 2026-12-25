@@ -9,7 +9,7 @@ import Testing
         for text in [
             "Oi! Tudo ótimo por aqui.", "Tudo ótimo, e você?", "Olá!", "Olá, Theodore!", "Oi, Theodore!", "Bonjour, monsieur.", "Modo escuro activado.", "Klar, gern!",
             "Warum können Geister so schlecht lügen?", "La pluie, sans hésiter.", "¿Sabías que los gatos casi no pueden saborear lo dulce?", "Het gaat goed, dank je wel.",
-            "Claro que sim, sir.", "Prefiro ficar por aqui a conversar contigo, sir.",
+            "Claro que sim, sir.", "Prefiro ficar por aqui a conversar contigo, sir.", "Het venster is nu open.", "Jag mår bra, tack.", "Ecco fatto, signore.", "Bonne nuit, dors bien.",
         ] { #expect(Words.isForeign(text, inReplyTo: Self.inPortuguese), "\(text)") }
     }
 
@@ -26,7 +26,8 @@ import Testing
             "Canberra.", "Done, sir.", "Quite so, sir.", "Right you are, sir.", "Okay.", "Haha, okay", "Nothing scary.", "Dark mode on", "Good evening, Theodore.", "Leonardo da Vinci.", "Rio de Janeiro", "You'd say bom dia.",
             "Playing Garota de Ipanema by Tom Jobim", "Added pão de queijo to your list", "The first train to Firenze Santa Maria Novella leaves at 9:15", "It's Taberna do Mercado, in London.",
             "Le Monde and El País are open now", "Playing Volare now.", "Opening Porto Editora.", "Cien años de soledad is by the bed, as it were.", "Águas de Março, Garota de Ipanema, and Corcovado.",
-            "In Portuguese, it's \"bom dia.\"", "Sent Amy: “Chego amanhã de manhã de comboio.”", "« Où est la gare la plus proche ?", "9:15", "",
+            "Casa de la Música is open.", "Pão de Açúcar, in Rio.", "Non, je ne regrette rien is playing.", "Bacalhau à Brás for dinner.", "Rua do Alecrim, number nine.", "Up next, Je ne regrette rien.",
+            "Of course, sir. A German joke, since you asked in German: Was macht ein Clown im Büro?", "In Portuguese, it's \"bom dia.\"", "Sent Amy: “Chego amanhã de manhã de comboio.”", "« Où est la gare la plus proche ?", "9:15", "",
         ] { for asked in [Self.inEnglish, Self.inPortuguese] { #expect(!Words.isForeign(text, inReplyTo: asked), "\(text)") } }
     }
 
