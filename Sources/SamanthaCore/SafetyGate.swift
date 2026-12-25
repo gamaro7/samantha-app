@@ -161,6 +161,7 @@ public struct SafetyGate: Sendable {
     private static let noCommands = Decision.refuse("running commands is switched off in Settings")
     private static let locksInstead = Decision.refuse("the user asked for the lock, not the cover, so call lock")
     private static let onlyThePhoneUnlocks = Decision.refuse("only your paired device unlocks this Mac, after Face ID, while it is locked")
+    private static let nothingTakesReturn = Decision.refuse("the page itself has the focus, not one of its fields or buttons: click the one you mean first")
     private static let nothingCopied = Decision.refuse("nothing was copied for this task, and the clipboard may hold something private")
 
     private func isPasteAskedFor(_ c: ActionContext) -> Bool {
@@ -479,6 +480,7 @@ public struct SafetyGate: Sendable {
         if c.terminalProgram != nil { return terminal(c) }
         let button = c.defaultButton.flatMap { risk(pressing: $0, c) }
         guard let focus = c.focus, focus.isText else {
+            if c.origin == .ai, c.defaultButton == nil, let focus = c.focus, focus.isWeb, focus.isOnlyABox || focus.role == Snapshot.page { return Self.nothingTakesReturn }
             if let focus = c.focus, !Self.titleRoles.contains(focus.role) || focus.isWeb { return settle(Risk.worst(button, risk(pressing: focus, c)), c) }
             return settle(c.defaultButton != nil ? button : isEditor(c) ? nil : .unclear, c)
         }

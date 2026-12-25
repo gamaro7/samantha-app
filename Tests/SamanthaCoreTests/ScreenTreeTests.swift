@@ -500,6 +500,54 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
         #expect(gate.decide(.key(KeyCombo("return")!), context(page)) == .ask(.send))
     }
 
+    @Test func returnInASearchFieldDoesntPressTheButtonThatEmptiesIt() {
+        func press(_ field: String, beside buttons: [String]) -> Decision {
+            var page = tree {
+                let web = $0.add(node("AXWebArea", frame: window))
+                $0.add(node("AXButton", "Upload"), to: web)
+                let form = $0.add(node("AXGroup"), to: web)
+                $0.add(node("AXTextField", field, value: "linux"), to: form)
+                for button in buttons { $0.add(node("AXButton", button), to: form) }
+            }
+            page.focused = page.nodes.firstIndex { $0.role == "AXTextField" }
+            return gate.decide(.key(KeyCombo("return")!), context(page, "Search for linux"))
+        }
+        for field in ["Search", "Find a film", "Filter by name"] {
+            for clear in ["Clear", "clear", "Reset"] { #expect(press(field, beside: [clear]) == .allow, "\(field), \(clear)") }
+            #expect(press(field, beside: ["Clear", "Search"]) == .allow, "\(field)")
+            #expect(press(field, beside: ["Clear", "Delete all"]) == .ask(.erase), "\(field) beside a button that deletes")
+            #expect(press(field, beside: ["Clear history"]) == .ask(.erase), "\(field) beside a button that empties more than the field")
+        }
+        #expect(press("Name", beside: ["Clear"]) == .ask(.erase), "Any other form")
+    }
+
+    @Test func returnWithTheWholePageInFocusIsTurnedBackWithoutAQuestion() {
+        func press(_ focus: String, _ label: String = "", inDialog: Bool = false, by origin: ActionContext.Origin = .ai) -> Decision {
+            var page = tree {
+                let web = $0.add(node("AXWebArea", frame: window))
+                let box = $0.add(node("AXGroup", label, subrole: inDialog ? "AXApplicationDialog" : ""), to: web)
+                $0.add(node("AXLink", "Skip to main content"), to: box)
+                $0.add(node("AXLink", "Donate"), to: box)
+                $0.add(node("AXTextField", "Search books"), to: box)
+                $0.add(node("AXButton", inDialog ? "Delete project" : "Go!"), to: box)
+            }
+            page.focused = page.nodes.firstIndex { $0.role == focus }
+            var c = context(page, "Find books about whales")
+            if origin == .user { c = ActionContext(.user, said: "Press return", app: "Google Chrome", isBrowser: true, window: "", page: nil, tree: page) }
+            return gate.decide(.key(KeyCombo("return")!), c)
+        }
+        for focus in ["AXWebArea", "AXGroup"] {
+            guard case .refuse(let why) = press(focus) else { Issue.record("\(focus): \(press(focus))"); continue }
+            #expect(why.contains("click"), "She learns what to do instead")
+            #expect(press(focus, by: .user) == .allow, "\(focus), asked for by the user")
+        }
+        var music = tree { $0.add(node("AXButton", "Go!"), to: $0.add(node("AXGroup"), to: $0.add(node("AXWindow")))) }
+        music.focused = 1
+        #expect(gate.decide(.key(KeyCombo("return")!), context(music, app: "Music", isBrowser: false)) == .ask(.unclear), "An app's own box may take Return")
+        #expect(press("AXGroup", inDialog: true) == .ask(.erase), "A dialog's own button takes Return")
+        #expect(press("AXGroup", "Donate now") == .ask(.pay), "A box with a name may be a button")
+    }
+
     @Test func returnInASearchAreaIgnoresTheRestOfThePage() {
         func search(_ box: String, _ area: String = "AXLandmarkSearch", beside buttons: [String] = ["Search", "Clear search field", "Browse"], inDialog: Bool = false) -> (page: ScreenTree, box: Int) {
             var found = 0

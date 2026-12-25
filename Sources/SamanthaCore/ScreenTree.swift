@@ -241,17 +241,19 @@ public struct ScreenTree: Sendable {
         if let defaultButton { return defaultButton }
         guard let index, isWeb(index), submits(index) || isInDialog(index) else { return nil }
         let words = Words.normalized(label(index))
-        let isAlone = ["text area", "search field"].contains(role(index)) || ["search", "find", "filter"].contains(words.first) || !Self.messageWords.isDisjoint(with: words)
+        let isSearch = role(index) == "search field" || ["search", "find", "filter"].contains(words.first)
+        let isAlone = isSearch || role(index) == "text area" || !Self.messageWords.isDisjoint(with: words)
         var seen: [Int] = []
         let above = Set(ancestors(index))
         for group in ancestors(index).prefix(8) where nodes[group].role != "AXWindow" {
-            let buttons = inside(group).filter { role($0) == "button" && nodes[$0].isEnabled }
+            let around = inside(group).filter { role($0) == "button" && nodes[$0].isEnabled }
+            let buttons = around.filter { !isSearch || !["clear", "reset"].contains(label($0).lowercased()) }
             let risks = buttons.filter { !seen.contains($0) }.map { (button: $0, risk: Risk.of(label: tellingLabel($0), nearby: "")) }
             for risk in Risk.order where risk != .unclear {
                 if let found = risks.first(where: { $0.risk == risk }) { return found.button }
             }
             seen = buttons
-            if isAlone, !seen.isEmpty { break }
+            if isAlone, !around.isEmpty { break }
         }
         let own = seen.filter { button in !ancestors(button).contains { nodes[$0].role == "AXRow" && !above.contains($0) } }
         return own.count == 1 ? own[0] : nil
