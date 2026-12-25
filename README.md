@@ -365,7 +365,7 @@ Choose **New character** or **Edit** in Settings, **Characters**:
 - **She still asks** after a question, words that say not to send, or a change you make to the task while she is stopped, and when the app, site or message isn't the one you named or quoted.
 - **Quotes** are only the message, never an order, an app or a place.
 - **Money.** When your request mentions it, sending needs a click, as paying does.
-- **Web addresses.** One you say, like “youtube.com”, the home page of any site, and a search for your own words on a site you name open at once. Any other page inside a site asks first, as its address could carry what's on your screen. Well-known sites, like Google or Wikipedia, don't. For a well-known app you don't have, she offers its website.
+- **Web addresses.** One you say, like “youtube.com”, the home page of any site, and a search for your own words on a site you name open at once. For any other page inside a site, she looks for another way first, then asks, as its address could carry what's on your screen. Well-known sites, like Google or Wikipedia, don't. For a well-known app you don't have, she offers its website.
 - **From another device,** a step that would need a click at the Mac, and any command, needs Face ID or the device's screen lock.
 
 </details>

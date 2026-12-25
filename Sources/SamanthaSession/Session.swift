@@ -128,7 +128,7 @@ public actor Session {
         var doneNow: [Action] = []
         var doneOnScreen: [Action] = []
         var told: [Action] = []
-        var nameless: [Action] = []
+        var avoided: [(action: Action, question: Question)] = []
         var toldOnce: Set<Question> = []
         var allowed: Set<Question> = []
         var isTyped = false
@@ -560,7 +560,7 @@ public actor Session {
     }
 
     private enum Ending: Equatable {
-        case done, text(String), problem(String, hint: String), lost(String), declined, allowedBefore(Question), doneBefore(String), nameless
+        case done, text(String), problem(String, hint: String), lost(String), declined, allowedBefore(Question), doneBefore(String), avoidable(String)
         var isDone: Bool { if case .text = self { true } else { self == .done } }
     }
 
@@ -630,7 +630,7 @@ public actor Session {
         switch ending {
         case .done, .text: happened(.did, done)
         case .problem(let problem, _), .lost(let problem): happened(.failed, done, detail: problem)
-        case .declined, .allowedBefore, .doneBefore, .nameless: break
+        case .declined, .allowedBefore, .doneBefore, .avoidable: break
         }
     }
 
@@ -652,7 +652,7 @@ public actor Session {
         tookTurn()
         switch ending {
         case .problem(let problem, _), .lost(let problem): status.notice = Notice(problem)
-        case .done, .text, .declined, .allowedBefore, .doneBefore, .nameless: break
+        case .done, .text, .declined, .allowedBefore, .doneBefore, .avoidable: break
         }
         await rest()
     }
@@ -663,7 +663,7 @@ public actor Session {
         await enter(.acting)
     }
 
-    private func settle(_ outcome: ActionOutcome, mayBeNameless: Bool = true) async -> Ending {
+    private func settle(_ outcome: ActionOutcome, avoiding: (Question) -> String? = { _ in nil }) async -> Ending {
         var outcome = outcome, allowed: [Question] = []
         while true {
             switch outcome {
@@ -676,7 +676,7 @@ public actor Session {
             case .doneBefore(let why): return .doneBefore(why)
             case .question(let question, let go):
                 guard question.isMessage || work?.allowed.contains(question) != true else { return .allowedBefore(question) }
-                guard mayBeNameless || !question.isNameless else { return .nameless }
+                if let why = avoiding(question) { return .avoidable(why) }
                 let isAllowed = await isAllowed(question)
                 happened(.question, question.text, detail: isAllowed ? "Yes" : "No")
                 guard isAllowed, !Task.isCancelled else { return .declined }
@@ -988,7 +988,7 @@ public actor Session {
             work.request.add(addition, isExtra: true)
             work.request.isAlso(from: place)
             work.results.append("The user added something to the request.")
-            (work.doneOnScreen, work.doneNow, work.told, work.nameless) = ([], [], [], [])
+            (work.doneOnScreen, work.doneNow, work.told, work.avoided) = ([], [], [], [])
             next = work
         }
         next.isSecret = next.isSecret || isAnswer || Secret.isMentioned(in: next.request.said)
@@ -1095,7 +1095,7 @@ public actor Session {
         memory = before.memory
         work.request.add(reply.question)
         work.results.append(Self.saidWhileStopped)
-        (work.doneOnScreen, work.doneNow, work.told, work.nameless) = ([], [], [], [])
+        (work.doneOnScreen, work.doneNow, work.told, work.avoided) = ([], [], [], [])
         work.isSecret = work.isSecret || self.work?.isSecret == true
         await endReply(isOver: false)
         await start(work)
@@ -1235,6 +1235,8 @@ public actor Session {
     static let aYesCountsOnce = "You said yes once, so I did it once. Ask me again to repeat it."
     static let nameless = "not done. It needs the user's yes, and nothing at that spot says its name, so they couldn't tell what they allow. "
         + "Get the link or control it belongs to with find, by the words beside it in the screenshot, and press its number. Only if find has none, click the same spot again, and the user is asked."
+    static let carriesText = "not done. The address holds more than the user's own words, so it needs their yes. "
+        + "Open the site's front page, or its search with only words the user said, and go on from there. Only if that can't do it, open the same address again, and the user is asked."
     static func doneBefore(_ why: String) -> String { "not done again. \(why), " + alreadyWorked }
     private static let alreadyWorked = "so it already worked. Go on with the next step, or call done if there is none."
     static let noAnswer: Notice = "I didn't get an answer. Please ask again."
@@ -1362,8 +1364,7 @@ public actor Session {
             if status.state != .speaking { await enter(.acting) }
             guard let request = work?.request else { return .gone }
             if action.acts { lastDone = action.glide.map(InstantCommand.glide) }
-            let isInsisting = work?.nameless.contains { action.repeats($0, on: shown) } == true
-            let began = clock.now(), ending = await settle(performing(isGlide: action.glide != nil) { await hands.perform(action, for: request) }, mayBeNameless: isInsisting)
+            let began = clock.now(), ending = await settle(performing(isGlide: action.glide != nil) { await hands.perform(action, for: request) }) { avoid($0, action, on: shown) }
             if action.glide != nil { waited += clock.now() - began }
             record(ending, done)
             guard reply?.id == id else { return .gone }
@@ -1378,7 +1379,7 @@ public actor Session {
             case .problem(let problem, _), .lost(let problem):
                 work?.isFailing = true
                 work?.problem = problem
-            case .declined, .allowedBefore, .doneBefore, .nameless: break
+            case .declined, .allowedBefore, .doneBefore, .avoidable: break
             }
             switch ending {
             case .done:
@@ -1408,16 +1409,23 @@ public actor Session {
                 note(action.line, Self.doneBefore(why))
                 failure = Self.doneBefore(why)
                 return .again(isLookAsked: false)
-            case .nameless:
-                work?.nameless.append(action)
-                note(action.line, Self.nameless)
-                failure = Snapshot.result(of: action.line, Self.nameless)
+            case .avoidable(let why):
+                note(action.line, why)
+                failure = Snapshot.result(of: action.line, why)
                 return .again(isLookAsked: false)
             case .lost(let lost): return .problem(Notice(lost))
             case .declined: return .declined
             }
             return nil
         }
+    }
+
+    private func avoid(_ question: Question, _ action: Action, on screen: Snapshot?) -> String? {
+        guard let why = question.isNameless ? Self.nameless : question.carriesText ? Self.carriesText : nil else { return nil }
+        let isInsisting = work?.avoided.contains { action.repeats($0.action, on: screen) || question.carriesText && question == $0.question } == true
+        guard !isInsisting else { return nil }
+        work?.avoided.append((action, question))
+        return why
     }
 
     private func closing(_ words: String) -> String {
@@ -1431,7 +1439,7 @@ public actor Session {
         case .problem(let problem, _), .lost(let problem): "\(doing) (failed: \(problem))"
         case .declined: "\(doing) (not done: the user didn't say yes)"
         case .allowedBefore, .doneBefore: "\(doing) (not done again: it was done earlier)"
-        case .nameless: "\(doing) (not done: nothing there says its name)"
+        case .avoidable: "\(doing) (not done: there may be a way that needs no question)"
         }
     }
 

@@ -2414,6 +2414,38 @@ private struct Stage {
         #expect(await stage.script.asked[1].text.contains(Session.nameless))
     }
 
+    private static func carrying(_ address: String, _ hands: Stage.Hands) -> ActionOutcome {
+        var seen = ActionContext(.ai, said: "Find the lighthouse film", app: "Safari", site: "")
+        (seen.focus, seen.opening) = (.init("text field", "Address and search bar", isWeb: false), Opening(address))
+        seen.focus?.value = address
+        let press = Action.key(KeyCombo([], "return"))
+        guard case .ask(let risk) = SafetyGate().decide(press, seen) else { return .problem("The gate didn't ask") }
+        return asking(Question(about: press, risk, seen), hands)
+    }
+
+    @Test func anAddressWithMoreThanTheUsersWordsIsAvoidedBeforeTheUserIsAsked() async {
+        let stage = Stage(["key return", "key return", #"done "Playing.""#])
+        await stage.hands.will([Self.carrying("films.example/search?q=lighthouse&kind=4", stage.hands), .done])
+        await stage.hear("Hey Samantha, find the lighthouse film")
+        await stage.until("the end") { await stage.mouth.sentences.last == "Playing." }
+        #expect(await stage.log.questions.isEmpty)
+        #expect(await stage.hands.done.isEmpty, "The first address was never opened")
+        #expect(await stage.script.asked[1].text.contains(Session.carriesText))
+    }
+
+    @Test func theSameAddressAgainAsksOnceAndAnotherOneIsAvoidedFirst() async {
+        let stage = Stage(["key return", "key return", "key return", #"done "Playing.""#])
+        await stage.hands.will(["one.example/4", "two.example/4", "one.example/4"].map { Self.carrying($0, stage.hands) })
+        await stage.hear("Hey Samantha, find the lighthouse film")
+        await stage.until("a card") { await stage.log.questions.count == 1 }
+        #expect(await stage.hands.done.isEmpty, "Nothing opens before the yes")
+        #expect(await stage.log.questions.first?.contains("one.example/4") == true)
+        await stage.answer(true)
+        await stage.until("the end") { await stage.mouth.sentences.last == "Playing." }
+        #expect(await stage.hands.done == ["open"])
+        #expect(await stage.log.questions.count == 1)
+    }
+
     @Test func aControlOnlyThePictureShowsIsStillAskedAbout() async {
         let stage = Stage(["click 100 100", "click 104 98", #"done "Bought.""#])
         await stage.hands.will([100, 104].map { Self.nameless("Tunes", beside: "Buy this album", at: $0, stage.hands) })
