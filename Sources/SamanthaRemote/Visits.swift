@@ -5,7 +5,7 @@ import SamanthaCore
 public struct PhoneMessage: Codable, Equatable, Sendable {
     public enum Kind: String, Codable, Sendable {
         case pair, open, resume, ask, answer, stop, screen, signOut, remoteOff, forget, setting, edit, talk, played
-        case hello, offered, paired, declined, signedIn, resumed, signedOut, state, said, question, devices, problem, settings, hold, silence, locked
+        case hello, offered, paired, declined, signedIn, resumed, signedOut, state, said, question, answered, devices, problem, settings, hold, silence, locked
     }
 
     public var type: Kind
@@ -320,6 +320,10 @@ public struct Visits: Sendable {
         var message = PhoneMessage(.question, text: question, id: id, faceID: faceID, challenge: challenge)
         (message.detail, message.choices) = (detail, [choices.no, choices.yes])
         return tell(message)
+    }
+
+    public mutating func close(_ question: String) -> [Effect] {
+        current?.questions.removeValue(forKey: question) == nil ? [] : tell(.init(.answered, id: question))
     }
 
     public mutating func askToUnlock(_ text: String, now: Date = .now) -> [Effect] {

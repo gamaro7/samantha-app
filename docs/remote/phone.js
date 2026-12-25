@@ -293,6 +293,7 @@
         return head(...state.look)
       case 'said': return say(message.name ?? 'her', message.text ?? '')
       case 'question': return question(message)
+      case 'answered': return message.id === state.card && asked()
       case 'settings':
         state.settings = message.settings ?? []
         if (!editing()) settings(state.pane)
@@ -649,6 +650,7 @@
   }
 
   function asked() {
+    state.card = null
     document.getElementById('asked')?.replaceChildren()
     if (!state.screen) hide()
   }
@@ -697,6 +699,7 @@
     if (!place) return
     if (state.asking) draw(state.asking)
     state.asking = null
+    state.card = message.id
     const shown = Date.now()
     place.innerHTML = `<div class="card"><b>${html(message.text)}</b>${message.detail ? `<q>${html(message.detail)}</q>` : ''}${message.faceID ? '<span class="hint">Your device checks it’s you first.</span>' : ''}<div class="acts"><button class="b" id="no">${html(message.choices?.[0] ?? 'No')}</button><button class="b go" id="yes">${html(message.choices?.[1] ?? 'Yes')}</button></div></div>`
     const answer = async yes => {

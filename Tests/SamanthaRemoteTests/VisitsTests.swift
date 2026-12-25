@@ -342,6 +342,22 @@ private let numbers = Atomic<Int>(0)
         #expect(plain.detail == nil && plain.choices == ["No", "Yes"])
     }
 
+    @Test func aCardThatEndedAtTheMacLeavesTheDeviceAndTakesNoAnswer() throws {
+        var visits = Visits(signIn: SignIn(origin: origin, site: site), version: "1.6.0", mac: "MacBook Pro")
+        var phone = SoftPasskey(site: site, origin: origin)
+        let device = try paired(&visits, phone)
+        _ = opened(&visits, device, &phone, as: "9")
+        guard case .send(_, let first) = visits.ask("Quit Pages?", about: Data([1]), faceID: false).first, let ended = first.id,
+            case .send(_, let second) = visits.ask("Send this to Amy?", about: Data([2]), faceID: false).first, let open = second.id
+        else { throw SignIn.Problem.unknownChallenge }
+        guard case .send("9", let message) = visits.close(ended).first else { throw SignIn.Problem.unknownChallenge }
+        #expect(message.type == .answered && message.id == ended)
+        #expect(visits.close(ended).isEmpty, "It is taken away once")
+        #expect(visits.heard("9", text(PhoneMessage(.answer, id: ended, yes: true))).isEmpty)
+        #expect(visits.heard("9", text(PhoneMessage(.answer, id: open, yes: true))) == [.answer(open, yes: true, faceID: false)])
+        #expect(visits.close(open).isEmpty, "The device answered it itself")
+    }
+
     @Test func forgettingThePhoneInUseEndsItsVisit() throws {
         var visits = Visits(signIn: SignIn(origin: origin, site: site), version: "1.6.0", mac: "MacBook Pro")
         var phone = SoftPasskey(site: site, origin: origin)

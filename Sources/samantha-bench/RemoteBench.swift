@@ -245,6 +245,12 @@ enum RemoteBench {
                 try await shoot("talk")
                 _ = try await phone.evaluate("(() => { document.getElementById('yes').click(); return {} })()")
                 for _ in 0..<100 where answered == nil { try await Task.sleep(for: .milliseconds(100)) }
+                let asked = visits.ask("Quit Pages?", about: Data(), faceID: false)
+                guard case .send(_, let quitting)? = asked.first else { throw BenchError("No card went out") }
+                apply(asked)
+                try await phone.when("document.querySelector('.card b')?.textContent === 'Quit Pages?'")
+                apply(visits.close(quitting.id ?? ""))
+                try await phone.when("!document.querySelector('.card')")
                 try await phone.click("#gear")
                 try await shoot("settings")
                 try await phone.click("[data-pane=General]")

@@ -206,8 +206,14 @@ final class RemoteService {
         guard visitor != nil, visits?.notReady == nil else { return }
         let (line, question) = mirror.follow(status)
         if let line { tell(line) }
+        for (id, number) in questions where !isAsking(number, status) {
+            questions[id] = nil
+            apply(visits?.close(id) ?? [])
+        }
         if let question { Task { await ask(question.0, question.number) } }
     }
+
+    private func isAsking(_ number: Int, _ status: Session.Status?) -> Bool { status?.question != nil && status?.questions == number }
 
     func refreshSettings() { Task { await sendSettings() } }
 
@@ -469,7 +475,8 @@ final class RemoteService {
     private func ask(_ question: Question, _ number: Int) async {
         let spot = spots.question
         spots.question = nil
-        if let id = ask(question, showing: await showScreen(ringing: spot)) { questions[id] = number }
+        let jpeg = await showScreen(ringing: spot)
+        if isAsking(number, status()), let id = ask(question, showing: jpeg) { questions[id] = number }
     }
 
     private func ask(_ question: Question, showing jpeg: Data?) -> String? {
