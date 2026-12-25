@@ -172,7 +172,7 @@ public struct Question: Hashable, Sendable {
         return noes.contains(words) ? false : yeses.contains(words) && !asks(text) ? true : nil
     }
 
-    public static func asks(_ text: String) -> Bool { text.contains("?") || clauses(of: text).contains(where: RequestKind.isQuestion) }
+    public static func asks(_ text: String) -> Bool { text.contains("?") }
 
     public static func agrees(_ text: String) -> Bool {
         let words = Words.normalized(text)
@@ -181,68 +181,47 @@ public struct Question: Hashable, Sendable {
 
     static func turns(_ text: String) -> Bool { !turning.isDisjoint(with: Words.normalized(text)) }
 
-    static func isConditional(_ words: [String]) -> Bool { !conditions.isDisjoint(with: words) || [["long", "as"], ["soon", "as"]].contains { Words.appears($0, in: words) } }
-
-    private static func namesALaterTime(_ words: [String]) -> Bool {
-        let isAtAnHour = words.indices.dropLast().contains { ["at", "by", "around"].contains(words[$0]) && Words.number([words[$0 + 1]]) != nil && !words[($0 + 2)...].starts(with: ["percent"]) }
-        return isAtAnHour || words.contains { laterTimes.contains(String($0.prefix { $0 != "'" })) }
-    }
-
     static func goesOn(_ text: String) -> Bool {
         let words = Set(Words.normalized(text))
         return agrees(text) || !words.isDisjoint(with: goingOn) && words.isSubset(of: goingOn.union(leadingYeses).union(agreeing).union(resuming))
     }
 
     private static let leadingYeses: Set<String> = ["yes", "yeah", "yep", "yup", "sure", "ok", "okay"]
-    private static let leadingNoes: Set<String> = ["no", "nope", "nah"]
     static let agreeing: Set<String> = ["you", "can", "please", "go", "ahead", "and", "do", "it", "that", "this", "just", "now", "then"]
     private static let goingOn: Set<String> = ["go", "continue", "proceed", "resume", "carry", "keep", "pick", "finish"]
     private static let resuming: Set<String> = ["on", "going", "up", "where", "left", "off", "with", "the", "rest", "task", "i'm", "done", "thanks"]
     private static let turning: Set<String> = [
         "no", "not", "don't", "dont", "can't", "cant", "won't", "never", "but", "wait", "stop", "cancel", "instead", "except", "only",
     ]
-    private static let conditions: Set<String> = ["if", "unless", "until", "till", "when", "whenever", "while", "once", "after", "before", "provided", "providing", "assuming", "supposing", "depending", "depends"]
-    private static let laterTimes: Set<String> = [
-        "later", "soon", "next", "eventually", "afterwards", "tomorrow", "tonight", "morning", "noon", "afternoon", "evening", "midnight", "weekend", "minute", "minutes", "hour", "hours",
-        "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
-    ]
-    private static let subjects: Set<String> = ["it", "it's", "its", "that's", "there", "there's", "you", "you're", "nothing"]
-    private static let pointing: Set<String> = ["one", "ones", "other", "another", "else", "wrong", "different"]
 
     public func answer(_ text: String) -> Bool? {
         if let plain = Self.answer(text) { return plain }
         guard !Self.asks(text), target.isNamedWhole(in: text) else { return nil }
-        let words = Self.words(text), step = self.text.prefixMatch(of: /(?:“[^”]*”|[^“?])*\?/)?.output ?? self.text[...]
-        let asked = Set(Self.words(step + " " + yes)).union(Self.agreeing).subtracting(Self.turning)
-        if let first = words.first, Self.leadingYeses.contains(first), words.dropFirst().allSatisfy(asked.contains) { return true }
-        return asksForItself(text, within: asked) ? true : nil
+        let clauses = Self.clauses(of: text)
+        if clauses.first.map(Self.isYes) == true, clauses.dropFirst().joined().allSatisfy(asked.contains) { return true }
+        return clauses.contains(where: orders) && clauses.allSatisfy { orders($0) || Self.isYes($0) } ? true : nil
     }
 
-    private func asksForItself(_ text: String, within asked: Set<String>) -> Bool {
-        let isPress = self.text.hasPrefix("Press ")
-        let control = isPress ? self.text.firstMatch(of: /“([^”]+)”/).map { String($0.output.1) } : nil
+    func endsInItsOrder(_ text: String) -> Bool { !Self.asks(text) && Self.clauses(of: text).last.map(orders) == true }
+
+    private var asked: Set<String> {
+        let step = text.prefixMatch(of: /(?:“[^”]*”|[^“?])*\?/)?.output ?? text[...]
+        return Set(Words.normalized(step + " " + yes)).union(Self.agreeing.subtracting(["you", "can"])).subtracting(Self.turning)
+    }
+
+    private func orders(_ clause: [String]) -> Bool {
+        let isPress = text.hasPrefix("Press "), control = isPress ? text.firstMatch(of: /“([^”]+)”/).map { String($0.output.1) } : nil
         let steps = Set(Words.normalized(yes + " " + (control ?? ""))).subtracting(Self.agreeing).union(isPress ? RequestKind.pressing : [])
         let allowed = asked.union(RequestKind.pressing).union(["the", "button"]).subtracting(["then"])
-        let clauses = Self.clauses(of: text)
-        func isAsking(_ clause: [String]) -> Bool {
-            let clause = clause.last == "then" ? clause.dropLast() : clause[...]
-            return clause.allSatisfy(allowed.contains) && clause.contains(where: steps.contains)
-        }
-        func isLead(_ clause: [String]) -> Bool { clause.count == 1 && Self.leadingYeses.union(Self.leadingNoes).contains(clause[0]) }
-        func isRefusal(_ clause: [String]) -> Bool { clause.count == 1 && Self.leadingNoes.contains(clause[0]) }
-        func isFact(_ clause: [String]) -> Bool {
-            Self.subjects.contains(clause[0]) && !isAsking(clause) && !clause.contains(where: Self.turning.subtracting(["no", "not"]).union(Self.pointing).contains) && !clause.contains(where: RequestKind.asks)
-                && !Self.isConditional(clause) && !Self.namesALaterTime(clause)
-        }
-        let isCorrected = clauses.first.map(isRefusal) ?? false
-        return clauses.contains(where: isAsking) && clauses.allSatisfy { isAsking($0) || isLead($0) || isFact($0) } && !clauses.dropFirst().contains(where: isRefusal) && (!isCorrected || clauses.contains(where: isFact))
+        let order = clause.dropFirst(clause.first == "you" ? 1 : 0).dropLast(clause.last == "then" ? 1 : 0)
+        return order.allSatisfy(allowed.contains) && order.contains(where: steps.contains)
     }
 
-    static func words(_ text: String) -> [String] { Words.normalized(text.replacing("%", with: " percent")) }
+    private static func isYes(_ clause: [String]) -> Bool { clause.count == 1 && leadingYeses.contains(clause[0]) }
 
     private static func clauses(of text: String) -> [[String]] {
-        let clauses = text.split(separator: /[,!?;:]|\.(?=\s|$)/).map { words(String($0)) }.filter { !$0.isEmpty }
-        guard let first = clauses.first, first.count > 1, leadingYeses.union(leadingNoes).contains(first[0]) else { return clauses }
+        let clauses = text.split(separator: /[,!?;:]|\.(?=\s|$)/).map { Words.normalized(String($0)) }.filter { !$0.isEmpty }
+        guard let first = clauses.first, first.count > 1, leadingYeses.contains(first[0]) else { return clauses }
         return [[first[0]], Array(first.dropFirst())] + clauses.dropFirst()
     }
 }

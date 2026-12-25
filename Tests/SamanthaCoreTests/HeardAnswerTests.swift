@@ -148,7 +148,8 @@ import Testing
     @Test func aNoAfterRepeatingHerQuestionIsNoGoAhead() {
         let zoom = Self.asked(.open("Zoom"), .substitute, in: "Finder") { $0.opening = .website(URL(string: "https://zoom.us")!) }
         for said in ["Open? No.", "Open zoom.us? Nope", "Open it, no"] { #expect(zoom.answer(said) != true, "\(said)") }
-        #expect(zoom.answer("No, it's not here, open it") == true)
+        #expect(zoom.answer("No, it's not here, open it") == nil && decision("No, it's not here, open it", to: zoom, "agrees") == true)
+        for said in ["No, it's not here, open it if you can", "Don't open it", "It's not here, open it, no"] { #expect(decision(said, to: zoom, "agrees") == nil, "\(said)") }
     }
 
     @Test(arguments: [
@@ -170,9 +171,11 @@ import Testing
     ])
     func aYesWithAConditionOrALaterTimeInAnotherClauseIsNotOneByItself(_ said: String) { #expect(Self.quitting.answer(said) == nil) }
 
-    @Test func aYesWithAPlainFactIsAYes() {
-        for said in ["Quit it, it's still open", "Quit it, there's nothing left to save", "No, it's frozen, quit it", "It's in the way. Quit it.", "Quit it, it's taking up the whole screen"] { #expect(Self.quitting.answer(said) == true, "\(said)") }
-        #expect(Self.volume.answer("It's at 30%. Set it to 70%.") == true && Self.volume.answer("Set it to 70%, it's at 30 percent") == true)
+    @Test func aYesWithAFactIsTheAIsToRead() {
+        for said in ["Quit it, it's still open", "Quit it, there's nothing left to save", "No, it's frozen, quit it", "It's in the way. Quit it.", "Quit it, it's taking up the whole screen"] {
+            #expect(Self.quitting.answer(said) == nil && decision(said, to: Self.quitting, "agrees") == true, "\(said)")
+        }
+        #expect(decision("It's at 30%. Set it to 70%.", to: Self.volume, "agrees") == true)
     }
 
     @Test func aChangeThatOnlyRepeatsTheStepIsNone() {

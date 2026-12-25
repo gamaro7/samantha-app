@@ -1813,7 +1813,7 @@ private struct Stage {
     @Test func aReplyAskingForTheVeryStepIsItsYes() async {
         var mail = ActionContext(.ai, said: "Tell Amy I'm late", app: "Mail")
         mail.target = .init("button", "Send")
-        let stage = Stage(), hands = stage.hands
+        let stage = Stage([Self.reads("agrees")]), hands = stage.hands
         await hands.will(.question(Question(about: .press(control: 1), .send, mail)) {
             await hands.add("sent")
             return .done
@@ -1824,6 +1824,7 @@ private struct Stage {
         await stage.hear("No, it isn't out yet. Click send.")
         await stage.state(.listening)
         #expect(await stage.hands.done == ["sent"])
+        #expect(await stage.mouth.sentences == [], "Nothing is asked again")
     }
 
     @Test func noAnswerMeansNo() async {
