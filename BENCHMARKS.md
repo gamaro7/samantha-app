@@ -258,8 +258,9 @@ It costs 0.2 s a step: `seeing`, 12 tasks each way, took 1.3 s a reply without i
 |---|---|
 | "done" | 9 of 50 |
 | "done", and what was under the spot | 31 of 50 |
+| The same, at temperature 0 in place of DeepSeek's default of 1 | 36 of 50 |
 
-Most of the other steps close the page's cookie banner first.
+Most of the other steps close the page's cookie banner first. Without a word on what was hit, 0 doesn't help: 9 of 50. DeepSeek and models on the Mac work at 0 whenever the screen is part of the request, and at their default when she only talks. Claude refuses the setting and OpenAI doesn't list it for her models, so neither gets one.
 
 ### A page in the browser's blank tab
 

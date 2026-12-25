@@ -1033,6 +1033,7 @@ private struct Stage {
         await stage.until("the answer") { await stage.mouth.sentences == ["It's playing."] }
         #expect(await stage.hands.lines == ["click 100 100", "wait 500"])
         #expect(await stage.script.asked[1].text.contains("click 100 100: done, \(place)"))
+        #expect(await stage.script.asked.allSatisfy(\.isSeeing))
     }
 
     @Test func lookingIsNeverARepeat() async {

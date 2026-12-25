@@ -108,6 +108,17 @@ private let done = "data: [DONE]\n\n"
         #expect(firstRole(.openAI) == "developer" && firstRole(.deepSeek) == "system")
     }
 
+    @Test func theScreenIsReadAtTheLowestTemperatureTheModelTakes() {
+        let words = TurnInput(instructions: "fixed", text: "now"), picture = TurnInput(instructions: "fixed", text: "now", screenshot: .init(jpeg: Data("jpeg".utf8)))
+        var list = words
+        list.isSeeing = true
+        for server in [Server.deepSeek, .local(LocalModel(name: "small"))] {
+            #expect([picture, list].allSatisfy { brain(.init(), server).body($0)["temperature"] as? Double == 0 } && brain(.init(), server).body(words)["temperature"] == nil)
+            #expect(brain(.init(), server, temperature: 1).body(picture)["temperature"] as? Double == 1)
+        }
+        #expect(brain(isSmart: true).body(picture)["temperature"] == nil && brain(.init(), .openAI).body(picture)["temperature"] == nil)
+    }
+
     @Test func aChosenTemperatureGoesOnlyWithTurnsThatDontThink() {
         let quick = TurnInput(instructions: "fixed", text: "now"), thinking = TurnInput(instructions: "fixed", text: "now", isSmart: true)
         #expect(brain().body(quick)["temperature"] == nil)

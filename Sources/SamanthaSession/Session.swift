@@ -1170,10 +1170,11 @@ public actor Session {
         now.place = place
 
         let screenshot = picture.map { TurnInput.Screenshot(jpeg: $0.jpeg) }
-        let input = TurnInput(
+        var input = TurnInput(
             instructions: instructions, history: memory.messages + now.rounds,
             text: Snapshot.turn(now.request.said, on: screen, results: now.results, at: date(), learned: learned, goal: await lessons?.goal?.written ?? "", you: you(from: now.request.place), heard: now.rounds.isEmpty ? now.heard : "", greeting: greeting), screenshot: screenshot,
             isSmart: now.limits.needsSmart, tools: tools)
+        input.isSeeing = shown != nil || pictured != nil
         let asked = Snapshot.turn(now.request.said, on: place, results: now.results, at: date(), learned: learned)
         now.results = []
         work = now

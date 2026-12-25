@@ -36,6 +36,7 @@ public struct TurnInput: Sendable {
     public var text: String
     public var screenshot: Screenshot?
     public var isSmart: Bool
+    public var isSeeing: Bool
     public var isAside = false
     public var tools: Toolset?
 
@@ -43,6 +44,7 @@ public struct TurnInput: Sendable {
         instructions: String, history: [Message] = [], text: String, screenshot: Screenshot? = nil, isSmart: Bool = false, tools: Toolset? = nil
     ) {
         self.isSmart = isSmart
+        isSeeing = screenshot != nil
         self.tools = tools
         self.instructions = instructions
         self.history = history

@@ -98,7 +98,7 @@ struct CompatibleBrain: Brain {
     func interrupt() async { await runner.cancel() }
 
     func body(_ asked: TurnInput) -> [String: Any] {
-        let isSmart = (isSmart || asked.isSmart) && !asked.isAside, temperature = asked.isAside ? 0 : temperature, model = isSmart ? server.smart : server.fast
+        let isSmart = (isSmart || asked.isSmart) && !asked.isAside, temperature = asked.isAside ? 0 : temperature ?? (asked.isSeeing ? 0 : nil), model = isSmart ? server.smart : server.fast
         let (input, longest) = server.context.map { asked.fitting(into: $0, replying: isSmart ? 16_384 : 2_048, atLeast: isSmart ? 8_192 : 2_048) }
             ?? (asked, isSmart ? 16_384 : 2_048)
         var messages: [[String: Any]] = [["role": server.dialect == .openAI ? "developer" : "system", "content": input.instructions]]
