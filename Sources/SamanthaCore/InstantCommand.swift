@@ -21,6 +21,7 @@ public enum InstantCommand: Equatable, Sendable {
     case showNumbers, hideNumbers
     case again
     case more(Amount)
+    case cover, lock
 
     public var isOpenEnded: Bool {
         switch self {
@@ -52,7 +53,9 @@ public enum InstantCommand: Equatable, Sendable {
         }
     }
 
-    public var isWhole: Bool { if case .steer(let steering) = self { !steering.isOnlyAWay } else { !isOpenEnded } }
+    public var protects: Bool { self == .cover || self == .lock }
+
+    public var isWhole: Bool { if case .steer(let steering) = self { !steering.isOnlyAWay } else { !isOpenEnded && !protects } }
 
     public var glide: Glide? { if case .glide(let glide) = self { glide } else { nil } }
 
@@ -72,13 +75,13 @@ extension InstantCommand {
         var words = Words.normalized(text)
         if let first = words.first, fillers.contains(first) { words.removeFirst() }
         guard (1...7).contains(words.count) else { return nil }
-        words = words.map { word in
+        let near = words.map { word in
             guard word.count >= 4, !closedWords.contains(word) else { return word }
-            let near = closedWords.filter { $0.count >= 4 && abs($0.count - word.count) <= 1 && Words.errors(expected: $0.map(String.init), heard: word.map(String.init)) == 1 }
-            return near.count == 1 ? near.first! : word
+            let known = closedWords.filter { $0.count >= 4 && abs($0.count - word.count) <= 1 && Words.errors(expected: $0.map(String.init), heard: word.map(String.init)) == 1 }
+            return known.count == 1 ? known.first! : word
         }
-        switch parseExactly(words.joined(separator: " ")) {
-        case let command? where command.isClosed: return command
+        switch parseExactly(near.joined(separator: " ")) {
+        case let command? where command.isClosed && (near == words || !command.protects): return command
         default: return nil
         }
     }
@@ -355,6 +358,7 @@ extension InstantCommand {
 
     private static let fixed: [String: InstantCommand] = {
         func key(_ combo: String) -> InstantCommand { .key(KeyCombo(combo)!, times: 1) }
+        let thisMac = ["the", "my", "this"].flatMap { which in ["mac", "macbook", "computer", "laptop", "screen", "screens", "display", "displays"].map { "\(which) \($0)" } }
         let groups: [(InstantCommand, [String])] = [
             (key("cmd+c"), ["copy", "copy that", "copy this", "copy it"]),
             (key("cmd+v"), ["paste", "paste that", "paste it", "paste here", "paste it here"]),
@@ -376,6 +380,8 @@ extension InstantCommand {
             (.arrange(app: nil, .windowed), ["leave", "exit", "get out of", "close", "stop", "end"].flatMap { ["\($0) full screen", "\($0) fullscreen", "\($0) the full screen"] }),
             (.showNumbers, ["show numbers", "show the numbers", "show me the numbers", "show me numbers"]),
             (.hideNumbers, ["hide numbers", "hide the numbers"]),
+            (.cover, ["activate cover", "activate the cover", "turn on the cover", "turn the cover on"] + thisMac.flatMap { ["cover \($0)", "hide \($0)"] }),
+            (.lock, ["activate lock", "activate the lock", "lock screen"] + thisMac.map { "lock \($0)" }),
             (.again, ["again", "do it again", "do that again", "one more time", "once more", "repeat that"]),
             (.more(.normal), ["more", "some more"]),
             (.more(.little), ["a little more", "a bit more", "a little bit more", "just a bit more", "just a little more"]),

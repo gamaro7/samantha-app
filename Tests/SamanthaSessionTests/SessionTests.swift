@@ -2566,21 +2566,72 @@ private struct Stage {
         #expect(next.history.count == 2 && !next.text.contains("call resume"))
     }
 
-    @Test func askingForTheCoverLeavesTheTaskGoing() async {
-        let stage = Stage(["press #1", "cover\npress #2", #"done "Both done.""#, "cover"])
-        await stage.hands.take(unhurried)
+    @Test func aPlainOrderForTheCoverLeavesTheTaskGoing() async {
+        let stage = Stage(["press #1", "press #2", #"done "Both done.""#])
+        await stage.hands.take(.milliseconds(400))
         await stage.hear("Hey Samantha, make two notes")
         await stage.until("she works") { await stage.hands.lines.count == 1 }
         await stage.hands.take(.zero)
         await stage.hear("Cover the screen, please.")
         await stage.until("the end") { await stage.mouth.sentences == ["Both done."] }
+        #expect(await stage.log.commands == [.cover])
+        #expect(await stage.hands.lines == ["press #1", "press #2"])
+        #expect(await stage.script.asked.allSatisfy { $0.text.hasSuffix(#""make two notes""#) })
+        #expect(await stage.log.moments.contains("did Cover the screen, please. by Samantha"))
+    }
+
+    @Test func askingForTheCoverInOtherWordsLeavesTheTaskGoing() async {
+        let stage = Stage(["press #1", "cover\npress #2", #"done "Both done.""#, "cover"])
+        await stage.hands.take(unhurried)
+        await stage.hear("Hey Samantha, make two notes")
+        await stage.until("she works") { await stage.hands.lines.count == 1 }
+        await stage.hands.take(.zero)
+        await stage.hear("I have to run, cover it up.")
+        await stage.until("the end") { await stage.mouth.sentences == ["Both done."] }
         #expect(await stage.hands.lines == ["press #1", "cover", "press #2"])
-        #expect(await stage.script.asked[1].text.hasSuffix(#""make two notes\nCover the screen, please.""#))
+        #expect(await stage.script.asked[1].text.hasSuffix(#""make two notes\nI have to run, cover it up.""#))
         await stage.speakAll(1)
         await stage.state(.listening)
-        await stage.hear("Cover the screen.")
+        await stage.hear("Cover it up again.")
         await stage.until("the cover again") { await stage.hands.lines.count == 4 }
-        #expect(await stage.script.asked[3].text.hasSuffix(#""Cover the screen.""#), "A finished task isn’t taken up again")
+        #expect(await stage.script.asked[3].text.hasSuffix(#""Cover it up again.""#), "A finished task isn’t taken up again")
+    }
+
+    @Test func aCoverThatCantComeUpIsToldAndTheTaskGoesOn() async {
+        let stage = Stage(["press #1", #"say "The cover can't come up.""#])
+        await stage.hands.take(unhurried)
+        await stage.hear("Hey Samantha, make two notes")
+        await stage.until("she works") { await stage.hands.lines.count == 1 }
+        await stage.hands.take(.zero)
+        await stage.hands.will(.problem("There is no cover here."))
+        await stage.hear("Cover the screen.")
+        await stage.speakAll(1)
+        #expect(await stage.mouth.sentences == ["The cover can't come up."])
+        let asked = await stage.script.asked[1].text
+        #expect(asked.contains("You tried this at once, and it didn't work: There is no cover here.") && asked.hasSuffix(#""make two notes\nCover the screen.""#), "\(asked)")
+    }
+
+    @Test(arguments: [("Lock the Mac.", InstantCommand.lock), ("Cover the screen.", .cover)]) func aPlainOrderProtectsTheMacAtOnce(_ said: String, _ command: InstantCommand) async {
+        let stage = Stage([])
+        await stage.hear("Hey Samantha, \(said)")
+        await stage.until("it") { await stage.log.commands == [command] }
+        await stage.state(.listening)
+        await stage.hands.will(.problem("This Mac didn’t lock."))
+        await stage.hear("Samantha, \(said)")
+        await stage.until("the words") { await stage.mouth.sentences == ["This Mac didn’t lock."] }
+        #expect(await stage.script.asked.isEmpty)
+    }
+
+    @Test func aPlainOrderForSomeoneElseGoesToTheAI() async {
+        var waits = Session.Waits.untimed()
+        waits.follows = .zero
+        let stage = Stage([#"done "Hello.""#, "ignore"], waits: waits)
+        await stage.hear("Hey Samantha, good morning")
+        await stage.speakAll(1)
+        await stage.state(.listening)
+        await stage.hear("Lock the screen.")
+        await stage.until("the AI") { await stage.script.asked.count == 2 }
+        #expect(await stage.log.commands.isEmpty)
     }
 
     @Test(arguments: [true, false]) func aHintOfLeavingAsksOnceAndANoIsTheEndOfIt(_ isYes: Bool) async {
@@ -2602,9 +2653,9 @@ private struct Stage {
         await stage.hands.take(unhurried)
         await stage.hear("Hey Samantha, make two notes")
         await stage.until("she works") { await stage.hands.lines == ["press #1"] }
-        await stage.hear("Lock the Mac.")
+        await stage.hear("Lock it.")
         await stage.until("she locks it") { await stage.hands.lines == ["press #1", "lock"] }
-        #expect(await stage.script.asked[1].text.hasSuffix(#""Lock the Mac.""#), "The task isn’t part of it")
+        #expect(await stage.script.asked[1].text.hasSuffix(#""Lock it.""#), "The task isn’t part of it")
         await stage.session.sleep(because: .screenLocked)
         await stage.state(.asleep)
         await stage.until("History has it") { await stage.log.moments.last == "did Locked this Mac by Samantha" }
@@ -2615,7 +2666,7 @@ private struct Stage {
     @Test func aLockThatFailsIsToldAsItIs() async {
         let stage = Stage(["lock", #"done "Locked.""#]), why = "This Mac didn’t lock with ⌃⌘Q after 10 tries."
         await stage.hands.will([.problem(why)])
-        await stage.hear("Hey Samantha, lock the Mac.")
+        await stage.hear("Hey Samantha, lock it, please.")
         await stage.until("she says it") { await stage.mouth.sentences == ["I couldn't do it. \(why)"] }
         #expect(await stage.script.asked[1].text.contains("lock: failed. \(why)"))
         #expect(await stage.hands.lines == ["lock"])

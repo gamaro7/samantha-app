@@ -294,6 +294,20 @@ private let samantha = store["samantha"]!, jarvis = store["jarvis"]!, alfred = s
     ])
     func everythingElseGoesToTheAI(text: String) { #expect(InstantCommand.parse(text)?.resolved(after: nil) == nil) }
 
+    @Test func onlyAWholeOrderCoversOrLocksAtOnce() {
+        let covers = ["Cover the screen", "Please cover my screens.", "Can you cover the display now?", "Okay, cover this Mac", "Hide the screen, please", "Activate cover", "Turn the cover on"]
+        let locks = ["Lock the Mac", "Lock this Mac.", "Lock screen", "Please lock my computer", "Could you lock the screen for me?", "So lock the Mac", "Activate the lock, please"]
+        let others = [
+            "Cover", "Cover letter", "Turn the cover off", "Uncover the screen", "Cover the screen recording button", "Cover the screen, I'm off", "Lock", "Lock it", "Unlock the Mac", "Lock the note", "Lock the screen rotation", "Lock the Mac in ten minutes",
+            "Look at the screen", "Look the screen", "Block the screen", "Clock the Mac", "Over the screen", "Lock the Mac and open Safari", "Don't lock the Mac", "How do I lock the Mac?", "Tell Amy to lock the Mac", "I need to leave",
+        ]
+        for text in covers { #expect(InstantCommand.parse(text) == .cover, "\(text)") }
+        for text in locks { #expect(InstantCommand.parse(text) == .lock, "\(text)") }
+        for text in others { #expect(![.cover, .lock].contains(InstantCommand.parse(text)), "\(text)") }
+        #expect(InstantCommand.parse("Type lock the Mac") == .type("lock the Mac"))
+        for command in [InstantCommand.cover, .lock] { #expect(!command.isWhole && command.repeatable(after: .again) == .again, "“Lock the screen” may go on with “rotation”, and “again” never locks") }
+    }
+
     @Test func nearMissesCountOnlyForClosedCommands() {
         #expect(InstantCommand.parse("Page downs.") == .scroll(.down, .lot))
         #expect(InstantCommand.parse("Um, click twelve.") == .click(.number(12), .left))

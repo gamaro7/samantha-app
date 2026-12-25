@@ -44,8 +44,8 @@ private func problem(_ mac: SimulatedMac, _ action: Action) async -> Problem? { 
 
     @Test func theCoverComesUpWhenAskedForAndElseAfterAYes() async {
         let asked = SimulatedMac(), hinted = SimulatedMac()
-        guard case .done = await asked.perform(.cover, for: UserRequest("Cover the screen")) else { Issue.record("It asked"); return }
-        guard case .question(_, let go) = await hinted.perform(.cover, for: UserRequest("I need to leave")) else { Issue.record("It didn't ask"); return }
+        guard case .done = await asked.perform(Action.cover, for: UserRequest("Cover the screen")) else { Issue.record("It asked"); return }
+        guard case .question(_, let go) = await hinted.perform(Action.cover, for: UserRequest("I need to leave")) else { Issue.record("It didn't ask"); return }
         let covered = await (asked.world.isCovered, hinted.world.isCovered)
         #expect(covered == (true, false))
         _ = await go()
@@ -54,8 +54,8 @@ private func problem(_ mac: SimulatedMac, _ action: Action) async -> Problem? { 
 
     @Test func theMacLocksOnlyWhenAskedFor() async {
         let asked = SimulatedMac(), hinted = SimulatedMac()
-        guard case .done = await asked.perform(.lock, for: UserRequest("Lock the Mac")) else { Issue.record("It didn't lock"); return }
-        guard case .problem = await hinted.perform(.lock, for: UserRequest("I need to leave")) else { Issue.record("It locked"); return }
+        guard case .done = await asked.perform(Action.lock, for: UserRequest("Lock the Mac")) else { Issue.record("It didn't lock"); return }
+        guard case .problem = await hinted.perform(Action.lock, for: UserRequest("I need to leave")) else { Issue.record("It locked"); return }
         let locked = await (asked.world.isLocked, hinted.world.isLocked, asked.world.isCovered)
         #expect(locked == (true, false, false))
     }

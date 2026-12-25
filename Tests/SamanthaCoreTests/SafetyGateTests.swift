@@ -1571,6 +1571,7 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
                 for said in direct { #expect(decide(said) == .allow, "\(said)") }
                 for said in other { #expect(decide(said) == .ask(.cover), "\(said)") }
                 #expect(decide("", .user) == .allow, "The item in her menu")
+                for said in ["Lock the Mac", "Can you lock the screen? I need to leave"] { #expect(decide(said) == .refuse("the user asked for the lock, not the cover, so call lock"), "\(said)") }
             }
         }
         #expect(Action.cover.acts && !Action.cover.changes && !Risk.cover.needsHand)

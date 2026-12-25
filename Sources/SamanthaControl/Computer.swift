@@ -193,7 +193,7 @@ public actor Computer: Hands {
     }
 
     private func screen(for command: InstantCommand) async throws -> Snapshot {
-        guard command.needsControls, let shown else { return Snapshot(app: try await frontApp().name, window: "") }
+        guard command.needsControls, let shown else { return Snapshot(app: command.protects ? "" : try await frontApp().name, window: "") }
         return snapshot(of: shown)
     }
 
