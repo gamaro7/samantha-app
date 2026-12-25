@@ -354,20 +354,17 @@ public actor Session {
             sleepTimer?.cancel()
             if status.state == .listening { status.heard = withoutWakePhrase(live) }
         case .paused: if status.state != .asleep { readAhead() }
-        case .finished(let text, _):
+        case .finished, .nothing:
             isHearing = false
-            await finished(text, from: place)
-        case .nothing:
-            isHearing = false
-            await goOn()
+            if case .finished(let text, _) = event { await finished(text, from: place) } else { await goOn() }
+            if isHeld, !isHearing { await hold(false) }
         case .failed(let problem): failed(Notice("My ears failed: \(problem)"))
         }
     }
 
     private func goOn() async {
         status.heard = LiveText()
-        if waiting != nil || acting != nil { return }
-        if isBusy { await hold(false) } else { await rest() }
+        if waiting == nil, acting == nil, !isBusy { await rest() }
     }
 
     private func failed(_ notice: Notice) {
@@ -433,7 +430,7 @@ public actor Session {
 
         if isTalking, !habits.mayBeInterrupted, !isCalled, SpokenControl.parse(text, active: status.profile, all: profiles) == nil {
             status.heard = LiveText()
-            return await hold(false)
+            return
         }
         let isReplying = reply != nil, words = Words.normalized(text)
         let said = reply?.spoken ?? (place == .mac && isOverheard ? lastSpoken : "")
@@ -443,7 +440,8 @@ public actor Session {
             : (isEcho || EchoCheck.isEnd(heard: text, of: said)) && SpokenControl.parse(text, active: status.profile, all: profiles) == nil
         if !mayAnswer, isUnmeant {
             status.heard = LiveText()
-            return isReplying ? await hold(false) : await rest()
+            if !isReplying { await rest() }
+            return
         }
         if isReplying { await useCalledProfile(text) }
 

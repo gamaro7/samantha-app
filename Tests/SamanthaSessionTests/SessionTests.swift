@@ -2341,6 +2341,13 @@ private struct Stage {
         #expect(await stage.hands.done == (counts ? ["send"] : []))
     }
 
+    @Test(arguments: ["", "No.", "Yes.", "Leo, shoes on.", "Send this to Pedro."]) func sheIsHeldOnlyWhileSomeoneTalks(_ line: String) async {
+        let stage = await talksAsACardGoesUp([Self.reads("unclear"), "ignore"])
+        #expect(await stage.mouth.isHeld)
+        await stage.session.heard(line.isEmpty ? .nothing : .finished(line, lastSound: .now))
+        await stage.until("she goes on") { await !stage.mouth.isHeld }
+    }
+
     @Test func aStepThatEndsAfterStopAsksNothing() async {
         for end in ["stop", "sleep", "another request"] {
             for isInstant in [false, true] {
