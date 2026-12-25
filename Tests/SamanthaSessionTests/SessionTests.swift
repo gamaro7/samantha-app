@@ -108,9 +108,11 @@ private struct Stage {
         func take(_ time: Duration, toStop: Duration = .zero) { (self.time, timeToStop) = (time, toStop) }
         private var timeToStop = Duration.zero
 
-        private var isPlaceHeld = false, isCommandHeld = false
+        private var isPlaceHeld = false, isCommandHeld = false, isStepHeld = false
         func holdPlace(_ on: Bool) { isPlaceHeld = on }
         func holdCommand(_ on: Bool) { isCommandHeld = on }
+        func holdStep(_ on: Bool) { isStepHeld = on }
+        private func letGo(of isHeld: () -> Bool) async { while isHeld() { await Task { try? await Task.sleep(for: .milliseconds(5)) }.value } }
         private let log: Log
         init(_ log: Log) { self.log = log }
 
@@ -142,9 +144,9 @@ private struct Stage {
         }
         func perform(_ command: InstantCommand, for request: UserRequest) async -> ActionOutcome {
             await log.add(command)
+            await letGo { isCommandHeld }
             do {
-                while isCommandHeld { try await Task.sleep(for: .milliseconds(5)) }
-                try await Task.sleep(for: time)
+                if time > .zero { try await Task.sleep(for: time) }
             } catch { done.append("stopped"); return .done }
             return outcome
         }
@@ -155,7 +157,8 @@ private struct Stage {
             if !windows.isEmpty { screen.window = windows.removeFirst() }
             if isFocusing { screen.focused = action.control ?? (screen.focused ?? 0) + 1 }
             requests.append(request)
-            do { try await Task.sleep(for: time) } catch {
+            await letGo { isStepHeld }
+            do { if time > .zero { try await Task.sleep(for: time) } } catch {
                 await Task { [timeToStop] in try? await Task.sleep(for: timeToStop) }.value
                 done.append("stopped")
                 return .done
@@ -2294,6 +2297,55 @@ private struct Stage {
         await stage.until("the next card") { await stage.log.questions.count == 2 }
         #expect(await stage.hands.done.isEmpty)
         #expect(await stage.script.asked.last { !$0.isAside }?.text.contains("If he's in, off it goes.") == true)
+    }
+
+    @Test func aStepThatEndsAfterStopAsksNothing() async {
+        for end in ["stop", "sleep", "another request"] {
+            for isInstant in [false, true] {
+                let stage = Stage([isInstant ? #"say "Hello.""# : "press #1", #"say "Hello.""#]), late = Self.asking(Self.quitting, stage.hands)
+                await stage.hands.holdStep(true)
+                await stage.hands.holdCommand(true)
+                await stage.hands.will([late])
+                await stage.hands.will(late)
+                await stage.hear(isInstant ? "Hey Samantha, scroll down." : "Hey Samantha, make a new note")
+                await stage.until("she works") { await isInstant ? stage.log.commands.count == 1 : stage.hands.lines.count == 1 }
+                switch end {
+                case "stop": await stage.session.stop()
+                case "sleep": await stage.session.sleep()
+                default: await stage.session.typed("How are you?")
+                }
+                await stage.hands.holdStep(false)
+                await stage.hands.holdCommand(false)
+                try? await Task.sleep(for: .milliseconds(100))
+                let (cards, answers) = await (stage.log.questions, stage.log.answers)
+                #expect(cards.isEmpty && answers.isEmpty, "\(end)")
+            }
+        }
+    }
+
+    @Test func twoCardsAreAnsweredOneAfterTheOther() async {
+        let stage = Stage(["press #1", "press #2", #"done "Sent.""#])
+        await stage.hands.take(unhurried)
+        await stage.hear("Hey Samantha, tell Pedro the hotel")
+        await stage.until("she works") { await stage.hands.lines == ["press #1"] }
+        await stage.session.userTookOver()
+        await stage.speakAll(1)
+        await stage.state(.paused)
+        await stage.hands.take(.zero)
+        await stage.hands.holdCommand(true)
+        await stage.hands.will(Self.asking(Self.quitting, stage.hands))
+        await stage.hands.will([Self.asking(Self.toPedro, stage.hands)])
+        await stage.hear("Scroll down.")
+        await stage.hear("Carry on.")
+        await stage.until("the task's card") { await stage.log.questions == [Self.toPedro.text] }
+        await stage.hands.holdCommand(false)
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(await stage.log.status?.question == Self.toPedro, "It stays until it is answered")
+        await stage.answer(true)
+        await stage.until("sent") { await stage.hands.done.contains("send") }
+        await stage.until("the other card") { await stage.log.questions == [Self.toPedro.text, Self.quitting.text] }
+        await stage.answer(true)
+        await stage.until("both done") { await stage.hands.done.suffix(2) == ["send", "quit"] }
     }
 
     @Test func aQuestionAboutTheCardGoesToTheAI() async {

@@ -683,7 +683,7 @@ public actor Session {
             case .question(let question, let go):
                 guard question.isMessage || work?.allowed.contains(question) != true else { return .allowedBefore(question) }
                 if let why = avoiding(question) { return .avoidable(why) }
-                let isAllowed = await isAllowed(question)
+                guard let isAllowed = await isAllowed(question) else { return .declined }
                 happened(.question, question.text, detail: isAllowed ? "Yes" : "No")
                 guard isAllowed, !Task.isCancelled else { return .declined }
                 allowed.append(question)
@@ -693,7 +693,9 @@ public actor Session {
         }
     }
 
-    private func isAllowed(_ question: Question) async -> Bool {
+    private func isAllowed(_ question: Question) async -> Bool? {
+        while waiting != nil, !Task.isCancelled { try? await clock.sleep(.milliseconds(50)) }
+        guard !Task.isCancelled else { return nil }
         sleepTimer?.cancel()
         let asked = clock.now(), isAloud = reply != nil || question.isOffer
         defer { waited += clock.now() - asked }
