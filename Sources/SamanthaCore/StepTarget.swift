@@ -54,7 +54,7 @@ struct StepTarget: Hashable, Sendable {
     private static let empty = Question.agreeing.union(["none", "nothing", "them", "these", "those", "me", "my", "him", "her", "your", "the", "a", "an", "to", "on", "in", "at", "for", "of", "dot"])
 
     static func words(_ text: String) -> Set<String> {
-        let all = Words.normalized(text.replacing("%", with: " percent")).map { $0.hasSuffix("'s") ? String($0.dropLast(2)) : $0 }
+        let all = Question.words(text).map { $0.hasSuffix("'s") ? String($0.dropLast(2)) : $0 }
         return RequestKind.stems(all.filter { !empty.contains($0) })
     }
 }

@@ -162,6 +162,19 @@ import Testing
         #expect(meaning(said, Self.facts("agrees changes", wanted: "lunch")) == .other)
     }
 
+    private static let quitting = asked(.key(KeyCombo([.cmd], "q")), .quit, in: "Keynote")
+
+    @Test(arguments: [
+        "Quit it, it’s fine if the slides are saved", "Quit it, it's okay once the export is done", "It can go when the upload ends, quit it", "Quit it. There's no rush until the talk ends.", "Quit it, it's fine as long as the slides are saved",
+        "Quit it, it's better later", "Quit it, it's best tonight", "Yes, quit it, it should be gone by tomorrow's talk", "Quit it, it's done in ten minutes", "Quit it, it can go at nine", "Quit it, you said Monday", "It closes soon, quit it",
+    ])
+    func aYesWithAConditionOrALaterTimeInAnotherClauseIsNotOneByItself(_ said: String) { #expect(Self.quitting.answer(said) == nil) }
+
+    @Test func aYesWithAPlainFactIsAYes() {
+        for said in ["Quit it, it's still open", "Quit it, there's nothing left to save", "No, it's frozen, quit it", "It's in the way. Quit it.", "Quit it, it's taking up the whole screen"] { #expect(Self.quitting.answer(said) == true, "\(said)") }
+        #expect(Self.volume.answer("It's at 30%. Set it to 70%.") == true && Self.volume.answer("Set it to 70%, it's at 30 percent") == true)
+    }
+
     @Test func aChangeThatOnlyRepeatsTheStepIsNone() {
         #expect(decision("Set it to seventy percent then", to: Self.volume, "agrees changes", wanted: "set it to seventy percent") == true)
         #expect(decision("Make it seventy", to: Self.volume, "agrees changes", wanted: "make it seventy") == nil)

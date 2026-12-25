@@ -5,14 +5,13 @@ public struct HeardAnswer: Sendable {
     private let step: Set<String>, target: StepTarget, isNamedWhole: Bool, mayTurn: Bool
 
     private static let longest = 400
-    private static let conditions: Set<String> = ["if", "unless", "until", "till", "when", "whenever", "while", "once", "after", "before", "provided", "assuming"]
 
     public init?(_ said: String, to question: Question) {
         let said = said.split(whereSeparator: \.isWhitespace).joined(separator: " ").filter { !"“”\"".contains($0) }
         guard !said.isEmpty, said.count <= Self.longest else { return nil }
         text = ["Shall I \(question.kind)?", question.target.spoken(in: said).map { "It is for: “\($0)”" }, "Answer: “\(said)”"].compactMap(\.self).joined(separator: "\n")
         (step, target, isNamedWhole) = (StepTarget.words(question.kind), question.target, question.target.isNamedWhole(in: said))
-        mayTurn = Question.turns(said) || !Self.conditions.isDisjoint(with: Words.normalized(said))
+        mayTurn = Question.turns(said) || Question.isConditional(Words.normalized(said))
     }
 
     public static let instructions = """
