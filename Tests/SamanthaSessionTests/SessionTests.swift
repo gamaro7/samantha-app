@@ -2316,6 +2316,22 @@ private struct Stage {
         }
     }
 
+    @Test func anotherKeyIsAskedAboutAgain() async {
+        let stage = Stage(["key cmd+r", "key cmd+u", "key cmd+r", #"done "Ran and tested.""#])
+        var xcode = ActionContext(.ai, said: "Run it, then test it", app: "Xcode")
+        xcode.focus = .init("text area", "Source editor")
+        await stage.hands.will(["cmd+r", "cmd+u", "cmd+r"].map { Self.asking(Question(about: .key(KeyCombo($0)!), .command, xcode), stage.hands) })
+        await stage.hands.changeOnlyTheTextEachStep()
+        await stage.hear("Hey Samantha, run it, then test it")
+        for count in 1...2 {
+            await stage.until("card \(count)") { await stage.log.status?.questions == count }
+            await stage.answer(true)
+        }
+        await stage.until("the end") { await stage.mouth.sentences.last == "Ran and tested." }
+        #expect(await stage.hands.done == ["press it", "press it"], "The same key again is not done again")
+        #expect(await stage.log.status?.questions == 2)
+    }
+
     @Test func anEarlyYesToTheWorstIsToldWhatItNeeds() async {
         let stage = Stage(["press #1"])
         let deleting = Question("Delete “Old notes”?", yes: "Delete", no: "Keep it", needsHand: true)

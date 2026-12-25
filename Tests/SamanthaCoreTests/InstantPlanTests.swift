@@ -130,6 +130,25 @@ import Testing
         #expect(question("Mail", "Invoice 1042") != question("Mail", "Invoice 1043"))
     }
 
+    @Test func anotherKeyOrMenuItemIsAnotherStep() {
+        var c = ActionContext(.ai, said: "Do it", app: "Xcode")
+        c.focus = .init("text area", "Source editor")
+        func key(_ combo: String, _ risk: Risk) -> Question { Question(about: .key(KeyCombo(combo)!), risk, c) }
+        for risk in [Risk.command, .unclear, .erase, .grant] {
+            for (one, other) in [("cmd+r", "cmd+u"), ("cmd+shift+k", "cmd+k"), ("f5", "f6")] {
+                #expect(key(one, risk) != key(other, risk), "\(one) \(other)")
+                #expect(key(one, risk) == key(one, risk))
+            }
+        }
+        #expect(key("cmd+return", .command) == key("cmd+enter", .command), "Both are the same step")
+        c.focus = .init("row", "Budget.xlsx")
+        c.keyMenu = .item(["File", "Export"])
+        let exporting = key("cmd+e", .unclear)
+        #expect(exporting.text.contains("Export") && exporting != key("cmd+shift+e", .unclear) && exporting == key("cmd+e", .unclear))
+        #expect(Question(about: .menu(["File", "Export", "PDF"]), .unclear, c) != Question(about: .menu(["Share", "Send Copy", "PDF"]), .unclear, c))
+        #expect(Question(about: .menu(["File", "Export", "PDF"]), .unclear, c) == Question(about: .menu(["File", "Export", "PDF"]), .unclear, c))
+    }
+
     @Test func pressingDeleteNamesWhatIsSelected() {
         var c = ActionContext(.ai, said: "Delete the newsletters", app: "Mail")
         (c.target, c.selection) = (.init("button", "Delete"), .init("Daily Brew, New beans", count: 1))

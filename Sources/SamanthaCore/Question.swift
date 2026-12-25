@@ -60,7 +60,7 @@ public struct Question: Hashable, Sendable {
     private init(asked action: Action, _ risk: Risk, _ c: ActionContext) {
         if case .key(let combo) = action, !c.edits(with: combo), case .item(let path) = c.keyMenu {
             self.init(asked: .menu(path), risk, c)
-            step = String(action.line.prefix { $0 != " " })
+            step = Self.step(of: action, isNamed: true)
             return
         }
         let place = c.site.flatMap { $0.isEmpty ? nil : "on \($0)" } ?? "in \(c.app)"
@@ -118,7 +118,15 @@ public struct Question: Hashable, Sendable {
         case (.unclear, _): self.init(thing.map { "Press “\($0)” \(place)? I can’t tell what it does." } ?? "Press something \(place)? I can’t tell what it does.", yes: "Press it", no: "Don’t")
         default: self.init(press ?? "Go on \(place)?", yes: thing.flatMap { $0.count <= 18 ? $0 : nil } ?? "Press it", no: "Don’t", needsHand: hand)
         }
-        step = thing == nil ? action.line : String(action.line.prefix { $0 != " " })
+        step = Self.step(of: action, isNamed: thing != nil)
+    }
+
+    private static func step(of action: Action, isNamed: Bool) -> String {
+        switch action {
+        case .key(let combo) where combo.key == "enter": Action.key(KeyCombo(combo.modifiers, "return")).line
+        case .key, .menu: action.line
+        default: isNamed ? String(action.line.prefix { $0 != " " }) : action.line
+        }
     }
 
     private static func kind(of action: Action, _ risk: Risk, _ c: ActionContext) -> String {
