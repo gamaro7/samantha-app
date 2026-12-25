@@ -94,7 +94,7 @@ enum Tools {
         Tool(name: "face", about: "Fill this Mac's screen with yourself, Face to Face, or give the user their own screen back.", fields: [
             Field(name: "wish", kind: .choice(FaceWish.forTheAI.map(\.rawValue)), about: "show when they want to see you now, in any words. hide when they want their own screen back"),
         ]),
-        Tool(name: "cover", about: "Cover every screen of this Mac while the user is away. Call it when they ask for the cover or for the screen to be covered or hidden, and when they say they are leaving this Mac, the room or home now, even if they ask for nothing. The app asks them if it has to, so don't ask yourself. Not for leaving a meeting, a page, a chat or a note."),
+        Tool(name: "cover", about: "Cover every screen of this Mac, so that nobody sees or uses it while the user is away. Call it when they want the screen covered, hidden or blocked from view, and when they say they are leaving this Mac now, even if they ask for nothing. Face to Face doesn't keep anyone from seeing or using it."),
         Tool(name: "lock", about: "Lock this Mac, so that its password is needed again. Only when the user asks for this Mac, its screen or the computer to be locked. When they only say they are leaving, or want the screen covered or hidden, that is cover. Not for a note, a file, a door, an app's own lock or the rotation of a screen. It ends what you do, so call it last."),
         Tool(name: "learn", about: "Remember how this user wants something done, when they teach or correct you. Never for what one of your settings does, like asking before every action.", fields: [
             Field(name: "when", kind: .text, about: "What the user says, like text Amy or my list"),
