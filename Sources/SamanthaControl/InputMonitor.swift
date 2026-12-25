@@ -5,7 +5,7 @@ import SamanthaCore
 public final class InputMonitor {
     public enum Event: Sendable { case stop, takeover, touched }
 
-    static let grace = Duration.milliseconds(700)
+    private static let justNow = 1.0
     private static let touches: Set<CGEventType> = [.keyDown, .flagsChanged, .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel]
     private static let moves: Set<CGEventType> = [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged]
 
@@ -14,41 +14,42 @@ public final class InputMonitor {
     private let tell: (Event) -> Void
     private var tap: CFMachPort?, held = Hold.nothing, hands: Any?, touch: Touch?
     private var escape = EscapeTwice()
-    private var moved = 0.0, since = ContinuousClock.now
+    private var isAfterClick = false
 
     public var hers: (code: Int64, modifiers: NSEvent.ModifierFlags)?
 
     public init(tell: @escaping (Event) -> Void) { self.tell = tell }
 
     public var isBusy = false {
-        didSet { if isBusy != oldValue { watch() } }
+        didSet { if isBusy != oldValue { watch(isFresh: isBusy && !isWorking) } }
     }
 
     public var isWorking = false {
-        didSet { if isWorking != oldValue { watch() } }
+        didSet { if isWorking != oldValue { watch(isFresh: isWorking && !isBusy) } }
     }
 
     public var isCovered = false {
         didSet {
-            if isCovered { touch = Touch(at: .now, afterStillness: true) }
+            if isCovered { touch = Touch(at: .now, after: .covering) }
             if isCovered != oldValue { watch() }
         }
     }
 
     public var isFaceUp = false {
         didSet {
-            if isFaceUp { touch = Touch(at: .now, afterStillness: isCovered) }
+            if isFaceUp { touch = Touch(at: .now, after: isCovered ? .covering : .nothing) }
             if isFaceUp != oldValue { watch() }
         }
     }
 
     public var isHolding: Bool { held == .everything }
 
-    private func watch() {
+    private func watch(isFresh: Bool = false) {
+        if isFresh { isAfterClick = CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: .leftMouseUp) < Self.justNow }
         hands.map(NSEvent.removeMonitor)
         hands = nil
         if isWorking, !isCovered, !isFaceUp {
-            (moved, since) = (0, .now)
+            touch = Touch(at: .now, after: isAfterClick ? .clicking : .working)
             let kinds: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDown, .rightMouseDown, .leftMouseDragged, .scrollWheel]
             hands = NSEvent.addGlobalMonitorForEvents(matching: kinds) { [weak self] in self?.hand($0) }
         }
@@ -111,12 +112,8 @@ public final class InputMonitor {
 
     private func hand(_ event: NSEvent) {
         guard event.cgEvent.map(isOwn) != true else { return }
-        if event.type == .mouseMoved {
-            guard .now - since > Self.grace else { return }
-            moved += hypot(event.deltaX, event.deltaY)
-            guard moved >= Touch.distance else { return }
-        }
-        takeOver()
+        isAfterClick = false
+        if touch?.begins(moving: event.type == .mouseMoved ? hypot(event.deltaX, event.deltaY) : nil, at: .now) == true { takeOver() }
     }
 
     private func takeOver() {

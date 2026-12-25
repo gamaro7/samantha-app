@@ -1219,7 +1219,7 @@ enum EndToEnd {
         monitor.isWorking = true
         defer { monitor.isWorking = false }
         _ = await computer.perform([.scroll(control: nil, .down, pixels: 600), .key(KeyCombo([], "right")), .scroll(control: nil, .up, pixels: 600)], for: UserRequest(""))
-        try await Task.sleep(for: .milliseconds(750))
+        try await Task.sleep(for: .milliseconds(1_600))
         let own = taken
         let start = CGEvent(source: nil)?.location ?? .zero
         for step in 1...6 { Hand.move(CGPoint(x: start.x + CGFloat(step) * 10, y: start.y)); try await Task.sleep(for: .milliseconds(15)) }
