@@ -39,6 +39,7 @@ public enum Action: Equatable, Sendable {
     case face(FaceWish)
     case learn(when: String, how: String)
     case goal(String, left: String)
+    case cover
     case unlock
 }
 

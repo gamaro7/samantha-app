@@ -230,7 +230,7 @@ function drawPill(){const s=S[state],isDrop=layout.isBar&&DROPS.includes(state);
  const ask=$('#ask');if(ask)ask.addEventListener('input',()=>{ask.closest('.top').querySelector('button').disabled=!ask.value.trim()});
  drawMenu()}
 const it=(t,k='',off)=>`<div${off?' class="n"':''}><span>${t}</span>${k?`<span class="n">${k}</span>`:''}</div>`;
-const menuActions=s=>(s.awake?it('Go to sleep'):'')+it(s.muted?'Unmute':'Mute','⌘M')+it('Activate cover','⌘L',s.notReady||s.broken)+it('Type a request…','⌘T',s.notReady||s.broken);
+const menuActions=s=>(s.awake?it('Go to sleep'):'')+it(s.muted?'Unmute':'Mute','⌘M')+it('Activate cover','⌘K',s.notReady||s.broken)+it('Type a request…','⌘T',s.notReady||s.broken);
 const UNLOCKED='This Mac didn’t lock with ⌃⌘Q after 10 tries.';
 const COVERS=[['Her animation','This Mac is covered','Her animation, with or without a device'],['Black','','Black, the other look in Settings, Remote'],
  ['Her animation',UNLOCKED,'After a touch, if macOS doesn’t lock. The cover stays, with the error in place of its words, and she keeps trying'],['Black',UNLOCKED,'Black shows words only then, and keeps trying too']];

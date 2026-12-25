@@ -130,9 +130,9 @@ public enum CommandParser {
         case "learn": return give(two(rest, filled, filled).map { .learn(when: $0, how: $1) }, "use: learn \"what the user says\" \"what to do\"")
         case "find": return give(one(rest, filled).map(Action.find), "use: find \"words\"")
         case "goal": return give(two(rest, filled, text).map { .goal($0, left: $1) }, "use: goal \"what the user wants\" \"what is left\"")
-        case "copy", "paste", "look", "clear", "ignore", "resume":
+        case "copy", "paste", "look", "clear", "ignore", "resume", "cover":
             guard rest.isEmpty else { return refuse("\(verb) takes nothing after it") }
-            return .success(["copy": Action.copy, "paste": .paste, "look": .look, "clear": .clear, "ignore": .ignore, "resume": .resume][verb]!)
+            return .success(["copy": Action.copy, "paste": .paste, "look": .look, "clear": .clear, "ignore": .ignore, "resume": .resume, "cover": .cover][verb]!)
         default: return refuse("unknown command \(verb)")
         }
     }

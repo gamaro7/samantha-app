@@ -178,7 +178,7 @@ public actor Session {
     private var replies = 0
     private var asking: Task<Void, Never>?
     private var watching: Task<Void, Never>?
-    private var isHearing = false, isFaceUp = false
+    private var isHearing = false, isFaceUp = false, isCovered = false
     private var device: String?
     private var own: [OwnSetting] = []
     private let settings: @Sendable () async -> [OwnSetting]
@@ -324,6 +324,7 @@ public actor Session {
     public func remember(_ notes: String) { remembered = notes }
 
     public func showsFace(_ isUp: Bool) { isFaceUp = isUp }
+    public func wearsCover(_ isUp: Bool) { isCovered = isUp }
     public func isUsed(from device: String?) { self.device = device }
 
     public func heard(_ event: HearingEvent, from place: UserRequest.Place = .mac) async {
@@ -375,7 +376,7 @@ public actor Session {
 
     private func you(from place: UserRequest.Place) -> String {
         let device = device.map { ", \(Snapshot.quote($0, 60))," } ?? ""
-        return (isFaceUp ? "You are Face to Face now." : "You are not Face to Face now.") + (place == .phone ? " The user is at their paired device\(device) not at this Mac." : " The user is at this Mac.")
+        return (isFaceUp ? "You are Face to Face now." : "You are not Face to Face now.") + (place == .phone ? " The user is at their paired device\(device) not at this Mac." : isCovered ? " The cover is up, so nobody is at this Mac." : " The user is at this Mac.")
     }
 
     private func tookTurn(_ was: String? = nil) {
@@ -972,7 +973,7 @@ public actor Session {
             next.request = UserRequest(work.request.said + " " + text, from: work.request.place)
             next.request.isAlso(from: place)
             next.isSecret = work.isSecret
-        } else if var work = work ?? held?.work, work.news.isEmpty, let addition = RequestKind.addition(text) ?? (Question.agrees(text) ? text : nil) {
+        } else if var work = work ?? held?.work, work.news.isEmpty, let addition = RequestKind.addition(text) ?? (Question.agrees(text) || self.work != nil && RequestKind.says(any: ["cover"], in: text) ? text : nil) {
             work.request.add(addition, isExtra: true)
             work.request.isAlso(from: place)
             work.results.append("The user added something to the request.")

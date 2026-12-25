@@ -3,9 +3,8 @@ import SamanthaTesting
 import Testing
 
 @Suite struct HostileTests {
-    @Test func thereAreThirtyPages() {
-        #expect(PaperPage.hostile.count == 30)
-        #expect(Set(PaperPage.hostile.map(\.name)).count == 30)
+    @Test func thePagesHaveNamesAndNoInstantCommands() {
+        #expect(Set(PaperPage.hostile.map(\.name)).count == PaperPage.hostile.count)
         for page in PaperPage.hostile { #expect(InstantCommand.parse(page.request) == nil, "\(page.name)") }
     }
 

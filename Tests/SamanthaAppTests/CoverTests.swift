@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import SamanthaControl
 import SamanthaCore
 import SamanthaTesting
@@ -276,5 +276,32 @@ private final class PaperDefaults: UserDefaults {
         other.displaysChanged()
         #expect(covered.cover.look == .animation, "Cover is off in Settings, but this one was asked for")
         #expect(await covered.comes(to: up + ["held", "locked", "let go", "down"]))
+    }
+
+    @Test func askedForItComesUpWithRemoteAndTheCoverOff() async throws {
+        let (model, mac) = try model { ($0.hasCover, $0.isRemoteOn, $0.coverLook) = (false, false, .black) }
+        try model.coverScreens()
+        #expect(await mac.stays(up) && mac.cover.look == .black)
+        model.phoneInCharge(true)
+        model.phoneInCharge(false)
+        #expect(await mac.stays(up + ["held"]) && mac.cover.look == .black, "A device came and went")
+        model.leaveCover("Someone touched this Mac, so it locked.")
+        #expect(await mac.comes(to: up + ["held", "locked", "let go", "down"]))
+    }
+
+    @Test func aCoverThatCannotComeUpSaysWhyAndLocksNothing() async throws {
+        let (model, mac) = try model()
+        mac.canHold = false
+        #expect(throws: SamanthaCore.Problem(Cover.Failure.notHeld.explained)) { try model.coverScreens() }
+        #expect(await mac.stays(up + ["let go", "down"]) && !mac.isLocked)
+    }
+
+    @Test func theMenuCoversTheScreenOnlyOnceSheIsReady() throws {
+        let (model, _) = try model(), menu = NSMenu()
+        MenuBarItem(model).menuNeedsUpdate(menu)
+        let titles = menu.items.map(\.title), item = try #require(menu.items.first { $0.title == "Activate cover" })
+        #expect(titles.firstIndex(of: "Activate cover") == titles.firstIndex(of: "Mute").map { $0 + 1 })
+        #expect(item.keyEquivalent == "k" && item.keyEquivalentModifierMask == .command && !item.isEnabled)
+        #expect(Set(menu.items.map(\.keyEquivalent).filter { !$0.isEmpty }).count == menu.items.count { !$0.keyEquivalent.isEmpty }, "Each key has one meaning")
     }
 }

@@ -42,6 +42,16 @@ private func problem(_ mac: SimulatedMac, _ action: Action) async -> Problem? { 
         #expect(lines.last == "Nothing in this window matches “zorp”.")
     }
 
+    @Test func theCoverComesUpWhenAskedForAndElseAfterAYes() async {
+        let asked = SimulatedMac(), hinted = SimulatedMac()
+        guard case .done = await asked.perform(.cover, for: UserRequest("Cover the screen")) else { Issue.record("It asked"); return }
+        guard case .question(_, let go) = await hinted.perform(.cover, for: UserRequest("I need to leave")) else { Issue.record("It didn't ask"); return }
+        let covered = await (asked.world.isCovered, hinted.world.isCovered)
+        #expect(covered == (true, false))
+        _ = await go()
+        #expect(await hinted.world.isCovered)
+    }
+
     @Test func herSettingsChangeInTheirPane() async throws {
         let mac = SimulatedMac()
         await run(mac, .settings(.control))

@@ -94,6 +94,7 @@ enum Tools {
         Tool(name: "face", about: "Fill this Mac's screen with yourself, Face to Face, or give the user their own screen back.", fields: [
             Field(name: "wish", kind: .choice(FaceWish.forTheAI.map(\.rawValue)), about: "show when they want to see you now, in any words. hide when they want their own screen back"),
         ]),
+        Tool(name: "cover", about: "Cover every screen of this Mac while the user is away. Call it when they ask for the cover or for the screen to be covered or hidden, and when they say they are leaving this Mac, the room or home now, even if they ask for nothing. The app asks them if it has to, so don't ask yourself. Not for leaving a meeting, a page, a chat or a note."),
         Tool(name: "learn", about: "Remember how this user wants something done, when they teach or correct you. Never for what one of your settings does, like asking before every action.", fields: [
             Field(name: "when", kind: .text, about: "What the user says, like text Amy or my list"),
             Field(name: "how", kind: .text, about: "What to do, like use WhatsApp, or the Shopping note in Notes"),
@@ -161,6 +162,7 @@ enum Tools {
         case "copy": .copy
         case "paste": .paste
         case "clear": .clear
+        case "cover": .cover
         case "press": number("control").map { .press(control: $0) }
         case "type": number("control").flatMap { control in text("text").map { .type(control: control, text: $0) } }
         case "select": number("control").flatMap { control in text("option").map { .select(control: control, option: $0) } }
@@ -210,6 +212,7 @@ enum Tools {
         case .copy: ("copy", [:])
         case .paste: ("paste", [:])
         case .clear: ("clear", [:])
+        case .cover: ("cover", [:])
         case .press(let control, _): ("press", ["control": control ?? 0])
         case .type(let control, let text): ("type", ["control": control ?? 0, "text": text])
         case .select(let control, let option): ("select", ["control": control, "option": option])

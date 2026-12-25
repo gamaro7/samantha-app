@@ -10,6 +10,7 @@ public enum Risk: Equatable, Sendable {
     case quit
     case substitute
     case command
+    case cover
     case unclear
     case anything
 
@@ -18,7 +19,7 @@ public enum Risk: Equatable, Sendable {
     var mustBeNamed: Bool { self == .leak || self == .send || self == .share || self == .grant }
 
     static func worst(_ a: Risk?, _ b: Risk?) -> Risk? { order.first { $0 == a || $0 == b } }
-    static let order: [Risk] = [.password, .pay, .erase, .command, .leak, .send, .share, .grant, .substitute, .quit, .unclear, .anything]
+    static let order: [Risk] = [.password, .pay, .erase, .command, .leak, .send, .share, .grant, .substitute, .quit, .cover, .unclear, .anything]
 }
 
 extension Risk {

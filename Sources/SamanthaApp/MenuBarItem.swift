@@ -131,6 +131,7 @@ package final class MenuBarItem: NSObject, NSMenuDelegate {
         menu.addItem(.separator())
         if model.status.state != .asleep { _ = add("Go to sleep") { model.sleep(because: .menu) } }
         _ = add(model.isMuted ? "Unmute" : "Mute", key: "m") { model.setMuted(!model.isMuted) }
+        _ = add("Activate cover", key: "k", model.isReady ? { model.activateCover() } : nil)
         _ = add("Type a request…", key: "t", model.isReady ? { model.shortcut(.type) } : nil)
         let profiles = NSMenu()
         profiles.autoenablesItems = false

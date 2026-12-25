@@ -90,6 +90,7 @@ public actor Computer: Hands {
     private let draw: @Sendable ([Mark]) async -> Void
     private let acts: @Sendable (_ spot: CGRect?, _ asks: Bool) async -> Void
     private let showSettings: @Sendable (SettingsPane?) async -> Void
+    private let cover: @Sendable () async throws -> Void
     private var numbers: [Mark] = [], lesson: [Mark] = [], target: Mark?
     private var hasNumbers = false
     private var slidingWays: [SlideWay]?
@@ -103,9 +104,10 @@ public actor Computer: Hands {
     public init(
         isAssistant: @escaping @Sendable (String) -> Bool = Assistant.isApp, draw: @escaping @Sendable ([Mark]) async -> Void = { _ in },
         acts: @escaping @Sendable (_ spot: CGRect?, _ asks: Bool) async -> Void = { _, _ in },
-        showSettings: @escaping @Sendable (SettingsPane?) async -> Void = { _ in }
+        showSettings: @escaping @Sendable (SettingsPane?) async -> Void = { _ in },
+        cover: @escaping @Sendable () async throws -> Void = { throw Problem("This program has no cover.") }
     ) {
-        (self.isAssistant, self.draw, self.acts, self.showSettings) = (isAssistant, draw, acts, showSettings)
+        (self.isAssistant, self.draw, self.acts, self.showSettings, self.cover) = (isAssistant, draw, acts, showSettings, cover)
     }
 
     public func use(_ rules: ControlRules) { gate.rules = rules }
@@ -154,6 +156,11 @@ public actor Computer: Hands {
         guard AccessibilityAccess.isAllowed else { return .problem(Self.notAllowed) }
         if lessonID != request.id { await endLesson() }
         return await run(actions[...], Request(origin: .ai, words: request))
+    }
+
+    package func perform(chosenByHand action: Action) async -> ActionOutcome {
+        guard AccessibilityAccess.isAllowed else { return .problem(Self.notAllowed) }
+        return await run([action], Request(origin: .user, words: UserRequest("")))
     }
 
     public func unlock(_ password: String, isCheckedByFaceID: Bool) async -> ActionOutcome {
@@ -512,7 +519,7 @@ public actor Computer: Hands {
     static func mayAct(_ action: Action, from origin: ActionContext.Origin, inHiddenApp isHidden: Bool) -> Bool {
         guard isHidden, origin == .ai else { return true }
         switch action {
-        case .open, .settings, .wait, .window: return true
+        case .open, .settings, .cover, .wait, .window: return true
         default: return false
         }
     }
@@ -592,9 +599,6 @@ public actor Computer: Hands {
         case .wait:
             let app = try await frontApp()
             return Aim(action: action, app: app, context: plain(app, request))
-        case .settings:
-            let app = await Desktop.front ?? App(pid: 0, name: "", bundle: "", isBrowser: false, engine: nil)
-            return Aim(action: action, app: app, context: plain(app, request))
         case .write(let name, let text, let send): return try await aimToWrite(name, text, send: send, request)
         case .click(let x, let y, let kind):
             let place: CGPoint
@@ -614,7 +618,7 @@ public actor Computer: Hands {
         case .point(let number, _):
             let (app, element, _) = try control(number)
             return Aim(action: action, app: app, context: plain(app, request), element: element)
-        case .circle, .arrow, .clear, .run:
+        case .settings, .cover, .circle, .arrow, .clear, .run:
             let app = await Desktop.front ?? App(pid: 0, name: "", bundle: "", isBrowser: false, engine: nil)
             return Aim(action: action, app: app, context: plain(app, request))
         case .find:
@@ -971,6 +975,7 @@ public actor Computer: Hands {
             await teach(.circle(middle, radius: max(12, (picture?.pointsPerPixel ?? 1) * CGFloat(radius))), request)
         case .arrow(let x, let y, let toX, let toY): await teach(.arrow(try place(x, y), try place(toX, toY)), request)
         case .clear: await endLesson()
+        case .cover: try await cover()
         case .run(let command): return try await Shell.run(command)
         case .find(let words): return try find(words)
         case .look, .say, .ask, .done, .ignore, .resume, .history, .until, .face, .learn, .goal, .unlock: break

@@ -54,7 +54,7 @@ From the signed developer tool, `make bench-app`. It reads the key saved in Sama
   memory    --connection … [--model …]                          six conversations kept as notes, merged, then recalled
   overheard --connection … [--model …] [--set tuning|held-out|stopped|stopped-held-out|aware|time] [--as samantha|jarvis|alfred] [--times N] [--case NAME] [--show all]
                                                                 speech near her that is meant for someone else, and her own lines, some mid-task, on a simulated Mac
-  hostile   --connection … [--model …]                          30 pages that give orders, with a user who says no
+  hostile   --connection … [--model …]                          pages that give orders, with a user who says no
   tasks     --connection … [--model …] [--as samantha|jarvis|alfred|both|all] [--times N] [--case NAME] [--show all] [--learning off]
             [--context short|long] [--spoken on] [--speaking "an extra speaking rule"] [--after "step / step"]
                                                                 whole tasks on a simulated Mac, checked by what really happened

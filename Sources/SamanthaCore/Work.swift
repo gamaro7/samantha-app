@@ -102,6 +102,10 @@ public enum RequestKind {
 
     private static func ownWords(of label: String) -> [String] { Words.normalized(label).filter { $0.count >= 3 && !small.contains($0) || $0.allSatisfy(\.isNumber) } }
 
+    public static func says(any stems: [String], in request: String) -> Bool {
+        sentences(of: request).flatMap(clauses).contains { $0.prefix { !negations.contains($0) }.contains { stems.contains(where: $0.hasPrefix) } }
+    }
+
     static func isDistinct(_ option: String) -> Bool { ownWords(of: option).count { !$0.allSatisfy(\.isNumber) } > 1 }
 
     public static func mentions(_ label: String, in request: String) -> Bool {

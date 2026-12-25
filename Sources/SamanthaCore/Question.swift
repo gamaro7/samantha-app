@@ -82,6 +82,7 @@ public struct Question: Hashable, Sendable {
             return
         }
         switch (risk, action) {
+        case (.cover, _): self.init("Cover the screen?", yes: "Cover it", no: "Not now")
         case (.leak, _):
             let address = if case .website(let url)? = c.opening { url.absoluteString } else { draft ?? "" }
             self.init("Open “\(Self.short(address))”? It may carry text from your screen to a site you didn’t name.", yes: "Open", no: "Don’t open")
@@ -125,6 +126,7 @@ public struct Question: Hashable, Sendable {
         case (.quit, .key(let combo)) where combo.key == "q": "close the app"
         case (.quit, _): "close the window"
         case (.command, _): "run the command"
+        case (.cover, _): "cover the screen"
         case (_, .open):
             switch c.opening {
             case .website, .link: "open the website"

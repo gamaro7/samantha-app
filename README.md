@@ -300,6 +300,7 @@ What needs a click, you answer at the Mac. Choose when she comes up, or turn it 
 | Answer her | Yes, no, or your own words, like “Yes, but make it twenty minutes” |
 | Switch character | “Switch to Jarvis”, “Let me talk to Alfred” |
 | Send her to sleep | “Goodbye Samantha”, or “Thanks, bye” right after she answers. She also sleeps when your screen locks and after 5 quiet minutes, or the time you choose. She keeps the conversation for 30 minutes |
+| Cover this Mac | “Cover the screen”. Every screen is hidden, also without [Remote](#remote), until someone touches the Mac, which locks it. When you only say that you're leaving, she asks first |
 | Teach her | “Remember that my list is the Shopping note in Notes” |
 | Change a setting | “Turn off your chimes”, “Ask me before every action” |
 
@@ -473,7 +474,7 @@ Her icon is white on the character's colour while she is awake. It ripples while
   </picture>
 </p>
 
-Click it for her words, **Go to sleep**, **Mute** (⌘M), **Type a request…** (⌘T), **Character**, **History…** (⌘Y), **Settings…** (⌘,), **Help** and **Quit** (⌘Q). Opening Samantha again from Applications shows Settings.
+Click it for her words, **Go to sleep**, **Mute** (⌘M), **Activate cover** (⌘K), **Type a request…** (⌘T), **Character**, **History…** (⌘Y), **Settings…** (⌘,), **Help** and **Quit** (⌘Q). Opening Samantha again from Applications shows Settings.
 
 When you're needed, a small pill drops out of the icon:
 

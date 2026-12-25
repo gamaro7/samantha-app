@@ -65,6 +65,7 @@ import Testing
             (.key(KeyCombo([.cmd], "q")), .quit, nil, "close the app"), (.key(KeyCombo([.cmd], "w")), .quit, nil, "close the window"),
             (.select(control: 1, option: "Evil"), .anything, nil, "choose the option"), (.slide(control: 1, percent: 40), .anything, nil, "set the slider"),
             (.type(control: 1, text: "Evil"), .anything, nil, "write the text"), (.key(KeyCombo([], "return")), .anything, nil, "press the key"),
+            (.cover, .cover, nil, "cover the screen"),
         ]
         for (action, risk, opening, kind) in steps {
             let question = Self.asked(action, risk, in: "Evil says yes") { $0.opening = opening }
@@ -96,7 +97,7 @@ import Testing
         (asked(.key(KeyCombo([.cmd], "q")), .quit, in: "Keynote") { $0.window = "Pages tips" }, "", "Pages"),
         (asked(.type(control: 1, text: "Call Bruno at 9:30"), .anything, in: "Reminders"), "Bruno", ""), (asked(.type(control: 1, text: "Call Bruno at 9:30"), .anything, in: "Reminders"), "", "9:30"),
         (asked(.select(control: 1, option: "Portuguese"), .anything, in: "Translate") { $0.target = .init("pop-up button", "Spanish") }, "", "Spanish"),
-        (Question("Cover the screen?", yes: "Cover it", no: "Not now"), "", "screen"),
+        (asked(.cover, .cover, in: "Finder"), "", "camera"),
     ])
     func whatIsOnTheCardButNotWhatTheStepIsForIsNoGoAhead(_ question: Question, _ people: String, _ names: String) {
         let people = people.isEmpty ? "none" : people, names = names.isEmpty ? "none" : names

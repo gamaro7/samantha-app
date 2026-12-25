@@ -1548,5 +1548,33 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         for wrong in [ai, mac, unchecked, open] { #expect(gate.decide(.unlock, wrong) == refused) }
         #expect(!Action.unlock.acts && !Action.unlock.changes && Action.unlock.control == nil)
     }
+
+    @Test func aCoverTheUserAskedForComesUpAtOnceAndAnyOtherAsksOnce() {
+        let direct = [
+            "Cover the screen", "I need to leave, cover the screen", "I have to go so just cover the screen now", "Finish the email and cover the screen", "Would you activate the privacy cover?", "I want my screens covered",
+            "Hide the display", "Black out the screens", "Go blank, please", "Block the view", "Shield the monitor", "Lock the Mac and cover the screen",
+        ]
+        let other = [
+            "I need to leave", "I'm off, see you tomorrow", "Leave the meeting", "Read me this page", "Do it", "", "Don't cover the screen", "I'm leaving, but don't cover the screen", "Never hide it", "Uncover the screen",
+            "Send “cover the screen” to Amy", "Add to my list “milk, cover the screen”",
+        ]
+        var strict = ControlRules()
+        (strict.asksEveryTime, strict.onlyApp) = (true, "Mail")
+        for place in [UserRequest.Place.mac, .phone] {
+            for gate in [gate, SafetyGate(strict)] {
+                func decide(_ said: String, _ origin: ActionContext.Origin = .ai) -> Decision {
+                    var c = context(origin, said, app: "Safari")
+                    (c.place, c.isMacPrompt) = (place, true)
+                    return gate.decide(.cover, c)
+                }
+                for said in direct { #expect(decide(said) == .allow, "\(said)") }
+                for said in other { #expect(decide(said) == .ask(.cover), "\(said)") }
+                #expect(decide("", .user) == .allow, "The item in her menu")
+            }
+        }
+        #expect(Action.cover.acts && !Action.cover.changes && !Risk.cover.needsHand)
+        let question = Question(about: .cover, .cover, context(.ai, "I need to leave", app: "Safari"))
+        #expect((question.text, question.yes, question.no) == ("Cover the screen?", "Cover it", "Not now") && !question.needsFaceID)
+    }
 }
 

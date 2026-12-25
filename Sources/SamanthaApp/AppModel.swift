@@ -238,9 +238,24 @@ package final class AppModel {
         let phone: @Sendable (SpeechRoute.ToPhone) -> Void = { say in _ = send.yield(say) }
         Task {
             if on { try? await parts.listener.reset() }
+            await parts.session.wearsCover(on)
             await parts.route.usePhone(on ? phone : nil)
             await parts.speaker.playAgain()
         }
+    }
+
+    private func raiseCover(_ look: Cover.Look?) throws {
+        leaveFace()
+        try cover.raise(look, accent: status.profile.accentColor)
+    }
+
+    func coverScreens() throws {
+        do { try raiseCover(preferences.values.coverLook) } catch { throw SamanthaCore.Problem(error.explained) }
+    }
+
+    func activateCover() {
+        guard let computer = parts?.computer else { return }
+        Task { if case .problem(let why, _) = await computer.perform(chosenByHand: .cover) { show(Pill(.problem, why), for: nil) } }
     }
 
     func leaveCover(_ why: String) {
@@ -285,8 +300,7 @@ package final class AppModel {
         cover.isDeviceInCharge = on
         guard on else { return }
         do {
-            leaveFace()
-            try cover.raise(preferences.values.cover, accent: status.profile.accentColor)
+            try raiseCover(preferences.values.cover)
         } catch {
             log.error("The cover failed: \(error.explained, privacy: .public)")
             remote.disconnect(saying: error.explained + (AccessibilityAccess.isAllowed ? " So this Mac locked." : ""))
@@ -422,7 +436,8 @@ package final class AppModel {
         let voice = await helper, route = SpeechRoute(mac: audio), speaker = Speaker(output: route, voice: voice.map { $0 })
         let computer = Computer(
             draw: { [weak self] marks in await self?.show(marks) }, acts: { [weak self] spot, asks in await self?.remote.acts(at: spot, asks: asks) },
-            showSettings: { [weak self] pane in await self?.show(pane) })
+            showSettings: { [weak self] pane in await self?.show(pane) },
+            cover: { [weak self] in try await self?.coverScreens() })
         await computer.use(preferences.values.rules)
         let hands = GuardedHands(computer: computer, missing: { [weak self] in await self?.askForMissing() }, face: { [weak self] in await self?.face })
         let session = Session(

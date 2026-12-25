@@ -115,6 +115,7 @@ public struct SafetyGate: Sendable {
 
     private func isIn(_ only: String, _ action: Action, _ c: ActionContext) -> Bool {
         if case .settings = action { return true }
+        if action == .cover { return true }
         if case .open = action {
             if c.origin == .user { return true }
             if case .app(let name)? = c.opening { return name == only }
@@ -146,9 +147,14 @@ public struct SafetyGate: Sendable {
         case .menu(let path): return choose(path, c)
         case .key(let combo): return key(combo, c)
         case .run: return rules.mayRunCommands ? .ask(.command) : Self.noCommands
+        case .cover: return isNamed(Self.covering, c) ? .allow : .ask(.cover)
         case .unlock: return c.origin == .user && c.place == .phone && c.isCheckedByFaceID && c.isLocked ? .allow : Self.onlyThePhoneUnlocks
         }
     }
+
+    private static let covering = ["cover", "hid", "black", "blank", "block", "shield"]
+
+    private func isNamed(_ stems: [String], _ c: ActionContext) -> Bool { c.origin == .user || RequestKind.says(any: stems, in: c.said.replacing(Self.quotes, with: "")) }
 
     private static let noPasswords = Decision.refuse("password fields are never read or filled")
     private static let noCommands = Decision.refuse("running commands is switched off in Settings")
