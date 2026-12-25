@@ -311,7 +311,7 @@ const T={
   +note('Both run on this Mac. They download once, then work without the internet, and your voice goes nowhere but this Mac.')},
  AI:()=>g(onThisMac('qwen3.5:27b'),r('Claude','Key saved on this Mac',two(val('In use'),btn('⋯',' aria-label="More for Claude"'))),r('DeepSeek','Not connected',btn('Add key')),r('OpenAI','Not connected',btn('Add key')))
   +note('Keys stay on this Mac, with Samantha’s settings. What you say goes to the AI in use as text, and the screen when a request needs it.')
-  +g(r('Fast or smart','Moves to Smart by itself after two failed tries',pop('Fast')),r('Used today','',val('48,200 tokens')),r('Daily limit','Instant commands still work when it is reached',pop('Off'))),
+  +g(r('Thinking','Off is fastest. Turns on by itself after two failed tries',pop('Off')),r('Used today','',val('48,200 tokens')),r('Daily limit','Instant commands still work when it is reached',pop('Off'))),
  Control:()=>{const[s]=she();return g(r('Ask before','Deleting, paying and passwords always ask, and need a click',pop('Risky actions')),r('Work in',`With one app chosen, ${s} does nothing in the others`,pop('Any app')),r('Pace',`Slow shows each place for a moment before ${s} acts there`,pop('Normal')),r('Write messages in','With one app chosen, you don’t have to name it',pop('The app you name')),r('Return to your app',`After ${s} wrote in another one`,sw(true,'Return to your app')),r('Terminal commands',`${cap(s)} shows the command and always asks first`,sw(false,'Terminal commands')))
   +sh(`Apps ${s} never looks at`)+g(r('Password managers',MANAGERS,val('Always')),`<div>${btn('Add app…')}</div>`)},
  Remote:()=>g(r('Remote','Ready. Your paired devices can reach this Mac',sw(true,'Remote')))

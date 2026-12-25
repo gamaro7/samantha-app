@@ -9,7 +9,6 @@ import SwiftUI
 extension PhoneSetting {
     static let asking = [(false, "Risky actions"), (true, "Every action")]
     static let paces = [(false, "Normal"), (true, "Slow")]
-    static let thinking = [(false, "Fast"), (true, "Smart")]
     static let histories = [(7, "A week"), (30, "A month"), (365, "A year"), (0, "Off")]
     static let times = [5, 15, 30, 60, 300, 900, 1_800, 3_600, 10_800, 18_000].map { (Double($0) / 60, time($0)) }
     static let anyApp = "Any app", namedApp = "The app you name", noLimit = "Off"
@@ -98,9 +97,14 @@ extension PhoneSetting {
         Self(.ai, "AI in use", note: "Keys are added at the Mac, and stay there", .info, value: connection?.provider.name ?? "None", isAtMacOnly: true)
     }
 
-    static func fastOrSmart(_ connection: Connection?) -> Self {
-        Self(.ai, "Fast or smart", note: "Moves to Smart by itself after two failed tries", .choice, value: name(of: connection?.isSmart ?? false, in: thinking),
-            options: thinking.map(\.1), until: connection == nil ? "an AI is connected" : nil)
+    static func levels(of connection: Connection?) -> [(String?, String)] {
+        [(nil, "Off")] + (connection?.levels ?? []).map { ($0, $0 == "xhigh" ? "Extra high" : $0.prefix(1).uppercased() + $0.dropFirst()) }
+    }
+
+    static func thinking(_ connection: Connection?) -> Self {
+        let levels = levels(of: connection), canThink = connection == nil || levels.count > 1
+        return Self(.ai, "Thinking", note: canThink ? "Off is fastest. Turns on by itself after two failed tries" : "The AI in use can’t think", .choice,
+            value: name(of: connection?.level, in: levels), options: levels.map(\.1), until: connection == nil ? "an AI is connected" : canThink ? nil : "the AI in use can think")
     }
 
     static func usedToday(_ tokens: Int) -> Self { Self(.ai, "Used today", .info, value: Self.tokens(tokens)) }
@@ -234,7 +238,10 @@ extension AppModel {
         ]
         let thinking: [SettingRow?] = [
             SettingRow(.aiInUse(ai.connection)),
-            SettingRow(.fastOrSmart(ai.connection)) { [ai] name in ai.setSmart(PhoneSetting.thinking.first { $0.1 == name }?.0 == true); return nil },
+            SettingRow(.thinking(ai.connection)) { [ai] name in
+                if let chosen = PhoneSetting.levels(of: ai.connection).first(where: { $0.1 == name }) { ai.setThinking(chosen.0) }
+                return nil
+            },
             forAI ? nil : SettingRow(.usedToday(spent.tokens)),
             SettingRow(.dailyLimit(spent.limit)) { [spent] name in spent.limit = PhoneSetting.dailyLimits(around: spent.limit).first { PhoneSetting.tokens($0) == name }; return nil },
         ]

@@ -8,7 +8,7 @@ enum TalkBench {
 
     static func run(_ options: Options) async throws {
         let connection = options.string("connection", "fake")
-        let (brain, name) = try Connections.brain(options.with("connection", connection))
+        let (brain, name) = try await Connections.brain(options.with("connection", connection))
         let questions = try await Questions.load()
         let watched = WatchedBrain(brain: brain), log = watched.log
         let stage = try await Stage(brain: watched)

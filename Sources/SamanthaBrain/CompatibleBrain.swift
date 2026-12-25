@@ -2,30 +2,30 @@ import Foundation
 
 struct CompatibleBrain: Brain {
     struct Server: Equatable, Sendable {
-        let base: URL, model: String
+        let base: URL, model: String, levels: [String]
         var context: Int?
 
         var isLocal: Bool { context != nil }
 
-        static let deepSeek = Server(base: URL(string: "https://api.deepseek.com")!, model: "deepseek-flash")
+        static let deepSeek = Server(base: URL(string: "https://api.deepseek.com")!, model: "deepseek-flash", levels: ["low", "high", "max"])
         static func local(_ model: LocalModel) -> Server {
-            Server(base: model.server, model: model.name, context: model.context ?? LocalModel.leastContext)
+            Server(base: model.server, model: model.name, levels: model.levels ?? [], context: model.context ?? LocalModel.leastContext)
         }
     }
 
     private let server: Server
-    private let isSmart: Bool
+    private let level: String?
     private let events: EventStream
     private let key: String?
     private let temperature: Double?
     private let runner = TurnRunner()
 
-    init(_ server: Server, isSmart: Bool = false, key: String?, temperature: Double? = nil) {
-        self.init(server, isSmart: isSmart, events: EventStream(silence: server.isLocal ? 300 : 60), key: key, temperature: temperature)
+    init(_ server: Server, level: String? = nil, key: String?, temperature: Double? = nil) {
+        self.init(server, level: level, events: EventStream(silence: server.isLocal ? 300 : 60), key: key, temperature: temperature)
     }
 
-    init(_ server: Server, isSmart: Bool = false, events: EventStream, key: String?, temperature: Double? = nil) {
-        (self.server, self.isSmart, self.events, self.key, self.temperature) = (server, isSmart, events, key, temperature)
+    init(_ server: Server, level: String? = nil, events: EventStream, key: String?, temperature: Double? = nil) {
+        (self.server, self.level, self.events, self.key, self.temperature) = (server, level, events, key, temperature)
     }
 
     var firstWordWait: Duration? { server.isLocal ? .seconds(120) : nil }
@@ -92,9 +92,9 @@ struct CompatibleBrain: Brain {
     func interrupt() async { await runner.cancel() }
 
     func body(_ asked: TurnInput) -> [String: Any] {
-        let isSmart = (isSmart || asked.isSmart) && !asked.isAside, temperature = asked.isAside ? 0 : temperature ?? (asked.isSeeing ? 0 : nil)
-        let (input, longest) = server.context.map { asked.fitting(into: $0, replying: isSmart ? 16_384 : 2_048, atLeast: isSmart ? 8_192 : 2_048) }
-            ?? (asked, isSmart ? 16_384 : 2_048)
+        let level = asked.level(chosen: level, of: server.levels), temperature = asked.isAside ? 0 : temperature ?? (asked.isSeeing ? 0 : nil), short = TurnInput.longestReply
+        let (input, longest) = server.context.map { asked.fitting(into: $0, replying: level == nil ? short : 16_384, atLeast: level == nil ? short : 8_192) }
+            ?? (asked, level == nil ? short : TurnInput.longestThinking)
         var messages: [[String: Any]] = [["role": "system", "content": input.instructions]]
         for turn in Tools.turns(input) {
             switch turn {
@@ -120,9 +120,9 @@ struct CompatibleBrain: Brain {
             "model": server.model, "messages": messages, "max_tokens": longest, "stream": true, "stream_options": ["include_usage": true],
         ]
         if let tools = input.tools { body["tools"] = Tools.compatible(tools) }
-        if !server.isLocal { body["thinking"] = ["type": isSmart ? "enabled" : "disabled"] }
-        if server.isLocal || isSmart { body["reasoning_effort"] = isSmart ? "low" : "none" }
-        if server.isLocal || !isSmart { body["temperature"] = temperature }
+        if !server.isLocal { body["thinking"] = ["type": level == nil ? "disabled" : "enabled"] }
+        if server.isLocal || level != nil { body["reasoning_effort"] = level == LocalModel.on ? "medium" : level ?? "none" }
+        if server.isLocal || level == nil { body["temperature"] = temperature }
         return body
     }
 

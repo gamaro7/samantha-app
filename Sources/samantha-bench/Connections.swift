@@ -4,16 +4,6 @@ import SamanthaBrain
 import SamanthaCore
 
 enum Connections {
-    static func claude(_ options: Options, key: String) throws -> ClaudeBrain {
-        let name = options.string("model", "haiku")
-        let models: [String: ClaudeBrain.Model] = ["haiku": .haiku, "sonnet": .sonnet, "opus": .opus]
-        guard let model = models[name] else { throw BenchError("Unknown model \(name)") }
-        guard let thinking = ClaudeBrain.Thinking(rawValue: options.string("thinking", "off")) else {
-            throw BenchError("Use --thinking off or lowEffort")
-        }
-        return ClaudeBrain(model: model, thinking: thinking, key: key)
-    }
-
     static func savedKey(_ provider: Connection.Provider) throws -> String {
         guard let settings = UserDefaults(suiteName: Samantha.identifier), let key = SavedKeys(settings: settings).key(for: Connection(provider)) else {
             throw BenchError("No key yet. Enter it in Samantha's AI settings")
@@ -31,24 +21,22 @@ enum Connections {
 
     static func server(_ options: Options) -> URL? { providers[options.string("connection", "")].map { Connection($0).server } }
 
-    static func brain(_ options: Options) throws -> (any Brain, name: String) {
-        switch options.string("connection", "") {
-        case "local":
-            let model = try localModel(options)
-            return (Connection(.local, local: model).brain(key: nil), "\(model.name) on this Mac")
-        case "claude": return (try claude(options, key: try savedKey(.claude)), "Claude \(options.string("model", "haiku"))")
-        case "fake":
+    static func brain(_ options: Options) async throws -> (any Brain, name: String) {
+        let chosen = options.string("connection", ""), thinking = options.string("thinking", "off"), level = thinking == "off" ? nil : thinking
+        if chosen == "fake" {
             let delay = options.int("delay", 600)
             return (FakeBrain(delay: .milliseconds(delay)), "fake AI, \(delay) ms")
-        default: break
         }
-        guard let provider = providers[options.string("connection", "")] else { throw BenchError("Use --connection claude, deepseek, openai, local or fake") }
-        let connection = Connection(provider, isSmart: options.string("model", "fast") == "smart")
+        var local = chosen == "local" ? try localModel(options) : nil
+        if let model = local { local?.levels = await LocalTrial.levels(of: model) }
+        guard let provider = local == nil ? providers[chosen] : .local else { throw BenchError("Use --connection claude, deepseek, openai, local or fake") }
+        let connection = Connection(provider, level: level, local: local)
+        guard connection.level == level else { throw BenchError("Use --thinking with \((["off"] + connection.levels).joined(separator: ", "))") }
         let temperature = Double(options.string("temperature", ""))
-        guard temperature == nil || provider == .deepSeek && !connection.isSmart else { throw BenchError("--temperature is only sent to DeepSeek's fast model") }
+        guard temperature == nil || provider == .deepSeek && level == nil else { throw BenchError("--temperature is only sent to DeepSeek with thinking off") }
         return (
-            connection.brain(key: try savedKey(provider), temperature: temperature),
-            "\(provider.name)\(connection.isSmart ? " Smart" : "")\(temperature.map { ", temperature \($0)" } ?? "")"
+            connection.brain(key: provider == .local ? nil : try savedKey(provider), temperature: temperature),
+            "\(local?.name ?? provider.name), thinking \(thinking)\(temperature.map { ", temperature \($0)" } ?? "")"
         )
     }
 }
@@ -130,7 +118,7 @@ struct WatchedBrain: Brain {
         private(set) var events: [CommandStream.Event] = []
         private(set) var isDone = false
         private(set) var replies: [String] = []
-        private(set) var usage = Usage()
+        private(set) var usage = Usage(), longestReply = 0
         private(set) var waits: [Double] = []
         private(set) var errors: [BrainError] = []
         private var reader = CommandStream()
@@ -142,7 +130,9 @@ struct WatchedBrain: Brain {
         }
         func add(_ event: BrainEvent) {
             switch event {
-            case .usage(let used): usage.add(used)
+            case .usage(let used):
+                usage.add(used)
+                longestReply = max(longestReply, used.output)
             case .refused(let refusal):
                 replies[replies.count - 1] += refusal.line + "\n"
                 add([.refused(refusal)])

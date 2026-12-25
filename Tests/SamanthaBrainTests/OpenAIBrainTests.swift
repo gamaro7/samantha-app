@@ -4,9 +4,9 @@ import Testing
 @testable import SamanthaBrain
 @testable import SamanthaCore
 
-private func brain(_ chunks: String..., status: Int = 200, isSmart: Bool = false) -> OpenAIBrain {
+private func brain(_ chunks: String..., status: Int = 200, level: String? = nil) -> OpenAIBrain {
     let reply = FakeServer.Reply(status: status, headers: ["retry-after": "12"], chunks: chunks)
-    return OpenAIBrain(isSmart: isSmart, events: EventStream(session: FakeServer.session(reply)), key: "test")
+    return OpenAIBrain(level: level, events: EventStream(session: FakeServer.session(reply)), key: "test")
 }
 
 private func event(_ type: String, _ fields: String = "") -> String {
@@ -79,15 +79,18 @@ private func incomplete(_ reason: String) -> String {
     }
 
     @Test func eachModelGetsItsOwnEffort() {
-        func body(isSmart: Bool = false, retry: Bool = false, isAside: Bool = false) -> [String: Any] {
-            var input = TurnInput(instructions: "fixed", text: "now", isSmart: retry)
+        func sent(level: String? = nil, retry: Bool = false, isAside: Bool = false) -> [String?] {
+            var input = TurnInput(instructions: "fixed", text: "now", needsThinking: retry)
             input.isAside = isAside
-            return brain(isSmart: isSmart).body(input)
+            let body = brain(level: level).body(input)
+            return [body["model"] as? String, (body["reasoning"] as? [String: String])?["effort"], (body["max_output_tokens"] as? Int).map(String.init)]
         }
-        func sent(_ body: [String: Any]) -> [String?] { [body["model"] as? String, (body["reasoning"] as? [String: String])?["effort"]] }
-        #expect(sent(body()) == [OpenAIBrain.fast, "none"] && sent(body(isSmart: true, isAside: true)) == [OpenAIBrain.fast, "none"])
-        #expect(sent(body(isSmart: true)) == [OpenAIBrain.smart, "low"] && sent(body(retry: true)) == [OpenAIBrain.smart, "low"])
-        #expect(body()["store"] as? Bool == false && body()["stream"] as? Bool == true && body()["temperature"] == nil)
+        let quick = [OpenAIBrain.quick, "none", "2048"], long = String(TurnInput.longestThinking)
+        #expect(sent() == quick && sent(level: "max", retry: true, isAside: true) == quick)
+        #expect(sent(level: "xhigh") == [OpenAIBrain.thinking, "xhigh", long] && sent(level: "xhigh", retry: true) == sent(level: "xhigh"))
+        #expect(sent(retry: true) == [OpenAIBrain.thinking, "low", long])
+        let body = brain().body(TurnInput(instructions: "fixed", text: "now"))
+        #expect(body["store"] as? Bool == false && body["stream"] as? Bool == true && body["temperature"] == nil)
     }
 
     @Test func theInstructionsComeFirstAndThePictureBeforeTheWords() throws {

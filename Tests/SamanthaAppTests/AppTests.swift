@@ -118,9 +118,15 @@ private let builtIn = BuiltInProfiles.folder
 
 private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(.*\)$/, with: "") }
 
+@MainActor private func aiSettings(_ connection: Connection, in store: MemorySettings = MemorySettings()) throws -> AISettings {
+    store.set(try JSONEncoder().encode(connection), forKey: "connection")
+    store.set(try connection.local.map { try JSONEncoder().encode($0) }, forKey: "local-model")
+    return AISettings(settings: store, folder: Folder().url)
+}
+
 @MainActor @Test func everySettingIsTriedByVoiceWithTheChoicesItHas() async throws {
     let store = MemorySettings(), others = ["Work in", "Write messages in", "Microphone", "Speaker"]
-    let model = AppModel(try ProfileStore(builtIn: builtIn), Preferences(store))
+    let model = AppModel(try ProfileStore(builtIn: builtIn), Preferences(store), ai: try aiSettings(Connection(.deepSeek)))
     func line(_ pane: String, _ label: String, _ options: [String]) -> String {
         "\(pane), \(label): " + (others.contains(label) ? options.prefix(1).map(withoutTheMacs) : options).map { $0.filter { $0.isLetter || $0.isNumber } }.joined(separator: ", ")
     }
@@ -131,13 +137,13 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
 
 @MainActor @Test func thePretendMacGreysOutWhatHerSettingsDo() async throws {
     let store = MemorySettings(), preferences = Preferences(store), others = ["Face to Face", "Menu bar only", "Cover"]
-    let model = AppModel(try ProfileStore(builtIn: builtIn), preferences)
+    let model = AppModel(try ProfileStore(builtIn: builtIn), preferences, ai: try aiSettings(Connection(.deepSeek)))
     for isOn in [true, false] {
         (preferences.values.hasFace, preferences.values.isMenuBarOnly, preferences.values.hasCover) = (isOn, isOn, isOn)
         var own = SimulatedMac.World().own
         for other in others { own.values[other] = isOn ? "On" : "Off" }
         func held(_ settings: [OwnSetting]) -> [String] { settings.compactMap { setting in setting.until.map { "\(setting.label) until \($0)" } } }
-        let real = held(await model.settingRows().compactMap(\.told)).filter { !$0.hasPrefix("Fast or smart") }
+        let real = held(await model.settingRows().compactMap(\.told))
         #expect(held(own.settings) == real && !real.isEmpty)
     }
 }
@@ -188,6 +194,52 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
     #expect(model.edit("Jarvis", ["Name": ""]) == "Choose a name that isn’t an everyday word.")
     #expect(model.edit("Nobody", ["Name": "Amy"]) == "This character is gone.")
     #expect(model.profiles.first { $0.name == "Jarvis" } == after)
+}
+
+@MainActor @Test func thinkingOffersTheLevelsOfTheAIInUse() async throws {
+    let store = MemorySettings()
+    func row(_ connection: Connection?) -> [String] {
+        let row = PhoneSetting.thinking(connection)
+        return [row.value, row.options?.joined(separator: ", ") ?? "", row.until ?? "ready"]
+    }
+    #expect(row(nil) == ["Off", "Off", "an AI is connected"])
+    #expect(row(Connection(.claude, level: "xhigh")) == ["Extra high", "Off, Low, Medium, High, Extra high, Max", "ready"])
+    #expect(row(Connection(.deepSeek, level: "medium")) == ["Off", "Off, Low, High, Max", "ready"])
+    func local(_ levels: [String]?) -> Connection { Connection(.local, level: levels?.last, local: LocalModel(name: "seeing:9b", levels: levels)) }
+    #expect(row(local(["on"])) == ["On", "Off, On", "ready"] && row(local(["low", "ultra"])) == ["Ultra", "Off, Low, Ultra", "ready"])
+    #expect(row(local([])) == ["Off", "Off", "the AI in use can think"] && row(local(nil)) == row(local([])))
+    #expect(PhoneSetting.thinking(local([])).note == "The AI in use can’t think" && PhoneSetting.thinking(local(["on"])).note == PhoneSetting.thinking(nil).note)
+
+    let ai = try aiSettings(Connection(.deepSeek), in: store), model = AppModel(try ProfileStore(builtIn: builtIn), Preferences(MemorySettings()), ai: ai)
+    let thinking = try #require(await model.settingRows().first { $0.shown.label == "Thinking" })
+    #expect(await thinking.set?("Max") == nil && ai.connection?.level == "max")
+    #expect(AISettings(settings: store, folder: Folder().url).connection?.level == "max")
+    ai.use(.claude)
+    #expect(ai.connection?.level == "max", "Claude has it too")
+    ai.setThinking("medium")
+    ai.use(.deepSeek)
+    #expect(ai.connection?.level == nil)
+    ai.use(.claude)
+    #expect(ai.connection?.level == nil, "A level the last AI didn't have isn't brought back")
+}
+
+@MainActor @Test func aModelSavedByAnOlderVersionIsAskedOnceHowItCanThink() async throws {
+    let store = MemorySettings(), saved = #"{"server":"http://localhost:11434/v1","name":"seeing:9b","context":32768}"#
+    store.set(Data(#"{"provider":"local","isSmart":true,"local":\#(saved)}"#.utf8), forKey: "connection")
+    store.set(Data(saved.utf8), forKey: "local-model")
+    let ai = AISettings(settings: store, folder: Folder().url), asked = Mutex(0)
+    func ask(_ answer: [String]?) async {
+        await ai.findLevels { _ in
+            asked.withLock { $0 += 1 }
+            return answer
+        }
+    }
+    await ask(nil)
+    #expect(ai.connection?.level == nil && ai.local?.levels == nil, "Its server doesn't answer yet")
+    for _ in 0..<2 { await ask(["low", "high"]) }
+    #expect(asked.withLock { $0 } == 2 && ai.connection?.level == "low")
+    let again = AISettings(settings: store, folder: Folder().url)
+    #expect(again.connection == ai.connection && again.local?.levels == ["low", "high"])
 }
 
 @MainActor @Test func aModelSavedWithoutItsContextIsConnectedAgain() throws {

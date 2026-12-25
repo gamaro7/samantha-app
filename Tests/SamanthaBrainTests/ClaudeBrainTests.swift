@@ -9,8 +9,8 @@ let actingInput = TurnInput(
     text: "Screen\ny\n\nResults\npress #3: done\n\nUser said\n\"go\"", screenshot: .init(jpeg: Data([1, 2, 3])), tools: .mac)
 let badPress = CommandParser.Refusal(line: "press {}", reason: "press needs control: The control's number, from Screen or find")
 
-private func brain(_ reply: FakeServer.Reply, model: ClaudeBrain.Model = .haiku, _ thinking: ClaudeBrain.Thinking = .off) -> ClaudeBrain {
-    ClaudeBrain(model: model, thinking: thinking, events: EventStream(session: FakeServer.session(reply)), key: "test")
+private func brain(_ reply: FakeServer.Reply = .init(), level: String? = nil) -> ClaudeBrain {
+    ClaudeBrain(level: level, events: EventStream(session: FakeServer.session(reply)), key: "test")
 }
 
 private func event(_ json: String) -> String { "event: x\ndata: \(json)\n\n" }
@@ -76,17 +76,7 @@ private let end = event(#"{"type":"message_stop"}"#)
         let input = TurnInput(
             instructions: "fixed", history: [.init(.user, "a"), .init(.assistant, "b")], text: "now",
             screenshot: .init(jpeg: Data([1, 2, 3])))
-        func body(_ model: ClaudeBrain.Model, _ thinking: ClaudeBrain.Thinking) -> [String: Any] {
-            brain(.init(), model: model, thinking).body(input)
-        }
-        func thinking(_ body: [String: Any]) -> String? { (body["thinking"] as? [String: String])?["type"] }
-        #expect(thinking(body(.haiku, .off)) == "disabled")
-        #expect(thinking(body(.sonnet, .off)) == "between_tools")
-        #expect(thinking(body(.opus, .off)) == nil)
-        #expect(thinking(body(.haiku, .lowEffort)) == nil)
-        #expect(body(.sonnet, .off)["fallbacks"] as? String == "default" && body(.opus, .off)["fallbacks"] as? String == "default")
-
-        let haiku = body(.haiku, .off)
+        let haiku = brain().body(input)
         for field in ["temperature", "top_p", "top_k", "fallbacks"] { #expect(haiku[field] == nil) }
         let system = try #require(haiku["system"] as? [[String: Any]])
         #expect(system.first?["text"] as? String == "fixed")
@@ -96,6 +86,23 @@ private let end = event(#"{"type":"message_stop"}"#)
         let content = try #require(messages.last?["content"] as? [[String: Any]])
         #expect(content.map { $0["type"] as? String } == ["image", "text"])
         #expect(haiku["tools"] == nil)
+    }
+
+    @Test func eachModelGetsItsOwnThinking() {
+        func sent(level: String? = nil, retry: Bool = false, isAside: Bool = false) -> [String?] {
+            var input = TurnInput(instructions: "fixed", text: "now", needsThinking: retry)
+            input.isAside = isAside
+            let body = brain(level: level).body(input)
+            return [
+                body["model"] as? String, (body["thinking"] as? [String: String])?["type"], (body["output_config"] as? [String: String])?["effort"],
+                (body["max_tokens"] as? Int).map(String.init), body["fallbacks"] as? String,
+            ]
+        }
+        let quick = [ClaudeBrain.haiku, "disabled", "low", "2048", nil], long = String(TurnInput.longestThinking)
+        #expect(sent() == quick && sent(level: "max", retry: true, isAside: true) == quick)
+        #expect(sent(level: "high") == [ClaudeBrain.sonnet, "adaptive", "high", long, "default"])
+        #expect(sent(retry: true) == [ClaudeBrain.sonnet, "adaptive", "low", long, "default"])
+        #expect(sent(level: "high", retry: true) == [ClaudeBrain.opus, "adaptive", "high", long, "default"])
     }
 
     @Test func requestsThatActCarryTheToolsAndThePastCalls() throws {

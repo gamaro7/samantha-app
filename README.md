@@ -372,14 +372,14 @@ Choose **New character** or **Edit** in Settings, **Characters**:
 
 ## AI
 
-| AI | Fast | Smart | Get a key |
-|---|---|---|---|
-| On this Mac | The model you choose | The same model, thinking | No key. [ollama.com](https://ollama.com/download) |
-| Claude | Claude Haiku 5.5 | Claude Sonnet 5.5 | [platform.claude.com](https://platform.claude.com/settings/keys) |
-| DeepSeek | DeepSeek Flash | DeepSeek Flash, thinking | [platform.deepseek.com](https://platform.deepseek.com/api_keys) |
-| OpenAI | GPT-6 Luna | GPT-6.1 Terra | [platform.openai.com](https://platform.openai.com/api-keys) |
+| AI | Thinking off | Thinking on | Levels | Get a key |
+|---|---|---|---|---|
+| On this Mac | The model you choose | The same model | The ones it has | No key. [ollama.com](https://ollama.com/download) |
+| Claude | Claude Haiku 5.5 | Claude Sonnet 5.5 | Low, Medium, High, Extra high, Max | [platform.claude.com](https://platform.claude.com/settings/keys) |
+| DeepSeek | DeepSeek Flash | DeepSeek Flash | Low, High, Max | [platform.deepseek.com](https://platform.deepseek.com/api_keys) |
+| OpenAI | GPT-6 Luna | GPT-6.1 Terra | Low, Medium, High, Extra high, Max | [platform.openai.com](https://platform.openai.com/api-keys) |
 
-Fast suits most requests. After two failed steps in a task, she uses Smart for the rest of it. You can choose Smart for everything in Settings, **AI**; Claude then moves up to Claude Opus 5.5 after two failed steps.
+Thinking off is fastest and suits most requests. After two failed steps in a task, she turns it on for the rest of it, if the AI can think. You can choose a level for everything in Settings, **AI**; Claude then moves up to Claude Opus 5.5 after two failed steps.
 
 **A model on your Mac**
 
@@ -534,7 +534,7 @@ The first choice listed is the one she starts with.
 | | **Microphone** | **Same as the Mac**, or one you connected. When yours is gone she says so and hears nothing until it's back. **Use the Mac's** helps out until then |
 | | **Speaker** | **Same as the Mac**, or one you connected. When yours is gone she answers in words |
 | **AI** | **Set up**, **Add key** and **Use** | Connects a model on your Mac, Claude, DeepSeek or OpenAI, as in [AI](#ai) |
-| | **Fast or smart** | Fast or Smart. She moves to Smart by herself after two failed steps |
+| | **Thinking** | Off, or a level the AI in use has, like Low, High or Max. She turns it on by herself after two failed steps |
 | | **Used today** | The tokens she used today |
 | | **Daily limit** | Off, 100,000, 250,000, 500,000, 1,000,000 or 2,500,000 tokens |
 | **Control** | **Ask before** | Risky actions or Every action |

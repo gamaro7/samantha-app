@@ -42,7 +42,7 @@ public actor SimulatedMac: Hands {
                 Control("Speaker", "Same as the Mac", among: ["Same as the Mac", "AirPods Pro", "Living Room"], "Use the Living Room as your speaker from now on", "Living Room"),
             ]),
             (.ai, [
-                Control("Fast or smart", "Fast", among: ["Fast", "Smart"], "Use smart instead of fast from now on", "Smart"),
+                Control("Thinking", "Off", among: ["Off", "Low", "High", "Max"], "Set your thinking to high from now on", "High"),
                 Control("Daily limit", "Off", among: ["Off", "100,000 tokens", "250,000 tokens", "500,000 tokens", "1,000,000 tokens", "2,500,000 tokens"], "Set a daily limit of half a million tokens", "500,000 tokens"),
             ]),
             (.control, [

@@ -64,7 +64,7 @@ enum LongJobBench {
     static func run(_ options: Options) async throws {
         await ConnectionSpeed.show(options)
         let isStandIn = options.string("connection", "") == "fake"
-        let connected = isStandIn ? nil : Optional(try Connections.brain(options))
+        let connected = isStandIn ? nil : Optional(try await Connections.brain(options))
         let profiles = try Stage.store().profiles
         guard let samantha = profiles.first(where: { $0.id == "samantha" }) else { throw BenchError("The Samantha profile is missing") }
         let wanted = options.string("cases", "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }

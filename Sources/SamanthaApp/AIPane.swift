@@ -15,10 +15,11 @@ struct AIPane: View {
                 Note("Keys stay on this Mac, with Samantha’s settings. What you say goes to the AI in use as text, and the screen when a request needs it.")
             }
             Section {
-                Picker(selection: Binding { ai.connection?.isSmart ?? false } set: { ai.setSmart($0) }) {
-                    ForEach(PhoneSetting.thinking, id: \.0) { Text($0.1).tag($0.0) }
-                } label: { rowTitle(.fastOrSmart(ai.connection)) }
-                .disabled(ai.connection == nil)
+                let thinking = PhoneSetting.thinking(ai.connection)
+                Picker(selection: Binding { ai.connection?.level } set: { ai.setThinking($0) }) {
+                    ForEach(PhoneSetting.levels(of: ai.connection), id: \.0) { Text($0.1).tag($0.0) }
+                } label: { rowTitle(thinking) }
+                .disabled(thinking.isDisabled)
                 let used = PhoneSetting.usedToday(spent.tokens)
                 LabeledContent(used.label) { Text(used.value) }
                 Picker(selection: Binding { spent.limit ?? 0 } set: { spent.limit = $0 == 0 ? nil : $0 }) {

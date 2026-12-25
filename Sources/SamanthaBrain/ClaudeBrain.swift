@@ -1,50 +1,28 @@
 import Foundation
 
-public struct ClaudeBrain: Brain {
-    public enum Model: String, Sendable {
-        case haiku = "claude-haiku-5-5"
-        case sonnet = "claude-sonnet-5-5"
-        case opus = "claude-opus-5-5"
-
-        var smarter: Model { self == .haiku ? .sonnet : .opus }
-    }
-
-    public enum Thinking: String, Sendable {
-        case off
-        case lowEffort
-    }
-
+struct ClaudeBrain: Brain {
+    static let haiku = "claude-haiku-5-5", sonnet = "claude-sonnet-5-5", opus = "claude-opus-5-5"
+    static let levels = ["low", "medium", "high", "xhigh", "max"]
     static let endpoint = URL(string: "https://api.anthropic.com/v1/messages")!
     private static let version = "2026-10-21"
     private static let fallbackBeta = "server-side-fallback-2026-07-01"
-    static let maxReplyTokens = 2_048
-    public let pictureEdge = 1_920
+    let pictureEdge = 1_920
 
-    private let key: String?
-    private let model: Model
-    private let thinking: Thinking
+    private let level: String?
     private let events: EventStream
+    private let key: String?
     private let runner = TurnRunner()
 
-    public init(model: Model = .haiku, thinking: Thinking = .off, key: String?) {
-        self.init(model: model, thinking: thinking, events: EventStream(), key: key)
-    }
+    init(level: String? = nil, events: EventStream = EventStream(), key: String?) { (self.level, self.events, self.key) = (level, events, key) }
 
-    init(model: Model, thinking: Thinking, events: EventStream, key: String?) {
-        self.model = model
-        self.thinking = thinking
-        self.events = events
-        self.key = key
-    }
-
-    public func prepare(instructions: String, tools: Toolset?) async throws {
+    func prepare(instructions: String, tools: Toolset?) async throws {
         var body = self.body(TurnInput(instructions: instructions, text: "Ready?", tools: tools))
         body["max_tokens"] = 0
         body["stream"] = nil
         try await events.check(request(body), failure: Self.failure)
     }
 
-    public func turn(_ input: TurnInput) -> AsyncThrowingStream<BrainEvent, Error> {
+    func turn(_ input: TurnInput) -> AsyncThrowingStream<BrainEvent, Error> {
         runner.stream(isAside: input.isAside) { continuation in
             var usage = Usage(), reply = Tools.Reply(usesTools: input.tools != nil), calls: [Int: Tools.Call] = [:]
             defer { continuation.yield(reply.pause()) }
@@ -95,7 +73,7 @@ public struct ClaudeBrain: Brain {
         }
     }
 
-    public func interrupt() async { await runner.cancel() }
+    func interrupt() async { await runner.cancel() }
 
     func body(_ input: TurnInput) -> [String: Any] {
         var messages: [[String: Any]] = []
@@ -118,22 +96,18 @@ public struct ClaudeBrain: Brain {
             }
         }
 
-        let model = input.isSmart ? model.smarter : model
+        let level = input.level(chosen: level, of: Self.levels), isMovedUp = self.level != nil && input.needsThinking
         var body: [String: Any] = [
-            "model": model.rawValue,
-            "max_tokens": Self.maxReplyTokens,
+            "model": level == nil ? Self.haiku : isMovedUp ? Self.opus : Self.sonnet,
+            "max_tokens": level == nil ? TurnInput.longestReply : TurnInput.longestThinking,
+            "thinking": ["type": level == nil ? "disabled" : "adaptive"],
+            "output_config": ["effort": level ?? "low"],
             "stream": true,
             "system": [["type": "text", "text": input.instructions, "cache_control": ["type": "ephemeral"]] as [String: Any]],
             "messages": messages,
         ]
         if let tools = input.tools { body["tools"] = Tools.anthropic(tools) }
-        switch (thinking, model) {
-        case (.off, .haiku): body["thinking"] = ["type": "disabled"]
-        case (.off, .sonnet): body["thinking"] = ["type": "between_tools"]
-        case (.off, .opus), (.lowEffort, _): break
-        }
-        body["output_config"] = ["effort": "low"]
-        if model != .haiku { body["fallbacks"] = "default" }
+        if level != nil { body["fallbacks"] = "default" }
         return body
     }
 

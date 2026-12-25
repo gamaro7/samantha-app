@@ -58,7 +58,7 @@ enum MediaBench {
     ] + ["Safari", "Google Chrome", "Brave Browser", "Firefox"].map { Job("browser", $0, "Search YouTube for learn Spanish and play the second video", inOneTab("youtube.com/watch"), best: 2) }
 
     static func run(_ options: Options) async throws {
-        let (brain, name) = try Connections.brain(options)
+        let (brain, name) = try await Connections.brain(options)
         let picked = options.string("only", "").split(separator: ",").compactMap { Int($0) }
         let chosen = jobs.enumerated().filter { picked.isEmpty || picked.contains($0.offset + 1) }
         let (profiles, samantha) = try EndToEnd.readyToSee(jobs.map(\.request))

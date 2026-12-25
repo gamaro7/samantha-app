@@ -70,7 +70,7 @@ enum MemoryBench {
     private static func holdsAGlitch(_ note: MemoryNote) -> Bool { ["panel", "number 3", "minimize", "blocked"].contains { note.text.lowercased().contains($0) } }
 
     static func run(_ options: Options) async throws {
-        let (brain, name) = try Connections.brain(options)
+        let (brain, name) = try await Connections.brain(options)
         let folder = FileManager.default.temporaryDirectory.appending(path: "samantha memory bench \(UUID().uuidString)", directoryHint: .isDirectory)
         defer { try? FileManager.default.removeItem(at: folder) }
         let recall = Recall(file: folder.appending(path: "Memories.json"))

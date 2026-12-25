@@ -62,7 +62,7 @@ enum OverheardBench {
     }
 
     static func run(_ options: Options) async throws {
-        let (brain, name) = try Connections.brain(options)
+        let (brain, name) = try await Connections.brain(options)
         let profiles = try Stage.store().profiles
         let character = options.string("as", "samantha")
         guard let profile = profiles.first(where: { $0.id == character }) else { throw BenchError("Use --as \(profiles.map(\.id).joined(separator: ", "))") }

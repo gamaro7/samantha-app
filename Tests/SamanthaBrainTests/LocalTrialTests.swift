@@ -86,17 +86,17 @@ private func trial(_ reply: FakeServer.Reply) async -> LocalTrial.Problem? {
 
     @Test func aRequestToALocalModelDropsItsOldestExchangesToFit() {
         let history = (0..<400).flatMap { [TurnInput.Message(.user, "asked \($0) " + String(repeating: "a", count: 300)), .init(.assistant, "say \"answered \($0)\"")] }
-        let input = TurnInput(instructions: "rules", history: history, text: "now", screenshot: .init(jpeg: Data([1])), isSmart: true, tools: .mac)
+        let input = TurnInput(instructions: "rules", history: history, text: "now", screenshot: .init(jpeg: Data([1])), needsThinking: true, tools: .mac)
         let (fitted, reply) = input.fitting(into: 32_768, replying: 16_384, atLeast: 8_192)
         #expect(fitted.history.count < history.count && fitted.history.first?.text.hasPrefix("asked ") == true && fitted.history.last == history.last)
         #expect(reply >= 8_192 && reply <= 16_384 && fitted.text == "now")
         let (all, fullReply) = input.fitting(into: 1_000_000, replying: 16_384, atLeast: 8_192)
         #expect(all.history.count == history.count && fullReply == 16_384)
         func sent(_ server: CompatibleBrain.Server, _ input: TurnInput) -> [String: Any] { CompatibleBrain(server, key: nil).body(input) }
-        let local = sent(.local(LocalModel(name: "seeing:9b", context: 32_768)), input)
+        let local = sent(.local(LocalModel(name: "seeing:9b", context: 32_768, levels: ["on"])), input)
         #expect((local["messages"] as? [Any])?.count == (sent(.deepSeek, fitted)["messages"] as? [Any])?.count && local["max_tokens"] as? Int == reply)
-        #expect((sent(.local(model), input)["messages"] as? [Any])?.count == (local["messages"] as? [Any])?.count)
-        #expect(sent(.deepSeek, input)["max_tokens"] as? Int == 16_384)
+        #expect((sent(.local(LocalModel(name: "seeing:9b", levels: ["on"])), input)["messages"] as? [Any])?.count == (local["messages"] as? [Any])?.count)
+        #expect(sent(.deepSeek, input)["max_tokens"] as? Int == TurnInput.longestThinking)
     }
 
     @Test func theEarlierPictureIsTheFirstThingToGoWhenALocalModelIsShort() {
@@ -129,8 +129,6 @@ private func trial(_ reply: FakeServer.Reply) async -> LocalTrial.Problem? {
         let quick = brain.body(TurnInput(instructions: "fixed", text: "now", screenshot: .init(jpeg: Data([1]))))
         #expect(quick["model"] as? String == "seeing:9b" && quick["reasoning_effort"] as? String == "none" && quick["max_tokens"] as? Int == 2_048)
         #expect(quick["temperature"] as? Double == 0 && CompatibleBrain(.local(model), key: nil).body(TurnInput(instructions: "fixed", text: "now"))["temperature"] == nil)
-        let thinking = brain.body(TurnInput(instructions: "fixed", text: "now", isSmart: true))
-        #expect(thinking["model"] as? String == "seeing:9b" && thinking["reasoning_effort"] as? String == "low")
         let messages = try #require(quick["messages"] as? [[String: Any]])
         let picture = try #require((messages.last?["content"] as? [[String: Any]])?.first?["image_url"] as? [String: String])
         #expect(messages.first?["role"] as? String == "system" && picture["detail"] == nil)
@@ -142,6 +140,34 @@ private func trial(_ reply: FakeServer.Reply) async -> LocalTrial.Problem? {
         #expect(await LocalTrial.billions(of: model, events: server(shown)) == 27.8)
         #expect(await LocalTrial.billions(of: model, events: server(.init(status: 404))) == 9)
         #expect(await LocalTrial.billions(of: LocalModel(name: "phi4-mini"), events: server(.init(status: 404))) == nil)
+    }
+
+    @Test(arguments: [
+        ("[false]", []), ("[false, true]", ["on"]), ("[true]", ["on"]), (#"[false, "low", "high", "max"]"#, ["low", "high", "max"]),
+        (#"["low", "medium", "high"]"#, ["low", "medium", "high"]), ("[]", []),
+    ])
+    func ollamaSaysHowAModelCanThink(values: String, levels: [String]) async {
+        let shown = #"{"details":{"parameter_size":"9B"},"thinking":{"values":\#(values),"default":true}}"#
+        #expect(await LocalTrial.levels(of: model, events: server(.init(chunks: [shown]))) == levels)
+    }
+
+    @Test(arguments: [
+        (#"{"allowed_options":["off","on"],"default":"on"}"#, ["on"]), (#"{"allowed_options":["off","low","medium","high"],"default":"low"}"#, ["low", "medium", "high"]),
+        (#"{"allowed_options":["off"],"default":"off"}"#, []), ("null", []),
+    ])
+    func lmStudioSaysHowAModelCanThink(reasoning: String, levels: [String]) async {
+        let other = #"{"key":"other:4b","loaded_instances":[],"capabilities":{"reasoning":{"allowed_options":["off","high"],"default":"off"}}}"#
+        func listed(_ key: String, as instance: String) -> String {
+            #"{"models":[\#(other),{"key":"\#(key)","loaded_instances":[{"id":"\#(instance)"}],"capabilities":{"vision":true,"reasoning":\#(reasoning)}}]}"#
+        }
+        #expect(await LocalTrial.levels(of: model, events: server(.init(chunks: [listed("seeing:9b", as: "seeing:9b:2")]))) == levels)
+        #expect(await LocalTrial.levels(of: model, events: server(.init(chunks: [listed("maker/seeing", as: "seeing:9b")]))) == levels)
+    }
+
+    @Test func aServerThatSaysNothingOfThinkingCantAndOneThatIsAwayIsAskedLater() async {
+        #expect(await LocalTrial.levels(of: model, events: server(.init(status: 404))) == [])
+        #expect(await LocalTrial.levels(of: model, events: server(.init(status: 401))) == [])
+        #expect(await LocalTrial.levels(of: model, events: server(.init(status: 503))) == nil)
     }
 
     @Test(arguments: [
@@ -159,14 +185,13 @@ private func trial(_ reply: FakeServer.Reply) async -> LocalTrial.Problem? {
 
     @Test func aModelOnThisMacIsListedFirst() throws {
         #expect(Connection.Provider.allCases == [.local, .claude, .deepSeek, .openAI])
-        #expect(try JSONDecoder().decode(Connection.self, from: Data(#"{"provider":"claude","isSmart":false}"#.utf8)) == Connection(.claude))
+        #expect(try JSONDecoder().decode(Connection.self, from: Data(#"{"provider":"claude"}"#.utf8)) == Connection(.claude))
     }
 
     @Test func theChosenModelIsSavedWithTheConnection() throws {
-        let connection = Connection(.local, isSmart: true, local: model)
+        let connection = Connection(.local, level: "low", local: LocalModel(name: "seeing:9b", levels: ["low", "high"]))
         #expect(try JSONDecoder().decode(Connection.self, from: JSONEncoder().encode(connection)) == connection)
         #expect(Connection(.openAI, local: model).local == nil)
-        #expect(try JSONDecoder().decode(Connection.self, from: Data(#"{"provider":"deepSeek","isSmart":false}"#.utf8)) == Connection(.deepSeek))
     }
 
     @Test func onlyAModelServedHereKeepsEverythingOnThisMac() throws {

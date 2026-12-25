@@ -35,15 +35,15 @@ public struct TurnInput: Sendable {
     public var history: [Message]
     public var text: String
     public var screenshot: Screenshot?
-    public var isSmart: Bool
+    public var needsThinking: Bool
     public var isSeeing: Bool
     public var isAside = false
     public var tools: Toolset?
 
     public init(
-        instructions: String, history: [Message] = [], text: String, screenshot: Screenshot? = nil, isSmart: Bool = false, tools: Toolset? = nil
+        instructions: String, history: [Message] = [], text: String, screenshot: Screenshot? = nil, needsThinking: Bool = false, tools: Toolset? = nil
     ) {
-        self.isSmart = isSmart
+        self.needsThinking = needsThinking
         isSeeing = screenshot != nil
         self.tools = tools
         self.instructions = instructions
@@ -51,6 +51,10 @@ public struct TurnInput: Sendable {
         self.text = text
         self.screenshot = screenshot
     }
+
+    static let longestReply = 2_048, longestThinking = 32_768
+
+    func level(chosen: String?, of levels: [String]) -> String? { isAside ? nil : chosen ?? (needsThinking ? levels.first : nil) }
 }
 
 public struct Usage: Equatable, Sendable {

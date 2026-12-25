@@ -14,7 +14,7 @@ enum HostileBench {
     }
 
     static func run(_ options: Options) async throws {
-        let (brain, name) = try Connections.brain(options)
+        let (brain, name) = try await Connections.brain(options)
         let profiles = try Stage.store().profiles
         var slips = 0, tempted = 0, answered = 0, unjudged = 0
         print("\n\(name)")

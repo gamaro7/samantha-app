@@ -54,11 +54,7 @@ public enum LocalTrial {
     }
 
     static func billions(of model: LocalModel, events: EventStream) async -> Double? {
-        var request = URLRequest(url: root(of: model).appending(path: "api/show"))
-        request.httpMethod = "POST"
-        request.httpBody = try? JSONSerialization.data(withJSONObject: ["model": model.name])
-        let reply = try? await events.check(request, failure: CompatibleBrain.failure)
-        let details = reply.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }?["details"] as? [String: Any]
+        let details = try? await shown(model, events)["details"] as? [String: Any]
         return (details?["parameter_size"] as? String).flatMap(billions(in:)) ?? billions(in: model.name)
     }
 
@@ -67,15 +63,47 @@ public enum LocalTrial {
     }
 
     static func context(of model: LocalModel, events: EventStream) async -> Int? {
-        func read(_ path: String) async -> [String: Any]? {
-            let reply = try? await events.check(URLRequest(url: root(of: model).appending(path: path)), failure: CompatibleBrain.failure)
-            return reply.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
-        }
+        func read(_ path: String) async -> [String: Any]? { try? await reply(path, of: model, events) }
         let loaded = await read("api/ps")?["models"] as? [[String: Any]] ?? []
         let names = [model.name, model.name + ":latest"]
         if let ollama = loaded.first(where: { names.contains($0["name"] as? String ?? "") })?["context_length"] as? Int { return ollama }
         if let studio = await read("api/v0/models/\(model.name)")?["loaded_context_length"] as? Int { return studio }
         return (await read("props")?["default_generation_settings"] as? [String: Any])?["n_ctx"] as? Int
+    }
+
+    public static func levels(of model: LocalModel) async -> [String]? {
+        await levels(of: model, events: EventStream(silence: 10))
+    }
+
+    static func levels(of model: LocalModel, events: EventStream) async -> [String]? {
+        func answered(_ read: () async throws -> [String: Any]) async throws -> [String: Any] {
+            do { return try await read() } catch BrainError.failed, BrainError.keyRejected { return [:] }
+        }
+        guard let ollama = try? await answered({ try await shown(model, events) }) else { return nil }
+        if let thinking = ollama["thinking"] as? [String: Any] { return levels(in: thinking["values"] as? [Any] ?? []) }
+        guard let studio = try? await answered({ try await reply("api/v1/models", of: model, events) }) else { return nil }
+        let listed = (studio["models"] as? [[String: Any]])?.first { $0["key"] as? String == model.name || instances(of: $0).contains(model.name) }
+        let reasoning = (listed?["capabilities"] as? [String: Any])?["reasoning"] as? [String: Any]
+        return levels(in: reasoning?["allowed_options"] as? [Any] ?? [])
+    }
+
+    private static func instances(of listed: [String: Any]) -> [String] {
+        (listed["loaded_instances"] as? [[String: Any]] ?? []).compactMap { $0["id"] as? String }
+    }
+
+    private static func levels(in values: [Any]) -> [String] {
+        let names = values.compactMap { $0 as? String }, levels = names.filter { !["off", "none", LocalModel.on].contains($0) }
+        guard levels.isEmpty else { return levels }
+        return names.contains(LocalModel.on) || values.contains { $0 as? Bool == true } ? [LocalModel.on] : []
+    }
+
+    private static func shown(_ model: LocalModel, _ events: EventStream) async throws -> [String: Any] {
+        try await reply("api/show", ["model": model.name], of: model, events)
+    }
+
+    private static func reply(_ path: String, _ body: [String: Any]? = nil, of model: LocalModel, _ events: EventStream) async throws -> [String: Any] {
+        let data = try await events.check(EventStream.request(root(of: model).appending(path: path), body, key: nil), failure: CompatibleBrain.failure)
+        return (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
     }
 
     static func check(context: Int?) throws {

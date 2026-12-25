@@ -249,7 +249,7 @@ enum FormBench {
         let chosen = jobs.enumerated().filter { picked.isEmpty || picked.contains($0.offset + 1) }
         guard !chosen.isEmpty else { throw BenchError("No job matches --only") }
         let (profiles, samantha) = try EndToEnd.readyToSee(jobs.flatMap(\.turns))
-        let (brain, name) = try Connections.brain(options)
+        let (brain, name) = try await Connections.brain(options)
         let times = options.int("times", 3), hands = Computer(isAssistant: { _ in false }), isShown = options.string("show", "") == "all"
         var rules = ControlRules()
         rules.onlyApp = "FixtureApp"

@@ -41,7 +41,7 @@ private struct ShortBrain: Brain {
         let input = try #require(await brain.asked.inputs.first)
         #expect(await brain.asked.inputs.count == 1)
         #expect((input.instructions, input.text) == ("Answer yes or no.", "Go ahead, please"))
-        #expect(input.isAside && input.history.isEmpty && input.tools == nil && !input.isSmart)
+        #expect(input.isAside && input.history.isEmpty && input.tools == nil && !input.needsThinking)
     }
 
     @Test(arguments: [

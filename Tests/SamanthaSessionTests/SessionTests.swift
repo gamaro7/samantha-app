@@ -3141,7 +3141,7 @@ private struct Stage {
         await stage.hear("Hey Samantha, make a new note")
         let failing = "That keeps failing. It's gone. Shall I go on?"
         await stage.until("she asks") { await stage.mouth.sentences == [failing] }
-        #expect(await stage.script.asked.map(\.isSmart) == [false, false, true], "After two failures the stronger model takes over")
+        #expect(await stage.script.asked.map(\.needsThinking) == [false, false, true], "After two failures she thinks")
         await stage.session.voice(.began(failing))
         await stage.state(.speaking)
         await stage.hear("Yes.")

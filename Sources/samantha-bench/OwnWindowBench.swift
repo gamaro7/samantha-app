@@ -53,7 +53,7 @@ enum OwnWindowBench {
         if failed > 0 || left > 0 { exit(1) }
     }
 
-    private static let left: Set = ["Open at login", "Remote", "Cover", "Cover shows", "Fast or smart"], always = "Finder"
+    private static let left: Set = ["Open at login", "Remote", "Cover", "Cover shows", "Thinking"], always = "Finder"
 
     private static func failedSettings() async throws -> Int {
         let kept = ["preferences", "dailyLimit"], defaults = UserDefaults.standard, before = kept.map(defaults.object(forKey:))

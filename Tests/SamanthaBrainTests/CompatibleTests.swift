@@ -6,8 +6,8 @@ import Testing
 
 private typealias Server = CompatibleBrain.Server
 
-private func brain(_ reply: FakeServer.Reply = .init(), _ server: Server = .deepSeek, isSmart: Bool = false, temperature: Double? = nil) -> CompatibleBrain {
-    CompatibleBrain(server, isSmart: isSmart, events: EventStream(session: FakeServer.session(reply)), key: "test", temperature: temperature)
+private func brain(_ reply: FakeServer.Reply = .init(), _ server: Server = .deepSeek, level: String? = nil, temperature: Double? = nil) -> CompatibleBrain {
+    CompatibleBrain(server, level: level, events: EventStream(session: FakeServer.session(reply)), key: "test", temperature: temperature)
 }
 
 func chunk(_ delta: String, _ ending: String = "null", usage: String = "null") -> String {
@@ -91,18 +91,18 @@ private let done = "data: [DONE]\n\n"
     }
 
     @Test func eachServerGetsItsOwnWords() throws {
-        func body(_ server: Server, isSmart: Bool = false, retry: Bool = false) -> [String: Any] {
-            brain(.init(), server, isSmart: isSmart).body(TurnInput(instructions: "fixed", text: "now", isSmart: retry))
+        func sent(_ server: Server, level: String? = nil, retry: Bool = false) -> [String?] {
+            let body = brain(.init(), server, level: level).body(TurnInput(instructions: "fixed", text: "now", needsThinking: retry))
+            return [(body["thinking"] as? [String: String])?["type"], body["reasoning_effort"] as? String, (body["max_tokens"] as? Int).map(String.init)]
         }
-        func thinking(_ body: [String: Any]) -> String? { (body["thinking"] as? [String: String])?["type"] }
+        let long = String(TurnInput.longestThinking)
+        #expect(sent(.deepSeek) == ["disabled", nil, "2048"] && sent(.deepSeek, retry: true) == ["enabled", "low", long])
+        #expect(sent(.deepSeek, level: "max") == ["enabled", "max", long] && sent(.deepSeek, level: "max", retry: true) == ["enabled", "max", long])
 
-        #expect(thinking(body(.deepSeek)) == "disabled" && thinking(body(.deepSeek, retry: true)) == "enabled")
-        #expect(thinking(body(.deepSeek, isSmart: true)) == "enabled" && body(.deepSeek, isSmart: true)["max_tokens"] as? Int == 16_384)
-        #expect(body(.deepSeek)["reasoning_effort"] == nil && body(.deepSeek, retry: true)["reasoning_effort"] as? String == "low")
-
-        let local = Server.local(LocalModel(name: "small:4b"))
-        #expect(body(local)["model"] as? String == "small:4b" && thinking(body(local)) == nil)
-        #expect(body(local)["reasoning_effort"] as? String == "none" && body(local, retry: true)["reasoning_effort"] as? String == "low")
+        func local(_ levels: [String]?) -> Server { .local(LocalModel(name: "small:4b", context: 65_536, levels: levels)) }
+        for levels in [nil, []] as [[String]?] { #expect(sent(local(levels), retry: true) == [nil, "none", "2048"], "A model that can't think stays as it is") }
+        #expect(sent(local(["on"])) == [nil, "none", "2048"] && sent(local(["on"]), retry: true) == [nil, "medium", "16384"])
+        #expect(sent(local(["high", "ultra"]), retry: true) == [nil, "high", "16384"] && sent(local(["high", "ultra"]), level: "ultra") == [nil, "ultra", "16384"])
     }
 
     @Test func theScreenIsReadAtTheLowestTemperatureTheModelTakes() {
@@ -113,17 +113,17 @@ private let done = "data: [DONE]\n\n"
             #expect([picture, list].allSatisfy { brain(.init(), server).body($0)["temperature"] as? Double == 0 } && brain(.init(), server).body(words)["temperature"] == nil)
             #expect(brain(.init(), server, temperature: 1).body(picture)["temperature"] as? Double == 1)
         }
-        #expect(brain(isSmart: true).body(picture)["temperature"] == nil && brain(.init(), .openAI).body(picture)["temperature"] == nil)
+        #expect(brain(level: "low").body(picture)["temperature"] == nil)
     }
 
     @Test func aChosenTemperatureGoesOnlyWithTurnsThatDontThink() {
-        let quick = TurnInput(instructions: "fixed", text: "now"), thinking = TurnInput(instructions: "fixed", text: "now", isSmart: true)
+        let quick = TurnInput(instructions: "fixed", text: "now"), thinking = TurnInput(instructions: "fixed", text: "now", needsThinking: true)
         #expect(brain().body(quick)["temperature"] == nil)
         #expect(brain(temperature: 0).body(quick)["temperature"] as? Double == 0)
-        #expect(brain(temperature: 0).body(thinking)["temperature"] == nil && brain(isSmart: true, temperature: 0).body(quick)["temperature"] == nil)
-        var aside = quick
+        #expect(brain(temperature: 0).body(thinking)["temperature"] == nil && brain(level: "low", temperature: 0).body(quick)["temperature"] == nil)
+        var aside = thinking
         aside.isAside = true
-        let short = brain(isSmart: true).body(aside)
+        let short = brain(level: "max").body(aside)
         #expect(short["temperature"] as? Double == 0 && (short["thinking"] as? [String: String])?["type"] == "disabled", "The same short question gets the same answer, at once")
     }
 
@@ -162,10 +162,28 @@ private let done = "data: [DONE]\n\n"
     }
 
     @Test func settingsAreKeptWithoutTheKey() throws {
-        let connection = Connection(.openAI, isSmart: true)
-        let saved = try JSONEncoder().encode(connection)
+        let connection = Connection(.openAI, level: "high")
+        let saved = try JSONEncoder().encode(connection), read = try JSONDecoder().decode(Connection.self, from: saved)
         #expect(!String(decoding: saved, as: UTF8.self).contains("key"))
-        #expect(try JSONDecoder().decode(Connection.self, from: saved) == connection)
+        #expect(read == connection && read.level == "high")
+    }
+
+    @Test func aLevelCountsOnlyWhereTheAIHasIt() throws {
+        #expect(Connection(.deepSeek).levels == ["low", "high", "max"] && Connection(.deepSeek).level == nil)
+        #expect(Connection(.claude, level: "medium").level == "medium" && Connection(.deepSeek, level: "medium").level == nil)
+        let local = Connection(.local, level: "low", local: LocalModel(name: "small:4b"))
+        #expect(local.levels.isEmpty && local.level == nil)
+        var asked = local
+        asked.local?.levels = ["low", "high"]
+        #expect(asked.level == "low", "It waits until the model says what it has")
+        asked.local?.levels = ["on"]
+        #expect(asked.level == nil)
+    }
+
+    @Test(arguments: [("true", "low"), ("false", nil)] as [(String, String?)])
+    func theOldChoiceOfFastOrSmartIsKept(isSmart: String, level: String?) throws {
+        let old = Data(#"{"provider":"deepSeek","isSmart":\#(isSmart)}"#.utf8)
+        #expect(try JSONDecoder().decode(Connection.self, from: old) == Connection(.deepSeek, level: level))
     }
 
     @Test func aSavedChoiceThatNoLongerExistsMeansNoAI() {

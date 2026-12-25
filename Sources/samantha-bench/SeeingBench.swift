@@ -17,7 +17,7 @@ enum SeeingBench {
 
     static func run(_ options: Options) async throws {
         let (profiles, samantha) = try EndToEnd.readyToSee(cases.map(\.request))
-        let (brain, name) = try Connections.brain(options)
+        let (brain, name) = try await Connections.brain(options)
         let times = options.int("times", 2), isShown = options.string("show", "") == "all"
         let fixture = try await EndToEnd.Fixture()
         defer { fixture.end() }

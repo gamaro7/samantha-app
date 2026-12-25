@@ -7,7 +7,7 @@ import SamanthaTesting
 enum FittingBench {
     static func run(_ options: Options) async throws {
         var model = try Connections.localModel(options)
-        model.context = await LocalTrial.context(of: model)
+        (model.context, model.levels) = (await LocalTrial.context(of: model), await LocalTrial.levels(of: model))
         guard let context = model.context else { throw BenchError("The server doesn't say how much context \(model.name) holds") }
         let instructions = Instructions.text(for: try Stage.store().profiles[0]), screenshot = TurnInput.Screenshot(jpeg: try DrawnScreen.jpeg())
         let request = "What did I ask you first? Answer in one short sentence."
@@ -19,17 +19,17 @@ enum FittingBench {
         ]
         print("\(model.name), context \(context)")
         for (name, history, text) in cases {
-            for isSmart in [false, true] {
-                let input = TurnInput(instructions: instructions, history: history, text: text, screenshot: screenshot, isSmart: isSmart, tools: .mac)
+            for level in [nil] + (model.levels ?? []) {
+                let input = TurnInput(instructions: instructions, history: history, text: text, screenshot: screenshot, tools: .mac), thinking = level ?? "off"
                 let sent = input.text.count + history.reduce(0) { $0 + $1.text.count }, start = ContinuousClock.now
                 var usage = Usage()
                 do {
-                    for try await event in Connection(.local, isSmart: isSmart, local: model).brain(key: nil).turn(input) {
+                    for try await event in Connection(.local, level: level, local: model).brain(key: nil).turn(input) {
                         if case .usage(let spent) = event { usage = spent }
                     }
-                    print("PASS  \(name), \(isSmart ? "smart" : "fast"): \(sent) characters offered, read \(usage.input) tokens, wrote \(usage.output), \(context - usage.input - usage.output) left, \(start.duration(to: .now).components.seconds) s")
+                    print("PASS  \(name), thinking \(thinking): \(sent) characters offered, read \(usage.input) tokens, wrote \(usage.output), \(context - usage.input - usage.output) left, \(start.duration(to: .now).components.seconds) s")
                 } catch {
-                    print("FAIL  \(name), \(isSmart ? "smart" : "fast"): \(sent) characters offered: \(error)")
+                    print("FAIL  \(name), thinking \(thinking): \(sent) characters offered: \(error)")
                 }
             }
         }

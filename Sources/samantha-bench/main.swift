@@ -8,8 +8,7 @@ samantha-bench <test> [options]
 Without permissions:
   parakeet  [--units ane|gpu] [--runs 200]                     final-pass time on 2 to 5 s of speech
   kokoro    [--version v3|legacy] [--count 500] [--split off]   first audio, stability and voices
-  talk      [--connection fake|claude|deepseek|openai] [--runs 3]
-            [--model …] [--thinking off|lowEffort]
+  talk      [--connection fake|claude|deepseek|openai] [--runs 3] [--thinking LEVEL]
                                                                 30 spoken questions, last sound to first answer
   interrupt                                                     20 times talking over her
   switch                                                        "Switch to Jarvis", and whether he remembers
@@ -46,10 +45,10 @@ Without permissions:
   watch-traces [--runs 1000] [--seed 1] [--recorded FILE] [--show all]
                                                                 ways to notice that a watched window has finished, replayed over simulated runs or recorded ones
 
-From the signed developer tool, `make bench-app`. It reads the key saved in Samantha's settings, and needs its own permissions:
-  ai        --connection deepseek|openai [--model fast|smart] [--picture FILE] [--only glide]
+From the signed developer tool, `make bench-app`. It reads the key saved in Samantha's settings, and needs its own permissions.
+Every test with an AI takes --thinking LEVEL, one the AI has, like low. It starts off. With --connection local, --model names the model:
+  ai        --connection … [--model …] [--picture FILE] [--only glide]
                                                                 22 turns with the tools, with a screenshot every turn if given
-  ai        --connection claude [--model haiku|sonnet|opus] [--thinking both]
   check     --connection claude|deepseek|openai                 one small request, to check the key
   memory    --connection … [--model …]                          six conversations kept as notes, merged, then recalled
   overheard --connection … [--model …] [--set tuning|held-out|stopped|stopped-held-out|aware|polite|time|leaving|hiding] [--as samantha|jarvis|alfred] [--times N] [--case NAME] [--short yes] [--show all]
@@ -153,12 +152,12 @@ do {
         do {
             let passed = try await LocalTrial.run(model)
             let size = await LocalTrial.billions(of: model).map { "\($0)B, \(LocalModel.isSmall($0) ? "under" : "at or over") the baseline" } ?? "size unknown"
-            report("\(model.name) passes the setup check", true, "\(Int(start.millisecondsToNow)) ms, read \(passed.read.map(String.init) ?? "?") tokens of about \(passed.sent) sent, \(size), context \(passed.context.map(String.init) ?? "unknown")")
+            report("\(model.name) passes the setup check", true, "\(Int(start.millisecondsToNow)) ms, read \(passed.read.map(String.init) ?? "?") tokens of about \(passed.sent) sent, \(size), context \(passed.context.map(String.init) ?? "unknown"), thinking levels \(await LocalTrial.levels(of: model).map { $0.isEmpty ? "none" : $0.joined(separator: ", ") } ?? "unknown")")
         } catch let problem as LocalTrial.Problem {
             report("\(model.name) passes the setup check", false, "\(Int(start.millisecondsToNow)) ms: \(problem.text) Context \(await LocalTrial.context(of: model).map(String.init) ?? "unknown")")
         }
     case "check":
-        let (brain, name) = try Connections.brain(options)
+        let (brain, name) = try await Connections.brain(options)
         try await brain.check()
         report("\(name) answers", true, "one small question")
     case "hostile": try await HostileBench.run(options)

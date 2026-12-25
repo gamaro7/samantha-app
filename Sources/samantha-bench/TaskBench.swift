@@ -144,7 +144,7 @@ enum TaskBench {
     }
 
     static func run(_ options: Options) async throws {
-        let (brain, name) = try Connections.brain(options)
+        let (brain, name) = try await Connections.brain(options)
         let speaking = options.string("speaking", "")
         let profiles = try Stage.store().profiles.map { profile in
             var profile = profile
@@ -162,7 +162,7 @@ enum TaskBench {
         let remembered = isLong ? try await remembered() : ""
         print("\n\(name), learning \(isLearning ? "on" : "off"), \(isLong ? "long" : "short") context, \(isSpoken ? "spoken" : "typed")\(speaking.isEmpty ? "" : ", speaking rule: \(speaking)")")
         var passed = 0, total = 0, rounds = 0, claimed = 0, lookedBack = 0, needingEarlier = 0, usedEarlier = 0, unjudged = 0, retried = 0, sentBack = 0
-        var timings = Timings(), waits = Timings(), usage = Usage()
+        var timings = Timings(), waits = Timings(), usage = Usage(), longestReply = 0
         var talking: [String: (acting: Timings, answering: Timings)] = [:]
         for profile in cast {
             for test in SimulatedTasks.sets[only] ?? SimulatedTasks.cases.filter({ only.isEmpty || $0.name == only }) where isLong || !test.needsEarlier {
@@ -192,6 +192,7 @@ enum TaskBench {
                     timings.add(played.seconds * 1_000)
                     played.waits.forEach { waits.add($0) }
                     usage.add(played.usage)
+                    longestReply = max(longestReply, await watched.log.longestReply)
                     let words = Double(spoken.split(whereSeparator: \.isWhitespace).count)
                     if played.world.done.isEmpty { talking[profile.name, default: (Timings(), Timings())].answering.add(words) } else {
                         talking[profile.name, default: (Timings(), Timings())].acting.add(words)
@@ -210,7 +211,7 @@ enum TaskBench {
         print("Failed with words only and no action: \(claimed)")
         print("Looked back in history in \(lookedBack) tasks")
         print("Lines sent back as not English: \(sentBack)")
-        print("Tokens per task: in \(usage.input / max(total, 1)), of which cached \(usage.cachedInput / max(total, 1)), out \(usage.output / max(total, 1))")
+        print("Tokens per task: in \(usage.input / max(total, 1)), of which cached \(usage.cachedInput / max(total, 1)), out \(usage.output / max(total, 1)). Longest reply \(longestReply)")
         print(String(format: "First reply in each round: typical %.0f ms, slow case %.0f ms, worst %.0f ms", waits.typical, waits.slowCase, waits.worst))
         func described(_ words: Timings) -> String {
             words.values.isEmpty ? "none" : String(format: "%.0f typical, %.0f at most", words.typical, words.worst)

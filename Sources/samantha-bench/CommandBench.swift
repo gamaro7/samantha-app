@@ -7,16 +7,8 @@ import SamanthaTesting
 enum CommandBench {
     static func run(_ options: Options) async throws {
         let path = options.string("picture", ""), picture = path.isEmpty ? nil : try Photograph(file: path)
-        if options.string("connection", "") != "claude" {
-            let (brain, name) = try Connections.brain(options)
-            return try await run(brain, name: name, picture: picture, only: options.string("only", ""))
-        }
-        let modes = options.string("thinking", "both") == "both" ? ["off", "lowEffort"] : [options.string("thinking", "off")]
-        let key = try Connections.savedKey(.claude)
-        for mode in modes {
-            let brain = try Connections.claude(options.with("thinking", mode), key: key)
-            try await run(brain, name: "Claude \(options.string("model", "haiku")), thinking \(mode)", picture: picture, only: options.string("only", ""))
-        }
+        let (brain, name) = try await Connections.brain(options)
+        try await run(brain, name: name, picture: picture, only: options.string("only", ""))
     }
 
     static func run(_ brain: any Brain, name: String, picture: Photograph?, only: String = "") async throws {

@@ -2,16 +2,17 @@ import Foundation
 
 struct OpenAIBrain: Brain {
     static let base = URL(string: "https://api.openai.com/v1")!
-    static let fast = "gpt-6-luna", smart = "gpt-6.1-terra"
+    static let quick = "gpt-6-luna", thinking = "gpt-6.1-terra"
+    static let levels = ["low", "medium", "high", "xhigh", "max"]
 
-    private let isSmart: Bool
+    private let level: String?
     private let events: EventStream
     private let key: String?
     private let runner = TurnRunner()
 
-    init(isSmart: Bool = false, events: EventStream = EventStream(), key: String?) {
-        (self.isSmart, self.events, self.key) = (isSmart, events, key)
-    }
+    init(level: String? = nil, key: String?) { self.init(level: level, events: EventStream(silence: level == nil ? 60 : 300), key: key) }
+
+    init(level: String? = nil, events: EventStream, key: String?) { (self.level, self.events, self.key) = (level, events, key) }
 
     func prepare(instructions: String, tools: Toolset?) async throws {
         try await events.check(request("models"), failure: CompatibleBrain.failure)
@@ -54,7 +55,7 @@ struct OpenAIBrain: Brain {
     func interrupt() async { await runner.cancel() }
 
     func body(_ asked: TurnInput) -> [String: Any] {
-        let isSmart = (isSmart || asked.isSmart) && !asked.isAside
+        let level = asked.level(chosen: level, of: Self.levels)
         var input: [[String: Any]] = [["role": "developer", "content": asked.instructions]]
         for turn in Tools.turns(asked) {
             switch turn {
@@ -68,8 +69,8 @@ struct OpenAIBrain: Brain {
             }
         }
         var body: [String: Any] = [
-            "model": isSmart ? Self.smart : Self.fast, "input": input, "stream": true, "store": false,
-            "reasoning": ["effort": isSmart ? "low" : "none"], "max_output_tokens": isSmart ? 16_384 : 2_048,
+            "model": level == nil ? Self.quick : Self.thinking, "input": input, "stream": true, "store": false,
+            "reasoning": ["effort": level ?? "none"], "max_output_tokens": level == nil ? TurnInput.longestReply : TurnInput.longestThinking,
         ]
         if let tools = asked.tools { body["tools"] = Tools.openAI(tools) }
         return body

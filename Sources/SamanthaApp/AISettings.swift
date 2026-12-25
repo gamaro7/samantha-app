@@ -44,7 +44,7 @@ final class AISettings {
     }
 
     private func with(_ provider: Connection.Provider) -> Connection {
-        Connection(provider, isSmart: connection?.isSmart ?? false, local: local)
+        Connection(provider, level: connection?.level, local: local)
     }
 
     func edit(_ provider: Connection.Provider) {
@@ -62,9 +62,18 @@ final class AISettings {
         take(with(provider))
     }
 
-    func setSmart(_ isSmart: Bool) {
-        guard var new = connection else { return }
-        new.isSmart = isSmart
+    func setThinking(_ level: String?) {
+        guard let connection else { return }
+        take(Connection(connection.provider, level: level, local: connection.local))
+    }
+
+    func findLevels(_ ask: (LocalModel) async -> [String]? = LocalTrial.levels) async {
+        guard let known = local, known.context != nil, known.levels == nil, let levels = await ask(known), local == known else { return }
+        var model = known
+        model.levels = levels
+        keep(model)
+        guard var new = connection, new.provider == .local else { return }
+        new.local = model
         take(new)
     }
 
@@ -91,15 +100,20 @@ final class AISettings {
     }
 
     func connect(server typed: String, model name: String) {
-        guard let draft, !isChecking, let server = Self.address(typed), !name.isEmpty else { return }
+        guard draft != nil, !isChecking, let server = Self.address(typed), !name.isEmpty else { return }
         var model = LocalModel(server: server, name: name)
         start { [self] in
             model.context = try await LocalTrial.run(model).context
             model.billions = await LocalTrial.billions(of: model)
-            settings.set(try JSONEncoder().encode(model), forKey: Self.localKey)
-            local = model
-            take(Connection(.local, isSmart: draft.isSmart, local: model))
+            model.levels = await LocalTrial.levels(of: model)
+            keep(model)
+            take(with(.local))
         }
+    }
+
+    private func keep(_ model: LocalModel) {
+        settings.set(try? JSONEncoder().encode(model), forKey: Self.localKey)
+        local = model
     }
 
     func billions(of name: String, at typed: String) async -> Double? {

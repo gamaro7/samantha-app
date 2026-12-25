@@ -796,7 +796,7 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         var c = context(.ai, "How do I use a model on this Mac with you?", app: "Samantha")
         c.isOwn = true
         #expect(press(Target("row", "AI"), c) == .allow)
-        #expect(press(Target("pop-up button", "Fast or smart"), c) == .allow)
+        #expect(press(Target("pop-up button", "Thinking"), c) == .allow)
         #expect(press(Target("switch", "Chimes"), c) == .ask(.anything))
         var everyTime = ControlRules()
         everyTime.asksEveryTime = true

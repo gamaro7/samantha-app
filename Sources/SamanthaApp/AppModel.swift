@@ -89,7 +89,7 @@ package final class AppModel {
     @ObservationIgnored private let overlay = OverlayWindow()
     @ObservationIgnored private var monitor: InputMonitor?
     let spent = Spent()
-    let ai = AISettings()
+    let ai: AISettings
     let preferences: Preferences
     let updates = Updates()
     let remote = RemoteService()
@@ -115,9 +115,10 @@ package final class AppModel {
     package convenience init(_ store: ProfileStore) { self.init(store, Preferences()) }
 
     init(
-        _ store: ProfileStore, _ preferences: Preferences, hearing: AsyncStream<AudioEngine.Frame>? = nil, cover: CoverKeeper? = nil, audio: any SoundEngine = AudioEngine()
+        _ store: ProfileStore, _ preferences: Preferences, ai: AISettings = AISettings(), hearing: AsyncStream<AudioEngine.Frame>? = nil,
+        cover: CoverKeeper? = nil, audio: any SoundEngine = AudioEngine()
     ) {
-        (self.store, self.preferences, self.audio, heard) = (store, preferences, audio, hearing ?? audio.frames)
+        (self.store, self.preferences, self.ai, self.audio, heard) = (store, preferences, ai, audio, hearing ?? audio.frames)
         known = Known(store.profiles)
         let saved = UserDefaults.standard.string(forKey: "profile") ?? ProfileStore.standard
         status = Session.Status(profile: store[saved] ?? store.profiles[0])
@@ -136,6 +137,7 @@ package final class AppModel {
 
     func start() {
         Task { await prepare() }
+        Task { await ai.findLevels() }
         lookAtLogin()
         follow(.now)
         Task {

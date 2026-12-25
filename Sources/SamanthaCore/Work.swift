@@ -1,7 +1,7 @@
 import Foundation
 
 public struct WorkLimits: Sendable {
-    public static let rounds = 25, time = Duration.seconds(5 * 60), sameFailure = 3, failuresBeforeSmart = 2
+    public static let rounds = 25, time = Duration.seconds(5 * 60), sameFailure = 3, failuresBeforeThinking = 2
 
     public let allowedRounds: Int, allowedTime: Duration
     private var rounds = 0, failedRounds = 0, time = Duration.zero
@@ -22,7 +22,7 @@ public struct WorkLimits: Sendable {
 
     public var keepsFailing: Bool { failures.values.contains { $0 >= Self.sameFailure } }
 
-    public var needsSmart: Bool { failedRounds >= Self.failuresBeforeSmart }
+    public var needsThinking: Bool { failedRounds >= Self.failuresBeforeThinking }
 }
 
 public enum RequestKind {

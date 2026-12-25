@@ -122,7 +122,7 @@ import Testing
     @Test func limits() {
         var work = WorkLimits()
         for _ in 1..<WorkLimits.rounds { work.ended(nil, took: .seconds(1)) }
-        #expect(!work.isReached && !work.needsSmart)
+        #expect(!work.isReached && !work.needsThinking)
         work.ended(nil, took: .seconds(1))
         #expect(work.isReached)
 
@@ -132,7 +132,7 @@ import Testing
 
         work = WorkLimits()
         for failure in ["a", "b", "a", "b"] { work.ended(failure, took: .zero) }
-        #expect(!work.isReached && work.needsSmart)
+        #expect(!work.isReached && work.needsThinking)
         work.ended("a", took: .zero)
         #expect(work.isReached)
     }
