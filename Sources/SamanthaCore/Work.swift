@@ -75,13 +75,15 @@ public enum RequestKind {
 
     private static func sentences(of text: String) -> [String] { text.matches(of: /[^!?;\n]+?(?:[!?;\n]|\.(?=\s|$)|$)/).map { String($0.output) } }
 
-    private static func isOrdered(_ sentence: String) -> Bool {
+    private static func isOrdered(_ sentence: String) -> Bool { isOrdered(sentence, to: []) }
+
+    private static func isOrdered(_ sentence: String, to stems: [String]) -> Bool {
         let clauses = clauses(of: sentence)
         guard sentence.hasSuffix("?") else { return isOrder(clauses) }
         return [clauses[...], clauses.drop(while: isLeadIn)].contains { part in
             let start = Array(part.joined()).drop { fillers.contains($0) && !Words.politely.contains($0) }
             guard let first = start.first, Words.politely.contains(first), start.dropFirst().first == "you" else { return false }
-            return acts(start.dropFirst(2))
+            return acts(start.dropFirst(2)) || start.dropFirst(2).first { !fillers.contains($0) }.map { verb in stems.contains(where: verb.hasPrefix) } == true
         }
     }
 
@@ -111,9 +113,10 @@ public enum RequestKind {
     private static let itself: Set<String> = ["it", "up", "yourself", "everything", "all", "down"]
 
     static func says(any stems: [String], ofThisMac request: String) -> Bool {
-        sentences(of: request).flatMap(wishes).contains { wish in
+        let orders = sentences(of: request).filter { isOrdered($0, to: stems) || clauses(of: $0).last.map { $0.count == 2 && Words.politely.contains($0[0]) && $0[1] == "you" } == true }
+        return orders.flatMap(wishes).map({ $0.prefix { !dictating.contains($0) } }).contains { wish in
             wish.indices.contains { at in
-                stems.contains(where: wish[at].hasPrefix) && (wish[(at + 1)...].first.map(itself.contains) == true || !Words.thisMac.isDisjoint(with: wish))
+                stems.contains(where: wish[at].hasPrefix) && wish[..<at].last != "a" && (wish[(at + 1)...].first.map(itself.contains) == true || !Words.thisMac.isDisjoint(with: wish))
             }
         }
     }

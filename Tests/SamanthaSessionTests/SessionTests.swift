@@ -2802,6 +2802,20 @@ private struct Stage {
         #expect(await stage.script.asked[3].text.hasSuffix(#""Cover it up again.""#), "A finished task isn’t taken up again")
     }
 
+    @Test(arguments: [
+        ("I have to run, black it all out.", true), ("Someone's coming, hide my display for a bit.", true), ("What does my travel insurance cover?", false), ("Which topics did the lecture cover?", false),
+        ("Find a recipe that covers brunch.", false), ("Does the warranty cover my laptop?", false), ("Look for a cover for my MacBook.", false),
+    ])
+    func onlyAnOrderForTheCoverJoinsTheTask(_ said: String, _ joins: Bool) async {
+        let stage = Stage(["press #1", #"done "Done.""#])
+        await stage.hands.take(unhurried)
+        await stage.hear("Hey Samantha, make two notes")
+        await stage.until("she works") { await stage.hands.lines.count == 1 }
+        await stage.hear(said)
+        await stage.until("the AI") { await stage.script.asked.count == 2 }
+        #expect(await stage.script.asked[1].text.hasSuffix(joins ? "\"make two notes\\n\(said)\"" : "\"\(said)\""))
+    }
+
     @Test func aCoverThatCantComeUpIsToldAndTheTaskGoesOn() async {
         let stage = Stage(["press #1", #"say "The cover can't come up.""#])
         await stage.hands.take(unhurried)

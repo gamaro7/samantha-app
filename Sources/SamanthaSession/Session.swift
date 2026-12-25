@@ -994,7 +994,7 @@ public actor Session {
             next.request = UserRequest(work.request.said + " " + text, from: work.request.place)
             next.request.isAlso(from: place)
             next.isSecret = work.isSecret
-        } else if var work = work ?? held?.work, work.news.isEmpty, let addition = RequestKind.addition(text) ?? (Question.agrees(text) || self.work != nil && RequestKind.says(any: ["cover"], in: text) ? text : nil) {
+        } else if var work = work ?? held?.work, work.news.isEmpty, let addition = RequestKind.addition(text) ?? (Question.agrees(text) || self.work != nil && SafetyGate.ordersTheCover(text) ? text : nil) {
             work.request.add(addition, isExtra: true)
             work.request.isAlso(from: place)
             work.results.append("The user added something to the request.")
