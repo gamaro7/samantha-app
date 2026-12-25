@@ -312,7 +312,7 @@ final class PaperDefaults: UserDefaults {
         let (model, mac) = try visited()
         model.phoneInCharge(false)
         mac.isLocked = true
-        model.screenLocked()
+        model.recheckLock()
         #expect(await mac.comes(to: up + ["let go", "down"]))
     }
 

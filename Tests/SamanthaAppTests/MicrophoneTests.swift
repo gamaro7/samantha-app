@@ -76,16 +76,15 @@ actor PaperEars: SpeechEars {
     }
     func locks() {
         mac.isLocked = true
-        model.screenLocked()
+        model.recheckLock()
     }
     func unlocks() {
         mac.isLocked = false
-        model.screenUnlocked()
+        model.recheckLock()
     }
     func isTouched() async {
         model.leaveCover("Someone touched this Mac, so it locked.")
         _ = await mac.becomes { $0.isLocked && !$0.keeper.isUp }
-        model.screenLocked()
     }
 }
 
@@ -98,7 +97,7 @@ actor PaperEars: SpeechEars {
         ("a visit that takes over a covered Mac", [{ try $0.model.coverScreens() }, { $0.arrives(); $0.model.phoneInCharge(true) }, { $0.leaves() }, { await $0.isTouched() }]),
         ("a cover asked for", [{ try $0.model.coverScreens() }, { await $0.isTouched() }]),
         ("a cover behind which macOS locks", [{ try $0.model.coverScreens() }, { $0.locks() }]),
-        ("a lock asked for", [{ try await $0.model.lockMac(); $0.model.screenLocked() }]),
+        ("a lock asked for", [{ try await $0.model.lockMac(); $0.model.recheckLock() }]),
         ("a lock by macOS", [{ $0.locks() }]),
         ("a device that unlocks", [{ $0.locks() }, { $0.arrives(); $0.model.phoneInCharge(true) }, { $0.unlocks() }, { $0.leaves() }, { await $0.isTouched() }]),
     ]
@@ -126,25 +125,36 @@ actor PaperEars: SpeechEars {
         #expect(await room.isOpen(false) && !room.mac.keeper.hidesScreens)
         room.leaves()
         #expect(await room.mac.becomes { $0.isLocked })
-        room.model.screenLocked()
         #expect(await room.isOpen(false))
         room.unlocks()
         #expect(await room.isOpen(true))
     }
 
-    @Test func itComesBackAlsoWhenMacOSNeverSaidThatTheMacWasUnlocked() async throws {
+    @Test func aNoticeThatComesLateChangesNothing() async throws {
         let room = try await Room()
         #expect(await room.isOpen(true))
-        room.locks()
-        #expect(await room.isOpen(false))
-        room.model.recheckLock()
-        #expect(await room.isOpen(false), "Still locked after waking")
-        room.mac.isLocked = false
+        room.model.talk()
+        for _ in 0..<500 where room.model.status.state != .listening { try? await Task.sleep(for: .milliseconds(2)) }
+        let starts = await room.sound.listens.count
         room.model.recheckLock()
         #expect(await room.isOpen(true))
-        room.mac.isLocked = true
-        room.model.recheckLock()
-        #expect(await room.isOpen(false), "A lock that wasn’t told closes it too")
+        #expect(await room.sound.listens.count == starts && room.model.status.state == .listening)
+    }
+
+    @Test func aMissingMicrophoneIsToldOnceTheMacIsUnlocked() async throws {
+        let room = try await Room(), own = SoundDevice(uid: "mac", name: "Built-in"), headset = SoundDevice(uid: "headset", name: "AirPods Pro")
+        func connect(_ microphones: [SoundDevice]) async {
+            await room.model.changed(.devices(SoundDevices(microphones: .init(macs: own, all: microphones), speakers: .init(macs: own, all: [own]))))
+        }
+        await connect([own, headset])
+        room.model.choose(headset, as: .microphone)
+        room.locks()
+        await connect([own])
+        var told: [AppModel.Problem?] = []
+        follow { told.append(room.model.lostDevice) }
+        room.unlocks()
+        for _ in 0..<500 where told.count < 2 { try? await Task.sleep(for: .milliseconds(2)) }
+        #expect(told == [nil, .notConnected(.microphone, "AirPods Pro")])
     }
 
     @Test func aVisitIsNoMute() async throws {

@@ -1,4 +1,5 @@
 import AppKit
+import SamanthaControl
 import SamanthaCore
 import SamanthaSpeech
 import SamanthaUpdate
@@ -9,9 +10,11 @@ public enum SamanthaApp {
 
     public static func run() -> Never { run(hearing: nil) { _ in } }
 
-    package static func run(hearing: AsyncStream<AudioEngine.Frame>?, _ started: @escaping (AppModel) -> Void) -> Never {
+    package static func run(
+        hearing: AsyncStream<AudioEngine.Frame>?, isLocked: @escaping @MainActor () -> Bool = { ScreenLock.isLocked }, _ started: @escaping (AppModel) -> Void
+    ) -> Never {
         let app = NSApplication.shared
-        delegate = AppDelegate(hearing, started)
+        delegate = AppDelegate(hearing, isLocked, started)
         app.delegate = delegate
         app.setActivationPolicy(.accessory)
         app.run()
@@ -28,9 +31,11 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     private var setup: SetupWindow?
     private var settings: SettingsWindow?
     private var history: HistoryWindow?
-    private let hearing: AsyncStream<AudioEngine.Frame>?, started: (AppModel) -> Void
+    private let hearing: AsyncStream<AudioEngine.Frame>?, isLocked: @MainActor () -> Bool, started: (AppModel) -> Void
 
-    init(_ hearing: AsyncStream<AudioEngine.Frame>?, _ started: @escaping (AppModel) -> Void) { (self.hearing, self.started) = (hearing, started) }
+    init(_ hearing: AsyncStream<AudioEngine.Frame>?, _ isLocked: @escaping @MainActor () -> Bool, _ started: @escaping (AppModel) -> Void) {
+        (self.hearing, self.isLocked, self.started) = (hearing, isLocked, started)
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         guard let resources = Bundle.main.resourceURL,
@@ -43,7 +48,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
             alert.runModal()
             return NSApp.terminate(nil)
         }
-        let model = AppModel(store, Preferences(), hearing: hearing)
+        let model = AppModel(store, Preferences(), hearing: hearing, isLocked: isLocked)
         self.model = model
         let settings = SettingsWindow(model)
         self.settings = settings
@@ -51,11 +56,10 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.mainMenu = Self.mainMenu(settings)
         parts = [MenuBarItem(model), PillWindow(model)]
         Task { if await Updater.finishLast(at: Bundle.main.bundleURL, version: Updates.current) { model.tellUpdated() } }
-        DistributedNotificationCenter.default().addObserver(forName: .init("com.apple.screenIsLocked"), object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { model.screenLocked() }
-        }
-        DistributedNotificationCenter.default().addObserver(forName: .init("com.apple.screenIsUnlocked"), object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { model.screenUnlocked() }
+        for changed in ["com.apple.screenIsLocked", "com.apple.screenIsUnlocked"] {
+            DistributedNotificationCenter.default().addObserver(forName: .init(changed), object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { model.recheckLock() }
+            }
         }
         for returned in [NSWorkspace.didWakeNotification, NSWorkspace.sessionDidBecomeActiveNotification] {
             NSWorkspace.shared.notificationCenter.addObserver(forName: returned, object: nil, queue: .main) { _ in

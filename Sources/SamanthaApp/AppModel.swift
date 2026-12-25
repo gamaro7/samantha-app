@@ -83,7 +83,7 @@ package final class AppModel {
     private(set) var isMuted = UserDefaults.standard.bool(forKey: "isMuted")
     @ObservationIgnored private var isLeaving = false
     private var isCalled = false
-    private var isLocked = false
+    @ObservationIgnored private var wasLocked = false
     @ObservationIgnored private var briefTimer: Task<Void, Never>?
     @ObservationIgnored private var slowTimer: Task<Void, Never>?
     @ObservationIgnored private let overlay = OverlayWindow()
@@ -116,19 +116,24 @@ package final class AppModel {
 
     init(
         _ store: ProfileStore, _ preferences: Preferences, ai: AISettings = AISettings(), hearing: AsyncStream<AudioEngine.Frame>? = nil,
-        cover: CoverKeeper? = nil, audio: any SoundEngine = AudioEngine()
+        cover: CoverKeeper? = nil, audio: any SoundEngine = AudioEngine(), isLocked: @escaping @MainActor () -> Bool = { ScreenLock.isLocked }
     ) {
         (self.store, self.preferences, self.ai, self.audio, heard) = (store, preferences, ai, audio, hearing ?? audio.frames)
         known = Known(store.profiles)
         let saved = UserDefaults.standard.string(forKey: "profile") ?? ProfileStore.standard
         status = Session.Status(profile: store[saved] ?? store.profiles[0])
-        self.cover = cover ?? ownCover()
-        isLocked = self.cover.isMacLocked
+        self.cover = cover ?? ownCover(isLocked)
+        wasLocked = self.isLocked
         wireCover()
         wireRemote()
         updates.leave = { [weak self] in await self?.leave() == true }
         updates.comeBack = { [weak self] in await self?.comeBack() }
         updates.arguments = { [weak self] in self?.isMuted == true ? ["-isMuted", "YES"] : [] }
+    }
+
+    private var isLocked: Bool {
+        access(keyPath: \.isLocked)
+        return cover.isMacLocked
     }
 
     private var isUserHere: Bool { !isLocked && !cover.isUp && phone == nil }
@@ -159,6 +164,7 @@ package final class AppModel {
         Task { [weak self] in
             for second in 0... {
                 guard let self else { return }
+                recheckLock()
                 let isWhole = missing != nil || second % 5 == 0
                 recheckPermissions(await Permission.allowed(checking: isWhole ? Permission.allCases : [.accessibility], known: allowed))
                 try? await Task.sleep(for: .seconds(1))
@@ -195,17 +201,17 @@ package final class AppModel {
         return missing
     }
 
-    private func ownCover() -> CoverKeeper {
+    private func ownCover(_ isLocked: @escaping @MainActor () -> Bool) -> CoverKeeper {
         let shown = Cover()
         shown.guardEnded = { [weak self] in self?.leaveCover("The program that locks this Mac if Samantha stops has stopped itself, so this Mac locked.") }
         func mayLock() throws {
             guard AccessibilityAccess.isAllowed else { throw Cover.Failure.notAllowed }
             try ScreenLock.key()
         }
-        return CoverKeeper(shown, .init(mayLock: mayLock, isLocked: { ScreenLock.isLocked }, lock: { [weak self] in
+        return CoverKeeper(shown, .init(mayLock: mayLock, isLocked: isLocked, lock: { [weak self] in
             self?.unlocking?.cancel()
             _ = await self?.unlocking?.value
-            guard !ScreenLock.isLocked else { return }
+            guard !isLocked() else { return }
             try mayLock()
             try await ScreenLock.lock()
         }, hold: { [weak self] on in
@@ -234,12 +240,13 @@ package final class AppModel {
         leaveFace()
         guard cover.isUp else { return }
         cover.fit(coverShown, accent: status.profile.accentColor)
-        if !cover.isMacLocked { leaveCover("A display changed at this Mac, so it locked.") }
+        if !isLocked { leaveCover("A display changed at this Mac, so it locked.") }
     }
 
     private var coverShown: Cover.Look? { cover.hidesScreens ? preferences.values.coverLook : nil }
 
     private func covered(_ on: Bool) {
+        recheckLock()
         Task { await updateMicrophone() }
         guard let parts else { return }
         let send = toPhone.continuation
@@ -859,22 +866,13 @@ package final class AppModel {
         return await cover.leave()
     }
 
-    func recheckLock() {
-        guard isLocked != cover.isMacLocked else { return }
-        if isLocked { screenUnlocked() } else { screenLocked() }
-    }
-
-    package func screenUnlocked() {
-        isLocked = false
+    package func recheckLock() {
+        let isLocked = isLocked
+        guard isLocked != wasLocked else { return }
+        withMutation(keyPath: \.isLocked) { wasLocked = isLocked }
         Task { await updateMicrophone() }
-        keepAwake.keepsDisplayOn = true
-        remote.unlocked()
-    }
-
-    package func screenLocked() {
-        isLocked = true
-        Task { await updateMicrophone() }
-        keepAwake.keepsDisplayOn = false
+        keepAwake.keepsDisplayOn = !isLocked
+        guard isLocked else { return remote.unlocked() }
         remote.followLock()
         cover.settle()
         leaveFace()

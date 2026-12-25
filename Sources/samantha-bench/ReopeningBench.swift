@@ -6,6 +6,8 @@ import SamanthaSpeech
 
 @MainActor
 enum ReopeningBench {
+    private static var isLocked = false
+
     static func run(_ options: Options) async throws {
         let folder = URL.temporaryDirectory.appending(path: "samantha-reopening-\(ProcessInfo.processInfo.processIdentifier)", directoryHint: .isDirectory)
         let own = try TrialHome(in: folder), log = folder.appending(path: "reopening.txt")
@@ -22,7 +24,7 @@ enum ReopeningBench {
 
     static func call(_ options: Options) -> Never {
         let microphone = PretendMicrophone()
-        SamanthaApp.run(hearing: microphone.frames) { model in
+        SamanthaApp.run(hearing: microphone.frames, isLocked: { isLocked }) { model in
             Task {
                 do { try await lockAndCall(model, microphone, options.int("runs", 20)) } catch { print("FAIL  \(error)") }
                 SamanthaApp.quit()
@@ -34,18 +36,23 @@ enum ReopeningBench {
         AudioObject.system.list(kAudioHardwarePropertyProcessObjectList).contains { $0.value(kAudioProcessPropertyPID, or: pid_t(0)) == getpid() && $0.value(kAudioProcessPropertyIsRunningInput, or: UInt32(0)) != 0 }
     }
 
+    private static func tell(_ model: AppModel, isLocked now: Bool) {
+        isLocked = now
+        model.recheckLock()
+    }
+
     private static func lockAndCall(_ model: AppModel, _ microphone: PretendMicrophone, _ runs: Int) async throws {
         _ = try await waitFor("her microphone", seconds: 200) { @MainActor in model.isReady && model.isMicrophoneOn ? true : nil }
         let call = try await Recordings.load("reopening", [Recordings.Item(text: "Hey Samantha.", voice: "mac:Daniel")])[0]
         var closed = Timings(), opened = Timings(), heard = 0, wrong: [String] = []
         for run in 1...runs {
             var start = ContinuousClock.now
-            model.screenLocked()
+            tell(model, isLocked: true)
             if await until(seconds: 10, { !model.isMicrophoneOn && !isCapturing }) { closed.add((ContinuousClock.now - start).milliseconds) } else { wrong.append("run \(run): still capturing") }
             _ = await FaceTalkBench.say(call, to: microphone, seconds: 1) { false }
             if model.status.state != .asleep { wrong.append("run \(run): she heard a call at a locked Mac") }
             start = .now
-            model.screenUnlocked()
+            tell(model, isLocked: false)
             async let answer = FaceTalkBench.say(call, to: microphone, seconds: 5) { @MainActor in model.status.state != .asleep }
             if await until(seconds: 10, { model.isMicrophoneOn && isCapturing }) { opened.add((ContinuousClock.now - start).milliseconds) } else { wrong.append("run \(run): never opened") }
             if await answer != nil { heard += 1 }
