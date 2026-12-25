@@ -617,7 +617,10 @@ package final class AppModel {
             do {
                 if !isOn { try await audio.start(listening: false, on: preferences.values.sound) }
                 await parts.speaker.playAgain()
-            } catch { await parts.session.stop() }
+            } catch {
+                log.error("Her voice didn’t start: \(String(describing: error), privacy: .public)")
+                await parts.session.stop()
+            }
             isMicrophoneOn = isOn
             let echo = await audio.cancelsEcho ? "echo cancelled" : "echo not cancelled", name = await audio.microphoneName ?? "none"
             log.notice("Microphone \(isOn ? "on" : "off", privacy: .public), \(name, privacy: .public), \(echo, privacy: .public), problem \(String(describing: self.problem ?? self.lostDevice), privacy: .public)")
