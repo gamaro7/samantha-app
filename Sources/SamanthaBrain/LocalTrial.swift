@@ -156,7 +156,7 @@ public enum LocalTrial {
     }
 
     static func size(of input: TurnInput) -> Int {
-        let tools = (try? JSONSerialization.data(withJSONObject: Tools.openAI(input.tools ?? .mac)))?.count ?? 0
+        let tools = (try? JSONSerialization.data(withJSONObject: Tools.compatible(input.tools ?? .mac)))?.count ?? 0
         return Usage(brokenOff: input, after: 0).input + tools / 4
     }
 

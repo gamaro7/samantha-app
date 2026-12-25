@@ -25,7 +25,7 @@ private let done = "data: [DONE]\n\n"
         #expect(result.events == [.thinking, .text("press"), .text(" #1\n"), .usage(Usage(input: 900, cachedInput: 832, output: 7))])
     }
 
-    @Test func openAISaysItInAChunkOfItsOwn() async {
+    @Test func otherServersSayItInAChunkOfItsOwn() async {
         let spent = #"data: {"choices":[],"usage":{"prompt_tokens":50,"completion_tokens":3,"prompt_tokens_details":{"cached_tokens":0}}}"# + "\n\n"
         let result = await collect(brain(.init(chunks: [word("hi"), chunk("", #""stop""#), spent, done])))
         #expect(result.error == nil)
@@ -71,7 +71,6 @@ private let done = "data: [DONE]\n\n"
         #expect(await error(word("press"), chunk("", #""content_filter""#), done) == .declined)
         #expect(await error(word("press"), chunk("", #""insufficient_system_resource""#), done) == .unavailable)
         #expect(await error(word("press"), chunk("", #""aborted""#), done) == .unavailable)
-        #expect(await error(chunk(#""refusal":"I can't help with that""#)) == .declined)
         #expect(await error("data: {\"error\":{\"message\":\"model crashed\"}}\n\n") == .failed(status: 200, message: "model crashed"))
     }
 
@@ -99,13 +98,11 @@ private let done = "data: [DONE]\n\n"
 
         #expect(thinking(body(.deepSeek)) == "disabled" && thinking(body(.deepSeek, retry: true)) == "enabled")
         #expect(thinking(body(.deepSeek, isSmart: true)) == "enabled" && body(.deepSeek, isSmart: true)["max_tokens"] as? Int == 16_384)
-        #expect(body(.deepSeek)["max_tokens"] != nil && body(.deepSeek)["max_completion_tokens"] == nil)
+        #expect(body(.deepSeek)["reasoning_effort"] == nil && body(.deepSeek, retry: true)["reasoning_effort"] as? String == "low")
 
-        #expect(body(.openAI)["reasoning_effort"] as? String == "none" && body(.openAI, retry: true)["reasoning_effort"] as? String == "low")
-        #expect(body(.openAI, isSmart: true)["model"] as? String == Server.openAI.smart)
-        #expect(body(.openAI)["max_tokens"] == nil && thinking(body(.openAI)) == nil)
-        func firstRole(_ server: Server) -> String? { ((body(server)["messages"] as? [[String: Any]])?.first)?["role"] as? String }
-        #expect(firstRole(.openAI) == "developer" && firstRole(.deepSeek) == "system")
+        let local = Server.local(LocalModel(name: "small:4b"))
+        #expect(body(local)["model"] as? String == "small:4b" && thinking(body(local)) == nil)
+        #expect(body(local)["reasoning_effort"] as? String == "none" && body(local, retry: true)["reasoning_effort"] as? String == "low")
     }
 
     @Test func theScreenIsReadAtTheLowestTemperatureTheModelTakes() {
@@ -124,7 +121,6 @@ private let done = "data: [DONE]\n\n"
         #expect(brain().body(quick)["temperature"] == nil)
         #expect(brain(temperature: 0).body(quick)["temperature"] as? Double == 0)
         #expect(brain(temperature: 0).body(thinking)["temperature"] == nil && brain(isSmart: true, temperature: 0).body(quick)["temperature"] == nil)
-        #expect(brain(.init(), .openAI, temperature: 0).body(quick)["temperature"] == nil)
         var aside = quick
         aside.isAside = true
         let short = brain(isSmart: true).body(aside)
@@ -144,7 +140,7 @@ private let done = "data: [DONE]\n\n"
 
     @Test func requestsThatActCarryTheToolsAndThePastCalls() throws {
         let body = brain().body(actingInput)
-        #expect((body["tools"] as? [[String: Any]])?.count == Tools.openAI(.mac).count)
+        #expect((body["tools"] as? [[String: Any]])?.count == Tools.compatible(.mac).count)
         let messages = try #require(body["messages"] as? [[String: Any]])
         #expect(messages.map { $0["role"] as? String } == ["system", "user", "assistant", "tool", "user"])
         let call = try #require((messages[2]["tool_calls"] as? [[String: Any]])?.first)

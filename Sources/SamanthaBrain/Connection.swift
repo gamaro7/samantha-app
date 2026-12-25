@@ -47,7 +47,7 @@ public struct Connection: Codable, Equatable, Sendable {
         switch provider {
         case .claude: ClaudeBrain.endpoint
         case .deepSeek: CompatibleBrain.Server.deepSeek.base
-        case .openAI: CompatibleBrain.Server.openAI.base
+        case .openAI: OpenAIBrain.base
         case .local: (local ?? LocalModel(name: "")).server
         }
     }
@@ -56,7 +56,7 @@ public struct Connection: Codable, Equatable, Sendable {
         switch provider {
         case .claude: ClaudeBrain(model: isSmart ? .sonnet : .haiku, key: key)
         case .deepSeek: CompatibleBrain(.deepSeek, isSmart: isSmart, key: key, temperature: temperature)
-        case .openAI: CompatibleBrain(.openAI, isSmart: isSmart, key: key)
+        case .openAI: OpenAIBrain(isSmart: isSmart, key: key)
         case .local: local.map { CompatibleBrain(.local($0), isSmart: isSmart, key: nil) } ?? NoAI()
         }
     }

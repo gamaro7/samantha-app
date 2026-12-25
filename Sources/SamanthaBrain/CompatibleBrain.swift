@@ -2,19 +2,14 @@ import Foundation
 
 struct CompatibleBrain: Brain {
     struct Server: Equatable, Sendable {
-        enum Dialect: Sendable { case deepSeek, openAI, local }
-
-        let base: URL
-        let fast: String, smart: String
-        let dialect: Dialect
+        let base: URL, model: String
         var context: Int?
 
-        static let deepSeek = Server(
-            base: URL(string: "https://api.deepseek.com")!, fast: "deepseek-flash", smart: "deepseek-flash", dialect: .deepSeek)
-        static let openAI = Server(
-            base: URL(string: "https://api.openai.com/v1")!, fast: "gpt-6-luna", smart: "gpt-6.1-terra", dialect: .openAI)
+        var isLocal: Bool { context != nil }
+
+        static let deepSeek = Server(base: URL(string: "https://api.deepseek.com")!, model: "deepseek-flash")
         static func local(_ model: LocalModel) -> Server {
-            Server(base: model.server, fast: model.name, smart: model.name, dialect: .local, context: model.context ?? LocalModel.leastContext)
+            Server(base: model.server, model: model.name, context: model.context ?? LocalModel.leastContext)
         }
     }
 
@@ -26,17 +21,17 @@ struct CompatibleBrain: Brain {
     private let runner = TurnRunner()
 
     init(_ server: Server, isSmart: Bool = false, key: String?, temperature: Double? = nil) {
-        self.init(server, isSmart: isSmart, events: EventStream(silence: server.dialect == .local ? 300 : 60), key: key, temperature: temperature)
+        self.init(server, isSmart: isSmart, events: EventStream(silence: server.isLocal ? 300 : 60), key: key, temperature: temperature)
     }
 
     init(_ server: Server, isSmart: Bool = false, events: EventStream, key: String?, temperature: Double? = nil) {
         (self.server, self.isSmart, self.events, self.key, self.temperature) = (server, isSmart, events, key, temperature)
     }
 
-    var firstWordWait: Duration? { server.dialect == .local ? .seconds(120) : nil }
+    var firstWordWait: Duration? { server.isLocal ? .seconds(120) : nil }
 
     func prepare(instructions: String, tools: Toolset?) async throws {
-        guard server.dialect == .local else {
+        guard server.isLocal else {
             try await events.check(request("models"), failure: Self.failure)
             return
         }
@@ -61,7 +56,6 @@ struct CompatibleBrain: Brain {
                     guard let choice = (event["choices"] as? [[String: Any]])?.first else { return false }
                     let delta = choice["delta"] as? [String: Any] ?? [:]
                     func text(_ name: String) -> String? { (delta[name] as? String).flatMap { $0.isEmpty ? nil : $0 } }
-                    if text("refusal") != nil { throw BrainError.declined }
                     if text("reasoning_content") ?? text("reasoning") != nil { continuation.yield(.thinking) }
                     if let words = text("content") {
                         endCall()
@@ -98,10 +92,10 @@ struct CompatibleBrain: Brain {
     func interrupt() async { await runner.cancel() }
 
     func body(_ asked: TurnInput) -> [String: Any] {
-        let isSmart = (isSmart || asked.isSmart) && !asked.isAside, temperature = asked.isAside ? 0 : temperature ?? (asked.isSeeing ? 0 : nil), model = isSmart ? server.smart : server.fast
+        let isSmart = (isSmart || asked.isSmart) && !asked.isAside, temperature = asked.isAside ? 0 : temperature ?? (asked.isSeeing ? 0 : nil)
         let (input, longest) = server.context.map { asked.fitting(into: $0, replying: isSmart ? 16_384 : 2_048, atLeast: isSmart ? 8_192 : 2_048) }
             ?? (asked, isSmart ? 16_384 : 2_048)
-        var messages: [[String: Any]] = [["role": server.dialect == .openAI ? "developer" : "system", "content": input.instructions]]
+        var messages: [[String: Any]] = [["role": "system", "content": input.instructions]]
         for turn in Tools.turns(input) {
             switch turn {
             case .assistant(let spoken, let uses):
@@ -117,36 +111,24 @@ struct CompatibleBrain: Brain {
                     continue
                 }
                 var picture = ["url": "data:image/jpeg;base64,\(screenshot.jpeg.base64EncodedString())"]
-                if server.dialect == .deepSeek { picture["detail"] = "high" }
+                if !server.isLocal { picture["detail"] = "high" }
                 messages.append(["role": "user", "content": [["type": "image_url", "image_url": picture], ["type": "text", "text": text]]])
             }
         }
 
-        var body: [String: Any] = ["model": model, "messages": messages, "stream": true, "stream_options": ["include_usage": true]]
-        if let tools = input.tools { body["tools"] = Tools.openAI(tools) }
-        switch server.dialect {
-        case .deepSeek:
-            body["max_tokens"] = longest
-            body["thinking"] = ["type": isSmart ? "enabled" : "disabled"]
-            if isSmart { body["reasoning_effort"] = "low" } else if let temperature { body["temperature"] = temperature }
-        case .openAI:
-            body["max_completion_tokens"] = longest
-            body["reasoning_effort"] = isSmart ? "low" : "none"
-        case .local:
-            body["max_tokens"] = longest
-            body["reasoning_effort"] = isSmart ? "low" : "none"
-            if let temperature { body["temperature"] = temperature }
-        }
+        var body: [String: Any] = [
+            "model": server.model, "messages": messages, "max_tokens": longest, "stream": true, "stream_options": ["include_usage": true],
+        ]
+        if let tools = input.tools { body["tools"] = Tools.compatible(tools) }
+        if !server.isLocal { body["thinking"] = ["type": isSmart ? "enabled" : "disabled"] }
+        if server.isLocal || isSmart { body["reasoning_effort"] = isSmart ? "low" : "none" }
+        if server.isLocal || !isSmart { body["temperature"] = temperature }
         return body
     }
 
     private func request(_ path: String, _ body: [String: Any]? = nil) throws -> URLRequest {
-        guard key != nil || server.dialect == .local else { throw BrainError.notConnected }
-        let url = server.base.appending(path: path), headers = key.map { ["Authorization": "Bearer \($0)"] } ?? [:]
-        if let body { return try EventStream.post(url, body, headers: headers) }
-        var request = URLRequest(url: url)
-        for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
-        return request
+        guard key != nil || server.isLocal else { throw BrainError.notConnected }
+        return try EventStream.request(server.base.appending(path: path), body, key: key)
     }
 
     static func usage(_ spent: [String: Any]) -> Usage {
@@ -168,12 +150,12 @@ struct CompatibleBrain: Brain {
         "organization_spend_limit_exceeded", "organization_usage_limit_exceeded",
     ]
 
-    private static func named(_ error: [String: Any], status: Int, retryAfter: TimeInterval?) -> BrainError {
+    static func named(_ error: [String: Any], status: Int, retryAfter: TimeInterval?) -> BrainError {
         let names = Set([error["code"], error["type"]].compactMap { $0 as? String })
         let meant = status == 402 || !names.isDisjoint(with: outOfCredit) ? 402
             : status == 429 || names.contains("rate_limit_exceeded") || names.contains("slow_down") ? 429
             : status == 401 || names.contains("invalid_api_key") ? 401
-            : names.contains("server_error") ? 500 : status
+            : !names.isDisjoint(with: ["server_error", "server_is_overloaded"]) ? 500 : status
         return .http(meant, message: error["message"] as? String ?? "", retryAfter: retryAfter)
     }
 }
@@ -185,7 +167,7 @@ extension TurnInput {
 
     func fitting(into context: Int, replying longest: Int, atLeast least: Int) -> (TurnInput, Int) {
         func cost(_ text: String) -> Int { Self.tokens(in: text) + 12 }
-        let tools = tools.flatMap { try? JSONSerialization.data(withJSONObject: Tools.openAI($0)) }.map { Self.tokens(in: String(decoding: $0, as: UTF8.self)) } ?? 0
+        let tools = tools.flatMap { try? JSONSerialization.data(withJSONObject: Tools.compatible($0)) }.map { Self.tokens(in: String(decoding: $0, as: UTF8.self)) } ?? 0
         let fixed = cost(instructions) + tools + (screenshot == nil ? 0 : Self.picture), room = context - least
         var fitted = self, used = fixed + cost(text) + history.reduce(0) { $0 + cost($1.text) + ($1.screenshot == nil ? 0 : Self.picture) }
         for (index, message) in history.enumerated() where used > room && message.screenshot != nil {

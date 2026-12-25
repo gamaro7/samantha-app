@@ -62,6 +62,14 @@ struct EventStream: Sendable {
         }
     }
 
+    static func request(_ url: URL, _ body: [String: Any]? = nil, key: String?) throws -> URLRequest {
+        let headers = key.map { ["Authorization": "Bearer \($0)"] } ?? [:]
+        if let body { return try post(url, body, headers: headers) }
+        var request = URLRequest(url: url)
+        for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
+        return request
+    }
+
     static func post(_ url: URL, _ body: [String: Any], headers: [String: String]) throws -> URLRequest {
         var request = URLRequest(url: url)
         request.httpMethod = "POST"

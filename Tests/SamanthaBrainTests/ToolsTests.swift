@@ -5,14 +5,17 @@ import Testing
 
 @Suite struct ToolsTests {
     @Test func everyAIGetsTheSameToolsInItsOwnShape() throws {
-        let openAI = Tools.openAI(.macAndShell), anthropic = Tools.anthropic(.macAndShell)
-        let names = openAI.compactMap { ($0["function"] as? [String: Any])?["name"] as? String }
+        let compatible = Tools.compatible(.macAndShell), openAI = Tools.openAI(.macAndShell), anthropic = Tools.anthropic(.macAndShell)
+        let names = openAI.compactMap { $0["name"] as? String }
         #expect(Set(names).count == openAI.count && names.contains("run"))
         #expect(names == anthropic.compactMap { $0["name"] as? String })
-        #expect(!Tools.openAI(.mac).contains { ($0["function"] as? [String: Any])?["name"] as? String == "run" })
-        #expect(Tools.anthropic(.mac).count == anthropic.count - 1)
-        for (tool, same) in zip(openAI, anthropic) {
-            let parameters = try #require((tool["function"] as? [String: Any])?["parameters"] as? [String: Any])
+        #expect(names == compatible.compactMap { ($0["function"] as? [String: Any])?["name"] as? String })
+        #expect(!Tools.openAI(.mac).contains { $0["name"] as? String == "run" })
+        #expect(Tools.anthropic(.mac).count == anthropic.count - 1 && Tools.compatible(.mac).count == compatible.count - 1)
+        for (nested, (tool, same)) in zip(compatible, zip(openAI, anthropic)) {
+            let parameters = try #require(tool["parameters"] as? [String: Any])
+            #expect(tool["strict"] as? Bool == false, "Unless told so, OpenAI asks for every optional field")
+            #expect(Tools.json(try #require((nested["function"] as? [String: Any])?["parameters"] as? [String: Any])) == Tools.json(parameters))
             let properties = try #require(parameters["properties"] as? [String: Any])
             let required = try #require(parameters["required"] as? [String])
             #expect(Set(required).isSubset(of: properties.keys))
@@ -91,7 +94,7 @@ import Testing
     }
 
     @Test func aSlideTakesAShareWithADecimal() throws {
-        let slide = try #require(Tools.openAI(.mac).compactMap { $0["function"] as? [String: Any] }.first { $0["name"] as? String == "slide" })
+        let slide = try #require(Tools.openAI(.mac).first { $0["name"] as? String == "slide" })
         let parameters = try #require(slide["parameters"] as? [String: Any])
         #expect((parameters["required"] as? [String])?.sorted() == ["control", "percent"])
         #expect(((parameters["properties"] as? [String: Any])?["percent"] as? [String: Any])?["type"] as? String == "number")
@@ -115,11 +118,14 @@ import Testing
             instructions: "fixed", history: [.init(.user, "a", screenshot: .init(jpeg: Data([9]))), .init(.assistant, "key cmd+w")], text: "now",
             screenshot: .init(jpeg: Data([1])), tools: .mac)
         func pictures(_ body: [String: Any]) throws -> [String] {
-            try #require(body["messages"] as? [[String: Any]]).filter { $0["role"] as? String == "user" }.map { message in
+            try #require((body["messages"] ?? body["input"]) as? [[String: Any]]).filter { $0["role"] as? String == "user" }.map { message in
                 let parts = message["content"] as? [[String: Any]] ?? []
-                return parts.compactMap { ($0["image_url"] as? [String: String])?["url"] ?? ($0["source"] as? [String: String])?["data"] }.joined()
+                return parts.compactMap { part in
+                    part["image_url"] as? String ?? (part["image_url"] as? [String: String])?["url"] ?? (part["source"] as? [String: String])?["data"]
+                }.joined()
             }
         }
+        #expect(try pictures(OpenAIBrain(key: nil).body(input)) == ["data:image/jpeg;base64,CQ==", "data:image/jpeg;base64,AQ=="])
         #expect(try pictures(CompatibleBrain(.deepSeek, key: nil).body(input)) == ["data:image/jpeg;base64,CQ==", "data:image/jpeg;base64,AQ=="])
         #expect(try pictures(ClaudeBrain(key: nil).body(input)) == ["CQ==", "AQ=="])
         #expect(Usage(brokenOff: input, after: 0).input > 2_400, "Both pictures count towards the daily limit")

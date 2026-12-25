@@ -126,8 +126,12 @@ enum Tools {
         return ["type": "object", "properties": properties, "required": tool.fields.filter(\.isRequired).map(\.name), "additionalProperties": false]
     }
 
-    static func openAI(_ tools: Toolset) -> [[String: Any]] {
+    static func compatible(_ tools: Toolset) -> [[String: Any]] {
         offered(tools).map { ["type": "function", "function": ["name": $0.name, "description": $0.about, "parameters": schema($0)]] }
+    }
+
+    static func openAI(_ tools: Toolset) -> [[String: Any]] {
+        offered(tools).map { ["type": "function", "name": $0.name, "description": $0.about, "parameters": schema($0), "strict": false] }
     }
 
     static func anthropic(_ tools: Toolset) -> [[String: Any]] {
