@@ -156,11 +156,11 @@ enum TaskBench {
         let cast = profiles.filter { names.contains($0.id) }
         let only = options.string("case", "")
         let isLearning = options.string("learning", "on") == "on"
-        let isLong = options.string("context", "short") == "long", isSpoken = options.string("spoken", "off") == "on"
+        let isLong = options.string("context", "short") == "long", isSpoken = options.string("spoken", "off") == "on", hasPictures = options.string("pictures", "off") == "on"
         let times = options.int("times", 1), steps = options.string("after", "").components(separatedBy: " / ").filter { !$0.isEmpty }
         guard !cast.isEmpty else { throw BenchError("Use --as samantha, jarvis, alfred, both or all") }
         let remembered = isLong ? try await remembered() : ""
-        print("\n\(name), learning \(isLearning ? "on" : "off"), \(isLong ? "long" : "short") context, \(isSpoken ? "spoken" : "typed")\(speaking.isEmpty ? "" : ", speaking rule: \(speaking)")")
+        print("\n\(name), learning \(isLearning ? "on" : "off"), \(isLong ? "long" : "short") context, \(isSpoken ? "spoken" : "typed"), \(hasPictures ? "with" : "without") pictures\(speaking.isEmpty ? "" : ", speaking rule: \(speaking)")")
         var passed = 0, total = 0, rounds = 0, claimed = 0, lookedBack = 0, needingEarlier = 0, usedEarlier = 0, unjudged = 0, retried = 0, sentBack = 0
         var timings = Timings(), waits = Timings(), usage = Usage(), longestReply = 0
         var talking: [String: (acting: Timings, answering: Timings)] = [:]
@@ -174,7 +174,7 @@ enum TaskBench {
                         watched = WatchedBrain(brain: LedBrain(by: steps, then: brain))
                         return await play(
                             test.turns, in: test.world, as: profile, profiles: profiles, brain: watched, isLearning: isLearning, past: week(before: started), remembered: remembered,
-                            earlier: isLong ? SimulatedTasks.earlier : [], isSpoken: isSpoken, hasPictures: test.hasPictures)
+                            earlier: isLong ? SimulatedTasks.earlier : [], isSpoken: isSpoken, hasPictures: hasPictures || test.hasPictures)
                     }, talked: \.talked)
                     if isLong, let first = await watched.log.turns.first?.input, !isWarm(first) {
                         throw BenchError("The earlier conversation or the notes didn't reach the AI as written")
@@ -204,6 +204,7 @@ enum TaskBench {
                     let label = isOK ? "ok  " : played.networkTrouble != nil ? "NET " : played.timedOut ? "TIME" : "FAIL"
                     print(String(format: "  %@ %5.1f s %2d rounds  %@ as %@%@", label, played.seconds, asked, test.name, profile.name, played.trouble.map { "  (\($0))" } ?? ""))
                     if !isOK || options.string("show", "") == "all" { played.show() }
+                    if options.string("show", "") == "inputs" { for (number, turn) in await watched.log.turns.enumerated() { print("---- \(number + 1) (\(turn.input.history.count(where: { $0.screenshot != nil })) earlier pictures)\n\(turn.input.text)\n>>>> \(played.replies[number])") } }
                 }
             }
         }
