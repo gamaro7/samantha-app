@@ -670,6 +670,31 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
         #expect(model.isFree)
     }
 
+    @Test(arguments: [true, false], [true, false]) func theMenuKeepsItsOrderInEveryState(_ isAwake: Bool, _ isReady: Bool) throws {
+        let model = try alone(), menu = NSMenu(), item = MenuBarItem(model), release = Release(version: "9.0.0", page: URL(string: "https://github.com")!, image: nil)
+        func groups(isSetUp: Bool = true) -> [[String]] {
+            item.fill(menu, isSetUp: isSetUp, isAwake: isAwake, isReady: isReady)
+            return menu.items.split(omittingEmptySubsequences: false) { $0.isSeparatorItem }.map { $0.map { $0.keyEquivalent.isEmpty ? $0.title : "\($0.title) \($0.keyEquivalent)" } }
+        }
+        let rest = [
+            ["Type a request… t", "Character"], ["Mute m"] + (isAwake ? ["Go to sleep"] : []) + ["Activate cover k", "Activate lock l"],
+            ["History… y", "Settings… ,", "Help"], ["Quit q"],
+        ]
+        model.recheckPermissions(Set(Permission.allCases))
+        #expect(groups() == [[model.doing, model.microphone]] + rest)
+        #expect(Set(menu.items.filter { !$0.isEnabled }.map(\.title)).isSuperset(of: ["Type a request…", "Activate cover", "Activate lock"]) == !isReady)
+        #expect(groups(isSetUp: false) == [["Finish setting up…"], [model.doing, model.microphone]] + rest)
+        model.recheckPermissions([.microphone])
+        #expect(groups() == [[model.doing, "Allow Accessibility…"]] + rest)
+        model.problem = .notStarted
+        #expect(groups() == [[model.doing, "Try again"]] + rest)
+        model.updates.state = .newer(release, byHand: nil)
+        #expect(groups(isSetUp: false) == [["Finish setting up…"], [model.doing, "Try again"]] + rest.dropLast(2) + [rest[2] + ["Update to 9.0.0"], rest[3]])
+        MenuBarItem(model).fill(menu, isSetUp: false, isAwake: isAwake, isReady: isReady)
+        let lines = menu.items.map(\.isSeparatorItem)
+        #expect(menu.items[0].view != nil && lines[1] && !zip(lines, lines.dropFirst()).contains { $0 && $1 } && !lines.last!, "The problem at the top has a line of its own")
+    }
+
     @Test func theUpdateLineOfTheMenuFollowsTheDownload() throws {
         let model = try alone(), menu = NSMenu(), release = Release(version: "9.0.0", page: URL(string: "https://github.com")!, image: nil)
         let item = MenuBarItem(model)

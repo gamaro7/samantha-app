@@ -475,7 +475,7 @@ Her icon is white on the character's colour while she is awake. It ripples while
   </picture>
 </p>
 
-Click it for her words, **Go to sleep**, **Mute** (⌘M), **Activate cover** (⌘K), **Type a request…** (⌘T), **Character**, **History…** (⌘Y), **Settings…** (⌘,), **Help** and **Quit** (⌘Q). Opening Samantha again from Applications shows Settings.
+Click it for her words, **Type a request…** (⌘T), **Character**, **Mute** (⌘M), **Go to sleep**, **Activate cover** (⌘K), **Activate lock** (⌘L), **History…** (⌘Y), **Settings…** (⌘,), **Help** and **Quit** (⌘Q). Opening Samantha again from Applications shows Settings.
 
 When you're needed, a small pill drops out of the icon:
 

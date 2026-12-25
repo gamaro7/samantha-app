@@ -99,7 +99,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         _ = add("Samantha", [
             item("About Samantha", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), ""), .separator(),
-            MenuAction("Settings…", ",") { settings.show(nil) }, .separator(),
+            MenuAction("Settings…", key: ",") { settings.show(nil) }, .separator(),
             item("Hide Samantha", #selector(NSApplication.hide(_:)), "h"),
             item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
             item("Show All", #selector(NSApplication.unhideAllApplications(_:)), ""), .separator(),
@@ -113,7 +113,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.windowsMenu = add("Window", [
             item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"), item("Close", #selector(NSWindow.performClose(_:)), "w"),
         ])
-        NSApp.helpMenu = add("Help", [MenuAction("Samantha Help", "?") { settings.show(.help) }])
+        NSApp.helpMenu = add("Help", [MenuAction("Samantha Help", key: "?") { settings.show(.help) }])
         return bar
     }
 }

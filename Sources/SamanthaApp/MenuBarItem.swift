@@ -90,68 +90,70 @@ package final class MenuBarItem: NSObject, NSMenuDelegate {
         model.isMenuOpen = false
     }
 
-    private func addHead(to menu: NSMenu) {
+    private func head(of menu: NSMenu) -> NSMenuItem? {
         guard let pill, let head = MenuHead(pill: pill, accentHex: model.status.profile.accentColor, press: { [model, menu] in
             menu.cancelTracking()
             model.press($0)
         }, answer: { [model, menu] in
             menu.cancelTracking()
             model.answer($0, to: $1)
-        }) else { return }
+        }) else { return nil }
         inMenu = pill
         let host = NSHostingView(rootView: head.frame(width: Self.headWidth, alignment: .leading))
         host.frame = NSRect(origin: .zero, size: host.fittingSize)
         let top = NSMenuItem()
         top.view = host
-        menu.addItem(top)
-        menu.addItem(.separator())
+        return top
     }
 
     package func menuNeedsUpdate(_ menu: NSMenu) {
-        menu.removeAllItems()
-        func add(_ title: String, key: String = "", in menu: NSMenu = menu, _ act: (() -> Void)? = nil) -> NSMenuItem {
-            let item = MenuAction(title, key, act)
-            menu.addItem(item)
-            return item
-        }
-        let model = model
-        addHead(to: menu)
-        if !SetupWindow.isDone {
-            _ = add("Finish setting up…") { model.openSetup() }
-            menu.addItem(.separator())
-        }
-        _ = add(model.doing)
-        if model.problem?.stopsHer == true {
-            _ = add("Try again") { model.press(.retry) }
-        } else if let missing = model.missing {
-            _ = add("Allow \(missing.name)…") { missing.ask() }
-        } else {
-            _ = add(model.microphone)
-        }
-        menu.addItem(.separator())
-        if model.status.state != .asleep { _ = add("Go to sleep") { model.sleep(because: .menu) } }
-        _ = add(model.isMuted ? "Unmute" : "Mute", key: "m") { model.setMuted(!model.isMuted) }
-        _ = add("Activate cover", key: "k", model.isReady ? { model.activateCover() } : nil)
-        _ = add("Type a request…", key: "t", model.isReady ? { model.shortcut(.type) } : nil)
-        let profiles = NSMenu()
+        fill(menu, isSetUp: SetupWindow.isDone, isAwake: model.status.state != .asleep, isReady: model.isReady)
+    }
+
+    func fill(_ menu: NSMenu, isSetUp: Bool, isAwake: Bool, isReady: Bool) {
+        let model = model, character = MenuAction("Character") {}, profiles = NSMenu()
         profiles.autoenablesItems = false
-        for profile in model.profiles {
-            add(profile.name, in: profiles) { model.use(profile.id) }.state = profile.id == model.status.profile.id ? .on : .off
+        profiles.items = model.profiles.map { profile in
+            let choice = MenuAction(profile.name) { model.use(profile.id) }
+            choice.state = profile.id == model.status.profile.id ? .on : .off
+            return choice
         }
-        add("Character") {}.submenu = profiles
-        menu.addItem(.separator())
-        _ = add("History…", key: "y") { model.openHistory(.conversations) }
-        _ = add("Settings…", key: ",") { model.openSettings(nil) }
-        _ = add("Help") { model.openSettings(.help) }
-        updateLine = model.updates.state.menuLine(model.status.profile.name).map { line in add(line.words, line.act.map { act in { model.updates.press(act) } }) }
-        _ = add("Quit", key: "q") { NSApp.terminate(nil) }
+        character.submenu = profiles
+        updateLine = model.updates.state.menuLine(model.status.profile.name).map { line in MenuAction(line.words, line.act.map { act in { model.updates.press(act) } }) }
+        let help = if model.problem?.stopsHer == true {
+            MenuAction("Try again") { model.press(.retry) }
+        } else if let missing = model.missing {
+            MenuAction("Allow \(missing.name)…") { missing.ask() }
+        } else {
+            MenuAction(model.microphone)
+        }
+        let groups: [[NSMenuItem?]] = [
+            [head(of: menu)],
+            [isSetUp ? nil : MenuAction("Finish setting up…") { model.openSetup() }],
+            [MenuAction(model.doing), help],
+            [MenuAction("Type a request…", key: "t", isReady ? { model.shortcut(.type) } : nil), character],
+            [
+                MenuAction(model.isMuted ? "Unmute" : "Mute", key: "m") { model.setMuted(!model.isMuted) },
+                isAwake ? MenuAction("Go to sleep") { model.sleep(because: .menu) } : nil,
+                MenuAction("Activate cover", key: "k", isReady ? { model.choose(.cover) } : nil),
+                MenuAction("Activate lock", key: "l", isReady ? { model.choose(.lock) } : nil),
+            ],
+            [
+                MenuAction("History…", key: "y") { model.openHistory(.conversations) },
+                MenuAction("Settings…", key: ",") { model.openSettings(nil) },
+                MenuAction("Help") { model.openSettings(.help) },
+                updateLine,
+            ],
+            [MenuAction("Quit", key: "q") { NSApp.terminate(nil) }],
+        ]
+        menu.items = Array(groups.map { $0.compactMap(\.self) }.filter { !$0.isEmpty }.map { [.separator()] + $0 }.joined().dropFirst())
     }
 }
 
 final class MenuAction: NSMenuItem {
     private let act: (() -> Void)?
 
-    init(_ title: String, _ key: String, _ act: (() -> Void)?) {
+    init(_ title: String, key: String = "", _ act: (() -> Void)? = nil) {
         self.act = act
         super.init(title: title, action: #selector(run), keyEquivalent: key)
         target = self

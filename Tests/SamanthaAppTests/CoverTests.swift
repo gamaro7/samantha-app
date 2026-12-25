@@ -346,13 +346,4 @@ private final class PaperDefaults: UserDefaults {
         try await model.lockMac()
         #expect(await mac.stays(["refused", "locked"]))
     }
-
-    @Test func theMenuCoversTheScreenOnlyOnceSheIsReady() throws {
-        let (model, _) = try model(), menu = NSMenu()
-        MenuBarItem(model).menuNeedsUpdate(menu)
-        let titles = menu.items.map(\.title), item = try #require(menu.items.first { $0.title == "Activate cover" })
-        #expect(titles.firstIndex(of: "Activate cover") == titles.firstIndex(of: "Mute").map { $0 + 1 })
-        #expect(item.keyEquivalent == "k" && item.keyEquivalentModifierMask == .command && !item.isEnabled)
-        #expect(Set(menu.items.map(\.keyEquivalent).filter { !$0.isEmpty }).count == menu.items.count { !$0.keyEquivalent.isEmpty }, "Each key has one meaning")
-    }
 }

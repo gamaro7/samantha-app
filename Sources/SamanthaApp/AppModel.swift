@@ -257,9 +257,9 @@ package final class AppModel {
         do { try await cover.lockNow() } catch { throw Task.isCancelled ? error : SamanthaCore.Problem(error.explained) }
     }
 
-    func activateCover() {
+    func choose(_ action: Action) {
         guard let computer = parts?.computer else { return }
-        Task { if case .problem(let why, _) = await computer.perform(chosenByHand: .cover) { show(Pill(.problem, why), for: nil) } }
+        Task { if case .problem(let why, _) = await computer.perform(chosenByHand: action) { show(Pill(.problem, why), for: nil) } }
     }
 
     func leaveCover(_ why: String) {
