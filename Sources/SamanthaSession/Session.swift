@@ -200,7 +200,7 @@ public actor Session {
     private var lastSpoken = ""
     private var isFollowingHer = false
     private var ignoredAt: ContinuousClock.Instant?
-    private var began = ""
+    private var began = "", beganAt: ContinuousClock.Instant
     private var isNamed = false
     private var hasAsked = false
     private let clock: Timekeeper
@@ -213,7 +213,7 @@ public actor Session {
         clock: Timekeeper = Timekeeper(), date: @escaping @Sendable () -> Date = { .now }, mayAsk: @escaping @Sendable () async -> Bool = { true },
         settings: @escaping @Sendable () async -> [OwnSetting] = { [] }
     ) {
-        (self.clock, self.settings, self.date, openedAt) = (clock, settings, date, date())
+        (self.clock, self.settings, self.date, openedAt, beganAt) = (clock, settings, date, date(), clock.now())
         (self.profiles, self.habits, self.brain, self.voice, self.ears) = (profiles, habits, brain, voice, ears)
         (self.hands, self.waits, self.limits, self.history, self.lessons, self.mayAsk) = (hands, waits, limits, history, lessons, mayAsk)
         status = Status(profile: active)
@@ -392,6 +392,7 @@ public actor Session {
     }
 
     private func lineBegan() {
+        beganAt = clock.now()
         isFollowingHer = isTalking || ignoredAt == nil && turn.map { clock.now() - $0.at < waits.follows } ?? false
         began = whenBegun
     }
@@ -733,9 +734,11 @@ public actor Session {
     }
 
     public func answer(_ yes: Bool, to question: Int) {
-        guard let waiting, question == status.questions, !yes || clock.now() - waiting.since >= waits.glance else { return }
+        guard waiting != nil, question == status.questions, !yes || couldBeRead(by: clock.now()) else { return }
         answer(yes)
     }
+
+    private func couldBeRead(by moment: ContinuousClock.Instant) -> Bool { waiting.map { moment - $0.since >= waits.glance } ?? false }
 
     private func answer(_ yes: Bool) {
         unread?.reading.cancel()
@@ -791,7 +794,7 @@ public actor Session {
     }
 
     private struct Said {
-        var text: String, mayBeHers: Bool, isPlain = true
+        var text: String, isUnsure: Bool, isPlain = true
         let byHand: Bool, isTyped: Bool, place: UserRequest.Place
     }
 
@@ -800,14 +803,15 @@ public actor Session {
     private func answered(_ text: String, byHand: Bool, isTyped: Bool = false, from place: UserRequest.Place) async {
         let text = WakePhrase(status.profile).withoutName(text), words = Set(Words.normalized(text))
         guard let question = status.question, !words.isEmpty else { return }
-        var said = Said(text: text, mayBeHers: !byHand && place == .mac && isOverheard, byHand: byHand, isTyped: isTyped, place: place)
+        let mayBeHers = !byHand && place == .mac && isOverheard
+        var said = Said(text: text, isUnsure: mayBeHers || !isTyped && !couldBeRead(by: beganAt), byHand: byHand, isTyped: isTyped, place: place)
         let hers = reply?.spoken ?? question.spoken, control = SpokenControl.parse(text, active: status.profile, all: profiles)
         if control == .stop, held != nil { return await stop() }
         let plain = control == .carryOn && !Question.asks(text) ? true : question.answer(text)
-        if said.mayBeHers, plain == true { return EchoCheck.isHers(yes: text, of: hers) ? () : askOnceMore() }
-        if said.mayBeHers, plain == nil, EchoCheck.isEcho(heard: text, of: hers) || words.isSubset(of: Words.normalized(hers)) { return }
+        if said.isUnsure, plain == true { return mayBeHers && EchoCheck.isHers(yes: text, of: hers) ? () : askOnceMore() }
+        if mayBeHers, plain == nil, EchoCheck.isEcho(heard: text, of: hers) || words.isSubset(of: Words.normalized(hers)) { return }
         if let plain, !plain || unread == nil { return await settle(said, plain, question) }
-        if let unread { (said.text, said.mayBeHers) = ("\(unread.said.text) \(text)", said.mayBeHers || unread.said.mayBeHers) }
+        if let unread { (said.text, said.isUnsure) = ("\(unread.said.text) \(text)", said.isUnsure || unread.said.isUnsure) }
         said.isPlain = false
         unread?.reading.cancel()
         restartWait(whileReading: isTalking)
@@ -817,9 +821,9 @@ public actor Session {
             guard !Task.isCancelled else { return }
             unread = nil
             switch meaning {
-            case .yes where !said.mayBeHers: await settle(said, true, question)
+            case .yes where !said.isUnsure: await settle(said, true, question)
             case .yes: askOnceMore()
-            case .maybe where said.mayBeHers || askedOnceMore != status.questions: askOnceMore()
+            case .maybe where said.isUnsure || askedOnceMore != status.questions: askOnceMore()
             case .no: await settle(said, false, question)
             case .maybe, .other: await settle(said, nil, question)
             }

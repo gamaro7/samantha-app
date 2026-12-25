@@ -2299,6 +2299,48 @@ private struct Stage {
         #expect(await stage.script.asked.last { !$0.isAside }?.text.contains("If he's in, off it goes.") == true)
     }
 
+    private func talksAsACardGoesUp(_ replies: [String] = [], waits: Session.Waits = .untimed(), clock: Timekeeper = Timekeeper(), from place: UserRequest.Place = .mac) async -> Stage {
+        let stage = Stage(["press #1"] + replies, waits: waits, clock: clock)
+        await stage.hands.will([Self.asking(Self.toPedro, stage.hands)])
+        await stage.hands.holdStep(true)
+        await stage.hear("Hey Samantha, tell Pedro the hotel")
+        await stage.until("she works") { await stage.hands.lines == ["press #1"] }
+        await stage.session.heard(.started, from: place)
+        await stage.hands.holdStep(false)
+        await stage.until("a question") { await stage.log.questions.count == 1 }
+        return stage
+    }
+
+    @Test(arguments: [("Yes.", ""), ("Go ahead.", ""), ("Yes, send this.", ""), ("Sure, send it to Pedro.", ""), ("Off it goes then, mate.", "agrees")], [UserRequest.Place.mac, .phone])
+    func aYesBegunBeforeTheCardIsAskedForOnceMore(_ yes: (said: String, meaning: String), _ place: UserRequest.Place) async {
+        let stage = await talksAsACardGoesUp(yes.meaning.isEmpty ? [#"done "Sent.""#] : [Self.reads(yes.meaning), #"done "Sent.""#], from: place)
+        await stage.session.heard(.finished(yes.said, lastSound: .now), from: place)
+        await stage.until("she asks once more") { await stage.mouth.sentences.last == Session.shallI }
+        #expect(await stage.hands.done.isEmpty)
+        #expect(await stage.log.questions.count == 1)
+        await stage.hear("Yes.")
+        await stage.until("sent") { await stage.hands.done == ["send"] }
+    }
+
+    @Test func aNoBegunBeforeTheCardIsANo() async {
+        let stage = await talksAsACardGoesUp()
+        await stage.session.heard(.finished("No, don't.", lastSound: .now))
+        await stage.until("the end") { await stage.mouth.sentences.last == "Okay, I left it." }
+        #expect(await stage.hands.done.isEmpty)
+    }
+
+    @Test(arguments: [(399, false), (400, true)]) func aSpokenYesCountsOnlyOnceTheQuestionCouldBeRead(_ milliseconds: Int, _ counts: Bool) async {
+        let time = HandClock()
+        let stage = Stage(["press #1", #"done "Sent.""#], waits: .untimed(glance: Session.Waits().glance), clock: time.timekeeper)
+        await stage.hands.will([Self.asking(Self.toPedro, stage.hands)])
+        await stage.hear("Hey Samantha, tell Pedro the hotel")
+        await stage.until("a question") { await stage.log.questions.count == 1 }
+        time.advance(.milliseconds(milliseconds))
+        await stage.hear("Go ahead.")
+        await stage.until("the end") { await stage.mouth.sentences.last == (counts ? "Sent." : Session.shallI) }
+        #expect(await stage.hands.done == (counts ? ["send"] : []))
+    }
+
     @Test func aStepThatEndsAfterStopAsksNothing() async {
         for end in ["stop", "sleep", "another request"] {
             for isInstant in [false, true] {
