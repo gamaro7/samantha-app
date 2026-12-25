@@ -27,7 +27,7 @@ extension Risk {
         if symbols.contains(label.trimmingCharacters(in: .whitespaces)) { return nil }
         let hasPrice = label.contains(price)
         var words = split(label)
-        for phrase in harmless { words = removing(phrase, from: words) }
+        for phrase in harmless where phrase.first != "clear" || !words.contains("history") { words = removing(phrase, from: words) }
         guard !words.isEmpty || split(label).isEmpty else { return nil }
         if mayBeTitle, isLatin, words.count > 5, !answers.contains(words[0]), find(vague, in: [words[0]]) == nil {
             if questions.contains(words[0]), !label.contains("?") { return nil }

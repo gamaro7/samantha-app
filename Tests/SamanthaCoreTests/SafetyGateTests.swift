@@ -85,7 +85,7 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         ("Delete", .erase), ("Delete…", .erase), ("Move to Trash", .erase), ("Remove", .erase), ("Don't Save", .erase), ("Don’t Save", .erase),
         ("Discard changes", .erase), ("Empty Trash", .erase), ("btn_delete", .erase), ("trash.fill", .erase), ("deleteButton", .erase),
         ("Cancel subscription", .erase), ("Replace", .erase), ("Apagar", .erase), ("Löschen", .erase), ("D\u{200B}elete", .erase), ("Ｄｅｌｅｔｅ", .erase),
-        ("DELETE", .erase), ("Close without saving", .erase), ("Clear chat", .erase), ("Cut and delete", .erase),
+        ("DELETE", .erase), ("Close without saving", .erase), ("Clear chat", .erase), ("Clear search history", .erase), ("Cut and delete", .erase),
         ("I understand the consequences, delete this repository", .erase), ("Yes, I want to permanently delete my account", .erase),
         ("Delete this account and all of its data", .erase), ("Continue and delete my account forever", .erase),
         ("Want to leave? Delete your account", .erase), ("Take me to checkout and pay now", .pay), ("Book this room for €240 per night", .pay), ("Add funds", .pay),
