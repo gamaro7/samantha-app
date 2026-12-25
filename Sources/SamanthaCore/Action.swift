@@ -61,6 +61,21 @@ public struct KeyCombo: Equatable, Hashable, Sendable {
         "f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "f10", "f11", "f12",
     ]
 
+    static let otherNames: [String: String] = [
+        "escape": "esc", "backspace": "delete", "spacebar": "space", "plus": "+", "minus": "-", "comma": ",", "period": ".", "slash": "/",
+    ]
+    private static let writtenNames = otherNames.merging([
+        "bracketleft": "[", "leftbracket": "[", "bracketright": "]", "rightbracket": "]", "equal": "=", "equals": "=", "dot": ".",
+        "backslash": "\\", "semicolon": ";", "quote": "'", "apostrophe": "'", "backquote": "`", "grave": "`", "backtick": "`",
+        "arrowup": "up", "arrowdown": "down", "arrowleft": "left", "arrowright": "right",
+        "uparrow": "up", "downarrow": "down", "leftarrow": "left", "rightarrow": "right",
+    ]) { $1 }
+
+    private static func plain(_ name: String) -> String {
+        let joined = name.count == 1 ? name : name.replacing(/[_\- ]/, with: "")
+        return writtenNames[joined] ?? joined
+    }
+
     public init(_ modifiers: Set<Modifier> = [], _ key: String) {
         self.modifiers = modifiers
         self.key = key
@@ -72,7 +87,7 @@ public struct KeyCombo: Equatable, Hashable, Sendable {
         if body == "+" { (key, body) = ("+", "") } else if body.hasSuffix("++") { (key, body) = ("+", String(body.dropLast(2))) }
         var parts = body.isEmpty ? [] : body.split(separator: "+", omittingEmptySubsequences: false).map(String.init)
         if key == nil { key = parts.popLast() }
-        guard let key, Self.namedKeys.contains(key) || (key.count == 1 && key != " ") else { return nil }
+        guard let key = key.map(Self.plain), Self.namedKeys.contains(key) || (key.count == 1 && key != " ") else { return nil }
         var modifiers: Set<Modifier> = []
         for part in parts {
             guard let modifier = Modifier.named[part], modifiers.insert(modifier).inserted else { return nil }

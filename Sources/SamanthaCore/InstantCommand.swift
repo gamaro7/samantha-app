@@ -264,12 +264,10 @@ extension InstantCommand {
     }
 
     private static let keys: [String: String] = {
-        var keys = [
-            "enter": "return", "return": "return", "escape": "esc", "esc": "esc", "tab": "tab", "tap": "tab", "space": "space", "space bar": "space",
-            "spacebar": "space", "backspace": "delete", "delete": "delete", "forward delete": "forwarddelete",
-            "page up": "pageup", "page down": "pagedown", "home": "home", "end": "end", "plus": "+", "minus": "-", "comma": ",",
-            "period": ".", "slash": "/",
-        ]
+        var keys = KeyCombo.otherNames.merging([
+            "enter": "return", "return": "return", "esc": "esc", "tab": "tab", "tap": "tab", "space": "space", "space bar": "space",
+            "delete": "delete", "forward delete": "forwarddelete", "page up": "pageup", "page down": "pagedown", "home": "home", "end": "end",
+        ]) { $1 }
         for arrow in ["up", "down", "left", "right"] {
             for name in [arrow, "\(arrow) arrow", "arrow \(arrow)"] { keys[name] = arrow }
         }
