@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Samantha, a voice assistant for your Mac</title>
-<meta name="description" content="A free, open-source voice assistant for your Mac. Samantha hears you, talks back and uses your apps for you, and can run fully on your Mac.">
+<meta name="description" content="Your own AI at home. Samantha is a free, open-source voice assistant that lives on your Mac, uses your apps and answers you on any device.">
 <link rel="canonical" href="https://samantha-mac.github.io/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Samantha">
 <meta property="og:url" content="https://samantha-mac.github.io/">
 <meta property="og:title" content="Samantha, a voice assistant for your Mac">
-<meta property="og:description" content="She hears you, talks back and uses your apps for you, and can run fully on your Mac. A free, open-source alternative to OpenAI's Skydive.">
+<meta property="og:description" content="Your own AI at home. She lives on your Mac, uses your apps and answers you on any device. A free, open-source alternative to OpenAI's Skydive.">
 <meta property="og:image" content="https://samantha-mac.github.io/images/share.jpg">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
@@ -33,12 +33,11 @@
   </figure>
   <div class="intro">
     <h1>Samantha</h1>
-    <p class="tagline"><span>A voice assistant for your Mac.</span> <span>She hears you, talks back and uses your apps for you.</span></p>
+    <p class="tagline"><span><b>Your own AI at home.</b></span> <span>A voice assistant that lives on your Mac, uses your apps and answers you on any device.</span></p>
     <div class="cta">
       <a class="btn go" data-gh="/releases/latest" href="https://github.com/search?q=samantha-mac&amp;type=repositories">Download for Mac</a>
       <a class="btn" data-gh="" href="https://github.com/search?q=samantha-mac&amp;type=repositories">View on GitHub</a>
     </div>
-    <p class="needs"><b>Can run fully on your Mac.</b> With a model there, nothing goes to an AI cloud.</p>
     <p class="needs">Apple silicon · macOS 15 or later · English · Free and open source, MIT licence</p>
     <p class="needs">Named after the voice in the film <i>Her</i>. An open&#8209;source alternative to OpenAI's Skydive.</p>
   </div>
@@ -48,6 +47,17 @@
 </header>
 
 <main>
+<section class="sec" aria-labelledby="home">
+  <div class="in">
+    <div class="copy mid">
+      <h2 id="home">Your own AI at home</h2>
+      <p>Keep Samantha on a Mac that stays on, like a Mac mini, with a model there. Talk to her in the room, or from your phone, tablet or another computer.</p>
+      <p>Nothing goes to an AI cloud, and there’s no AI bill. For a bigger model, add your own key for Claude, DeepSeek or OpenAI.</p>
+    </div>
+    <figure class="diagram" role="img" aria-label="Your devices, a phone, a tablet and another computer, reach your Mac at home through Remote, a direct and encrypted link. On the Mac, Samantha hears you, talks back, thinks with your model there, through Ollama, LM Studio or llama.cpp, and works in your apps."><div data-fill="home" inert aria-hidden="true"></div></figure>
+  </div>
+</section>
+
 <section class="sec" aria-labelledby="sees">
   <div class="in">
     <div class="copy mid">
@@ -365,7 +375,7 @@
 <script>
 {
 $$('[data-pill]').forEach(e=>{const[state,k]=e.dataset.pill.split(' ');e.innerHTML=S[state].h(k);e.querySelector('canvas').dataset.l=S[state].f;if(k)e.style.setProperty('--acc',`var(--c-${k})`)});
-const fills={who:whoCards,perms:setupPermissions,help:()=>help(false),shapes,places,knows,face:faceDesk,sees,works};
+const fills={who:whoCards,perms:setupPermissions,help:()=>help(false),shapes,places,knows,face:faceDesk,home,sees,works};
 $$('[data-fill]').forEach(e=>e.innerHTML=fills[e.dataset.fill]());
 $$('.flow').forEach(e=>new ResizeObserver(()=>tie(e)).observe(e));
 $$('[data-bar-state]').forEach(e=>e.innerHTML=icon(e.dataset.barState));

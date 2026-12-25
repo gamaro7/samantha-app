@@ -96,7 +96,7 @@ func drawWebsitePictures(to folder: URL) async throws {
         "(() => { const face = show('.face', 'top:0;left:0;width:960px'), desk = face.querySelector('.desk'); desk.dataset.v = 'work'; desk.style.cssText = 'margin:0;width:960px;box-shadow:none'; for (const line of face.querySelectorAll('.strip, .her')) { line.querySelector('canvas').dataset.l = 'speaking'; line.querySelector('p').textContent = 'Two meetings, then dinner with Amy' } return {} })()"
     )
     try await shoot("face", width: 960, height: 600)
-    for (diagram, name) in [("sees", "how-she-sees"), ("works", "how-it-works")] {
+    for (diagram, name) in [("home", "own-ai-at-home"), ("sees", "how-she-sees"), ("works", "how-it-works")] {
         let size = try await website.evaluate(
             "(() => { const copy = show('.diagram:has([data-fill=\(diagram)])', 'top:0;left:0;width:1180px'); const flow = copy.querySelector('.flow'); flow.style.boxShadow = 'none'; tie(flow); return {height: copy.getBoundingClientRect().height} })()"
         )

@@ -5,8 +5,8 @@
 <h1 align="center">Samantha</h1>
 
 <p align="center">
-  <strong>A voice assistant for your Mac.</strong><br>
-  She hears you, talks back and uses your apps for you.
+  <strong>Your own AI at home.</strong><br>
+  A voice assistant that lives on your Mac, uses your apps and answers you on any device.
 </p>
 
 <p align="center">
@@ -29,6 +29,7 @@ Named after the voice in Spike Jonze's film *Her*. A free, open-source alternati
 
 ## Contents
 
+- [Your own AI at home](#your-own-ai-at-home)
 - [How she sees your Mac](#how-she-sees-your-mac)
 - [Privacy](#privacy)
 - [Features](#features)
@@ -49,6 +50,16 @@ Named after the voice in Spike Jonze's film *Her*. A free, open-source alternati
 - [Build from source](#build-from-source)
 - [Origin](#origin)
 - [Licence](#licence)
+
+## Your own AI at home
+
+Keep Samantha on a Mac that stays on, like a Mac mini, with a model there. Talk to her in the room, or from your phone, tablet or another computer, with [Remote](#remote).
+
+Nothing goes to an AI cloud, and there's no AI bill. For a bigger model, add your own key for Claude, DeepSeek or OpenAI. [AI](#ai) has both.
+
+<p align="center">
+  <img src="docs/images/own-ai-at-home.webp" width="100%" alt="Your devices, a phone, a tablet and another computer, reach your Mac at home through Remote, a direct and encrypted link. On the Mac, Samantha hears you, talks back, thinks with your model there, through Ollama, LM Studio or llama.cpp, and works in your apps.">
+</p>
 
 ## How she sees your Mac
 
