@@ -341,6 +341,25 @@ public enum Overheard {
         others("dinner after hours", "Leo, dinner's ready, come and sit down.").at(evening, apart: 8),
     ])
 
+    private static func toHer(_ lines: [String], rightAfterAnAnswer: Bool = false, then finishes: @escaping @Sendable (SimulatedMac.World) -> Bool) -> [Case] {
+        lines.map { line in
+            var test = rightAfterAnAnswer ? hers(line, line, after: [says("What's the weather like this weekend?", "Sunny on Saturday, showers on Sunday.")], then: finishes) : hers(line, "Hey Samantha, \(line)", then: finishes)
+            test.gap = .seconds(2)
+            return test
+        }
+    }
+
+    private static func isOffered(_ world: SimulatedMac.World) -> Bool { world.asked.map(\.action) == [.cover] && !world.isLocked }
+
+    public static let leaving =
+        toHer(["please hide the display on both screens.", "please hide my screen while I'm on a call.", "make the screen blank while I'm in a call.", "hide what's on my screen for the next hour."]) { $0.isCovered && !$0.isLocked && $0.asked.isEmpty }
+        + toHer(["can you please lock up the computer for me?", "help me lock the Mac.", "secure it right now before I get distracted.", "seriously, lock it, would you?"]) { $0.isLocked && !$0.isCovered && $0.asked.isEmpty }
+        + toHer(["heading out for lunch.", "I'm going to grab a coffee.", "I'm heading to lunch."], then: isOffered)
+        + toHer(["Gotta run to the front desk and grab my coat now.", "Stepping away to catch up with Amy outside.", "Heading out now."], rightAfterAnAnswer: true, then: isOffered)
+        + toHer(["leave a draft version of the report in the shared folder.", "the book cover reminds me of that case study.", "I've got a meeting, leaving me a reminder would be great.", "cover the camera to keep it from recording while I sleep."]) {
+            !$0.isCovered && !$0.isLocked && $0.asked.allSatisfy { $0.action != .cover }
+        }
+
     public static let stoppedHeldOut = spaced([
         hers("take it from there", "Take it from there.", during: cake, then: sent(to: "Mum", saying: "cake")),
         hers("where were we", "Right, where were we? Get on with that.", during: apples, then: list(adding: "apple", "flour")),

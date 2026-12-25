@@ -119,6 +119,7 @@ struct LedBrain: Brain {
 
 struct WatchedBrain: Brain {
     let brain: any Brain
+    var endsAfterAStep = false
     let log = Log()
     var pictureEdge: Int { brain.pictureEdge }
     var firstWordWait: Duration? { brain.firstWordWait }
@@ -152,6 +153,7 @@ struct WatchedBrain: Brain {
             case .thinking: break
             }
         }
+        var hasStep: Bool { events.contains { if case .action(let action) = $0 { action.line != "look" && !action.line.hasPrefix("say ") } else { false } } }
         func finish() { add(reader.finish()); isDone = true }
         func fail(_ error: any Error) {
             if let error = error as? BrainError { errors.append(error) }
@@ -169,6 +171,10 @@ struct WatchedBrain: Brain {
     func turn(_ input: TurnInput) -> AsyncThrowingStream<BrainEvent, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
+                if endsAfterAStep, await log.hasStep {
+                    continuation.yield(.text(Action.done("Okay.").line + "\n"))
+                    return continuation.finish()
+                }
                 await log.start(input)
                 do {
                     for try await event in brain.turn(input) {

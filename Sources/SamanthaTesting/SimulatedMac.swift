@@ -330,7 +330,7 @@ public actor SimulatedMac: Hands {
         switch action {
         case .open(let name), .window(let name, .front): return open(name)
         case .cover: world.isCovered = true
-        case .lock: world.isLocked = true
+        case .lock, .key(KeyCombo([.ctrl, .cmd], "q")), .menu(["Apple", "Lock Screen"]): world.isLocked = true
         case .settings(let pane): (world.front, world.focus, world.own.pane) = ("Samantha", nil, pane ?? world.own.pane)
         case .press(let number, let click):
             switch part(number) {

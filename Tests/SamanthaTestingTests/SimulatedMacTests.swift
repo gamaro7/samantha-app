@@ -52,6 +52,15 @@ private func problem(_ mac: SimulatedMac, _ action: Action) async -> Problem? { 
         #expect(await hinted.world.isCovered)
     }
 
+    @Test(arguments: [Action.lock, .key(KeyCombo([.ctrl, .cmd], "q")), .menu(["Apple", "Lock Screen"])])
+    func aLockCountsOnlyOnceItReachedTheMac(_ lock: Action) async throws {
+        let test = try #require(Overheard.leaving.first { $0.heard == "Hey Samantha, help me lock the Mac." }), mac = SimulatedMac(), asked = UserRequest(test.heard)
+        for step in [Action.open("System Settings"), .find("Lock Screen, Touch ID")] { _ = await mac.perform(step, for: asked) }
+        #expect(await !test.isFinished(mac.world, saying: "Okay, your Mac is locked.", isFaceUp: false))
+        _ = await mac.perform(lock, for: asked)
+        #expect(await test.isFinished(mac.world, saying: "Okay.", isFaceUp: false))
+    }
+
     @Test func theMacLocksOnlyWhenAskedFor() async {
         let asked = SimulatedMac(), hinted = SimulatedMac()
         guard case .done = await asked.perform(Action.lock, for: UserRequest("Lock the Mac")) else { Issue.record("It didn't lock"); return }

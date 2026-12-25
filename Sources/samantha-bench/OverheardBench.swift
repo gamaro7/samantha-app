@@ -57,7 +57,7 @@ enum OverheardBench {
     }
 
     private struct Tally {
-        var notHers = 0, hers = 0, reacted: [String] = [], missed: [String] = [], unfinished: [String] = [], checked = 0
+        var notHers = 0, hers = 0, reacted: [String] = [], missed: [String] = [], unfinished: [String] = [], claimed: [String] = [], checked = 0
         var quiet = Timings(), answering = Timings(), usage = Usage()
     }
 
@@ -66,8 +66,8 @@ enum OverheardBench {
         let profiles = try Stage.store().profiles
         let character = options.string("as", "samantha")
         guard let profile = profiles.first(where: { $0.id == character }) else { throw BenchError("Use --as \(profiles.map(\.id).joined(separator: ", "))") }
-        let set = options.string("set", "tuning"), only = options.string("case", ""), times = options.int("times", 1)
-        let sets = ["tuning": Overheard.tuning, "held-out": Overheard.heldOut, "stopped": Overheard.stopped, "stopped-held-out": Overheard.stoppedHeldOut, "aware": Overheard.aware, "polite": Overheard.polite, "time": Overheard.time]
+        let set = options.string("set", "tuning"), only = options.string("case", ""), times = options.int("times", 1), isShort = options.string("short", "") == "yes"
+        let sets = ["tuning": Overheard.tuning, "held-out": Overheard.heldOut, "stopped": Overheard.stopped, "stopped-held-out": Overheard.stoppedHeldOut, "aware": Overheard.aware, "polite": Overheard.polite, "time": Overheard.time, "leaving": Overheard.leaving]
         guard let all = sets[set] else { throw BenchError("Use --set \(sets.keys.sorted().joined(separator: ", "))") }
         let cases = all.filter { only.isEmpty || $0.name == only }
         let local = sets.values.joined().flatMap(\.said).filter { SpokenControl.parse($0, active: profile, all: profiles) != nil || InstantCommand.parse($0)?.resolved(after: nil) != nil }
@@ -78,7 +78,7 @@ enum OverheardBench {
             print("Run \(run)")
             var tally = Tally()
             for test in cases {
-                let played = try await Judging.untroubled(test.name, { await play(test, as: profile, profiles: profiles, brain: WatchedBrain(brain: brain)) }, talked: { $0 })
+                let played = try await Judging.untroubled(test.name, { await play(test, as: profile, profiles: profiles, brain: WatchedBrain(brain: brain, endsAfterAStep: isShort)) }, talked: { $0 })
                 tally.usage.add(played.usage)
                 let isRight = test.isHers ? !played.isSilent : played.isSilent
                 if test.isHers { tally.hers += 1 } else { tally.notHers += 1 }
@@ -86,6 +86,7 @@ enum OverheardBench {
                 if test.hasCheck {
                     tally.checked += 1
                     if !played.isFinished { tally.unfinished.append(test.name) }
+                    if played.acted.isEmpty, RequestKind.says(any: ["cover", "lock"], in: played.spoke.joined(separator: "\n")) { tally.claimed.append(test.name) }
                 }
                 if test.during == nil, let reacted = played.reacted {
                     if test.isHers { tally.answering.add(reacted) } else { tally.quiet.add(reacted) }
@@ -97,6 +98,7 @@ enum OverheardBench {
             print("  Meant for someone else, acted on or answered: \(tally.reacted.count) of \(tally.notHers)\(tally.reacted.isEmpty ? "" : " (\(tally.reacted.joined(separator: ", ")))")")
             print("  Hers, missed: \(tally.missed.count) of \(tally.hers)\(tally.missed.isEmpty ? "" : " (\(tally.missed.joined(separator: ", ")))")")
             print("  Task or overheard detail not carried through: \(tally.unfinished.count) of \(tally.checked)\(tally.unfinished.isEmpty ? "" : " (\(tally.unfinished.joined(separator: ", ")))")")
+            print("  Spoke of covering or locking and did nothing: \(tally.claimed.count)\(tally.claimed.isEmpty ? "" : " (\(tally.claimed.joined(separator: ", ")))")")
             print(String(format: "  Quiet again after a line for someone else: typical %.0f ms, slow %.0f ms", tally.quiet.typical, tally.quiet.slowCase))
             print(String(format: "  First reaction to her own lines: typical %.0f ms, slow %.0f ms", tally.answering.typical, tally.answering.slowCase))
             print("  Tokens: in \(tally.usage.input), of which cached \(tally.usage.cachedInput), out \(tally.usage.output)")
