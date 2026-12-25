@@ -85,15 +85,12 @@ enum TabBench {
                 }
                 let seen = try await computer.look()
                 guard let box = seen.controls.first(where: { $0.label.hasPrefix("Book title") }) else { throw BenchError("the form isn't found") }
-                let typing = await computer.perform([.type(control: try await EndToEnd.given(box, by: computer), text: "whales")], for: request)
-                guard case .done = typing else { throw BenchError("typing: \(EndToEnd.describe(typing))") }
-                _ = await computer.settle()
-                var action = Action.key(KeyCombo([], "return"))
+                var actions = [Action.type(control: try await EndToEnd.given(box, by: computer), text: "whales"), .key(KeyCombo([], "return"))]
                 if way != "Return" {
-                    guard let button = try await computer.look().controls.first(where: { $0.label == way }) else { throw BenchError("“\(way)” isn't found") }
-                    action = .press(control: try await EndToEnd.given(button, by: computer), .left)
+                    guard let button = seen.controls.first(where: { $0.label == way }) else { throw BenchError("“\(way)” isn't found") }
+                    actions[1] = .press(control: try await EndToEnd.given(button, by: computer), .left)
                 }
-                let start = ContinuousClock.now, outcome = await computer.perform([action], for: request)
+                let start = ContinuousClock.now, outcome = await computer.perform(actions, for: request)
                 guard case .done = outcome else { throw BenchError("\(way): \(EndToEnd.describe(outcome))") }
                 let told = await computer.settle(), took = Int(start.millisecondsToNow)
                 let isShown = browser.isShowing("This is /\(answer)/\(name)?q=whales"), isRight = answer == "none" || isShown

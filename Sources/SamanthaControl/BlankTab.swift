@@ -33,14 +33,19 @@ extension Computer {
         let start = ContinuousClock.now
         repeat {
             isWaking = Self.wake(app) || isWaking
-            if let (page, bar) = window(of: app)?.tab, let box = bar, let text = box.text {
-                let isWaiting = Visit(address: link, before: nil).stage(page: page, bar: text) == .onItsWay
-                return isWaiting || Self.isBlankTab(text, Reading.node(box), page: page) ? box : nil
+            if let tab = window(of: app)?.tab, let box = tab.bar, let text = box.text {
+                let isWaiting = Visit(address: link, before: nil).stage(page: tab.page, bar: text) == .onItsWay
+                return isWaiting || Self.isBlankTab(text, Reading.node(box), page: tab.page) ? box : nil
             }
             guard (try? await Task.sleep(for: .milliseconds(100))) != nil else { return nil }
         } while await Desktop.isOpening(app) || isWaking && .now - start < .seconds(3)
         return nil
     }
+}
+
+struct Tab {
+    let area: AXElement?, bar: AXElement?, buttons: [AXElement]
+    var page: URL? { area?.value(kAXURLAttribute) as? URL }
 }
 
 extension AXElement {
@@ -55,10 +60,8 @@ extension AXElement {
         return found
     }
 
-    var firstPage: URL? { tab.page }
-
-    var tab: (page: URL?, bar: AXElement?) {
+    var tab: Tab {
         let parts = Dictionary(grouping: outsidePages, by: \.role), boxes = parts[kAXTextFieldRole] ?? parts[kAXComboBoxRole] ?? []
-        return (parts["AXWebArea"]?.first?.value(kAXURLAttribute) as? URL, parts[kAXSheetRole] == nil && boxes.count == 1 ? boxes[0] : nil)
+        return Tab(area: parts["AXWebArea"]?.first, bar: parts[kAXSheetRole] == nil && boxes.count == 1 ? boxes[0] : nil, buttons: parts[kAXButtonRole] ?? [])
     }
 }

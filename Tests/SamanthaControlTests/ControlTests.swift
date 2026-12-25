@@ -803,6 +803,20 @@ extension Slider.Landing {
         #expect(news { tree, _, page in tree.add(ScreenTree.Node("AXStaticText", value: "2"), to: page) })
     }
 
+    @Test func whatStandsInAFieldIsNoNews() {
+        func page(field: String, letters: String? = nil, said: [String] = []) -> Sights {
+            var tree = ScreenTree()
+            let page = tree.add(ScreenTree.Node("AXWebArea"), to: tree.add(ScreenTree.Node("AXWindow"))), box = tree.add(ScreenTree.Node("AXTextArea", description: "Message", value: field), to: page)
+            if let letters { tree.add(ScreenTree.Node("AXStaticText", value: letters), to: box) }
+            for line in said { tree.add(ScreenTree.Node("AXStaticText", value: line), to: page) }
+            return Sights(tree, isBrowser: true)
+        }
+        #expect(!page(field: "on my way", letters: "on my way").isNews(since: page(field: "")), "She typed it")
+        #expect(!page(field: "").isNews(since: page(field: "on my way")))
+        #expect(page(field: "", said: ["on my way"]).isNews(since: page(field: "on my way")), "It went, and stands in the chat")
+        #expect(page(field: "").isNews(since: page(field: "", said: ["Deleted for you"])), "A line went away")
+    }
+
     @Test func onlyTheBrowsersOwnBoxIsItsAddressBar() {
         func aim(isBrowser: Bool, _ target: ActionContext.Target?, focus: ActionContext.Target? = nil) -> Computer.Aim {
             let app = App(pid: 1, name: "Any", bundle: "any", isBrowser: isBrowser, engine: nil)

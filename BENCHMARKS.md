@@ -204,15 +204,26 @@ Every YouTube time and the volume land. Three of the four moments found by what 
 
 2026-12-21. After a search, an address, Return, a click or a press, she watches the window before her next look: whether it changed, whether the change is more than one flat shade, whether it still moves, whether its words are new, and whether the page says it is loading. She goes on once it has settled. After a search, an address or Return in a search field she otherwise tells the AI that nothing changed, that the window is still empty or that it is still loading. After a click or a press she says nothing when nothing changed, as many of them change nothing. No rule names an app or a site.
 
-2026-12-24. After pressing a link that leads to another page, she waits until the page's address changes, or something else on the page or a new button around it shows that the link did something else, for 10 seconds at most. For the first 3 seconds only the address counts, because other words, such as a cookie notice, often load in the meantime. On 22 recorded clicks that is right 20 times, against 19 without it. Measured with `tabs --only link` in Safari, Chrome and Firefox, the last two rows again on 2026-12-26:
+2026-12-24. After pressing a link that leads to another page, she waits until the page's address changes, or something else on the page or a new button around it shows that the link did something else, for 10 seconds at most. For the first 3 seconds only the address counts, because other words, such as a cookie notice, often load in the meantime. On 22 recorded clicks that is right 20 times, against 19 without it. Measured with `tabs --only link` in Safari, Chrome and Firefox, again on 2026-12-26:
 
 | The link leads to | Before | Now |
 |---|---|---|
-| A page that takes 6 seconds | She went on after 0.5 to 1.0 s, on the old page, in all three | On the new page after 6.5 to 7.1 s, 12 of 12 |
-| Nothing but a new number on the page | 0.5 s | 3.3 to 3.4 s, 12 of 12 |
-| A download | 0.5 to 1.4 s. In Safari, which asks first, 10 s, and the AI was told the connection may be slow | 3.3 to 3.4 s, 3 of 3 |
+| A page that takes 6 seconds | She went on after 0.5 to 1.0 s, on the old page, in all three | On the new page after 6.6 to 6.7 s, 9 of 9 |
+| Nothing but a new number on the page | 0.5 s | 3.3 to 3.4 s, 9 of 9 |
+| A download | 0.5 to 1.4 s. In Safari, which asks first, 10 s, and the AI was told the connection may be slow | 3.2 to 3.4 s, 3 of 3 |
 
-Two limits. A second download in Chrome while the list of the first is still open looks like nothing happened, so she waits the 10 seconds. The first page of a Firefox that has just started comes in pieces, so she goes on early there, as before.
+One limit: a second download in Chrome while the list of the first is still open looks like nothing happened, so she waits the 10 seconds.
+
+2026-12-26. A button on a page, or Return in one of its fields, can bring a new page too, and nothing says so beforehand. There she goes by the browser's own buttons: while a page is on its way, Reload has another name or look. As long as it has, she waits, for 10 seconds at most, whatever moves on the old page. Without it she gives the page 3 seconds to answer, and then the AI is told that nothing has changed. `tabs --only form` in Chrome, Brave, Firefox and Safari, on a page whose suggestions open and close while she types and whose button says “Searching” once it is pressed:
+
+| What answers | Before | Now |
+|---|---|---|
+| A page that takes 2 seconds | She went on after 0.4 to 1.0 s, on the old page, 8 of 8 | On the new page after 2.6 to 2.9 s, 8 of 8 |
+| A page that takes 6 seconds | The same, 8 of 8 | On the new page after 6.6 to 6.8 s, 8 of 8 |
+| A new number on the page | 1.0 s | 1.1 to 1.2 s, 4 of 4 |
+| Nothing she can see, as when a button copies the address | 1.0 s | 4.0 to 4.2 s, 4 of 4 |
+
+A window that has just opened or changed sometimes can't be pictured for a moment: 28 of 368 looks in Chrome, 9 of 343 in Firefox, none of 358 in Safari. She looks again for about a second.
 
 2026-12-24. Who a message goes to, on a test page whose box is labelled "Type a message to …", as chat sites do. `tabs --only message` in Safari, Chrome and Firefox, 12 of 12:
 
@@ -878,7 +889,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `gliding [--app "Safari,TextEdit"]`: every way of scrolling at a pace, in 11 apps by default | Accessibility, Screen Recording, those apps, with Firefox closed |
 | `probe [--app NAME] [--dump [--find WORDS] [--type TEXT]] [--search]` | Accessibility, the seven apps |
 | `hits [--app NAME] [--count 60]` | Accessibility, that app open |
-| `tabs [--app "Firefox,Safari"] [--count 3] [--only tabs]` or `tabs --only hanging`, `tabs --only link`, `tabs --only zoom` or `tabs --only message` | Accessibility, Screen Recording and those browsers, closed before the test, Safari excepted. The pages come from a small site in the test app |
+| `tabs [--app "Firefox,Safari"] [--count 3] [--only tabs]` or `tabs --only hanging`, `tabs --only link`, `tabs --only form`, `tabs --only zoom` or `tabs --only message` | Accessibility, Screen Recording and those browsers, closed before the test, Safari excepted. The pages come from a small site in the test app |
 | `searching --record FILE [--live] [--only words] [--seconds 10] [--proxy PORT] [--hangs] [--tag WORDS]` | Accessibility, Screen Recording, the internet, nobody at the mouse |
 | `searching --replay FILE,FILE` | |
 | `requests [--show all]` | Your own history on this Mac |

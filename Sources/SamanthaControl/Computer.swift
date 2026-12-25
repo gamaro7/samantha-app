@@ -74,7 +74,7 @@ public actor Computer: Hands {
 
     var gate = SafetyGate()
     let fingers = Fingers()
-    private(set) var shown: Shown?
+    private(set) var shown: Shown? { didSet { isShownOld = false } }
     private var found: [AXElement] = []
     private var given: [Int: AXElement] = [:]
     private var sent: (request: UUID, conversations: Set<String>)?
@@ -86,7 +86,7 @@ public actor Computer: Hands {
     private var early: (app: App, at: ContinuousClock.Instant, reading: Task<Shown?, Never>)?
     private var isShownEarly = false
     var watch: AnswerWatch?
-    var expected: Expected?
+    var expected: Expected?, isShownOld = false
     let isAssistant: @Sendable (String) -> Bool
     private let draw: @Sendable ([Mark]) async -> Void
     private let acts: @Sendable (_ spot: CGRect?, _ asks: Bool) async -> Void
@@ -825,7 +825,7 @@ public actor Computer: Hands {
 
     func context(_ app: App, _ reading: Reading, _ request: Request) -> ActionContext {
         let window = reading.window ?? window(of: app), title = window?.label ?? ""
-        let page = app.isBrowser && !reading.tree.hasPage ? window?.firstPage : nil
+        let page = app.isBrowser && !reading.tree.hasPage ? window?.tab.page : nil
         var context = ActionContext(request.origin, said: request.said, app: app.name, isBrowser: app.isBrowser, window: title, page: page, tree: reading.tree)
         (context.isOwn, context.place) = (app.isSamantha, request.words.place)
         if !app.isBrowser {

@@ -134,6 +134,8 @@ public struct ScreenTree: Sendable {
         return index
     }
 
+    public func isInField(_ index: Int) -> Bool { ([index] + ancestors(index)).contains { ActionContext.Target.textRoles.contains(role($0)) } }
+
     public func isControl(_ index: Int) -> Bool { Self.pressable.contains(role(index)) || Self.fields.contains(role(index)) }
 
     public func landing(_ index: Int) -> String {

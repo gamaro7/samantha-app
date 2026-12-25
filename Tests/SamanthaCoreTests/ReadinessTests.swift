@@ -13,8 +13,8 @@ import Testing
     private static func onItsWay(_ from: Double, before: Double = 0, newText: Bool = true) -> Screen {
         Screen(from: from, before: before, flatness: 0.4, isMoving: false, isLoading: false, hasNewText: newText, coming: .page)
     }
-    private static func unanswered(_ from: Double, _ coming: Readiness.Coming = .answer) -> Screen {
-        Screen(from: from, before: 0.005, flatness: 0.4, isMoving: false, isLoading: false, coming: coming)
+    private static func unanswered(_ from: Double, _ coming: Readiness.Coming = .answer, before: Double = 0.005, newText: Bool = false) -> Screen {
+        Screen(from: from, before: before, flatness: 0.4, isMoving: false, isLoading: false, hasNewText: newText, coming: coming)
     }
     private static func full(_ from: Double, moving: Bool = false, loading: Bool = false) -> Screen {
         Screen(from: from, before: 0.6, flatness: 0.4, isMoving: moving, isLoading: loading)
@@ -76,13 +76,15 @@ import Testing
     @Test(arguments: [Readiness.Hope.maybe, .sure]) func aSearchSentFromAPageIsWaitedForWhileTheBrowserLoads(_ hope: Readiness.Hope) {
         let settled = hope == .sure ? 500.0 : 300
         #expect(ends(hope, [Self.unanswered(0), Self.unanswered(200, .loading), Self.full(6_000)]) == (.ready, 6_000 + settled))
-        #expect(ends(hope, [Self.unanswered(0), Self.unanswered(200, .loading)]).verdict == .loading, "It never came")
+        #expect(ends(hope, [Self.unanswered(0), Self.unanswered(200, .loading)]) == (.loading, 10_000), "It never came")
+        #expect(ends(hope, [Self.unanswered(0), Self.unanswered(200, .loading, newText: true), Self.full(6_000)]) == (.ready, 6_000 + settled), "The button says “Searching…”")
+        #expect(ends(hope, [Self.unanswered(0, .loading, before: 0.3, newText: true), Self.full(6_000)]) == (.ready, 6_000 + settled), "The list of suggestions closed")
         #expect(ends(hope, [Self.unanswered(0), Self.full(2_000)]) == (.ready, 2_000 + settled), "Some browsers don't say that they load")
         #expect(ends(hope, [Self.unanswered(0), Self.full(400)]) == (.ready, 400 + settled), "An answer at once isn't held up")
     }
 
-    @Test func aPressThatNothingAnswersIsSaidAfterThreeSeconds() {
-        let (verdict, at) = ends(.maybe, [Self.unanswered(0)])
+    @Test(arguments: [Readiness.Hope.maybe, .sure]) func aStepThatNothingAnswersIsSaidAfterThreeSeconds(_ hope: Readiness.Hope) {
+        let (verdict, at) = ends(hope, [Self.unanswered(0)])
         #expect(verdict == .unchanged && (3_000...3_300).contains(at))
     }
 

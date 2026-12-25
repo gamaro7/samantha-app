@@ -90,8 +90,12 @@ final class TestSite: Sendable {
     }
 
     private static func form(to address: Substring) -> String {
-        "<!doctype html><title>Library</title><h1>Library</h1><form action='\(address)'><input name=q aria-label='Book title'><button>Go!</button></form>"
-            + "<button>Copy the address</button> <button onclick='number.textContent++'>Add one</button> <b id=number>1</b>"
+        """
+        <!doctype html><title>Library</title><h1>Library</h1>
+        <form action='\(address)' onsubmit="ideas.hidden = true; go.textContent = 'Searching'"><input name=q aria-label='Book title' oninput='ideas.hidden = false'><button id=go>Go!</button></form>
+        <ul id=ideas hidden><li>whales of the north<li>whales and dolphins<li>whales for children<li>whales at night</ul>
+        <button>Copy the address</button> <button onclick='number.textContent++'>Add one</button> <b id=number>1</b>
+        """
     }
 
     private static func link(to address: String, _ extra: String = "") -> String {

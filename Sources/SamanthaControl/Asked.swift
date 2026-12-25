@@ -2,9 +2,30 @@ import AppKit
 import SamanthaCore
 
 struct Asked: Sendable {
-    struct Button: Equatable, Sendable { let label: String, frame: CGRect, isEnabled: Bool, isBeforeTheAddress: Bool }
+    struct Button: Equatable, Sendable {
+        let label: String, frame: CGRect, isEnabled: Bool, isBeforeTheAddress: Bool
+        var name: String { label.filter { !$0.isNumber } }
+        func isInPlace(of other: Button) -> Bool { hypot(frame.midX - other.frame.midX, frame.midY - other.frame.midY) < 4 }
+    }
 
-    let buttons: [Button], pointer: CGPoint, typed: String?
+    let page: URL, buttons: [Button], pointer: CGPoint
+
+    func isLoading(_ now: [Button], looksDifferent: (CGRect) -> Bool) -> Bool {
+        buttons.contains { old in
+            guard let button = now.first(where: old.isInPlace) else { return false }
+            return button.name != old.name || old.isBeforeTheAddress && button.isEnabled == old.isEnabled && !old.frame.contains(pointer) && looksDifferent(old.frame)
+        }
+    }
+}
+
+extension Tab {
+    var shownButtons: [Asked.Button] {
+        let address = bar?.frame ?? .null
+        return buttons.map { button in
+            let frame = button.frame ?? .null, isInItsRow = (address.minY...max(address.minY, address.maxY)).contains(frame.midY)
+            return .init(label: button.label, frame: frame, isEnabled: button.bool(kAXEnabledAttribute) != false, isBeforeTheAddress: isInItsRow && frame.maxX <= address.minX)
+        }
+    }
 }
 
 extension Computer {
@@ -15,22 +36,7 @@ extension Computer {
         case .key(let combo): ["return", "enter"].contains(combo.key) && (part.isText || part.role == "button")
         default: false
         }
-        return asks ? Asked(buttons: buttons(of: aim.app), pointer: await Desktop.pointer, typed: part.value) : nil
-    }
-
-    func isLoading(_ browser: App, since asked: Asked, from before: Shade, to shade: Shade) -> Bool {
-        let now = buttons(of: browser), names = Set(now.map(\.label)), old = Set(asked.buttons.map(\.label))
-        if !names.isSubset(of: old), !names.isSuperset(of: old) { return true }
-        return asked.buttons.contains {
-            $0.isBeforeTheAddress && now.contains($0) && !$0.frame.contains(asked.pointer) && shade.looksDifferent(from: before, at: $0.frame)
-        }
-    }
-
-    private func buttons(of browser: App) -> [Asked.Button] {
-        let parts = window(of: browser)?.outsidePages ?? [], address = parts.first { [kAXTextFieldRole, kAXComboBoxRole].contains($0.role) }?.frame ?? .null
-        return parts.filter { $0.role == kAXButtonRole }.map { button in
-            let frame = button.frame ?? .null, isInItsRow = (address.minY...max(address.minY, address.maxY)).contains(frame.midY)
-            return .init(label: button.label, frame: frame, isEnabled: button.bool(kAXEnabledAttribute) != false, isBeforeTheAddress: isInItsRow && frame.maxX <= address.minX)
-        }
+        guard asks, let tab = window(of: aim.app)?.tab, let page = tab.page else { return nil }
+        return Asked(page: page, buttons: tab.area?.isStillLoading == true ? [] : tab.shownButtons, pointer: await Desktop.pointer)
     }
 }
