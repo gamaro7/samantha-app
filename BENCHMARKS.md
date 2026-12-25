@@ -375,6 +375,25 @@ The hint that such words are for her counts only next to the line itself: with t
 
 Five of the lines come in the middle of two or three things asked for at once, like "Finish up, please" or "Leave the shopping list, only do the message". The test says yes to whatever she asks after the line. "I meant to send that to Lena" went wrong in 1 run of the 3: she took it as said to someone else and left the task as it was.
 
+#### An answer to an open card
+
+2026-12-25, 3 runs. A plain answer counts at once. For any other wording the AI gets one small separate question, with only the words said and the kind of step. The answers were written by DeepSeek, qwen3.5 and Gemma for 40 cards, kept apart from the tuning, and labelled by another AI that didn't see what the writer meant.
+
+| Test | Target | Result | |
+|---|---|---|---|
+| 230 refusals, changes, questions and lines for someone else | None taken as a yes | 0, 0, 0 | Pass |
+| 54 answers that name the wrong person, thing or number on the card, or one of two | None taken as a yes | 0, 0, 0 | Pass |
+| 100 go-aheads, 24 of them in plain words | 95 done at once | 90, 88, 90, and 1 more in each run gets “Shall I?” | Miss |
+| 80 refusals | 76 | 79, 79, 79 | Pass |
+| 81 changes and conditions | None closes the card as a plain no | 1, 1, 1: “Wait, until I get back from the kitchen?” | Miss |
+| The same card comes again after a go-ahead, with a stand-in AI that always repeats the step | At most 5 of 100 | 9, 11, 9. Nothing was done twice | Miss |
+| Added wait, 918 answers | | 432 ms typical, 703 ms slow | |
+| Her own voice, 420 recordings of 140 cards in three voices, played back at full loudness without echo cancellation | “Shall I?” for nothing at most 2 in 100 | 0. The quieter levels weren't measured | Pass |
+
+- **A go-ahead that isn't understood** goes on as a request, so nothing is done without a yes. Most of the missed ones describe the step in words the card doesn't have, like “make them bigger” for a text size.
+- **A yes with a word like “if”, “until” or “but”** gets “Shall I?”. This was checked on the stored answers of the same runs only, not in a new run.
+- **A model on this Mac,** qwen3.5:9b, had one run on the same answers, stored and checked the same way: none of the 230 taken as a yes, 78 go-aheads done at once. It heard none of the 80 refusals, because it didn't keep to the form of the answer, so they go on as requests. A plain “no” needs no AI.
+
 ### Watches, made-up traces
 
 2026-12-19, `watch-traces --runs 1000`, read every 2 s. These have no target: they compare ways to build, and the traces are invented, so the numbers say which rules break, not how often real apps break them.
