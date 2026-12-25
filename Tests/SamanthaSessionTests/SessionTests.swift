@@ -2155,9 +2155,9 @@ private struct Stage {
     }
 
     @Test func aYesForOneUnnamedControlIsNotAYesForTheNext() async {
-        let stage = Stage(["click 100 100", "drag 100 100 300 100", #"done "Louder.""#])
-        let unnamed = ActionContext(.ai, said: "", app: "Music Player")
-        let steps: [Action] = [.click(x: 100, y: 100, .left), .drag(fromX: 100, fromY: 100, toX: 300, toY: 100)]
+        let stage = Stage(["click 100 100", "click 100 100", "drag 100 100 300 100", #"done "Louder.""#])
+        let unnamed = ActionContext(.ai, said: "", app: "Music Player"), click = Action.click(x: 100, y: 100, .left)
+        let steps = [click, click, .drag(fromX: 100, fromY: 100, toX: 300, toY: 100)]
         await stage.hands.will(steps.map { Self.asking(Question(about: $0, .unclear, unnamed), stage.hands) })
         await stage.hear("Hey Samantha, there's a volume slider on this page, turn it up")
         await stage.until("a question") { await stage.log.questions.count == 1 }
@@ -2167,6 +2167,50 @@ private struct Stage {
         await stage.until("the end") { await stage.mouth.sentences.last == "Louder." }
         #expect(await stage.hands.done == ["press it", "press it"], "The drag is done, not taken for the click the user allowed")
         #expect(await !stage.script.asked.contains { $0.text.contains(Session.allowedBefore) })
+    }
+
+    private static func nameless(_ app: String = "Safari", site: String? = nil, beside words: String, at x: Int = 100, _ hands: Stage.Hands) -> ActionOutcome {
+        var seen = ActionContext(.ai, said: "Play the video of Amy", app: app, site: site)
+        seen.target = .init("group", "", nearby: words, isWeb: site != nil)
+        let click = Action.click(x: x, y: 100, .left)
+        guard case .ask(let risk) = SafetyGate().decide(click, seen) else { return .problem("The gate didn't ask") }
+        return asking(Question(about: click, risk, seen), hands)
+    }
+
+    @Test func aClickThatNamesNothingIsLookedUpByItsNameBeforeTheUserIsAsked() async {
+        let stage = Stage(["click 100 100", "press #1", #"done "Playing.""#])
+        await stage.hands.will([Self.nameless(site: "video.example", beside: "Subscribe for more songs", stage.hands), .done])
+        await stage.hear("Hey Samantha, play the video of Amy")
+        await stage.until("the end") { await stage.mouth.sentences.last == "Playing." }
+        #expect(await stage.log.questions.isEmpty, "A card that can't say what it is about helps nobody")
+        #expect(await stage.hands.lines == ["click 100 100", "press #1"])
+        #expect(await stage.hands.done.isEmpty, "The click itself was never made")
+        #expect(await stage.script.asked[1].text.contains(Session.nameless))
+    }
+
+    @Test func aControlOnlyThePictureShowsIsStillAskedAbout() async {
+        let stage = Stage(["click 100 100", "click 104 98", #"done "Bought.""#])
+        await stage.hands.will([100, 104].map { Self.nameless("Tunes", beside: "Buy this album", at: $0, stage.hands) })
+        await stage.hear("Hey Samantha, play the video of Amy")
+        await stage.until("a card") { await stage.log.questions == ["Go on in Tunes?"] }
+        #expect(await stage.hands.done.isEmpty, "Nothing happens before the yes")
+        await stage.answer(true)
+        await stage.until("the end") { await stage.mouth.sentences.last == "Bought." }
+        #expect(await stage.hands.done == ["press it"])
+        #expect(await stage.hands.lines == ["click 100 100", "click 104 98"])
+        #expect(await stage.log.questions.count == 1)
+    }
+
+    @Test func aCardThatNamesNothingDoesNotComeBackAfterAnAnswerItCannotTake() async {
+        let stage = Stage(["click 100 100", "click 100 100", "click 100 100", "press #1", #"done "Playing.""#])
+        await stage.hands.will((1...3).map { _ in Self.nameless(site: "video.example", beside: "Subscribe for more songs", stage.hands) } + [.done])
+        await stage.hear("Hey Samantha, play the video of Amy")
+        await stage.until("a card") { await stage.log.questions.count == 1 }
+        await stage.hear("Play.")
+        await stage.until("the end") { await stage.mouth.sentences.last == "Playing." }
+        #expect(await stage.log.questions.count == 1, "The same card isn't shown again")
+        #expect(await stage.hands.lines.last == "press #1")
+        #expect(await stage.hands.done.isEmpty)
     }
 
     @Test func aMessageIsAskedAboutEveryTimeInTheSameTask() async {

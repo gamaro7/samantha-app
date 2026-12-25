@@ -12,6 +12,7 @@ public struct ActionContext: Equatable, Sendable {
         public var isCut = false
         public var isSecure: Bool
         public var isWeb: Bool
+        var isOnlyABox = false
 
         public init(_ role: String, _ label: String, nearby: String = "", isSecure: Bool = false, isWeb: Bool = true) {
             (self.role, self.label, self.nearby, self.isSecure, self.isWeb) = (role, label, nearby, isSecure, isWeb)

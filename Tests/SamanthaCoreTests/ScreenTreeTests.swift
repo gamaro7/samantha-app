@@ -384,6 +384,61 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
         #expect(click(cart, at: CGPoint(x: 316, y: 252), screen) == .ask(.erase), "A warning in its own small group")
     }
 
+    private func card(clicking index: Int, _ tree: ScreenTree, _ action: Action = .click(x: 1, y: 1, .left), app: String = "Safari", risk: Risk = .pay, _ change: (inout ActionContext) -> Void = { _ in }) -> Question {
+        var c = context(tree, "Play the video of Amy", app: app, isBrowser: tree.hasPage)
+        c.target = tree.pressedTarget(tree.pressed(index), at: CGPoint(x: 290, y: 240))
+        change(&c)
+        return Question(about: action, risk, c)
+    }
+
+    @Test func aCardForAClickThatOnlyFoundABoxIsNameless() {
+        var picture = 0, main = 0, title = 0, chip = 0, held = 0, pane = 0
+        let screen = tree {
+            let web = $0.add(node("AXWebArea", frame: Self.page))
+            main = $0.add(node("AXGroup", subrole: "AXLandmarkMain", frame: Self.page), to: web)
+            picture = $0.add(node("AXGroup", frame: CGRect(x: 40, y: 100, width: 500, height: 280)), to: main)
+            title = $0.add(node("AXLink", about: "Amy sings in the garden", frame: CGRect(x: 556, y: 100, width: 540, height: 26)), to: main)
+            $0.add(node("AXStaticText", value: "Subscribe for more songs", frame: CGRect(x: 556, y: 200, width: 420, height: 14)), to: main)
+            chip = $0.add(node("AXGroup", frame: CGRect(x: 900, y: 20, width: 100, height: 30)), to: main)
+            $0.add(node("AXStaticText", value: "Buy now", frame: CGRect(x: 910, y: 26, width: 80, height: 16)), to: chip)
+            held = $0.add(node("AXGroup", about: "Order summary", frame: CGRect(x: 600, y: 400, width: 300, height: 200)), to: main)
+            $0.add(node("AXButton", "Pay", frame: CGRect(x: 610, y: 560, width: 60, height: 24)), to: held)
+        }
+        let native = tree {
+            let top = $0.add(node("AXWindow", "Library", frame: Self.page))
+            pane = $0.add(node("AXGroup", frame: CGRect(x: 0, y: 40, width: 900, height: 700)), to: top)
+            $0.add(node("AXStaticText", value: "Remove from your library"), to: pane)
+            $0.add(node("AXButton", "Shuffle"), to: pane)
+        }
+        #expect(card(clicking: picture, screen).isNameless, "Chromium keeps the empty box around a picture")
+        #expect(card(clicking: main, screen).isNameless, "WebKit drops it, and the click finds the page's whole main part")
+        #expect(card(clicking: pane, native, app: "Records").isNameless, "A pane of a window")
+        #expect(card(clicking: picture, screen) { $0.target = nil }.isNameless, "A drawing with nothing to read")
+        #expect(!card(clicking: title, screen).isNameless)
+        #expect(!card(clicking: chip, screen).isNameless, "A box drawn as a button is named by its only text")
+        #expect(!card(clicking: held, screen).isNameless, "A box with a name of its own")
+        #expect(!card(clicking: picture, screen, .press(control: 3)).isNameless, "A numbered control was chosen, not found under a spot")
+        #expect(!card(clicking: picture, screen, .drag(fromX: 1, fromY: 1, toX: 9, toY: 9)).isNameless, "A drag has no number to use instead")
+        #expect(!card(clicking: picture, screen, risk: .erase) { $0.selection = .init("Taxes", count: 2) }.isNameless, "It names what is selected")
+    }
+
+    @Test func aCardToSendSaysWhatOrToWhom() {
+        let mail = ActionContext(.ai, said: "Send it", app: "Mail")
+        func isNameless(_ change: (inout ActionContext) -> Void) -> Bool {
+            var c = mail
+            c.target = .init("group", "")
+            change(&c)
+            return Question(about: .click(x: 1, y: 1, .left), .send, c).isNameless
+        }
+        #expect(isNameless { _ in })
+        #expect(!isNameless { $0.recipients = ["Amy"] })
+        #expect(!isNameless { $0.sentBefore = true })
+        #expect(!isNameless {
+            $0.focus = .init("text area", "Message")
+            $0.focus?.value = "See you at seven"
+        })
+    }
+
     @Test func returnPressesTheClosestButtonOfAPage() {
         var field = 0, send = 0
         var page = tree {

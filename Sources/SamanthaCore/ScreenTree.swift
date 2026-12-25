@@ -159,7 +159,13 @@ public struct ScreenTree: Sendable {
         let role = role(index)
         var target = ActionContext.Target(role, tellingLabel(index), isSecure: nodes[index].subrole == "AXSecureTextField", isWeb: isWeb(index))
         if Self.fields.contains(role), !SafetyGate.isPassword(target, evenShown: true) { target.value = nodes[index].value }
+        target.isOnlyABox = role == "group" && !hasOwnName(index) && inside(index).contains(where: isControl)
         return target
+    }
+
+    private func hasOwnName(_ index: Int) -> Bool {
+        let node = nodes[index]
+        return [node.title, node.description, node.placeholder, node.help].contains { !Self.withoutIcons($0).allSatisfy(\.isWhitespace) }
     }
 
     private func surroundings(_ index: Int, at spot: CGPoint?) -> (near: String, far: String, isCut: Bool) {

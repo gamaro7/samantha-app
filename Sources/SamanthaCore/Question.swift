@@ -23,6 +23,7 @@ public struct Question: Hashable, Sendable {
     let window: String
     private(set) var step = ""
     private(set) var isCommand = false
+    public private(set) var isNameless = false
 
     public var needsFaceID: Bool { needsHand || isCommand }
 
@@ -43,6 +44,12 @@ public struct Question: Hashable, Sendable {
     public init(about action: Action, _ risk: Risk, _ c: ActionContext) {
         self.init(asked: action, risk, c)
         isCommand = risk == .command
+        if case .click = action { isNameless = !isAbout(c) }
+    }
+
+    private func isAbout(_ c: ActionContext) -> Bool {
+        let isNamed = c.target.map { !$0.label.isEmpty && !$0.isOnlyABox } ?? false
+        return isNamed || detail != nil || c.opening != nil || c.selection?.name.isEmpty == false || isMessage && (c.sentBefore || !c.recipients.isEmpty)
     }
 
     private init(asked action: Action, _ risk: Risk, _ c: ActionContext) {
