@@ -208,7 +208,7 @@ const S={
  point:{l:'Pointing',f:'speaking',st:'is speaking',awake:1,h:()=>row('It’s the Search button, on the right'),w:()=>{const[s]=she();return`When you ask how to do something, ${s} rings the place instead of clicking, and says in the pill what to do. The marks float above every app, let clicks through, and clear at your next request or after 45 seconds.`}},
  phone:{l:'Device connected',f:'speaking',st:'is asleep',h:()=>row('Device connected<small>Safari on iPhone, since 14:12</small>',b('Disconnect')),w:()=>{const[s]=she();return`When a paired device connects, this drops from the icon and slips back after eight seconds, unless the mouse rests on it. While the device stays connected, a small phone takes the place of the dot, and while ${s} is asleep the menu keeps the words and Disconnect, which signs the device out.`}}};
 
-const NOW='1.9.1',NEXT='1.9.2',ISOUT=`Version ${NEXT} is available`;
+const NOW='1.9.2',NEXT='1.9.3',ISOUT=`Version ${NEXT} is available`;
 const UPDATES={
  new:{l:'A new version',i:'asleep',t:()=>ISOUT,v:()=>btn('Update'),m:`Update to ${NEXT}`,w:'Update does the rest: download, check, change over and open again. The icon stays as it is.'},
  downloading:{l:'Downloading',i:'updating',done:.41,t:()=>`Downloading ${NEXT}, 12 of 30 MB`,v:()=>btn('Cancel'),m:`Downloading ${NEXT}, 12 of 30 MB`,off:1,w:'A lost connection is tried twice more, from where it stopped.'},
