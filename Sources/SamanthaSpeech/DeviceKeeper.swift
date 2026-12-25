@@ -12,19 +12,20 @@ package final class DeviceKeeper: Sendable {
     private let places = Mutex<[Place]>([])
     private let left = Atomic(false)
     private let told: AsyncStream<Void>.Continuation
-    let leaving: AsyncStream<Void>
+    let changes: AsyncStream<Void>
 
-    package init() { (leaving, told) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1)) }
+    package init() { (changes, told) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1)) }
 
     var hasLeft: Bool { left.load(ordering: .acquiring) }
 
-    package func keep(_ places: [Place]) throws {
+    package func keep(_ places: [Place], plain units: [AudioUnit] = []) throws {
         self.places.withLock { $0 = places }
         left.store(false, ordering: .releasing)
         for unit in Set(places.map(\.unit)) {
             AudioUnitAddPropertyListener(unit, kAudioOutputUnitProperty_CurrentDevice, Self.unitMoved, own)
             AudioUnitAddRenderNotify(unit, Self.silence, own)
         }
+        for unit in units { AudioUnitAddPropertyListener(unit, kAudioUnitProperty_StreamFormat, Self.formatChanged, own) }
         for device in Set(places.map(\.device)) { watch(device, true) }
         lookAtDevices()
         guard !hasLeft else { throw AudioEngine.Failure.left }
@@ -62,6 +63,8 @@ package final class DeviceKeeper: Sendable {
     private static let unitMoved: AudioUnitPropertyListenerProc = { own, unit, _, _, _ in
         this(own).leave { $0.unit == unit && unit.device(onBus: $0.bus) != $0.device }
     }
+
+    private static let formatChanged: AudioUnitPropertyListenerProc = { own, _, _, _, _ in this(own).told.yield() }
 
     private static let deviceChanged: AudioObjectPropertyListenerProc = { _, _, _, own in
         if let own { this(own).lookAtDevices() }

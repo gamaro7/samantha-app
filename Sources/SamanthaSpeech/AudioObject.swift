@@ -45,14 +45,20 @@ extension AudioObject {
 
 extension AudioUnit {
     package func use(_ device: AudioObject, onBus bus: AudioUnitElement) throws {
-        var id = device.id
-        let status = AudioUnitSetProperty(self, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, bus, &id, UInt32(MemoryLayout.size(ofValue: id)))
-        guard status == noErr, self.device(onBus: bus) == device else { throw AudioEngine.Failure.refused(status) }
+        try set(kAudioOutputUnitProperty_CurrentDevice, onBus: bus, to: device.id)
+        guard self.device(onBus: bus) == device else { throw AudioEngine.Failure.refused(noErr) }
     }
 
-    package func device(onBus bus: AudioUnitElement) -> AudioObject {
-        var id = AudioObjectID(kAudioObjectUnknown), size = UInt32(MemoryLayout<AudioObjectID>.size)
-        AudioUnitGetProperty(self, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, bus, &id, &size)
-        return AudioObject(id)
+    package func device(onBus bus: AudioUnitElement) -> AudioObject { AudioObject(value(kAudioOutputUnitProperty_CurrentDevice, onBus: bus, or: kAudioObjectUnknown)) }
+
+    func value<T: BitwiseCopyable>(_ property: AudioUnitPropertyID, in scope: AudioUnitScope = kAudioUnitScope_Global, onBus bus: AudioUnitElement, or missing: T) -> T {
+        var value = missing, size = UInt32(MemoryLayout<T>.size)
+        return AudioUnitGetProperty(self, property, scope, bus, &value, &size) == noErr ? value : missing
+    }
+
+    func set<T: BitwiseCopyable>(_ property: AudioUnitPropertyID, in scope: AudioUnitScope = kAudioUnitScope_Global, onBus bus: AudioUnitElement, to value: T) throws {
+        var value = value
+        let status = AudioUnitSetProperty(self, property, scope, bus, &value, UInt32(MemoryLayout<T>.size))
+        guard status == noErr else { throw AudioEngine.Failure.refused(status) }
     }
 }

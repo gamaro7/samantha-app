@@ -51,7 +51,7 @@ public actor AudioEngine: SpeechOutput {
     private let change: AsyncStream<Change>.Continuation
 
     private let echoCanceller = AVAudioEngine()
-    private var engine = AVAudioEngine(), ears = AVAudioEngine()
+    private var mixer = AVAudioEngine(), plain: [SoundUse: PlainUnit] = [:], delay = Duration.zero
     private var player = AVAudioPlayerNode(), sink: AVAudioSinkNode?
     private let voiceFormat = AVAudioFormat(standardFormatWithSampleRate: KokoroVoice.sampleRate, channels: 1)!
     private var reader: Task<Void, Never>?
@@ -64,13 +64,13 @@ public actor AudioEngine: SpeechOutput {
     public private(set) var cancelsEcho = true
     private var chosen = Chosen()
     private var used: [SoundUse: AudioObject] = [:]
-    private var usedFormat: AVAudioFormat?
+    private var heard: AVAudioFormat?
     private var known: SoundDevices?
     private var isWatching = false
     private var wordsEnd = ContinuousClock.now
     private let keeper = DeviceKeeper()
     private var restart: Task<Void, Never>?
-    private var observers: [any NSObjectProtocol] = []
+    private var observer: (any NSObjectProtocol)?
 
     public init() {
         (frames, frame) = AsyncStream.makeStream()
@@ -81,14 +81,7 @@ public actor AudioEngine: SpeechOutput {
     public static func askForMicrophone() async -> Bool { await AVCaptureDevice.requestAccess(for: .audio) }
 
     public var inputDescription: String {
-        let format = microphoneFormat
-        return "\(microphoneName ?? "none"), \(Int(format?.sampleRate ?? 0)) Hz, \(format?.channelCount ?? 0) channels"
-    }
-
-    private var microphoneFormat: AVAudioFormat? {
-        let input = ears.inputNode
-        if cancelsEcho { return input.outputFormat(forBus: 0) }
-        return AVAudioFormat(standardFormatWithSampleRate: input.inputFormat(forBus: 0).sampleRate, channels: 1)
+        "\(microphoneName ?? "none"), \(Int(heard?.sampleRate ?? 0)) Hz, \(heard?.channelCount ?? 0) channels"
     }
 
     public var microphoneName: String? { (used[.microphone] ?? find(.microphone))?.name }
@@ -117,8 +110,11 @@ public actor AudioEngine: SpeechOutput {
             return
         }
         guard engine.isRunning else { return }
-        player.scheduleBuffer(.mono(samples, voiceFormat), completionCallbackType: .dataPlayedBack) { [weak self] _ in
-            Task { if await self?.hasPlayed(round) == true { played() } }
+        player.scheduleBuffer(.mono(samples, voiceFormat), completionCallbackType: cancelsEcho ? .dataPlayedBack : .dataRendered) { [weak self, delay] _ in
+            Task {
+                try? await Task.sleep(for: delay)
+                if await self?.hasPlayed(round) == true { played() }
+            }
         }
         if !isHeld, !player.isPlaying { player.play() }
     }
@@ -137,22 +133,18 @@ public actor AudioEngine: SpeechOutput {
         player.stop()
     }
 
-    private var engines: [AVAudioEngine] {
-        if cancelsEcho { return [engine] }
-        return (isListening ? [ears] : []) + (used[.speaker] == nil ? [] : [engine])
-    }
-
-    private var isRunning: Bool { engines.allSatisfy(\.isRunning) }
-    private var hasNewFormat: Bool { isListening && microphoneFormat != usedFormat }
+    private var engine: AVAudioEngine { cancelsEcho ? echoCanceller : mixer }
+    private var isRunning: Bool { cancelsEcho ? echoCanceller.isRunning : plain.values.allSatisfy(\.isRunning) }
 
     private func tearDown() {
         reader?.cancel()
-        observers.forEach(NotificationCenter.default.removeObserver)
-        observers = []
+        observer.map(NotificationCenter.default.removeObserver)
+        observer = nil
         round += 1
         keeper.letGo()
         player.stop()
-        for engine in Set([engine, ears]) { engine.stop() }
+        plain = [:]
+        for engine in [echoCanceller, mixer] { engine.stop() }
         for node in [player, sink] { if let node { node.engine?.detach(node) } }
     }
 
@@ -176,57 +168,69 @@ public actor AudioEngine: SpeechOutput {
     private func build() throws {
         tearDown()
         isBroken = true
-        (engine, ears) = cancelsEcho ? (echoCanceller, echoCanceller) : (AVAudioEngine(), AVAudioEngine())
-        (player, sink, used) = (AVAudioPlayerNode(), nil, wanted)
-        if isListening { try prepareMicrophone() }
-        try useDevices()
-        let heard = isListening ? try connectMicrophone() : nil
-        if used[.speaker] != nil {
-            engine.attach(player)
-            if cancelsEcho { engine.connect(engine.mainMixerNode, to: engine.outputNode, format: heard) }
-            engine.connect(player, to: engine.mainMixerNode, format: voiceFormat)
+        (player, used) = (AVAudioPlayerNode(), wanted)
+        if isListening {
+            guard Self.isMicrophoneAllowed else { throw Failure.noPermission }
+            guard used[.microphone] != nil else { throw Failure.noMicrophone }
         }
-        for engine in engines {
-            engine.prepare()
-            try engine.start()
-        }
+        try cancelsEcho ? openEchoCanceller() : openPlain()
         isBroken = false
-        observers = engines.map { engine in
-            NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) { [weak self] _ in
-                Task { await self?.devicesMayHaveChanged() }
-            }
+    }
+
+    private func openEchoCanceller() throws {
+        let input = echoCanceller.inputNode, output = echoCanceller.outputNode
+        if !input.isVoiceProcessingEnabled {
+            try input.setVoiceProcessingEnabled(true)
+            Self.echoCancelled.store(true, ordering: .relaxed)
+            input.voiceProcessingOtherAudioDuckingConfiguration = .init(enableAdvancedDucking: false, duckingLevel: .min)
         }
-    }
-
-    private func prepareMicrophone() throws {
-        guard Self.isMicrophoneAllowed else { throw Failure.noPermission }
-        guard used[.microphone] != nil else { throw Failure.noMicrophone }
-        guard cancelsEcho, !ears.inputNode.isVoiceProcessingEnabled else { return }
-        try ears.inputNode.setVoiceProcessingEnabled(true)
-        Self.echoCancelled.store(true, ordering: .relaxed)
-        ears.inputNode.voiceProcessingOtherAudioDuckingConfiguration = .init(enableAdvancedDucking: false, duckingLevel: .min)
-    }
-
-    private func useDevices() throws {
         var kept: [DeviceKeeper.Place] = []
-        for use in SoundUse.allCases where cancelsEcho || chosen[use] != nil && (isListening || use == .speaker) {
-            guard let device = used[use], let unit = use == .microphone ? ears.inputNode.audioUnit : engine.outputNode.audioUnit else { continue }
-            let place = DeviceKeeper.Place(unit: unit, bus: cancelsEcho && use == .microphone ? 1 : 0, device: device)
+        for use in SoundUse.allCases {
+            guard let device = used[use], let unit = use == .microphone ? input.audioUnit : output.audioUnit else { continue }
+            let place = DeviceKeeper.Place(unit: unit, bus: use == .microphone ? 1 : 0, device: device)
             if chosen[use] != nil || unit.device(onBus: place.bus) != device { try unit.use(device, onBus: place.bus) }
             if chosen[use] != nil { kept.append(place) }
         }
         try keeper.keep(kept)
+
+        let format = input.outputFormat(forBus: 0)
+        guard format.sampleRate > 0, format.channelCount > 0 else { throw Failure.noMicrophone }
+        let sink = listen(as: format).makeSink()
+        self.sink = sink
+        echoCanceller.attach(sink)
+        echoCanceller.connect(input, to: sink, format: format)
+        echoCanceller.attach(player)
+        echoCanceller.connect(echoCanceller.mainMixerNode, to: output, format: format)
+        echoCanceller.connect(player, to: echoCanceller.mainMixerNode, format: voiceFormat)
+        echoCanceller.prepare()
+        try echoCanceller.start()
+        delay = .zero
+        observer = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: echoCanceller, queue: nil) { [weak self] _ in
+            Task { await self?.devicesMayHaveChanged() }
+        }
     }
 
-    private func connectMicrophone() throws -> AVAudioFormat {
-        usedFormat = microphoneFormat
-        guard let format = usedFormat, format.sampleRate > 0, format.channelCount > 0 else { throw Failure.noMicrophone }
+    private func openPlain() throws {
+        for use in SoundUse.allCases where isListening || use == .speaker { plain[use] = try used[use].map { try PlainUnit(use, on: $0) } }
+        try keeper.keep(plain.filter { chosen[$0.key] != nil }.values.map { .init(unit: $0.unit, bus: 0, device: $0.device) }, plain: plain.values.map(\.unit))
+        if let ears = plain[.microphone] {
+            let format = try ears.prepare()
+            try ears.hear(into: listen(as: format), as: format)
+        }
+        if let mouth = plain[.speaker] {
+            mixer = AVAudioEngine()
+            try mixer.enableManualRenderingMode(.realtime, format: mouth.prepare(), maximumFrameCount: mouth.mostFrames)
+            mixer.attach(player)
+            mixer.connect(player, to: mixer.mainMixerNode, format: voiceFormat)
+            try mixer.start()
+            try mouth.speak(mixer.manualRenderingBlock)
+            delay = mouth.delay
+        }
+    }
 
-        let ring = RingBuffer(capacity: Int(format.sampleRate)), sink = ring.makeSink()
-        self.sink = sink
-        ears.attach(sink)
-        ears.connect(ears.inputNode, to: sink, format: format)
-
+    private func listen(as format: AVAudioFormat) -> RingBuffer {
+        heard = format
+        let ring = RingBuffer(capacity: Int(format.sampleRate))
         let rate = format.sampleRate, name = microphoneName ?? ""
         reader = Task.detached(priority: .high) { [frame, change, keeper] in
             let resampler = Resampler(from: rate, to: Self.listeningRate)
@@ -246,7 +250,7 @@ public actor AudioEngine: SpeechOutput {
                 }
             }
         }
-        return format
+        return ring
     }
 
     public func watch() {
@@ -259,7 +263,7 @@ public actor AudioEngine: SpeechOutput {
                 Task { await self?.devicesMayHaveChanged() }
             }
         }
-        Task { [weak self, keeper] in for await _ in keeper.leaving { await self?.devicesMayHaveChanged() } }
+        Task { [weak self, keeper] in for await _ in keeper.changes { await self?.devicesMayHaveChanged() } }
     }
 
     private func devicesMayHaveChanged() {
@@ -270,7 +274,7 @@ public actor AudioEngine: SpeechOutput {
             let now = SoundDevices.now
             if now != known { change.yield(.devices(now)) }
             known = now
-            guard isOn, !isRunning || hasNewFormat || keeper.hasLeft || used != wanted else { return }
+            guard isOn, !isRunning || keeper.hasLeft || used != wanted else { return }
             do {
                 try open()
                 change.yield(.restarted(microphone: isListening ? microphoneName : nil))
