@@ -26,7 +26,7 @@ enum Conversation {
 
 extension ActionContext {
     public init(_ origin: Origin, said: String, app: String, isBrowser: Bool, window: String, page: URL?, tree: ScreenTree) {
-        let host = (tree.page ?? page).flatMap { ["http", "https"].contains($0.scheme?.lowercased()) ? $0.host()?.lowercased() : nil }
+        let host = (tree.page ?? page).flatMap { Website.isOnTheWeb($0) ? $0.host()?.lowercased() : nil }
         self.init(origin, said: said, app: app, site: isBrowser ? host ?? "" : nil)
         self.window = window
         recipients = tree.addressees

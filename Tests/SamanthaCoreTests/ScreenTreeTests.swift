@@ -422,6 +422,28 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
         #expect(!card(clicking: picture, screen, risk: .erase) { $0.selection = .init("Taxes", count: 2) }.isNameless, "It names what is selected")
     }
 
+    @Test func aNamedLinkWithAnAddressOfItsOwnOpensAPage() {
+        func opens(_ role: String, _ address: String?, title: String = "Read on", app: Bool = false) -> Bool {
+            var link = 0
+            let screen = tree {
+                let top = $0.add(app ? node("AXWindow") : .init("AXWebArea", frame: Self.page, url: URL(string: "https://news.example/today?p=1#top")))
+                link = $0.add(.init(role, title: title, frame: seen, url: address.flatMap(URL.init)), to: top)
+            }
+            return screen.target(link).opensPage
+        }
+        #expect(opens("AXLink", "https://news.example/story"))
+        #expect(opens("AXLink", "https://news.example/today?p=2"))
+        #expect(opens("AXLink", "http://other.example"))
+        #expect(opens("AXLink", "https://news.example", app: true), "A link in a letter")
+        #expect(!opens("AXLink", "https://news.example/today?p=1#"), "Its page runs a script on a press")
+        #expect(!opens("AXLink", "https://news.example/today?p=1#more"))
+        #expect(!opens("AXLink", "javascript:buy()"))
+        #expect(!opens("AXLink", "mailto:amy@example.org"))
+        #expect(!opens("AXLink", nil))
+        #expect(!opens("AXButton", "https://news.example/story"))
+        #expect(!opens("AXLink", "https://news.example/story", title: ""), "Nothing says where it leads")
+    }
+
     @Test func aCardToSendSaysWhatOrToWhom() {
         let mail = ActionContext(.ai, said: "Send it", app: "Mail")
         func isNameless(_ change: (inout ActionContext) -> Void) -> Bool {

@@ -17,6 +17,8 @@ enum Website {
             .flatMap { URL(string: "https://\($0)") }
     }
 
+    static func isOnTheWeb(_ url: URL) -> Bool { ["http", "https"].contains(url.scheme?.lowercased()) }
+
     static func plain(_ host: String) -> String {
         let host = host.lowercased()
         return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host

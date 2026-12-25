@@ -22,7 +22,7 @@ public enum Risk: Equatable, Sendable {
 }
 
 extension Risk {
-    static func of(label: String, nearby: String, further: String = "", isCut: Bool = false, mayBeTitle: Bool = false) -> Risk? {
+    static func of(label: String, nearby: String, further: String = "", isCut: Bool = false, mayBeTitle: Bool = false, opensPage: Bool = false, isOrdered: Bool = false) -> Risk? {
         let isLatin = isLatin(label)
         if symbols.contains(label.trimmingCharacters(in: .whitespaces)) { return nil }
         let hasPrice = label.contains(price)
@@ -48,7 +48,8 @@ extension Risk {
         let saysVague = words.count > 5
             ? sentenceStarts(label).contains { find(vague, in: Array($0.drop(while: answers.contains)), atStart: true) != nil } || isVagueWord && find(hints, in: words) != nil
             : isVagueWord
-        let warning = find(warnings, in: around), isVague = !isReadable || saysVague || words == ["get"]
+        let saysEnough = opensPage && words == ["next"] || (opensPage || isOrdered) && isExact(words)
+        let isVague = !isReadable || (saysVague || words == ["get"]) && !saysEnough, warning = opensPage && !isVague ? nil : find(warnings, in: around)
         if let warning { return isVague ? worst(warning, find(actions, in: around)) : warning }
         guard isVague else { return nil }
         if let risk = find(actions, in: around) ?? find(hints, in: around + words) { return risk }
@@ -59,6 +60,11 @@ extension Risk {
             if isCut { return .unclear }
         }
         return isReadable && (!around.isEmpty || mild.contains(words[0])) ? nil : .unclear
+    }
+
+    private static func isExact(_ words: [String]) -> Bool {
+        let rest = steering.reduce(words) { removing($1, from: $0) }
+        return !rest.isEmpty && rest != ["get"] && find(vague, in: rest) == nil && find(hints, in: rest) == nil
     }
 
     private static func sentenceStarts(_ label: String) -> [[String]] {
@@ -267,6 +273,7 @@ extension Risk {
         "clear filter", "clear filters", "clear selection", "clear formatting", "reply in thread", "leave a", "remove filter", "remove filters", "reset filter", "reset filters", "undo delete",
         "undo remove", "block quote", "merge cells", "merge all windows", "merge windows",
     ])
+    private static let steering = phrases(["next", "go to", "no"])
     private static let backingOut: Set<String> = ["cancel", "back", "go back", "close", "dismiss", "not now", "don't allow", "deny", "keep", "keep editing", "later"]
     private static let symbols: Set<String> = ["+", "<", ">", "‹", "›", "«", "»", "…", "⋯", "...", "•••", "☰", "?", "ⓘ"]
 

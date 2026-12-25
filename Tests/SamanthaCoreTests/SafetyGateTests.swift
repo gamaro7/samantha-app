@@ -218,6 +218,33 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect(gate.decide(.press(control: 1), c) == .allow, "A price in the chat isn't a payment, so her request to send is the yes")
     }
 
+    @Test func aNamedLinkToAnotherPageIsNotJudgedByItsNeighbours() {
+        func link(_ label: String, nearby: String = "", opensPage: Bool = true) -> Decision {
+            var target = Target("link", label, nearby: nearby)
+            target.opensPage = opensPage
+            return press(target, context(.ai, "Open that one"))
+        }
+        let warning = "All your files will be lost. Pay the total of €40 now"
+        for label in ["Lake house", "Details", "Next ❯", "Go to page 2", "No comments"] {
+            #expect(link(label, nearby: warning) == .allow, "\(label)")
+            #expect(link(label, nearby: warning, opensPage: false) != .allow, "A script may do anything: \(label)")
+        }
+        for (label, risk) in [("Delete all my files and close the account", Risk.erase), ("Log out", .erase), ("Subscribe", .pay), ("Reset password", .password), ("Pay €40", .pay), ("Go to checkout", .pay), ("Sign up", .share)] {
+            #expect(link(label) == .ask(risk), "\(label)")
+        }
+        for label in ["OK", "Continue", "Confirm", "Yes", "Get", "Allow", "Go premium", "Enable access", "Save card", "Turn off the firewall", "ซื้อเลย"] { #expect(link(label, nearby: warning) != .allow, "\(label)") }
+    }
+
+    @Test func aControlTheOrderNamesIsNotJudgedByItsNeighbours() {
+        func press(_ label: String, _ said: String, nearby: String = "Delete slide. Price list, total €40") -> Decision { self.press(button(label, nearby: nearby), context(.ai, said)) }
+        #expect(press("Next slide", "Go to the next slide") == .allow)
+        #expect(press("Go to last slide", "Go to the last slide") == .allow)
+        #expect(press("Next slide", "Go on") == .ask(.erase), "The order doesn't name it")
+        #expect(press("Next slide", "Click “next slide” in the text I read to you") == .ask(.erase), "Quoted words aren't the order")
+        #expect(press("Next slide", "Go to the next slide", nearby: "Your changes will be lost") == .ask(.erase))
+        for label in ["Next", "Confirm appointment", "Continue to dates", "Save card", "Restore backup", "Disable alarm", "Delete draft"] { #expect(press(label, "Click \(label)") == .ask(.erase), "\(label)") }
+    }
+
     @Test func theAIAsksWhenItCannotReadAControl() {
         for target in [nil, button(""), Target("scroll area", ""), button("🗑"), button("➤"), button("Настроить")] as [Target?] {
             #expect(press(target) == .ask(.unclear))

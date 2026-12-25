@@ -277,16 +277,17 @@ public struct SafetyGate: Sendable {
     ]
 
     private func label(_ target: ActionContext.Target, _ c: ActionContext? = nil, mayBeTitle: Bool) -> Risk? {
-        label(target.label, nearby: target.nearby, further: target.further, isCut: target.isCut, c, mayBeTitle: mayBeTitle)
+        label(target.label, nearby: target.nearby, further: target.further, isCut: target.isCut, c, mayBeTitle: mayBeTitle, opensPage: target.opensPage)
     }
 
     private func label(
-        _ label: String, nearby: String, further: String = "", isCut: Bool = false, _ c: ActionContext? = nil, mayBeTitle: Bool = false
+        _ label: String, nearby: String, further: String = "", isCut: Bool = false, _ c: ActionContext? = nil, mayBeTitle: Bool = false, opensPage: Bool = false
     ) -> Risk? {
         let words = ["×", "✕", "✖"].contains(label) ? ["close"] : Risk.split(label)
         if let c, words.first == "close", Self.closable.isSuperset(of: words.dropFirst()) { return closing(c) }
         if let c, words == ["reply"] || words == ["reply", "all"], isMail(c) { return nil }
-        return Risk.of(label: label, nearby: nearby, further: further, isCut: isCut, mayBeTitle: mayBeTitle)
+        let isOrdered = c.map { RequestKind.names(label, in: $0.said.replacing(Self.quotes, with: "")) } ?? false
+        return Risk.of(label: label, nearby: nearby, further: further, isCut: isCut, mayBeTitle: mayBeTitle, opensPage: opensPage, isOrdered: isOrdered)
     }
 
     private func closing(_ c: ActionContext) -> Risk? {

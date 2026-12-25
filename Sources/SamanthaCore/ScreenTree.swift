@@ -160,7 +160,14 @@ public struct ScreenTree: Sendable {
         var target = ActionContext.Target(role, tellingLabel(index), isSecure: nodes[index].subrole == "AXSecureTextField", isWeb: isWeb(index))
         if Self.fields.contains(role), !SafetyGate.isPassword(target, evenShown: true) { target.value = nodes[index].value }
         target.isOnlyABox = role == "group" && !hasOwnName(index) && inside(index).contains(where: isControl)
+        target.opensPage = isNamedLinkToAPage(index)
         return target
+    }
+
+    private func isNamedLinkToAPage(_ index: Int) -> Bool {
+        func address(_ index: Int?) -> String? { index.flatMap { nodes[$0].url }.flatMap { Website.isOnTheWeb($0) ? $0.absoluteString.prefix { $0 != "#" }.lowercased() : nil } }
+        guard role(index) == "link", let goal = address(index), hasOwnName(index) || !innerText(index).isEmpty else { return false }
+        return goal != address(ancestors(index).first { nodes[$0].role == "AXWebArea" })
     }
 
     private func hasOwnName(_ index: Int) -> Bool {
