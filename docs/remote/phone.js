@@ -213,7 +213,7 @@
   }
 
   function signIn(why = '') {
-    show('speaking', 'Sign in', why || `This device checks it’s you by face, fingerprint or screen lock, then connects straight to ${state.mac}.`, {main: button('go', 'Continue'), other: anew, hint: `${ic('lock')}Direct and encrypted`, new: join, go: async () => {
+    show('speaking', 'Sign in', why || `This device checks it’s you by face, fingerprint or screen lock, then connects to ${state.mac}.`, {main: button('go', 'Continue'), other: anew, hint: `${ic('lock')}Direct and encrypted`, new: join, go: async () => {
       document.getElementById('go').disabled = true
       try {
         const got = await verified(opening(), state.passkey)

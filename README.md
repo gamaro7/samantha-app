@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="../../releases/latest"><img src="https://img.shields.io/badge/Download_for_Mac-D64038?style=for-the-badge&logo=apple&logoColor=white" alt="Download for Mac"></a>
+  <a href="../../releases/latest/download/Samantha.dmg"><img src="https://img.shields.io/badge/Download_for_Mac-D64038?style=for-the-badge&logo=apple&logoColor=white" alt="Download for Mac"></a>
 </p>
 
 <p align="center">
@@ -23,7 +23,7 @@
 
 <br>
 
-Say **“Hey Samantha”** and ask. She answers out loud, works in your apps, and asks before anything risky. She hears and speaks on your Mac, and thinks with a model there, or with Claude, DeepSeek or OpenAI and your own API key.
+Say **“Hey Samantha”** and ask. She answers out loud, works in your apps, and asks before anything risky.
 
 Named after the voice in Spike Jonze's film *Her*. A free, open-source alternative to OpenAI's Skydive.
 
@@ -53,9 +53,9 @@ Named after the voice in Spike Jonze's film *Her*. A free, open-source alternati
 
 ## Your own AI at home
 
-Keep Samantha on a Mac that stays on, like a Mac mini, with a model there. Talk to her in the room, or from your phone, tablet or another computer, with [Remote](#remote).
+Keep Samantha on a Mac that stays on, like a Mac mini. Talk to her in the room, or from your phone, tablet or another computer, with [Remote](#remote).
 
-Nothing goes to an AI cloud, and there's no AI bill. For a bigger model, add your own key for Claude, DeepSeek or OpenAI. [AI](#ai) has both.
+With a model on your Mac, nothing goes to an AI cloud, and there's no AI bill. Or add your own key for Claude, DeepSeek or OpenAI.
 
 <p align="center">
   <img src="docs/images/own-ai-at-home.webp" width="100%" alt="Your devices, a phone, a tablet and another computer, reach your Mac at home through Remote, a direct and encrypted link. On the Mac, Samantha hears you, talks back, thinks with your model there, through Ollama, LM Studio or llama.cpp, and works in your apps.">
@@ -75,7 +75,7 @@ Mac apps tell macOS what is in their windows: each button, field and link, with 
 
 ## Privacy
 
-Samantha is made to run on your Mac. She listens and speaks there, and thinks there with your own model. Nothing goes to an AI cloud, unless you choose one.
+She hears, speaks and thinks on your Mac, with your own model.
 
 <p align="center">
   <img src="docs/images/how-it-works.webp" width="100%" alt="On your Mac, the microphone, a voice detector and Parakeet turn your speech into text, and your voice goes nowhere else. A whole instant command goes straight to the safety gate and your apps. Anything else goes to your AI as text, with the app in front and her notes, and when it's needed the screen goes too: a picture, and the controls she looks up. Your AI sends back steps to take, which pass the safety gate before they reach your apps, and words to say, which Kokoro speaks. Your AI is a model on your Mac, through Ollama, LM Studio or llama.cpp, and then all of it stays on your Mac. Or it is in the cloud, Claude, DeepSeek or OpenAI with your own key, and then what goes to your AI leaves your Mac.">
@@ -118,18 +118,16 @@ Samantha is made to run on your Mac. She listens and speaks there, and thinks th
 
 </details>
 
-Settings, **Privacy** shows a short version of this list.
-
 ## Features
 
 - **Any app.** She reads the screen, clicks, types and moves between apps.
 - **AI tools.** She writes to Claude Code, Codex, ChatGPT and more, and tells you their answer.
-- **Remote.** Use her from the browser of your phone, tablet or another computer.
+- **Remote.** Your Mac's screen, live, in another device's browser.
 - **Face to Face.** Leave your Mac alone and she fills the screen, still listening and working.
 - **Voice and typing.** Say “Hey Samantha” or press ⌃⌥ Space. Interrupt her any time.
 - **Characters.** Samantha, Jarvis and Alfred, or your own.
-- **Safety.** Deleting, paying and other risky steps wait for your yes.
-- **Local or cloud AI.** A model on your Mac, or your own key for Claude, DeepSeek or OpenAI.
+- **Safety.** Deleting and paying need a click or a typed yes.
+- **Local or cloud AI.** Switch any time in Settings, **AI**.
 - **Instant commands.** “Scroll down”, “open Safari” or “new tab”, at once and without the AI.
 - **Scrolling as you read.** “Scroll down slowly”, then “faster”, “slower”, “stop” or “continue”.
 - **Memory.** Past conversations, your history, and how you like things done.
@@ -211,7 +209,7 @@ She waits up to 10 seconds for a result, loads an empty page once more, and tell
 - **Terminals:** Terminal, iTerm2, Warp, Ghostty, kitty, Alacritty, WezTerm and Hyper.
 - **Apps:** ChatGPT, Claude, Codex, Cursor, Windsurf, Gemini, Perplexity, DeepSeek, Copilot, Grok, Kimi, Antigravity, Conductor, LM Studio, Ollama and Poe.
 
-She sends only when you say send, tell, message, text or reply. Otherwise the text waits for you in the box. If the box already has text, she sends nothing and tells you.
+To an AI tool, she sends only when you say send, tell, message, text or reply. Otherwise the text waits for you in the box. If the box already has text, she sends nothing and tells you.
 
 ## Remote
 
@@ -226,10 +224,10 @@ Your Mac in the browser of your phone, tablet or another computer, with nothing 
 
 - **The screen, live.** A new picture whenever something changes, up to once a second.
 - **Talk or write.** She answers in her own voice, or in writing with **Voice** off.
-- **Your yes, from there.** She asks before risky steps, with a picture. Deleting and paying need Face ID or the screen lock.
+- **Your yes, from there.** Each question comes with a picture of the screen. Deleting and paying need Face ID or the screen lock.
 - **Unlock your Mac** from the device. The password never leaves the Mac.
 - **Cover.** Every screen of the Mac is hidden meanwhile, and a touch there locks it.
-- **Straight to your Mac.** The link is direct and encrypted, and only your paired devices get in.
+- **Straight to your Mac.** The link is direct and encrypted, and only your paired devices get in. [Privacy](#privacy) names the public services that introduce them.
 
 ### Pair a device
 
@@ -254,8 +252,7 @@ Turn on Remote in setup or in Settings, **Remote**. It asks for Touch ID or the 
 
 - **Only at the Mac:** permissions, pairing, the Mac's password, the AI and its keys, a character's wake phrase, and **Delete my data**. Also History and Memories, adding an app, adding or editing a lesson, looking for a new version, and making, importing, exporting, resetting or deleting a character.
 - **Meanwhile at the Mac,** its speakers, microphone and chimes stay quiet. Plugging a display in or out locks it like a touch. If Samantha stops working, a small program beside her locks it.
-- **A locked Mac.** Tap **Unlock it**, and confirm with Face ID or the screen lock. The Mac types its own password, which never goes to the device, the AI or History. It is sealed by the security chip, and deleted when you turn Remote off. After a restart, log in at the Mac first.
-- **Direct.** The device and the Mac connect directly. [Privacy](#privacy) names the public services that introduce them, and what those see.
+- **A locked Mac.** Tap **Unlock it**, and confirm with Face ID or the screen lock. The Mac types its own password, which stays out of History. It is sealed by the security chip, and deleted when you turn Remote off. After a restart, log in at the Mac first.
 - **On a strict Wi-Fi,** the Mac opens a port for your device alone, on the same network only. It takes a key made for that one connection, and closes once your device is connected, or after 20 seconds. Some networks block that too: use mobile data there.
 - **A dropped link** is made again by itself for up to a minute, with nothing lost or done twice. After that, you sign in again.
 - **A task goes on without the device,** for example with its screen off. A question nobody answers counts as no, and the Mac locks a minute after the task. When you sign in again, the page shows what she said.
@@ -390,7 +387,7 @@ Fast suits most requests. After two failed steps in a task, she uses Smart for t
 <summary><strong>The test, speed and limits of a model on your Mac</strong></summary>
 
 - **The test.** **Connect** saves a model only if it can type a code word from a screenshot into a search field. This can take a few minutes with a large one. Otherwise she says why.
-- **Speed.** It costs nothing per use, but takes memory and starts slower: the first request can take half a minute.
+- **Speed.** It costs nothing per use, but takes memory and starts slower: the first request can take half a minute, or minutes when memory is short.
 - **Limits.** Each request keeps the newest part of the conversation that fits. A request that is too long, such as a long page, keeps its start and end.
 - **Ollama's cloud models,** whose names end in `cloud`, need you signed in to Ollama, and what she sends then goes to its cloud.
 
@@ -573,7 +570,6 @@ The first choice listed is the one she starts with.
 | She mishears | She understands English only, and strong accents less well. If she misses her name, press ⌃⌥ Space |
 | Her icon isn't in the menu bar | macOS hides icons that don't fit, for example beside the notch. Quit other menu bar apps. Or open Samantha again from Applications, and turn off **Menu bar only** in Settings, **General**, to have her pill |
 | She shows “My voice failed” or “My ears failed” | The words after it say why. Quit and open her again |
-| You want her words on the screen | Turn off **Menu bar only** in Settings, **General** |
 | The AI doesn't answer | The pill under her icon and the menu say why. When you can fix it, there is a button, such as **Change key**, **Add credit** or **Raise limit** |
 
 ## Build from source

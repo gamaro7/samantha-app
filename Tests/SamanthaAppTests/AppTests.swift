@@ -147,6 +147,18 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
     }
 }
 
+@Test func theWebsiteAndTheReadMeSayTheSameAboutHerOnce() throws {
+    let root = URL(filePath: #filePath).appending(path: "../../..").standardizedFileURL
+    let lines = ["Your own AI at home.", "A voice assistant that lives on your Mac, uses your apps and answers you on any device.",
+                 "With a model on your Mac, nothing goes to an AI cloud, and there's no AI bill.", "Or add your own key for Claude, DeepSeek or OpenAI.",
+                 "A free, open-source alternative to OpenAI's Skydive.", "asks before anything risky", "Tell Amy on WhatsApp I'm running ten minutes late."]
+    for (page, start) in [("README.md", "<h1"), ("docs/index.html", "<body")] {
+        let text = try String(contentsOf: root.appending(path: page), encoding: .utf8)
+        let told = text[try #require(text.range(of: start)).lowerBound...].replacing(/<[^>]*>/, with: "").replacing("’", with: "'").replacing("&#8209;", with: "-").replacing(/\s+/, with: " ")
+        for line in lines { #expect(told.ranges(of: line).count == 1, "\(page): \(line)") }
+    }
+}
+
 @MainActor @Test func theWebsiteAndTheReadMeShowEverySettingAsItStarts() async throws {
     let name = "samantha test \(UUID().uuidString)", store = try #require(UserDefaults(suiteName: name)), root = URL(filePath: #filePath).appending(path: "../../..").standardizedFileURL
     defer { store.removePersistentDomain(forName: name) }
