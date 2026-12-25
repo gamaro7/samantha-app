@@ -148,7 +148,7 @@ public struct SafetyGate: Sendable {
         case .key(let combo): return key(combo, c)
         case .run: return rules.mayRunCommands ? .ask(.command) : Self.noCommands
         case .cover: return isNamed(Self.covering, c) ? .allow : isNamed(Self.locking, c) ? Self.locksInstead : .ask(.cover)
-        case .lock: return isNamed(Self.locking, c) ? .allow : Self.onlyTheUserLocks
+        case .lock: return isNamed(Self.locking, c) ? .allow : .ask(.lock)
         case .unlock: return c.origin == .user && c.place == .phone && c.isCheckedByFaceID && c.isLocked ? .allow : Self.onlyThePhoneUnlocks
         }
     }
@@ -159,7 +159,6 @@ public struct SafetyGate: Sendable {
 
     private static let noPasswords = Decision.refuse("password fields are never read or filled")
     private static let noCommands = Decision.refuse("running commands is switched off in Settings")
-    private static let onlyTheUserLocks = Decision.refuse("only the user’s own words lock this Mac, like “lock this Mac”")
     private static let locksInstead = Decision.refuse("the user asked for the lock, not the cover, so call lock")
     private static let onlyThePhoneUnlocks = Decision.refuse("only your paired device unlocks this Mac, after Face ID, while it is locked")
     private static let nothingCopied = Decision.refuse("nothing was copied for this task, and the clipboard may hold something private")

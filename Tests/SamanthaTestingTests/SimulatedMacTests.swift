@@ -61,12 +61,14 @@ private func problem(_ mac: SimulatedMac, _ action: Action) async -> Problem? { 
         #expect(await test.isFinished(mac.world, saying: "Okay.", isFaceUp: false))
     }
 
-    @Test func theMacLocksOnlyWhenAskedFor() async {
+    @Test func theMacLocksWhenAskedForAndElseAfterAYes() async {
         let asked = SimulatedMac(), hinted = SimulatedMac()
         guard case .done = await asked.perform(Action.lock, for: UserRequest("Lock the Mac")) else { Issue.record("It didn't lock"); return }
-        guard case .problem = await hinted.perform(Action.lock, for: UserRequest("I need to leave")) else { Issue.record("It locked"); return }
+        guard case .question(_, let go) = await hinted.perform(Action.lock, for: UserRequest("I need to leave")) else { Issue.record("It didn't ask"); return }
         let locked = await (asked.world.isLocked, hinted.world.isLocked, asked.world.isCovered)
         #expect(locked == (true, false, false))
+        _ = await go()
+        #expect(await hinted.world.isLocked)
     }
 
     @Test func herSettingsChangeInTheirPane() async throws {

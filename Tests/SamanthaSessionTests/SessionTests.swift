@@ -2652,18 +2652,20 @@ private struct Stage {
         #expect(await stage.log.commands.isEmpty)
     }
 
-    @Test(arguments: [true, false]) func aHintOfLeavingAsksOnceAndANoIsTheEndOfIt(_ isYes: Bool) async {
-        let stage = Stage(["cover\ndone \"See you.\""]), question = Question(about: .cover, .cover, ActionContext(.ai, said: "I need to leave", app: "Finder"))
+    @Test(arguments: [(Action.cover, Risk.cover, "Cover the screen?"), (.lock, .lock, "Lock this Mac?")], [("Yes.", ""), ("No.", ""), ("Off you go then, mate.", "agrees"), ("I'd sooner do it myself.", "refuses")])
+    func aHintOfLeavingAsksOnceAndANoIsTheEndOfIt(_ step: (action: Action, risk: Risk, asks: String), _ answer: (said: String, meaning: String)) async {
+        let readings = answer.meaning.isEmpty ? [] : [Self.reads(answer.meaning)], isYes = answer.said == "Yes." || answer.meaning == "agrees"
+        let stage = Stage(["\(step.action.line)\ndone \"See you.\""] + readings), question = Question(about: step.action, step.risk, ActionContext(.ai, said: "I need to leave", app: "Finder"))
         await stage.hands.will([Self.asking(question, stage.hands)])
         await stage.hear("Hey Samantha, okay, I need to leave.")
-        await stage.until("the question") { await stage.log.questions == ["Cover the screen?"] }
-        await stage.hear(isYes ? "Yes." : "No.")
+        await stage.until("the question") { await stage.log.questions == [step.asks] }
+        await stage.hear(answer.said)
         await stage.speakAll(2)
         await stage.state(.listening)
-        #expect(await stage.hands.done == (isYes ? ["cover it"] : []))
+        #expect(await stage.hands.done == (isYes ? [question.yes.lowercased()] : []))
         #expect(await stage.mouth.sentences.last == (isYes ? "See you." : "Okay, I left it."))
         #expect(await stage.log.questions.count == 1)
-        #expect(await stage.script.asked.count == 1)
+        #expect(await stage.script.asked.dropFirst().map(\.text) == readings.map { _ in "Shall I \(step.action == .cover ? "cover the screen" : "lock this Mac")?\nAnswer: “\(answer.said)”" })
     }
 
     @Test func askingForTheLockEndsTheTaskAndSheSleeps() async {

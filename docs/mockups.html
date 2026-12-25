@@ -238,11 +238,13 @@ const menuItems=(s,update='',isOpen)=>{const p=P[who],off=s.notReady||s.broken;
 const UNLOCKED='This Mac didn’t lock with ⌃⌘Q after 10 tries.';
 const COVERS=[['Her animation','This Mac is covered','Her animation, with or without a device'],['Black','','Black, the other look in Settings, Remote'],
  ['Her animation',UNLOCKED,'After a touch, if macOS doesn’t lock. The cover stays, with the error in place of its words, and she keeps trying'],['Black',UNLOCKED,'Black shows words only then, and keeps trying too']];
-const COVER_QUESTION=row('Cover the screen?')+more('','Not now','Cover it');
-function drawCover(){const s=S.listening,wall=(k,menu,also='')=>`<div class="wall" style="min-height:300px;gap:10px"><div class="menubar"><span class="mic">${icon(k)}</span>${BATTERY}<span>14:20</span></div><div class="menu">${menu}</div>${also}</div>`;
+function drawCover(){const s=S.listening,wall=(k,menu,also='')=>`<div class="wall" style="min-height:300px;gap:10px"><div class="menubar"><span class="mic">${icon(k)}</span>${BATTERY}<span>14:20</span></div><div class="menu">${menu}</div>${also}</div>`,
+ byVoice=(said,asks,yes,note)=>{const question=row(asks)+more('','Not now',yes);
+  return `<div class="update"><h3>By voice: “${said}”</h3>${wall('needs',headOf(question,true)+'<hr>'+menuStatus(S.needs)+menuItems(S.needs),`<div class="pill small">${question}</div>`)}<p class="sub">${note}</p></div>`};
  $('#coverasks').innerHTML=`<div class="update"><h3>By hand</h3>${wall('listening',menuStatus(s)+menuItems(s))}<p class="sub">Activate cover hides the screens, and Activate lock locks the Mac. Each has its own key and happens at once, without a question.</p></div>`
- +`<div class="update"><h3>By voice: “Okay, I need to leave”</h3>${wall('needs',headOf(COVER_QUESTION,true)+'<hr>'+menuStatus(S.needs)+menuItems(S.needs),`<div class="pill small">${COVER_QUESTION}</div>`)}<p class="sub">She asks aloud, once. Her icon shows Needs you, as for any question, and nothing drops from it. The menu has the buttons, and with the pill on, the pill shows them. “Cover the screen” brings it up without a question.</p></div>`;
- $('#coverasks .pill canvas').dataset.l='needs';
+ +byVoice('Okay, I need to leave','Cover the screen?','Cover it','She asks aloud, once. Her icon shows Needs you, as for any question, and nothing drops from it. The menu has the buttons, and with the pill on, the pill shows them. “Cover the screen” brings it up without a question.')
+ +byVoice('Make sure nobody gets in','Lock this Mac?','Lock it','She asks the same way before a lock, unless you say that you mean this Mac. “Lock the Mac” locks it without a question.');
+ $$('#coverasks .pill canvas').forEach(e=>e.dataset.l='needs');
  $('#coverlooks').innerHTML=COVERS.map(([look,words,note])=>{const line=words?`<span>${words}</span>`:'';
   return `<figure><div class="covered whole" role="img" aria-label="${look}${words?`, with the words ${words}`:': nothing shows'}"${look==='Black'?` style="background:#000">`:`><canvas data-l="thinking"></canvas>`}${line}</div><figcaption class="sub" style="margin-top:12px">${note}</figcaption></figure>`}).join('')}
 function drawMenu(){const s=S[state];

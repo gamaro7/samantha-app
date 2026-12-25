@@ -301,7 +301,7 @@ What needs a click, you answer at the Mac. Choose when she comes up, or turn it 
 | Switch character | “Switch to Jarvis”, “Let me talk to Alfred” |
 | Send her to sleep | “Goodbye Samantha”, or “Thanks, bye” right after she answers. She also sleeps when your screen locks and after 5 quiet minutes, or the time you choose. She keeps the conversation for 30 minutes |
 | Cover this Mac | “Cover the screen”. Every screen is hidden, also without [Remote](#remote), until someone touches the Mac, which locks it. When you only say that you're leaving, or it isn't clear that you mean this Mac, she asks first |
-| Lock this Mac | “Lock the Mac”, at once, also from a device |
+| Lock this Mac | “Lock the Mac”, at once, also from a device. When it isn't clear that you mean this Mac, she asks first |
 | Teach her | “Remember that my list is the Shopping note in Notes” |
 | Change a setting | “Turn off your chimes”, “Ask me before every action” |
 

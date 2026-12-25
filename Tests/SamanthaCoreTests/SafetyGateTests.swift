@@ -15,7 +15,6 @@ private func context(
 }
 private func button(_ label: String, nearby: String = "") -> Target { Target("button", label, nearby: nearby) }
 private let runIsOff = Decision.refuse("running commands is switched off in Settings")
-private let notAskedToLock = Decision.refuse("only the user’s own words lock this Mac, like “lock this Mac”")
 private let noPasswords = Decision.refuse("password fields are never read or filled")
 
 @Suite struct SafetyGateTests {
@@ -1581,7 +1580,7 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect((question.text, question.yes, question.no) == ("Cover the screen?", "Cover it", "Not now") && !question.needsFaceID)
     }
 
-    @Test func onlyTheUsersOwnWordsLockTheMac() {
+    @Test func aLockTheUserAskedForIsDoneAtOnceAndAnyOtherAsksOnce() {
         let orders = [
             "Lock the Mac", "Can you lock the screen?", "Lock it", "I have to go so lock my laptop", "Send it to Amy and lock the Mac", "Make sure the Mac is locked", "Get it locked up, would you?",
             "Secure this computer", "Cover the screen, then lock the Mac", "Don't send it, just lock the Mac", "Lock both monitors", "Lock yourself, I'm leaving", "Lock everything down",
@@ -1602,14 +1601,16 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
                     return gate.decide(action, c)
                 }
                 for said in orders { #expect(decide(said) == .allow, "\(action) \(said)") }
-                for said in others { #expect(decide(said) == notAskedToLock, "\(action) \(said)") }
+                for said in others { #expect(decide(said) == .ask(.lock), "\(action) \(said)") }
+                let question = Question(about: action, .lock, context(.ai, "I need to leave", app: app))
+                #expect((question.text, question.yes, question.no) == ("Lock this Mac?", "Lock it", "Not now") && !question.needsFaceID)
                 #expect(decide("", .user) == .allow)
             }
             var c = context(.ai, "Lock the Mac", app: "Safari")
             (c.place, c.isMacPrompt) = (place, true)
             #expect(SafetyGate(strict).decide(.lock, c) == .allow)
         }
-        #expect(Action.lock.acts && !Action.lock.changes)
+        #expect(Action.lock.acts && !Action.lock.changes && !Risk.lock.needsHand)
         #expect(gate.decide(.menu(["View", "Lock Screen"]), context(.ai, "Open the Lock Screen settings", app: "System Settings")) == .allow, "A pane of System Settings")
     }
 }
