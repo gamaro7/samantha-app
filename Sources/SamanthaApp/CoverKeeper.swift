@@ -1,3 +1,4 @@
+import SamanthaControl
 import SamanthaCore
 
 @MainActor
@@ -25,7 +26,7 @@ final class CoverKeeper {
     var changed: (Bool) -> Void = { _ in }
     var failed: (String) -> Void = { _ in }
 
-    init(_ cover: any Covering, _ mac: Mac, pause: Duration = .seconds(5)) { (self.cover, self.mac, self.pause) = (cover, mac, pause) }
+    init(_ cover: any Covering, _ mac: Mac, pause: Duration = ScreenLock.pause) { (self.cover, self.mac, self.pause) = (cover, mac, pause) }
 
     var isUp: Bool { cover.isUp }
     var hidesScreens: Bool { cover.hidesScreens }

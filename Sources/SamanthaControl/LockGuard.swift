@@ -4,12 +4,15 @@ import Foundation
 public final class LockGuard {
     private static let stands = Data("d".utf8), mostMissed = 8
     private let parent: pid_t
-    private let lock: () async -> Void, end: () -> Void
+    private let lock: () async throws -> Void, end: () -> Void, pause: Duration
     private var missed = 0, isLocking = false
     private var ended: (any DispatchSourceProcess)?, check: (any DispatchSourceTimer)?
 
-    public init(watching parent: pid_t, hearing input: FileHandle, tick: DispatchTimeInterval = .milliseconds(500), lock: @escaping () async -> Void, end: @escaping () -> Void) {
-        (self.parent, self.lock, self.end) = (parent, lock, end)
+    public init(
+        watching parent: pid_t, hearing input: FileHandle, tick: DispatchTimeInterval = .milliseconds(500), pause: Duration = ScreenLock.pause,
+        lock: @escaping () async throws -> Void, end: @escaping () -> Void
+    ) {
+        (self.parent, self.pause, self.lock, self.end) = (parent, pause, lock, end)
         let ended = DispatchSource.makeProcessSource(identifier: parent, eventMask: .exit, queue: .main)
         ended.setEventHandler { [weak self] in MainActor.assumeIsolated { self?.lockAndEnd() } }
         ended.resume()
@@ -52,8 +55,12 @@ public final class LockGuard {
         guard ended != nil, !isLocking else { return }
         isLocking = true
         Task {
-            await lock()
-            finish()
+            while ended != nil {
+                do {
+                    try await lock()
+                    finish()
+                } catch { try? await Task.sleep(for: pause) }
+            }
         }
     }
 

@@ -16,6 +16,7 @@ public enum ScreenLock {
     }
 
     static let shortcut = KeyCombo([.ctrl, .cmd], "q"), tries = 10
+    public static let pause = Duration.seconds(5)
 
     public static var isLocked: Bool { (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool == true }
 
