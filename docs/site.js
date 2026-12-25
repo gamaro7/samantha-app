@@ -221,8 +221,9 @@ const UPDATES={
  place:{l:'Not in Applications',i:'asleep',t:()=>`${ISOUT}. To update here, move Samantha to Applications first`,v:()=>btn('Download'),m:`${ISOUT}…`,w:'Opened from the disk image, or kept apart by macOS after a download. Where the account can’t change the folder, it says that instead.'}};
 const menuUpdate=(k,it)=>{const u=UPDATES[k];return u?.m?it(typeof u.m==='function'?u.m():u.m,'',u.off):''};
 
-const head=k=>{const box=document.createElement('div');box.innerHTML=S[k].h();const words=box.querySelector('.txt'),part=q=>box.querySelector(q)?.outerHTML??'';
- return ['asleep','thinking','type','updating'].includes(k)?'':`<div class="head"><span>${DROPS.includes(k)||S[k].f==='needs'?`<b>${words.innerHTML}</b>`:words.innerHTML}</span>${part('.more')}${part('.top>.b')}</div>`};
+const headOf=(h,isBold)=>{const box=document.createElement('div');box.innerHTML=h;const words=box.querySelector('.txt'),part=q=>box.querySelector(q)?.outerHTML??'';
+ return `<div class="head"><span>${isBold?`<b>${words.innerHTML}</b>`:words.innerHTML}</span>${part('.more')}${part('.top>.b')}</div>`};
+const head=k=>['asleep','thinking','type','updating'].includes(k)?'':headOf(S[k].h(),DROPS.includes(k)||S[k].f==='needs');
 const scene=text=>{const[top,...tiles]=text.split('|').map(x=>x.split(':'));return`<svg class="hills" viewBox="0 250 1000 350" preserveAspectRatio="none"><use href="#hills"/></svg><div class="menubar"><b>Safari</b><span class="hide">File</span><span class="hide">Edit</span><div class="r"><span class="mic">${icon(top[0])}</span><span>Sat 14:20</span></div></div>`
  +(DROPS.includes(top[0])?`<div class="pill small">${S[top[0]].h()}</div>`:'')+`<div class="glyphs">${tiles.map(([k,words])=>`<div>${icon(k)}<span>${words??S[k].l}</span></div>`).join('')}</div>`};
 const sw=(on,l)=>`<button class="sw" role="switch" aria-checked="${on}" aria-label="${l}"></button>`;

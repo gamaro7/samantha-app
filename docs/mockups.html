@@ -160,11 +160,13 @@
 <div class="win"><header><div class="lights"><i></i><i></i><i></i></div><span class="ttl">Settings, Remote</span></header><div class="body"><div class="group"><div style="display:grid;gap:10px;justify-content:stretch">
   <div style="display:grid;gap:8px;justify-items:center;text-align:center"><b>“Safari on iPhone” wants to pair</b><span class="sub" style="margin:0">Pair only if your device shows this number</span><b style="font-size:34px;letter-spacing:6px;font-variant-numeric:tabular-nums">4827</b><span style="display:flex;gap:8px"><button class="b">Don’t pair</button><button class="b go">Pair</button></span></div></div></div></div></div>
 </div>
-<p class="lead" style="margin-top:28px">From the device’s first request, every screen of the Mac wears the cover, in one of two looks. Turn off Cover in Settings, Remote, and the screens stay visible. Either way its keys and mouse do nothing, and a touch locks the Mac, which the device can then unlock.</p>
-<div class="two">
-<figure role="img" aria-label="Her animation: her line turning slowly in white on a dark shade of her colour, over the words Working from another device"><div class="covered whole"><canvas data-l="thinking"></canvas><span>Working from another device</span></div></figure>
-<figure role="img" aria-label="Black: nothing shows"><div class="covered whole" style="background:#000"></div></figure>
-</div>
+</div></section>
+
+<section class="band" style="padding-top:0" id="cover"><div class="in">
+<h2>The cover</h2>
+<p class="lead">It hides every screen while nobody is at the Mac, and holds the keyboard, mouse and trackpad. It comes up with a device’s first request, with Activate cover in her menu, or when you ask her. Say only that you’re leaving, and she asks once. It then stays, also when the device leaves, until someone touches the Mac, which locks it.</p>
+<div class="two" id="coverasks"></div>
+<div class="two" id="coverlooks" style="margin-top:28px"></div>
 </div></section>
 
 <section class="band" style="padding-top:0"><div class="in">
@@ -228,10 +230,21 @@ function drawPill(){const s=S[state],isDrop=layout.isBar&&DROPS.includes(state);
  const ask=$('#ask');if(ask)ask.addEventListener('input',()=>{ask.closest('.top').querySelector('button').disabled=!ask.value.trim()});
  drawMenu()}
 const it=(t,k='',off)=>`<div${off?' class="n"':''}><span>${t}</span>${k?`<span class="n">${k}</span>`:''}</div>`;
+const menuActions=s=>(s.awake?it('Go to sleep'):'')+it(s.muted?'Unmute':'Mute','⌘M')+it('Activate cover','⌘L',s.notReady||s.broken)+it('Type a request…','⌘T',s.notReady||s.broken);
+const UNLOCKED='This Mac didn’t lock with ⌃⌘Q after 10 tries.';
+const COVERS=[['Her animation','This Mac is covered','Her animation, with or without a device'],['Black','','Black, the other look in Settings, Remote'],
+ ['Her animation',UNLOCKED,'After a touch, if macOS doesn’t lock. The cover stays, with the error in place of its words, and she keeps trying'],['Black',UNLOCKED,'Black shows words only then, and keeps trying too']];
+const COVER_QUESTION=row('Cover the screen?')+more('','Not now','Cover it');
+function drawCover(){const s=S.listening,words=`${P[who].n} `,wall=(k,menu,also='')=>`<div class="wall" style="min-height:300px;gap:10px"><div class="menubar"><span class="mic">${icon(k)}</span>${BATTERY}<span>14:20</span></div><div class="menu">${menu}</div>${also}</div>`;
+ $('#coverasks').innerHTML=`<div class="update"><h3>By hand</h3>${wall('listening',it(words+s.st,'',1)+it(mic(s),'',1)+'<hr>'+menuActions(s))}<p class="sub">Under Mute, with its own key. It comes up at once, without a question.</p></div>`
+ +`<div class="update"><h3>By voice: “Okay, I need to leave”</h3>${wall('needs',headOf(COVER_QUESTION,true)+'<hr>'+it(words+S.needs.st,'',1)+it(mic(s),'',1),`<div class="pill small">${COVER_QUESTION}</div>`)}<p class="sub">She asks aloud, once. Her icon shows Needs you, as for any question, and nothing drops from it. The menu has the buttons, and with the pill on, the pill shows them. “Cover the screen” brings it up without a question.</p></div>`;
+ $('#coverasks .pill canvas').dataset.l='needs';
+ $('#coverlooks').innerHTML=COVERS.map(([look,words,note])=>{const line=words?`<span>${words}</span>`:'';
+  return `<figure><div class="covered whole" role="img" aria-label="${look}${words?`, with the words ${words}`:': nothing shows'}"${look==='Black'?` style="background:#000">`:`><canvas data-l="thinking"></canvas>`}${line}</div><figcaption class="sub" style="margin-top:12px">${note}</figcaption></figure>`}).join('')}
 function drawMenu(){const p=P[who],s=S[state];
  $('#menu').innerHTML=(layout.isBar&&head(state)?head(state)+'<hr>':'')+(flags.setup?it('Finish setting up…')+'<hr>':'')+it(`${p.n} ${s.st}`,'',1)
   +(s.broken?it('Try again'):s.missing?it(`Allow ${s.missing}…`):it(mic(s),'',1))+'<hr>'
-  +(s.awake?it('Go to sleep'):'')+it(s.muted?'Unmute':'Mute','⌘M')+it('Type a request…','⌘T',s.notReady||s.broken)
+  +menuActions(s)
   +`<div class="h"><span>Character</span><span>›</span><div class="menu sm">${Object.values(P).map(x=>`<div><span><b class="ck">${x===p?'✓':''}</b>${x.n}</span></div>`).join('')}</div></div><hr>`
   +it('History…','⌘Y')+it('Settings…','⌘,')+it('Help')+menuUpdate(s.update??(flags.update?'new':''),it)+it('Quit','⌘Q');
  $$('#menuflags button').forEach(e=>e.setAttribute('aria-pressed',flags[e.dataset.f]))}
@@ -271,7 +284,7 @@ function drawWho(){const p=P[who];tint();
  $('#sws').innerHTML=Object.entries(SW).map(([n,c])=>`<i class="${n===p.c?'on':''}" style="background:${c}" title="${n}"></i>`).join('');
  heard=-1;$('#reset').disabled=true;trial();left();
  $('#howto').innerHTML=help(false);
- drawPill();drawLayout();drawSound();drawUpdates();drawHist()}
+ drawPill();drawLayout();drawSound();drawUpdates();drawCover();drawHist()}
 function drawLayout(){$$('#where button').forEach(e=>e.setAttribute('aria-pressed',!!e.dataset.v===layout.isBar));$('#pillrows').innerHTML=pillRows();drawPane();drawPreviews()}
 
 const dot=k=>`<i class="dot" style="background:var(--c-${k})"></i>`;
