@@ -210,9 +210,9 @@ Every YouTube time and the volume land. Three of the four moments found by what 
 
 | The link leads to | Before | Now |
 |---|---|---|
-| A page that takes 6 seconds | She went on after 0.5 to 1.0 s, on the old page, in all three | On the new page after 6.6 to 6.7 s, 9 of 9 |
-| Nothing but a new number on the page | 0.5 s | 3.3 to 3.4 s, 9 of 9 |
-| A download | 0.5 to 1.4 s. In Safari, which asks first, 10 s, and the AI was told the connection may be slow | 3.2 to 3.4 s, 3 of 3 |
+| A page that takes 6 seconds | She went on after 0.5 to 1.0 s, on the old page, in all three | On the new page after 6.5 to 6.7 s, 9 of 9 |
+| Nothing but a new number on the page | 0.5 s | 3.2 to 3.5 s, 9 of 9 |
+| A download | 0.5 to 1.4 s. In Safari, which asks first, 10 s, and the AI was told the connection may be slow | 3.4 to 3.5 s, 3 of 3 |
 
 One limit: a second download in Chrome while the list of the first is still open looks like nothing happened, so she waits the 10 seconds.
 
@@ -220,10 +220,10 @@ One limit: a second download in Chrome while the list of the first is still open
 
 | What answers | Before | Now |
 |---|---|---|
-| A page that takes 2 seconds | She went on after 0.4 to 1.0 s, on the old page, 8 of 8 | On the new page after 2.6 to 2.9 s, 8 of 8 |
-| A page that takes 6 seconds | The same, 8 of 8 | On the new page after 6.6 to 6.8 s, 8 of 8 |
-| A new number on the page | 1.0 s | 1.1 to 1.2 s, 4 of 4 |
-| Nothing she can see, as when a button copies the address | 1.0 s | 4.0 to 4.2 s, 4 of 4 |
+| A page that takes 2 seconds | She went on after 0.4 to 1.0 s, on the old page, 8 of 8 | On the new page after 2.6 to 2.9 s, 24 of 24 |
+| A page that takes 6 seconds | The same, 8 of 8 | On the new page after 6.6 to 6.9 s, 24 of 24 |
+| A new number on the page | 1.0 s | 1.1 to 1.2 s, 12 of 12 |
+| Nothing she can see, as when a button copies the address | 1.0 s | 4.0 to 4.2 s, 12 of 12 |
 
 A window that has just opened or changed sometimes can't be pictured for a moment: 28 of 368 looks in Chrome, 9 of 343 in Firefox, none of 358 in Safari. She looks again for about a second.
 
