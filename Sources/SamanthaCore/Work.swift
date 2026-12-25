@@ -150,10 +150,15 @@ public enum RequestKind {
 
     static func names(site brand: String, in request: String) -> Bool {
         let words = Words.tokens(request), brand = brand.replacing("-", with: "")
+        func isCapital(_ i: Int) -> Bool { request[words[i].range].first?.isUppercase == true }
+        func goesOn(at i: Int) -> Bool {
+            isCapital(i) && !siteLeads.contains(words[i].word) && request[words[i].range.upperBound..<words[i + 1].range.lowerBound].allSatisfy(\.isWhitespace)
+        }
         return brand.count >= 3 && words.indices.contains { i in
-            var name = ""
-            guard request[words[i].range].first?.isUppercase == true, words[i...].contains(where: { name += $0.word; return name.count >= brand.count }), name == brand else { return false }
-            return words[..<i].reversed().drop { ["the", "my"].contains($0.word) }.first.map { siteLeads.contains($0.word) } == true
+            var name = "", start = i
+            guard isCapital(i), words[i...].contains(where: { name += $0.word; return name.count >= brand.count }), name == brand else { return false }
+            while start > 0, goesOn(at: start - 1) { start -= 1 }
+            return words[..<start].reversed().drop { ["the", "my"].contains($0.word) }.first.map { siteLeads.contains($0.word) } == true
         }
     }
 

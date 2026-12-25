@@ -1323,7 +1323,8 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
             ("In Chrome, search Vimeo for lighthouse and play the second video", "https://vimeo.com/search?q=lighthouse"), ("Find ocean currents on ARTE", "https://www.arte.tv/en/search/?q=ocean%20currents"),
             ("Search Dailymotion for jazz piano", "dailymotion.com/search/jazz+piano/videos"), ("Go to Rotten Tomatoes and look for The Old Man", "https://www.rottentomatoes.com/search?search=the+old+man"),
             ("Search the Merriam-Webster dictionary for lighthouse", "https://www.merriam-webster.com/dictionary/lighthouse"), ("Try Skroutz for trains 2025", "https://www.skroutz.gr/search?keyphrase=trains+2025"),
-            ("Search Vimeo for 4471", "https://vimeo.com/search?q=4471"),
+            ("Search Vimeo for 4471", "https://vimeo.com/search?q=4471"), ("Search the Internet Archive for lighthouse film", "https://archive.org/search?query=lighthouse+film"),
+            ("Search Project Gutenberg for whales", "https://www.gutenberg.org/ebooks/search/?query=whales"), ("Look up Oslo on Encyclopaedia Britannica", "https://www.britannica.com/search?query=oslo"),
         ]
         let asks: [(said: String, address: String)] = [
             ("Search Vimeo for lighthouse", "https://vimeo.com/search?q=lighthouse+4471"), ("Search Vimeo for lighthouse", "https://vimeo.com/search?q=lighthouse&from=amy-is-late-for-dinner-again"),
@@ -1333,6 +1334,8 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
             ("Search Vimeo for lighthouse", "https://vimeo.com/search?q=%FF%FE"), ("Search Vimeo for lighthouse", "https://vimeo.com/search?q=lighthouse&for=amy@example.org"),
             ("Search Vimeo for lighthouse", "https://vimeo.com/amy%20is%20late?q=lighthouse"), ("Open Vimeo", "https://vimeo.com/4471"), ("Open Vimeo", "https://vimeo.com/dear-amy-the-contract-is-here"), ("Search Vimeo for a lighthouse", "https://vimeo.com/search?q=a+a+lighthouse+a+lighthouse+a+a+a"),
             ("Is there a lighthouse on this page?", "https://page.click/search?q=lighthouse"), ("What does Amy say about Vimeo?", "https://vimeo.com/search?q=say"),
+            ("Open Mail. Archive the newest message", "https://archive.org/search?q=newest+message"), ("Search the web for the Internet Archive", "https://archive.org/search?q=web"),
+            ("Search the Internet Archive for lighthouse film", "https://archive.org/search?query=lighthouse+film+4471"),
         ]
         for step in fine { #expect(open(step.address, context(.ai, step.said)) == .allow, "\(step.said) \(step.address)") }
         for step in asks { #expect(open(step.address, context(.ai, step.said)) == .ask(.leak), "\(step.said) \(step.address)") }
