@@ -26,8 +26,14 @@ import Testing
     }
 
     private func decision(_ said: String, to question: Question = toAmy, _ meaning: String, wanted: String = "none", people: String = "none", names: String = "none") -> Bool? {
-        HeardAnswer(said, to: question)?.decision(Self.facts(meaning, wanted: wanted, people: people, names: names))
+        switch self.meaning(said, to: question, Self.facts(meaning, wanted: wanted, people: people, names: names)) {
+        case .yes: true
+        case .no: false
+        default: nil
+        }
     }
+
+    private func meaning(_ said: String, to question: Question = toAmy, _ reply: String = facts("agrees")) -> HeardAnswer.Meaning? { HeardAnswer(said, to: question)?.meaning(reply) }
 
     @Test func theAIIsToldOnlyWhatWasSaidAndTheKindOfStep() throws {
         var context = ActionContext(.ai, said: "Tell Amy", app: "WhatsApp")
@@ -120,6 +126,17 @@ import Testing
         #expect(zoom.answer("No, it's not here, open it") == true)
     }
 
+    @Test(arguments: [
+        "Quit it if the slides are saved", "Off it goes unless Bo is in", "Off it goes until I'm back", "Off it goes till noon", "Off it goes when I say", "Off it goes whenever he's in", "Off it goes while I shower",
+        "Off it goes once I've read it", "Off it goes after lunch", "Off it goes before he asks", "Off it goes provided it's short", "Off it goes assuming it's short",
+        "Absolutely not, keep that open", "Off it goes, but later", "Off it goes instead", "Only that one", "Don't let me stop you", "Never mind me, off it goes",
+    ])
+    func aYesWithAWordThatTurnsOrSetsAConditionIsAskedAbout(_ said: String) {
+        #expect(meaning(said) == .maybe)
+        #expect(meaning(said, Self.facts("refuses")) == .no, "A no may hold any word")
+        #expect(meaning(said, Self.facts("agrees changes", wanted: "lunch")) == .other)
+    }
+
     @Test func aChangeThatOnlyRepeatsTheStepIsNone() {
         #expect(decision("Set it to seventy percent then", to: Self.volume, "agrees changes", wanted: "set it to seventy percent") == true)
         #expect(decision("Make it seventy", to: Self.volume, "agrees changes", wanted: "make it seventy") == nil)
@@ -136,7 +153,7 @@ import Testing
 
     @Test func aRefusalMayNameAnyone() {
         #expect(decision("Bo told her already", "refuses", people: "Bo") == false)
-        #expect(HeardAnswer("Not yet", to: Self.toAmy)?.decision("refuses: yes\nchanges: no\nunclear: no") == false, "A no needs less than a yes")
+        #expect(meaning("Not yet", "refuses: yes\nchanges: no\nunclear: no") == .no, "A no needs less than a yes")
     }
 
     @Test(arguments: [
@@ -144,10 +161,10 @@ import Testing
         facts("agrees").replacing("people: none\n", with: ""), facts("agrees").replacing("names: none", with: ""), facts("agrees").replacing("agrees: yes", with: "agrees: yes or no"),
         facts("refuses") + "\nagrees: yes", facts("agrees", people: "Bo") + "\npeople: none", facts("agrees").replacing("\n", with: ", "),
     ])
-    func anUnreadableReplyDecidesNothing(_ reply: String) { #expect(HeardAnswer("Off it goes", to: Self.toAmy)?.decision(reply) == nil) }
+    func anUnreadableReplyDecidesNothing(_ reply: String) { #expect(meaning("Off it goes", reply) == .other) }
 
     @Test func aLooselyWrittenReplyIsRead() {
-        #expect(HeardAnswer("Off it goes", to: Self.toAmy)?.decision("**Agrees:** Yes.\n- Refuses: no\nchanges: No\nUnclear: no\nPeople: none\nNames: nothing\n") == true)
+        #expect(meaning("Off it goes", "**Agrees:** Yes.\n- Refuses: no\nchanges: No\nUnclear: no\nPeople: none\nNames: nothing\n") == .yes)
     }
 
     @Test func aSpeechIsNoAnswer() { #expect(HeardAnswer(String(repeating: "go on ", count: 80), to: Self.toAmy) == nil && HeardAnswer(" “” ", to: Self.toAmy) == nil) }

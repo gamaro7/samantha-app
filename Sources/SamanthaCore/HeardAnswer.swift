@@ -2,15 +2,17 @@ import Foundation
 
 public struct HeardAnswer: Sendable {
     public let text: String
-    private let step: Set<String>, target: StepTarget, isNamedWhole: Bool
+    private let step: Set<String>, target: StepTarget, isNamedWhole: Bool, mayTurn: Bool
 
     private static let longest = 400
+    private static let conditions: Set<String> = ["if", "unless", "until", "till", "when", "whenever", "while", "once", "after", "before", "provided", "assuming"]
 
     public init?(_ said: String, to question: Question) {
         let said = said.split(whereSeparator: \.isWhitespace).joined(separator: " ").filter { !"“”\"".contains($0) }
         guard !said.isEmpty, said.count <= Self.longest else { return nil }
         text = ["Shall I \(question.kind)?", question.target.spoken(in: said).map { "It is for: “\($0)”" }, "Answer: “\(said)”"].compactMap(\.self).joined(separator: "\n")
         (step, target, isNamedWhole) = (StepTarget.words(question.kind), question.target, question.target.isNamedWhole(in: said))
+        mayTurn = Question.turns(said) || !Self.conditions.isDisjoint(with: Words.normalized(said))
     }
 
     public static let instructions = """
@@ -25,14 +27,17 @@ public struct HeardAnswer: Sendable {
         names: every other name, amount, number, day or clock time, without words like app, file or setting, or none
         """
 
-    public func decision(_ answer: String) -> Bool? {
-        let said = Self.lines(of: answer)
-        func says(_ fact: String, _ word: String) -> Bool { said[fact]?.lowercased() == word }
-        guard says("unclear", "no") else { return nil }
-        if says("refuses", "yes") { return says("changes", "no") && !says("agrees", "yes") ? false : nil }
-        guard isNamedWhole, says("agrees", "yes"), says("refuses", "no"), let people = said["people"], let names = said["names"] else { return nil }
-        guard says("changes", "no") || says("changes", "yes") && onlyRepeats(said["wanted"] ?? "") else { return nil }
-        return target.isAll(StepTarget.words("\(people) \(names)")) ? true : nil
+    public enum Meaning: Sendable { case yes, no, maybe, other }
+
+    public func meaning(_ answer: String) -> Meaning {
+        let read = Self.lines(of: answer)
+        func says(_ fact: String, _ word: String) -> Bool { read[fact]?.lowercased() == word }
+        guard says("unclear", "no") else { return .other }
+        if says("refuses", "yes") { return says("changes", "no") && !says("agrees", "yes") ? .no : .other }
+        guard isNamedWhole, says("agrees", "yes"), says("refuses", "no"), let people = read["people"], let names = read["names"] else { return .other }
+        guard says("changes", "no") || says("changes", "yes") && onlyRepeats(read["wanted"] ?? "") else { return .other }
+        guard target.isAll(StepTarget.words("\(people) \(names)")) else { return .other }
+        return mayTurn ? .maybe : .yes
     }
 
     private func onlyRepeats(_ wanted: String) -> Bool {

@@ -2240,6 +2240,26 @@ private struct Stage {
         }
     }
 
+    @Test func aGoAheadThatHoldsAConditionIsAskedForOnceMore() async {
+        let stage = await sending([Self.reads("agrees"), #"done "Sent.""#])
+        await stage.hear("Off it goes if he's in.")
+        await stage.until("she asks once more") { await stage.mouth.sentences.last == Session.shallI }
+        #expect(await stage.hands.done.isEmpty)
+        #expect(await stage.log.questions.count == 1)
+        await stage.hear("Yes.")
+        await stage.until("sent") { await stage.hands.done == ["send"] }
+    }
+
+    @Test func aConditionSaidAgainGoesOnAsARequest() async {
+        let stage = await sending([Self.reads("agrees"), Self.reads("agrees"), "resume", "press #1"])
+        await stage.hear("Off it goes if he's in.")
+        await stage.until("she asks once more") { await stage.mouth.sentences.last == Session.shallI }
+        await stage.hear("If he's in, off it goes.")
+        await stage.until("the next card") { await stage.log.questions.count == 2 }
+        #expect(await stage.hands.done.isEmpty)
+        #expect(await stage.script.asked.last { !$0.isAside }?.text.contains("If he's in, off it goes.") == true)
+    }
+
     @Test func anEarlyYesToTheWorstIsToldWhatItNeeds() async {
         let stage = Stage(["press #1"])
         let deleting = Question("Delete “Old notes”?", yes: "Delete", no: "Keep it", needsHand: true)

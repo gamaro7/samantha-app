@@ -792,19 +792,25 @@ public actor Session {
         unread?.reading.cancel()
         restartWait(whileReading: isTalking)
         unread = (said, Task { [said] in
-            let answer = await reading(of: said.text, to: question)
+            let meaning = await reading(of: said.text, to: question)
             while isHearing, !Task.isCancelled { try? await clock.sleep(.milliseconds(50)) }
             guard !Task.isCancelled else { return }
             unread = nil
-            if answer == true, said.mayBeHers { askOnceMore() } else { await settle(said, answer, question) }
+            switch meaning {
+            case .yes where !said.mayBeHers: await settle(said, true, question)
+            case .yes: askOnceMore()
+            case .maybe where said.mayBeHers || askedOnceMore != status.questions: askOnceMore()
+            case .no: await settle(said, false, question)
+            case .maybe, .other: await settle(said, nil, question)
+            }
         })
     }
 
-    private func reading(of text: String, to question: Question) async -> Bool? {
-        guard let heard = HeardAnswer(text, to: question), await mayAsk() else { return nil }
+    private func reading(of text: String, to question: Question) async -> HeardAnswer.Meaning {
+        guard let heard = HeardAnswer(text, to: question), await mayAsk() else { return .other }
         let (answer, used) = await brain.askAside(heard.text, instructions: HeardAnswer.instructions, within: waits.reading, clock: clock)
         send.yield(.used(used))
-        return answer.flatMap(heard.decision)
+        return answer.map(heard.meaning) ?? .other
     }
 
     private func settle(_ said: Said, _ answer: Bool?, _ question: Question) async {
