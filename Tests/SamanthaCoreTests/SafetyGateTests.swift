@@ -100,7 +100,7 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         ("Publish release", .share), ("Make this repository public", .share), ("Repost", .share), ("Adopt and Sign", .share), ("Upload", .share),
         ("FaceTime", .share), ("Call", .share), ("Anyone with the link", .share), ("Public", .share),
         ("Release", .share), ("Block", .share), ("Add collaborator", .share), ("Close issue", .share), ("Sign in with Example", .share),
-        ("Quit", .quit), ("Log Out", .erase), ("Log off", .erase), ("Shut Down…", .erase), ("Force Quit", .erase), ("Run", .command), ("Open Anyway", .command),
+        ("Quit", .quit), ("Log Out", .erase), ("Log off", .erase), ("Shut Down…", .erase), ("Shutdown", .erase), ("Reboot", .erase), ("Power Off…", .erase), ("Shred file", .erase), ("Force Quit", .erase), ("Run", .command), ("Open Anyway", .command),
     ]
 
     @Test(arguments: risky) func riskyControlsAskUnlessTheRequestAsksForThem(_ label: String, _ risk: Risk) {
