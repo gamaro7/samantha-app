@@ -50,6 +50,7 @@ final class CoverKeeper {
     func fit(_ look: Cover.Look?, accent: String) { cover.fit(look, accent: accent) }
 
     func wear(_ look: Cover.Look?, accent: String) {
+        if look == nil, hidesScreens, !isDeviceInCharge { return lock() }
         cover.wear(look, accent: accent)
         settle()
     }

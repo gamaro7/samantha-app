@@ -107,6 +107,15 @@ private let up = ["up", "held"], lockedThenDown = up + ["locked", "let go", "dow
         #expect(await visited.comes(to: lockedThenDown))
     }
 
+    @Test func turningTheCoverOffShowsTheScreensOnlyOnceTheMacIsLocked() async throws {
+        let mac = try covered()
+        mac.refusals = 2
+        mac.keeper.wear(nil, accent: "")
+        while mac.log.count < 3 { try await Task.sleep(for: .milliseconds(1)) }
+        #expect(mac.cover.look == .animation && mac.cover.problem == ScreenLock.Failure.refused.explained)
+        #expect(await mac.comes(to: up + ["refused", "refused", "locked", "let go", "down"]))
+    }
+
     @Test func aCoverAskedForStaysAlsoWithTheCoverOffInSettings() async throws {
         let mac = try covered()
         mac.keeper.isDeviceInCharge = true
