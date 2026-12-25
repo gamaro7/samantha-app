@@ -138,7 +138,7 @@ public actor Computer: Hands {
             case .problem(let problem): return .problem(problem)
             case .numbers(let isOn): return await showNumbers(isOn)
             case .act(let actions):
-                let outcome = await run(actions[...], Request(origin: .user, words: request))
+                let outcome = await run(actions[...], Request(origin: command.origin, words: request))
                 if hasNumbers { await showNumbers(false) }
                 return outcome
             }

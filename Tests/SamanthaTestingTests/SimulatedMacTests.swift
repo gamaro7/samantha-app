@@ -52,6 +52,15 @@ private func problem(_ mac: SimulatedMac, _ action: Action) async -> Problem? { 
         #expect(await hinted.world.isCovered)
     }
 
+    @Test func sayingThatYouLeaveCoversOnlyAfterAYes() async {
+        let mac = SimulatedMac()
+        guard case .question(let question, let go) = await mac.perform(InstantCommand.leaving, for: UserRequest("I'm leaving")) else { Issue.record("It didn't ask"); return }
+        #expect(question.text == "Cover the screen?")
+        #expect(await !mac.world.isCovered)
+        _ = await go()
+        #expect(await mac.world.isCovered)
+    }
+
     @Test(arguments: [Action.lock, .key(KeyCombo([.ctrl, .cmd], "q")), .menu(["Apple", "Lock Screen"])])
     func aLockCountsOnlyOnceItReachedTheMac(_ lock: Action) async throws {
         let test = try #require(Overheard.leaving.first { $0.heard == "Hey Samantha, help me lock the Mac." }), mac = SimulatedMac(), asked = UserRequest(test.heard)

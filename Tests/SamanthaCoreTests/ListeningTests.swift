@@ -308,6 +308,31 @@ private let samantha = store["samantha"]!, jarvis = store["jarvis"]!, alfred = s
         for command in [InstantCommand.cover, .lock] { #expect(!command.isWhole && command.repeatable(after: .again) == .again, "“Lock the screen” may go on with “rotation”, and “again” never locks") }
     }
 
+    @Test func sayingPlainlyThatYouLeaveIsACommand() {
+        let leaving = [
+            "I'm leaving", "I’m leaving now.", "I am leaving right now", "Okay, I'm heading out", "I'm going out now", "So I'm stepping out", "I am stepping away", "I'm off", "I need to leave",
+            "Okay, I have to go", "I gotta run", "I need to head out now", "Well, I have to leave",
+            "Leaving", "Okay, heading out now", "Going out", "Stepping out", "Stepping away now", "Gotta go", "Gotta run now", "I've got to go", "I’ve got to head out",
+        ]
+        let others = [
+            "I'm leaving the meeting", "I'm going out of my mind with this file", "I'm off the phone", "I'm off, see you tomorrow", "I'm leaving, but don't cover the screen", "I have to go to the next page", "I need to run the tests",
+            "I need to leave a note", "I have to head out at six", "I'm not leaving", "She's leaving", "You're leaving", "Are you leaving?", "Should I leave?", "I'm leaving and open Safari", "Leaving the meeting", "Who is leaving", "Off", "Gotta", "Leave", "Go", "I need to", "I'm",
+            "I'm living", "I'm reading out", "Reading out", "Living", "I need to live", "I have to do",
+        ]
+        for text in leaving { #expect(InstantCommand.parse(text) == .leaving, "\(text)") }
+        for text in others { #expect(InstantCommand.parse(text) != .leaving, "\(text)") }
+        #expect(!InstantCommand.leaving.isWhole && InstantCommand.leaving.repeatable(after: .again) == .again, "“I'm leaving” may go on with “the meeting”")
+        #expect(InstantCommand.parse("Okay, have it") == InstantCommand.parse("Okay, save it"), "Words of a farewell change no near miss")
+    }
+
+    @Test func leavingAndSendingHerToSleepStayApart() {
+        func control(_ text: String) -> SpokenControl? { SpokenControl.parse(text, active: samantha, all: store.profiles) }
+        for text in ["I'm leaving", "Leaving", "I'm off", "I have to go", "Gotta go", "I gotta run now"] { #expect(control(text) == nil, "\(text)") }
+        for text in ["Bye", "Goodbye Samantha", "Go to sleep", "See you later", "Go away"] {
+            #expect(control(text) != nil && InstantCommand.parse(text) == nil, "\(text)")
+        }
+    }
+
     @Test func nearMissesCountOnlyForClosedCommands() {
         #expect(InstantCommand.parse("Page downs.") == .scroll(.down, .lot))
         #expect(InstantCommand.parse("Um, click twelve.") == .click(.number(12), .left))

@@ -1580,6 +1580,19 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect((question.text, question.yes, question.no) == ("Cover the screen?", "Cover it", "Not now") && !question.needsFaceID)
     }
 
+    @Test func sayingThatYouLeaveOnlyEverAsksForTheCover() throws {
+        for said in ["I'm leaving", "I'm off", "I need to go now", "I gotta run"] {
+            let command = try #require(InstantCommand.parse(said))
+            #expect(command.plan(on: Snapshot(app: "", window: "")) == .act([.cover]) && command.protects)
+            for place in [UserRequest.Place.mac, .phone] {
+                var c = context(command.origin, said, app: "Safari")
+                c.place = place
+                #expect(gate.decide(.cover, c) == .ask(.cover), "\(said)")
+            }
+        }
+        for command in [InstantCommand.cover, .lock, .again, .key(KeyCombo([.cmd], "s"), times: 1)] { #expect(command.origin == .user) }
+    }
+
     @Test func aLockTheUserAskedForIsDoneAtOnceAndAnyOtherAsksOnce() {
         let orders = [
             "Lock the Mac", "Can you lock the screen?", "Lock it", "I have to go so lock my laptop", "Send it to Amy and lock the Mac", "Make sure the Mac is locked", "Get it locked up, would you?",

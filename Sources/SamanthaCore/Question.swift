@@ -26,6 +26,7 @@ public struct Question: Hashable, Sendable {
     private(set) var target = StepTarget()
     private(set) var isCommand = false
     public private(set) var isNameless = false
+    public private(set) var isOffer = false
 
     public var needsFaceID: Bool { needsHand || isCommand }
 
@@ -45,7 +46,7 @@ public struct Question: Hashable, Sendable {
 
     public init(about action: Action, _ risk: Risk, _ c: ActionContext) {
         self.init(asked: action, risk, c)
-        isCommand = risk == .command
+        (isCommand, isOffer) = (risk == .command, risk == .cover)
         (kind, target) = (Self.kind(of: action, risk, c), StepTarget(of: action, risk, c))
         if case .click = action { isNameless = !isAbout(c) }
     }

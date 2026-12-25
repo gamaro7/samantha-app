@@ -21,7 +21,7 @@ public enum InstantCommand: Equatable, Sendable {
     case showNumbers, hideNumbers
     case again
     case more(Amount)
-    case cover, lock
+    case cover, lock, leaving
 
     public var isOpenEnded: Bool {
         switch self {
@@ -53,7 +53,9 @@ public enum InstantCommand: Equatable, Sendable {
         }
     }
 
-    public var protects: Bool { self == .cover || self == .lock }
+    public var protects: Bool { [.cover, .lock, .leaving].contains(self) }
+
+    public var origin: ActionContext.Origin { self == .leaving ? .ai : .user }
 
     public var isWhole: Bool { if case .steer(let steering) = self { !steering.isOnlyAWay } else { !isOpenEnded && !protects } }
 
@@ -80,10 +82,10 @@ extension InstantCommand {
             let known = closedWords.filter { $0.count >= 4 && abs($0.count - word.count) <= 1 && Words.errors(expected: $0.map(String.init), heard: word.map(String.init)) == 1 }
             return known.count == 1 ? known.first! : word
         }
-        switch parseExactly(near.joined(separator: " ")) {
-        case let command? where command.isClosed && (near == words || !command.protects): return command
-        default: return nil
+        for said in [words, near] {
+            if let command = parseExactly(said.joined(separator: " ")), command.isClosed, said == words || !command.protects { return command }
         }
+        return nil
     }
 
     private var isClosed: Bool { !isOpenEnded && !isNamed }
@@ -100,6 +102,7 @@ extension InstantCommand {
 
         let words = tokens.map(\.word)
         guard !holdsTwoRequests(words) else { return nil }
+        if farewells.contains(words.joined(separator: " ")) { return .leaving }
         let phrase = Phrase(words: words, text: text, tokens: Array(tokens))
         let whole = String(text[first.range.lowerBound...]).replacing("%", with: " percent")
         return fixed[words.joined(separator: " ")] ?? scroll(phrase) ?? Steering.parse(Words.normalized(whole)).map(InstantCommand.steer)
@@ -355,6 +358,12 @@ extension InstantCommand {
         let address = text.lowercased().replacing(" dot ", with: ".").replacing(" slash ", with: "/")
         return address.wholeMatch(of: /(https?:\/\/)?([a-z0-9-]+\.)+[a-z]{2,}(\/\S*)?/) != nil ? address : nil
     }
+
+    private static let farewells: Set<String> = {
+        func all(_ starts: [String], _ ends: [String]) -> [String] { starts.flatMap { start in ends.map { "\(start) \($0)" } } }
+        let away = ["leaving", "heading out", "going out", "stepping out", "stepping away"]
+        return Set(away + all(["i'm", "i am"], away + ["off"]) + all(["i need to", "i have to", "i've got to", "i gotta", "gotta"], ["leave", "go", "head out", "run"]))
+    }()
 
     private static let fixed: [String: InstantCommand] = {
         func key(_ combo: String) -> InstantCommand { .key(KeyCombo(combo)!, times: 1) }

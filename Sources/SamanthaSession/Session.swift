@@ -511,10 +511,11 @@ public actor Session {
         case .carryOn, nil: break
         }
 
-        if let command = InstantCommand.parse(words).flatMap({ $0.resolved(after: lastDone) }), isForHer || !command.protects {
+        if let command = InstantCommand.parse(words).flatMap({ $0.resolved(after: lastDone) }), isForHer || !command.protects, command != .leaving || !isCovered {
             if command == .cover, work != nil { return await cover(during: UserRequest(text, from: place), saying: words, isTyped: isTyped) }
-            await endReply()
-            let saying = isAnswer || Secret.isMentioned(in: words) ? Secret.notKept : words.prefix(1).uppercased() + words.dropFirst()
+            if command == .leaving, reply?.isComplete == false, let work { await setAside(work, because: Self.leaving) } else { await endReply() }
+            let did = command == .leaving ? Action.cover.did(on: nil) : words
+            let saying = isAnswer || Secret.isMentioned(in: words) ? Secret.notKept : did.prefix(1).uppercased() + did.dropFirst()
             return await act(command, UserRequest(text, from: place), saying: saying, isTyped: isTyped, isAnswer: isAnswer)
         }
         if held != nil, let goesOn = Question.answer(text) {
@@ -579,7 +580,7 @@ public actor Session {
                 let isKept = id == self.acts && ending.isDone
                 if isKept, turn == self.replies { self.lastDone = command.repeatable(after: self.lastDone) }
                 await self.acted(ending, id)
-                if case .problem(let problem, _) = ending, command.protects { await self.announce(problem) }
+                if case .problem(let problem, _) = ending, command.protects { await self.announce(problem) } else if id == self.acts, self.held?.work.stoppedFor == Self.leaving { await self.carryOn(from: request.place) }
                 if isKept, isKeptInMemory, command.glide == nil { await self.remember(instant: request, saying: words) }
             }
             end.finish()
@@ -688,12 +689,12 @@ public actor Session {
 
     private func isAllowed(_ question: Question) async -> Bool {
         sleepTimer?.cancel()
-        let asked = clock.now()
+        let asked = clock.now(), isAloud = reply != nil || question.isOffer
         defer { waited += clock.now() - asked }
         status.questions += 1
         return await withCheckedContinuation { answer in
-            waiting = (answer, waitForAnswer(whileReading: reply != nil), asked)
-            (status.question, status.isAskingAloud, status.saying, status.state) = (question, reply != nil, "", .needsYou)
+            waiting = (answer, waitForAnswer(whileReading: isAloud), asked)
+            (status.question, status.isAskingAloud, status.saying, status.state) = (question, isAloud, "", .needsYou)
             send.yield(.chime(.question))
             Task { [ears] in await ears.attend(.awake) }
             Task { await self.ask(aloud: question) }
@@ -718,7 +719,7 @@ public actor Session {
     }
 
     private func ask(aloud question: Question) async {
-        guard reply != nil, waiting != nil, status.question == question else { return }
+        guard status.isAskingAloud, waiting != nil, status.question == question else { return }
         questionsAloud.append((question.spoken, status.questions))
         await sayMore(question.spoken)
     }
@@ -792,8 +793,9 @@ public actor Session {
         let text = WakePhrase(status.profile).withoutName(text), words = Set(Words.normalized(text))
         guard let question = status.question, !words.isEmpty else { return }
         var said = Said(text: text, mayBeHers: !byHand && place == .mac && isOverheard, byHand: byHand, isTyped: isTyped, place: place)
-        let hers = reply?.spoken ?? "", tellsHerToGoOn = SpokenControl.parse(text, active: status.profile, all: profiles) == .carryOn
-        let plain = tellsHerToGoOn ? true : question.answer(text)
+        let hers = reply?.spoken ?? question.spoken, control = SpokenControl.parse(text, active: status.profile, all: profiles)
+        if control == .stop, held != nil { return await stop() }
+        let plain = control == .carryOn ? true : question.answer(text)
         if said.mayBeHers, plain == true { return EchoCheck.isHers(yes: text, of: hers) ? () : askOnceMore() }
         if said.mayBeHers, plain == nil, EchoCheck.isEcho(heard: text, of: hers) || words.isSubset(of: Words.normalized(hers)) { return }
         if let plain, !plain || unread == nil { return await settle(said, plain, question) }
@@ -1241,6 +1243,7 @@ public actor Session {
     static let notFinished = "then you stopped before it was finished"
     static let saidWhileStopped = "You had stopped. The last line under User said is what the user told you then. Go on with the task as they want it now."
     private static let tookOver = "The user took the mouse or keyboard, so you paused, and you wait for them to tell you to go on"
+    private static let leaving = "The user said that they are leaving, so you paused to ask whether to cover the screen"
     private static let gaveBack = "It was taking too long or kept failing, so you stopped and asked the user whether to go on"
     private static func asked(_ question: Question) -> String {
         "You asked the user \(Snapshot.quote(question.text, 400)), and what they say now is their answer. It isn't a plain yes, so that step isn't done"

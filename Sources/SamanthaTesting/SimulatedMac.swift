@@ -221,7 +221,7 @@ public actor SimulatedMac: Hands {
         case .numbers: return .done
         case .act(let actions):
             for action in actions {
-                let outcome = await perform(action, for: request, by: .user)
+                let outcome = await perform(action, for: request, by: command.origin)
                 guard case .done = outcome else { return outcome }
             }
             return .done

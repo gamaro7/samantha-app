@@ -2655,9 +2655,9 @@ private struct Stage {
     @Test(arguments: [(Action.cover, Risk.cover, "Cover the screen?"), (.lock, .lock, "Lock this Mac?")], [("Yes.", ""), ("No.", ""), ("Off you go then, mate.", "agrees"), ("I'd sooner do it myself.", "refuses")])
     func aHintOfLeavingAsksOnceAndANoIsTheEndOfIt(_ step: (action: Action, risk: Risk, asks: String), _ answer: (said: String, meaning: String)) async {
         let readings = answer.meaning.isEmpty ? [] : [Self.reads(answer.meaning)], isYes = answer.said == "Yes." || answer.meaning == "agrees"
-        let stage = Stage(["\(step.action.line)\ndone \"See you.\""] + readings), question = Question(about: step.action, step.risk, ActionContext(.ai, said: "I need to leave", app: "Finder"))
+        let stage = Stage(["\(step.action.line)\ndone \"See you.\""] + readings), question = Question(about: step.action, step.risk, ActionContext(.ai, said: "Time for lunch", app: "Finder"))
         await stage.hands.will([Self.asking(question, stage.hands)])
-        await stage.hear("Hey Samantha, okay, I need to leave.")
+        await stage.hear("Hey Samantha, time for lunch.")
         await stage.until("the question") { await stage.log.questions == [step.asks] }
         await stage.hear(answer.said)
         await stage.speakAll(2)
@@ -2666,6 +2666,131 @@ private struct Stage {
         #expect(await stage.mouth.sentences.last == (isYes ? "See you." : "Okay, I left it."))
         #expect(await stage.log.questions.count == 1)
         #expect(await stage.script.asked.dropFirst().map(\.text) == readings.map { _ in "Shall I \(step.action == .cover ? "cover the screen" : "lock this Mac")?\nAnswer: “\(answer.said)”" })
+    }
+
+    private static let offer = Question(about: .cover, .cover, ActionContext(.ai, said: "I'm leaving", app: "Finder"))
+
+    @Test(arguments: [true, false]) func sayingThatYouLeaveAsksWithoutTheAI(_ isYes: Bool) async {
+        let stage = Stage([], error: .offline)
+        await stage.hands.will(Self.asking(Self.offer, stage.hands))
+        await stage.hear("Hey Samantha, I'm leaving.")
+        await stage.until("she asks aloud") { await stage.mouth.sentences == ["Cover the screen?"] }
+        #expect(await stage.log.status?.isAskingAloud == true)
+        await stage.state(.needsYou)
+        await stage.hear(isYes ? "Yes." : "No.")
+        await stage.until("the answer") { await stage.log.answers == ["question Cover the screen? \(isYes ? "Yes" : "No") by Samantha"] }
+        await stage.speakAll(1)
+        await stage.state(.listening)
+        #expect(await stage.hands.done == (isYes ? ["cover it"] : []))
+        #expect(await stage.log.moments.contains("did Covered the screen by Samantha") == isYes)
+        let (commands, asked, notice) = await (stage.log.commands, stage.script.asked.count, stage.log.status?.notice)
+        #expect(commands == [.leaving] && asked == 0 && notice == nil)
+    }
+
+    @Test func herQuestionStaysAfterSheHasReadIt() async {
+        let stage = Stage([])
+        await stage.hands.will(Self.asking(Self.offer, stage.hands))
+        await stage.hear("Hey Samantha, I have to go.")
+        await stage.speakAll(1)
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(await stage.log.status?.state == .needsYou)
+        let shown = await stage.log.status?.question
+        #expect(shown == Self.offer, "\(String(describing: shown))")
+        await stage.answer(true)
+        await stage.until("the cover") { await stage.hands.done == ["cover it"] }
+        await stage.state(.listening)
+    }
+
+    @Test func herOfferTakesAYesInTheUsersOwnWords() async {
+        let stage = Stage([Self.reads("agrees")])
+        await stage.hands.will(Self.asking(Self.offer, stage.hands))
+        await stage.hear("Hey Samantha, I'm leaving.")
+        await stage.speakAll(1)
+        try? await Task.sleep(for: Self.afterHerVoice)
+        await stage.hear("Off you go then, mate.")
+        await stage.until("the cover") { await stage.hands.done == ["cover it"] }
+        await stage.state(.listening)
+    }
+
+    @Test(arguments: [("Cover the screen?", false), ("Yes.", true)]) func herOfferIsNotTakenForAYesWhenSheHearsHerself(_ line: String, _ isAskedAgain: Bool) async {
+        let stage = Stage([])
+        await stage.hands.will(Self.asking(Self.offer, stage.hands))
+        await stage.hear("Hey Samantha, I'm leaving.")
+        await stage.speakAll(1)
+        await stage.hear(line)
+        try? await Task.sleep(for: Self.afterHerVoice * 2)
+        #expect(await stage.mouth.sentences == ["Cover the screen?"] + (isAskedAgain ? [Session.shallI] : []))
+        #expect(await stage.hands.done.isEmpty)
+        #expect(await stage.log.status?.state == .needsYou)
+    }
+
+    @Test(arguments: [true, false]) func aTaskGoesOnOnceSheKnowsWhetherToCover(_ isYes: Bool) async {
+        let stage = Stage(["press #1", "press #2", #"done "Both done.""#])
+        await stage.hands.take(unhurried)
+        await stage.hear("Hey Samantha, make two notes")
+        await stage.until("she works") { await stage.hands.lines == ["press #1"] }
+        await stage.hands.take(.zero)
+        await stage.hands.will(Self.asking(Self.offer, stage.hands))
+        await stage.hear("I'm leaving.")
+        await stage.until("she asks") { await stage.log.questions == ["Cover the screen?"] }
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(await stage.hands.lines == ["press #1"], "She waits with the task")
+        await stage.hear(isYes ? "Yes." : "No.")
+        await stage.until("the end") { await stage.mouth.sentences.last == "Both done." }
+        #expect(await stage.hands.lines == ["press #1", "press #2"])
+        #expect(await stage.hands.done.contains("cover it") == isYes)
+        #expect(await stage.script.asked.allSatisfy { $0.text.contains("make two notes") && !$0.text.contains("I'm leaving") })
+    }
+
+    @Test func aStopWhileSheAsksEndsTheTaskToo() async {
+        let stage = Stage(["press #1", "press #2"])
+        await stage.hands.take(unhurried)
+        await stage.hear("Hey Samantha, make two notes")
+        await stage.until("she works") { await stage.hands.lines == ["press #1"] }
+        await stage.hands.will(Self.asking(Self.offer, stage.hands))
+        await stage.hands.take(.zero)
+        await stage.hear("I'm leaving.")
+        await stage.until("she asks") { await stage.log.questions == ["Cover the screen?"] }
+        await stage.hear("Stop.")
+        await stage.state(.listening)
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(await stage.hands.lines == ["press #1"])
+        #expect(await !stage.hands.done.contains("cover it"))
+    }
+
+    @Test func aCoverThatFailsWhenYouLeaveIsToldAndTheTaskWaits() async {
+        let why = "There is no cover here."
+        let stage = Stage(["press #1", #"done "Both done.""#])
+        await stage.hands.take(unhurried)
+        await stage.hear("Hey Samantha, make two notes")
+        await stage.until("she works") { await stage.hands.lines == ["press #1"] }
+        await stage.hands.take(.zero)
+        await stage.hands.will(Self.asking(Self.offer, stage.hands, .problem(why)))
+        await stage.hear("I'm leaving.")
+        await stage.until("she asks") { await stage.log.questions == ["Cover the screen?"] }
+        await stage.hear("Yes.")
+        await stage.until("she tells it") { await stage.mouth.sentences.last == why }
+        await stage.speakAll(1)
+        await stage.state(.paused)
+        #expect(await stage.script.asked.count == 1)
+        await stage.hear("Go on.")
+        await stage.until("the end") { await stage.mouth.sentences.last == "Both done." }
+    }
+
+    @Test func sayingThatYouLeaveIsForTheAIWhenItIsForSomeoneElseOrTheMacIsCovered() async {
+        var waits = Session.Waits.untimed()
+        waits.follows = .zero
+        let stage = Stage([#"done "Hello.""#, "ignore", #"done "Take care.""#], waits: waits)
+        await stage.hear("Hey Samantha, good morning")
+        await stage.speakAll(1)
+        await stage.state(.listening)
+        await stage.hear("I'm leaving.")
+        await stage.until("the AI") { await stage.script.asked.count == 2 }
+        await stage.state(.listening)
+        await stage.session.wearsCover(true)
+        await stage.session.fromPhone("I'm leaving")
+        await stage.until("the AI again") { await stage.script.asked.count == 3 }
+        #expect(await stage.log.commands.isEmpty)
     }
 
     @Test func askingForTheLockEndsTheTaskAndSheSleeps() async {

@@ -24,6 +24,7 @@ enum SpokenCommands {
         case .more(let amount): return "more \(amount)"
         case .cover: return "cover"
         case .lock: return "lock"
+        case .leaving: return "leaving"
         }
     }
 

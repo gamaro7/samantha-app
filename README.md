@@ -430,6 +430,7 @@ They run at once on your Mac, without the AI or the internet, and pass the same 
 | “Move Safari to the left”, “full screen”, “minimise this window” | Arranges the window |
 | “Put the video in full screen”, “leave full screen” | Into macOS's full screen and back. In a browser, your AI presses the player's button |
 | “Cover the screen”, “activate cover”, “lock the Mac”, “activate lock” | Covers the screens or locks the Mac |
+| “I'm leaving”, “I have to go” | Asks whether to cover the screens |
 
 </details>
 
