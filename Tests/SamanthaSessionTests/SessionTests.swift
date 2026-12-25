@@ -1014,6 +1014,7 @@ private struct Stage {
         #expect(await stage.hands.lines == ["click 100 100", "click 140 100"])
         #expect(await stage.script.asked[1].text.contains(Session.nothingChanged), "She is told a click changed nothing, so she doesn't say it worked")
         #expect(await !stage.script.asked[0].text.contains(Session.nothingChanged))
+        #expect(await stage.script.asked[2].text.contains("click 103 98: \(Session.clickedBefore)"), "A click that may have missed isn't called done")
         let looking = Stage(["press #1", "look", "press #1", #"done "Said hello.""#])
         await looking.session.typed("Use the button on this page that greets me")
         await looking.until("the answer") { await looking.mouth.sentences == ["Said hello."] }

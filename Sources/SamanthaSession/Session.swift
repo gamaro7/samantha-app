@@ -1228,8 +1228,9 @@ public actor Session {
     }
 
     static let unchanged = "not done again. You did this already and the screen hasn't changed since, " + alreadyWorked
-    static let nothingChanged = "That click landed, and no text on the screen changed. If a click was all that was asked, it is done. If it was meant to open or play something, "
-        + "check that it did before you say so."
+    static let nothingChanged = "That click landed, and no text on the screen changed. If a click was all that was asked, it is done. " + missed
+    static let clickedBefore = "not done again. You clicked there already and the screen hasn't changed since. If that did what was asked, go on with the next step, or call done if there is none. " + missed
+    private static let missed = "If it was meant to open or play something and didn't, it missed: find the thing by its words, then press its number."
     static let allowedBefore = "not done again. The user said yes to exactly this earlier in this task, and it was done then, " + alreadyWorked
         + " One yes counts once, so if they wanted it more than once, tell them it was done once and that they can ask again."
     static let aYesCountsOnce = "You said yes once, so I did it once. Ask me again to repeat it."
@@ -1351,9 +1352,10 @@ public actor Session {
                     if reply?.sentences.count == saidBeforeRound { await say(closing(Self.doneAlready), id) }
                     return .finished
                 }
+                let why = if case .click(_, _, .left) = action { Self.clickedBefore } else { Self.unchanged }
                 work?.told.append(action)
-                note(action.line, Self.unchanged)
-                failure = Self.unchanged
+                note(action.line, why)
+                failure = why
                 return .again(isLookAsked: false)
             }
             let (doing, done) = (action.doing(on: shown), action.did(on: shown))
