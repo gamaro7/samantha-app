@@ -30,8 +30,7 @@ private let builtIn = BuiltInProfiles.folder
 }
 
 @MainActor @Test func everySettingADeviceChangesTakesEachValueItOffers() async throws {
-    let name = "samantha test \(UUID().uuidString)", store = try #require(UserDefaults(suiteName: name))
-    defer { store.removePersistentDomain(forName: name) }
+    let store = MemorySettings()
     let preferences = Preferences(store), model = AppModel(try ProfileStore(builtIn: builtIn), preferences)
     preferences.values.rules.neverSeen = ["com.apple.Safari", "com.apple.Notes"]
     func row(_ id: String) async throws -> SettingRow { try #require(await model.settingRows().first { $0.shown.id == id }) }
@@ -69,8 +68,7 @@ private let builtIn = BuiltInProfiles.folder
 }
 
 @MainActor @Test func withTheCoverOffTheScreensStayVisibleAndTheLookWaits() throws {
-    let name = "samantha test \(UUID().uuidString)", store = try #require(UserDefaults(suiteName: name)), cover = Cover()
-    defer { store.removePersistentDomain(forName: name) }
+    let store = MemorySettings(), cover = Cover()
     let preferences = Preferences(store)
     #expect(preferences.values.cover == .animation)
     preferences.values.coverLook = .black
@@ -104,8 +102,7 @@ private let builtIn = BuiltInProfiles.folder
 }
 
 @MainActor @Test func theAIReadsHerSettingsButNothingPrivate() async throws {
-    let name = "samantha test \(UUID().uuidString)", store = try #require(UserDefaults(suiteName: name))
-    defer { store.removePersistentDomain(forName: name) }
+    let store = MemorySettings()
     let preferences = Preferences(store), model = AppModel(try ProfileStore(builtIn: builtIn), preferences)
     preferences.values.rules.neverSeen = ["com.apple.Safari"]
     preferences.values.faceAfter = 0.25
@@ -122,8 +119,7 @@ private let builtIn = BuiltInProfiles.folder
 private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(.*\)$/, with: "") }
 
 @MainActor @Test func everySettingIsTriedByVoiceWithTheChoicesItHas() async throws {
-    let name = "samantha test \(UUID().uuidString)", store = try #require(UserDefaults(suiteName: name)), others = ["Work in", "Write messages in", "Microphone", "Speaker"]
-    defer { store.removePersistentDomain(forName: name) }
+    let store = MemorySettings(), others = ["Work in", "Write messages in", "Microphone", "Speaker"]
     let model = AppModel(try ProfileStore(builtIn: builtIn), Preferences(store))
     func line(_ pane: String, _ label: String, _ options: [String]) -> String {
         "\(pane), \(label): " + (others.contains(label) ? options.prefix(1).map(withoutTheMacs) : options).map { $0.filter { $0.isLetter || $0.isNumber } }.joined(separator: ", ")
@@ -134,8 +130,7 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
 }
 
 @MainActor @Test func thePretendMacGreysOutWhatHerSettingsDo() async throws {
-    let name = "samantha test \(UUID().uuidString)", store = try #require(UserDefaults(suiteName: name)), preferences = Preferences(store), others = ["Face to Face", "Menu bar only", "Cover"]
-    defer { store.removePersistentDomain(forName: name) }
+    let store = MemorySettings(), preferences = Preferences(store), others = ["Face to Face", "Menu bar only", "Cover"]
     let model = AppModel(try ProfileStore(builtIn: builtIn), preferences)
     for isOn in [true, false] {
         (preferences.values.hasFace, preferences.values.isMenuBarOnly, preferences.values.hasCover) = (isOn, isOn, isOn)
@@ -160,8 +155,7 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
 }
 
 @MainActor @Test func theWebsiteAndTheReadMeShowEverySettingAsItStarts() async throws {
-    let name = "samantha test \(UUID().uuidString)", store = try #require(UserDefaults(suiteName: name)), root = URL(filePath: #filePath).appending(path: "../../..").standardizedFileURL
-    defer { store.removePersistentDomain(forName: name) }
+    let store = MemorySettings(), root = URL(filePath: #filePath).appending(path: "../../..").standardizedFileURL
     let model = AppModel(try ProfileStore(builtIn: builtIn), Preferences(store))
     let site = try String(contentsOf: root.appending(path: "docs/site.js"), encoding: .utf8).replacing(/\$\{(s|she\(\)\[0\])\}/, with: "she")
     let layout = try #require(site.firstMatch(of: /const layout=\{place:'([^']*)',size:'([^']*)',isBar:(true|false)\}/)).output
@@ -184,8 +178,7 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
 }
 
 @MainActor @Test func aDeviceEditsAProfileAndIsToldWhatIsWrong() throws {
-    let name = "samantha test \(UUID().uuidString)", store = try #require(UserDefaults(suiteName: name)), own = Folder()
-    defer { store.removePersistentDomain(forName: name) }
+    let store = MemorySettings(), own = Folder()
     let model = AppModel(try ProfileStore(builtIn: builtIn, own: own.url), Preferences(store))
     let voice = try #require(SpokenVoice["bm_lewis"]), before = try #require(model.profiles.first { $0.name == "Jarvis" })
     #expect(model.edit("Jarvis", ["Calls you": "Tony, the “boss”", "Voice": ProfileEditor.name(of: voice), "Personality": "Dry \"wit\".\nShort."]) == nil)
@@ -198,8 +191,7 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
 }
 
 @MainActor @Test func aModelSavedWithoutItsContextIsConnectedAgain() throws {
-    let name = "samantha test \(UUID().uuidString)", store = try #require(UserDefaults(suiteName: name)), folder = Folder()
-    defer { store.removePersistentDomain(forName: name) }
+    let store = MemorySettings(), folder = Folder()
     let server = try #require(URL(string: "http://localhost:1234/v1")), unchecked = LocalModel(server: server, name: "seeing:9b")
     store.set(try JSONEncoder().encode(unchecked), forKey: "local-model")
     store.set(try JSONEncoder().encode(Connection(.local, local: unchecked)), forKey: "connection")
@@ -447,8 +439,7 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
     }
 
     @Test func aTimeSheNoLongerOffersBecomesTheClosestOne() throws {
-        let name = "samantha test \(UUID().uuidString)", store = try #require(UserDefaults(suiteName: name))
-        defer { store.removePersistentDomain(forName: name) }
+        let store = MemorySettings()
         for (saved, minutes) in [("1", 1.0), ("5", 5), ("20", 15), ("25", 30), ("120", 60), ("300", 300)] {
             store.set(Data(#"{"faceAfter":\#(saved),"minutesAwake":\#(saved)}"#.utf8), forKey: "preferences")
             let values = Preferences(store).values
@@ -591,8 +582,7 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
     private static let accent = Accent("#D73B23")
 
     private func alone() throws -> AppModel {
-        let name = "samantha test \(UUID().uuidString)", store = try #require(UserDefaults(suiteName: name))
-        defer { store.removePersistentDomain(forName: name) }
+        let store = MemorySettings()
         return AppModel(try ProfileStore(builtIn: builtIn), Preferences(store))
     }
 

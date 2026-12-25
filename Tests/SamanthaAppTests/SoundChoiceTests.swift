@@ -18,8 +18,7 @@ import Testing
     private let model: AppModel
 
     init() throws {
-        let name = "samantha test \(UUID().uuidString)", store = try #require(UserDefaults(suiteName: name))
-        defer { store.removePersistentDomain(forName: name) }
+        let store = MemorySettings()
         model = AppModel(try ProfileStore(builtIn: BuiltInProfiles.folder), Preferences(store))
         if model.isMuted { model.setMuted(false) }
         model.recheckPermissions(Set(Permission.allCases))
@@ -53,8 +52,7 @@ import Testing
     }
 
     @Test func theChoiceIsKeptWithItsNameAndFollowsANewName() async throws {
-        let name = "samantha test \(UUID().uuidString)", store = try #require(UserDefaults(suiteName: name))
-        defer { store.removePersistentDomain(forName: name) }
+        let store = MemorySettings()
         let first = Preferences(store)
         #expect(first.values.microphone == nil && first.values.speaker == nil)
         first.values.microphone = ChosenDevice(device: Self.headsetMicrophone)
