@@ -71,7 +71,7 @@ Mac apps tell macOS what is in their windows: each button, field and link, with 
 
 ## Privacy
 
-Listening and speaking run on your Mac. With a model there, nothing goes to an AI cloud.
+Samantha is made to run on your Mac. She listens and speaks there, and thinks there with your own model. Nothing goes to an AI cloud, unless you choose one.
 
 <p align="center">
   <img src="docs/images/how-it-works.webp" width="100%" alt="On your Mac, the microphone, a voice detector and Parakeet turn your speech into text, and your voice goes nowhere else. A whole instant command goes straight to the safety gate and your apps. Anything else goes to your AI as text, with the app in front and her notes, and when it's needed the screen goes too: a picture, and the controls she looks up. Your AI sends back steps to take, which pass the safety gate before they reach your apps, and words to say, which Kokoro speaks. Your AI is a model on your Mac, through Ollama, LM Studio or llama.cpp, and then all of it stays on your Mac. Or it is in the cloud, Claude, DeepSeek or OpenAI with your own key, and then what goes to your AI leaves your Mac.">
@@ -86,9 +86,9 @@ Listening and speaking run on your Mac. With a model there, nothing goes to an A
 - What is in password fields, password managers and apps you exclude.
 - Your API keys, sealed by this Mac's security chip. Each goes only to its own AI.
 - Your history, notes, what she learned and settings, apart from the parts below.
-- With a model on your Mac, everything under “Goes to your AI” too, except for one of Ollama's cloud models, or a server you name on another computer.
+- With a model on your Mac, everything a cloud AI would get, except for one of Ollama's cloud models, or a server you name on another computer.
 
-**Goes to your AI**
+**Goes to a cloud AI, if you choose one**
 
 - What she hears while awake, as text, also when you talk to someone else, since your AI judges who it was for.
 - The date and time, when she last spoke to you after hours apart, the app and window in front, and the instant commands she just carried out.
