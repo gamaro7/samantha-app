@@ -10,11 +10,12 @@ enum TabBench {
         defer { site.close() }
         for name in options.string("app", "Google Chrome,Brave Browser,Firefox,Safari").split(separator: ",").map(String.init) {
             do {
-                let browser = try await TestBrowser(name)
+                let browser = try await TestBrowser(name, isBeside: only == "form")
                 do {
                     if ["", "tabs"].contains(only) { try await check(browser, site.address, options.int("count", 3)) }
                     if ["", "hanging"].contains(only) { try await checkHanging(browser, site) }
                     if ["", "link"].contains(only) { try await checkLink(browser, site.address, options.int("count", 3)) }
+                    if ["", "form"].contains(only) { try await checkForm(browser, site.address, options.int("count", 3)) }
                     if ["", "zoom"].contains(only) { try await checkZoom(browser, site.address) }
                     if ["", "message"].contains(only) { try await checkMessage(browser, site.address) }
                 } catch { report(name, false, "\(error)") }
@@ -65,6 +66,40 @@ enum TabBench {
             last = now
         }
         report("\(browser.name), zoom", isRight, steps.joined(separator: ", ") + " percent")
+    }
+
+    private static func checkForm(_ browser: TestBrowser, _ site: String, _ runs: Int) async throws {
+        let computer = Computer()
+        for (way, answer, what, limit) in [
+            ("Return", "soon", "a page that takes 2 seconds", 4_000), ("Go!", "soon", "a page that takes 2 seconds", 4_000),
+            ("Return", "late", "a page that takes 6 seconds", 9_000), ("Go!", "late", "a page that takes 6 seconds", 9_000),
+            ("Copy the address", "none", "nothing", 4_500), ("Add one", "none", "a new number", 1_500),
+        ] {
+            for _ in 0..<runs {
+                let name = UUID().uuidString.prefix(6), request = UserRequest("Search the library for whales")
+                try browser.show(URL(string: "\(site)/form/\(answer)/\(name)")!)
+                try await Task.sleep(for: .seconds(2))
+                for _ in 0..<60 where browser.page?.hasSuffix("\(name)") != true {
+                    try await Task.sleep(for: .milliseconds(200))
+                    try await computer.look()
+                }
+                let seen = try await computer.look()
+                guard let box = seen.controls.first(where: { $0.label.hasPrefix("Book title") }) else { throw BenchError("the form isn't found") }
+                let typing = await computer.perform([.type(control: try await EndToEnd.given(box, by: computer), text: "whales")], for: request)
+                guard case .done = typing else { throw BenchError("typing: \(EndToEnd.describe(typing))") }
+                _ = await computer.settle()
+                var action = Action.key(KeyCombo([], "return"))
+                if way != "Return" {
+                    guard let button = try await computer.look().controls.first(where: { $0.label == way }) else { throw BenchError("“\(way)” isn't found") }
+                    action = .press(control: try await EndToEnd.given(button, by: computer), .left)
+                }
+                let start = ContinuousClock.now, outcome = await computer.perform([action], for: request)
+                guard case .done = outcome else { throw BenchError("\(way): \(EndToEnd.describe(outcome))") }
+                let told = await computer.settle(), took = Int(start.millisecondsToNow)
+                let isShown = browser.isShowing("This is /\(answer)/\(name)?q=whales"), isRight = answer == "none" || isShown
+                report("\(browser.name), \(way), answered by \(what)", isRight && took < limit, "\(isShown ? "the page shows" : "no new page") after \(took) ms\(told.map { ". She was told: \($0)" } ?? "")")
+            }
+        }
     }
 
     private static func checkLink(_ browser: TestBrowser, _ site: String, _ runs: Int) async throws {

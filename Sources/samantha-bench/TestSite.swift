@@ -76,6 +76,8 @@ final class TestSite: Sendable {
         case "download": send(Self.link(to: "/file"), on: connection)
         case "count": send(Self.link(to: "/late", "onclick='event.preventDefault();number.textContent++'"), on: connection)
         case "chat": send(Self.chat(with: path.split(separator: "/").last.map { String($0).replacing(",", with: ", ") } ?? ""), on: connection)
+        case "form": send(Self.form(to: path.dropFirst("/form".count)), on: connection)
+        case "soon": DispatchQueue.global().asyncAfter(deadline: .now() + 2) { self.send(page, on: connection) }
         case "late": DispatchQueue.global().asyncAfter(deadline: .now() + 6) { self.send(page, on: connection) }
         case "file": send("a file", as: "application/octet-stream\r\nContent-Disposition: attachment; filename=samantha-test.bin", on: connection)
         default: send(page, on: connection)
@@ -85,6 +87,11 @@ final class TestSite: Sendable {
     private static func chat(with people: String) -> String {
         "<!doctype html><title>Chat</title><h1>\(people)</h1><p>Are you close?</p><p id=sent></p><div id=box contenteditable role=textbox aria-label='Type a message to \(people)' "
             + "style='padding:8px;border:1px solid'></div><button onclick='sent.textContent=`Sent: `+box.textContent;box.textContent=``'>Send</button>"
+    }
+
+    private static func form(to address: Substring) -> String {
+        "<!doctype html><title>Library</title><h1>Library</h1><form action='\(address)'><input name=q aria-label='Book title'><button>Go!</button></form>"
+            + "<button>Copy the address</button> <button onclick='number.textContent++'>Add one</button> <b id=number>1</b>"
     }
 
     private static func link(to address: String, _ extra: String = "") -> String {

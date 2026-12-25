@@ -3,7 +3,7 @@ import SamanthaCore
 
 extension Computer {
     struct Expected: Sendable {
-        let hope: Readiness.Hope, request: Request, app: pid_t, before: Shade, sights: Sights?, visit: Visit?
+        let hope: Readiness.Hope, request: Request, app: pid_t, before: Shade, sights: Sights?, visit: Visit?, asked: Asked?
         var isReloaded: Bool
     }
 
@@ -37,10 +37,10 @@ extension Computer {
 
     func expect(_ aim: Aim, _ request: Request) async {
         guard request.origin == .ai, aim.action.acts else { return }
-        let last = expected?.visit?.address, visit = visit(aim)
+        let last = expected?.visit?.address, visit = visit(aim), asked = visit == nil ? await asked(aim) : nil
         expected = nil
-        guard let hope = Self.hope(aim), let (app, before) = try? await sight() else { return }
-        expected = Expected(hope: hope, request: request, app: app.pid, before: before, sights: shown?.app == app ? shown.map { Sights($0.reading.tree, isBrowser: app.isBrowser) } : nil, visit: visit, isReloaded: last != nil && last == visit?.address)
+        guard let hope = Self.hope(aim), let (app, before) = await steadySight(awaitsWindow: false) else { return }
+        expected = Expected(hope: hope, request: request, app: app.pid, before: before, sights: shown?.app == app ? shown.map { Sights($0.reading.tree, isBrowser: app.isBrowser) } : nil, visit: visit, asked: asked, isReloaded: last != nil && last == visit?.address)
     }
 
     public func settle() async -> String? {
@@ -71,10 +71,16 @@ extension Computer {
         return visit.stage(page: page, bar: bar?.text)
     }
 
+    private func coming(_ expected: Expected, _ app: App, _ shade: Shade) async -> Readiness.Coming? {
+        if await stage(of: expected.visit) == .onItsWay { return .page }
+        guard let asked = expected.asked else { return nil }
+        return isLoading(app, since: asked, from: expected.before, to: shade) ? .loading : .answer
+    }
+
     private func verdict(on expected: Expected) async -> Readiness.Verdict {
         let start = ContinuousClock.now
         var readiness = Readiness(expected.hope), last = expected.before, lastApp = expected.app, read: (reading: Reading?, at: Double)?
-        while !Task.isCancelled, let (app, now) = try? await sight() {
+        while !Task.isCancelled, let (app, now) = await steadySight(awaitsWindow: true) {
             func change(from other: Shade, of owner: pid_t) -> Double { owner == app.pid ? now.change(from: other) : 1 }
             func reading() -> Reading? {
                 if let read, start.millisecondsToNow - read.at < 400 { return read.reading }
@@ -87,11 +93,12 @@ extension Computer {
             let sight = Readiness.Sight(
                 at: start.millisecondsToNow, fromBefore: change(from: expected.before, of: expected.app), fromLast: change(from: last, of: lastApp),
                 flatness: flatness >= Readiness.blank && sights()?.isFilled(since: expected.sights, after: expected.hope) == true ? 0 : flatness,
-                isOnItsWay: await stage(of: expected.visit) == .onItsWay)
+                coming: await coming(expected, app, now))
             let verdict = readiness.judge(
                 sight,
                 hasNewText: {
                     guard let before = expected.sights, let now = sights() else { return false }
+                    if let asked = expected.asked, expected.hope == .maybe { return now.isNews(since: before, besides: asked.typed) }
                     return expected.visit?.isByLink == true ? now.isNews(since: before) : now.texts.symmetricDifference(before.texts).count >= Readiness.newText
                 }, isLoading: { reading()?.isLoading(app, $0, isNew: expected.visit != nil) ?? true })
             if verdict != .wait { return verdict }
@@ -112,6 +119,15 @@ extension Computer {
         case .loading where isOnItsWay: "The page hasn't come after 10 seconds. If no download started instead, open the same address once more."
         case .loading: "It is still loading after 10 seconds, so the connection may be slow or down. Wait and look again once, then tell the user."
         }
+    }
+
+    private func steadySight(awaitsWindow: Bool) async -> (App, Shade)? {
+        for _ in 0..<15 {
+            if let seen = try? await sight() { return seen }
+            guard let app = try? await frontApp(), !isNeverSeen(app), awaitsWindow || window(of: app) != nil else { return nil }
+            guard (try? await Task.sleep(for: .milliseconds(60))) != nil else { return nil }
+        }
+        return nil
     }
 
     private func sight() async throws -> (App, Shade) {
@@ -137,6 +153,10 @@ package struct Sights: Sendable {
     }
 
     func isNews(since before: Sights) -> Bool { texts != before.texts || controlsAround > before.controlsAround }
+
+    func isNews(since before: Sights, besides typed: String?) -> Bool {
+        !texts.subtracting(before.texts).isSubset(of: [typed ?? ""]) || controlsAround > before.controlsAround
+    }
 }
 
 extension Reading {

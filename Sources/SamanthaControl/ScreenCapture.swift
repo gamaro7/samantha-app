@@ -46,7 +46,10 @@ public enum ScreenCapture {
         (how.width, how.height, how.showsCursor) = (map.width, map.height, false)
         let image = try await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(desktopIndependentWindow: window), configuration: how)
         let bars = isBrowser ? min(Int(browserBars / window.frame.height * CGFloat(map.height)), map.height / 2) : 0
-        return try Shade(image.cropping(to: CGRect(x: 0, y: bars, width: map.width, height: map.height - bars)) ?? image)
+        guard bars > 0, let top = image.cropping(to: CGRect(x: 0, y: 0, width: map.width, height: bars)),
+            let page = image.cropping(to: CGRect(x: 0, y: bars, width: map.width, height: map.height - bars))
+        else { return try Shade(image) }
+        return try Shade(page: page, bars: top, on: map)
     }
 
     static func ringLine(around spot: CGRect, on map: ScreenMap) -> CGRect { map.pixels(spot).insetBy(dx: -8, dy: -8) }

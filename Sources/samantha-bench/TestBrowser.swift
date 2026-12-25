@@ -8,11 +8,11 @@ struct TestBrowser {
     private let profile: BrowserProfile, ours: AXElement?
     private var root: AXElement { .app(app.processIdentifier) }
 
-    init(_ name: String) async throws {
+    init(_ name: String, isBeside: Bool = false) async throws {
         let old = Self.running(name)
-        if name != "Safari", !old.isEmpty { throw BenchError("your own is open, and pages would open there") }
+        if name != "Safari", !isBeside, !old.isEmpty { throw BenchError("your own is open, and pages would open there") }
         let profile = try BrowserProfile(for: name)
-        try profile.open()
+        try profile.open(nil, isBeside && !old.isEmpty ? ["--window-position=0,0", "--window-size=2000,1400"] : [])
         var opened: NSRunningApplication?
         for _ in 0..<100 where opened == nil {
             try await Task.sleep(for: .milliseconds(100))
@@ -35,6 +35,8 @@ struct TestBrowser {
     var tabs: Int { max(Self.window(of: app)?.outsidePages.count { $0.subrole == "AXTabButton" } ?? 0, 1) }
     var looseTabs: Int { Self.window(of: app).map(Self.loose) ?? 0 }
     var page: String? { Self.window(of: app)?.outsidePages.first { $0.role == "AXWebArea" }?.value(kAXURLAttribute).map { "\($0)" } }
+
+    func show(_ link: URL) throws { try profile.open(link.absoluteString) }
 
     func isShowing(_ words: String) -> Bool { text(with: words) != nil }
 

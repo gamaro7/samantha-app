@@ -2,7 +2,7 @@ import SamanthaCore
 import Testing
 
 @Suite struct ReadinessTests {
-    private struct Screen { let from: Double, before: Double, flatness: Double, isMoving: Bool, isLoading: Bool; var hasNewText = false, isOnItsWay = false }
+    private struct Screen { let from: Double, before: Double, flatness: Double, isMoving: Bool, isLoading: Bool; var hasNewText = false, coming: Readiness.Coming? }
 
     private static func same(_ from: Double, loading: Bool = false) -> Screen { Screen(from: from, before: 0, flatness: 0, isMoving: false, isLoading: loading) }
     private static func slight(_ from: Double, newText: Bool = false) -> Screen {
@@ -11,7 +11,10 @@ import Testing
 
     private static func blank(_ from: Double, loading: Bool = false) -> Screen { Screen(from: from, before: 0.95, flatness: 0.96, isMoving: false, isLoading: loading) }
     private static func onItsWay(_ from: Double, before: Double = 0, newText: Bool = true) -> Screen {
-        Screen(from: from, before: before, flatness: 0.4, isMoving: false, isLoading: false, hasNewText: newText, isOnItsWay: true)
+        Screen(from: from, before: before, flatness: 0.4, isMoving: false, isLoading: false, hasNewText: newText, coming: .page)
+    }
+    private static func unanswered(_ from: Double, _ coming: Readiness.Coming = .answer) -> Screen {
+        Screen(from: from, before: 0.005, flatness: 0.4, isMoving: false, isLoading: false, coming: coming)
     }
     private static func full(_ from: Double, moving: Bool = false, loading: Bool = false) -> Screen {
         Screen(from: from, before: 0.6, flatness: 0.4, isMoving: moving, isLoading: loading)
@@ -22,7 +25,7 @@ import Testing
         for at in stride(from: 0.0, through: 20_000, by: 100) {
             let index = screens.lastIndex { $0.from <= at }!, now = screens[index]
             let verdict = readiness.judge(
-                .init(at: at, fromBefore: now.before, fromLast: now.isMoving || last != nil && last != now.from && now.before > 0.04 ? 0.5 : 0, flatness: now.flatness, isOnItsWay: now.isOnItsWay),
+                .init(at: at, fromBefore: now.before, fromLast: now.isMoving || last != nil && last != now.from && now.before > 0.04 ? 0.5 : 0, flatness: now.flatness, coming: now.coming),
                 hasNewText: { now.hasNewText }, isLoading: { _ in now.isLoading })
             if verdict != .wait { return (verdict, at) }
             last = now.from
@@ -68,6 +71,19 @@ import Testing
         #expect(ends(.maybe, [Self.onItsWay(0, newText: false), Self.full(late)]) == (.ready, late + 300))
         #expect(ends(.maybe, [Self.onItsWay(0, before: 0.3, newText: false), Self.full(late)]) == (.ready, late + 300), "The link's card grew under the pointer")
         #expect(ends(.maybe, [Self.onItsWay(0, newText: false), Self.same(late), Self.full(late + 200)]) == (.ready, late + 500), "The browser hasn't drawn it yet")
+    }
+
+    @Test(arguments: [Readiness.Hope.maybe, .sure]) func aSearchSentFromAPageIsWaitedForWhileTheBrowserLoads(_ hope: Readiness.Hope) {
+        let settled = hope == .sure ? 500.0 : 300
+        #expect(ends(hope, [Self.unanswered(0), Self.unanswered(200, .loading), Self.full(6_000)]) == (.ready, 6_000 + settled))
+        #expect(ends(hope, [Self.unanswered(0), Self.unanswered(200, .loading)]).verdict == .loading, "It never came")
+        #expect(ends(hope, [Self.unanswered(0), Self.full(2_000)]) == (.ready, 2_000 + settled), "Some browsers don't say that they load")
+        #expect(ends(hope, [Self.unanswered(0), Self.full(400)]) == (.ready, 400 + settled), "An answer at once isn't held up")
+    }
+
+    @Test func aPressThatNothingAnswersIsSaidAfterThreeSeconds() {
+        let (verdict, at) = ends(.maybe, [Self.unanswered(0)])
+        #expect(verdict == .unchanged && (3_000...3_300).contains(at))
     }
 
     @Test(arguments: [800.0, 1_500, 2_900]) func newWordsOnTheOldPageArentThePageOfAPressedLink(_ late: Double) {
