@@ -2933,12 +2933,16 @@ private struct Stage {
     }
 
     @Test(arguments: [("Cover the screen?", false), ("Yes.", true)]) func herOfferIsNotTakenForAYesWhenSheHearsHerself(_ line: String, _ isAskedAgain: Bool) async {
-        let stage = Stage([])
+        let time = HandClock(), stage = Stage([], clock: time.timekeeper)
         await stage.hands.will(Self.asking(Self.offer, stage.hands))
-        await stage.hear("Hey Samantha, I'm leaving.")
+        async let leaving: Void = stage.hear("Hey Samantha, I'm leaving.")
+        await time.pass(.milliseconds(250))
+        await leaving
         await stage.speakAll(1)
+        time.advance(.milliseconds(400))
         await stage.hear(line)
-        try? await Task.sleep(for: Self.afterHerVoice * 2)
+        time.advance(Self.afterHerVoice)
+        if isAskedAgain { await stage.until("she asks again") { await stage.mouth.sentences.count == 2 } } else { try? await Task.sleep(for: .milliseconds(100)) }
         #expect(await stage.mouth.sentences == ["Cover the screen?"] + (isAskedAgain ? [Session.shallI] : []))
         #expect(await stage.hands.done.isEmpty)
         #expect(await stage.log.status?.state == .needsYou)
