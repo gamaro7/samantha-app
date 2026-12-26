@@ -13,7 +13,7 @@ private let unhurried = Duration.seconds(24 * 3_600)
 extension Session.Waits {
     fileprivate static func untimed(memory: Duration = unhurried, answer: Duration = unhurried, firstWord: Duration = unhurried, glance: Duration = .zero) -> Self {
         var waits = Self(memory: memory, answer: answer, firstWord: firstWord)
-        (waits.follows, waits.face, waits.glance) = (unhurried, unhurried, glance)
+        (waits.follows, waits.face, waits.reading, waits.glance) = (unhurried, unhurried, unhurried, glance)
         return waits
     }
 }
@@ -195,7 +195,7 @@ private struct Stage {
         func add(_ command: InstantCommand) { commands.append(command) }
     }
 
-    init(_ replies: [String] = [], error: BrainError? = nil, habits: Session.Habits = .untimed, delay: Duration = .zero, waits: Session.Waits = .untimed(), limits: WorkLimits = WorkLimits(), history: History? = nil, lessons: Lessons? = nil, clock: Timekeeper = Timekeeper(), date: @escaping @Sendable () -> Date = { .now }, mayAsk: Bool = true, settings: @escaping @Sendable () async -> [OwnSetting] = { [] }) {
+    init(_ replies: [String] = [], error: BrainError? = nil, habits: Session.Habits = .untimed, delay: Duration = .zero, waits: Session.Waits = .untimed(), limits: WorkLimits = WorkLimits(time: unhurried), history: History? = nil, lessons: Lessons? = nil, clock: Timekeeper = Timekeeper(), date: @escaping @Sendable () -> Date = { .now }, mayAsk: Bool = true, settings: @escaping @Sendable () async -> [OwnSetting] = { [] }) {
         script = Script(replies, error: error, time: delay)
         log = Log()
         hands = Hands(log)
@@ -210,13 +210,7 @@ private struct Stage {
         await session.heard(.finished(text, lastSound: .now))
     }
 
-    func until(_ what: Comment, _ check: () async -> Bool) async {
-        for _ in 0..<4_000 {
-            if await check() { return }
-            try? await Task.sleep(for: .milliseconds(5))
-        }
-        Issue.record("Never happened: \(what)")
-    }
+    func until(_ what: Comment, _ check: () async -> Bool) async { await eventually(what, check) }
 
     func answer(_ yes: Bool) async { await session.answer(yes, to: log.status?.questions ?? 0) }
 
@@ -3343,7 +3337,7 @@ private struct Stage {
     }
 
     @Test func aLiftedLimitLetsHerWorkPastTheUsualRounds() async {
-        let stage = Stage(Array(repeating: "press #1", count: 30) + [#"done "Done.""#], limits: WorkLimits(rounds: 40))
+        let stage = Stage(Array(repeating: "press #1", count: 30) + [#"done "Done.""#], limits: WorkLimits(rounds: 40, time: unhurried))
         await stage.hands.changeScreenEachStep()
         await stage.hear("Hey Samantha, make a new note")
         await stage.until("she finishes") { await stage.mouth.sentences == ["Done."] }

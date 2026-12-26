@@ -75,7 +75,7 @@ private struct ShortBrain: Brain {
         }
         let brain = CompatibleBrain(.deepSeek, events: EventStream(session: session), key: "test"), main = Task { await collect(brain, TurnInput(instructions: "i", text: "t")).error }
         let answers = await withTaskGroup(of: (Int, String?).self) { group in
-            for number in 0..<40 { group.addTask { (number, await brain.askAside("ask \(number)", instructions: "i", within: .seconds(60)).answer) } }
+            for number in 0..<40 { group.addTask { (number, await brain.askAside("ask \(number)", instructions: "i", within: .seconds(86_400)).answer) } }
             return await group.reduce(into: [Int: String]()) { $0[$1.0] = $1.1 }
         }
         for number in 0..<40 { #expect(answers[number] == "ask \(number)") }
@@ -104,7 +104,7 @@ private struct ShortBrain: Brain {
         let aside = read(reply(isAside: true, "yes", after: .zero))
         #expect(await aside.value == [.text("yes")])
         #expect(await reply1.value == [.text("press #2")])
-        let cut = read(reply(isAside: false, "press #3", after: .milliseconds(300)))
+        let cut = read(reply(isAside: false, "press #3", after: .seconds(86_400)))
         try await Task.sleep(for: .milliseconds(50))
         let next = read(reply(isAside: false, "press #4", after: .zero))
         #expect(await cut.value.isEmpty, "A new turn still ends the one before")

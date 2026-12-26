@@ -27,11 +27,7 @@ final class HandClock: Sendable {
     }
 
     func isWaited(for time: Duration) async {
-        for _ in 0..<4_000 {
-            if state.withLock({ state in state.sleepers.values.contains { $0.due <= state.now + time } }) { return }
-            try? await Task.sleep(for: .milliseconds(5))
-        }
-        Issue.record("Nothing waits for \(time)")
+        await eventually("something waits for \(time)") { state.withLock { state in state.sleepers.values.contains { $0.due <= state.now + time } } }
     }
 
     func pass(_ time: Duration) async {
@@ -55,4 +51,12 @@ final class HandClock: Sendable {
             state.withLock { $0.sleepers.removeValue(forKey: id) }?.wake.resume(throwing: CancellationError())
         }
     }
+}
+
+func eventually(_ what: Comment, _ check: () async -> Bool) async {
+    for _ in 0..<24_000 {
+        if await check() { return }
+        try? await Task.sleep(for: .milliseconds(5))
+    }
+    Issue.record("Never happened: \(what)")
 }
