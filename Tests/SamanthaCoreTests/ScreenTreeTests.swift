@@ -660,6 +660,17 @@ private func node(_ role: String, _ title: String = "", about: String = "", valu
         #expect(context(page).recipients == people)
     }
 
+    @Test(arguments: [("Type a message to Amy", "Type a message"), ("Type a message", "Message Amy"), ("Message Amy", "Message Amy")])
+    func aMessageFieldWithTwoNamesIsStillForOnePerson(_ label: String, _ placeholder: String) {
+        let page = tree {
+            let web = $0.add(.init("AXWebArea", frame: window, url: URL(string: "https://chat.example")), to: $0.add(node("AXWindow", "Chat", frame: window)))
+            var field = node("AXTextArea", label, frame: CGRect(x: 300, y: 500, width: 400, height: 40))
+            field.placeholder = placeholder
+            $0.add(field, to: web)
+        }
+        #expect(context(page).recipients == ["Amy"])
+    }
+
     @Test func sheIsToldWhenMacOSIsAsking() {
         var seen = Snapshot(app: "Notes", window: "Notes")
         #expect(!seen.text.contains("only you can answer"))
