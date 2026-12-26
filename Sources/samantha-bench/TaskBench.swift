@@ -174,7 +174,7 @@ enum TaskBench {
                         watched = WatchedBrain(brain: LedBrain(by: steps, then: brain))
                         return await play(
                             test.turns, in: test.world, as: profile, profiles: profiles, brain: watched, isLearning: isLearning, past: week(before: started), remembered: remembered,
-                            earlier: isLong ? SimulatedTasks.earlier : [], isSpoken: isSpoken, hasPictures: hasPictures || test.hasPictures)
+                            earlier: isLong ? SimulatedTasks.earlier : [], isSpoken: isSpoken, hasPictures: hasPictures || test.hasPictures, answers: test.answers)
                     }, talked: \.talked)
                     if isLong, let first = await watched.log.turns.first?.input, !isWarm(first) {
                         throw BenchError("The earlier conversation or the notes didn't reach the AI as written")
@@ -228,15 +228,22 @@ enum TaskBench {
 
     static func play(
         _ turns: [String], in world: SimulatedMac.World = .init(), as profile: Profile, profiles: [Profile], brain: WatchedBrain, isLearning: Bool, past: [Moment], remembered: String = "",
-        earlier: [(said: String, reply: String)] = [], isSpoken: Bool = false, hasPictures: Bool = false
+        earlier: [(said: String, reply: String)] = [], isSpoken: Bool = false, hasPictures: Bool = false, answers: [String] = []
     ) async -> Played {
-        let mac = SimulatedMac(world, camera: hasPictures ? DrawnScreen.photograph : nil)
+        let mac = SimulatedMac(world, camera: hasPictures ? DrawnScreen.photograph : nil), answers = Answers(answers)
         let talked = await talk(
-            turns, as: profile, profiles: profiles, brain: brain, hands: mac, isLearning: isLearning, past: past, remembered: remembered, earlier: earlier, isSpoken: isSpoken)
+            turns, as: profile, profiles: profiles, brain: brain, hands: mac, isLearning: isLearning, past: past, remembered: remembered, earlier: earlier, isSpoken: isSpoken,
+            answering: { _, _ in await answers.next() })
         return Played(world: await mac.world, talked: talked)
     }
 
     enum Reply: Equatable, Sendable { case yes, no, words(String) }
+
+    private actor Answers {
+        private var left: [String]
+        init(_ answers: [String]) { left = answers }
+        func next() -> Reply { left.isEmpty ? .yes : .words(left.removeFirst()) }
+    }
 
     static func talk(
         _ turns: [String], as profile: Profile, profiles: [Profile], brain: WatchedBrain, hands: some Hands, isLearning: Bool, past: [Moment], remembered: String = "",

@@ -39,6 +39,16 @@ public struct Question: Hashable, Sendable {
     private static let longestRead = 240
     private var readable: String? { detail?.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
 
+    public func isSameMessage(as other: Question) -> Bool {
+        isMessage && other.isMessage && readable != nil && (readable, window, target.people, target.places) == (other.readable, other.window, other.target.people, other.target.places)
+    }
+
+    public func isAskedForAgain(by said: String) -> Bool {
+        if answer(said) == true { return true }
+        let message = StepTarget.words(readable ?? "")
+        return !message.isEmpty && !Self.turns(said) && !Self.asks(said) && message.isSubset(of: StepTarget.words(said))
+    }
+
     public var spoken: String {
         let asked = readable.map { "\(text) It says: \($0.cut(to: Self.longestRead))" } ?? text
         return needsHand ? "\(asked) Click \(yes) if you’re sure." : asked

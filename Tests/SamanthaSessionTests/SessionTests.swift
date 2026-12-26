@@ -2045,7 +2045,8 @@ private struct Stage {
         await stage.session.voice(.finished(count: 1))
         await stage.until("the countdown starts, as reading for longer than the wait doesn't use it up") { await stage.log.status?.answerBy != nil }
         await time.pass(.seconds(20))
-        await stage.until("no answer is a no") { await stage.log.answers == ["question Really? No by Samantha"] }
+        await stage.until("it is kept that nobody answered") { await stage.log.answers == ["question Really? No answer by Samantha"] }
+        await stage.until("she says why she stops") { await stage.mouth.sentences.last == "I heard no answer, so I left it." }
         #expect(await stage.hands.lines == ["press #1"])
     }
 
@@ -2125,9 +2126,11 @@ private struct Stage {
         ["agrees", "refuses", "changes", "unclear"].map { "\($0): \(meaning == $0 ? "yes" : "no")\n" }.joined() + "people: \(people)\nnames: none"
     }
 
-    private func sending(_ replies: [String], waits: Session.Waits = .untimed()) async -> Stage {
+    private static let withDates = Question("Send this to Pedro in WhatsApp?", detail: "Hotel Altstadt, 3 to 5 May", yes: "Send", no: "Don’t send", isMessage: true)
+
+    private func sending(_ replies: [String], again: Question = toPedro, waits: Session.Waits = .untimed()) async -> Stage {
         let stage = Stage(["press #1"] + replies, waits: waits)
-        await stage.hands.will([Self.asking(Self.toPedro, stage.hands), Self.asking(Self.toPedro, stage.hands)])
+        await stage.hands.will([Self.asking(Self.toPedro, stage.hands), Self.asking(again, stage.hands)])
         await stage.hear("Hey Samantha, tell Pedro the hotel")
         await stage.until("a question") { await stage.log.questions.count == 1 }
         return stage
@@ -2149,13 +2152,13 @@ private struct Stage {
     @Test func aRefusalInTheUsersOwnWordsIsNoNewRequest() async {
         let stage = await sending([Self.reads("refuses")])
         await stage.hear("I'd sooner ring him myself.")
-        await stage.until("the end") { await stage.mouth.sentences.last == "Okay, I left it." }
+        await stage.until("the end") { await stage.mouth.sentences.last == Self.changeWhat }
         #expect(await stage.hands.done.isEmpty)
         #expect(await stage.log.questions.count == 1)
         #expect(await stage.hands.requests.map(\.order) == ["tell Pedro the hotel"])
     }
 
-    @Test(arguments: [Self.reads("agrees", people: "Bo"), Self.reads("changes"), Self.reads("unclear"), "yes", "", "I would say yes."])
+    @Test(arguments: [Self.reads("agrees", people: "Bo"), Self.reads("unclear"), "yes", "", "I would say yes."])
     func whatIsNotPlainlyAGoAheadGoesOnAsARequest(_ reading: String) async {
         let stage = await sending([reading, "resume", "press #1"])
         await stage.hear("Off it goes to someone.")
@@ -2187,7 +2190,7 @@ private struct Stage {
     }
 
     @Test func anAnswerInTwoLinesIsReadAsOne() async throws {
-        let stage = await sending([Self.reads("agrees"), Self.reads("changes"), "resume", "press #1"])
+        let stage = await sending([Self.reads("agrees"), Self.reads("changes"), "resume", "press #1"], again: Self.withDates)
         await stage.script.take(.milliseconds(100))
         await stage.hear("Off it goes then.")
         await stage.until("it is read") { await stage.script.asked.last?.isAside == true }
@@ -2203,9 +2206,72 @@ private struct Stage {
         await stage.hear("Off it goes then.")
         await stage.until("it is read") { await stage.script.asked.last?.isAside == true }
         await stage.hear("No.")
-        await stage.until("the end") { await stage.mouth.sentences.last == "Okay, I left it." }
+        await stage.until("the end") { await stage.mouth.sentences.last == Self.changeWhat }
         try? await Task.sleep(for: .milliseconds(150))
         #expect(await stage.hands.done.isEmpty)
+    }
+
+    private static let hotel = "Hotel Altstadt", changeWhat = "Okay, I didn’t send it. What should I change?"
+
+    private static func sending(_ message: String, to person: String = "Pedro", _ hands: Stage.Hands) -> ActionOutcome {
+        var chat = ActionContext(.ai, said: "tell \(person) the hotel", app: "WhatsApp")
+        chat.recipients = [person]
+        return asking(Question(about: .write(app: "WhatsApp", text: message, send: true), .send, chat), hands)
+    }
+
+    private func turningDown(_ no: String, then replies: [String], offering messages: [(text: String, person: String)]) async -> Stage {
+        let stage = Stage(["key return"] + replies)
+        await stage.hands.will(([(Self.hotel, "Pedro")] + messages).map { Self.sending($0.0, to: $0.1, stage.hands) })
+        await stage.hands.changeOnlyTheTextEachStep()
+        await stage.hear("Hey Samantha, tell Pedro the hotel")
+        await stage.until("a question") { await stage.log.questions.count == 1 }
+        await stage.hear(no)
+        return stage
+    }
+
+    @Test func afterANoToAMessageSheAsksWhatToChange() async {
+        let stage = await turningDown("No.", then: [], offering: [])
+        await stage.until("she asks") { await stage.mouth.sentences.last == Self.changeWhat }
+        #expect(await stage.log.answers.last?.contains(" No by") == true)
+        #expect(await stage.hands.done.isEmpty)
+    }
+
+    @Test func theSameMessageDoesNotComeBackAfterANo() async {
+        let stage = await turningDown("No.", then: ["key return", "key return"], offering: [(Self.hotel, "Pedro"), (Self.hotel, "Pedro")])
+        await stage.until("she asks") { await stage.mouth.sentences.last == Self.changeWhat }
+        await stage.script.will(["key return", Self.reads("unclear"), "key return", Self.reads("unclear")])
+        await stage.speakAll(2)
+        await stage.hear("I told you already.")
+        await stage.until("she asks again") { await stage.mouth.sentences.filter { $0 == "What should I change?" }.count == 1 }
+        #expect(await stage.log.questions.count == 1, "The same card would only be turned down again")
+        #expect(await stage.hands.done.isEmpty)
+    }
+
+    @Test func aChangeSaidWhileTheCardIsUpTurnsTheMessageDown() async {
+        let stage = await turningDown("No, with the dates.", then: [Self.reads("changes"), "key return", Self.reads("changes"), "key return", #"done "Sent.""#], offering: [(Self.hotel, "Pedro"), ("Hotel Altstadt, 3 to 5 May", "Pedro")])
+        await stage.until("the changed message") { await stage.log.questions.count == 2 }
+        #expect(await stage.hands.done.isEmpty)
+        await stage.answer(true)
+        await stage.until("the end") { await stage.mouth.sentences.last == "Sent." }
+        #expect(await stage.hands.done == ["send"])
+    }
+
+    @Test func theSameWordsMayGoToSomeoneElse() async {
+        let stage = await turningDown("No, to Bruno.", then: [Self.reads("changes"), "key return", #"done "Sent.""#], offering: [(Self.hotel, "Bruno")])
+        await stage.until("the card for Bruno") { await stage.log.questions.count == 2 }
+        #expect(await stage.log.questions.last?.contains("Bruno") == true)
+    }
+
+    @Test(arguments: [("Send it.", ""), ("Tell Pedro on WhatsApp Hotel Altstadt.", ""), ("Fine, let it go out as it was.", "agrees")]) func theSameMessageComesBackWhenItIsAskedFor(_ said: String, _ meaning: String) async {
+        let stage = await turningDown("No.", then: [], offering: [(Self.hotel, "Pedro")])
+        await stage.until("she asks") { await stage.mouth.sentences.last == Self.changeWhat }
+        await stage.script.will(["key return"] + (meaning.isEmpty ? [] : [Self.reads(meaning)]) + [#"done "Sent.""#])
+        await stage.speakAll(2)
+        await stage.hear(said)
+        await stage.until("the card again") { await stage.log.questions.count == 2 }
+        await stage.answer(true)
+        await stage.until("the end") { await stage.mouth.sentences.last == "Sent." }
+        #expect(await stage.hands.done == ["send"])
     }
 
     @Test func aGoAheadInTheUsersOwnWordsIsNotEnoughForTheWorst() async {
@@ -2321,7 +2387,7 @@ private struct Stage {
     @Test func aNoBegunBeforeTheCardIsANo() async {
         let stage = await talksAsACardGoesUp()
         await stage.session.heard(.finished("No, don't.", lastSound: .now))
-        await stage.until("the end") { await stage.mouth.sentences.last == "Okay, I left it." }
+        await stage.until("the end") { await stage.mouth.sentences.last == Self.changeWhat }
         #expect(await stage.hands.done.isEmpty)
     }
 
@@ -2407,7 +2473,7 @@ private struct Stage {
         for said in ["Continue?", "Go on?", "Proceed?"] {
             let stage = await sending([Self.reads("unclear")])
             await stage.hear(said)
-            await stage.until("the end") { await stage.mouth.sentences.last == "Okay, I left it." }
+            await stage.until("the end") { await stage.mouth.sentences.last == "Okay, I didn’t send it." }
             #expect(await stage.script.asked.last?.isAside == true, "\(said)")
             #expect(await stage.hands.done.isEmpty, "\(said)")
         }
@@ -3045,7 +3111,7 @@ private struct Stage {
 
     @Test func aReplyThatIsNoPlainYesReachesTheAIWithTheQuestion() async {
         let stage = Stage(["press #1", Self.reads("changes"), "resume", "press #2", #"done "Sent.""#])
-        await stage.hands.will([Self.asking(Self.toPedro, stage.hands), Self.asking(Self.toPedro, stage.hands)])
+        await stage.hands.will([Self.asking(Self.toPedro, stage.hands), Self.asking(Self.withDates, stage.hands)])
         await stage.hear("Hey Samantha, tell Pedro the hotel")
         await stage.until("a question") { await stage.log.questions.count == 1 }
         await stage.hear("Yes, but add the dates.")

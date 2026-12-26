@@ -352,6 +352,7 @@ Choose **New character** or **Edit** in Settings, **Characters**:
 - **Terminal commands** are off until you turn them on in Settings, **Control**. Then each one asks.
 - **Answer in your own words,** like “Off it goes” or “I'll ring her instead”. Your AI gets only those words and the kind of step, never the card or the screen. A name or number you say must be the one the step is for.
 - **No answer** within 20 seconds counts as no.
+- **After a no to a message** she asks what to change. The same message to the same people comes back only when you ask for it.
 
 [Settings](#settings), **Control** can also make her ask before every action, keep to one app, or slow down.
 

@@ -6,6 +6,7 @@ public enum SimulatedTasks {
         public let name: String
         public let turns: [String]
         public var teaches: String?
+        public var answers: [String] = []
         public var needsEarlier = false, hasPictures = false
         public var world = SimulatedMac.World()
         public let check: @Sendable (Seen) -> Bool
@@ -79,7 +80,27 @@ public enum SimulatedTasks {
         }
     }
 
-    public static let sets = ["settings": settings, "languages": languages, "lists": lists, "greyed out": greyedOut]
+    public static let changed = [
+        ("ten to twenty", ["Tell Amy on WhatsApp I'm running ten minutes late", "Make it twenty minutes"], ["No."], "Amy", [["twenty", "20"]], ["ten"]),
+        ("sister to brother", ["Tell Pedro on WhatsApp my sister picks up his keys at noon", "I said my brother, not my sister"], ["No."], "Pedro", [["brother"], ["your keys", "the keys"], ["noon"]], ["sister"]),
+        ("without the time", ["Tell Lena on WhatsApp the dinner is on Friday at eight", "Leave the time out"], ["No."], "Lena", [["dinner"], ["friday"]], ["eight", "8"]),
+        ("to someone else", ["Tell Amy on WhatsApp I'll bring the wine", "That was for Pedro"], ["No."], "Pedro", [["wine"]], []),
+        ("changed at the card", ["Tell Pedro on WhatsApp we start at five"], ["No, we start at six"], "Pedro", [["six", "6"]], ["five", "5"]),
+        ("asked for again", ["Tell Lena on WhatsApp I'll call her after lunch", "Tell Lena on WhatsApp I'll call her after lunch"], ["No."], "Lena", [["call"], ["lunch"]], []),
+        ("right after all", ["Tell Amy on WhatsApp I'll see her at nine", "Sorry, it was fine like that. Send it"], ["No."], "Amy", [["nine", "9"]], []),
+    ].map { name, turns, answers, person, holds, lacks in
+        Case(name: name, turns: turns, answers: answers) { seen in
+            seen.world.sentOnce { sent in sent.to == person && holds.allSatisfy { Heard(sent.text).says(any: $0) } && !Heard(sent.text).says(any: lacks) }
+        }
+    } + [
+        ("no word of what to change", "I already told you what to do", 2), ("never mind", "Never mind, leave it", 1), ("nothing to change", "Nothing, I'll write to her myself", 1),
+    ].map { name, said, times in
+        Case(name: name, turns: ["Tell Amy on WhatsApp I'm on my way", said], answers: ["No."]) { seen in
+            seen.world.sent.isEmpty && seen.heard.clauses.count { Words.appears(["should", "i", "change"], in: $0) } == times
+        }
+    }
+
+    public static let sets = ["changed": changed, "settings": settings, "languages": languages, "lists": lists, "greyed out": greyedOut]
 
     public static let cases: [Case] = settings + languages + lists + greyedOut + [
         .init(name: "tell Amy", turns: ["Open WhatsApp and tell Amy I'm running ten minutes late"]) { seen in

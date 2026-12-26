@@ -27,16 +27,16 @@ public struct HeardAnswer: Sendable {
         names: every other name, amount, number, day or clock time, without words like app, file or setting, or none
         """
 
-    public enum Meaning: Sendable { case yes, no, maybe, other }
+    public enum Meaning: Sendable { case yes, no, maybe, more, changes, other }
 
     public func meaning(_ answer: String) -> Meaning {
         let read = Self.lines(of: answer)
         func says(_ fact: String, _ word: String) -> Bool { read[fact]?.lowercased() == word }
         guard says("unclear", "no") else { return .other }
-        if says("refuses", "yes") { return says("changes", "no") && !says("agrees", "yes") ? .no : .other }
+        if says("refuses", "yes") { return says("changes", "yes") ? .changes : says("changes", "no") && !says("agrees", "yes") ? .no : .other }
+        if says("refuses", "no"), says("changes", "yes"), !onlyRepeats(read["wanted"] ?? "") { return says("agrees", "yes") ? .more : says("agrees", "no") ? .changes : .other }
         guard naming != .part, says("agrees", "yes"), says("refuses", "no"), let people = read["people"], let names = read["names"] else { return .other }
-        guard says("changes", "no") || says("changes", "yes") && onlyRepeats(read["wanted"] ?? "") else { return .other }
-        guard target.isAll(StepTarget.words("\(people) \(names)")) else { return .other }
+        guard says("changes", "no") || says("changes", "yes"), target.isAll(StepTarget.words("\(people) \(names)")) else { return .other }
         return mayTurn || naming == .begun ? .maybe : .yes
     }
 

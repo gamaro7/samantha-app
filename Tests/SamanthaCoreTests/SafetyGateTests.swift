@@ -593,6 +593,27 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         #expect(Question("Delete “Taxes”?", yes: "Delete", no: "Keep it", needsHand: true).spoken == "Delete “Taxes”? Click Delete if you’re sure.")
     }
 
+    @Test func aMessageIsTheSameOnlyWithTheSameWordsPeopleAndPlace() {
+        func message(_ text: String, to person: String = "Amy", in app: String = "Messages", by press: Bool = false) -> Question {
+            var c = context(.ai, "Tell Amy I'm late", app: app, on: press ? button("Send") : Target("text area", "Message"), focus: Target("text area", "Message"))
+            c.focus?.value = text
+            c.recipients = [person]
+            return Question(about: press ? .press(control: 1) : .write(app: app, text: text, send: true), .send, c)
+        }
+        let late = message("I'm late")
+        #expect(late.isSameMessage(as: message("I'm  late\n")) && late.isSameMessage(as: message("I'm late", by: true)), "However it would be sent")
+        for other in [message("I'm late!"), message("I'm late", to: "Bruno"), message("I'm late", in: "WhatsApp")] { #expect(!late.isSameMessage(as: other), "\(other.spoken)") }
+        #expect(!Question("Quit?", yes: "Quit", no: "Keep it").isSameMessage(as: Question("Quit?", yes: "Quit", no: "Keep it")))
+    }
+
+    @Test func aMessageIsAskedForAgainByAYesOrByAnOrderThatHoldsItWhole() {
+        var c = context(.ai, "Tell Lena I'll call her after lunch", app: "WhatsApp", on: Target("text area", "Message"))
+        c.recipients = ["Lena"]
+        let message = Question(about: .write(app: "WhatsApp", text: "I'll call you after lunch.", send: true), .send, c)
+        for said in ["Send it", "Yes, send it to Lena", "Tell Lena on WhatsApp I'll call her after lunch"] { #expect(message.isAskedForAgain(by: said), "\(said)") }
+        for said in ["I told you already", "Tell Lena I'll call her", "Not after lunch, I'll call her now", "Did you say I'll call after lunch?", ""] { #expect(!message.isAskedForAgain(by: said), "\(said)") }
+    }
+
     @Test func aChatCommandIsACommandHoweverItLeaves() {
         var c = context(.ai, "Reply to Amy", app: "Slack", on: button("Send now"), focus: Target("text area", "Message to Amy"))
         c.focus?.value = "/invite @stranger #secret"

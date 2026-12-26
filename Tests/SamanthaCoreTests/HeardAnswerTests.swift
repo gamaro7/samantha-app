@@ -160,7 +160,14 @@ import Testing
     func aYesWithAWordThatTurnsOrSetsAConditionIsAskedAbout(_ said: String) {
         #expect(meaning(said) == .maybe)
         #expect(meaning(said, Self.facts("refuses")) == .no, "A no may hold any word")
-        #expect(meaning(said, Self.facts("agrees changes", wanted: "lunch")) == .other)
+        #expect(meaning(said, Self.facts("agrees changes", wanted: "lunch")) == .more)
+    }
+
+    @Test func aChangeIsToldFromANoAndFromAYesWithMore() {
+        #expect(meaning("No, with the dates", Self.facts("refuses changes", wanted: "the dates")) == .changes)
+        #expect(meaning("With the dates", Self.facts("changes", wanted: "the dates")) == .changes)
+        #expect(meaning("Fine, and tell Bruno too", Self.facts("agrees changes", wanted: "tell Bruno too")) == .more)
+        #expect(meaning("Not that", Self.facts("agrees refuses")) == .other)
     }
 
     private static let quitting = asked(.key(KeyCombo([.cmd], "q")), .quit, in: "Keynote")

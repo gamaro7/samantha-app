@@ -105,7 +105,17 @@ public actor Session {
 
     private var acting: Task<Void, Never>?
     private var acts = 0
-    private var waiting: (answer: CheckedContinuation<Bool, Never>, timer: Task<Void, Never>, since: ContinuousClock.Instant)?
+    private var waiting: (answer: CheckedContinuation<Verdict, Never>, timer: Task<Void, Never>, since: ContinuousClock.Instant)?
+
+    private enum Verdict {
+        case yes, no, other, silence
+        var kept: String { switch self { case .yes: "Yes"; case .no: "No"; case .other, .silence: "No answer" } }
+    }
+    private struct TurnedDown {
+        let message: Question
+        var said = "", meaning: HeardAnswer.Meaning?
+    }
+    private var turnedDown: TurnedDown?
 
     private struct Work: Sendable {
         var request: UserRequest
@@ -566,7 +576,7 @@ public actor Session {
     }
 
     private enum Ending: Equatable {
-        case done, landed(String), text(String), problem(String, hint: String), lost(String), declined, allowedBefore(Question), doneBefore(String), stopped(isBegun: Bool), avoidable(String)
+        case done, landed(String), text(String), problem(String, hint: String), lost(String), declined(String), allowedBefore(Question), doneBefore(String), stopped(isBegun: Bool), avoidable(String)
         var isDone: Bool { switch self { case .done, .landed, .text: true; default: false } }
     }
 
@@ -672,7 +682,7 @@ public actor Session {
         await enter(.acting)
     }
 
-    private func settle(_ outcome: ActionOutcome, avoiding: (Question) -> String? = { _ in nil }) async -> Ending {
+    private func settle(_ outcome: ActionOutcome, avoiding: (Question) async -> Ending? = { _ in nil }) async -> Ending {
         var outcome = outcome, allowed: [Question] = []
         while true {
             switch outcome {
@@ -685,10 +695,11 @@ public actor Session {
             case .stopped(let isBegun): return .stopped(isBegun: isBegun)
             case .question(let question, let go):
                 guard question.isMessage || work?.allowed.contains(question) != true else { return .allowedBefore(question) }
-                if let why = avoiding(question) { return .avoidable(why) }
-                guard let isAllowed = await isAllowed(question) else { return .declined }
-                happened(.question, question.text, detail: isAllowed ? "Yes" : "No")
-                guard isAllowed, !Task.isCancelled else { return .declined }
+                if let ending = await avoiding(question) { return ending }
+                guard let verdict = await verdict(on: question) else { return .declined(Self.left(question, .other)) }
+                happened(.question, question.text, detail: verdict.kept)
+                guard verdict == .yes, !Task.isCancelled else { return .declined(Self.left(question, verdict)) }
+                if question.isMessage { turnedDown = nil }
                 allowed.append(question)
                 await enter(.acting)
                 outcome = await go()
@@ -696,7 +707,7 @@ public actor Session {
         }
     }
 
-    private func isAllowed(_ question: Question) async -> Bool? {
+    private func verdict(on question: Question) async -> Verdict? {
         while waiting != nil, !Task.isCancelled { try? await clock.sleep(.milliseconds(50)) }
         guard !Task.isCancelled else { return nil }
         sleepTimer?.cancel()
@@ -719,7 +730,7 @@ public actor Session {
         status.answerBy = whileReading ? nil : Date.now.addingTimeInterval(wait.milliseconds / 1_000)
         return Task {
             try? await clock.sleep(wait)
-            if !Task.isCancelled { self.answer(false) }
+            if !Task.isCancelled { self.answer(.silence) }
         }
     }
 
@@ -737,15 +748,16 @@ public actor Session {
 
     public func answer(_ yes: Bool, to question: Int) {
         guard waiting != nil, question == status.questions, !yes || couldBeRead(by: clock.now()) else { return }
-        answer(yes)
+        answer(yes ? .yes : .no)
     }
 
     private func couldBeRead(by moment: ContinuousClock.Instant) -> Bool { waiting.map { moment - $0.since >= waits.glance } ?? false }
 
-    private func answer(_ yes: Bool) {
+    private func answer(_ verdict: Verdict) {
         unread?.reading.cancel()
         unread = nil
         guard let (answer, timer, _) = waiting else { return }
+        if verdict == .no, let question = status.question, question.isMessage { turnedDown = TurnedDown(message: question) }
         timer.cancel()
         waiting = nil
         if readingQuestion == status.questions {
@@ -753,7 +765,7 @@ public actor Session {
             Task { [voice] in await voice.skip() }
         }
         (status.question, status.answerBy) = (nil, nil)
-        answer.resume(returning: yes)
+        answer.resume(returning: verdict)
     }
 
     public func userTookOver() async {
@@ -812,7 +824,7 @@ public actor Session {
         let plain = control == .carryOn && !Question.asks(text) ? true : question.answer(text)
         if said.isUnsure, plain == true { return mayBeHers && EchoCheck.isHers(yes: text, of: hers) ? () : askOnceMore() }
         if mayBeHers, plain == nil, EchoCheck.isEcho(heard: text, of: hers) || words.isSubset(of: Words.normalized(hers)) { return }
-        if let plain, !plain || unread == nil { return await settle(said, plain, question) }
+        if let plain, !plain || unread == nil { return await settle(said, plain ? .yes : .no, question) }
         if let unread { (said.text, said.isUnsure) = ("\(unread.said.text) \(text)", said.isUnsure || unread.said.isUnsure) }
         said.isPlain = false
         unread?.reading.cancel()
@@ -823,11 +835,8 @@ public actor Session {
             guard !Task.isCancelled else { return }
             unread = nil
             switch meaning {
-            case .yes where !said.isUnsure: await settle(said, true, question)
-            case .yes: askOnceMore()
-            case .maybe where said.isUnsure || askedOnceMore != status.questions: askOnceMore()
-            case .no: await settle(said, false, question)
-            case .maybe, .other: await settle(said, nil, question)
+            case .yes where said.isUnsure, .maybe where said.isUnsure || askedOnceMore != status.questions: askOnceMore()
+            default: await settle(said, meaning, question)
             }
         })
     }
@@ -839,18 +848,18 @@ public actor Session {
         return answer.map(heard.meaning) ?? .other
     }
 
-    private func settle(_ said: Said, _ answer: Bool?, _ question: Question) async {
-        switch answer {
-        case true?:
+    private func settle(_ said: Said, _ meaning: HeardAnswer.Meaning, _ question: Question) async {
+        switch meaning {
+        case .yes:
             let needsHand = said.place == .phone ? question.needsFaceID : question.needsHand
-            if !needsHand || said.byHand && said.isPlain { self.answer(true) } else { await sayMore(Self.needsAClick) }
-        case false?: self.answer(false)
-        case nil:
+            if !needsHand || said.byHand && said.isPlain { answer(.yes) } else { await sayMore(Self.needsAClick) }
+        case .no: answer(.no)
+        case .maybe, .more, .changes, .other:
             if let work, let step = work.steps.indices.last {
                 self.work?.stoppedFor = Self.asked(question)
-                self.work?.endings[step] = Self.ended(work.steps[step], .declined)
+                self.work?.endings[step] = Self.refused(work.steps[step])
             }
-            self.answer(false)
+            answer(meaning == .changes ? .no : .other)
             await take(said.text, isTyped: said.isTyped, isForHer: true, from: said.place)
         }
     }
@@ -878,7 +887,7 @@ public actor Session {
         acts += 1
         acting?.cancel()
         acting = nil
-        answer(false)
+        answer(.other)
         status.isWorking = false
     }
 
@@ -921,6 +930,7 @@ public actor Session {
         sessionLog.notice("Asleep: \(reason.rawValue, privacy: .public), was \(String(describing: self.status.state), privacy: .public)")
         sleepTimer?.cancel()
         dropAction()
+        turnedDown = nil
         letGo()
         await endReply()
         status.heard = LiveText()
@@ -993,8 +1003,9 @@ public actor Session {
     }
 
     private func ask(_ text: String, isTyped: Bool, isAnswer: Bool, parting: SpokenControl? = nil, tried: String? = nil, from place: UserRequest.Place) async {
-        var next = Work(request: UserRequest(text, from: place), limits: limits)
+        var next = Work(request: UserRequest(text, from: place), limits: limits), isSameLine = false
         if let work, work.news.isEmpty, !isTyped, status.state == .thinking, reply?.heard.isEmpty == true, work.steps.isEmpty {
+            isSameLine = true
             next.request = UserRequest(work.request.said + " " + text, from: work.request.place)
             next.request.isAlso(from: place)
             next.isSecret = work.isSecret
@@ -1010,6 +1021,10 @@ public actor Session {
         next.heard = isTyped ? "" : place == .phone ? Self.spokeOnThePhone : isNamed ? Self.saidHerName : began + Self.leftOutHerName + (isFaceUp ? Self.whileFaceToFace : "")
         (next.parting, next.tried) = (parting, tried)
         if let tried { next.results.append("You tried this at once, and it didn't work: \(tried)") }
+        if let turnedDown {
+            if turnedDown.said.isEmpty || isSameLine { next.results.append(Self.turnedDown(turnedDown.message)) }
+            self.turnedDown = TurnedDown(message: turnedDown.message, said: isSameLine ? "\(turnedDown.said) \(text)" : text)
+        }
         let isHidden = next.isSecret || Secret.hasCard(next.request.said) && !Secret.hasCard(text)
         let before = Before(work: work, held: held, glide: acting != nil && isGliding ? lastDone : nil, memory: memory, said: Moment(.you, isHidden ? Secret.notKept : text, detail: isTyped ? "Typed" : nil))
         dropAction()
@@ -1059,7 +1074,7 @@ public actor Session {
         }
     }
 
-    private enum Next { case finished, again(isLookAsked: Bool), declined, ignored, resumed, problem(Notice), gone }
+    private enum Next { case finished, again(isLookAsked: Bool), declined(String), ignored, resumed, problem(Notice), gone }
 
     private func run(_ id: Int) async {
         var isLookAsked = false
@@ -1079,10 +1094,10 @@ public actor Session {
                 }
                 return await overlook(before)
             case .resumed: return await resume()
-            case .declined:
+            case .declined(let words):
                 if !status.steps.isEmpty { status.steps.removeLast() }
                 await enter(.thinking)
-                await say("Okay, I left it.", id)
+                await say(words, id)
                 return await finish(id)
             case .again(let asked):
                 isLookAsked = asked
@@ -1096,6 +1111,7 @@ public actor Session {
         let heard = reply.map { Snapshot.turn($0.question, on: $0.place, at: date()) }
         (reply, work, status.isWorking, status.heard) = (nil, nil, false, LiveText())
         (memory, held) = (before.memory, before.held)
+        turnedDown?.said = ""
         send.yield(.happened(Moment(.overheard, before.said.text, at: before.said.at)))
         if let heard { memory.add(asked: heard, answered: Action.ignore.line) }
         if let glide = before.glide { return await act(glide, UserRequest(""), saying: "") }
@@ -1266,6 +1282,20 @@ public actor Session {
     private static let tookOver = "The user took the mouse or keyboard, so you paused, and you wait for them to tell you to go on"
     private static let leaving = "The user said that they are leaving, so you paused to ask whether to cover the screen"
     private static let gaveBack = "It was taking too long or kept failing, so you stopped and asked the user whether to go on"
+    static let whatToChange = "What should I change?"
+    private static func left(_ question: Question, _ verdict: Verdict) -> String {
+        let left = question.isMessage ? "I didn’t send it" : "I left it"
+        return switch verdict {
+        case .no where question.isMessage: "Okay, \(left). \(whatToChange)"
+        case .silence: "I heard no answer, so \(left)."
+        case .yes, .no, .other: "Okay, \(left)."
+        }
+    }
+    private static func turnedDown(_ message: Question) -> String {
+        "The user said no to \(Snapshot.quote(message.spoken, 400)). If they now say what to change, in its words or in who gets it, change only that, keep the rest of their words and send it: the app shows them the new message and asks, so never ask that yourself. "
+            + "If they say something else about it, call ask with only \"\(whatToChange)\" when they want it sent and it isn't clear what to change. Don't offer the same message again unless they ask for exactly that one."
+    }
+    static let sameMessage = "not done. It is still the message the user said no to. If they told you what to change, change it in the box and send that. If they didn't, call ask with only \"\(whatToChange)\" and explain nothing."
     private static func asked(_ question: Question) -> String {
         "You asked the user \(Snapshot.quote(question.text, 400)), and what they say now is their answer. It isn't a plain yes, so that step isn't done"
     }
@@ -1384,7 +1414,7 @@ public actor Session {
             if status.state != .speaking { await enter(.acting) }
             guard let request = work?.request else { return .gone }
             if action.acts { lastDone = action.glide.map(InstantCommand.glide) }
-            let began = clock.now(), ending = await settle(performing(isGlide: action.glide != nil) { await hands.perform(action, for: request) }) { avoid($0, action, on: shown) }
+            let began = clock.now(), ending = await settle(performing(isGlide: action.glide != nil) { await hands.perform(action, for: request) }) { await avoid($0, action, on: shown) }
             if action.glide != nil { waited += clock.now() - began }
             record(ending, done)
             guard reply?.id == id else { return .gone }
@@ -1438,18 +1468,28 @@ public actor Session {
                 failure = Snapshot.result(of: action.line, why)
                 return .again(isLookAsked: false)
             case .lost(let lost): return .problem(Notice(lost))
-            case .declined: return .declined
+            case .declined(let words): return .declined(words)
             }
             return nil
         }
     }
 
-    private func avoid(_ question: Question, _ action: Action, on screen: Snapshot?) -> String? {
+    private func avoid(_ question: Question, _ action: Action, on screen: Snapshot?) async -> Ending? {
+        if let ending = await avoidTheSameMessage(question) { return ending }
         guard let why = question.isNameless ? Self.nameless : question.carriesText ? Self.carriesText : nil else { return nil }
         let isInsisting = work?.avoided.contains { action.repeats($0.action, on: screen) || question.carriesText && question == $0.question } == true
         guard !isInsisting else { return nil }
         work?.avoided.append((action, question))
-        return why
+        return .avoidable(why)
+    }
+
+    private func avoidTheSameMessage(_ question: Question) async -> Ending? {
+        guard let turnedDown, question.isSameMessage(as: turnedDown.message), !question.isAskedForAgain(by: turnedDown.said) else { return nil }
+        if let known = turnedDown.meaning { return known == .more ? nil : .declined(Self.whatToChange) }
+        let meaning = await reading(of: turnedDown.said, to: question)
+        guard ![.yes, .maybe].contains(meaning) else { return nil }
+        self.turnedDown?.meaning = meaning
+        return .avoidable(Self.sameMessage)
     }
 
     private func closing(_ words: String) -> String {
@@ -1461,12 +1501,14 @@ public actor Session {
         switch ending {
         case .done, .landed, .text: doing
         case .problem(let problem, _), .lost(let problem): "\(doing) (failed: \(problem))"
-        case .declined: "\(doing) (not done: the user didn't say yes)"
+        case .declined: refused(doing)
         case .stopped: nil
         case .allowedBefore, .doneBefore: "\(doing) (not done again: it was done earlier)"
         case .avoidable: "\(doing) (not done: there may be a way that needs no question)"
         }
     }
+
+    private static func refused(_ doing: String) -> String { "\(doing) (not done: the user didn't say yes)" }
 
     static let shownMoments = 60
 
@@ -1602,7 +1644,7 @@ public actor Session {
         if isTalking { quietSince = clock.now() }
         (reply, work, ready, isHeld, isVoiceDone, questionsAloud, readingQuestion) = (nil, nil, nil, false, true, [], nil)
         status.isWorking = false
-        answer(false)
+        answer(.other)
         await brain.interrupt()
         await voice.stop()
     }
