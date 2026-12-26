@@ -59,7 +59,7 @@ enum OwnWindowBench {
         let kept = ["preferences", "dailyLimit"], defaults = UserDefaults.standard, before = kept.map(defaults.object(forKey:))
         kept.forEach(defaults.removeObject(forKey:))
         defer { for (key, value) in zip(kept, before) { defaults.set(value, forKey: key) } }
-        let window = SettingsWindow(AppModel(try Stage.store())), computer = Computer(showSettings: { await window.show($0) })
+        let window = SettingsWindow(try Stage.model()), computer = Computer(showSettings: { await window.show($0) })
         func shown(_ label: String, _ request: UserRequest) async throws -> (number: Int, line: String) {
             _ = try await computer.look()
             guard case .text(let found) = await computer.perform(Action.find(label), for: request),

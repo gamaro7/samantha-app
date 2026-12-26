@@ -249,6 +249,10 @@ private let up = ["up", "held"], lockedThenDown = up + ["locked", "let go", "dow
     }
 }
 
+extension OwnData {
+    static var temporary: Self { .init(folder: .temporaryDirectory.appending(path: "samantha test \(UUID().uuidString)", directoryHint: .isDirectory)) }
+}
+
 final class PaperDefaults: UserDefaults {
     private var values: [String: Any] = [:]
     override func set(_ value: Any?, forKey key: String) { values[key] = value }
@@ -256,15 +260,15 @@ final class PaperDefaults: UserDefaults {
 }
 
 @MainActor @Suite struct CoveredAppTests {
-    private func model(_ change: (inout Preferences.Values) -> Void = { _ in }) throws -> (AppModel, PaperMac) {
+    private func model(_ own: OwnData = .temporary, _ change: (inout Preferences.Values) -> Void = { _ in }) throws -> (AppModel, PaperMac) {
         let mac = PaperMac(), preferences = Preferences(PaperDefaults())
         preferences.values.keepsMacAwake = false
         change(&preferences.values)
-        return (AppModel(try ProfileStore(builtIn: BuiltInProfiles.folder), preferences, cover: mac.keeper), mac)
+        return (AppModel(try ProfileStore(builtIn: BuiltInProfiles.folder), preferences, own: own, cover: mac.keeper), mac)
     }
 
-    private func visited(_ change: (inout Preferences.Values) -> Void = { _ in }) throws -> (AppModel, PaperMac) {
-        let (model, mac) = try model(change)
+    private func visited(_ own: OwnData = .temporary, _ change: (inout Preferences.Values) -> Void = { _ in }) throws -> (AppModel, PaperMac) {
+        let (model, mac) = try model(own, change)
         model.phoneInCharge(true)
         #expect(mac.keeper.isUp)
         return (model, mac)
@@ -304,13 +308,15 @@ final class PaperDefaults: UserDefaults {
         #expect(await mac.comes(to: lockedThenDown))
     }
 
-    @Test func turningRemoteOffLocks() async throws {
-        let (model, mac) = try visited { $0.isRemoteOn = true }
+    @Test func turningRemoteOffLocksAndForgetsThePasswordInItsOwnFolder() async throws {
+        let own = OwnData.temporary, (model, mac) = try visited(own) { $0.isRemoteOn = true }
+        try OwnFile.save(Data("sealed".utf8), to: own.password)
+        #expect(model.remote.password.isSaved)
         model.phoneInCharge(false)
         let before = model.preferences.values
         model.preferences.values.isRemoteOn = false
         model.preferencesChanged(from: before)
-        #expect(await mac.comes(to: lockedThenDown))
+        #expect(await mac.comes(to: lockedThenDown) && !model.remote.password.isSaved)
     }
 
     @Test func quittingLocksFirstAndWaitsWhileTheMacWontLock() async throws {

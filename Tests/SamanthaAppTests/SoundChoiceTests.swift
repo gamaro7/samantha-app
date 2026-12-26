@@ -19,7 +19,7 @@ import Testing
 
     init() throws {
         let store = MemorySettings()
-        model = AppModel(try ProfileStore(builtIn: BuiltInProfiles.folder), Preferences(store))
+        model = AppModel(try ProfileStore(builtIn: BuiltInProfiles.folder), Preferences(store), own: .temporary)
         if model.isMuted { model.setMuted(false) }
         model.recheckPermissions(Set(Permission.allCases))
     }

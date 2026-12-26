@@ -56,7 +56,7 @@ actor PaperEars: SpeechEars {
         let preferences = Preferences(PaperDefaults())
         (preferences.values.keepsMacAwake, preferences.values.hasChimes, preferences.values.remembers, preferences.values.historyDays) = (false, false, false, 0)
         (preferences.values.wakesByName, preferences.values.hasCover, preferences.values.hasFace) = (wakesByName, hasCover, false)
-        model = AppModel(try ProfileStore(builtIn: BuiltInProfiles.folder), preferences, cover: mac.keeper, audio: sound)
+        model = AppModel(try ProfileStore(builtIn: BuiltInProfiles.folder), preferences, own: .temporary, cover: mac.keeper, audio: sound)
         await model.begin(hearingWith: ears, .failure(VoiceFailure("no voice here")))
         model.recheckPermissions(Set(Permission.allCases))
         model.setMuted(isMuted)

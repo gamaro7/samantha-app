@@ -23,7 +23,7 @@ package struct MacPassword: Sendable {
     private static let label = "Mac password"
     private let sealer: Sealer, file: URL, check: @Sendable (String) -> Check
 
-    package init(sealer: Sealer = Sealer(), file: URL = Samantha.folder.appending(path: "MacPassword"), check: @escaping @Sendable (String) -> Check = Self.askTheMac) {
+    package init(sealer: Sealer, file: URL, check: @escaping @Sendable (String) -> Check = Self.askTheMac) {
         (self.sealer, self.file, self.check) = (sealer, file, check)
     }
 

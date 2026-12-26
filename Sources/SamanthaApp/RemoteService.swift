@@ -59,17 +59,22 @@ final class RemoteService {
     @ObservationIgnored private var whyLocked: String?
     @ObservationIgnored private var isUnlocking = false
     @ObservationIgnored private var startedAt = ContinuousClock.now
-    @ObservationIgnored private let sealer = Sealer()
-    @ObservationIgnored let password = MacPassword()
+    @ObservationIgnored private let own: OwnData
+    @ObservationIgnored private let sealer: Sealer
+    @ObservationIgnored let password: MacPassword
     @ObservationIgnored private let log = Logger.samantha("remote")
 
-    init() { devices = Self.signIn()?.devices ?? [] }
+    init(_ own: OwnData) {
+        let sealer = Sealer(folder: own.folder)
+        (self.own, self.sealer, password) = (own, sealer, MacPassword(sealer: sealer, file: own.password))
+        devices = signIn()?.devices ?? []
+    }
 
     var isRunning: Bool { helper != nil }
 
     func start() {
         guard helper == nil else { return }
-        guard let signIn = Self.signIn(), let executable = Bundle.main.url(forAuxiliaryExecutable: "samantha-remote"), let script = Self.script() else {
+        guard let signIn = signIn(), let executable = Bundle.main.url(forAuxiliaryExecutable: "samantha-remote"), let script = Self.script() else {
             failure = "Remote isn’t part of this copy of Samantha."
             return
         }
@@ -181,9 +186,9 @@ final class RemoteService {
 
     func forget(_ device: UUID) {
         if visits != nil { return apply(visits?.forget(device) ?? []) }
-        guard var signIn = Self.signIn() else { return }
+        guard var signIn = signIn() else { return }
         signIn.forget(device)
-        try? signIn.save(to: SignIn.file)
+        try? signIn.save(to: own.devices)
         devices = signIn.devices
     }
 
@@ -262,9 +267,9 @@ final class RemoteService {
         (try? await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)) == true
     }
 
-    private static func signIn() -> SignIn? {
-        guard let site = page?.host() else { return nil }
-        return SignIn(from: SignIn.file, origin: "https://\(site)", site: site)
+    private func signIn() -> SignIn? {
+        guard let site = Self.page?.host() else { return nil }
+        return SignIn(from: own.devices, origin: "https://\(site)", site: site)
     }
 
     private static func script() -> String? {
@@ -315,7 +320,7 @@ final class RemoteService {
             switch effect {
             case .save:
                 do {
-                    try visits?.signIn.save(to: SignIn.file)
+                    try visits?.signIn.save(to: own.devices)
                     failure = nil
                 } catch { failure = "Your devices couldn’t be saved: \(error.explained)" }
                 devices = visits?.signIn.devices ?? devices

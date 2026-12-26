@@ -4,7 +4,7 @@ import SamanthaCore
 public struct SavedKeys {
     private let settings: UserDefaults, sealer: Sealer
 
-    public init(settings: UserDefaults, folder: URL = Samantha.folder) { self.init(settings: settings, sealer: Sealer(folder: folder)) }
+    public init(settings: UserDefaults, folder: URL) { self.init(settings: settings, sealer: Sealer(folder: folder)) }
 
     package init(settings: UserDefaults, sealer: Sealer) { (self.settings, self.sealer) = (settings, sealer) }
 

@@ -1,4 +1,5 @@
 import Foundation
+import SamanthaApp
 import SamanthaBrain
 import SamanthaCore
 import SamanthaSession
@@ -42,6 +43,8 @@ struct Stage {
         }
         return store
     }
+
+    @MainActor static func model() throws -> AppModel { AppModel(try store(), in: .temporaryDirectory.appending(path: "samantha bench \(UUID().uuidString)")) }
 
     static func listener(for profiles: [Profile]) async throws -> Listener {
         try await Listener.load(wakePhrases: { profiles.map(WakePhrase.init) }, isComplete: { Session.isComplete($0, profiles: profiles) })

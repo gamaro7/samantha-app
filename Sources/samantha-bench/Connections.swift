@@ -5,7 +5,7 @@ import SamanthaCore
 
 enum Connections {
     static func savedKey(_ provider: Connection.Provider) throws -> String {
-        guard let settings = UserDefaults(suiteName: Samantha.identifier), let key = SavedKeys(settings: settings).key(for: Connection(provider)) else {
+        guard let settings = UserDefaults(suiteName: Samantha.identifier), let key = SavedKeys(settings: settings, folder: Samantha.folder).key(for: Connection(provider)) else {
             throw BenchError("No key yet. Enter it in Samantha's AI settings")
         }
         return key

@@ -92,14 +92,13 @@ package final class AppModel {
     let ai: AISettings
     let preferences: Preferences
     let updates = Updates()
-    let remote = RemoteService()
+    let remote: RemoteService
     @ObservationIgnored private let phoneEars = PhoneEars()
     @ObservationIgnored private let toPhone = AsyncStream<SpeechRoute.ToPhone>.makeStream()
     @ObservationIgnored private(set) var cover: CoverKeeper!
     @ObservationIgnored private var unlocking: Task<String?, Never>?
-    let history = History(folder: OwnData.history)
-    let recall = Recall(file: OwnData.memories)
-    let lessons = Lessons(file: OwnData.lessons)
+    @ObservationIgnored private let own: OwnData
+    let history: History, recall: Recall, lessons: Lessons
     private(set) var pastChanged = 0 { didSet { remote.refreshSettings() } }
     @ObservationIgnored var makeSettings: () -> Void = {}
     @ObservationIgnored var openSettings: (SettingsPane?) -> Void = { _ in }
@@ -112,13 +111,15 @@ package final class AppModel {
     @ObservationIgnored package private(set) var face: FaceKeeper?
     @ObservationIgnored private var layout = Backdrop.layout
 
-    package convenience init(_ store: ProfileStore) { self.init(store, Preferences()) }
+    package convenience init(_ store: ProfileStore, in folder: URL) { self.init(store, Preferences(), own: OwnData(folder: folder)) }
 
     init(
-        _ store: ProfileStore, _ preferences: Preferences, ai: AISettings = AISettings(), hearing: AsyncStream<AudioEngine.Frame>? = nil,
+        _ store: ProfileStore, _ preferences: Preferences, own: OwnData, ai: AISettings? = nil, hearing: AsyncStream<AudioEngine.Frame>? = nil,
         cover: CoverKeeper? = nil, audio: any SoundEngine = AudioEngine(), isLocked: @escaping @MainActor () -> Bool = { ScreenLock.isLocked }
     ) {
-        (self.store, self.preferences, self.ai, self.audio, heard) = (store, preferences, ai, audio, hearing ?? audio.frames)
+        (self.store, self.preferences, self.own, self.audio, heard) = (store, preferences, own, audio, hearing ?? audio.frames)
+        (self.ai, remote) = (ai ?? AISettings(folder: own.folder), RemoteService(own))
+        (history, recall, lessons) = (History(folder: own.history), Recall(file: own.memories), Lessons(file: own.lessons))
         known = Known(store.profiles)
         let saved = UserDefaults.standard.string(forKey: "profile") ?? ProfileStore.standard
         status = Session.Status(profile: store[saved] ?? store.profiles[0])
@@ -813,7 +814,7 @@ package final class AppModel {
     func deleteEverything() async throws {
         await letGo()
         do {
-            try await OwnData.deleteAll()
+            try await own.deleteAll()
         } catch {
             await takeBack()
             throw error

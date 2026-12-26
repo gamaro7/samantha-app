@@ -7,18 +7,21 @@ extension Date {
     var day: String { formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day()) }
 }
 
-enum OwnData {
-    static var folder: URL { Samantha.folder }
-    static var profiles: URL { folder.appending(path: "Profiles", directoryHint: .isDirectory) }
-    static var history: URL { folder.appending(path: "History", directoryHint: .isDirectory) }
-    static var memories: URL { folder.appending(path: "Memories.json") }
-    static var lessons: URL { folder.appending(path: "Lessons.json") }
-    static var caches: [URL] {
+struct OwnData {
+    let folder: URL
+
+    var profiles: URL { folder.appending(path: "Profiles", directoryHint: .isDirectory) }
+    var history: URL { folder.appending(path: "History", directoryHint: .isDirectory) }
+    var memories: URL { folder.appending(path: "Memories.json") }
+    var lessons: URL { folder.appending(path: "Lessons.json") }
+    var devices: URL { folder.appending(path: "Devices.json") }
+    var password: URL { folder.appending(path: "MacPassword") }
+    private var caches: [URL] {
         [Bundle.main.bundleIdentifier, VoiceHelper.executable].compactMap { $0 }.map { URL.cachesDirectory.appending(path: $0, directoryHint: .isDirectory) }
     }
 
     @MainActor
-    static func deleteAll() async throws {
+    func deleteAll() async throws {
         if SMAppService.mainApp.status == .enabled { try? await SMAppService.mainApp.unregister() }
         if let domain = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: domain) }
         for place in [folder] + caches where FileManager.default.fileExists(atPath: place.path(percentEncoded: false)) { try FileManager.default.removeItem(at: place) }

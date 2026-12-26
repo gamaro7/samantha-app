@@ -31,7 +31,7 @@ private let builtIn = BuiltInProfiles.folder
 
 @MainActor @Test func everySettingADeviceChangesTakesEachValueItOffers() async throws {
     let store = MemorySettings()
-    let preferences = Preferences(store), model = AppModel(try ProfileStore(builtIn: builtIn), preferences)
+    let preferences = Preferences(store), model = AppModel(try ProfileStore(builtIn: builtIn), preferences, own: .temporary)
     preferences.values.rules.neverSeen = ["com.apple.Safari", "com.apple.Notes"]
     func row(_ id: String) async throws -> SettingRow { try #require(await model.settingRows().first { $0.shown.id == id }) }
     var changed = Set<String>()
@@ -91,7 +91,7 @@ private let builtIn = BuiltInProfiles.folder
 }
 
 @MainActor @Test func readingHerSettingsForTheAITakesNoTime() async throws {
-    let model = AppModel(try ProfileStore(builtIn: builtIn))
+    let model = AppModel(try ProfileStore(builtIn: builtIn), in: OwnData.temporary.folder)
     var fastest = Duration.seconds(60)
     for _ in 0..<30 {
         let started = ContinuousClock.now
@@ -103,7 +103,7 @@ private let builtIn = BuiltInProfiles.folder
 
 @MainActor @Test func theAIReadsHerSettingsButNothingPrivate() async throws {
     let store = MemorySettings()
-    let preferences = Preferences(store), model = AppModel(try ProfileStore(builtIn: builtIn), preferences)
+    let preferences = Preferences(store), model = AppModel(try ProfileStore(builtIn: builtIn), preferences, own: .temporary)
     preferences.values.rules.neverSeen = ["com.apple.Safari"]
     preferences.values.faceAfter = 0.25
     let told = await model.ownSettings(), shown = await model.settingRows().map(\.shown)
@@ -126,7 +126,7 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
 
 @MainActor @Test func everySettingIsTriedByVoiceWithTheChoicesItHas() async throws {
     let store = MemorySettings(), others = ["Work in", "Write messages in", "Microphone", "Speaker"]
-    let model = AppModel(try ProfileStore(builtIn: builtIn), Preferences(store), ai: try aiSettings(Connection(.deepSeek)))
+    let model = AppModel(try ProfileStore(builtIn: builtIn), Preferences(store), own: .temporary, ai: try aiSettings(Connection(.deepSeek)))
     func line(_ pane: String, _ label: String, _ options: [String]) -> String {
         "\(pane), \(label): " + (others.contains(label) ? options.prefix(1).map(withoutTheMacs) : options).map { $0.filter { $0.isLetter || $0.isNumber } }.joined(separator: ", ")
     }
@@ -137,7 +137,7 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
 
 @MainActor @Test func thePretendMacGreysOutWhatHerSettingsDo() async throws {
     let store = MemorySettings(), preferences = Preferences(store), others = ["Face to Face", "Menu bar only", "Cover"]
-    let model = AppModel(try ProfileStore(builtIn: builtIn), preferences, ai: try aiSettings(Connection(.deepSeek)))
+    let model = AppModel(try ProfileStore(builtIn: builtIn), preferences, own: .temporary, ai: try aiSettings(Connection(.deepSeek)))
     for isOn in [true, false] {
         (preferences.values.hasFace, preferences.values.isMenuBarOnly, preferences.values.hasCover) = (isOn, isOn, isOn)
         var own = SimulatedMac.World().own
@@ -162,7 +162,7 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
 
 @MainActor @Test func theWebsiteAndTheReadMeShowEverySettingAsItStarts() async throws {
     let store = MemorySettings(), root = URL(filePath: #filePath).appending(path: "../../..").standardizedFileURL
-    let model = AppModel(try ProfileStore(builtIn: builtIn), Preferences(store))
+    let model = AppModel(try ProfileStore(builtIn: builtIn), Preferences(store), own: .temporary)
     let site = try String(contentsOf: root.appending(path: "docs/site.js"), encoding: .utf8).replacing(/\$\{(s|she\(\)\[0\])\}/, with: "she")
     let layout = try #require(site.firstMatch(of: /const layout=\{place:'([^']*)',size:'([^']*)',isBar:(true|false)\}/)).output
     let rows = try String(contentsOf: root.appending(path: "README.md"), encoding: .utf8).split(separator: "\n").filter { $0.hasPrefix("|") }
@@ -185,7 +185,7 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
 
 @MainActor @Test func aDeviceEditsAProfileAndIsToldWhatIsWrong() throws {
     let store = MemorySettings(), own = Folder()
-    let model = AppModel(try ProfileStore(builtIn: builtIn, own: own.url), Preferences(store))
+    let model = AppModel(try ProfileStore(builtIn: builtIn, own: own.url), Preferences(store), own: .temporary)
     let voice = try #require(SpokenVoice["bm_lewis"]), before = try #require(model.profiles.first { $0.name == "Jarvis" })
     #expect(model.edit("Jarvis", ["Calls you": "Tony, the “boss”", "Voice": ProfileEditor.name(of: voice), "Personality": "Dry \"wit\".\nShort."]) == nil)
     let after = try #require(model.profiles.first { $0.name == "Jarvis" })
@@ -210,7 +210,7 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
     #expect(row(local([])) == ["Off", "Off", "the AI in use can think"] && row(local(nil)) == row(local([])))
     #expect(PhoneSetting.thinking(local([])).note == "The AI in use can’t think" && PhoneSetting.thinking(local(["on"])).note == PhoneSetting.thinking(nil).note)
 
-    let ai = try aiSettings(Connection(.deepSeek), in: store), model = AppModel(try ProfileStore(builtIn: builtIn), Preferences(MemorySettings()), ai: ai)
+    let ai = try aiSettings(Connection(.deepSeek), in: store), model = AppModel(try ProfileStore(builtIn: builtIn), Preferences(MemorySettings()), own: .temporary, ai: ai)
     let thinking = try #require(await model.settingRows().first { $0.shown.label == "Thinking" })
     #expect(await thinking.set?("Max") == nil && ai.connection?.level == "max")
     #expect(AISettings(settings: store, folder: Folder().url).connection?.level == "max")
@@ -401,7 +401,7 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
         forget()
         defer { forget() }
         let folder = Folder(), file = folder.url.appending(path: "Friday.json")
-        let model = AppModel(try ProfileStore(builtIn: builtIn, own: folder.url.appending(path: "Profiles")))
+        let model = AppModel(try ProfileStore(builtIn: builtIn, own: folder.url.appending(path: "Profiles")), in: OwnData.temporary.folder)
         let others = model.profiles
         var new = model.store.copy(of: others[1])
         new.rename(to: "Friday")
@@ -420,12 +420,12 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
     }
 
     @Test func everyLaunchListensForHerNameAgain() {
-        AppModel(try! ProfileStore(builtIn: builtIn)).setMuted(true)
-        #expect(!AppModel(try! ProfileStore(builtIn: builtIn)).isMuted)
+        AppModel(try! ProfileStore(builtIn: builtIn), in: OwnData.temporary.folder).setMuted(true)
+        #expect(!AppModel(try! ProfileStore(builtIn: builtIn), in: OwnData.temporary.folder).isMuted)
     }
 
     @Test func aPermissionTurnedOffIsAskedForUntilItIsBack() {
-        let model = AppModel(try! ProfileStore(builtIn: builtIn)), all = Set(Permission.allCases)
+        let model = AppModel(try! ProfileStore(builtIn: builtIn), in: OwnData.temporary.folder), all = Set(Permission.allCases)
         model.recheckPermissions(all)
         #expect(model.missing == nil && model.problem == nil && model.canHear)
         model.recheckPermissions([.microphone, .accessibility])
@@ -438,7 +438,7 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
     }
 
     @Test func aSilentMicrophoneIsToldOnceAndGoesWithTheFirstSound() async {
-        let model = AppModel(try! ProfileStore(builtIn: builtIn))
+        let model = AppModel(try! ProfileStore(builtIn: builtIn), in: OwnData.temporary.folder)
         model.recheckPermissions(Set(Permission.allCases))
         await model.changed(.silent(microphone: "Desk"))
         #expect(model.problem == .silentMicrophone && !model.canHear && model.pill?.button == .dismiss)
@@ -451,7 +451,7 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
     }
 
     @Test func aSilentMicrophoneHidesNoOtherProblemAndIsNotToldWhileMuted() async {
-        let model = AppModel(try! ProfileStore(builtIn: builtIn))
+        let model = AppModel(try! ProfileStore(builtIn: builtIn), in: OwnData.temporary.folder)
         model.recheckPermissions(Set(Permission.allCases))
         model.problem = .shortcutTaken
         await model.changed(.silent(microphone: "Desk"))
@@ -534,7 +534,7 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
     }
 
     @Test func aDeviceIsToldWhatSheWaitsForOrIsMissing() {
-        let model = AppModel(try! ProfileStore(builtIn: builtIn))
+        let model = AppModel(try! ProfileStore(builtIn: builtIn), in: OwnData.temporary.folder)
         model.recheckPermissions(Set(Permission.allCases))
         #expect(model.notReady(isLoaded: false) == "Samantha is getting ready" && model.notReady(isLoaded: true) == nil)
         model.recheckPermissions([.microphone, .screenRecording])
@@ -542,7 +542,7 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
     }
 
     @Test func nothingIsAskedForWhileSettingUpOrOverAnotherProblem() {
-        let model = AppModel(try! ProfileStore(builtIn: builtIn))
+        let model = AppModel(try! ProfileStore(builtIn: builtIn), in: OwnData.temporary.folder)
         model.isSettingUp = true
         model.recheckPermissions([.microphone])
         #expect(model.missing == .accessibility && model.problem == nil)
@@ -564,7 +564,7 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
     }
 
     @Test func nothingHeardGoesToHerWhileAPhraseIsTried() {
-        let model = AppModel(try! ProfileStore(builtIn: builtIn)), phrase = HearingEvent.finished("Hey Friday", lastSound: .now)
+        let model = AppModel(try! ProfileStore(builtIn: builtIn), in: OwnData.temporary.folder), phrase = HearingEvent.finished("Hey Friday", lastSound: .now)
         #expect(!model.isTrying(phrase))
         model.tryPhrase("Hey Friday")
         for event in [HearingEvent.started, .paused, phrase, .nothing] { #expect(model.isTrying(event), "\(event)") }
@@ -635,7 +635,7 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
 
     private func alone() throws -> AppModel {
         let store = MemorySettings()
-        return AppModel(try ProfileStore(builtIn: builtIn), Preferences(store))
+        return AppModel(try ProfileStore(builtIn: builtIn), Preferences(store), own: .temporary)
     }
 
     @Test func onlyTheIconMovesUntilThePillIsChosen() throws {
@@ -956,7 +956,7 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
 @MainActor @Suite struct PillWindowTests {
     @Test func lettersTypedBeforeHerBoxHasTheCursorAreKept() async throws {
         OwnWindow.launch()
-        let window = PillWindow(AppModel(try ProfileStore(builtIn: builtIn)))
+        let window = PillWindow(AppModel(try ProfileStore(builtIn: builtIn), in: OwnData.temporary.folder))
         defer { window.update(nil) }
         window.update(.typing)
         for (letter, code) in [("h", 4), ("i", 34)] as [(String, UInt16)] {
@@ -975,7 +975,7 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
 
     @Test func onlyAPillThatWaitsForYouTakesAClickAndOnlyWhereItIsDrawn() async throws {
         OwnWindow.launch()
-        let model = AppModel(try ProfileStore(builtIn: builtIn)), saved = model.preferences.values
+        let model = AppModel(try ProfileStore(builtIn: builtIn), in: OwnData.temporary.folder), saved = model.preferences.values
         defer { model.preferences.values = saved }
         model.preferences.values.isMenuBarOnly = false
         let window = PillWindow(model)

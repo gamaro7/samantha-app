@@ -38,9 +38,10 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        let own = OwnData(folder: Samantha.folder)
         guard let resources = Bundle.main.resourceURL,
             let store = try? ProfileStore(
-                builtIn: resources.appending(path: "Profiles"), own: OwnData.profiles)
+                builtIn: resources.appending(path: "Profiles"), own: own.profiles)
         else {
             let alert = NSAlert()
             alert.messageText = "Samantha is missing some of its files"
@@ -48,7 +49,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
             alert.runModal()
             return NSApp.terminate(nil)
         }
-        let model = AppModel(store, Preferences(), hearing: hearing, isLocked: isLocked)
+        let model = AppModel(store, Preferences(), own: own, hearing: hearing, isLocked: isLocked)
         self.model = model
         let settings = SettingsWindow(model)
         self.settings = settings

@@ -35,7 +35,7 @@ package struct Sealer: Sendable {
 
     private let file: URL, chip: Chip
 
-    package init(folder: URL = Samantha.folder) { self.init(file: folder.appending(path: "Seal"), chip: .secureEnclave) }
+    package init(folder: URL) { self.init(file: folder.appending(path: "Seal"), chip: .secureEnclave) }
     package init(file: URL, chip: Chip) { (self.file, self.chip) = (file, chip) }
 
     private static let shareLength = 65

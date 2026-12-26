@@ -21,12 +21,12 @@ final class AISettings {
 
     init(picture connection: Connection?, connected: Set<Connection.Provider>, draft: Connection?, problem: String?, localModels: [String] = []) {
         settings = UserDefaults()
-        keys = SavedKeys(settings: settings)
+        keys = SavedKeys(settings: settings, folder: .temporaryDirectory)
         (self.connection, self.connected, self.draft, self.problem, brain) = (connection, connected, draft, problem, CurrentBrain(NoAI()))
         self.localModels = localModels
     }
 
-    init(settings: UserDefaults = .standard, folder: URL = Samantha.folder) {
+    init(settings: UserDefaults = .standard, folder: URL) {
         let keys = SavedKeys(settings: settings, folder: folder)
         (self.settings, self.keys) = (settings, keys)
         let saved = settings.data(forKey: "connection").flatMap { try? JSONDecoder().decode(Connection.self, from: $0) }.flatMap { $0.provider != .local || $0.local?.context != nil ? $0 : nil }

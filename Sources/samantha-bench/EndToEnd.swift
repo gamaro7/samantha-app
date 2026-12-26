@@ -649,7 +649,7 @@ enum EndToEnd {
             let home = fixtureRoot.element(kAXMainWindowAttribute)?.frame?.origin
             Self.turnPill(on: true)
             defer { Self.turnPill(on: false) }
-            let model = AppModel(try Stage.store())
+            let model = try Stage.model()
             model.download = ModelStore.Progress(done: 212_000_000, total: 920_000_000, hearing: 0)
             let pill = PillWindow(model), felt = Felt(by: "Samantha")
             try await Task.sleep(for: .milliseconds(600))
@@ -677,7 +677,7 @@ enum EndToEnd {
             let home = fixtureRoot.element(kAXMainWindowAttribute)?.frame?.origin
             Self.turnPill(on: true)
             defer { Self.turnPill(on: false) }
-            let model = AppModel(try Stage.store()), felt = Felt(by: "Samantha")
+            let model = try Stage.model(), felt = Felt(by: "Samantha")
             model.download = ModelStore.Progress(done: 212_000_000, total: 920_000_000, hearing: 0)
             let pill = PillWindow(model)
             try await Task.sleep(for: .milliseconds(600))
@@ -729,7 +729,7 @@ enum EndToEnd {
 
         await section("With only the menu bar icon, a problem drops from it and the menu keeps it") {
             try await fixture.front()
-            let model = AppModel(try Stage.store()), item = MenuBarItem(model), pill = PillWindow(model)
+            let model = try Stage.model(), item = MenuBarItem(model), pill = PillWindow(model)
             defer { withExtendedLifetime((item, pill)) {} }
             func button(_ name: String) -> CGRect? { own.firstDescendant { $0.role == "AXButton" && $0.label == name }?.frame }
             func icon() -> CGRect? { own.element("AXExtrasMenuBar")?.firstDescendant { $0.role == "AXMenuBarItem" }?.frame }
@@ -800,7 +800,7 @@ enum EndToEnd {
                 let held = CGEventSource.flagsState(.combinedSessionState).intersection([.maskCommand, .maskControl, .maskShift, .maskAlternate])
                 check("\(place): no key of her last shortcut counts as held", held.isEmpty, "\(held.rawValue)")
                 Self.turnPill(on: !isMenuBarOnly)
-                let model = AppModel(try Stage.store()), pill = PillWindow(model)
+                let model = try Stage.model(), pill = PillWindow(model)
                 defer { withExtendedLifetime(pill) {} }
                 pill.update(.typing)
                 try await Task.sleep(for: .milliseconds(150))

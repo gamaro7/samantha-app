@@ -32,7 +32,6 @@ public struct SignIn: Sendable {
     }
 
     public static let invitationLife: TimeInterval = 120, idle: TimeInterval = 600, challengeLife: TimeInterval = 120
-    public static var file: URL { Samantha.folder.appending(path: "Devices.json") }
 
     public private(set) var devices: [PairedDevice]
     public private(set) var pending: Pending?

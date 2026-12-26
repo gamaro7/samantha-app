@@ -50,7 +50,7 @@ package enum Pictures {
     }
 
     package static func windows(_ store: ProfileStore, _ scheme: ColorScheme) -> [(name: String, image: NSImage)] {
-        let model = AppModel(store)
+        let model = AppModel(store, in: .temporaryDirectory.appending(path: "samantha pictures"))
         let problem = AISettings.describe(BrainError.keyRejected)
         let busy = AISettings(picture: Connection(.deepSeek), connected: [.deepSeek], draft: Connection(.openAI), problem: problem)
 
