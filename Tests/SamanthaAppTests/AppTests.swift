@@ -438,7 +438,7 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
     }
 
     @Test func aSilentMicrophoneIsToldOnceAndGoesWithTheFirstSound() async {
-        let model = AppModel(try! ProfileStore(builtIn: builtIn), in: OwnData.temporary.folder)
+        let model = AppModel(try! ProfileStore(builtIn: builtIn), Preferences(MemorySettings()), own: .temporary, isLocked: { false })
         model.recheckPermissions(Set(Permission.allCases))
         await model.changed(.silent(microphone: "Desk"))
         #expect(model.problem == .silentMicrophone && !model.canHear && model.pill?.button == .dismiss)
