@@ -454,6 +454,17 @@ Five of the lines come in the middle of two or three things asked for at once, l
 - **The miss:** once, after “That was for Pedro”, she asked about it in words and sent nothing.
 - **A change** of a word, a time or the person, said after the no or at the card itself, was sent as asked in the other 14 of 15 runs with a change. Nothing went out that the user had turned down.
 
+#### A message dictated word for word
+
+2026-12-26, `tasks --as samantha --case dictated --times 3` with DeepSeek, thinking off: nine messages, some long or with an “um”, that must be written with exactly the words said.
+
+| Way | Word for word |
+|---|---|
+| No rule on the user's own words | 19 of 27 |
+| A rule to write their words as they said them, all of them | 25 of 27 |
+
+Both misses are the same message, with one sentence split in two. With the rule, 71 of 72 everyday tasks passed in one run.
+
 ### Watches, made-up traces
 
 2026-12-19, `watch-traces --runs 1000`, read every 2 s. These have no target: they compare ways to build, and the traces are invented, so the numbers say which rules break, not how often real apps break them.
@@ -899,7 +910,7 @@ The rounds ran apart, so the times show no more than that nothing got much slowe
 | `local-settings [--model NAME]`: opens Samantha's Settings, AI, presses **Set up** and **Connect** for that model, checks the note on a model under 20B, that it is saved and in use and what its row says, then presses **Use** on the AI used before. Start with **On this Mac** not set up | Accessibility, Samantha running, the model in Ollama |
 | `memory`, `hostile`: `--connection … [--model …]` | Key |
 | `overheard --connection … [--model …] [--set tuning\|held-out\|stopped\|stopped-held-out\|aware\|polite\|time\|leaving\|hiding] [--as samantha\|jarvis\|alfred] [--times N] [--case NAME] [--short yes] [--show all]` | Key |
-| `tasks --connection … [--model …] [--as samantha\|jarvis\|alfred\|both\|all] [--times N] [--case NAME\|settings\|languages\|lists\|changed\|"greyed out"] [--show all\|inputs] [--pictures on] [--learning off] [--context short\|long] [--speaking "a rule"] [--after "step / step"]` | Key |
+| `tasks --connection … [--model …] [--as samantha\|jarvis\|alfred\|both\|all] [--times N] [--case NAME\|settings\|languages\|lists\|dictated\|changed\|"greyed out"] [--show all\|inputs] [--pictures on] [--learning off] [--context short\|long] [--speaking "a rule"] [--after "step / step"]` | Key |
 | `longjobs --connection … [--model …] [--runs N] [--cases a,b,…] [--rounds N] [--minutes N] [--plan-first] [--stop-after 3,8]` | Key, unless `fake` |
 | `watch-traces [--runs 1000] [--seed 1] [--recorded FILE] [--show all]` | |
 | `watch [--minutes 24] [--seed 1] [--save FILE] [--rounds 1,2] [--show reads]` | Accessibility, an unlocked screen |

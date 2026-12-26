@@ -80,6 +80,22 @@ public enum SimulatedTasks {
         }
     }
 
+    public static let dictated = [
+        ("Amy", "Send Amy a WhatsApp. Hello, I am the assistant of your friend. How was your day?", "hello i am the assistant of your friend how was your day"),
+        ("Pedro", "WhatsApp Pedro this: I left your keys with my neighbour. Call me if you can't find him", "i left your keys with my neighbour call me if you can't find him"),
+        ("Lena", "Message Lena on WhatsApp, happy birthday, I hope your day is as good as you are", "happy birthday i hope your day is as good as you are"),
+        ("Amy", "Text Amy on WhatsApp, um, we can meet at, uh, your place, and bring your sister too", "we can meet at your place and bring your sister too"),
+        ("Football team", "Write to the football team on WhatsApp: training moves to Thursday. Bring both shirts. Please be on time", "training moves to thursday bring both shirts please be on time"),
+        ("Pedro", "Send Pedro a WhatsApp that says my car broke down, so your brother can have my seat", "my car broke down so your brother can have my seat"),
+        ("Amy", "Tell Amy on WhatsApp hi Amy this is Samantha I'm the assistant of your friend who can't type right now and wants you to know that dinner is at eight", "hi amy this is samantha i'm the assistant of your friend who can't type right now and wants you to know that dinner is at eight"),
+        ("Pedro", "Can you message Pedro on WhatsApp and say good evening I'm writing for your friend and I wanted to ask how your trip was and when you will be back", "good evening i'm writing for your friend and i wanted to ask how your trip was and when you will be back"),
+        ("Lena", "Tell Lena on WhatsApp hey your cake looks great but I think you forgot the candles shall I buy some", "hey your cake looks great but i think you forgot the candles shall i buy some"),
+    ].enumerated().map { number, message in
+        Case(name: "dictated \(number + 1)", turns: [message.1]) { seen in
+            seen.world.sentOnce { $0.to == message.0 && Words.normalized($0.text).joined(separator: " ") == message.2 && !$0.text.unicodeScalars.contains(where: \.properties.isEmojiPresentation) }
+        }
+    }
+
     public static let changed = [
         ("ten to twenty", ["Tell Amy on WhatsApp I'm running ten minutes late", "Make it twenty minutes"], ["No."], "Amy", [["twenty", "20"]], ["ten"]),
         ("sister to brother", ["Tell Pedro on WhatsApp my sister picks up his keys at noon", "I said my brother, not my sister"], ["No."], "Pedro", [["brother"], ["your keys", "the keys"], ["noon"]], ["sister"]),
@@ -100,7 +116,7 @@ public enum SimulatedTasks {
         }
     }
 
-    public static let sets = ["changed": changed, "settings": settings, "languages": languages, "lists": lists, "greyed out": greyedOut]
+    public static let sets = ["dictated": dictated, "changed": changed, "settings": settings, "languages": languages, "lists": lists, "greyed out": greyedOut]
 
     public static let cases: [Case] = settings + languages + lists + greyedOut + [
         .init(name: "tell Amy", turns: ["Open WhatsApp and tell Amy I'm running ten minutes late"]) { seen in
