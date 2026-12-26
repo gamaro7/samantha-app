@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Samantha, passkey test</title>
+<style>
+:root{color-scheme:light dark}
+body{font:17px/1.5 -apple-system,system-ui,sans-serif;max-width:34rem;margin:0 auto;padding:2rem 1.25rem}
+h1{font-size:1.5rem;margin:0 0 .5rem}
+button{font:inherit;font-weight:600;width:100%;padding:.9rem;border:0;border-radius:12px;background:#b3261e;color:#fff;margin:1rem 0}
+button:disabled{opacity:.5}
+pre{font:14px/1.6 ui-monospace,monospace;white-space:pre-wrap;padding:1rem;border:1px solid #8886;border-radius:12px;min-height:3rem}
+</style>
+</head>
+<body>
+<h1>Passkey test</h1>
+<p>Uses the passkey this device already has for Samantha. Nothing is sent anywhere, and no secret is shown.</p>
+<button id="go">Round 1 of 3</button>
+<pre id="out">Press the button, then confirm with Face ID. Three times.</pre>
+<button id="copy" hidden>Copy the result</button>
+<script>
+const text = new TextEncoder(), SALTS = ['first', 'second'].map(name => text.encode(`samantha passkey test ${name}`))
+const go = document.getElementById('go'), out = document.getElementById('out'), copy = document.getElementById('copy')
+const hex = bytes => [...new Uint8Array(bytes)].map(byte => byte.toString(16).padStart(2, '0')).join('')
+const same = (a, b) => Boolean(a && b) && hex(a) === hex(b)
+const HEAD = Uint8Array.from([48, 46, 2, 1, 0, 48, 5, 6, 3, 43, 101, 110, 4, 34, 4, 32])
+const rounds = [], lines = []
+
+function tell(line) {
+  lines.push(line)
+  out.textContent = lines.join('\n')
+}
+
+async function ask(both) {
+  const began = performance.now()
+  const got = await navigator.credentials.get({publicKey: {
+    challenge: crypto.getRandomValues(new Uint8Array(32)), rpId: location.hostname, allowCredentials: [], userVerification: 'required',
+    extensions: {prf: {eval: both ? {first: SALTS[0], second: SALTS[1]} : {first: SALTS[0]}}},
+  }})
+  const {first, second} = got.getClientExtensionResults().prf?.results ?? {}
+  return {id: got.rawId, first, second, seconds: (performance.now() - began) / 1000}
+}
+
+async function pair(secret) {
+  const material = await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveBits'])
+  const seed = await crypto.subtle.deriveBits({name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(), info: text.encode('mac password')}, material, 256)
+  const own = await crypto.subtle.importKey('pkcs8', new Uint8Array([...HEAD, ...new Uint8Array(seed)]), {name: 'X25519'}, true, ['deriveBits'])
+  const {kty, crv, x} = await crypto.subtle.exportKey('jwk', own)
+  return {own, open: await crypto.subtle.importKey('jwk', {kty, crv, x}, {name: 'X25519'}, true, [])}
+}
+
+async function agrees({own, open}) {
+  const once = await crypto.subtle.generateKey({name: 'X25519'}, true, ['deriveBits'])
+  const here = await crypto.subtle.deriveBits({name: 'X25519', public: once.publicKey}, own, 256)
+  return same(here, await crypto.subtle.deriveBits({name: 'X25519', public: open}, once.privateKey, 256))
+}
+
+async function finish() {
+  const [one, two, three] = rounds, yes = good => good ? 'yes' : 'NO'
+  tell('')
+  tell(`Same passkey each time: ${yes(same(one.id, two.id) && same(two.id, three.id))}`)
+  tell(`First secret the same, 3 times: ${yes(same(one.first, two.first) && same(two.first, three.first))}`)
+  tell(`Second secret the same, 2 times: ${yes(same(two.second, three.second))}`)
+  tell(`The two secrets differ: ${yes(two.second && !same(two.first, two.second))}`)
+  try {
+    const keys = await pair(three.second), open = await crypto.subtle.exportKey('raw', keys.open)
+    tell(`Key pair made and works: ${yes(await agrees(keys))}`)
+    tell(`Compare in other browsers: ${hex(await crypto.subtle.digest('SHA-256', open)).slice(0, 8)}`)
+  } catch (error) { tell(`Key pair: NO, ${error.name}`) }
+  tell(navigator.userAgent)
+  go.hidden = true
+  copy.hidden = false
+}
+
+go.addEventListener('click', async () => {
+  go.disabled = true
+  try {
+    const round = await ask(rounds.length > 0)
+    rounds.push(round)
+    tell(`Round ${rounds.length}: ${round.seconds.toFixed(1)} s, secrets: ${[round.first, round.second].filter(Boolean).length}`)
+    if (rounds.length === 3) return finish()
+    go.textContent = `Round ${rounds.length + 1} of 3`
+  } catch (error) { tell(`Not done: ${error.name}. Press again.`) }
+  go.disabled = false
+})
+
+copy.addEventListener('click', async () => {
+  await navigator.clipboard.writeText(out.textContent)
+  copy.textContent = 'Copied'
+})
+</script>
+</body>
+</html>
