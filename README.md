@@ -484,7 +484,7 @@ When you're needed, a small pill drops out of the icon:
 | What | How long it stays |
 |---|---|
 | A problem, or a missing permission | 8 seconds, or while your mouse rests on it. The icon keeps a dot, and the menu the words and the button |
-| A question that needs a click or can't be said aloud, or a message too long to read out whole | Until you answer, or your time is over |
+| Every question, with its buttons and the whole message it would send | Until you answer, or your time is over |
 | The box you type in | Until you send, press Esc or click away |
 | A paired device connects | 8 seconds, or while your mouse rests on it. The icon shows a small phone meanwhile, and the menu has **Disconnect** |
 

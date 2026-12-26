@@ -17,7 +17,7 @@ package enum MenuBarIcon {
             let pill = pill?.leavesIconAlone == true ? nil : pill
             form = pill?.form ?? (isMuted ? .muted : nil)
             isFilled = isAwake && !isMuted
-            hasDot = pill.map { $0.mustShow && !$0.isTyping && !$0.isNews } ?? false
+            hasDot = pill.map { $0.question?.needsHand ?? ($0.mustShow && !$0.isTyping && !$0.isNews) } ?? false
             count = pill.flatMap { $0.question == nil ? $0.fraction : $0.timeLeft(at: date) } ?? (hasDot ? nil : updated)
             self.hasPhone = hasPhone
         }

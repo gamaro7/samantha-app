@@ -939,7 +939,7 @@ package final class AppModel {
 
     var pill: Pill? {
         if isTyping { return .typing }
-        if status.state == .needsYou, let question = status.question { return Pill(asking: question, number: status.questions, answerBy: status.answerBy, isAloud: status.isAskingAloud && isAloud) }
+        if status.state == .needsYou, let question = status.question { return Pill(asking: question, number: status.questions, answerBy: status.answerBy) }
         let isBusy = [.thinking, .acting, .speaking].contains(status.state)
         if let problem, !isBusy { return problem.pill }
         if let download, !isSettingUp {

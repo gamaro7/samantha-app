@@ -589,8 +589,7 @@ private let noPasswords = Decision.refuse("password fields are never read or fil
         let question = Question(about: .write(app: "Messages", text: "Running late,\n  see you at 8", send: true), .send, c)
         #expect(question.spoken == "Send this to Amy in Messages? It says: Running late, see you at 8")
         let long = Question(about: .write(app: "Messages", text: String(repeating: "word ", count: 100), send: true), .send, c)
-        #expect(long.spoken.count < 300, "A long message is cut short; the pill shows all of it")
-        #expect(question.isReadWhole && !long.isReadWhole, "Only a message read to its end can be judged by ear")
+        #expect(long.spoken.count < 300, "A long message is cut short; the card shows all of it")
         #expect(Question("Delete “Taxes”?", yes: "Delete", no: "Keep it", needsHand: true).spoken == "Delete “Taxes”? Click Delete if you’re sure.")
     }
 

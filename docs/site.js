@@ -107,7 +107,7 @@ function shape(el,form,t){const c=surface(el,80,36);if(!c)return;const groups=st
 function readying(el,t){const c=surface(el,170,72);if(c)paint(c,ribbon(still.matches?null:t,[.67,0,168.66,72],READY),{ink:CREAM,glow:READY.glow,ground:FILM})}
 const BAR={asleep:{f:'asleep'},awake:{f:'asleep',on:1},listening:{f:'listening',on:1},thinking:{f:'thinking',on:1},acting:{f:'acting',on:1},speaking:{f:'speaking',on:1},needs:{f:'needs',on:1,count:'left'},click:{f:'needs',on:1,count:'left',dot:1},
  paused:{f:'paused',on:1},type:{f:'paused'},muted:{f:'muted'},silent:{f:'muted',dot:1},problem:{f:'problem',on:1,dot:1},allow:{f:'problem',dot:1},retry:{f:'problem',dot:1},download:{f:'acting',count:.23},updating:{f:'asleep',count:.41},checking:{f:'asleep',count:1},updated:{f:'speaking'},notUpdated:{f:'problem',dot:1},point:{f:'speaking',on:1},phone:{f:'asleep',phone:1}};
-const DROPS=['click','type','silent','problem','allow','retry','updated','notUpdated','phone'],ANSWER_SECONDS=20;
+const DROPS=['needs','click','type','silent','problem','allow','retry','updated','notUpdated','phone'],ANSWER_SECONDS=20;
 function barStrand(f,t,m){const T=t===null?.4:t,{sin,PI,exp}=Math,wave=h=>u=>[2.5+19*u,m+h(u)];
  const line=(path,look,light,swell)=>{const l={thin:1.2,thick:1.3,ends:.45,turn:0,...look},pts=band(path,l,T,light,swell);
   pts.forEach((p,i)=>{p.level=level((light?light(i/l.n):l.bright??1)*(.72+.28*p.front))});return[pts,false]};
@@ -223,7 +223,7 @@ const menuUpdate=(k,it)=>{const u=UPDATES[k];return u?.m?it(typeof u.m==='functi
 
 const headOf=(h,isBold)=>{const box=document.createElement('div');box.innerHTML=h;const words=box.querySelector('.txt'),part=q=>box.querySelector(q)?.outerHTML??'';
  return `<div class="head"><span>${isBold?`<b>${words.innerHTML}</b>`:words.innerHTML}</span>${part('.more')}${part('.top>.b')}</div>`};
-const head=k=>['asleep','thinking','type','updating'].includes(k)?'':headOf(S[k].h(),DROPS.includes(k)||S[k].f==='needs');
+const head=k=>['asleep','thinking','type','updating'].includes(k)?'':headOf(S[k].h(),DROPS.includes(k));
 const scene=text=>{const[top,...tiles]=text.split('|').map(x=>x.split(':'));return`<svg class="hills" viewBox="0 250 1000 350" preserveAspectRatio="none"><use href="#hills"/></svg><div class="menubar"><b>Safari</b><span class="hide">File</span><span class="hide">Edit</span><div class="r"><span class="mic">${icon(top[0])}</span><span>Sat 14:20</span></div></div>`
  +(DROPS.includes(top[0])?`<div class="pill small">${S[top[0]].h()}</div>`:'')+`<div class="glyphs">${tiles.map(([k,words])=>`<div>${icon(k)}<span>${words??S[k].l}</span></div>`).join('')}</div>`};
 const sw=(on,l)=>`<button class="sw" role="switch" aria-checked="${on}" aria-label="${l}"></button>`;

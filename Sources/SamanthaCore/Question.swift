@@ -39,8 +39,6 @@ public struct Question: Hashable, Sendable {
     private static let longestRead = 240
     private var readable: String? { detail?.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
 
-    public var isReadWhole: Bool { (readable?.count ?? 0) <= Self.longestRead }
-
     public var spoken: String {
         let asked = readable.map { "\(text) It says: \($0.cut(to: Self.longestRead))" } ?? text
         return needsHand ? "\(asked) Click \(yes) if you’re sure." : asked

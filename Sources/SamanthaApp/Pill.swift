@@ -35,9 +35,9 @@ package struct Pill: Equatable {
         }
     }
 
-    package init(asking question: Question, number: Int = 0, answerBy: Date? = nil, isAloud: Bool = true) {
+    package init(asking question: Question, number: Int = 0, answerBy: Date? = nil) {
         self.init(.needsYou, question.text, detail: question.needsHand ? "A spoken yes isn’t enough for this" : nil)
-        (self.question, self.number, self.answerBy, self.isAloud) = (question, number, answerBy, isAloud)
+        (self.question, self.number, self.answerBy) = (question, number, answerBy)
     }
 
     init(_ notice: Session.Notice) {
@@ -58,10 +58,7 @@ package struct Pill: Equatable {
 
     var waitsForYou: Bool { isTyping || question != nil || button != nil }
 
-    var mustShow: Bool {
-        if let question { return question.needsHand || !question.isReadWhole || !isAloud }
-        return isTyping || isNews || form == .problem || form == .speaking && !isAloud || (button != nil && button != .unmute)
-    }
+    var mustShow: Bool { question != nil || isTyping || isNews || form == .problem || form == .speaking && !isAloud || (button != nil && button != .unmute) }
 
     var leavesByItself: Bool { mustShow && question == nil && !isTyping }
 

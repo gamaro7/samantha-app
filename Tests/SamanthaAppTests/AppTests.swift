@@ -646,12 +646,12 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
 
     @Test func onlyWhatTheIconAndHerVoiceCannotSayComesOut() {
         let out = [
-            Pill.typing, Pill(asking: Self.erase), Pill(asking: Self.long), Pill(asking: Self.message, isAloud: false), Pill(.problem, "My voice didn’t load"),
+            Pill.typing, Pill(asking: Self.erase), Pill(asking: Self.long), Pill(asking: Self.message), Pill(.problem, "My voice didn’t load"),
             AppModel.Problem.notAllowed(.microphone).pill, AppModel.Problem.noMicrophone.pill, AppModel.Problem.silentMicrophone.pill, AppModel.Problem.shortcutTaken.pill, AppModel.Problem.downloadStopped.pill, Pill(Session.limitReached),
         ]
         let kept = [
             Pill(hearing: LiveText()), Pill(hearing: LiveText(final: "Search")), Pill(.thinking, "Thinking"), Pill(.acting, "Opening Safari"), Pill(.speaking, "Done"),
-            Pill(.paused, "Paused"), Pill(asking: Self.message), Pill(.muted, "Microphone off", button: .unmute), Pill(.acting, "Downloading", fraction: 0.4),
+            Pill(.paused, "Paused"), Pill(.muted, "Microphone off", button: .unmute), Pill(.acting, "Downloading", fraction: 0.4),
         ]
         for pill in out { #expect(pill.mustShow, "\(pill.text.text)") }
         for pill in kept { #expect(!pill.mustShow, "\(pill.text.text)") }
@@ -865,7 +865,7 @@ private func withoutTheMacs(_ choice: String) -> String { choice.replacing(/\ \(
         #expect(look(Pill(.thinking, "Thinking")) == MenuBarIcon.Look(.thinking, isFilled: true))
         #expect(look(Pill(.acting, "Working"), muted: true) == MenuBarIcon.Look(.acting), "Colour means the microphone is on")
         #expect(look(Pill(.acting, "Downloading", fraction: 0.23), awake: false) == MenuBarIcon.Look(.acting, count: 0.23))
-        #expect(look(Pill(asking: Self.message)) == MenuBarIcon.Look(.needsYou, isFilled: true, count: 1))
+        #expect(look(Pill(asking: Self.message)) == MenuBarIcon.Look(.needsYou, isFilled: true, count: 1), "A dot means that a spoken yes isn’t enough")
         #expect(look(Pill(asking: Self.erase)).hasDot && look(AppModel.Problem.noMicrophone.pill).hasDot && !look(.typing).hasDot)
         func updating(_ pill: Pill?) -> Double? { MenuBarIcon.Look(pill, isAwake: false, isMuted: false, updated: 0.4, at: .now).count }
         #expect(updating(nil) == 0.4 && updating(Pill(.acting, "Working")) == 0.4 && updating(.typing) == 0.4, "The bar goes under her icon as it is")
